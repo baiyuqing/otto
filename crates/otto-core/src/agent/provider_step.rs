@@ -427,7 +427,7 @@ impl<P: Provider, T: ToolExecutor, S: Session> Agent<P, T, S> {
         }
         let tools = self.tools.definitions();
         let goals_enabled = tools.iter().any(|tool| tool.name == "manage_goal");
-        if let Some(context) = self.goal_context(state.goal_correction_pending, goals_enabled) {
+        if let Some(context) = self.goal_context(state.goal_correction.is_queued(), goals_enabled) {
             messages.push(context);
         }
         let request = Request {

@@ -57,7 +57,7 @@ fn user_message_echo_does_not_duplicate_prompt_history() {
     assert!(app.composer.input.is_empty());
     app.insert_text("queued");
     let line = app.composer.take().unwrap();
-    app.queued_input = Some(line.clone());
+    app.queued_input.queue(line.clone(), None);
     app.awaiting_user_echo = Some(line.clone());
     app.apply_event(&WireEvent {
         event_type: USER_MESSAGE.into(),
@@ -79,7 +79,7 @@ fn unrelated_user_message_does_not_consume_queued_next_input() {
     let (mut app, _) = app();
     app.attached = false;
     app.start_turn();
-    app.queued_input = Some("/memory search vim".into());
+    app.queued_input.queue("/memory search vim".into(), None);
 
     app.apply_event(&WireEvent {
         event_type: USER_MESSAGE.into(),
@@ -87,7 +87,7 @@ fn unrelated_user_message_does_not_consume_queued_next_input() {
         ..Default::default()
     });
 
-    assert_eq!(app.queued_input.as_deref(), Some("/memory search vim"));
+    assert_eq!(app.queued_input.text(), Some("/memory search vim"));
     assert_eq!(app.entries.last().unwrap().raw, "guidance for current turn");
 }
 

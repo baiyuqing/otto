@@ -100,11 +100,8 @@ pub(super) fn acquire_with_mode(
         };
     }
 
-    let WaitDecision {
-        heartbeat,
-        unreleased,
-        should_wait,
-    } = decide_wait(&dir, highest, host)?;
+    let WaitDecision { heartbeat, holder } = decide_wait(&dir, highest, host)?;
+    let unreleased = holder != HolderState::Released;
 
     let mut prior_holder = heartbeat.as_ref().map(|h| Holder {
         epoch: highest,
@@ -119,7 +116,7 @@ pub(super) fn acquire_with_mode(
             pid: 0,
         })));
     }
-    if should_wait {
+    if holder == HolderState::MustWait {
         let initial = read_heartbeat_bytes_lenient(&dir)?;
         let deadline = clock.now() + (l * 7 / 6);
         loop {
@@ -192,10 +189,21 @@ pub(super) fn acquire_with_mode(
 /// What acquisition concluded from the heartbeat of the highest epoch.
 struct WaitDecision {
     heartbeat: Option<HeartbeatRecord>,
-    /// The holder did not release the lease.
-    unreleased: bool,
-    /// The liveness window applies before taking over.
-    should_wait: bool,
+    holder: HolderState,
+}
+
+/// The state of the highest epoch's holder, as far as acquisition can tell.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum HolderState {
+    /// The holder released the lease; the log is complete and the epoch is
+    /// taken over at once.
+    Released,
+    /// The holder did not release, but its process on this host no longer
+    /// exists; the epoch is taken over at once and the log moved aside.
+    DeadLocalHolder,
+    /// The holder did not release and may be running; the liveness window
+    /// applies before taking over.
+    MustWait,
 }
 
 /// The decision of [`acquire_with_mode`] whether to wait, shared with
@@ -228,13 +236,14 @@ fn decide_wait(dir: &fsops::Dir, highest: u64, host: &LocalHost) -> std::io::Res
             && !h.machine.is_empty()
             && h.machine == host.machine
             && (host.process_matches)(i64::from(h.pid), &h.started) == Some(false));
-    let unreleased = !released;
-    let should_wait = unreleased && !dead_local_holder;
-    Ok(WaitDecision {
-        heartbeat,
-        unreleased,
-        should_wait,
-    })
+    let holder = if released {
+        HolderState::Released
+    } else if dead_local_holder {
+        HolderState::DeadLocalHolder
+    } else {
+        HolderState::MustWait
+    };
+    Ok(WaitDecision { heartbeat, holder })
 }
 
 /// A wait that `acquire_with` would enter before taking over a lease.
@@ -277,7 +286,7 @@ pub(super) fn pending_wait_with_host(
         return Ok(None);
     }
     let decision = decide_wait(&dir, highest, host)?;
-    if !decision.should_wait {
+    if decision.holder != HolderState::MustWait {
         return Ok(None);
     }
     let (host, pid) = match &decision.heartbeat {
@@ -420,10 +429,7 @@ pub(super) fn finish_acquire(
         write_lock: Mutex::new(()),
         last_renewal: Mutex::new(Some(Instant::now())),
         seq: AtomicU64::new(0),
-        fenced: AtomicBool::new(false),
-        superseded: AtomicBool::new(false),
-        released: AtomicBool::new(false),
-        lost_reason: Mutex::new(None),
+        phase: Mutex::new(LeasePhase::Held),
         fail_renewal: AtomicBool::new(false),
     });
     lease.write_heartbeat(false).map_err(AcquireError::Io)?;

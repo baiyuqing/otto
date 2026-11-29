@@ -6,23 +6,64 @@ use std::{
     io::{self, IsTerminal, Write},
 };
 
+/// The status last reported to the terminal. Only the blocked variant has
+/// approval ids.
+#[derive(Debug, Clone, PartialEq, Eq)]
+enum Reported {
+    Idle,
+    Working,
+    Done,
+    Error,
+    /// Waiting for these human approval requests (empty when blocked by a
+    /// state set without ids).
+    Blocked(BTreeSet<String>),
+}
+
+impl Reported {
+    fn state(&self) -> State {
+        match self {
+            Self::Idle => State::Idle,
+            Self::Working => State::Working,
+            Self::Done => State::Done,
+            Self::Error => State::Error,
+            Self::Blocked(_) => State::BlockedPermission,
+        }
+    }
+
+    fn is_blocked(&self) -> bool {
+        matches!(self, Self::Blocked(_))
+    }
+
+    fn is_live(&self) -> bool {
+        matches!(self, Self::Working | Self::Blocked(_))
+    }
+}
+
+/// Where records are written.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Sink {
+    /// Records are discarded (no terminal, or a headless backend).
+    Off,
+    /// Records go to stdout.
+    On,
+    /// A write failed; records are discarded from then on.
+    Failed,
+}
+
 #[derive(Debug)]
 pub(super) struct Status {
-    state: State,
-    approvals: BTreeSet<String>,
+    reported: Reported,
+    /// Records not yet written, oldest first.
     pending: Vec<State>,
-    enabled: bool,
-    failed: bool,
+    sink: Sink,
 }
 
 impl Default for Status {
     fn default() -> Self {
         Self {
-            state: State::Idle,
-            approvals: BTreeSet::new(),
+            reported: Reported::Idle,
             pending: vec![State::Idle],
-            enabled: false,
-            failed: false,
+            sink: Sink::Off,
         }
     }
 }
@@ -30,59 +71,87 @@ impl Default for Status {
 impl Status {
     /// The generic loops also serve TestBackend; only the real TUI entry points enable output.
     pub(super) fn enable(&mut self) {
-        self.enabled = io::stdin().is_terminal() && io::stdout().is_terminal();
+        if self.sink != Sink::Failed {
+            self.sink = if io::stdin().is_terminal() && io::stdout().is_terminal() {
+                Sink::On
+            } else {
+                Sink::Off
+            };
+        }
     }
 
     pub(super) fn set(&mut self, state: State) {
-        if state != State::BlockedPermission {
-            self.approvals.clear();
-        }
-        self.transition(state);
+        let next = match state {
+            State::Idle => Reported::Idle,
+            State::Working => Reported::Working,
+            State::Done => Reported::Done,
+            State::Error => Reported::Error,
+            State::BlockedPermission => match &self.reported {
+                Reported::Blocked(ids) => Reported::Blocked(ids.clone()),
+                _ => Reported::Blocked(BTreeSet::new()),
+            },
+        };
+        self.transition(next);
     }
 
-    fn transition(&mut self, state: State) {
-        if self.state != state {
-            self.state = state;
-            self.pending.push(state);
+    /// Stores `next` and queues a record when the reported state changes.
+    fn transition(&mut self, next: Reported) {
+        if self.reported.state() != next.state() {
+            self.pending.push(next.state());
+        }
+        self.reported = next;
+    }
+
+    /// Adds `id` to the blocking requests.
+    fn block_on(&mut self, id: &str) {
+        let mut ids = match &self.reported {
+            Reported::Blocked(ids) => ids.clone(),
+            _ => BTreeSet::new(),
+        };
+        ids.insert(id.to_owned());
+        self.transition(Reported::Blocked(ids));
+    }
+
+    /// Removes `id`; the last removal returns the status to working.
+    fn unblock(&mut self, id: &str) {
+        if let Reported::Blocked(ids) = &self.reported {
+            let mut ids = ids.clone();
+            ids.remove(id);
+            self.transition(if ids.is_empty() {
+                Reported::Working
+            } else {
+                Reported::Blocked(ids)
+            });
         }
     }
 
     pub(super) fn observe(&mut self, event: &WireEvent) {
         if let Some(request) = &event.approval {
             if request.is_human_pending() {
-                self.approvals.insert(request.id.clone());
-                self.transition(State::BlockedPermission);
+                self.block_on(&request.id);
             } else {
-                self.approvals.remove(&request.id);
-                if self.approvals.is_empty() && self.state == State::BlockedPermission {
-                    self.transition(State::Working);
-                }
+                self.unblock(&request.id);
             }
             return;
         }
         match event.event_type.as_str() {
             "agent_started" => self.set(State::Working),
-            APPROVAL_REQUESTED => {
-                self.approvals.insert(event.approval_id.clone());
-                self.transition(State::BlockedPermission);
-            }
-            APPROVAL_DECIDED => {
-                self.approvals.remove(&event.approval_id);
-                if self.approvals.is_empty() && self.state == State::BlockedPermission {
-                    self.transition(State::Working);
-                }
-            }
+            APPROVAL_REQUESTED => self.block_on(&event.approval_id),
+            APPROVAL_DECIDED => self.unblock(&event.approval_id),
             _ => {}
         }
     }
 
     /// Authoritative pending requests, independent of which feature panel is visible.
     pub(super) fn approvals(&mut self, ids: BTreeSet<String>, busy: bool) {
-        self.approvals = ids;
-        if !self.approvals.is_empty() {
-            self.transition(State::BlockedPermission);
-        } else if self.state == State::BlockedPermission {
-            self.transition(if busy { State::Working } else { State::Idle });
+        if !ids.is_empty() {
+            self.transition(Reported::Blocked(ids));
+        } else if self.reported.is_blocked() {
+            self.transition(if busy {
+                Reported::Working
+            } else {
+                Reported::Idle
+            });
         }
     }
 
@@ -91,15 +160,14 @@ impl Status {
     }
 
     pub(super) fn flush_stdout(&mut self) {
-        if self.enabled {
-            self.flush(&mut io::stdout().lock());
-        } else {
-            self.pending.clear();
+        match self.sink {
+            Sink::On => self.flush(&mut io::stdout().lock()),
+            Sink::Off | Sink::Failed => self.pending.clear(),
         }
     }
 
     pub(super) fn flush(&mut self, writer: &mut impl Write) {
-        if self.failed {
+        if self.sink == Sink::Failed {
             self.pending.clear();
             return;
         }
@@ -115,7 +183,7 @@ impl Status {
                 .and_then(|()| writer.flush())
                 .is_err()
             {
-                self.failed = true;
+                self.sink = Sink::Failed;
                 break;
             }
         }
@@ -123,17 +191,17 @@ impl Status {
 
     /// Transport loss or shutdown abandons live work, not a completed result.
     pub(super) fn abandon(&mut self) {
-        if matches!(self.state, State::Working | State::BlockedPermission) {
+        if self.reported.is_live() {
             self.set(State::Idle);
         }
     }
 
     pub(super) fn suspend(&mut self) {
-        if !self.enabled {
+        if self.sink == Sink::Off {
             return;
         }
         self.flush_stdout();
-        if matches!(self.state, State::Working | State::BlockedPermission) {
+        if self.reported.is_live() {
             self.pending.push(State::Idle);
             self.flush_stdout();
         }
@@ -141,7 +209,7 @@ impl Status {
 
     pub(super) fn resume(&mut self) {
         // Alternate-screen transitions do not reset Rex's record.
-        self.pending.push(self.state);
+        self.pending.push(self.reported.state());
     }
 }
 

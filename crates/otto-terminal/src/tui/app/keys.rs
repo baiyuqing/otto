@@ -164,7 +164,7 @@ impl App {
         }
         if self.busy()
             || self.has_writes()
-            || self.queued_input.is_some()
+            || self.queued_input.is_queued()
             || self.queued_steer.is_some()
         {
             if self.busy() && key.code == KeyCode::Esc {
@@ -190,8 +190,8 @@ impl App {
                         0,
                         Request::Command(backend::Command::WithdrawSteer(steer.id)),
                     );
-                } else if self.queued_input.is_some() {
-                    if let Some(id) = self.queued_input_id.take() {
+                } else if self.queued_input.is_queued() {
+                    if let Some(id) = self.queued_input.withdraw() {
                         if let Backend::Local(controller) = backend
                             && let Err(error) =
                                 controller.update_input_submission(&id, "withdrawn", None)
@@ -204,7 +204,6 @@ impl App {
                             "[{id}] withdrawn; /recover {id} restores a draft"
                         ));
                     }
-                    self.queued_input = None;
                     self.awaiting_user_echo = None;
                 }
                 self.composer.edit(Edit::Clear);

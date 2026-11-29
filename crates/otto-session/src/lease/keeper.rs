@@ -119,12 +119,10 @@ impl Keeper {
         live
     }
 
-    fn fence(&self, lease: &Arc<Lease>, reason: String) {
-        if lease.fenced.swap(true, Ordering::AcqRel) {
-            return;
+    pub(super) fn fence(&self, lease: &Arc<Lease>, reason: String) {
+        if lease.mark_fenced(reason) {
+            (self.on_fence)();
         }
-        lease.set_lost_reason(reason);
-        (self.on_fence)();
     }
 
     /// True when at least one registered lease is still live (its `Arc` has
@@ -132,10 +130,6 @@ impl Keeper {
     /// process is still the acknowledged holder of at least one session.
     #[cfg(test)]
     pub(super) fn holds_any(&self) -> bool {
-        self.live_leases().iter().any(|lease| {
-            !lease.released.load(Ordering::Acquire)
-                && !lease.superseded.load(Ordering::Acquire)
-                && !lease.fenced.load(Ordering::Acquire)
-        })
+        self.live_leases().iter().any(|lease| lease.is_held())
     }
 }

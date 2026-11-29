@@ -115,6 +115,57 @@ impl Catalog {
     pub fn definitions(&self) -> &[Definition] {
         &self.definitions
     }
+
+    /// The warnings for files that discovery could not use.
+    pub fn diagnostics(&self) -> &[String] {
+        &self.diagnostics
+    }
+}
+
+/// Where a [`Controller`] reads workflow definitions. The controller calls
+/// [`DefinitionSource::discover`] at every start, list and inspect, so a run
+/// snapshots the definitions current at its start.
+pub trait DefinitionSource: Send + Sync {
+    fn discover(&self) -> Catalog;
+}
+
+/// A fixed catalog: every call returns the same definitions.
+impl DefinitionSource for Catalog {
+    fn discover(&self) -> Catalog {
+        self.clone()
+    }
+}
+
+/// Workflow and agent definition files, read from disk at every call.
+pub struct DiskDefinitions {
+    workflow_roots: Vec<std::path::PathBuf>,
+    agent_roots: Vec<std::path::PathBuf>,
+}
+
+impl DiskDefinitions {
+    /// `workflow_roots` are searched in order, a later root overriding a same
+    /// name; `agent_roots` hold the `AGENT.md` definitions steps reference.
+    pub fn new(
+        workflow_roots: Vec<std::path::PathBuf>,
+        agent_roots: Vec<std::path::PathBuf>,
+    ) -> Self {
+        Self {
+            workflow_roots,
+            agent_roots,
+        }
+    }
+}
+
+impl DefinitionSource for DiskDefinitions {
+    /// Reads the agent catalog, then the workflow catalog against it. The
+    /// diagnostics hold the agent warnings followed by the workflow warnings.
+    fn discover(&self) -> Catalog {
+        let (agents, mut diagnostics) = crate::subagent::Catalog::discover(&self.agent_roots);
+        let (mut catalog, _) = Catalog::discover(&self.workflow_roots, &agents);
+        diagnostics.append(&mut catalog.diagnostics);
+        catalog.diagnostics = diagnostics;
+        catalog
+    }
 }
 
 /// Rejects two steps that may run concurrently when both can write and their

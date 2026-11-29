@@ -2,10 +2,22 @@ use super::*;
 use crate::fixtures::subagent_doubles::{
     FakeProvider, assistant_text, assistant_tool_call, match_any,
 };
-use crate::workflow::conversation_tests::{controller, fixture, session};
+use crate::workflow::conversation_tests::{
+    FakeExecutor, controller, fixture, session, through_approvals,
+};
 use crate::workflow::{RunStatus, Store, WorkflowStore};
 use otto_core::model::{BlockType, OperationId, Usage};
 use otto_core::session::Session;
+use std::sync::atomic::{AtomicUsize, Ordering};
+
+fn approvals() -> Arc<crate::approval::Service> {
+    Arc::new(crate::approval::Service::in_memory().unwrap())
+}
+fn untimed_budget() -> Arc<otto_core::agent::budget::SessionBudgetCell> {
+    Arc::new(otto_core::agent::budget::SessionBudgetCell::new(
+        otto_core::agent::budget::untimed(),
+    ))
+}
 
 async fn invoke(tool: &dyn Tool, arguments: &str, operation: &str) -> ToolResult {
     let arguments = RawValue::from_string(arguments.into()).unwrap();
@@ -22,6 +34,27 @@ async fn invoke(tool: &dyn Tool, arguments: &str, operation: &str) -> ToolResult
     )
     .await
 }
+async fn approved_call(
+    tool: &dyn Tool,
+    arguments: &str,
+    operation: &str,
+    request: &otto_core::approval::Request,
+) -> ToolResult {
+    let arguments = RawValue::from_string(arguments.into()).unwrap();
+    let operation = OperationId::new(operation).unwrap();
+    tool.execute_approved(
+        ToolCall {
+            tool_call_id: "provider-call",
+            operation_id: &operation,
+            name: &tool.definition().name,
+            arguments: &arguments,
+            attempt: 1,
+        },
+        &CancellationToken::new(),
+        request,
+    )
+    .await
+}
 #[tokio::test]
 async fn strict_schemas_bounds_trusted_identity_and_no_session_guidance() {
     let (dir, catalog) = fixture();
@@ -32,15 +65,15 @@ async fn strict_schemas_bounds_trusted_identity_and_no_session_guidance() {
         dir.path(),
     );
     let parent = Parent::new(
-        Ok(owner.clone()),
+        ControllerSlot::Ready(owner.clone()),
         "source".into(),
         false,
-        std::sync::Arc::new(otto_core::agent::budget::SessionBudgetCell::new(
-            otto_core::agent::budget::untimed(),
-        )),
+        untimed_budget(),
         Default::default(),
     );
     let tools = parent.tools();
+    let service = approvals();
+    let approved = through_approvals(parent.tools(), &service, "source");
     assert_eq!(tools.len(), 4);
     for tool in &tools {
         assert!(
@@ -76,7 +109,7 @@ async fn strict_schemas_bounds_trusted_identity_and_no_session_guidance() {
             .is_error
     );
     let result = invoke(
-        tools[2].as_ref(),
+        approved[2].as_ref(),
         r#"{"name":"documentation-review","input":"scope"}"#,
         "start",
     )
@@ -98,18 +131,45 @@ async fn strict_schemas_bounds_trusted_identity_and_no_session_guidance() {
     .await;
     assert!(status.content.contains("waiting"));
     assert!(status.content.contains("requests"));
-    let replay = invoke(
+    // A replay of the approved operation returns its run.
+    let request = service
+        .events(crate::fixtures::shared_workspace(), Some("source"), 0)
+        .unwrap()
+        .into_iter()
+        .next()
+        .unwrap()
+        .request;
+    let replay = approved_call(
         tools[2].as_ref(),
         r#"{"name":"documentation-review","input":"scope"}"#,
         "start",
+        &request,
     )
     .await;
+    assert!(!replay.is_error, "{}", replay.content);
     assert_eq!(
         serde_json::from_str::<serde_json::Value>(&replay.content).unwrap()["run_id"],
         value["run_id"]
     );
+    // A call without an approval never creates a run, even when the
+    // definition exists when it executes.
+    let unapproved = invoke(
+        tools[2].as_ref(),
+        r#"{"name":"documentation-review","input":"scope"}"#,
+        "unapproved",
+    )
+    .await;
+    assert!(unapproved.is_error);
+    assert!(
+        unapproved
+            .content
+            .contains("was not discovered when this call was admitted"),
+        "{}",
+        unapproved.content
+    );
+    assert_eq!(owner.list().unwrap().len(), 1);
     let missing = Parent::new(
-        Ok(controller(
+        ControllerSlot::Ready(controller(
             Arc::new(Store::open_in_memory()),
             crate::workflow::Catalog::default(),
             crate::fixtures::shared_workspace(),
@@ -117,16 +177,15 @@ async fn strict_schemas_bounds_trusted_identity_and_no_session_guidance() {
         )),
         "source".into(),
         false,
-        std::sync::Arc::new(otto_core::agent::budget::SessionBudgetCell::new(
-            otto_core::agent::budget::untimed(),
-        )),
+        untimed_budget(),
         Default::default(),
     );
     let missing_tools = missing.tools();
     let arguments = RawValue::from_string(r#"{"name":"removed","input":"scope"}"#.into()).unwrap();
     assert!(
         missing_tools[2]
-            .approval_spec(&arguments)
+            .approval_spec_async(&arguments, &CancellationToken::new())
+            .await
             .unwrap()
             .is_none()
     );
@@ -172,6 +231,9 @@ async fn non_parent_service_guard_cannot_be_bypassed_by_direct_controller_call()
             Default::default(),
             otto_core::agent::budget::untimed(),
         ),
+        crate::workflow::service::StartAdmission::Approved {
+            definition_hash: &owner.inspect("documentation-review").unwrap().hash,
+        },
     ))
     .await;
     assert!(result.is_err());
@@ -220,19 +282,17 @@ async fn fake_provider_conversation_discovers_inspects_starts_and_preserves_huma
         ],
     );
     let parent = Parent::new(
-        Ok(owner.clone()),
+        ControllerSlot::Ready(owner.clone()),
         source.header().id.clone(),
         true,
-        std::sync::Arc::new(otto_core::agent::budget::SessionBudgetCell::new(
-            otto_core::agent::budget::untimed(),
-        )),
+        untimed_budget(),
         Default::default(),
     );
     let runner = crate::runtime::builder::Runner::scripted_with_tools(
         source.clone(),
         provider.clone(),
         Arc::new(crate::subagent::tasks::Tasks::new()),
-        parent.tools(),
+        through_approvals(parent.tools(), &approvals(), &source.header().id),
     );
     runner
         .run(
@@ -267,12 +327,14 @@ async fn fake_provider_conversation_discovers_inspects_starts_and_preserves_huma
 #[test]
 fn policy_is_conditional_and_contains_six_schema_correct_examples() {
     let parent = Parent::new(
-        Err("not needed".into()),
+        ControllerSlot::Unavailable(Box::new(Composer {
+            calls: Arc::default(),
+            failures: usize::MAX,
+            controller: None,
+        })),
         "source".into(),
         false,
-        std::sync::Arc::new(otto_core::agent::budget::SessionBudgetCell::new(
-            otto_core::agent::budget::untimed(),
-        )),
+        untimed_budget(),
         Default::default(),
     );
     let definitions = parent
@@ -302,4 +364,146 @@ fn policy_is_conditional_and_contains_six_schema_correct_examples() {
         "",
     );
     assert!(!absent.contains("<workflow_selection>"));
+}
+
+/// A composer that fails its first `failures` calls with the lock error and
+/// then returns `controller` after a pause, so two calls overlap.
+struct Composer {
+    calls: Arc<AtomicUsize>,
+    failures: usize,
+    controller: Option<Arc<Controller>>,
+}
+#[async_trait::async_trait]
+impl Compose for Composer {
+    async fn compose(&self) -> Result<Arc<Controller>, String> {
+        if self.calls.fetch_add(1, Ordering::SeqCst) < self.failures {
+            return Err("workflow runtime is already active for this workspace".into());
+        }
+        tokio::time::sleep(std::time::Duration::from_millis(50)).await;
+        self.controller
+            .clone()
+            .ok_or_else(|| "no controller".into())
+    }
+}
+#[tokio::test]
+async fn a_failed_composition_is_tried_again_and_concurrent_calls_compose_once() {
+    let (dir, catalog) = fixture();
+    let owner = controller(
+        Arc::new(Store::open_in_memory()),
+        catalog,
+        crate::fixtures::shared_workspace(),
+        dir.path(),
+    );
+    let calls = Arc::new(AtomicUsize::new(0));
+    let parent = Parent::new(
+        ControllerSlot::Unavailable(Box::new(Composer {
+            calls: Arc::clone(&calls),
+            failures: 1,
+            controller: Some(owner.clone()),
+        })),
+        "source".into(),
+        false,
+        untimed_budget(),
+        Default::default(),
+    );
+    let tools = parent.tools();
+    let failed = invoke(tools[0].as_ref(), "{}", "list-1").await;
+    assert!(failed.is_error);
+    assert!(
+        failed.content.contains(
+            "Workflow controller unavailable: workflow runtime is already active for this workspace"
+        ),
+        "{}",
+        failed.content
+    );
+    assert!(
+        failed
+            .content
+            .contains("the next workflow call tries again")
+    );
+    let (list, inspect) = tokio::join!(
+        invoke(tools[0].as_ref(), "{}", "list-2"),
+        invoke(
+            tools[1].as_ref(),
+            r#"{"name":"documentation-review"}"#,
+            "inspect"
+        ),
+    );
+    assert!(!list.is_error, "{}", list.content);
+    assert!(!inspect.is_error, "{}", inspect.content);
+    assert_eq!(
+        calls.load(Ordering::SeqCst),
+        2,
+        "the failed call and one composition shared by both concurrent calls"
+    );
+    assert!(!invoke(tools[0].as_ref(), "{}", "list-3").await.is_error);
+    assert_eq!(
+        calls.load(Ordering::SeqCst),
+        2,
+        "a ready slot never composes"
+    );
+    owner.close().await;
+}
+#[tokio::test]
+async fn an_approval_starts_only_the_definition_it_named() {
+    let (dir, _) = fixture();
+    let workflows = dir.path().join(".otto/workflows");
+    let owner = Controller::new(
+        Arc::new(Store::open_in_memory()),
+        crate::workflow::service::DiskDefinitions::new(
+            vec![workflows.clone()],
+            vec![dir.path().join(".otto/agents")],
+        ),
+        Arc::new(FakeExecutor),
+        crate::fixtures::shared_workspace().into(),
+        dir.path().join("transcripts"),
+        crate::workflow::RuntimeIdentity::default(),
+        1,
+    );
+    let parent = Parent::new(
+        ControllerSlot::Ready(owner.clone()),
+        "source".into(),
+        false,
+        untimed_budget(),
+        Default::default(),
+    );
+    let service = approvals();
+    let approved = through_approvals(parent.tools(), &service, "source");
+    let start = r#"{"name":"documentation-review","input":"scope"}"#;
+    let first = invoke(approved[2].as_ref(), start, "first").await;
+    assert!(!first.is_error, "{}", first.content);
+    let request = service
+        .events(crate::fixtures::shared_workspace(), Some("source"), 0)
+        .unwrap()
+        .into_iter()
+        .next()
+        .unwrap()
+        .request;
+    let path = workflows.join("documentation-review.toml");
+    let edited = std::fs::read_to_string(&path)
+        .unwrap()
+        .replace("Report findings only.", "Report findings and severities.");
+    std::fs::write(&path, edited).unwrap();
+    // The approval of the earlier definition does not start the edited one.
+    let stale = approved_call(parent.tools()[2].as_ref(), start, "stale", &request).await;
+    assert!(stale.is_error);
+    assert!(
+        stale.content.contains("changed after approval"),
+        "{}",
+        stale.content
+    );
+    assert_eq!(owner.list().unwrap().len(), 1);
+    // A new approval names the edited definition and starts it.
+    let second = invoke(approved[2].as_ref(), start, "second").await;
+    assert!(!second.is_error, "{}", second.content);
+    let run_id = serde_json::from_str::<serde_json::Value>(&second.content).unwrap()["run_id"]
+        .as_str()
+        .unwrap()
+        .to_string();
+    assert!(
+        owner.get(&run_id).unwrap().definition.steps[0]
+            .prompt
+            .contains("Report findings and severities.")
+    );
+    owner.close().await;
 }

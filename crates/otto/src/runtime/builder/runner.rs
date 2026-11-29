@@ -380,10 +380,6 @@ impl Runner {
         &self.skills
     }
 
-    pub fn agents(&self) -> &crate::subagent::Catalog {
-        &self.agents
-    }
-
     pub fn subagents(&self) -> Option<Arc<crate::subagent::runner::Runner>> {
         self.subagents.clone()
     }
@@ -581,7 +577,6 @@ impl Runner {
             subagents: None,
             skills: Catalog::default(),
             discovered_skills: Catalog::default(),
-            agents: crate::subagent::Catalog::default(),
             connecting_mcp: None,
             task_control,
             memory_client: None,

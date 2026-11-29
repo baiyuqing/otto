@@ -1,5 +1,6 @@
 //! Input submission, skill completions and suggestions.
 
+use super::queued_input::QueuedInput;
 use super::*;
 
 impl App {
@@ -74,13 +75,13 @@ impl App {
     fn queue_input(&mut self, line: &str) {
         if self.attached {
             if line.starts_with('/') {
-                self.queued_input = Some(line.into())
+                self.queued_input.queue(line.into(), None)
             } else {
                 self.push_system("Queued as the next turn (Ctrl+U withdraws it).");
                 self.outgoing.push(Action::Prompt(line.into()));
             }
         } else {
-            self.queued_input = Some(line.into());
+            self.queued_input.queue(line.into(), None);
         }
     }
     pub(crate) fn submit_queued_input(
@@ -88,32 +89,31 @@ impl App {
         backend: &Backend<'_>,
         cancel: &CancellationToken,
     ) -> Option<Action> {
-        if self.has_writes() || (self.queued_input_id.is_some() && self.busy()) {
+        if self.has_writes() || (self.queued_input.local_input_id().is_some() && self.busy()) {
             return None;
         }
-        if self
-            .queued_input
-            .as_ref()
-            .is_some_and(|line| !line.starts_with('/'))
+        if self.queued_input.is_prompt()
             && let Backend::Local(controller) = backend
             && controller.pending_approval().is_some()
         {
             return None;
         }
-        let line = self.queued_input.take()?;
-        let input_id = self.queued_input_id.take();
-        if let Some(input_id) = input_id {
-            return Some(Action::LocalPrompt {
-                text: line,
+        match self.queued_input.take() {
+            QueuedInput::None => None,
+            QueuedInput::LocalPrompt { text, input_id } => Some(Action::LocalPrompt {
+                text,
                 input_id,
                 delivery: otto_core::model::InputDelivery::Queued,
-            });
+            }),
+            QueuedInput::Command(line) | QueuedInput::Prompt(line) => {
+                match self.dispatch_line(&line, backend, cancel) {
+                    Some(Action::Prompt(line)) if !self.attached => {
+                        Some(Action::QueuedPrompt(line))
+                    }
+                    action => action,
+                }
+            }
         }
-        let action = self.dispatch_line(&line, backend, cancel);
-        if !self.attached && matches!(action, Some(Action::Prompt(_))) {
-            self.next_input_delivery = Some(otto_core::model::InputDelivery::Queued);
-        }
-        action
     }
     pub(crate) fn submit_input(
         &mut self,
@@ -170,8 +170,8 @@ impl App {
                 return None;
             }
         }
-        if self.queued_input.is_some() && !current.starts_with('/') {
-            if let Some(id) = &self.queued_input_id {
+        if self.queued_input.is_queued() && !current.starts_with('/') {
+            if let Some(id) = self.queued_input.local_input_id() {
                 self.push_system(format!("[{id}] still queued; new text retained in the editor. Ctrl+U withdraws the queued input; /inputs shows status."));
             }
             return None;
@@ -206,8 +206,7 @@ impl App {
             self.awaiting_user_echo = Some(line.clone());
         }
         if self.has_writes() && !line.starts_with('/') {
-            self.queued_input = Some(line);
-            self.queued_input_id = local_id;
+            self.queued_input.queue(line, local_id);
             return None;
         }
         if self.busy() && !line.starts_with('/') {

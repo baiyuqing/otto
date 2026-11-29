@@ -114,5 +114,5 @@ async fn local_and_attached_app_lifecycle_feed_the_reporter() {
     app.finish_turn(Completion::Succeeded);
     assert_eq!(output(&mut app.program_status), record("done"));
     app.enable_program_status::<ratatui::backend::TestBackend>();
-    assert!(!app.program_status.enabled);
+    assert_eq!(app.program_status.sink, Sink::Off);
 }

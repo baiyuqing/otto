@@ -43,7 +43,7 @@ async fn a_busy_turn_does_not_consume_or_queue_an_image_draft() {
         .push(otto_core::model::Block::image("iVBORw0KGgo=", "image/png"));
     app.start_turn();
     assert_eq!(local_enter(&mut app, &controller), None);
-    assert!(app.queued_input.is_none());
+    assert!(!app.queued_input.is_queued());
     assert!(app.queued_steer.is_none());
     assert_eq!(app.draft_images.len(), 1);
     assert_eq!(
@@ -182,7 +182,7 @@ async fn recovery_is_explicit_session_scoped_draft_and_does_not_replay() {
     let mut app = App::new(&Backend::Local(&controller));
     app.refresh_tasks(&Backend::Local(&controller));
     assert!(app.drain_actions().is_empty());
-    assert!(app.queued_input.is_none());
+    assert!(!app.queued_input.is_queued());
     assert!(
         app.entries
             .iter()
@@ -214,8 +214,7 @@ async fn withdrawn_queue_is_recoverable_by_id_without_execution() {
         &Backend::Local(&controller),
         &CancellationToken::new(),
     );
-    assert!(app.queued_input.is_none());
-    assert!(app.queued_input_id.is_none());
+    assert!(!app.queued_input.is_queued());
     assert_eq!(
         controller.input_submissions().unwrap()[0].state,
         "withdrawn"
@@ -251,7 +250,7 @@ async fn process_restart_restores_uncertain_intent_only_not_an_action() {
     restored.refresh_tasks(&Backend::Local(&restarted));
     assert_eq!(restarted.input_submissions().unwrap()[0].id, record.id);
     assert!(restored.drain_actions().is_empty());
-    assert!(restored.queued_input.is_none());
+    assert!(!restored.queued_input.is_queued());
     assert!(!restarted.has_input(&record.id));
     assert!(
         !restarted
@@ -389,14 +388,14 @@ async fn queued_id_is_held_during_wait_and_drains_after_wake_finishes() {
     );
     app.composer.set_input("after children finish");
     local_enter(&mut app, &controller);
-    let id = app.queued_input_id.clone().unwrap();
+    let id = app.queued_input.local_input_id().unwrap().to_owned();
     app.writes.clear();
     app.start_operation("waiting for children");
     assert!(
         app.submit_queued_input(&Backend::Local(&controller), &CancellationToken::new())
             .is_none()
     );
-    assert_eq!(app.queued_input_id.as_deref(), Some(id.as_str()));
+    assert_eq!(app.queued_input.local_input_id(), Some(id.as_str()));
     app.end_turn();
     let action = app.submit_queued_input(&Backend::Local(&controller), &CancellationToken::new());
     assert!(matches!(action, Some(Action::LocalPrompt { input_id, .. }) if input_id == id));
@@ -445,4 +444,26 @@ async fn admission_rejection_keeps_id_and_recoverable_text() {
     );
     assert!(!controller.has_input(&record.id));
     assert_eq!(controller.input_submissions().unwrap()[0].text, text);
+}
+
+#[tokio::test]
+async fn session_change_in_refresh_drops_the_queued_prompt_and_its_input_id() {
+    let (_workspace, _sessions, controller, mut app) = local().await;
+    app.enqueue(
+        0,
+        Request::Command(backend::Command::Rename("pending".into())),
+    );
+    app.composer.set_input("queued before the change");
+    local_enter(&mut app, &controller);
+    assert!(app.queued_input.local_input_id().is_some());
+
+    app.info.session_id = "previous-session".into();
+    app.refresh(&Backend::Local(&controller));
+
+    assert!(!app.queued_input.is_queued());
+    assert_eq!(app.queued_input.local_input_id(), None);
+    app.writes.clear();
+    app.queued_input.queue("/help".into(), None);
+    let action = app.submit_queued_input(&Backend::Local(&controller), &CancellationToken::new());
+    assert!(!matches!(action, Some(Action::LocalPrompt { .. })));
 }

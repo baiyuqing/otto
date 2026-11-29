@@ -203,8 +203,7 @@ pub(super) async fn run_turn<B: Backend>(
             Ok(Some(reply)) => {
                 app.push_system(reply.text);
                 if reply.queued {
-                    app.queued_input = Some(line);
-                    app.queued_input_id = input_id.map(str::to_owned);
+                    app.queued_input.queue(line, input_id.map(str::to_owned));
                 }
                 return Ok(());
             }

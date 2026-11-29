@@ -215,8 +215,7 @@ impl App {
             self.session_changes.clear();
             // The run that owned the tracked guidance ended with the session.
             self.queued_steer = None;
-            self.queued_input = None;
-            self.queued_input_id = None;
+            self.queued_input.clear();
             self.pending_steers.clear();
             self.delivered_steers.clear();
             self.new_messages = false;

@@ -55,7 +55,7 @@ pub(super) fn standing_set(
                 && !record.key.is_empty()
                 && matches!(record.kind.as_str(), "preference" | "instruction")
                 && (kinds.is_empty() || kinds.contains(&record.kind))
-                && record.state == RecordState::Active
+                && record.state() == RecordState::Active
                 && !record.review_due(now)
                 && (include_expired || !record.expired(now))
         })
@@ -104,9 +104,9 @@ pub(super) fn check_standing_budget(
 /// update time, verification time and review deadline.
 fn list_lifecycle_matches(record: &Record, request: &ListRequest) -> bool {
     let state_listed = if request.states.is_empty() {
-        record.state == RecordState::Active
+        record.state() == RecordState::Active
     } else {
-        request.states.contains(&record.state)
+        request.states.contains(&record.state())
     };
     state_listed
         && request
@@ -185,7 +185,7 @@ impl FileStore {
                 record.scope == key.scope && record.kind == key.kind && record.key == key.key
             })
             // An active record wins over an inactive one that kept the same key.
-            .min_by_key(|record| record.state != RecordState::Active)
+            .min_by_key(|record| record.state() != RecordState::Active)
             .cloned()
             .ok_or_else(|| Error::new(ErrorKind::NotFound))
     }
@@ -264,11 +264,7 @@ impl FileStore {
             None => self.write(|snapshot| {
                 let mut desired = input;
                 desired.revision = 1;
-                if crate::memory::evidence::condition_changed(&desired) {
-                    desired.state = RecordState::NeedsReview;
-                    desired.state_reason =
-                        "applicability condition changed; verify and rebind".into();
-                }
+                desired.absorb_stored_marker(crate::memory::evidence::CONDITION_CHANGED_REASON)?;
                 self.insert_new(snapshot, &desired, enforce_standing)
                     .map_err(|error| match error.kind {
                         ErrorKind::Conflict if error.conflict.is_none() => {
@@ -305,22 +301,19 @@ impl FileStore {
                 desired.revision = existing.revision + 1;
                 // Ordinary updates omit the evidence namespace; only an explicit
                 // binding (including an empty one) may replace existing evidence.
+                // The condition-changed entry belongs to that namespace.
                 if !desired
-                    .metadata
+                    .stored_metadata()
                     .keys()
                     .any(|key| key.starts_with("evidence."))
                 {
-                    for (key, value) in &existing.metadata {
+                    for (key, value) in existing.stored_metadata() {
                         if key.starts_with("evidence.") {
-                            desired.metadata.insert(key.clone(), value.clone());
+                            desired.metadata.insert(key, value);
                         }
                     }
                 }
-                if crate::memory::evidence::condition_changed(&desired) {
-                    desired.state = RecordState::NeedsReview;
-                    desired.state_reason =
-                        "applicability condition changed; verify and rebind".into();
-                }
+                desired.absorb_stored_marker(crate::memory::evidence::CONDITION_CHANGED_REASON)?;
                 validate_record(&desired)?;
                 self.replace_record(snapshot, &desired, enforce_standing)?;
                 Ok(desired)
@@ -414,11 +407,11 @@ impl FileStore {
     ) -> Result<()> {
         self.check_evidence(snapshot, record, retiring_id)?;
         if !record.key.is_empty()
-            && record.state == RecordState::Active
+            && record.state() == RecordState::Active
             && snapshot.records.iter().any(|other| {
                 other.id != record.id
                     && Some(other.id.as_str()) != retiring_id
-                    && other.state == RecordState::Active
+                    && other.state() == RecordState::Active
                     && other.scope == record.scope
                     && other.kind == record.kind
                     && other.key == record.key

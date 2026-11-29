@@ -192,8 +192,9 @@ pub(crate) fn validate_record(record: &Record) -> Result<()> {
         return Err(invalid_record_limit("record text", MAX_RECORD_TEXT_BYTES));
     }
     validate_labels(&record.labels, true)?;
-    validate_metadata(&record.metadata, true)?;
-    super::evidence::read(&record.metadata)?;
+    let stored = record.stored_metadata();
+    validate_metadata(&stored, true)?;
+    super::evidence::read(&stored)?;
     validate_provenance(&record.source, true, true)?;
     if !valid_confidence(record.confidence) {
         return Err(invalid_record("record confidence"));
@@ -227,7 +228,7 @@ pub(crate) fn validate_record(record: &Record) -> Result<()> {
 /// The lifecycle fields: the replacement id belongs to `Superseded` only, the
 /// reason is bounded text, and the verification and review times are valid.
 fn validate_record_lifecycle(record: &Record) -> Result<()> {
-    if record.state == RecordState::Superseded {
+    if record.state() == RecordState::Superseded {
         if !valid_opaque_id(&record.superseded_by, MAX_ID_BYTES)
             || record.superseded_by == record.id
         {
@@ -419,8 +420,9 @@ pub(crate) fn validate_proposed_record(record: &Record, action: CandidateAction)
         return Err(invalid_record("proposed content"));
     }
     validate_labels(&record.labels, true)?;
-    validate_metadata(&record.metadata, true)?;
-    super::evidence::read(&record.metadata)?;
+    let stored = record.stored_metadata();
+    validate_metadata(&stored, true)?;
+    super::evidence::read(&stored)?;
     if !valid_confidence(record.confidence) {
         return Err(invalid_record("proposed confidence"));
     }

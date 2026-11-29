@@ -234,7 +234,7 @@ pub(crate) fn state_text(input: &ProposalInput) -> String {
         target.kind,
         target.key,
         target.revision,
-        target.state.as_str(),
+        target.state().as_str(),
         target.text
     ));
     for item in &input.evidence {

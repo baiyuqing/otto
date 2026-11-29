@@ -344,7 +344,7 @@ fn reviewing_a_supersede_or_correct_mints_the_replacement_id_and_retires_the_tar
                 id: target.id.clone(),
             })
             .expect("target stays readable");
-        assert_eq!(retired.state, retired_state, "{action:?}");
+        assert_eq!(retired.state(), retired_state, "{action:?}");
         assert_eq!(retired.revision, target.revision + 1);
     }
 }

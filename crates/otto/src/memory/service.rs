@@ -38,12 +38,12 @@ use super::{
     BindOptions, Candidate, CandidateListRequest, CandidateState, CopyStatus, Error, ErrorKind,
     ForgetCleanupEntry, ForgetRequest, ForgetResult, ListRequest, MAX_QUERY_BYTES,
     MAX_QUERY_TERM_BYTES, MAX_QUERY_TERMS, Origin, PolicyDecision, PolicyRequest, ProposeRequest,
-    RecallRequest, RecallResult, Record, RecordHistory, RecordKey, RecordRef, RecordState,
-    RememberRequest, RestoreRequest, Result, RetrievalRequest, ReviewDecision, ReviewRequest,
-    ReviewResult, Scope, SearchRequest, SearchResult, SetStateRequest, StandingUsage,
-    StoreForgetRequest, StoreRestoreRequest, StoreReviewRequest, StoreSetStateRequest,
-    StoreVerifyRequest, TokenEstimator, Tombstone, UpsertRequest, VerifyRequest,
-    decide_default_policy, new_id,
+    RecallRequest, RecallResult, Record, RecordHistory, RecordKey, RecordPhase, RecordRef,
+    RecordState, RememberRequest, RestoreRequest, Result, RetrievalRequest, ReviewDecision,
+    ReviewRequest, ReviewResult, Scope, SearchRequest, SearchResult, SetStateRequest,
+    StandingUsage, StoreForgetRequest, StoreRestoreRequest, StoreReviewRequest,
+    StoreSetStateRequest, StoreVerifyRequest, TokenEstimator, Tombstone, UpsertRequest,
+    VerifyRequest, decide_default_policy, new_id,
 };
 
 /// The copies of a forgotten record's text that live outside the store and
@@ -316,7 +316,7 @@ impl Service {
             created_at,
             updated_at: now,
             expires_at: request.expires_at,
-            state: RecordState::Active,
+            phase: RecordPhase::Active,
             verified_at: None,
             review_at: request.review_at,
             superseded_by: String::new(),

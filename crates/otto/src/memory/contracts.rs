@@ -459,7 +459,9 @@ pub struct Record {
     /// new revision but leaves this time unchanged.
     pub updated_at: DateTime<Utc>,
     pub expires_at: Option<DateTime<Utc>>,
-    pub state: RecordState,
+    /// The lifecycle phase, including whether a rebind is required; see
+    /// [`Record::state`].
+    pub phase: RecordPhase,
     /// The last explicit verification by a human or an evidence-backed
     /// action. Reading, recall and listing never set it.
     pub verified_at: Option<DateTime<Utc>>,
@@ -488,7 +490,7 @@ impl Default for Record {
             created_at: DateTime::UNIX_EPOCH,
             updated_at: DateTime::UNIX_EPOCH,
             expires_at: None,
-            state: RecordState::Active,
+            phase: RecordPhase::Active,
             verified_at: None,
             review_at: None,
             superseded_by: String::new(),
@@ -498,6 +500,53 @@ impl Default for Record {
 }
 
 impl Record {
+    pub fn state(&self) -> RecordState {
+        self.phase.state()
+    }
+
+    /// The metadata as stored in the record file: `metadata` plus the
+    /// condition-changed entry while a rebind is required.
+    pub fn stored_metadata(&self) -> std::collections::BTreeMap<String, String> {
+        let mut stored = self.metadata.clone();
+        if self.phase.rebind_required() {
+            stored.insert(super::evidence::CONDITION_CHANGED.into(), "true".into());
+        }
+        stored
+    }
+
+    /// Converts the condition-changed entry of `metadata`, if any, into the
+    /// rebind requirement of `phase`. An active record becomes `NeedsReview`
+    /// with `reason`. Rejects any value other than "true".
+    pub(crate) fn absorb_stored_marker(&mut self, reason: &str) -> Result<()> {
+        let Some(value) = self.metadata.remove(super::evidence::CONDITION_CHANGED) else {
+            return Ok(());
+        };
+        if value != "true" {
+            return Err(invalid_request("invalid condition_changed metadata"));
+        }
+        if self.phase == RecordPhase::Active {
+            self.state_reason = reason.into();
+        }
+        self.phase = match self.phase {
+            RecordPhase::Active => self.phase.needs_rebind(),
+            RecordPhase::NeedsReview { .. } => RecordPhase::NeedsReview {
+                rebind_required: true,
+            },
+            RecordPhase::Superseded { .. } => RecordPhase::Superseded {
+                rebind_required: true,
+            },
+            RecordPhase::Retracted { .. } => RecordPhase::Retracted {
+                rebind_required: true,
+            },
+        };
+        Ok(())
+    }
+
+    /// Whether the record must be rebound before it can become active.
+    pub fn rebind_required(&self) -> bool {
+        self.phase.rebind_required()
+    }
+
     /// Whether the review deadline has passed at `now`.
     pub fn review_due(&self, now: DateTime<Utc>) -> bool {
         self.review_at.is_some_and(|review_at| review_at <= now)
@@ -511,7 +560,7 @@ impl Record {
     /// Whether normal recall and the standing set may use the record at
     /// `now`: active, not expired, review not due.
     pub fn effective(&self, now: DateTime<Utc>) -> bool {
-        self.state == RecordState::Active && !self.expired(now) && !self.review_due(now)
+        self.phase == RecordPhase::Active && !self.expired(now) && !self.review_due(now)
     }
 }
 
@@ -644,8 +693,10 @@ pub(crate) fn generate_distinct_ids(
     Ok(ids)
 }
 
+mod record_phase;
 mod requests;
 
+pub use record_phase::{RebindRequired, RecordPhase};
 pub use requests::*;
 
 #[cfg(test)]

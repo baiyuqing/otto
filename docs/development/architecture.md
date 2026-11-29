@@ -172,6 +172,13 @@ Lost acknowledgements retain existing command/receipt and unknown-effect rules.
 Run `otto_core::conformance::{session,mailbox}` against every implementation
 and wrapper, with reopen support for durable state.
 
+A memory record's lifecycle phase (`RecordPhase` in `otto::memory`) includes
+whether the evidence condition changed and the record must be rebound before it
+can become active; an active phase carries no such requirement. The record file
+stores the requirement as the metadata entry `evidence.condition_changed`; the
+file loader converts it into the phase and the writer renders it back, so it is
+absent from `Record::metadata`.
+
 ## Core contracts
 
 - Use neutral model validation and owned `Clone` values. Both `MemorySession`

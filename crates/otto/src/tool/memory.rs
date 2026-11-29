@@ -178,7 +178,7 @@ impl Tool for MemorySearchTool {
                 record.kind,
                 record.key,
                 record.revision,
-                record.state.as_str(),
+                record.state().as_str(),
                 superseded_by,
                 record.text
             );
@@ -354,7 +354,7 @@ impl Tool for RememberTool {
                 Ok(current) => current,
                 Err(error) => return error_result(error),
             };
-            if crate::memory::evidence::condition_changed(&current) {
+            if current.rebind_required() {
                 return error_result(
                     "evidence needs explicit verification and rebinding; supply evidence and applicability",
                 );

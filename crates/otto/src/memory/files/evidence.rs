@@ -25,7 +25,7 @@ impl FileStore {
             .unwrap_or_default();
         let mut pending = Vec::new();
         for anchor in anchors {
-            let is_retained = record.state != RecordState::Active && retained.contains(&anchor);
+            let is_retained = record.state() != RecordState::Active && retained.contains(&anchor);
             if let Evidence::Record { id, revision, .. } = anchor {
                 let source = snapshot.record(&record.scope, &id);
                 if source.is_none() && !is_retained {
@@ -75,7 +75,7 @@ impl FileStore {
             let now = Utc::now();
             for index in 0..snapshot.records.len() {
                 let current = &snapshot.records[index];
-                if current.state != RecordState::Active
+                if current.state() != RecordState::Active
                     || !evidence_invalidated(snapshot, current, now)?
                 {
                     continue;
@@ -85,12 +85,8 @@ impl FileStore {
                     .revision
                     .checked_add(1)
                     .ok_or_else(|| invalid_request("record revision overflow"))?;
-                desired.state = RecordState::NeedsReview;
-                desired.state_reason =
-                    "evidence changed or is no longer effective; verify and rebind".into();
-                desired
-                    .metadata
-                    .insert(evidence::CONDITION_CHANGED.into(), "true".into());
+                desired.phase = desired.phase.needs_rebind();
+                desired.state_reason = evidence::RECONCILED_REASON.into();
                 self.archive_current_revision(snapshot, &desired)?;
                 self.put_record(&desired)?;
                 snapshot.records[index] = desired;
@@ -104,23 +100,24 @@ impl FileStore {
 }
 
 /// True when any active record in `snapshot` must become `needs_review`, so a
-/// reader has to take the lock and reconcile.
+/// reader has to take the lock and reconcile. A record that is already
+/// `needs_review` is not reconciled again.
 pub(super) fn needs_reconcile(snapshot: &Snapshot) -> Result<bool> {
     let now = Utc::now();
     for record in &snapshot.records {
-        if record.state == RecordState::Active && evidence_invalidated(snapshot, record, now)? {
+        if record.state() == RecordState::Active && evidence_invalidated(snapshot, record, now)? {
             return Ok(true);
         }
     }
     Ok(false)
 }
 
-/// Whether `record` (an active record) must become `needs_review`: its
-/// condition-changed marker is set, or a record anchor's source has a
-/// different revision, is not effective at `now`, or is absent with a
-/// tombstone. An absent source without a tombstone only logs a warning.
+/// Whether `record` (an active record) must become `needs_review`: a record
+/// anchor's source has a different revision, is not effective at `now`, or is
+/// absent with a tombstone. An absent source without a tombstone only logs a
+/// warning.
 fn evidence_invalidated(snapshot: &Snapshot, record: &Record, now: DateTime<Utc>) -> Result<bool> {
-    let mut invalid = evidence::condition_changed(record);
+    let mut invalid = false;
     for anchor in evidence::read(&record.metadata)? {
         let Evidence::Record { id, revision, .. } = anchor else {
             continue;

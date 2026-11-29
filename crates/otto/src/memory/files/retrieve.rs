@@ -138,7 +138,7 @@ fn matching_terms(record: &Record, terms: &[String]) -> usize {
 
 fn passes_filters(record: &Record, request: &RetrievalRequest) -> bool {
     (request.kinds.is_empty() || request.kinds.contains(&record.kind))
-        && record.state == RecordState::Active
+        && record.state() == RecordState::Active
         && !record.review_due(request.now)
         && (request.include_expired || !record.expired(request.now))
 }

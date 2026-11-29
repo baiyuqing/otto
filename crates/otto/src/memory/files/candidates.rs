@@ -337,10 +337,7 @@ impl FileStore {
                         if state == RecordState::NeedsReview
                             && !crate::memory::evidence::read(&desired.metadata)?.is_empty()
                         {
-                            desired.metadata.insert(
-                                crate::memory::evidence::CONDITION_CHANGED.into(),
-                                "true".into(),
-                            );
+                            desired.phase = desired.phase.needs_rebind();
                         }
                         validate_record(&desired)?;
                         guard_record(self.guard(), &desired)?;

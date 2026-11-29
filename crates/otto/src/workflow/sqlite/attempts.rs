@@ -87,7 +87,7 @@ impl SqliteWorkflowStore {
                     .map_err(|_| op_error())?;
                 event(&transaction, run_id, "step_succeeded", step_id, "succeeded")?;
                 advance_ready(&transaction, run_id)?;
-                settle_run(&transaction, run_id)?;
+                settle_run(&transaction, run_id, RunOwner::Driver)?;
             }
             Err(error) => {
                 transaction
@@ -116,7 +116,7 @@ impl SqliteWorkflowStore {
                 // A failure is durable the moment it commits: settle the run here
                 // so a crash before the driver's next observation cannot leave it
                 // `running` with no owner.
-                settle_run(&transaction, run_id)?;
+                settle_run(&transaction, run_id, RunOwner::Driver)?;
             }
         }
         transaction.commit().map_err(|_| op_error())
@@ -157,8 +157,10 @@ impl SqliteWorkflowStore {
             step_id,
             "interrupted",
         )?;
-        // Keep the run non-retryable until every parallel owner has settled.
-        settle_run(&transaction, run_id)?;
+        // A sibling that is still running keeps the run `running`, so it is not
+        // retryable before every parallel attempt has settled; after that the
+        // interrupted step leaves it `paused` and no ready step is claimed.
+        settle_run(&transaction, run_id, RunOwner::Driver)?;
         transaction.commit().map_err(|_| op_error())
     }
 
@@ -209,9 +211,11 @@ impl SqliteWorkflowStore {
                 "interrupted",
             )?;
         }
-        // Settle every unfinished run in this workspace. A run whose steps all
-        // settled before the process died must reach its durable outcome instead
-        // of staying `running` with no owner.
+        // Settle every unfinished run in this workspace with no owner: no driver
+        // exists yet, so a run with a ready step is paused rather than left
+        // `running`, and a run whose steps all settled before the process died
+        // reaches its durable outcome. A paused run settles to `paused` again,
+        // so recovery is idempotent.
         let unfinished = {
             let mut statement = transaction
                 .prepare(
@@ -227,7 +231,7 @@ impl SqliteWorkflowStore {
                 .map_err(|_| op_error())?
         };
         for run_id in &unfinished {
-            settle_run(&transaction, run_id)?;
+            settle_run(&transaction, run_id, RunOwner::None)?;
         }
         transaction.commit().map_err(|_| op_error())?;
         Ok(running.len())

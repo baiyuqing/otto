@@ -2,6 +2,7 @@
 use crate::workflow::contracts::*;
 use crate::workflow::error::Error;
 use crate::workflow::repository::WorkflowStore;
+use crate::workflow::settlement::RunOwner;
 use chrono::{SecondsFormat, Utc};
 use otto_storage::drivers::sqlite::SqliteDriver;
 use otto_storage::{Connection, OptionalExtension, Transaction, params};
@@ -416,6 +417,10 @@ impl WorkflowStore for SqliteWorkflowStore {
 
     fn retry(&self, run_id: &str, step_id: &str) -> Result<(), Error> {
         SqliteWorkflowStore::retry(self, run_id, step_id)
+    }
+
+    fn resume(&self, run_id: &str) -> Result<(), Error> {
+        SqliteWorkflowStore::resume(self, run_id)
     }
 
     fn cancel_attempt(&self, run_id: &str, step_id: &str, attempt: u32) -> Result<(), Error> {

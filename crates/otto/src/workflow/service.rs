@@ -326,10 +326,8 @@ impl Controller {
             // An explicit retry starts a new root: the run's earlier root may
             // be the one that ran out.
             self.forget_budget(run_id);
-        } else if run.status == RunStatus::Paused {
-            return Err(Error::conflict(
-                "a paused or failed step must be selected for retry",
-            ));
+        } else {
+            self.store.resume(run_id)?;
         }
         let current = self.get(run_id)?;
         if current.status == RunStatus::Running {

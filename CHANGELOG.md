@@ -7,6 +7,16 @@ commit ledger; Git and release tags retain the full history. See the
 
 ## Unreleased
 
+- Workflow runs no longer stay `running` without an owner after a crash, a
+  graceful close or a step timeout. A run with an interrupted step, or with a
+  ready step that no attempt claimed, is now `paused` and stays `paused` across
+  restarts, so `otto workflow resume --retry` works. A step timeout no longer
+  starts steps queued for `[agents].max_parallel`. `otto workflow resume`
+  without `--retry` now starts the ready steps of a paused run that has no
+  failed or interrupted step, and is rejected for a failed run. Approving a
+  gate of a paused run keeps the run paused instead of recording it as
+  `canceled`. See [workflows](docs/manual/automation.md).
+
 - Starting or forking a workflow run is rejected before the run is stored when
   any step's prompt plus the run input exceeds 64 KiB. Before, the run was
   stored and paused at that step, and every retry failed the same way. See

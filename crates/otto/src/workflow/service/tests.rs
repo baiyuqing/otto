@@ -166,4 +166,5 @@ mod concurrency;
 mod controller;
 mod definitions;
 mod recovery;
+mod resume;
 mod store;

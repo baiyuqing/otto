@@ -1,6 +1,7 @@
-//! Pause, approval and retry transitions for [`SqliteWorkflowStore`].
+//! Pause, approval, retry and resume transitions for [`SqliteWorkflowStore`].
 
 use super::*;
+use crate::workflow::settlement::{self, Resume};
 
 impl SqliteWorkflowStore {
     pub(super) fn pause_run(&self, run_id: &str, error: &str) -> Result<(), Error> {
@@ -55,14 +56,10 @@ impl SqliteWorkflowStore {
                 "interrupted",
             )?;
         }
-        transaction
-            .execute(
-                "UPDATE workflow_runs SET status = 'paused', updated_at = ?2
-                 WHERE id = ?1 AND status IN ('running','waiting')",
-                params![run_id, timestamp()],
-            )
-            .map_err(|_| op_error())?;
-        event(&transaction, run_id, "run_paused", "", "paused")?;
+        // No driver claims the run's ready steps after this, so a run with an
+        // interrupted or ready step is paused; a run that only waits for an
+        // approval answer stays `waiting`.
+        settle_run(&transaction, run_id, RunOwner::None)?;
         transaction.commit().map_err(|_| op_error())
     }
 
@@ -143,7 +140,7 @@ impl SqliteWorkflowStore {
             step_id,
             "waiting",
         )?;
-        settle_run(&transaction, run_id)?;
+        settle_run(&transaction, run_id, RunOwner::Driver)?;
         transaction.commit().map_err(|_| op_error())?;
         Ok(ApprovalRequest {
             id: request_id,
@@ -189,6 +186,14 @@ impl SqliteWorkflowStore {
             )
             .map_err(|_| op_error())?;
         if approved {
+            // A paused run has no driver and resumes only through an explicit
+            // resume or retry, so the answer settles it without one. For a
+            // running or waiting run the controller launches a driver when the
+            // answer leaves it running.
+            let owner = match run_status(&transaction, &row.0)? {
+                RunStatus::Paused => RunOwner::None,
+                _ => RunOwner::Driver,
+            };
             transaction
                 .execute(
                     "UPDATE workflow_steps SET status = 'succeeded', result = 'approved'
@@ -204,7 +209,7 @@ impl SqliteWorkflowStore {
                 "succeeded",
             )?;
             advance_ready(&transaction, &row.0)?;
-            settle_run(&transaction, &row.0)?;
+            settle_run(&transaction, &row.0, owner)?;
         } else {
             transaction
                 .execute(
@@ -249,7 +254,7 @@ impl SqliteWorkflowStore {
     pub(super) fn settle(&self, run_id: &str) -> Result<(), Error> {
         let mut connection = self.connection.lock().map_err(|_| op_error())?;
         let transaction = connection.transaction().map_err(|_| op_error())?;
-        settle_run(&transaction, run_id)?;
+        settle_run(&transaction, run_id, RunOwner::Driver)?;
         transaction.commit().map_err(|_| op_error())
     }
 
@@ -314,7 +319,33 @@ impl SqliteWorkflowStore {
         event(&transaction, run_id, "step_ready", step_id, "ready")?;
         event(&transaction, run_id, "run_resumed", "", "running")?;
         advance_ready(&transaction, run_id)?;
-        settle_run(&transaction, run_id)?;
+        settle_run(&transaction, run_id, RunOwner::Driver)?;
+        transaction.commit().map_err(|_| op_error())
+    }
+
+    /// Resumes a run without retrying a step, as [`settlement::resume`]
+    /// decides: a paused run with no failed or interrupted step becomes
+    /// `running`, its unblocked pending steps become ready, and it settles for
+    /// the driver that the controller launches.
+    pub(super) fn resume(&self, run_id: &str) -> Result<(), Error> {
+        let mut connection = self.connection.lock().map_err(|_| op_error())?;
+        let transaction = connection.transaction().map_err(|_| op_error())?;
+        let status = run_status(&transaction, run_id)?;
+        match settlement::resume(status, &step_counts(&transaction, run_id)?) {
+            Resume::Reject(message) => return Err(Error::conflict(message)),
+            Resume::Unchanged => return Ok(()),
+            Resume::Admit => {}
+        }
+        transaction
+            .execute(
+                "UPDATE workflow_runs SET status = 'running', updated_at = ?2
+                 WHERE id = ?1 AND status = 'paused'",
+                params![run_id, timestamp()],
+            )
+            .map_err(|_| op_error())?;
+        event(&transaction, run_id, "run_resumed", "", "running")?;
+        advance_ready(&transaction, run_id)?;
+        settle_run(&transaction, run_id, RunOwner::Driver)?;
         transaction.commit().map_err(|_| op_error())
     }
 }

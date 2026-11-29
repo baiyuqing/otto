@@ -111,7 +111,7 @@ async fn live_saved_workflow_human_gate_terminal_wake_reopen_and_new_isolation()
         .await
         .unwrap();
     let parent = crate::workflow::tool::Parent::new(
-        Ok(owner.clone()),
+        crate::workflow::tool::ControllerSlot::Ready(owner.clone()),
         source_id.clone(),
         true,
         std::sync::Arc::new(otto_core::agent::budget::SessionBudgetCell::new(
@@ -119,7 +119,12 @@ async fn live_saved_workflow_human_gate_terminal_wake_reopen_and_new_isolation()
         )),
         Default::default(),
     );
-    let runner = Runner::scripted_with_tools(source.clone(), provider, tasks, parent.tools());
+    let tools = crate::workflow::conversation_tests::through_approvals(
+        parent.tools(),
+        &Arc::new(crate::approval::Service::in_memory().unwrap()),
+        &source_id,
+    );
+    let runner = Runner::scripted_with_tools(source.clone(), provider, tasks, tools);
     runner
         .run("Review scope", &mut |_| {}, &CancellationToken::new())
         .await
@@ -258,6 +263,9 @@ async fn live_saved_workflow_human_gate_terminal_wake_reopen_and_new_isolation()
                 Default::default(),
                 otto_core::agent::budget::untimed(),
             ),
+            crate::workflow::service::StartAdmission::Approved {
+                definition_hash: &owner.inspect("documentation-review").unwrap().hash,
+            },
         )
         .await
         .unwrap();
@@ -507,4 +515,230 @@ async fn a_parent_agent_tool_round_finishes_before_the_child_and_wakes_later() {
     let notifications = tasks.notifications().snapshot();
     assert_eq!(notifications.len(), 1, "{notifications:?}");
     assert_eq!(notifications[0].kind, Some(NotificationKind::TaskFinished));
+}
+
+/// An approval-only workflow: starting it runs no agent.
+fn gate_definition(description: &str) -> String {
+    format!(
+        "version = 1\ndescription = \"{description}\"\n[[steps]]\nid = \"gate\"\nkind = \"approval\"\nprompt = \"Accept?\"\n"
+    )
+}
+
+#[tokio::test]
+async fn a_composed_controller_reads_definitions_added_and_edited_after_composition() {
+    let (dir, _) = crate::workflow::conversation_tests::fixture();
+    let builder = builder(dir.path());
+    let controller =
+        crate::runtime::workflow::shared_controller(&builder, &runtime(), &mut Vec::new())
+            .await
+            .unwrap();
+    assert!(controller.inspect("gate-only").is_err());
+    let path = dir.path().join(".otto/workflows/gate-only.toml");
+    std::fs::write(&path, gate_definition("first")).unwrap();
+    let first = controller.start("gate-only", "").await.unwrap();
+    std::fs::write(&path, gate_definition("second")).unwrap();
+    let second = controller.start("gate-only", "").await.unwrap();
+    assert_eq!(first.definition.description, "first");
+    assert_eq!(second.definition.description, "second");
+    assert_eq!(
+        controller.get(&first.id).unwrap().definition.description,
+        "first",
+        "a started run keeps its stored definition"
+    );
+    let agent = dir.path().join(".otto/agents/review/AGENT.md");
+    let text = std::fs::read_to_string(&agent).unwrap();
+    std::fs::write(
+        &agent,
+        text.replace("write_policy: read_only", "write_policy: propose_only"),
+    )
+    .unwrap();
+    assert_eq!(
+        controller.inspect("documentation-review").unwrap().agents[0].write_policy,
+        crate::workflow::SnapshotWritePolicy::ProposeOnly
+    );
+    crate::runtime::workflow::close(&builder).await;
+}
+
+async fn call_tool(
+    tool: &dyn Tool,
+    arguments: &str,
+    operation: &str,
+) -> otto_core::tool::ToolResult {
+    let arguments = serde_json::value::RawValue::from_string(arguments.into()).unwrap();
+    let operation = otto_core::model::OperationId::new(operation).unwrap();
+    tool.execute_call(
+        otto_core::tool::ToolCall {
+            tool_call_id: "provider-call",
+            operation_id: &operation,
+            name: &tool.definition().name,
+            arguments: &arguments,
+            attempt: 1,
+        },
+        &CancellationToken::new(),
+    )
+    .await
+}
+
+#[tokio::test]
+async fn a_session_composes_the_controller_after_the_lock_is_released_and_binds_once() {
+    use crate::fixtures::subagent_doubles::{
+        FakeProvider, assistant_text, assistant_tool_call, match_any,
+    };
+    let (dir, _) = crate::workflow::conversation_tests::fixture();
+    let builder = builder_for(shared_with_no_session(dir.path(), false), dir.path());
+    let provider = FakeProvider::new();
+    provider.add_route(
+        match_any,
+        vec![
+            assistant_tool_call("blocked", "workflow_list", "{}", Usage::default()),
+            assistant_text("blocked", Usage::default()),
+            assistant_tool_call("composed", "workflow_list", "{}", Usage::default()),
+            assistant_text("composed", Usage::default()),
+        ],
+    );
+    TEST_PROVIDERS
+        .lock()
+        .unwrap()
+        .push((builder.home.clone(), provider));
+    // The workflow runner needs sub-agents to execute steps.
+    TEST_SCRIPTED_SUBAGENT_HOMES
+        .lock()
+        .unwrap()
+        .push(builder.home.clone());
+    let held =
+        crate::runtime::workflow::lock_workspace(&builder.home, &builder.workspace_path).unwrap();
+    let session = builder.create_session(&runtime()).unwrap();
+    let runner = builder.build_runner(&session, &runtime()).await.unwrap();
+    let cancel = CancellationToken::new();
+    runner.run("list", &mut |_| {}, &cancel).await.unwrap();
+    assert!(builder.workflows.get().is_none());
+    drop(held);
+    runner
+        .run("list again", &mut |_| {}, &cancel)
+        .await
+        .unwrap();
+    let results: Vec<String> = session
+        .messages()
+        .into_iter()
+        .flat_map(|message| message.blocks)
+        .filter(|block| {
+            block.block_type == otto_core::model::BlockType::ToolResult
+                && block.tool_name == "workflow_list"
+        })
+        .map(|block| block.text)
+        .collect();
+    assert_eq!(results.len(), 2);
+    assert!(
+        results[0].contains(
+            "Workflow controller unavailable: workflow runtime is already active for this workspace"
+        ),
+        "{}",
+        results[0]
+    );
+    assert!(
+        results[1].contains("documentation-review"),
+        "{}",
+        results[1]
+    );
+    let controller = builder.workflows.get().expect("composed by the tool call");
+    assert_eq!(
+        controller
+            .delivery_registrations
+            .load(std::sync::atomic::Ordering::SeqCst),
+        1,
+        "the session's notices are bound once"
+    );
+    crate::runtime::workflow::close(&builder).await;
+    session.close_resources().await;
+    runner.close();
+    TEST_PROVIDERS
+        .lock()
+        .unwrap()
+        .retain(|(home, _)| home != &builder.home);
+    TEST_SCRIPTED_SUBAGENT_HOMES
+        .lock()
+        .unwrap()
+        .retain(|home| home != &builder.home);
+}
+
+#[tokio::test]
+async fn concurrent_workflow_calls_compose_once_and_bind_the_session_once() {
+    let (dir, catalog) = crate::workflow::conversation_tests::fixture();
+    let builder = builder_for(shared_with_no_session(dir.path(), false), dir.path());
+    let session = crate::workflow::conversation_tests::session("source");
+    install_resources(&session);
+    let mailbox: Arc<dyn otto_core::mailbox::Mailbox> =
+        Arc::new(otto_core::mailbox::Inbox::default());
+    let held =
+        crate::runtime::workflow::lock_workspace(&builder.home, &builder.workspace_path).unwrap();
+    let slot = crate::runtime::workflow::session_slot(
+        &builder,
+        &runtime(),
+        &session,
+        mailbox,
+        &mut Vec::new(),
+    )
+    .await;
+    assert!(matches!(
+        slot,
+        crate::workflow::tool::ControllerSlot::Unavailable(_)
+    ));
+    drop(held);
+    // Another composition of the workspace is in progress until `release`
+    // fires, so both tool calls below reach the slot before a controller
+    // exists. A call waiting in the cell would bind a second time.
+    let release = Arc::new(tokio::sync::Notify::new());
+    let composed = crate::workflow::conversation_tests::controller(
+        Arc::new(crate::workflow::Store::open_in_memory()),
+        catalog,
+        &builder.workspace_path,
+        dir.path(),
+    );
+    let cell = Arc::clone(&builder.workflows);
+    let pending = tokio::spawn({
+        let release = Arc::clone(&release);
+        let composed = Arc::clone(&composed);
+        async move {
+            cell.get_or_init(|| async move {
+                release.notified().await;
+                composed
+            })
+            .await;
+        }
+    });
+    tokio::task::yield_now().await;
+    let parent = crate::workflow::tool::Parent::new(
+        slot,
+        "source".into(),
+        true,
+        Arc::new(otto_core::agent::budget::SessionBudgetCell::new(
+            otto_core::agent::budget::untimed(),
+        )),
+        Default::default(),
+    );
+    let tools = parent.tools();
+    let (list, inspect, ()) = tokio::join!(
+        call_tool(tools[0].as_ref(), "{}", "list"),
+        call_tool(
+            tools[1].as_ref(),
+            r#"{"name":"documentation-review"}"#,
+            "inspect"
+        ),
+        async {
+            tokio::time::sleep(Duration::from_millis(50)).await;
+            release.notify_one();
+        },
+    );
+    pending.await.unwrap();
+    assert!(!list.is_error, "{}", list.content);
+    assert!(!inspect.is_error, "{}", inspect.content);
+    assert!(Arc::ptr_eq(builder.workflows.get().unwrap(), &composed));
+    assert_eq!(
+        composed
+            .delivery_registrations
+            .load(std::sync::atomic::Ordering::SeqCst),
+        1,
+        "two concurrent calls bind the session's notices once"
+    );
+    crate::runtime::workflow::close(&builder).await;
 }

@@ -9,8 +9,10 @@ from interactive sessions. Runs remain inspectable after session changes or
 process restart.
 
 Definitions are discovered from `~/.otto/workflows/<name>.toml` and
-`<workspace>/.otto/workflows/<name>.toml`; the workspace file wins. Agent and
-handoff steps reference named definitions from the existing `AGENT.md` catalog:
+`<workspace>/.otto/workflows/<name>.toml`; the workspace file wins. Otto reads
+these files at every start, list and inspect, so a new or edited file needs no
+restart. Agent and handoff steps reference named definitions from the existing
+`AGENT.md` catalog:
 
 ```toml
 version = 1
@@ -66,14 +68,17 @@ share whatever budget is left, so a large upstream result is cut with a
 `[truncated]` marker instead of failing the attempt. A stored step result is
 capped the same way, which keeps later prompts and list responses bounded.
 
-When the workflow runtime of a process starts, Otto reads the definition files
-and snapshots each workflow plus each referenced agent's instructions, model
-choice, tool allowlist, and write policy. Runs started by that process use the
-snapshot, so editing the source files affects new runs only after the process
-that owns the workflow runtime (a TUI, REPL, `otto serve` or `otto workflow`
-process) is restarted; a run that already started keeps its stored snapshot.
-The current sandbox remains authoritative and a tool that no longer exists
-fails closed.
+When a run starts, Otto reads the current workflow file and the `AGENT.md`
+files of the agents it references, and stores a snapshot of the workflow plus
+each referenced agent's instructions, model choice, tool allowlist, and write
+policy. Editing the source files affects new runs only; a run that already
+started keeps its stored snapshot, also when it is resumed, retried or forked.
+A conversational `workflow_start` stores the definition shown in its approval:
+when the files change between the approval and the start, the start is refused
+and no run is stored. Files that cannot be used are listed as diagnostics by
+`workflow_list` and written to the process log as
+`workflow_definition_warning` at each start. The current sandbox remains
+authoritative and a tool that no longer exists fails closed.
 
 ### Write policies limit edit, write and Bash
 
@@ -330,7 +335,7 @@ prompt = "Accept this documentation review? No edits will be applied."
 needs = ["review"]
 ```
 
-Restart the owning Otto process after adding or editing definitions, then ask:
+Otto reads the files at the next workflow call; no restart is needed. Ask:
 “Run the documentation-review workflow for the installation instructions.”
 Otto should inspect the definition, start it, return a run ID and report the
 human gate. Accept or reject it through the supported approval surface. The

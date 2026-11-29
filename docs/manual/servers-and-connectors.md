@@ -238,8 +238,9 @@ for every workspace.
   same `501` a single-workspace server returns when workflows are disabled,
   and `GET /v1/workspaces` reports `workflows: false`), while its sessions
   and turns still work. The server composes the controller when the lock is
-  free at the next `GET/POST /v1/workflows` request for that workspace or the
-  next session start in it. A workspace has one controller: the workflow
+  free at the next `GET/POST /v1/workflows` request for that workspace, the
+  next session start in it or the next workflow tool call of a session in it.
+  A workspace has one controller: the workflow
   routes, `GET /v1/workspaces`, `DELETE /v1/workspaces` (`409` while a run is
   active), `/metrics` and server shutdown all use it.
 - `DELETE /v1/workspaces?path=...` unloads a workspace and removes it from

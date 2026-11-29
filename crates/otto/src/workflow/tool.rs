@@ -1,6 +1,7 @@
 //! Parent-only conversational access to the workspace workflow controller.
 use crate::tool::{Tool, definition, text_result};
 use crate::workflow::Controller;
+use crate::workflow::service::StartAdmission;
 use otto_core::model::{RetrySafety, ToolDefinition};
 use otto_core::tool::{ToolCall, ToolResult};
 use serde::Deserialize;
@@ -34,9 +35,30 @@ struct Status {
     run_id: String,
 }
 
+/// Composes the workspace workflow controller for one session and binds the
+/// session's lifecycle notices to it. The runtime implements it; it owns
+/// composition and the session's mailbox.
+#[async_trait::async_trait]
+pub(crate) trait Compose: Send + Sync {
+    async fn compose(&self) -> Result<Arc<Controller>, String>;
+}
+
+/// The workflow controller of one session's workflow tools.
+pub(crate) enum ControllerSlot {
+    /// Composed: every workflow call uses this controller.
+    Ready(Arc<Controller>),
+    /// Composition failed when the session's runner was built, for example
+    /// because another process held the workspace's workflow lock. Each
+    /// workflow call composes again; the first success moves the slot to
+    /// `Ready`.
+    Unavailable(Box<dyn Compose>),
+}
+
 /// Identity is injected by parent composition; arguments cannot select it.
 pub(crate) struct Parent {
-    controller: Result<Arc<Controller>, String>,
+    /// Locked across a composition, so concurrent calls compose and bind the
+    /// session's notices once.
+    slot: tokio::sync::Mutex<ControllerSlot>,
     session: String,
     durable: bool,
     /// The session's root budget cell. A started run captures the root current
@@ -46,14 +68,14 @@ pub(crate) struct Parent {
 }
 impl Parent {
     pub fn new(
-        controller: Result<Arc<Controller>, String>,
+        slot: ControllerSlot,
         session: String,
         durable: bool,
         budget: Arc<otto_core::agent::budget::SessionBudgetCell>,
         policy: otto_core::agent::budget::BudgetPolicy,
     ) -> Arc<Self> {
         Arc::new(Self {
-            controller,
+            slot: tokio::sync::Mutex::new(slot),
             session,
             durable,
             budget,
@@ -71,6 +93,27 @@ impl Parent {
             })
             .collect()
     }
+
+    /// The workspace controller. An `Unavailable` slot composes it first;
+    /// the error of a failed composition names its cause.
+    async fn controller(&self) -> Result<Arc<Controller>, String> {
+        let mut slot = self.slot.lock().await;
+        let controller = match &*slot {
+            ControllerSlot::Ready(controller) => return Ok(Arc::clone(controller)),
+            ControllerSlot::Unavailable(compose) => compose
+                .compose()
+                .await
+                .map_err(|error| unavailable(&error))?,
+        };
+        *slot = ControllerSlot::Ready(Arc::clone(&controller));
+        Ok(controller)
+    }
+}
+fn unavailable(error: &str) -> String {
+    format!(
+        "Workflow controller unavailable: {error}. Stop the other workspace owner or \
+        enable agents if disabled; the next workflow call tries again. No run was admitted."
+    )
 }
 struct WorkflowTool {
     parent: Arc<Parent>,
@@ -136,23 +179,28 @@ impl Tool for WorkflowTool {
         let (description, properties, required) = match self.name {
             "workflow_list" => (
                 "List existing workflow summaries, source paths and discovery \
-                    diagnostics (100 definitions, 20 diagnostics maximum). Empty catalog \
-                    includes setup guidance; catalog changes require owner restart. Does \
-                    not execute anything.",
+                    diagnostics (100 definitions, 20 diagnostics maximum), read from the \
+                    definition files at this call. Empty catalog includes setup guidance. \
+                    Does not execute anything.",
                 json!({}),
                 json!([]),
             ),
             "workflow_inspect" => (
-                "Inspect one existing workflow's snapshot, steps, dependencies, named agents, tools, write policies and human gates. Does not execute or grant permission. Output capped at 64KiB.",
+                "Inspect one existing workflow's current definition, read from the \
+                    definition files at this call: steps, dependencies, named agents, tools, \
+                    write policies and human gates. Does not execute or grant permission. \
+                    Output capped at 64KiB.",
                 json!({"name":{"type":"string","minLength":1,"maxLength":128,"description":"Exact discovered workflow name."}}),
                 json!(["name"]),
             ),
             "workflow_start" => (
                 "Start one authorized existing workflow asynchronously; returns \
                     run_id/status and delivery limits. Input is a string up to 65536 UTF-8 \
-                    bytes. Durable operation receipt prevents duplicate same-operation \
-                    starts. Human gates remain human-owned; no automatic uncertain-effect \
-                    retry. Owner process must remain alive.",
+                    bytes. The run stores the workflow and agent definitions approved for \
+                    this call; later file edits affect new runs only. Durable operation \
+                    receipt prevents duplicate same-operation starts. Human gates remain \
+                    human-owned; no automatic uncertain-effect retry. Owner process must \
+                    remain alive.",
                 json!({
                     "name":{
                         "type":"string",
@@ -184,7 +232,21 @@ impl Tool for WorkflowTool {
     }
     fn approval_spec(
         &self,
+        _arguments: &RawValue,
+    ) -> Result<Option<crate::tool::ApprovalSpec>, ToolResult> {
+        if self.name != "workflow_start" {
+            return Ok(None);
+        }
+        // The subject reads the current definition and may compose the
+        // controller first; only the asynchronous path can do either.
+        Err(ToolResult::error(
+            "workflow_start requires the approval-enabled tool registry",
+        ))
+    }
+    async fn approval_spec_async(
+        &self,
         arguments: &RawValue,
+        _cancel: &CancellationToken,
     ) -> Result<Option<crate::tool::ApprovalSpec>, ToolResult> {
         if self.name != "workflow_start" {
             return Ok(None);
@@ -198,16 +260,12 @@ impl Tool for WorkflowTool {
                 "workflow input exceeds 65536 UTF-8 bytes",
             ));
         }
-        let controller = self
-            .parent
-            .controller
-            .as_ref()
-            .map_err(|error| ToolResult::error(error.clone()))?;
+        let controller = self.parent.controller().await.map_err(ToolResult::error)?;
         let definition = match controller.inspect(&args.name) {
             Ok(definition) => definition,
-            // A removed definition cannot admit a new effectful start. Let the
-            // trusted call-aware execution reconcile an existing receipt first;
-            // otherwise start_parent returns not-found without creating a run.
+            // A missing definition cannot admit a new effectful start. Without
+            // an approval the call runs `execute_call`, which only reconciles
+            // an existing receipt and never creates a run.
             Err(_) => return Ok(None),
         };
         Ok(Some(crate::tool::ApprovalSpec {
@@ -231,32 +289,65 @@ impl Tool for WorkflowTool {
             "workflow tools require a trusted parent tool-call identity; use the parent conversation",
         )
     }
+    /// A call without an approval: for `workflow_start` the definition was not
+    /// discovered when the call was admitted, so no run is created.
     async fn execute_call(&self, call: ToolCall<'_>, cancel: &CancellationToken) -> ToolResult {
+        self.dispatch(call, cancel, StartAdmission::ReceiptOnly)
+            .await
+    }
+    /// `workflow_start` creates a run only from the definition whose hash the
+    /// approved subject names. The registry dispatches only a subject equal
+    /// to the one `approval_spec_async` built, so its details are that JSON.
+    async fn execute_approved(
+        &self,
+        call: ToolCall<'_>,
+        cancel: &CancellationToken,
+        request: &otto_core::approval::Request,
+    ) -> ToolResult {
+        if self.name != "workflow_start" {
+            return self.execute_call(call, cancel).await;
+        }
+        let details = serde_json::from_str::<serde_json::Value>(&request.subject.details);
+        let Some(definition_hash) = details
+            .as_ref()
+            .ok()
+            .and_then(|details| details["definition_hash"].as_str())
+        else {
+            return ToolResult::error("workflow approval names no definition hash");
+        };
+        self.dispatch(call, cancel, StartAdmission::Approved { definition_hash })
+            .await
+    }
+}
+impl WorkflowTool {
+    async fn dispatch(
+        &self,
+        call: ToolCall<'_>,
+        cancel: &CancellationToken,
+        admission: StartAdmission<'_>,
+    ) -> ToolResult {
         if cancel.is_cancelled() {
             return ToolResult::error("context canceled");
         }
         if call.name != self.name {
             return ToolResult::error("workflow tool identity mismatch");
         }
-        match self.invoke(call).await {
+        match self.invoke(call, admission).await {
             Ok(value) => bounded(value),
             Err(error) => ToolResult::error(error),
         }
     }
-}
-impl WorkflowTool {
-    async fn invoke(&self, call: ToolCall<'_>) -> Result<serde_json::Value, String> {
-        let controller = self.parent.controller.as_ref().map_err(|error| {
-            format!(
-                "Workflow controller unavailable: {error}. Stop the other workspace \
-            owner, enable agents if disabled, then restart this owner. No run was \
-            admitted."
-            )
-        })?;
+    async fn invoke(
+        &self,
+        call: ToolCall<'_>,
+        admission: StartAdmission<'_>,
+    ) -> Result<serde_json::Value, String> {
+        let controller = self.parent.controller().await?;
         match self.name {
             "workflow_list" => {
                 let _: Empty = decode(call.arguments)?;
-                let (definitions, diagnostics) = controller.catalog();
+                let catalog = controller.catalog();
+                let (definitions, diagnostics) = (catalog.definitions(), catalog.diagnostics());
                 Ok(json!({
                         "definitions":definitions.iter().take(100).map(|d| json!({
                             "name":d.name,
@@ -270,10 +361,10 @@ impl WorkflowTool {
                         "diagnostics":diagnostics.iter().take(20).collect::<Vec<_>>(),
                         "truncated":definitions.len()>100 || diagnostics.len()>20,
                         "guidance":"Place TOML definitions in ~/.otto/workflows or \
-                        <workspace>/.otto/workflows, named agents in \
-                        .otto/agents/<name>/AGENT.md, then restart the owner. Workspace names \
-                        override home definitions. Empty discovery is normal on a fresh \
-                        install; never invent a workflow."}))
+                        <workspace>/.otto/workflows and named agents in \
+                        .otto/agents/<name>/AGENT.md; every workflow call reads the current \
+                        files. Workspace names override home definitions. Empty discovery is \
+                        normal on a fresh install; never invent a workflow."}))
             }
             "workflow_inspect" => {
                 let args: Named = decode(call.arguments)?;
@@ -288,7 +379,7 @@ impl WorkflowTool {
             "workflow_status" => {
                 let args: Status = decode(call.arguments)?;
                 identifier(&args.run_id)?;
-                status(controller, &args.run_id)
+                status(&controller, &args.run_id)
             }
             _ => {
                 let args: Start = decode(call.arguments)?;
@@ -305,6 +396,7 @@ impl WorkflowTool {
                         self.parent
                             .budget
                             .current_root(crate::subagent::new_budget_id, self.parent.policy),
+                        admission,
                     )
                     .await
                     .map_err(|e| e.to_string())?;

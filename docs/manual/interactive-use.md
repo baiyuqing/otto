@@ -1076,10 +1076,12 @@ the same time with the same `~/.otto`, each on its own sessions.
 - Workflows of one workspace run in one process at a time, the first that
   starts its workflow runtime there (`~/.otto/workflow-locks/<key>.lock`).
   A TUI or REPL session takes the lock when its runner is built, at session
-  start or resume. If another process holds it then, every workflow tool call
-  in that session returns `Workflow controller unavailable: workflow runtime is
-  already active for this workspace`, and the result does not change when the
-  other process exits; start or resume the session again after it has exited.
+  start or resume. If another process holds it then, each workflow tool call
+  in that session tries to take the lock again; while the other process holds
+  it, the call returns `Workflow controller unavailable: workflow runtime is
+  already active for this workspace`. The first call after the other process
+  exits takes the lock, and the session receives workflow lifecycle notices
+  from then on.
   `otto serve` checks the lock when it loads a workspace and again on the next
   workflow request or session start in that workspace (see
   [Agent server](servers-and-connectors.md#agent-server)).

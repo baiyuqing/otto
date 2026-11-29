@@ -251,8 +251,6 @@ pub struct Runner {
     /// The skills discovered for this runner. `/skills` and `/skill` display this fixed catalog.
     pub(crate) skills: Catalog,
     pub(crate) discovered_skills: Catalog,
-    /// Named child definitions used by durable workflow discovery.
-    pub(crate) agents: crate::subagent::Catalog,
     /// Status rows shown until the session's MCP servers are connected: set
     /// when this runner was built without connecting MCP. Once the session
     /// holds connected servers, [`Runner::mcp`] reads those instead.
@@ -425,8 +423,9 @@ impl ParentToolSlot {
 /// `OTTO_TRACE` writer. None of them changes the order below; each only appends
 /// tools or wraps the client.
 pub struct Builder {
-    /// One controller/lock for every parent runner in this workspace.
-    pub(crate) workflows: tokio::sync::OnceCell<Arc<crate::workflow::Controller>>,
+    /// One controller/lock for every parent runner in this workspace. Behind
+    /// an `Arc` so a [`Builder::workflow_composer`] copy fills the same cell.
+    pub(crate) workflows: Arc<tokio::sync::OnceCell<Arc<crate::workflow::Controller>>>,
     /// Everything built once per process. Field access on `Builder` reaches
     /// these through `Deref`, so `self.config`, `self.environment`, and the
     /// rest of `Shared`'s fields read the same as before the split.
@@ -486,7 +485,7 @@ impl Builder {
         let sandbox_secrets_complete = shared.sandbox_secrets_baseline_complete;
         let web = crate::tool::web::Runtime::new();
         Builder {
-            workflows: tokio::sync::OnceCell::new(),
+            workflows: Arc::new(tokio::sync::OnceCell::new()),
             shared,
             web,
             workspace,
@@ -514,6 +513,33 @@ impl Builder {
     /// other loaded workspace already reads.
     pub fn shared_mut(&mut self) -> &mut Shared {
         Arc::get_mut(&mut self.shared).expect("shared: not uniquely owned")
+    }
+
+    /// A copy of this builder that a session's workflow tools keep to compose
+    /// the workflow controller after the composition at runner build failed.
+    /// Runner builds take `&Builder`, so the tools cannot hold the builder
+    /// itself. The copy shares the controller cell and every `Arc`-held
+    /// service; startup sets the other fields before the first runner build,
+    /// so the copy holds the same values. Listing every field keeps a new
+    /// field from being left out.
+    pub(crate) fn workflow_composer(&self) -> Builder {
+        Builder {
+            workflows: Arc::clone(&self.workflows),
+            shared: Arc::clone(&self.shared),
+            workspace: Arc::clone(&self.workspace),
+            workspace_path: self.workspace_path.clone(),
+            command_executor: self.command_executor.clone(),
+            bash_approvals: self.bash_approvals.clone(),
+            grant_control: self.grant_control.clone(),
+            excluded_commands: self.excluded_commands.clone(),
+            sandbox_environment: self.sandbox_environment.clone(),
+            sandbox_info: self.sandbox_info.clone(),
+            sandbox_secrets: self.sandbox_secrets.clone(),
+            sandbox_secrets_complete: self.sandbox_secrets_complete,
+            workspace_scope: self.workspace_scope.clone(),
+            web: Arc::clone(&self.web),
+            mcp: self.mcp.clone(),
+        }
     }
 
     /// The `lease_seconds` to pass as `create_lease` to

@@ -70,7 +70,7 @@ fn a_busy_submission_admits_guidance_then_reads_the_state_after_it() {
         app.submit_input(&Backend::Attach(&remote), &CancellationToken::new()),
         None
     );
-    assert!(app.queued_input.is_none());
+    assert!(!app.queued_input.is_queued());
     let requests = commands(&app);
     assert!(matches!(
         &requests[requests.len() - 2..],
@@ -115,7 +115,7 @@ fn a_guidance_read_in_flight_never_defers_the_next_submission() {
         None
     );
     assert!(
-        app.queued_input.is_none(),
+        !app.queued_input.is_queued(),
         "a second guidance message must not become a queued next turn"
     );
     let requests = commands(&app);
@@ -136,7 +136,7 @@ fn control_u_recalls_backend_confirmed_guidance_for_editing() {
     // Both a queued next input and queued guidance are waiting: Ctrl+U must
     // take back the guidance the run owns and leave the queued next input
     // alone, because only the run can resolve the guidance's state.
-    app.queued_input = Some("/memory search vim".into());
+    app.queued_input.queue("/memory search vim".into(), None);
     app.queued_steer = Some(steer(3, "use the other branch", Status::Queued));
     app.awaiting_user_echo = Some("use the other branch".into());
     app.composer.set_input("draft");
@@ -148,7 +148,7 @@ fn control_u_recalls_backend_confirmed_guidance_for_editing() {
     );
 
     assert!(app.composer.input.is_empty(), "the draft is cleared");
-    assert_eq!(app.queued_input.as_deref(), Some("/memory search vim"));
+    assert_eq!(app.queued_input.text(), Some("/memory search vim"));
     assert!(matches!(
         commands(&app).as_slice(),
         [
@@ -232,7 +232,7 @@ fn delivered_guidance_is_not_restored_when_recall_loses_the_race() {
 fn control_u_still_withdraws_a_queued_next_input() {
     let (mut app, remote) = app();
     app.start_turn();
-    app.queued_input = Some("/memory search vim".into());
+    app.queued_input.queue("/memory search vim".into(), None);
     app.awaiting_user_echo = Some("/memory search vim".into());
     app.composer.set_input("draft");
 
@@ -242,7 +242,7 @@ fn control_u_still_withdraws_a_queued_next_input() {
         &CancellationToken::new(),
     );
 
-    assert!(app.queued_input.is_none());
+    assert!(!app.queued_input.is_queued());
     assert!(app.awaiting_user_echo.is_none());
     assert!(app.composer.input.is_empty());
     assert!(app.requests.is_empty());

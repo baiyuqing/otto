@@ -69,7 +69,7 @@ impl App {
         if !self.connected
             || self.busy()
             || self.has_writes()
-            || self.queued_input.is_some()
+            || self.queued_input.is_queued()
             || self.queued_steer.is_some()
         {
             self.push_system(

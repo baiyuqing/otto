@@ -228,7 +228,7 @@ fn draw_transcript(frame: &mut Frame, app: &App, area: Rect) {
         })
         .chain(
             app.queued_input
-                .iter()
+                .text()
                 .map(|text| format!("[Queued next input] {text}")),
         );
     for text in pending {
@@ -435,16 +435,16 @@ fn composer_banner_lines(app: &App) -> Vec<Line<'static>> {
     let mut lines: Vec<_> = app
         .composer_notices
         .iter()
-        .map(|text| ("◆ UPDATED  ", text))
+        .map(|text| ("◆ UPDATED  ", text.as_str()))
         .chain(
             app.queued_input
-                .as_ref()
+                .text()
                 .map(|text| ("◆ QUEUED NEXT INPUT  ", text)),
         )
         .chain(
             app.queued_steer
                 .as_ref()
-                .map(|steer| ("◆ QUEUED FOR CURRENT TURN  ", &steer.text)),
+                .map(|steer| ("◆ QUEUED FOR CURRENT TURN  ", steer.text.as_str())),
         )
         .map(|(label, text)| {
             Line::from(vec![
@@ -539,7 +539,7 @@ fn draw_composer(frame: &mut Frame, app: &App, area: Rect) {
             "Queued for current turn · Ctrl+U recall to edit · Esc delivers now",
             Style::default().fg(Color::Cyan),
         )
-    } else if app.busy() && app.queued_input.is_some() {
+    } else if app.busy() && app.queued_input.is_queued() {
         (
             "Queued next input · Ctrl+U withdraw · Esc cancels turn",
             Style::default().fg(Color::Cyan),

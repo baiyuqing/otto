@@ -53,54 +53,50 @@ impl Controller {
 
             let budget = self.run_budget(run_id);
             let mut attempts = JoinSet::new();
+            // Canceled by the first attempt of this batch whose deadline
+            // expires. Its interruption pauses the run, so a step still
+            // waiting for a permit at that point is not claimed and stays
+            // ready for an explicit retry.
+            let deadline_expired = CancellationToken::new();
             for step in agents {
-                let permit = Arc::clone(&self.semaphore)
-                    .acquire_owned()
-                    .await
-                    .map_err(|_| runtime_unavailable())?;
+                let permit = tokio::select! {
+                    biased;
+                    () = cancel.cancelled() => {
+                        self.drain_batch(&run, cancel, attempts).await;
+                        return Ok(());
+                    }
+                    permit = Arc::clone(&self.semaphore).acquire_owned() => {
+                        match permit {
+                            Ok(permit) => permit,
+                            Err(_) => {
+                                self.drain_batch(&run, cancel, attempts).await;
+                                return Err(runtime_unavailable());
+                            }
+                        }
+                    }
+                };
                 if cancel.is_cancelled() {
                     drop(permit);
+                    self.drain_batch(&run, cancel, attempts).await;
                     return Ok(());
                 }
-                let next_attempt = step.attempt.saturating_add(1);
-                let run_root = self.transcript_root.join(run_id);
-                let step_root = run_root.join(&step.id);
-                let attempt_root = step_root.join(next_attempt.to_string());
-                for directory in [&self.transcript_root, &run_root, &step_root, &attempt_root] {
-                    secure_directory(directory)?;
+                if deadline_expired.is_cancelled() {
+                    drop(permit);
+                    break;
                 }
-                let session_id = random_id()
-                    .map_err(|_| Error::internal("generate workflow session id failed"))?;
-                let workspace_key = otto_session::workspace_key(Path::new(&run.workspace))
-                    .map_err(|_| Error::unavailable("resolve workflow transcript path failed"))?;
-                let transcript_path = attempt_root
-                    .join(workspace_key)
-                    .join(format!("{session_id}.jsonl"))
-                    .to_string_lossy()
-                    .into_owned();
-                let attempt_number = self.store.claim_ready(run_id, &step.id, &transcript_path)?;
-                let attempt = Attempt {
-                    run_id: run_id.to_string(),
-                    step_id: step.id.clone(),
-                    agent: step.agent.clone(),
-                    agent_definition: run
-                        .definition
-                        .agents
-                        .iter()
-                        .find(|definition| definition.name == step.agent)
-                        .cloned()
-                        .ok_or_else(|| Error::internal("workflow agent snapshot is missing"))?,
-                    prompt: attempt_prompt(&run, &step)?,
-                    attempt: attempt_number,
-                    session_id,
-                    transcript_root: attempt_root.to_string_lossy().into_owned(),
-                    transcript_path,
-                    budget: budget.clone(),
+                let attempt = match self.claim_attempt(&run, &step, run_id, &budget) {
+                    Ok(attempt) => attempt,
+                    Err(error) => {
+                        drop(permit);
+                        self.drain_batch(&run, cancel, attempts).await;
+                        return Err(error);
+                    }
                 };
                 let executor = Arc::clone(&self.executor);
                 let parent_cancel = cancel.clone();
                 let started = Instant::now();
                 let deadlines = self.deadlines;
+                let deadline_expired = deadline_expired.clone();
                 attempts.spawn(async move {
                     let deadline = deadlines
                         .step_timeout
@@ -118,6 +114,7 @@ impl Controller {
                         }
                         () = deadline.expired() => {
                             timed_out = true;
+                            deadline_expired.cancel();
                             control.stop(otto_core::model::OperationStopReason::Deadline);
                             // Grace is only an observation window. Keep owning
                             // the effectful future until it safely settles.
@@ -138,54 +135,14 @@ impl Controller {
                 });
             }
 
-            let mut failed = false;
-            let mut timed_out = false;
+            let mut outcome = BatchOutcome::default();
             while let Some(joined) = attempts.join_next().await {
-                let (attempt, result, canceled, attempt_timed_out, started) =
-                    joined.map_err(|_| Error::internal("workflow attempt task failed"))?;
-                if attempt_timed_out {
-                    self.store.interrupt_attempt(
-                        &attempt.run_id,
-                        &attempt.step_id,
-                        attempt.attempt,
-                        "workflow step deadline exceeded",
-                    )?;
-                    self.log_step_finished(&run, &attempt.step_id, "interrupted", started);
-                    timed_out = true;
-                    continue;
-                }
-                if canceled {
-                    self.store.cancel_attempt(
-                        &attempt.run_id,
-                        &attempt.step_id,
-                        attempt.attempt,
-                    )?;
-                    self.log_step_finished(&run, &attempt.step_id, "canceled", started);
-                    continue;
-                }
-                match result {
-                    Ok(result) => {
-                        self.store.finish_attempt(
-                            &attempt.run_id,
-                            &attempt.step_id,
-                            attempt.attempt,
-                            Ok(&result),
-                        )?;
-                        self.log_step_finished(&run, &attempt.step_id, "succeeded", started);
-                    }
-                    Err(error) => {
-                        self.store.finish_attempt(
-                            &attempt.run_id,
-                            &attempt.step_id,
-                            attempt.attempt,
-                            Err(&error),
-                        )?;
-                        self.log_step_finished(&run, &attempt.step_id, "failed", started);
-                        cancel.cancel();
-                        failed = true;
-                    }
+                if let Err(error) = self.settle_attempt(&run, cancel, joined, &mut outcome) {
+                    self.drain_batch(&run, cancel, attempts).await;
+                    return Err(error);
                 }
             }
+            let BatchOutcome { failed, timed_out } = outcome;
             // A batch canceled by `cancel` or `close` belongs to that caller: the
             // driver leaves the run status to it. A batch whose own failure
             // canceled its attempts must still settle below.
@@ -203,4 +160,130 @@ impl Controller {
             self.log_run_if_final(&self.get(run_id)?);
         }
     }
+
+    /// Claims the step in the store and builds its attempt. The prompt is
+    /// assembled first, so a prompt that cannot be built claims nothing.
+    fn claim_attempt(
+        &self,
+        run: &Run,
+        step: &StepRecord,
+        run_id: &str,
+        budget: &otto_core::agent::budget::RootBudget,
+    ) -> Result<Attempt, Error> {
+        let agent_definition = run
+            .definition
+            .agents
+            .iter()
+            .find(|definition| definition.name == step.agent)
+            .cloned()
+            .ok_or_else(|| Error::internal("workflow agent snapshot is missing"))?;
+        let prompt = attempt_prompt(run, step)?;
+        let next_attempt = step.attempt.saturating_add(1);
+        let run_root = self.transcript_root.join(run_id);
+        let step_root = run_root.join(&step.id);
+        let attempt_root = step_root.join(next_attempt.to_string());
+        for directory in [&self.transcript_root, &run_root, &step_root, &attempt_root] {
+            secure_directory(directory)?;
+        }
+        let session_id =
+            random_id().map_err(|_| Error::internal("generate workflow session id failed"))?;
+        let workspace_key = otto_session::workspace_key(Path::new(&run.workspace))
+            .map_err(|_| Error::unavailable("resolve workflow transcript path failed"))?;
+        let transcript_path = attempt_root
+            .join(workspace_key)
+            .join(format!("{session_id}.jsonl"))
+            .to_string_lossy()
+            .into_owned();
+        let attempt_number = self.store.claim_ready(run_id, &step.id, &transcript_path)?;
+        Ok(Attempt {
+            run_id: run_id.to_string(),
+            step_id: step.id.clone(),
+            agent: step.agent.clone(),
+            agent_definition,
+            prompt,
+            attempt: attempt_number,
+            session_id,
+            transcript_root: attempt_root.to_string_lossy().into_owned(),
+            transcript_path,
+            budget: budget.clone(),
+        })
+    }
+
+    /// Records one settled attempt of the batch.
+    fn settle_attempt(
+        &self,
+        run: &Run,
+        cancel: &CancellationToken,
+        joined: Result<AttemptEnd, tokio::task::JoinError>,
+        outcome: &mut BatchOutcome,
+    ) -> Result<(), Error> {
+        let (attempt, result, canceled, attempt_timed_out, started) =
+            joined.map_err(|_| Error::internal("workflow attempt task failed"))?;
+        if attempt_timed_out {
+            self.store.interrupt_attempt(
+                &attempt.run_id,
+                &attempt.step_id,
+                attempt.attempt,
+                "workflow step deadline exceeded",
+            )?;
+            self.log_step_finished(run, &attempt.step_id, "interrupted", started);
+            outcome.timed_out = true;
+            return Ok(());
+        }
+        if canceled {
+            self.store
+                .cancel_attempt(&attempt.run_id, &attempt.step_id, attempt.attempt)?;
+            self.log_step_finished(run, &attempt.step_id, "canceled", started);
+            return Ok(());
+        }
+        match result {
+            Ok(result) => {
+                self.store.finish_attempt(
+                    &attempt.run_id,
+                    &attempt.step_id,
+                    attempt.attempt,
+                    Ok(&result),
+                )?;
+                self.log_step_finished(run, &attempt.step_id, "succeeded", started);
+            }
+            Err(error) => {
+                self.store.finish_attempt(
+                    &attempt.run_id,
+                    &attempt.step_id,
+                    attempt.attempt,
+                    Err(&error),
+                )?;
+                self.log_step_finished(run, &attempt.step_id, "failed", started);
+                cancel.cancel();
+                outcome.failed = true;
+            }
+        }
+        Ok(())
+    }
+
+    /// Leaves the batch loop with attempts still in `attempts`: cancels them
+    /// through the run's cancellation path and waits for each to settle, so
+    /// the executors' cleanup finishes before the driver returns. Store errors
+    /// while recording are dropped; the caller reports its own error and the
+    /// pause that follows interrupts any attempt left running.
+    async fn drain_batch(
+        &self,
+        run: &Run,
+        cancel: &CancellationToken,
+        mut attempts: JoinSet<AttemptEnd>,
+    ) {
+        cancel.cancel();
+        let mut outcome = BatchOutcome::default();
+        while let Some(joined) = attempts.join_next().await {
+            let _ = self.settle_attempt(run, cancel, joined, &mut outcome);
+        }
+    }
+}
+
+type AttemptEnd = (Attempt, Result<String, String>, bool, bool, Instant);
+
+#[derive(Default)]
+struct BatchOutcome {
+    failed: bool,
+    timed_out: bool,
 }

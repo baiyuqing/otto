@@ -60,7 +60,8 @@ under fixed headings. There is no template language. Definitions have at most
 stored.
 
 Prompts and stored results are bounded to 64 KiB. A step prompt plus the run
-input must fit that budget before the attempt starts, and predecessor results
+input must fit that budget: starting or forking a run is rejected, and nothing is
+stored, when any step's prompt plus the input exceeds it. Predecessor results
 share whatever budget is left, so a large upstream result is cut with a
 `[truncated]` marker instead of failing the attempt. A stored step result is
 capped the same way, which keeps later prompts and list responses bounded.
@@ -118,27 +119,41 @@ global flags that select the workspace and runtime (`--cwd`, `--config`,
 resume RUN_ID`; `resume` and `fork` need the `--model` the run was started
 with.
 
-Recovery is deliberately conservative:
+Recovery is deliberately conservative. A run never stays `running` without
+an owner:
 
 - Completed steps stay completed.
-- Unstarted ready steps may run after an explicit `resume`.
-- Pending approval requests keep the same request ID.
-- A step that was running becomes `interrupted` and the run becomes `paused`.
+- Pending approval requests keep the same request ID, and a run that only
+  waits for an approval answer stays `waiting`.
+- A step that was running becomes `interrupted`, and the run becomes `paused`,
+  also when another step of the run failed.
+- A ready step that no attempt claimed, for example one queued for
+  `[agents].max_parallel`, stays `ready` and the run becomes `paused`. This
+  applies after a crash, after a graceful close and after a step timeout.
+  Recovering a paused run again leaves it `paused`.
 - A step that failed leaves the run `failed` as soon as its batch settles,
   including when the process dies between the failure and the driver's next
-  step. A run never stays `running` without an owner.
+  step.
 - Rejecting an approval gate cancels the run and stops its in-flight attempts
   before the run is recorded as `canceled`.
+- Approving a gate of a `paused` run records the approval and leaves the run
+  `paused`; the steps that need the gate become ready when the run resumes.
 - A configured `workflow_step_timeout` has the same durable result: the active
-  attempt and step become `interrupted`, the run becomes `paused`, and no
-  dependent step is admitted. Cleanup of the active effectful boundary is
-  awaited rather than detached.
+  attempt and step become `interrupted` and no further step starts. Steps
+  queued for `[agents].max_parallel` stay `ready`, and steps that become ready
+  when a sibling finishes are not started. Siblings that were already running
+  finish and are recorded, and then the run becomes `paused`. Cleanup of the
+  active effectful boundary is awaited rather than detached. The same holds
+  when a batch ends early on a store error: the remaining attempts are
+  canceled and awaited before the driver returns.
 - Interrupted and failed steps are never retried automatically. Use
   `otto workflow resume <run-id> --retry <step-id>` only after considering
   whether the step's last tool call may already have caused an external effect.
-  Retrying one step re-admits the steps that failure canceled; a run that is
-  `paused` or `failed` needs that explicit `--retry`, and resuming without it
-  is rejected.
+  Retrying one step re-admits the steps that failure canceled.
+- `otto workflow resume <run-id>` without `--retry` starts the ready steps of a
+  `paused` run that has no failed or interrupted step. It is rejected for a
+  `paused` run with a failed or interrupted step and for a `failed` run; select
+  a step with `--retry` instead.
 
 Time travel is an explicit fork, not rewind. `otto workflow fork <run-id>
 --after-step <step-id>` creates a new run from that step's committed success

@@ -376,8 +376,7 @@ mod tests {
         };
         let ok = ToolResult {
             content: "live".into(),
-            persisted_content: Some("stored".into()),
-            content_scope: Default::default(),
+            persisted: Some(otto_core::tool::PersistedOverride::turn("stored")),
             is_error: false,
             outcome_override: None,
         };
@@ -387,8 +386,7 @@ mod tests {
         assert_eq!(update["content"][0]["content"]["text"], "stored");
         let failed = ToolResult {
             content: "boom".into(),
-            persisted_content: None,
-            content_scope: Default::default(),
+            persisted: None,
             is_error: true,
             outcome_override: None,
         };

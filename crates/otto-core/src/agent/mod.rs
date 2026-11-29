@@ -24,6 +24,7 @@ use chrono::{DateTime, Utc};
 use serde_json::value::RawValue;
 use tokio_util::sync::CancellationToken;
 
+mod attempt_failure;
 mod bash_history;
 pub mod budget;
 mod capabilities;

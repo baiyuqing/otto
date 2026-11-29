@@ -101,7 +101,7 @@ async fn search_renders_one_line_per_record_and_a_bounded_placeholder() {
         "{result:?}"
     );
 
-    let persisted = result.persisted_content.expect("a bounded placeholder");
+    let persisted = result.persisted.expect("a bounded placeholder").text;
     assert!(persisted.starts_with("2 records: "), "{persisted:?}");
     assert!(
         persisted.contains(&first) && persisted.contains(&second),
@@ -117,7 +117,10 @@ async fn search_with_no_matches_reports_zero_records() {
     let result = run(&tool, r#"{"query":"nothing"}"#).await;
     assert!(!result.is_error, "{result:?}");
     assert_eq!(result.content, "no matching records");
-    assert_eq!(result.persisted_content.as_deref(), Some("0 records"));
+    assert_eq!(
+        result.persisted,
+        Some(otto_core::tool::PersistedOverride::turn("0 records"))
+    );
 }
 
 #[tokio::test]
@@ -149,8 +152,11 @@ async fn search_by_id_refreshes_metadata_for_a_reviewed_forget() {
     assert!(result.content.contains("current text"), "{result:?}");
     assert!(!result.content.contains("old text"), "{result:?}");
     assert_eq!(
-        result.persisted_content,
-        Some(format!("1 records: {}", updated.id))
+        result.persisted,
+        Some(otto_core::tool::PersistedOverride::turn(format!(
+            "1 records: {}",
+            updated.id
+        )))
     );
 
     let fields: Vec<_> = result.content.split_whitespace().collect();
@@ -216,7 +222,10 @@ async fn search_by_id_does_not_disclose_unbound_records() {
             let result = run(&search, &json!({"id": id}).to_string()).await;
             assert!(!result.is_error, "{result:?}");
             assert_eq!(result.content, "no matching records");
-            assert_eq!(result.persisted_content.as_deref(), Some("0 records"));
+            assert_eq!(
+                result.persisted,
+                Some(otto_core::tool::PersistedOverride::turn("0 records"))
+            );
         }
     }
 }

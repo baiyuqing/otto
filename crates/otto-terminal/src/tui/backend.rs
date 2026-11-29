@@ -15,6 +15,17 @@ use otto::memory::{Candidate, ReviewDecision};
 use otto::sandbox::config_edit::SandboxChange;
 use otto::subagent::record::{ListQuery, ListResult, TaskRow};
 
+/// Bounded single-line rendering of untrusted workflow configuration.
+pub(super) fn workflow_display_text(value: &str) -> String {
+    value
+        .chars()
+        .take(256)
+        .map(|c| if c.is_control() { ' ' } else { c })
+        .collect::<String>()
+        .trim()
+        .to_owned()
+}
+
 mod local;
 mod local_command;
 mod local_status;
@@ -58,6 +69,7 @@ pub(crate) enum Request {
     ApprovalSnapshot,
     ApprovalActivity,
     Management(otto::app::management::Request),
+    Workflows,
     Command(Command),
 }
 
@@ -149,6 +161,7 @@ pub(crate) enum Reply {
     ApprovalActivity(otto::approval::ApprovalActivity),
     Steering(Vec<otto_core::agent::steering::Message>),
     Management(otto::app::management::Reply),
+    Workflows(otto_client::WorkflowDefinitions),
     Operation {
         message: String,
         info: Info,

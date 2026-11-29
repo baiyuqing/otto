@@ -92,6 +92,21 @@ pub(super) async fn local(
                             .collect(),
                     )
                 }),
+                Request::Workflows => {
+                    check_scope(&c.info(), &observer_scope)?;
+                    let catalog = otto::runtime::workflow::discover_definitions(c.builder())?;
+                    Ok(Reply::Workflows(otto_client::WorkflowDefinitions {
+                        definitions: catalog
+                            .definitions()
+                            .iter()
+                            .map(|definition| otto_client::WorkflowDefinitionSummary {
+                                name: super::workflow_display_text(&definition.name),
+                                description: super::workflow_display_text(&definition.description),
+                            })
+                            .collect(),
+                        diagnostic_count: catalog.diagnostics().len().min(100),
+                    }))
+                }
                 Request::Models => Ok(Reply::Models(
                     c.model_summaries()
                         .into_iter()

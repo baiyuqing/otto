@@ -13,7 +13,7 @@ use otto_core::session::{CURRENT_VERSION, Header, Session};
 use crate::runtime::builder::{Builder, MemoryHandle, Runner, SharedSession};
 use crate::subagent::runner::{Runner as SubagentRunner, StartRequest};
 use crate::subagent::tasks::TaskStatus;
-use crate::workflow::service::DiskDefinitions;
+use crate::workflow::service::{Catalog, DefinitionSource, DiskDefinitions};
 use crate::workflow::tool::{Compose, ControllerSlot};
 use crate::workflow::{Attempt, Controller, DeadlinePolicy, Executor, RuntimeIdentity};
 use otto_core::config::agents::AgentsRuntime;
@@ -212,7 +212,7 @@ async fn compose_controller(
     stderr: &mut (dyn Write + Send),
 ) -> Result<Arc<Controller>, String> {
     let lock = lock_workspace(&builder.home, &builder.workspace_path)?;
-    let definitions = discover_definitions(builder)?;
+    let definitions = disk_definitions(builder)?;
     let id = random_id().map_err(|error| format!("create workflow runtime id: {error}"))?;
     let session = SharedSession::new(Arc::new(MemoryHandle::new(Header {
         version: CURRENT_VERSION,
@@ -294,10 +294,7 @@ fn finish_controller(
     Ok(controller)
 }
 
-/// The agents configuration and the `AGENT.md` roots of the internal
-/// workflow runner: agents enabled even when conversational delegation is
-/// off, with the same project-trust filtering as every catalog root.
-pub(crate) fn discover_definitions(builder: &Builder) -> Result<DiskDefinitions, String> {
+pub(super) fn disk_definitions(builder: &Builder) -> Result<DiskDefinitions, String> {
     let (_, roots, context) = agent_roots(builder)?;
     Ok(DiskDefinitions::new(
         workflow_roots(&builder.home, &builder.workspace_path),
@@ -306,6 +303,9 @@ pub(crate) fn discover_definitions(builder: &Builder) -> Result<DiskDefinitions,
     .with_agent_context(context))
 }
 
+/// The agents configuration and the `AGENT.md` roots of the internal
+/// workflow runner: agents enabled even when conversational delegation is
+/// off, with the same project-trust filtering as every catalog root.
 pub(crate) fn agent_roots(
     builder: &Builder,
 ) -> Result<
@@ -339,6 +339,11 @@ pub(crate) fn agent_roots(
             disabled: false,
         },
     ))
+}
+
+/// Discover the current workspace's definitions without opening a workflow runtime.
+pub fn discover_definitions(builder: &Builder) -> Result<Catalog, String> {
+    Ok(disk_definitions(builder)?.discover())
 }
 
 fn workflow_roots(home: &str, workspace: &str) -> Vec<PathBuf> {

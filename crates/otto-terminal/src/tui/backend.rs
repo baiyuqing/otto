@@ -50,6 +50,8 @@ pub(crate) enum Request {
     SandboxPath(String),
     Agents(ListQuery),
     ObserverSnapshot,
+    WorkflowObserver(Option<String>),
+    WorkflowActivity,
     AgentDetail {
         parent: String,
         id: String,
@@ -139,6 +141,11 @@ pub(crate) enum Reply {
     SandboxPath(String),
     Agents(ListResult),
     ObserverSnapshot(otto::subagent::tasks::observed::ObserverSnapshot),
+    WorkflowObserver(otto::workflow::observer::Snapshot),
+    WorkflowActivity {
+        running: usize,
+        waiting: usize,
+    },
     AgentDetail {
         row: TaskRow,
         history: Vec<Message>,
@@ -277,3 +284,5 @@ mod remote_route_tests;
 mod remote_tests;
 #[cfg(test)]
 mod tests;
+#[cfg(test)]
+mod workflow_tests;

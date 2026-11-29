@@ -53,6 +53,7 @@ mod session_operations;
 mod sessions;
 mod tasks;
 mod timers;
+mod workflow_observer;
 
 const BASE: &str = "http://otto";
 /// The largest SSE frame accepted from serve: a tool result frame carries at

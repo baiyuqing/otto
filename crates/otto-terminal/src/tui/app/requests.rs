@@ -63,6 +63,7 @@ impl App {
             )
         ) {
             self.session_changes.insert((surface, g));
+            self.workflow_invalidate_reads();
         }
         let ticket = self.ticket(surface, g);
         self.pending.insert((surface, g));

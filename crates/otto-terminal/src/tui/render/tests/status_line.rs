@@ -3,6 +3,53 @@
 use super::*;
 
 #[tokio::test]
+async fn workflow_hint_is_drawn_in_main_footer_and_tracks_activity() {
+    use crate::tui::app::workflow::Activity;
+    use crate::tui::observer::bindings::Bindings;
+    use otto_core::config::ui::ObserverBindings;
+
+    let (_workspace, _sessions, mut app) = app_fixture().await;
+    let before = app.entries.len();
+    for (running, waiting, hint) in [
+        (1, 0, "workflow running · F7 to view"),
+        (1, 1, "workflow waiting · F7 to view"),
+        (0, 1, "workflow waiting · F7 to view"),
+    ] {
+        app.workflow.activity = Activity::Known { running, waiting };
+        for width in [MIN_TERMINAL_WIDTH, 80, 160] {
+            let rows = screen_rows(&app, width, 20);
+            assert!(rows.last().unwrap().contains(hint), "{rows:?}");
+            assert!(!above_status_line(&rows).contains(hint));
+        }
+    }
+    app.workflow.activity = Activity::Known {
+        running: 0,
+        waiting: 0,
+    };
+    assert!(!rendered(&app, 80, 20).contains("workflow waiting"));
+    app.workflow.activity = Activity::Known {
+        running: 0,
+        waiting: 1,
+    };
+    app.observer.bindings = Bindings::parse(&ObserverBindings {
+        workflow: "Alt+w".into(),
+        ..Default::default()
+    })
+    .unwrap();
+    assert!(rendered(&app, 80, 20).contains("workflow waiting · Alt+w to view"));
+    app.connected = false;
+    assert!(!rendered(&app, 80, 20).contains("workflow waiting"));
+    app.connected = true;
+    app.observer.bindings = Bindings::parse(&ObserverBindings {
+        workflow: String::new(),
+        ..Default::default()
+    })
+    .unwrap();
+    assert!(!rendered(&app, 80, 20).contains("workflow waiting"));
+    assert_eq!(app.entries.len(), before);
+}
+
+#[tokio::test]
 async fn observer_hint_uses_the_configured_entry_key_not_the_back_key() {
     use crate::tui::observer::bindings::Bindings;
     use otto_core::config::ui::ObserverBindings;
@@ -18,6 +65,7 @@ async fn observer_hint_uses_the_configured_entry_key_not_the_back_key() {
             toggle: toggle.into(),
             open: open.into(),
             back: back.into(),
+            workflow: String::new(),
         })
         .expect("valid observer bindings");
         let footer = footer_text(&app);

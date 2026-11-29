@@ -39,6 +39,14 @@ fn task_record() -> serde_json::Value {
 fn route(method: &str, path: &str) -> (StatusCode, serde_json::Value) {
     let ok = StatusCode::OK;
     match (method, path) {
+        ("GET", "/v1/sessions/s1/workflows/observer") => (
+            ok,
+            json!({
+                "runs": [{"id": "run", "workflow": "review", "status": "canceling"}],
+                "selected": null
+            }),
+        ),
+        ("GET", "/v1/sessions/s1/workflows/activity") => (ok, json!({"running": 2, "waiting": 1})),
         ("GET", "/v1/sessions/s1/tasks") => (ok, json!({ "tasks": [task_record()] })),
         ("GET", "/v1/sessions/s1/tasks/a1") => {
             let mut detail = task_record();
@@ -130,6 +138,28 @@ async fn run(remote: &Arc<Remote>, request: Request) -> Result<Reply, String> {
 
 fn management(request: otto::app::management::Request) -> Request {
     Request::Management(request)
+}
+
+#[tokio::test]
+async fn attached_workflow_observer_and_activity_preserve_wire_values() {
+    let (remote, log, _dir) = serve_stand_in();
+    let snapshot = run(&remote, Request::WorkflowObserver(Some("run".into())))
+        .await
+        .unwrap();
+    assert!(
+        matches!(snapshot, Reply::WorkflowObserver(value) if value.runs[0].status == "canceling")
+    );
+    let activity = run(&remote, Request::WorkflowActivity).await.unwrap();
+    assert!(matches!(
+        activity,
+        Reply::WorkflowActivity {
+            running: 2,
+            waiting: 1
+        }
+    ));
+    let seen = log.lock().unwrap();
+    assert_eq!(seen[0].0, "GET /v1/sessions/s1/workflows/observer");
+    assert_eq!(seen[1].0, "GET /v1/sessions/s1/workflows/activity");
 }
 
 #[tokio::test]

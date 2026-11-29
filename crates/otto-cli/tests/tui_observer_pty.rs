@@ -29,9 +29,11 @@ fn observer_uses_configured_bindings_from_the_selected_config() {
     );
 }
 
-fn observer_round_trip(bindings: &str, open_key: &[u8], back_key: &[u8]) {
-    let home = tempfile::tempdir().expect("home");
-    let workspace = tempfile::tempdir().expect("workspace");
+fn observer_command(
+    home: &tempfile::TempDir,
+    workspace: &tempfile::TempDir,
+    bindings: &str,
+) -> Command {
     std::fs::create_dir_all(home.path().join("Library/Caches")).expect("cache base");
     let config_dir = home.path().join(".config/otto");
     std::fs::create_dir_all(&config_dir).expect("configuration directory");
@@ -61,7 +63,75 @@ fn observer_round_trip(bindings: &str, open_key: &[u8], back_key: &[u8]) {
     if let Some(tmpdir) = std::env::var_os("TMPDIR") {
         command.env("TMPDIR", tmpdir);
     }
-    let (mut master, child, shared) = spawn(command);
+    command
+}
+
+#[test]
+fn workflow_activity_hint_opens_the_persisted_run_and_clears_after_completion() {
+    use otto::workflow::{Definition, Step, StepKind, Store, WorkflowStore};
+    let home = tempfile::tempdir().expect("home");
+    let workspace = tempfile::tempdir().expect("workspace");
+    let workspace_path = workspace.path().canonicalize().unwrap();
+    let workspace_id = workspace_path.to_str().unwrap();
+    let _owner =
+        otto::runtime::workflow::lock_workspace(home.path().to_str().unwrap(), workspace_id)
+            .unwrap();
+    let store = Store::open(&home.path().join(".otto/workflows.db")).unwrap();
+    let definition = Definition {
+        name: "release-check".into(),
+        description: String::new(),
+        source: String::new(),
+        steps: vec![Step {
+            id: "verify-release".into(),
+            kind: StepKind::Agent,
+            agent: "tester".into(),
+            prompt: "Check".into(),
+            needs: vec![],
+        }],
+        agents: vec![],
+        hash: "fixture".into(),
+    };
+    store
+        .create_run(
+            "test-run",
+            &definition,
+            workspace_id,
+            "profile",
+            "provider",
+            "model",
+            "",
+        )
+        .unwrap();
+    let attempt = store
+        .claim_ready("test-run", "verify-release", "fixture-transcript")
+        .unwrap();
+    let (mut master, child, shared) = spawn(observer_command(&home, &workspace, ""));
+    let mut child = TerminalChild(child);
+    const HINT: &str = "workflow running · F7 to view";
+    wait_for_screen_text(&shared, HINT);
+    master.write_all(b"keep-workflow-draft").unwrap();
+    wait_for_screen_text(&shared, "keep-workflow-draft");
+    master.write_all(b"\x1b[18~").unwrap();
+    wait_for_screen_text(&shared, "verify-release");
+    store
+        .finish_attempt("test-run", "verify-release", attempt, Ok("done"))
+        .unwrap();
+    wait_for_screen_text(&shared, "✓ verify-release");
+    master.write_all(b"\x1b[18~").unwrap();
+    wait_for_screen_text(&shared, "keep-workflow-draft");
+    wait_for_screen_text_gone(&shared, "verify-release");
+    wait_for_screen_text_gone(&shared, HINT);
+    master.write_all(b"\x15/exit\r").unwrap();
+    wait_until(&shared, "normal process exit", |_| {
+        child.0.try_wait().unwrap().is_some()
+    });
+    assert!(child.0.wait().unwrap().success());
+}
+
+fn observer_round_trip(bindings: &str, open_key: &[u8], back_key: &[u8]) {
+    let home = tempfile::tempdir().expect("home");
+    let workspace = tempfile::tempdir().expect("workspace");
+    let (mut master, child, shared) = spawn(observer_command(&home, &workspace, bindings));
     let mut child = TerminalChild(child);
     wait_for_screen_text(&shared, "└");
 

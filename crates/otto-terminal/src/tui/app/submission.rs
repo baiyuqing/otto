@@ -31,6 +31,12 @@ impl App {
                         ),
                         self.observer.bindings.label
                     ));
+                    if !self.observer.bindings.workflow_label.is_empty() {
+                        text.push_str(&format!(
+                            "\n\nWorkflow observer (read-only): {} to open; Esc to return. Configure [ui.observer] workflow in your user config; restart to apply.",
+                            self.observer.bindings.workflow_label
+                        ));
+                    }
                     if !self.attached && cfg!(target_os = "macos") {
                         text.push_str(concat!(
                             "\n\nImage attachments (local macOS TUI)\n",

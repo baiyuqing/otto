@@ -286,6 +286,25 @@ capability.
   are counted separately.
 - If the terminal is smaller than `40x8`, Otto shows a resize message.
 
+### Workflow observer
+
+Press `F7` in the main conversation to see workflow **runs** in this workspace.
+You do not need to open the page first: while a run is active, the main view
+shows workflow activity and the key to open the observer. Runs waiting for
+approval are identified separately. The hint disappears once no runs are
+active, without adding messages to the conversation. To change the shortcut,
+set `workflow = "Alt+w"` under `[ui.observer]`; an empty value disables it.
+
+Read the graph from left to right. Each node is a **step**, not a distinct
+agent: two steps may call the same agent, and an approval step calls none.
+Branches show dependencies; a step does not have to wait for unrelated work
+in the same column. Icons reflect recorded step status: a step with all its
+prerequisites satisfied is not shown as running until it actually starts.
+Select a step to inspect its dependencies and agent; press `r` to choose another run.
+The observer is read-only: opening a gate's details does not decide it.
+An attached terminal reads the server session's workspace, not the local
+terminal's files. Update both `otto` and `otto serve` when upgrading.
+
 ### Sub-agent observer
 
 By default, `F6` toggles the read-only **Sub-agents** page and `Esc` returns

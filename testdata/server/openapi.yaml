@@ -23,6 +23,49 @@ components:
         except GET /healthz needs the token, /metrics included. The
         Unix-socket listener has no token.
   schemas:
+    WorkflowObserverActivity:
+      type: object
+      properties:
+        running: {type: integer, minimum: 0}
+        waiting: {type: integer, minimum: 0}
+      required: [running, waiting]
+    WorkflowObserverRun:
+      type: object
+      properties:
+        id: {type: string}
+        workflow: {type: string}
+        status: {type: string, description: Persisted status without inference.}
+      required: [id, workflow, status]
+    WorkflowObserverNode:
+      type: object
+      properties:
+        id: {type: string}
+        needs: {type: array, items: {type: string}}
+        agent: {type: string}
+        status: {type: string}
+        attempt: {type: integer, minimum: 0}
+        error: {type: string, maxLength: 2048}
+        elapsed_secs: {type: [integer, "null"], minimum: 0}
+      required: [id, needs, agent, status, attempt, error, elapsed_secs]
+    WorkflowObserverSnapshot:
+      type: object
+      properties:
+        runs:
+          type: array
+          maxItems: 100
+          items: {$ref: '#/components/schemas/WorkflowObserverRun'}
+        selected:
+          anyOf:
+            - type: "null"
+            - type: object
+              properties:
+                summary: {$ref: '#/components/schemas/WorkflowObserverRun'}
+                steps:
+                  type: array
+                  maxItems: 256
+                  items: {$ref: '#/components/schemas/WorkflowObserverNode'}
+              required: [summary, steps]
+      required: [runs, selected]
     InputId:
       type: string
       minLength: 1
@@ -1636,6 +1679,51 @@ components:
       schema:
         type: string
 paths:
+  /v1/sessions/{id}/workflows/observer:
+    get:
+      summary: Read bounded persisted workflows in the admitted session workspace
+      description: >
+        Read-only; uses the configured home workflow database without composing a
+        runtime or creating storage. Absent storage returns an empty snapshot;
+        unreadable, invalid or incompatible storage returns 503. Lists at most
+        100 newest run headers and 256 selected steps. Statuses are persisted
+        values, never inferred. The optional selected run must belong to this
+        workspace; unknown or foreign ids return null detail. Without selected,
+        selection follows the persisted observer's active-run-first ordering.
+        Uses existing session inspect authorization.
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string}}
+        - {name: selected, in: query, schema: {type: string}}
+      responses:
+        '200':
+          description: Workspace-scoped workflow snapshot
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/WorkflowObserverSnapshot'}
+        '401': {description: Bearer authentication required}
+        '403': {description: Session inspect access denied}
+        '404': {description: Session not found}
+        '503': {description: Workflow observer storage unavailable}
+  /v1/sessions/{id}/workflows/activity:
+    get:
+      summary: Count persisted running and waiting workflows in the session workspace
+      description: >
+        Lightweight read-only header counts across the admitted workspace,
+        independent of the observer list limit. No runtime or database is
+        initialized. Absent storage returns zero counts; storage read failures
+        return 503. Other statuses do not contribute to these counts.
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string}}
+      responses:
+        '200':
+          description: Workspace-scoped workflow activity
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/WorkflowObserverActivity'}
+        '401': {description: Bearer authentication required}
+        '403': {description: Session inspect access denied}
+        '404': {description: Session not found}
+        '503': {description: Workflow observer storage unavailable}
   /v1/approvals:
     get:
       summary: List scoped approvals

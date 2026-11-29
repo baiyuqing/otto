@@ -212,7 +212,7 @@ async fn compose_controller(
     stderr: &mut (dyn Write + Send),
 ) -> Result<Arc<Controller>, String> {
     let lock = lock_workspace(&builder.home, &builder.workspace_path)?;
-    let (_, agent_roots) = agent_roots(builder)?;
+    let definitions = discover_definitions(builder)?;
     let id = random_id().map_err(|error| format!("create workflow runtime id: {error}"))?;
     let session = SharedSession::new(Arc::new(MemoryHandle::new(Header {
         version: CURRENT_VERSION,
@@ -227,10 +227,6 @@ async fn compose_controller(
         builder
             .build_workflow_runner(&session, runtime, stderr)
             .await?,
-    );
-    let definitions = DiskDefinitions::new(
-        workflow_roots(&builder.home, &builder.workspace_path),
-        agent_roots,
     );
     let controller = finish_controller(builder, runtime, Arc::clone(&owner), definitions);
     if controller.is_err() {
@@ -301,7 +297,25 @@ fn finish_controller(
 /// The agents configuration and the `AGENT.md` roots of the internal
 /// workflow runner: agents enabled even when conversational delegation is
 /// off, with the same project-trust filtering as every catalog root.
-pub(crate) fn agent_roots(builder: &Builder) -> Result<(AgentsRuntime, Vec<PathBuf>), String> {
+pub(crate) fn discover_definitions(builder: &Builder) -> Result<DiskDefinitions, String> {
+    let (_, roots, context) = agent_roots(builder)?;
+    Ok(DiskDefinitions::new(
+        workflow_roots(&builder.home, &builder.workspace_path),
+        roots,
+    )
+    .with_agent_context(context))
+}
+
+pub(crate) fn agent_roots(
+    builder: &Builder,
+) -> Result<
+    (
+        AgentsRuntime,
+        Vec<PathBuf>,
+        crate::subagent::definition::DiscoveryContext,
+    ),
+    String,
+> {
     let mut discovery = builder.config.clone();
     discovery.agents.enabled = Some(true);
     let agents = otto_core::config::resolve_agents(
@@ -310,14 +324,21 @@ pub(crate) fn agent_roots(builder: &Builder) -> Result<(AgentsRuntime, Vec<PathB
         &builder.workspace_path,
     )
     .map_err(|error| error.to_string())?;
-    let roots = crate::config::layered::catalog_roots(
+    let selection = crate::config::layered::catalog_selection(
         &discovery,
         Path::new(&builder.home),
         Path::new(&builder.workspace_path),
         &agents.roots,
         "agents",
     )?;
-    Ok((agents, roots.into_iter().map(PathBuf::from).collect()))
+    Ok((
+        agents,
+        selection.roots.into_iter().map(PathBuf::from).collect(),
+        crate::subagent::definition::DiscoveryContext {
+            excluded_untrusted: selection.excluded_untrusted,
+            disabled: false,
+        },
+    ))
 }
 
 fn workflow_roots(home: &str, workspace: &str) -> Vec<PathBuf> {

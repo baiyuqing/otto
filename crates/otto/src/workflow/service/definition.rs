@@ -53,9 +53,12 @@ impl Catalog {
                         continue;
                     }
                 };
-                match parse_definition(name, &definition_bytes, &|agent| {
-                    agents.lookup(agent).is_some()
-                }) {
+                match parse_definition_with_context(
+                    name,
+                    &definition_bytes,
+                    &|agent| agents.lookup(agent).is_some(),
+                    &|agent| agents.unavailable_reason(agent),
+                ) {
                     Ok(mut definition) => {
                         definition.source = path.display().to_string();
                         let names: HashSet<String> = definition
@@ -140,6 +143,7 @@ impl DefinitionSource for Catalog {
 pub struct DiskDefinitions {
     workflow_roots: Vec<std::path::PathBuf>,
     agent_roots: Vec<std::path::PathBuf>,
+    agent_context: crate::subagent::definition::DiscoveryContext,
 }
 
 impl DiskDefinitions {
@@ -152,7 +156,16 @@ impl DiskDefinitions {
         Self {
             workflow_roots,
             agent_roots,
+            agent_context: Default::default(),
         }
+    }
+
+    pub(crate) fn with_agent_context(
+        mut self,
+        context: crate::subagent::definition::DiscoveryContext,
+    ) -> Self {
+        self.agent_context = context;
+        self
     }
 }
 
@@ -161,6 +174,7 @@ impl DefinitionSource for DiskDefinitions {
     /// diagnostics hold the agent warnings followed by the workflow warnings.
     fn discover(&self) -> Catalog {
         let (agents, mut diagnostics) = crate::subagent::Catalog::discover(&self.agent_roots);
+        let agents = agents.with_discovery_context(self.agent_context.clone());
         let (mut catalog, _) = Catalog::discover(&self.workflow_roots, &agents);
         diagnostics.append(&mut catalog.diagnostics);
         catalog.diagnostics = diagnostics;
@@ -335,10 +349,20 @@ struct StepFile {
     needs: Vec<String>,
 }
 
+#[cfg(test)]
 pub(crate) fn parse_definition(
     name: &str,
     data: &[u8],
     has_agent: &dyn Fn(&str) -> bool,
+) -> Result<Definition, Error> {
+    parse_definition_with_context(name, data, has_agent, &|_| None)
+}
+
+fn parse_definition_with_context(
+    name: &str,
+    data: &[u8],
+    has_agent: &dyn Fn(&str) -> bool,
+    unavailable_reason: &dyn Fn(&str) -> Option<String>,
 ) -> Result<Definition, Error> {
     if !valid_name(name) {
         return Err(Error::invalid(format!("workflow name {name:?} is invalid")));
@@ -389,8 +413,12 @@ pub(crate) fn parse_definition(
             StepKind::Agent | StepKind::Handoff => {
                 if raw.agent.is_empty() || !has_agent(&raw.agent) {
                     return Err(Error::invalid(format!(
-                        "workflow {name} step {:?} references unknown agent {:?}",
-                        raw.id, raw.agent
+                        "workflow {name} step {:?} references unknown agent {:?}{}",
+                        raw.id,
+                        raw.agent,
+                        unavailable_reason(&raw.agent)
+                            .map(|reason| format!("; {reason}"))
+                            .unwrap_or_default()
                     )));
                 }
                 if raw.kind == StepKind::Handoff && raw.needs.is_empty() {

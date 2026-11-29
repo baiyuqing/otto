@@ -7,6 +7,18 @@ commit ledger; Git and release tags retain the full history. See the
 
 ## Unreleased
 
+- Security fix: an agent's `write_policy` now limits Bash, and `owned_paths`
+  matches the resolved path. Before, a `read_only`, `propose_only` or
+  `owned_paths` agent could write any workspace file through Bash, and
+  `docs/../src/lib.rs` passed `docs/**`. Bash of a `read_only` or
+  `propose_only` agent now writes only its private directories, and of an
+  `owned_paths` agent only the matching paths; without the Seatbelt sandbox
+  such a Bash call fails. `write` and `edit` paths are resolved before
+  matching, `*` matches within one path segment, and invalid `write_paths`
+  patterns are rejected when the definition loads. Workflow validation now
+  checks handoff steps and counts `bash` as a write tool. See
+  [automation](docs/manual/automation.md#write-policies-limit-edit-write-and-bash).
+
 - An `after_tool` hook `content` replacement of a Bash result that returned a
   summary, or of a Read result that returned a Bash log excerpt, now reaches
   the model and the session transcript, as for other tools. Before, the model

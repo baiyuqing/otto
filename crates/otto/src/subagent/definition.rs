@@ -428,14 +428,15 @@ fn parse_write_paths(fields: &Fields, write_policy: WritePolicy) -> Result<Vec<S
         if item.is_empty() {
             continue;
         }
-        if item.starts_with('/')
-            || item.contains("..")
-            || item.contains('\\')
-            || item.bytes().any(|byte| byte == 0)
-        {
-            return Err(format!("write_paths item {item:?} is invalid"));
+        // A leading `./` names the workspace root and is removed, so
+        // `./docs/**` and `docs/**` are one pattern.
+        let mut normalized = item;
+        while let Some(rest) = normalized.strip_prefix("./") {
+            normalized = rest;
         }
-        paths.push(item.to_string());
+        let pattern = crate::sandbox::WritePattern::parse(normalized)
+            .map_err(|error| format!("write_paths item {item:?} is invalid: {error}"))?;
+        paths.push(pattern.as_str().to_string());
     }
     if paths.is_empty() {
         return Err("write_paths must be a comma-separated list".to_string());

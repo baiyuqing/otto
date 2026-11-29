@@ -49,31 +49,23 @@ fn catalog(definitions: Vec<Definition>) -> Catalog {
 
 fn child_tools(
     registry: Arc<Registry>,
-    write_policy: WritePolicy,
-    write_paths: Vec<String>,
+    write_access: WriteAccess,
     parent_inbox: Arc<dyn Mailbox>,
 ) -> ChildTools {
-    child_tools_with_budget(
-        registry,
-        write_policy,
-        write_paths,
-        parent_inbox,
-        REPORT_BUDGET,
-    )
+    child_tools_with_budget(registry, write_access, parent_inbox, REPORT_BUDGET)
 }
 
 fn child_tools_with_budget(
     registry: Arc<Registry>,
-    write_policy: WritePolicy,
-    write_paths: Vec<String>,
+    write_access: WriteAccess,
     parent_inbox: Arc<dyn Mailbox>,
     budget: usize,
 ) -> ChildTools {
     ChildTools {
         registry,
         allowed: None,
-        write_policy,
-        write_paths,
+        write_access,
+        workspace: None,
         parent_inbox,
         task_id: "t1".to_string(),
         session_id: "test-child-session".to_string(),
@@ -464,5 +456,6 @@ mod scheduling;
 mod shared_budget;
 mod start;
 mod tools;
+mod write_access;
 
 mod session_identity;

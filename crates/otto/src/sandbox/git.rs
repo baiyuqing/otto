@@ -5,16 +5,18 @@ use std::sync::Arc;
 
 use tokio_util::sync::CancellationToken;
 
-use super::{CommandExecutor, Request, Streams};
+use super::{CommandExecutor, Request, Streams, WriteScope};
 
 /// Runs `git` with `args` in `dir` through `executor` and returns its standard
 /// output, at most 12 KiB. Returns `None` when the deadline passes, the process
 /// fails, or the output exceeds the cap. `core.fsmonitor` is disabled so a
-/// repository setting cannot start a daemon.
+/// repository setting cannot start a daemon. `write_scope` is the scope of the
+/// caller's commands, so a narrowed Bash tool's review queries are narrowed too.
 pub(crate) async fn run_git(
     executor: &Arc<dyn CommandExecutor>,
     dir: &str,
     environment: &[String],
+    write_scope: &WriteScope,
     args: &[&str],
     deadline: tokio::time::Instant,
     cancel: &CancellationToken,
@@ -29,6 +31,7 @@ pub(crate) async fn run_git(
         argv,
         dir: Path::new(dir).to_path_buf(),
         env: environment.to_vec(),
+        write_scope: write_scope.clone(),
         ..Default::default()
     };
     struct BoundedOutput {

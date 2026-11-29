@@ -25,9 +25,12 @@ pub(crate) trait CallGuard: Send + Sync {
 }
 
 /// A named, ordered set of tools.
+///
+/// Tools are shared behind `Arc` so [`Registry::with_write_scope`] can build
+/// a registry that reuses every tool it does not narrow.
 pub struct Registry {
     authorization_run: Option<Arc<Mutex<String>>>,
-    ordered: Vec<Box<dyn Tool + Send + Sync>>,
+    ordered: Vec<Arc<dyn Tool + Send + Sync>>,
     by_name: HashMap<String, usize>,
     guard: Option<Arc<dyn CallGuard>>,
     approval: Option<(
@@ -48,7 +51,7 @@ impl Registry {
         }
         Ok(Self {
             authorization_run: None,
-            ordered: tools,
+            ordered: tools.into_iter().map(Arc::from).collect(),
             by_name,
             guard: None,
             approval: None,
@@ -88,8 +91,41 @@ impl Registry {
             .map(|&index| self.ordered[index].as_ref())
     }
 
-    pub fn tools(&self) -> &[Box<dyn Tool + Send + Sync>] {
+    pub fn tools(&self) -> &[Arc<dyn Tool + Send + Sync>] {
         &self.ordered
+    }
+
+    /// The same registry, with the same approval binding, guard and
+    /// authorization run, whose tools run sandboxed commands within `scope`.
+    ///
+    /// Each tool that returns a narrowed copy from [`Tool::with_write_scope`]
+    /// is replaced by it; every other tool is shared. Errors when a tool named
+    /// in [`super::SCOPED_WRITE_TOOLS`] returns `None`, because its commands
+    /// would keep the session's write scope.
+    pub(crate) fn with_write_scope(
+        &self,
+        scope: &crate::sandbox::WriteScope,
+    ) -> Result<Self, String> {
+        let mut ordered = Vec::with_capacity(self.ordered.len());
+        for tool in &self.ordered {
+            match tool.with_write_scope(scope) {
+                Some(narrowed) => ordered.push(Arc::from(narrowed)),
+                None => {
+                    let name = tool.definition().name;
+                    if super::SCOPED_WRITE_TOOLS.contains(&name.as_str()) {
+                        return Err(format!("tool {name} cannot limit its writes"));
+                    }
+                    ordered.push(Arc::clone(tool));
+                }
+            }
+        }
+        Ok(Self {
+            authorization_run: self.authorization_run.clone(),
+            ordered,
+            by_name: self.by_name.clone(),
+            guard: self.guard.clone(),
+            approval: self.approval.clone(),
+        })
     }
 }
 

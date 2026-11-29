@@ -2,6 +2,8 @@
 
 use super::*;
 use crate::sandbox::read_denylist::PRIVATE_ROOT_LEAF_PREFIX;
+use crate::sandbox::write_scope::PatternSegment;
+use crate::sandbox::{WritePattern, WriteScope};
 
 /// The deny section (every `otto-sandbox-*` root, the denylist entries) and
 /// the allow section after it (the session's own `tmp` and `cache`, the active
@@ -50,18 +52,98 @@ pub(super) fn render_read_rules(
     Ok(builder)
 }
 
-pub(super) fn render_write_rules(
+/// The allowed half of the write section for `scope`.
+///
+/// `writable` is the workspace roots and the private directories, the set
+/// [`WriteScope::Workspace`] allows. The narrower scopes keep the private
+/// directories and add only the workspace paths their patterns match, under
+/// the selected workspace root: a pattern names a path relative to the
+/// workspace the file tools write, never a sibling worktree.
+pub(super) fn write_allow_filters(
+    scope: &WriteScope,
+    resolved: &ResolvedOptions,
     writable: &[String],
+) -> Result<Vec<Filter>, Rejected> {
+    let private = || -> Result<Vec<Filter>, Rejected> {
+        Ok(vec![
+            Filter::Subpath(directory_text(&resolved.directories.temp)?),
+            Filter::Subpath(directory_text(&resolved.directories.cache)?),
+        ])
+    };
+    match scope {
+        WriteScope::Workspace => Ok(writable
+            .iter()
+            .map(|path| Filter::Subpath(path.clone()))
+            .collect()),
+        WriteScope::PrivateOnly => private(),
+        WriteScope::Paths(patterns) => {
+            let mut filters = private()?;
+            for pattern in patterns {
+                filters.push(pattern_filter(&resolved.workspace, pattern)?);
+            }
+            Ok(filters)
+        }
+    }
+}
+
+/// The filter matching exactly the paths below `root` that `pattern` names.
+///
+/// A pattern of literal segments is a `literal`; literal segments followed by
+/// one trailing `**` are a `subpath`, which also covers the directory itself
+/// as `**` matching no segment does. Every other pattern is a regex anchored
+/// at both ends: `root` and each literal character are escaped, `*` becomes
+/// `[^/]*` and a `**` segment becomes `(/[^/]+)*`.
+pub(super) fn pattern_filter(root: &str, pattern: &WritePattern) -> Result<Filter, Rejected> {
+    if !valid_path_text(root) || !valid_path_text(pattern.as_str()) {
+        return Err(Rejected);
+    }
+    let segments: Vec<PatternSegment<'_>> = pattern.segments().collect();
+    let literal = |segment: &PatternSegment<'_>| matches!(segment, PatternSegment::Glob(glob) if !glob.contains('*'));
+    let names = |segments: &[PatternSegment<'_>]| -> Vec<String> {
+        segments
+            .iter()
+            .filter_map(|segment| match segment {
+                PatternSegment::Glob(glob) => Some((*glob).to_string()),
+                PatternSegment::AnyDepth => None,
+            })
+            .collect()
+    };
+    if segments.iter().all(literal) {
+        return Ok(Filter::Literal(join(root, &names(&segments).join("/"))));
+    }
+    if let Some((PatternSegment::AnyDepth, prefix)) = segments.split_last()
+        && prefix.iter().all(literal)
+    {
+        return Ok(Filter::Subpath(join(root, &names(prefix).join("/"))));
+    }
+    let mut regex = format!("^{}", regex_escape(root));
+    for segment in &segments {
+        match segment {
+            PatternSegment::AnyDepth => regex.push_str("(/[^/]+)*"),
+            PatternSegment::Glob(glob) => {
+                regex.push('/');
+                for character in glob.chars() {
+                    if character == '*' {
+                        regex.push_str("[^/]*");
+                    } else {
+                        regex.push_str(&regex_escape(&character.to_string()));
+                    }
+                }
+            }
+        }
+    }
+    regex.push('$');
+    Ok(Filter::Regex(regex))
+}
+
+pub(super) fn render_write_rules(
+    allowed: &[Filter],
     workspaces: &[String],
     deny_message: &str,
 ) -> Result<String, Rejected> {
     let mut builder = String::new();
     builder.push_str("; OTTO-DYNAMIC-WRITE-BEGIN\n");
-    let filters: Vec<Filter> = writable
-        .iter()
-        .map(|path| Filter::Subpath(path.clone()))
-        .collect();
-    write_rule(&mut builder, "allow", "file-write*", &filters, None)?;
+    write_rule(&mut builder, "allow", "file-write*", allowed, None)?;
     // Git runs hooks and the configuration's program settings outside the
     // sandbox, so these workspace paths are read-only. Seatbelt applies the
     // last matching rule: the deny must follow the workspace allow above (a
@@ -178,7 +260,7 @@ pub(super) const GIT_DIR_PROGRAM_SETTINGS: [(&str, &str); 3] = [
 ];
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-enum Filter {
+pub(super) enum Filter {
     /// `(literal "<path>")`
     Literal(String),
     /// `(subpath "<path>")`
@@ -194,6 +276,9 @@ enum Filter {
         directory: String,
         leaf_prefix: &'static str,
     },
+    /// `(regex #"<regex>")`, built only by [`pattern_filter`], which escapes
+    /// every character it takes from a path or a pattern.
+    Regex(String),
 }
 
 impl Filter {
@@ -216,6 +301,12 @@ impl Filter {
                     return Err(Rejected);
                 }
                 format!("(regex #\"^{}/{leaf_prefix}\")", regex_escape(directory))
+            }
+            Self::Regex(regex) => {
+                if !valid_path_text(regex) {
+                    return Err(Rejected);
+                }
+                format!("(regex #\"{regex}\")")
             }
         })
     }

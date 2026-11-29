@@ -15,6 +15,7 @@ impl Driver for SeatbeltDriver {
             unix_socket_deny: true,
             network_allow: self.network() == Some(NetworkMode::Allow),
             network_deny: self.network() == Some(NetworkMode::Deny),
+            scoped_writes: true,
         }
     }
 
@@ -56,13 +57,17 @@ impl Driver for SeatbeltDriver {
         if let Err(error) = check_cancelled(cancel) {
             return (ExitStatus::default(), Err(error));
         }
+        let profile = match self.profile_for(&request.write_scope, cancel).await {
+            Ok(profile) => profile,
+            Err(error) => return (ExitStatus::default(), Err(error)),
+        };
 
         let report_denials = request.report_denials;
         let started = Instant::now();
         let spec = Spec {
             stdin: request.stdin,
             path: SANDBOX_EXEC_PATH.to_string(),
-            args: self.sandbox_exec_args(request.argv.into_iter()),
+            args: sandbox_exec_args(&profile, request.argv.into_iter()),
             directory: request.dir,
             environment: request.env,
         };

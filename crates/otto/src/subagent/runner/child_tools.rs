@@ -1,6 +1,9 @@
 //! The child transcript handle and the tool view a child receives.
 
 use super::*;
+use crate::sandbox::{WritePattern, WriteScope};
+use crate::workspace::confined::Workspace;
+use std::path::Path;
 
 /// Shares one child transcript between the child's agent and the runner, which
 /// reads it back to build the final report.
@@ -127,13 +130,77 @@ impl Session for SharedTranscript {
     }
 }
 
+/// What a child may write in the workspace, from its definition's write
+/// policy. A child without a definition writes like `single_writer`.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) enum WriteAccess {
+    /// `single_writer`: every workspace path.
+    Workspace,
+    /// `read_only`: no workspace path.
+    ReadOnly,
+    /// `propose_only`: no workspace path.
+    ProposeOnly,
+    /// `owned_paths`: the workspace paths matching these patterns.
+    Owned(Vec<WritePattern>),
+}
+
+impl WriteAccess {
+    /// Resolves the definition's policy. `owned_paths` patterns are parsed
+    /// again here because a definition can come from a stored workflow
+    /// snapshot; an invalid or empty list fails instead of widening.
+    pub(crate) fn for_definition(definition: Option<&Definition>) -> Result<Self, String> {
+        let Some(definition) = definition else {
+            return Ok(Self::Workspace);
+        };
+        match definition.write_policy {
+            WritePolicy::SingleWriter => Ok(Self::Workspace),
+            WritePolicy::ReadOnly => Ok(Self::ReadOnly),
+            WritePolicy::ProposeOnly => Ok(Self::ProposeOnly),
+            WritePolicy::OwnedPaths => {
+                let patterns = definition
+                    .write_paths
+                    .iter()
+                    .map(|pattern| WritePattern::parse(pattern).map_err(|error| error.to_string()))
+                    .collect::<Result<Vec<_>, _>>()?;
+                if patterns.is_empty() {
+                    return Err("write_policy owned_paths has no write_paths".to_string());
+                }
+                Ok(Self::Owned(patterns))
+            }
+        }
+    }
+
+    /// The write scope of the child's sandboxed commands: `read_only` and
+    /// `propose_only` write only the private directories, `owned_paths`
+    /// also its patterns, `single_writer` the whole workspace.
+    pub(crate) fn command_scope(&self) -> WriteScope {
+        match self {
+            Self::Workspace => WriteScope::Workspace,
+            Self::ReadOnly | Self::ProposeOnly => WriteScope::PrivateOnly,
+            Self::Owned(patterns) => WriteScope::Paths(patterns.clone()),
+        }
+    }
+
+    /// The child registry for this access: `registry` itself for
+    /// [`WriteAccess::Workspace`], otherwise a copy whose command tools run
+    /// within [`WriteAccess::command_scope`].
+    pub(crate) fn registry(&self, registry: &Arc<Registry>) -> Result<Arc<Registry>, String> {
+        match self.command_scope() {
+            WriteScope::Workspace => Ok(Arc::clone(registry)),
+            scope => registry.with_write_scope(&scope).map(Arc::new),
+        }
+    }
+}
+
 /// One child's view of the shared child registry: the tools whose names are in
 /// `allowed`, in the registry's own order. `None` allows every child tool.
 pub(crate) struct ChildTools {
     pub(super) registry: Arc<Registry>,
     pub(super) allowed: Option<BTreeSet<String>>,
-    pub(super) write_policy: WritePolicy,
-    pub(super) write_paths: Vec<String>,
+    pub(super) write_access: WriteAccess,
+    /// Resolves `write` and `edit` paths for [`WriteAccess::Owned`]; `None`
+    /// denies every such write.
+    pub(super) workspace: Option<Arc<Workspace>>,
     pub(super) parent_inbox: Arc<dyn Mailbox>,
     pub(super) task_id: String,
     pub(super) session_id: String,
@@ -150,30 +217,45 @@ impl ChildTools {
             .is_none_or(|allowed| allowed.contains(name))
     }
 
+    /// Refuses a `write` or `edit` call the write access does not cover. For
+    /// [`WriteAccess::Owned`] the `path` argument is resolved the way the
+    /// write tools resolve it, and the resolved workspace-relative path must
+    /// match a pattern; a path that does not resolve inside the workspace is
+    /// refused.
     fn permits_write_tool(&self, name: &str, arguments: &RawValue) -> Result<(), String> {
         if !matches!(name, "write" | "edit") {
             return Ok(());
         }
-        match self.write_policy {
-            WritePolicy::ReadOnly | WritePolicy::ProposeOnly => Err(format!(
-                "write_policy {} denies workspace mutation tool {name}",
-                self.write_policy.as_str()
-            )),
-            WritePolicy::SingleWriter => Ok(()),
-            WritePolicy::OwnedPaths => {
-                let path = mutation_path(arguments)?;
-                if self
-                    .write_paths
-                    .iter()
-                    .any(|pattern| path_matches(pattern, &path))
-                {
-                    Ok(())
-                } else {
-                    Err(format!(
-                        "write_policy owned_paths denies {name} for path {path:?}"
-                    ))
-                }
+        let patterns = match &self.write_access {
+            WriteAccess::Workspace => return Ok(()),
+            WriteAccess::ReadOnly => {
+                return Err(format!(
+                    "write_policy read_only denies workspace mutation tool {name}"
+                ));
             }
+            WriteAccess::ProposeOnly => {
+                return Err(format!(
+                    "write_policy propose_only denies workspace mutation tool {name}"
+                ));
+            }
+            WriteAccess::Owned(patterns) => patterns,
+        };
+        let path = mutation_path(arguments)?;
+        let target = self
+            .workspace
+            .as_ref()
+            .and_then(|workspace| workspace.write_target(Path::new(&path)).ok())
+            .ok_or_else(|| {
+                format!(
+                    "write_policy owned_paths denies {name} for path {path:?}: it does not resolve inside the workspace"
+                )
+            })?;
+        if patterns.iter().any(|pattern| pattern.matches(&target)) {
+            Ok(())
+        } else {
+            Err(format!(
+                "write_policy owned_paths denies {name} for path {path:?}: it resolves to {target:?}, which matches no write_paths pattern"
+            ))
         }
     }
 
@@ -248,21 +330,6 @@ fn mutation_path(arguments: &RawValue) -> Result<String, String> {
         .and_then(|value| value.as_str())
         .ok_or_else(|| "missing required argument: path".to_string())?;
     Ok(path.to_string())
-}
-
-fn path_matches(pattern: &str, path: &str) -> bool {
-    if let Some(prefix) = pattern.strip_suffix("/**") {
-        return path == prefix || path.starts_with(&format!("{prefix}/"));
-    }
-    if let Some(prefix) = pattern.strip_suffix("/*") {
-        return path
-            .strip_prefix(&format!("{prefix}/"))
-            .is_some_and(|rest| !rest.contains('/'));
-    }
-    if let Some((prefix, suffix)) = pattern.split_once('*') {
-        return path.starts_with(prefix) && path.ends_with(suffix);
-    }
-    pattern == path
 }
 
 #[derive(Debug, Default, Deserialize)]

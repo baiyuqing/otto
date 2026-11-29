@@ -32,6 +32,7 @@ mod facts;
 mod output;
 mod read_denylist;
 mod redaction;
+mod write_scope;
 
 #[test]
 fn parse_approval_request_decodes_the_formatted_result() {

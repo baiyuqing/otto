@@ -1,10 +1,13 @@
 //! Generation of the Seatbelt profile for one session.
 //!
 //! [`generate`] renders the four dynamic sections of [`super::TEMPLATE`] from a
-//! session's workspace, private state directories, shell and read policy. The
-//! template allows every read; the read section denies the read denylist
-//! ([`crate::sandbox::read_denylist`]) and re-allows the session's own private
-//! directories and the configured `read_paths` exceptions.
+//! session's workspace, private state directories, shell, read policy and
+//! write scope. The template allows every read; the read section denies the
+//! read denylist ([`crate::sandbox::read_denylist`]) and re-allows the
+//! session's own private directories and the configured `read_paths`
+//! exceptions. The write section allows the paths of the
+//! [`WriteScope`] and then denies the protected Git paths of every workspace
+//! root, whatever the scope.
 //!
 //! Ownership: every function here is pure with respect to the caller's data;
 //! the only side effects are the filesystem reads used to canonicalize paths.
@@ -21,7 +24,7 @@
 
 use std::os::unix::fs::{MetadataExt, PermissionsExt};
 
-use crate::sandbox::{NetworkMode, PrivateDirectories};
+use crate::sandbox::{NetworkMode, PrivateDirectories, WriteScope};
 
 mod deny_roots;
 mod paths;
@@ -93,6 +96,10 @@ pub(crate) struct Options {
     /// `[sandbox] deny_read_paths`: additions to the built-in read denylist.
     pub(crate) deny_read_paths: Vec<String>,
     pub(crate) network: Option<NetworkMode>,
+    /// The writable paths. The read policy is computed from the
+    /// [`WriteScope::Workspace`] set whatever this is, so a narrower scope
+    /// changes only the write section.
+    pub(crate) write_scope: WriteScope,
 }
 
 /// The filesystem facts generation depends on.
@@ -155,7 +162,8 @@ pub(crate) fn generate_with(
     let deny_message = format!("(with message {})", string_literal(tag)?);
     let read_policy = resolve_read_policy(options, &resolved, &writable, dependencies.resolve)?;
     let read_rules = render_read_rules(&read_policy, &resolved.directories, &deny_message)?;
-    let write_rules = render_write_rules(&writable, &resolved.workspaces, &deny_message)?;
+    let allowed = write_allow_filters(&options.write_scope, &resolved, &writable)?;
+    let write_rules = render_write_rules(&allowed, &resolved.workspaces, &deny_message)?;
     let network_rules = render_network_rules(resolved.network);
     let shell_rule = render_shell_rule(&resolved.shell)?;
 

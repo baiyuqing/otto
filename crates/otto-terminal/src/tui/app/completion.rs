@@ -202,7 +202,7 @@ impl App {
         }
         if !message.is_empty() {
             if composer_feedback {
-                self.composer_notices = message.lines().map(str::to_owned).collect();
+                self.show_composer_notice(&message);
             } else {
                 self.push_system(message);
             }
@@ -210,7 +210,7 @@ impl App {
         if old != (self.info.workspace.clone(), self.info.session_id.clone()) {
             self.draft_images.clear();
             self.surfaces.clear();
-            self.composer_notices.clear();
+            self.composer_notice = None;
             self.writes.clear();
             self.session_changes.clear();
             // The run that owned the tracked guidance ended with the session.

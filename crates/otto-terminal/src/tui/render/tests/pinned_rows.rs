@@ -13,7 +13,7 @@ async fn model_feedback_is_pinned_in_a_banded_row_above_the_composer() {
         })
         .collect();
     app.scroll = Some(0);
-    app.composer_notices = vec!["Thinking: high. Saved to profile.".into()];
+    app.show_composer_notice("Thinking: high. Saved to profile.");
 
     let width = 72;
     let height = 12;
@@ -43,11 +43,9 @@ async fn model_feedback_is_pinned_in_a_banded_row_above_the_composer() {
 #[tokio::test]
 async fn multiline_model_feedback_uses_one_banded_row_per_message() {
     let (_workspace, _sessions, mut app) = app_fixture().await;
-    app.composer_notices = vec![
-        "Switched to profile terra (provider chatgpt, model gpt-terra). Set as default profile."
-            .into(),
-        "Thinking: medium".into(),
-    ];
+    app.show_composer_notice(
+        "Switched to profile terra (provider chatgpt, model gpt-terra). Set as default profile.\nThinking: medium",
+    );
 
     let (width, height) = (100, 12);
     let rows = screen_rows(&app, width, height);

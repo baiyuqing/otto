@@ -47,8 +47,8 @@ fn unknown_mutation_outcome_keeps_submission_locked() {
         None
     );
 }
-#[test]
-fn model_selection_closes_the_nested_picker_and_keeps_its_receipt_by_the_composer() {
+#[tokio::test(start_paused = true)]
+async fn model_selection_closes_the_nested_picker_and_shows_a_temporary_receipt() {
     let (mut app, remote) = app();
     app.attached = false;
     app.info.model_selector = "chatgpt/current".into();
@@ -112,13 +112,25 @@ fn model_selection_closes_the_nested_picker_and_keeps_its_receipt_by_the_compose
         "the complete model picker flow must close"
     );
     assert_eq!(
-        app.composer_notices,
+        app.composer_notice_lines(),
         [
             "Switched to model chatgpt/gpt-terra (type chatgpt). Set as default model.",
             "Thinking: high",
         ]
     );
     assert!(app.entries.iter().all(|entry| entry.raw != message));
+
+    tokio::time::advance(std::time::Duration::from_millis(4999)).await;
+    assert!(!crate::tui::render::animation_tick(&mut app));
+    assert_eq!(app.composer_notice_lines().len(), 2);
+
+    tokio::time::advance(std::time::Duration::from_millis(1)).await;
+    assert!(
+        crate::tui::render::animation_tick(&mut app),
+        "expiry must trigger an idle redraw"
+    );
+    assert!(app.composer_notice_lines().is_empty());
+    assert!(!crate::tui::render::animation_tick(&mut app));
 }
 
 #[test]
@@ -153,7 +165,7 @@ fn command_arguments_survive_completion_and_pending_mutation_defers_plain_input(
             prompt: None,
         }),
     });
-    assert_eq!(app.composer_notices, ["Applied"]);
+    assert_eq!(app.composer_notice_lines(), ["Applied"]);
     assert!(app.entries.iter().all(|entry| entry.raw != "Applied"));
     assert!(!app.has_writes());
     assert_eq!(

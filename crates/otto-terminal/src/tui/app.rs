@@ -48,6 +48,7 @@ pub struct TurnStatus {
     pub phase: String,
     pub turn_elapsed: Duration,
 }
+const COMPOSER_NOTICE_LIFETIME: Duration = Duration::from_secs(5);
 const CTRL_C_ARM_WINDOW: Duration = Duration::from_secs(1);
 const CTRL_C_EXIT_STATUS: &str = "press Ctrl+C again to exit";
 
@@ -90,6 +91,11 @@ pub(crate) enum Action {
     CancelTurn,
 }
 
+struct ComposerNotice {
+    lines: Vec<String>,
+    deadline: tokio::time::Instant,
+}
+
 pub(crate) struct App {
     pub entries: Vec<Entry>,
     pub usage: Usage,
@@ -102,7 +108,7 @@ pub(crate) struct App {
     pub(super) noticed_unresolved_inputs: std::collections::HashSet<(String, String, String)>,
     /// The latest successful model or reasoning selection, kept as one
     /// single-line item per banner row instead of appended to the transcript.
-    pub composer_notices: Vec<String>,
+    composer_notice: Option<ComposerNotice>,
     /// The newest guidance the active run has queued, painted only from a
     /// back-end read: the TUI never guesses what the run accepted.
     pub queued_steer: Option<otto_core::agent::steering::Message>,
@@ -179,6 +185,31 @@ fn skill_state_completions(name: &str, prefix: &str) -> Vec<Suggestion> {
 }
 
 impl App {
+    pub(super) fn show_composer_notice(&mut self, message: &str) {
+        self.composer_notice = Some(ComposerNotice {
+            lines: message.lines().map(str::to_owned).collect(),
+            deadline: tokio::time::Instant::now() + COMPOSER_NOTICE_LIFETIME,
+        });
+    }
+
+    pub(super) fn composer_notice_lines(&self) -> &[String] {
+        self.composer_notice
+            .as_ref()
+            .map_or(&[], |notice| &notice.lines)
+    }
+
+    pub(super) fn expire_composer_notice(&mut self) -> bool {
+        if self
+            .composer_notice
+            .as_ref()
+            .is_some_and(|notice| tokio::time::Instant::now() >= notice.deadline)
+        {
+            self.composer_notice = None;
+            return true;
+        }
+        false
+    }
+
     pub fn new(backend: &Backend<'_>) -> Self {
         Self::with_catalog(backend, features::Catalog::default())
     }
@@ -197,7 +228,7 @@ impl App {
             draft_images: Vec::new(),
             queued_input: Default::default(),
             noticed_unresolved_inputs: Default::default(),
-            composer_notices: Vec::new(),
+            composer_notice: None,
             queued_steer: None,
             pending_steers: Vec::new(),
             steering_generation: None,

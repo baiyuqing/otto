@@ -265,6 +265,14 @@ unstarted reservation and defers disposal until active work releases admission.
 resources itself. Disposal runs outside the Controller mutex, and concurrent
 `close` callers wait for the same result.
 
+`otto-session/src/lease/phase.rs` owns the phase of a writer lease: `Held`,
+`Released`, `Superseded` or `Fenced { reason }`, behind one mutex that is never
+held across file I/O. The transitions are `Held` to `Released`, `Superseded` or
+`Fenced`, and `Superseded` to `Fenced`; `Released` and `Fenced` never change.
+Each transition method returns whether it moved the phase, and the keeper stops
+the process only when `Held` or `Superseded` moved to `Fenced`, so a decision
+that raced a release is a no-op. `check` reads the error text from the phase.
+
 `otto-acp/src/prompt_slot.rs` owns connection-local prompt admission. Its activity
 is `Idle`, `Prompt(token)` or `Wake(token)`; the occupied states carry the token
 that cancellation signals. Admission, wake handoff and release transition under
@@ -281,6 +289,15 @@ SSE replay; it does not authorize new execution. Start, completion and close
 transitions run under the session mutex. Pending/restored queues, approval waits
 and input receipts keep their own ordering and identity contracts; recovery
 wakes still run before restored prompts.
+
+`otto-terminal/src/tui/app/queued_input.rs` owns the TUI input queued while a
+turn or a write is running. The value is `None`, `Command(text)` for a slash
+command, `Prompt(text)` for a prompt without a local input record, or
+`LocalPrompt { text, input_id }` for a prompt with one. Only `LocalPrompt`
+holds an input id, so a withdrawal or delivery updates that record and no other
+variant can reuse it. A session change clears the whole value. The delivery of a
+dequeued prompt travels in the returned action (`Action::QueuedPrompt` or
+`Action::LocalPrompt`) instead of being stored between calls.
 
 The attached TUI's connection owns its status stream while connected. Its
 transport request is idle, reading, sending, reconnecting or canceling; a send
@@ -318,6 +335,19 @@ only their captured record. Empty-queue completion detaches under the chat mutex
 so the next enqueue starts a fresh worker. Shutdown rejects new input and drains
 admitted dialogue workers before closing the agent. Dialogue never grants tool
 permission; existing decision commands and cards remain the authority.
+
+`otto-core/src/goal.rs` owns the goal phase. A goal is `Draft`, `Open`,
+`Achieved`, `Failed` or `Cancelled`; `Open` carries an execution (`Ready`,
+`AwaitingUser`, `WaitingChildren` with its non-empty child ids, `Paused`,
+`Blocked`, `Interrupted`, `RetryExhausted` or `BudgetExhausted`), `Achieved`
+carries one evidence entry per criterion, and `Failed` and `Cancelled` carry a
+required note. The fields are private, and every writer (`manage_goal` and the
+agent loop) changes the phase through the transition methods, which check the
+current phase and the length and count bounds. The `otto.goal` entry and the
+model-visible snapshot keep the flat record with `status`, `execution`, `note`,
+`evidence` and `waiting_children`; deserialization rejects any combination the
+phases cannot represent. A turn's goal correction is `NotSent`, `Queued` or
+`Sent`.
 
 Session replacement must preserve shared state and admitted work; avoid
 frontend-specific execution paths. `runtime/session_resources.rs` owns one

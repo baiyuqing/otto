@@ -89,7 +89,7 @@ impl<'a> Ui<'a> {
             _ => {}
         }
         self.needs_sync = true;
-        if self.app.queued_input.is_some()
+        if self.app.queued_input.is_queued()
             && let Some(action) = self
                 .app
                 .submit_queued_input(&Backend::Attach(self.remote), self.cancel)
@@ -152,7 +152,7 @@ impl<'a> Ui<'a> {
         match action {
             Action::ImagePrompt => self.app.push_system("Image attachments require the local TUI."),
             Action::LocalPrompt { .. } => self.app.push_system("Local submission cannot execute in an attached session; reconnect to its original session and use /inputs"),
-            Action::Prompt(line) => {
+            Action::Prompt(line) | Action::QueuedPrompt(line) => {
                 if self.followed.is_none() && self.compacting.is_none() {
                     self.app.start_turn();
                 }

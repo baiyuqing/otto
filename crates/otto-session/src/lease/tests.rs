@@ -679,3 +679,87 @@ fn holds_any_is_false_once_the_lease_arc_is_dropped() {
     drop(lease);
     assert!(!keeper.holds_any());
 }
+
+struct CountingKeeper {
+    keeper: Arc<Keeper>,
+    fences: Arc<AtomicU32>,
+}
+
+fn counting_keeper() -> CountingKeeper {
+    let fences = Arc::new(AtomicU32::new(0));
+    let counter = Arc::clone(&fences);
+    let keeper = Keeper::new_for_test(
+        Box::new(move || {
+            counter.fetch_add(1, Ordering::AcqRel);
+        }),
+        Arc::new(Children::new()),
+        Duration::from_secs(3600),
+    );
+    CountingKeeper { keeper, fences }
+}
+
+fn acquire_for_fence_tests(tmp: &Path, keeper: &Arc<Keeper>) -> Arc<Lease> {
+    let session_path = tmp.join("s.jsonl");
+    create_lease_dir(&session_path, 6).unwrap();
+    acquire_with(&session_path, &FakeClock::new(), keeper)
+        .unwrap()
+        .0
+}
+
+#[test]
+fn fence_after_release_does_not_stop_the_process() {
+    let tmp = tempfile::tempdir().unwrap();
+    let held = counting_keeper();
+    let lease = acquire_for_fence_tests(tmp.path(), &held.keeper);
+    lease.release().unwrap();
+    held.keeper.fence(&lease, "raced the release".to_string());
+    assert_eq!(held.fences.load(Ordering::Acquire), 0);
+    assert_eq!(lease.check(), Err("session lease released".to_string()));
+}
+
+#[test]
+fn fence_after_supersession_stops_the_process_once_and_keeps_the_reason() {
+    let tmp = tempfile::tempdir().unwrap();
+    let held = counting_keeper();
+    let lease = acquire_for_fence_tests(tmp.path(), &held.keeper);
+    assert!(lease.mark_superseded());
+    let reason = lease.superseded_reason();
+    held.keeper.fence(&lease, reason.clone());
+    held.keeper.fence(&lease, reason.clone());
+    assert_eq!(held.fences.load(Ordering::Acquire), 1);
+    assert_eq!(lease.check(), Err(format!("session lease lost: {reason}")));
+}
+
+#[test]
+fn fence_reports_its_reason_and_stops_the_process_once() {
+    let tmp = tempfile::tempdir().unwrap();
+    let held = counting_keeper();
+    let lease = acquire_for_fence_tests(tmp.path(), &held.keeper);
+    held.keeper.fence(&lease, "renewal fell behind".to_string());
+    assert_eq!(held.fences.load(Ordering::Acquire), 1);
+    assert_eq!(
+        lease.check(),
+        Err("session lease lost: renewal fell behind".to_string())
+    );
+    held.keeper.fence(&lease, "second decision".to_string());
+    assert_eq!(held.fences.load(Ordering::Acquire), 1);
+    assert_eq!(
+        lease.check(),
+        Err("session lease lost: renewal fell behind".to_string()),
+        "a terminal phase keeps its first reason"
+    );
+}
+
+#[test]
+fn release_after_fence_writes_no_heartbeat() {
+    let tmp = tempfile::tempdir().unwrap();
+    let held = counting_keeper();
+    let lease = acquire_for_fence_tests(tmp.path(), &held.keeper);
+    held.keeper.fence(&lease, "renewal fell behind".to_string());
+    let dir = fsops::open_dir_no_follow(&lease_dir(&tmp.path().join("s.jsonl"))).unwrap();
+    let before = read_heartbeat_bytes(&dir).unwrap();
+    lease.release().unwrap();
+    assert_eq!(read_heartbeat_bytes(&dir).unwrap(), before);
+    assert!(!parse_heartbeat(&before).unwrap().released);
+    assert!(lease.check().unwrap_err().starts_with("session lease lost"));
+}

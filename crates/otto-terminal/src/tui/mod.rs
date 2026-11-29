@@ -341,13 +341,14 @@ async fn run_app<B: Backend>(
                         actions.push_back(action);
                     }
                 }
-                action @ (Action::Prompt(_) | Action::LocalPrompt { .. }) => {
+                action @ (Action::Prompt(_)
+                | Action::QueuedPrompt(_)
+                | Action::LocalPrompt { .. }) => {
                     let (line, input_id, delivery) = match action {
-                        Action::Prompt(line) => (
-                            line,
-                            None,
-                            app.next_input_delivery.take().unwrap_or_default(),
-                        ),
+                        Action::Prompt(line) => (line, None, Default::default()),
+                        Action::QueuedPrompt(line) => {
+                            (line, None, otto_core::model::InputDelivery::Queued)
+                        }
                         Action::LocalPrompt {
                             text,
                             input_id,

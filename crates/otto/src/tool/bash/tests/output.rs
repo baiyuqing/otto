@@ -144,8 +144,8 @@ async fn default_preview_caps_large_output_and_read_can_retrieve_an_omitted_rang
     assert!(!excerpt.is_error);
     assert_eq!(excerpt.content, "failure detail in the middle\n");
     assert_eq!(
-        excerpt.content_scope,
-        otto_core::tool::ToolContentScope::NextStep
+        excerpt.persisted.as_ref().map(|persisted| persisted.scope),
+        Some(otto_core::tool::ToolContentScope::NextStep)
     );
     assert_eq!(
         excerpt.persisted_text(),
@@ -339,8 +339,8 @@ async fn short_output_is_available_on_demand_and_absent_from_the_bash_model_resu
 
     assert!(result.content.contains("failure detail"));
     assert_eq!(
-        result.content_scope,
-        otto_core::tool::ToolContentScope::Frontend
+        result.persisted.as_ref().map(|persisted| persisted.scope),
+        Some(otto_core::tool::ToolContentScope::Frontend)
     );
     let summary = result.persisted_text();
     assert!(
@@ -362,8 +362,8 @@ async fn short_output_is_available_on_demand_and_absent_from_the_bash_model_resu
     let excerpt = read.execute(&args, &CancellationToken::new()).await;
     assert_eq!(excerpt.content, "failure detail\n");
     assert_eq!(
-        excerpt.content_scope,
-        otto_core::tool::ToolContentScope::NextStep
+        excerpt.persisted.as_ref().map(|persisted| persisted.scope),
+        Some(otto_core::tool::ToolContentScope::NextStep)
     );
     drop(lease);
     assert!(!workspace.root().join(path).exists());
@@ -398,7 +398,10 @@ async fn return_stdout_sends_only_complete_small_redacted_stdout_on_the_next_ste
         assert!(summary.contains("exit_code: 7") && summary.contains("stderr_log: "));
         assert!(!summary.contains("\nstdout:\n") && !summary.contains("verbose diagnostic"));
         if inline {
-            assert_eq!(result.content_scope, ToolContentScope::NextStep);
+            assert_eq!(
+                result.persisted.as_ref().map(|persisted| persisted.scope),
+                Some(ToolContentScope::NextStep)
+            );
             let (metadata, stdout) = result.content.split_once("\nstdout:\n").unwrap();
             assert_eq!(metadata, summary);
             assert_eq!(
@@ -406,7 +409,10 @@ async fn return_stdout_sends_only_complete_small_redacted_stdout_on_the_next_ste
                 body.replace("fixture-sensitive", &tool.redaction_marker)
             );
         } else {
-            assert_eq!(result.content_scope, ToolContentScope::Frontend);
+            assert_eq!(
+                result.persisted.as_ref().map(|persisted| persisted.scope),
+                Some(ToolContentScope::Frontend)
+            );
             if !body.is_empty() {
                 assert!(summary.contains("stdout_log: "));
             }

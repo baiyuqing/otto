@@ -113,6 +113,21 @@ impl Drop for LogLease {
     }
 }
 
+/// The file a stream is mirrored to while it is collected.
+enum LogSink {
+    /// No nonempty chunk has arrived, so no file exists.
+    Unopened,
+    /// Every byte so far was written to the file at `path`.
+    Open {
+        path: String,
+        writer: BufWriter<File>,
+    },
+    /// The file could not be created or written; the log is incomplete.
+    Unavailable,
+}
+
+/// A stream being collected. `append` is available only here; `finish`
+/// consumes it and returns the value that renders the result.
 pub(super) struct Output {
     root: Arc<Root>,
     logs: Arc<Logs>,
@@ -120,8 +135,29 @@ pub(super) struct Output {
     prefix: CappedByteCollector,
     tail: VecDeque<u8>,
     total: usize,
-    log: Option<(String, BufWriter<File>)>,
-    log_failed: bool,
+    log: LogSink,
+}
+
+/// Whether the log of a finished stream holds every byte.
+enum FinishedLog {
+    Complete {
+        path: String,
+    },
+    /// Also the state of a stream that received no bytes; no log is
+    /// referenced for it.
+    Unavailable,
+}
+
+/// A stream whose log is flushed. Only this value renders results.
+pub(super) struct FinishedOutput {
+    /// Keeps the log registry, and so the log files, alive as long as the
+    /// collecting `Output` kept them.
+    _logs: Arc<Logs>,
+    limit: usize,
+    prefix: CappedByteCollector,
+    tail: VecDeque<u8>,
+    total: usize,
+    log: FinishedLog,
 }
 
 impl Output {
@@ -138,8 +174,7 @@ impl Output {
             prefix: CappedByteCollector::new(limit),
             tail: VecDeque::new(),
             total: 0,
-            log: None,
-            log_failed: false,
+            log: LogSink::Unopened,
         }
     }
 
@@ -171,20 +206,7 @@ impl Output {
     }
 
     fn append(&mut self, data: &[u8], atomic: bool) {
-        if !data.is_empty() && !self.log_failed {
-            if self.log.is_none() {
-                match self.create_log() {
-                    Ok(log) => self.log = Some(log),
-                    Err(_) => self.log_failed = true,
-                }
-            }
-            if let Some((_, file)) = &mut self.log
-                && !self.log_failed
-                && file.write_all(data).is_err()
-            {
-                self.log_failed = true;
-            }
-        }
+        self.append_to_log(data);
         self.total = self.total.saturating_add(data.len());
         if atomic {
             self.prefix.write_atomic(data);
@@ -202,11 +224,48 @@ impl Output {
         }
     }
 
-    pub(super) fn finish(&mut self) {
-        if let Some((_, file)) = &mut self.log
-            && file.flush().is_err()
+    fn append_to_log(&mut self, data: &[u8]) {
+        if data.is_empty() {
+            return;
+        }
+        if matches!(self.log, LogSink::Unopened) {
+            self.log = match self.create_log() {
+                Ok((path, writer)) => LogSink::Open { path, writer },
+                Err(_) => LogSink::Unavailable,
+            };
+        }
+        if let LogSink::Open { writer, .. } = &mut self.log
+            && writer.write_all(data).is_err()
         {
-            self.log_failed = true;
+            self.log = LogSink::Unavailable;
+        }
+    }
+
+    /// Flushes the log and returns the value that renders the result.
+    pub(super) fn finish(self) -> FinishedOutput {
+        let log = match self.log {
+            LogSink::Open { path, mut writer } => match writer.flush() {
+                Ok(()) => FinishedLog::Complete { path },
+                Err(_) => FinishedLog::Unavailable,
+            },
+            LogSink::Unopened | LogSink::Unavailable => FinishedLog::Unavailable,
+        };
+        FinishedOutput {
+            _logs: self.logs,
+            limit: self.limit,
+            prefix: self.prefix,
+            tail: self.tail,
+            total: self.total,
+            log,
+        }
+    }
+}
+
+impl FinishedOutput {
+    fn complete_log(&self) -> Option<&str> {
+        match &self.log {
+            FinishedLog::Complete { path } => Some(path),
+            FinishedLog::Unavailable => None,
         }
     }
 
@@ -223,9 +282,9 @@ impl Output {
         if self.total == 0 {
             return count;
         }
-        match &self.log {
-            Some((path, _)) if !self.log_failed => format!("{count}\n{name}_log: {path}"),
-            _ => format!("{count}\n{name}_log: unavailable (log storage failed)"),
+        match self.complete_log() {
+            Some(path) => format!("{count}\n{name}_log: {path}"),
+            None => format!("{count}\n{name}_log: unavailable (log storage failed)"),
         }
     }
 
@@ -241,9 +300,9 @@ impl Output {
         let head = &prefix[..head_end];
         let tail = String::from_utf8(self.tail.iter().copied().collect()).expect("UTF-8 tail");
         let omitted = self.total - head.len() - tail.len();
-        let log = match &self.log {
-            Some((path, _)) if !self.log_failed => format!("full_output: {path}"),
-            _ => {
+        let log = match self.complete_log() {
+            Some(path) => format!("full_output: {path}"),
+            None => {
                 "full_output: unavailable (log storage failed; output may be incomplete)".to_owned()
             }
         };
@@ -283,8 +342,7 @@ mod tests {
     fn logged_output(logs: &Arc<Logs>, root: &Arc<Root>) -> String {
         let mut output = Output::with_logs(Arc::clone(root), 4, Arc::clone(logs));
         output.write(b"head complete log tail");
-        output.finish();
-        output.log.as_ref().unwrap().0.clone()
+        output.finish().complete_log().unwrap().to_owned()
     }
 
     #[test]
@@ -410,7 +468,7 @@ mod tests {
             let root = Arc::new(Root::open(dir.path()).unwrap());
             let mut output = Output::with_logs(root, 4, Arc::new(Logs::for_session(id)));
             output.write(b"head complete log tail");
-            output.finish();
+            let output = output.finish();
             assert!(
                 output.render("stdout").contains("full_output: unavailable"),
                 "{id:?}"
@@ -423,9 +481,9 @@ mod tests {
     fn short_streams_keep_the_preview_and_provide_a_log_reference() {
         let (dir, mut output) = setup(12);
         output.write(b"all passed\n");
-        output.finish();
+        let output = output.finish();
         assert_eq!(output.render("stdout"), "stdout:\nall passed\n");
-        let path = output.log.as_ref().unwrap().0.as_str();
+        let path = output.complete_log().unwrap();
         assert_eq!(
             output.summary("stdout"),
             format!("stdout_bytes: 11\nstdout_log: {path}")
@@ -443,12 +501,12 @@ mod tests {
         for chunk in text.as_bytes().chunks(7) {
             output.write(chunk);
         }
-        output.finish();
+        let output = output.finish();
         let result = output.render("stdout");
         assert!(result.starts_with("stdout:\nbegin\n"), "{result}");
         assert!(result.contains("FAILED: 7 tests"), "{result}");
         assert!(result.contains(&format!("output_bytes: {}", text.len())));
-        let path = dir.path().join(&output.log.as_ref().unwrap().0);
+        let path = dir.path().join(output.complete_log().unwrap());
         assert_eq!(std::fs::read_to_string(&path).unwrap(), text);
         assert_eq!(
             std::fs::metadata(path).unwrap().permissions().mode() & 0o777,
@@ -468,11 +526,9 @@ mod tests {
         ] {
             stream.write(chunk);
         }
-        stream.flush();
-        stream.collector_mut().finish();
-        let output = stream.collector();
+        let output = stream.into_collector().finish();
         let saved =
-            std::fs::read_to_string(dir.path().join(&output.log.as_ref().unwrap().0)).unwrap();
+            std::fs::read_to_string(dir.path().join(output.complete_log().unwrap())).unwrap();
         assert_eq!(saved, "start • mid\u{fffd} • end");
         let result = output.render("stderr");
         assert!(!result.contains("split-secret"));
@@ -487,7 +543,7 @@ mod tests {
         let (dir, mut output) = setup(8);
         std::fs::write(dir.path().join(".otto"), "blocked").unwrap();
         output.write(b"HEAD discarded TAIL");
-        output.finish();
+        let output = output.finish();
         let result = output.render("stdout");
         assert!(result.contains("HEAD"));
         assert!(result.contains("TAIL"));
@@ -498,12 +554,12 @@ mod tests {
     fn disk_write_failure_is_reported_without_failing_the_stream() {
         let (_dir, mut output) = setup(8);
         // A read-only descriptor deterministically fails on flush on both hosts.
-        output.log = Some((
-            "not-a-complete-log".into(),
-            BufWriter::new(File::open("/dev/null").unwrap()),
-        ));
+        output.log = LogSink::Open {
+            path: "not-a-complete-log".into(),
+            writer: BufWriter::new(File::open("/dev/null").unwrap()),
+        };
         output.write(b"HEAD discarded TAIL");
-        output.finish();
+        let output = output.finish();
         assert!(output.render("stdout").contains("full_output: unavailable"));
     }
 
@@ -513,7 +569,7 @@ mod tests {
         let outside = tempfile::tempdir().unwrap();
         symlink(outside.path(), dir.path().join(".otto")).unwrap();
         output.write(b"HEAD discarded TAIL");
-        output.finish();
+        let output = output.finish();
         assert!(output.render("stdout").contains("full_output: unavailable"));
         assert_eq!(std::fs::read_dir(outside.path()).unwrap().count(), 0);
     }
@@ -525,7 +581,7 @@ mod tests {
         std::fs::create_dir_all(dir.path().join(".git/hooks")).unwrap();
         symlink("../.git/hooks", dir.path().join(".otto/tool-output")).unwrap();
         output.write(b"HEAD discarded TAIL");
-        output.finish();
+        let output = output.finish();
         assert!(output.render("stdout").contains("full_output: unavailable"));
         assert_eq!(
             std::fs::read_dir(dir.path().join(".git/hooks"))
@@ -541,10 +597,10 @@ mod tests {
         let mut second = Output::new(Arc::clone(&first.root), 4);
         first.write(b"first stream");
         second.write(b"second stream");
-        first.finish();
-        second.finish();
-        let a = &first.log.as_ref().unwrap().0;
-        let b = &second.log.as_ref().unwrap().0;
+        let first = first.finish();
+        let second = second.finish();
+        let a = first.complete_log().unwrap();
+        let b = second.complete_log().unwrap();
         assert_ne!(a, b);
         assert_eq!(
             std::fs::read_to_string(dir.path().join(a)).unwrap(),

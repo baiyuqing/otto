@@ -230,10 +230,10 @@ impl<P: Provider, T: ToolExecutor, S: Session> Agent<P, T, S> {
                                     },
                                 )
                             })?;
+                        // The hook text is the whole result for every scope:
+                        // the model, the transcript and the frontend get it.
                         execution.result.content = content;
-                        if execution.result.content_scope == ToolContentScope::Turn {
-                            execution.result.persisted_content = None;
-                        }
+                        execution.result.persisted = None;
                     }
                 }
             }
@@ -245,22 +245,20 @@ impl<P: Provider, T: ToolExecutor, S: Session> Agent<P, T, S> {
                 || execution.outcome.disposition != OperationDisposition::Succeeded,
         ) {
             execution.result.content.push_str(advice);
-            if let Some(persisted) = &mut execution.result.persisted_content {
-                persisted.push_str(advice);
+            if let Some(persisted) = &mut execution.result.persisted {
+                persisted.text.push_str(advice);
             }
         }
         state.yield_after_batch |= self.tools.yields_turn(&block.tool_name, &execution);
         state.batch_has_errors |= execution.result.is_error
             || execution.outcome.disposition != OperationDisposition::Succeeded;
         execution.result.content = self.redactor.redact_string(&execution.result.content);
-        execution.result.persisted_content = execution
-            .result
-            .persisted_content
-            .as_deref()
-            .map(|text| self.redactor.redact_string(text));
-        let persisted_text = match &execution.result.persisted_content {
+        if let Some(persisted) = &mut execution.result.persisted {
+            persisted.text = self.redactor.redact_string(&persisted.text);
+        }
+        let persisted_text = match &execution.result.persisted {
             Some(persisted) => {
-                match execution.result.content_scope {
+                match persisted.scope {
                     ToolContentScope::Turn => {
                         state
                             .tool_result_overlay
@@ -273,7 +271,7 @@ impl<P: Provider, T: ToolExecutor, S: Session> Agent<P, T, S> {
                     }
                     ToolContentScope::Frontend => {}
                 }
-                persisted.clone()
+                persisted.text.clone()
             }
             None => execution.result.content.clone(),
         };

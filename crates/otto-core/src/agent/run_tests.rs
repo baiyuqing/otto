@@ -74,6 +74,7 @@ impl crate::diagnostics::Diagnostics for CapturingDiagnostics {
     }
 }
 
+mod after_tool_hook;
 mod auto_compaction;
 mod bash_output;
 mod capability_plan;
@@ -409,8 +410,10 @@ impl ToolExecutor for EchoExecutor {
                 .content
                 .clone()
                 .unwrap_or_else(|| call.arguments.get().to_owned()),
-            persisted_content: self.persisted.clone(),
-            content_scope: Default::default(),
+            persisted: self
+                .persisted
+                .clone()
+                .map(crate::tool::PersistedOverride::turn),
             is_error: false,
             outcome_override: None,
         })

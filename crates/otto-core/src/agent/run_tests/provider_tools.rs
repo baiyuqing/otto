@@ -341,8 +341,7 @@ impl ToolExecutor for CancellingExecutor {
         self.cancel.cancel();
         crate::tool::ToolExecution::completed(ToolResult {
             content: call.arguments.get().to_owned(),
-            persisted_content: None,
-            content_scope: Default::default(),
+            persisted: None,
             is_error: false,
             outcome_override: None,
         })

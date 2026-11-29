@@ -996,9 +996,13 @@ Exit zero and emit one JSON object, or no stdout for no-op; diagnostics go to
 stderr. Unknown/unsupported response fields and malformed JSON fail. `decision`
 is allow/deny; omitted means continue. `arguments` replaces the entire object,
 not outer tool name, before validation/child ownership/authorization. Rewrites
-are audited as append-only `otto.hook.arguments`. `content` changes only
-model/display text: original output/outcome is audited as `otto.hook.result`,
-and error/effect certainty stays unchanged. Context is labeled untrusted.
+are audited as append-only `otto.hook.arguments`. `content` replaces the
+result text for the model, the session transcript and the frontend, also for a
+Bash result that returned a summary and a Read result that returned a Bash log
+excerpt: the replacement is the whole result, and the tool's own transcript
+text and next-step excerpt are dropped. The original transcript text is
+audited as `otto.hook.result`, and error/effect certainty stays unchanged.
+Context is labeled untrusted.
 Later hooks see earlier rewrites.
 
 Before-hook failure/denial/timeout stops dispatch (`NotStarted`); no `after_tool`

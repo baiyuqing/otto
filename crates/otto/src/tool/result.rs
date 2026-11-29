@@ -235,8 +235,11 @@ impl<C: RedactedSink> RedactingCollector<C> {
         &self.collector
     }
 
-    pub(crate) fn collector_mut(&mut self) -> &mut C {
-        &mut self.collector
+    /// Writes the bytes still held back for redaction and returns the
+    /// collector.
+    pub(crate) fn into_collector(mut self) -> C {
+        self.flush();
+        self.collector
     }
 
     fn normalize(&mut self, final_chunk: bool) {

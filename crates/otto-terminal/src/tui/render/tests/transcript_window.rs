@@ -96,7 +96,7 @@ async fn windowed_transcript_scrolls_through_queued_input_rows() {
     for index in 0..6 {
         app.push_system(format!("note {index}"));
     }
-    app.queued_input = Some("queued text".into());
+    app.queued_input.queue("queued text".into(), None);
     let (width, height) = (50u16, 6u16);
     let queued = transcript::lines(
         &[Entry {

@@ -656,7 +656,7 @@ impl<P: Provider, T: ToolExecutor, S: Session> Agent<P, T, S> {
             steering.disarm();
             let response = match provider_step {
                 Ok(response) => {
-                    state.goal_correction_pending = false;
+                    state.goal_correction.mark_sent();
                     response
                 }
                 Err(AgentError::Provider(ProviderError::Cancelled)) if step.interrupted() => {

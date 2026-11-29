@@ -10,7 +10,7 @@ use std::path::Path;
 use std::sync::Arc;
 
 use otto_core::model::ToolDefinition;
-use otto_core::tool::{ToolContentScope, ToolResult};
+use otto_core::tool::{PersistedOverride, ToolContentScope, ToolResult};
 use serde::Deserialize;
 use serde_json::json;
 use serde_json::value::RawValue;
@@ -147,11 +147,13 @@ impl Tool for ReadTool {
         if super::bash_output::is_output_log(&relative) {
             return ToolResult {
                 content,
-                persisted_content: Some(format!(
-                    "Read Bash log excerpt (line offset {start_line}, limit {}, character offset {}). Excerpt omitted.",
-                    args.limit, args.character_offset
-                )),
-                content_scope: ToolContentScope::NextStep,
+                persisted: Some(PersistedOverride {
+                    text: format!(
+                        "Read Bash log excerpt (line offset {start_line}, limit {}, character offset {}). Excerpt omitted.",
+                        args.limit, args.character_offset
+                    ),
+                    scope: ToolContentScope::NextStep,
+                }),
                 ..ToolResult::default()
             };
         }

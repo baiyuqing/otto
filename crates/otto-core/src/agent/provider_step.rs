@@ -1,5 +1,6 @@
 //! `Agent` provider step: proactive and overflow compaction, request building, attempt settlement.
 
+use super::attempt_failure::AttemptFailure;
 use super::*;
 
 impl<P: Provider, T: ToolExecutor, S: Session> Agent<P, T, S> {
@@ -93,12 +94,18 @@ impl<P: Provider, T: ToolExecutor, S: Session> Agent<P, T, S> {
         }
 
         self.admit_shared()?;
-        let (response, visible_output, error) = self
+        let AttemptFailure {
+            error: original_overflow,
+            visible_output,
+        } = match self
             .complete_normal_provider_attempt(request, state, emit, control)
-            .await;
-        let Some(original_overflow) = error else {
-            state.next_step_tool_results.clear();
-            return Ok(response);
+            .await
+        {
+            Ok(response) => {
+                state.settle_next_step_results();
+                return Ok(response);
+            }
+            Err(failure) => failure,
         };
         if !self.options.compaction.auto
             || visible_output
@@ -128,17 +135,21 @@ impl<P: Provider, T: ToolExecutor, S: Session> Agent<P, T, S> {
             ));
         }
         self.admit_shared()?;
-        let (response, _, error) = self
+        match self
             .complete_normal_provider_attempt(retry_request, state, emit, control)
-            .await;
-        state.next_step_tool_results.clear();
-        match error {
-            Some(error) if is_typed_context_overflow(&error) => Err(automatic_dispatch_error(
-                OVERFLOW_RETRY_FAILURE_MESSAGE,
-                vec![original_overflow.to_string(), error.to_string()],
-            )),
-            Some(error) => Err(error),
-            None => Ok(response),
+            .await
+        {
+            Ok(response) => {
+                state.settle_next_step_results();
+                Ok(response)
+            }
+            Err(AttemptFailure { error, .. }) if is_typed_context_overflow(&error) => {
+                Err(automatic_dispatch_error(
+                    OVERFLOW_RETRY_FAILURE_MESSAGE,
+                    vec![original_overflow.to_string(), error.to_string()],
+                ))
+            }
+            Err(AttemptFailure { error, .. }) => Err(error),
         }
     }
 
@@ -449,17 +460,17 @@ impl<P: Provider, T: ToolExecutor, S: Session> Agent<P, T, S> {
         (request, estimate)
     }
 
-    /// Runs one provider call, reporting whether any text reached the user.
-    /// `before_provider_call` and `after_provider_call` run around it.
-    /// That flag decides whether an overflow may be retried: a partly
-    /// delivered answer must not be replaced by a second one.
+    /// Runs one provider call. `before_provider_call` and
+    /// `after_provider_call` run around it. A failure reports whether any
+    /// output reached the user, which decides whether an overflow may be
+    /// retried: a partly delivered answer must not be replaced by a second one.
     pub(super) async fn complete_normal_provider_attempt(
         &self,
         request: Request,
         state: &RunDispatchState,
         emit: EventSink<'_>,
         control: &dyn OperationControl,
-    ) -> (Response, bool, Option<AgentError>) {
+    ) -> Result<Response, AttemptFailure> {
         let redactor = &self.redactor;
         let mut stream = redactor.new_stream();
         // Reasoning has its own redaction stream; it is flushed before the
@@ -470,11 +481,9 @@ impl<P: Provider, T: ToolExecutor, S: Session> Agent<P, T, S> {
         let operation_id = match (self.options.new_operation_id)() {
             Ok(operation_id) => operation_id,
             Err(message) => {
-                return (
-                    Response::default(),
-                    false,
-                    Some(AgentError::OperationIdentity { message }),
-                );
+                return Err(AttemptFailure::before_output(
+                    AgentError::OperationIdentity { message },
+                ));
             }
         };
         // Hook changes are applied before the guard, so hook text is guarded too.
@@ -484,14 +493,14 @@ impl<P: Provider, T: ToolExecutor, S: Session> Agent<P, T, S> {
         {
             Ok(provider_hooks::BeforeProviderCall::Proceed(hooked)) => hooked,
             Ok(provider_hooks::BeforeProviderCall::Denied { reason }) => {
-                return (Response::default(), false, Some(AgentError::Other(reason)));
+                return Err(AttemptFailure::before_output(AgentError::Other(reason)));
             }
-            Err(error) => return (Response::default(), false, Some(error)),
+            Err(error) => return Err(AttemptFailure::before_output(error)),
         };
         let request = hooked.request();
         let guarded_request = match self.redactor.guard_provider_request(request) {
             Ok(request) => request,
-            Err(error) => return (Response::default(), false, Some(error)),
+            Err(error) => return Err(AttemptFailure::before_output(error)),
         };
         self.record_sent_request(&guarded_request, state);
         let mut diagnostic = crate::diagnostics::Observation::start(
@@ -590,7 +599,7 @@ impl<P: Provider, T: ToolExecutor, S: Session> Agent<P, T, S> {
             })
             .await
         {
-            return (Response::default(), true, Some(error));
+            return Err(AttemptFailure::after_output(error));
         }
         // Persist only content-free recovery facts. Failed stream fragments
         // never become model context or executable tool calls.
@@ -606,14 +615,10 @@ impl<P: Provider, T: ToolExecutor, S: Session> Agent<P, T, S> {
                 .append_custom("otto.provider_recovery", &record.to_string())
                 .await
             {
-                return (
-                    Response::default(),
-                    true,
-                    Some(AgentError::Persist {
-                        kind: "provider recovery".into(),
-                        source,
-                    }),
-                );
+                return Err(AttemptFailure::after_output(AgentError::Persist {
+                    kind: "provider recovery".into(),
+                    source,
+                }));
             }
         }
         if outcome.result.is_ok() {
@@ -631,12 +636,11 @@ impl<P: Provider, T: ToolExecutor, S: Session> Agent<P, T, S> {
             .await;
         let visible_output = visible_output.load(std::sync::atomic::Ordering::SeqCst);
         match outcome.result {
-            Err(error) => (
-                Response::default(),
+            Err(error) => Err(AttemptFailure {
+                error: AgentError::Provider(error),
                 visible_output,
-                Some(AgentError::Provider(error)),
-            ),
-            Ok(response) => (response, visible_output, None),
+            }),
+            Ok(response) => Ok(response),
         }
     }
 

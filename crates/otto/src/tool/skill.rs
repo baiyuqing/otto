@@ -239,7 +239,7 @@ mod tests {
             "frontmatter leaked: {result:?}"
         );
         assert!(
-            result.persisted_content.is_none(),
+            result.persisted.is_none(),
             "the body must persist through content: {result:?}"
         );
     }

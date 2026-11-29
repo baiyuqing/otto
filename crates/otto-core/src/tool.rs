@@ -67,16 +67,36 @@ pub enum ToolContentScope {
     Frontend,
 }
 
+/// The transcript text that replaces a live tool result, and how the agent
+/// uses the live text.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct PersistedOverride {
+    /// The durable transcript text. An empty string is an intentional empty
+    /// override.
+    pub text: String,
+    /// How the agent can use the live `content`.
+    pub scope: ToolContentScope,
+}
+
+impl PersistedOverride {
+    /// An override whose live text stays available for the whole turn.
+    pub fn turn(text: impl Into<String>) -> Self {
+        Self {
+            text: text.into(),
+            scope: ToolContentScope::Turn,
+        }
+    }
+}
+
 /// The outcome of one tool call.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct ToolResult {
     /// The text delivered to the live frontend event.
     pub content: String,
-    /// Replaces `content` in the durable transcript when present. `Some("")`
-    /// is an intentional empty override; `content` still reaches the frontend
-    /// unchanged.
-    pub persisted_content: Option<String>,
-    pub content_scope: ToolContentScope,
+    /// Replaces `content` in the durable transcript when present; `content`
+    /// still reaches the frontend unchanged. `None` means the transcript holds
+    /// `content`.
+    pub persisted: Option<PersistedOverride>,
     pub is_error: bool,
     /// Native tools use this only when their concrete boundary can establish a
     /// more conservative effect certainty than the registry's normal mapping.
@@ -88,8 +108,7 @@ impl ToolResult {
     pub fn unknown_tool(name: &str) -> Self {
         Self {
             content: format!("unknown tool: {name}"),
-            persisted_content: None,
-            content_scope: Default::default(),
+            persisted: None,
             is_error: true,
             outcome_override: None,
         }
@@ -99,8 +118,7 @@ impl ToolResult {
     pub fn error(content: impl Into<String>) -> Self {
         Self {
             content: content.into(),
-            persisted_content: None,
-            content_scope: Default::default(),
+            persisted: None,
             is_error: true,
             outcome_override: None,
         }
@@ -108,7 +126,9 @@ impl ToolResult {
 
     /// The text that belongs in the durable transcript.
     pub fn persisted_text(&self) -> &str {
-        self.persisted_content.as_deref().unwrap_or(&self.content)
+        self.persisted
+            .as_ref()
+            .map_or(&self.content, |persisted| &persisted.text)
     }
 
     /// Marks an error before the effectful boundary was crossed.
@@ -242,7 +262,7 @@ mod tests {
         let result = ToolResult::unknown_tool("nope");
         assert_eq!(result.content, "unknown tool: nope");
         assert!(result.is_error);
-        assert!(result.persisted_content.is_none());
+        assert!(result.persisted.is_none());
         assert!(result.outcome_override.is_none());
     }
 
@@ -250,16 +270,14 @@ mod tests {
     fn persisted_text_prefers_the_override_including_an_empty_one() {
         let plain = ToolResult {
             content: "live".into(),
-            persisted_content: None,
-            content_scope: Default::default(),
+            persisted: None,
             is_error: false,
             outcome_override: None,
         };
         assert_eq!(plain.persisted_text(), "live");
         let overridden = ToolResult {
             content: "live".into(),
-            persisted_content: Some(String::new()),
-            content_scope: Default::default(),
+            persisted: Some(PersistedOverride::turn("")),
             is_error: false,
             outcome_override: None,
         };

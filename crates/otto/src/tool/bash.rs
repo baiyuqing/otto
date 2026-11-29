@@ -35,7 +35,7 @@ use crate::sandbox::DEFAULT_CANCELLATION_GRACE;
 use crate::sandbox::{CommandExecutor, Error, ExitStatus, Request, Streams};
 use otto_core::safetext::{dynamic_redaction_marker, secret_forms};
 
-use super::bash_output::{Logs, Output, PREVIEW_BYTES};
+use super::bash_output::{FinishedOutput, Logs, Output, PREVIEW_BYTES};
 use super::result::{RedactingCollector, decode_strict_json, redact_exact_text};
 use super::{Tool, definition};
 use crate::approval::shell;

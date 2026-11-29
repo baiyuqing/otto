@@ -7,6 +7,13 @@ commit ledger; Git and release tags retain the full history. See the
 
 ## Unreleased
 
+- An `after_tool` hook `content` replacement of a Bash result that returned a
+  summary, or of a Read result that returned a Bash log excerpt, now reaches
+  the model and the session transcript, as for other tools. Before, the model
+  kept the Bash summary or saw the replacement for one step only, and the
+  transcript kept the summary or the omitted-excerpt placeholder. See
+  [extensions](docs/manual/memory-and-extensions.md).
+
 - `/context` can show the last request sent to the provider, with the memory
   message at its position, list items in request order with the estimated
   tokens after each, and search item labels and text. `GET

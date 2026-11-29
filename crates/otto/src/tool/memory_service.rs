@@ -5,7 +5,11 @@ use super::{
     text_result,
 };
 use crate::memory::client::Client;
-use otto_core::{memory::*, model::ToolDefinition, tool::ToolResult};
+use otto_core::{
+    memory::*,
+    model::ToolDefinition,
+    tool::{PersistedOverride, ToolResult},
+};
 use serde::{Deserialize, Deserializer};
 use serde_json::{json, value::RawValue};
 use std::{collections::BTreeMap, sync::Arc};
@@ -184,8 +188,9 @@ impl ServiceTool {
                     .iter()
                     .filter_map(|item| item.reference.as_ref())
                     .collect();
-                result.persisted_content =
-                    Some(serde_json::to_string(&references).expect("memory references serialize"));
+                result.persisted = Some(PersistedOverride::turn(
+                    serde_json::to_string(&references).expect("memory references serialize"),
+                ));
                 Ok(result)
             }
             Operation::Remember => {

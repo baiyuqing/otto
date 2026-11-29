@@ -1,7 +1,7 @@
 //! Command execution, timeout handling and result formatting for the bash tool.
 
 use super::*;
-use otto_core::tool::ToolContentScope;
+use otto_core::tool::{PersistedOverride, ToolContentScope};
 
 impl BashTool {
     /// Runs `request`, cancelling a private child token once the timeout
@@ -90,7 +90,7 @@ impl BashTool {
 
     pub(super) fn result(
         &self,
-        output: Option<(&Output, &Output)>,
+        output: Option<(&FinishedOutput, &FinishedOutput)>,
         return_stdout: bool,
         status: &ExitStatus,
         summary: &str,
@@ -139,15 +139,19 @@ impl BashTool {
                     &self.redact_values,
                     &self.redaction_marker,
                 ),
-                persisted_content: Some(metadata),
-                content_scope: ToolContentScope::NextStep,
+                persisted: Some(PersistedOverride {
+                    text: metadata,
+                    scope: ToolContentScope::NextStep,
+                }),
                 ..ToolResult::default()
             };
         }
         ToolResult {
             content: format_result(&stdout.render("stdout"), &stderr.render("stderr")),
-            persisted_content: Some(metadata),
-            content_scope: ToolContentScope::Frontend,
+            persisted: Some(PersistedOverride {
+                text: metadata,
+                scope: ToolContentScope::Frontend,
+            }),
             ..ToolResult::default()
         }
     }
@@ -335,10 +339,8 @@ this exact elevated Bash command after approval."
         {
             return infrastructure_result(error);
         }
-        stdout.flush();
-        stderr.flush();
-        stdout.collector_mut().finish();
-        stderr.collector_mut().finish();
+        let stdout = stdout.into_collector().finish();
+        let stderr = stderr.into_collector().finish();
 
         let summary = if cancel.is_cancelled() {
             "status: cancelled".to_owned()
@@ -350,7 +352,7 @@ this exact elevated Bash command after approval."
             format!("exit_code: {}", status.code)
         };
         let result = self.result(
-            Some((stdout.collector(), stderr.collector())),
+            Some((&stdout, &stderr)),
             args.return_stdout,
             &status,
             &summary,

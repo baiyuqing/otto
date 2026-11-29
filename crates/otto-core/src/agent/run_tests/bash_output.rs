@@ -1,5 +1,5 @@
 use super::*;
-use crate::tool::{ToolCall, ToolContentScope, ToolExecution};
+use crate::tool::{PersistedOverride, ToolCall, ToolContentScope, ToolExecution};
 
 struct BashAndRead;
 
@@ -31,8 +31,10 @@ impl ToolExecutor for BashAndRead {
         };
         ToolExecution::completed(ToolResult {
             content: content.into(),
-            persisted_content: Some(persisted.into()),
-            content_scope: scope,
+            persisted: Some(PersistedOverride {
+                text: persisted.into(),
+                scope,
+            }),
             ..ToolResult::default()
         })
     }

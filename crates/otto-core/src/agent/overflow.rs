@@ -82,7 +82,10 @@ pub struct RunDispatchState {
     /// whose stored text is a placeholder. It is substituted into provider
     /// requests only, never into the session.
     pub tool_result_overlay: HashMap<String, String>,
-    /// Excerpts available only to the next ordinary model step.
+    /// Excerpts available only to the next ordinary model step. They are
+    /// removed by [`Self::settle_next_step_results`] when an ordinary provider
+    /// step succeeds; a step that is interrupted or fails leaves them for the
+    /// next ordinary step.
     pub next_step_tool_results: BTreeMap<String, String>,
     /// The limits that stop a turn making no progress. The turn loop replaces
     /// the default with the one this run's [`super::Options`] configured.
@@ -93,6 +96,11 @@ pub struct RunDispatchState {
 }
 
 impl RunDispatchState {
+    /// Drops the next-step excerpts after an ordinary provider step succeeded.
+    pub(super) fn settle_next_step_results(&mut self) {
+        self.next_step_tool_results.clear();
+    }
+
     pub(super) fn apply_next_step_results(&self, messages: &mut Vec<Message>) {
         for (call_id, text) in &self.next_step_tool_results {
             let result = messages

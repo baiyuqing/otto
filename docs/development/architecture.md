@@ -275,6 +275,15 @@ transitions run under the session mutex. Pending/restored queues, approval waits
 and input receipts keep their own ordering and identity contracts; recovery
 wakes still run before restored prompts.
 
+`otto-terminal/src/tui/app/queued_input.rs` owns the TUI input queued while a
+turn or a write is running. The value is `None`, `Command(text)` for a slash
+command, `Prompt(text)` for a prompt without a local input record, or
+`LocalPrompt { text, input_id }` for a prompt with one. Only `LocalPrompt`
+holds an input id, so a withdrawal or delivery updates that record and no other
+variant can reuse it. A session change clears the whole value. The delivery of a
+dequeued prompt travels in the returned action (`Action::QueuedPrompt` or
+`Action::LocalPrompt`) instead of being stored between calls.
+
 The attached TUI's connection owns its status stream while connected. Its
 transport request is idle, reading, sending, reconnecting or canceling; a send
 owns any deferred cancellation intent. Disconnect drops replaceable reads and

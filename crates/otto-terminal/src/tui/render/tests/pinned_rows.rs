@@ -82,7 +82,8 @@ async fn queued_input_is_pinned_in_a_banded_row_above_the_composer() {
         .collect();
     app.scroll = Some(0);
     app.start_turn();
-    app.queued_input = Some("/memory search vim".to_string());
+    app.queued_input
+        .queue("/memory search vim".to_string(), None);
     app.apply_event(&otto_core::wire::events::WireEvent {
         event_type: otto_core::wire::events::USER_MESSAGE.into(),
         text: "guidance for current turn".into(),

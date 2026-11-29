@@ -114,7 +114,7 @@ async fn queued_guidance_is_visible_until_consumed_once_in_local_and_attached_fr
 #[tokio::test]
 async fn next_input_is_transient_and_consumption_replaces_queued_projection() {
     let (_workspace, _sessions, mut app) = app_fixture().await;
-    app.queued_input = Some("next prompt".into());
+    app.queued_input.queue("next prompt".into(), None);
     assert!(main_conversation(&app).contains("[Queued next input] next prompt"));
     assert!(app.entries.is_empty());
     let remote = crate::tui::attach::Remote::offline(Vec::new());
@@ -160,7 +160,8 @@ async fn restored_queue_is_visible_and_old_reads_cannot_reappear_after_switch_or
     );
     let stale_session = read_ticket(&mut app);
     let remote = crate::tui::attach::Remote::offline(Vec::new());
-    app.queued_input = Some("previous session next input".into());
+    app.queued_input
+        .queue("previous session next input".into(), None);
     let restore = app.refresh(&AppBackend::Attach(&remote));
     complete(
         &mut app,

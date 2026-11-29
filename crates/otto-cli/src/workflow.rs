@@ -34,6 +34,60 @@ pub enum Command {
     },
 }
 
+/// What `otto workflow ...` asks for.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Invocation {
+    /// Print the workflow usage and exit with status 0.
+    Help,
+    /// Run `command` with the leading global flags (`--model`, `--cwd`, ...)
+    /// that select the workspace and the runtime.
+    Command {
+        flags: Vec<String>,
+        command: Command,
+    },
+}
+
+const USAGE: &str = "Usage: otto workflow [options] COMMAND ...
+
+Commands:
+  run NAME [--input TEXT]            start the saved workflow NAME and wait for it
+  status RUN_ID                      show a run and its approval requests
+  resume RUN_ID [--retry STEP_ID]    continue a run; a paused or failed step needs --retry
+  fork RUN_ID --after-step STEP_ID   start a new run from the state after STEP_ID
+  approve REQUEST_ID                 approve a pending approval request
+  reject REQUEST_ID                  reject a pending approval request and cancel its run
+  cancel RUN_ID                      cancel a run
+
+Options are the global flags of otto (--model, --cwd, --config, ...). They go
+before COMMAND. resume and fork need the same --model as the run that was
+started.
+";
+
+pub fn print_usage(output: &mut dyn Write) {
+    let _ = output.write_all(USAGE.as_bytes());
+}
+
+fn is_help(argument: &str) -> bool {
+    matches!(argument, "help" | "--help" | "-help" | "-h")
+}
+
+/// Parses the arguments after `otto workflow`: optional global flags, then the
+/// command. `--help`, `-h` and `help` select the usage text.
+pub fn parse_invocation(args: &[String]) -> Result<Invocation, String> {
+    if args.first().is_some_and(|first| is_help(first)) {
+        return Ok(Invocation::Help);
+    }
+    let (flags, rest) = crate::flags::split_leading_flags(args)
+        .map_err(|_| "otto: invalid workflow flags".to_string())?;
+    if flags.iter().any(|flag| is_help(flag)) || rest.first().is_some_and(|first| first == "help") {
+        return Ok(Invocation::Help);
+    }
+    Ok(Invocation::Command {
+        flags: flags.to_vec(),
+        command: parse(rest)?,
+    })
+}
+
 pub fn parse(args: &[String]) -> Result<Command, String> {
     let Some(action) = args.first().map(String::as_str) else {
         return Err(
@@ -217,6 +271,57 @@ mod tests {
             })
         );
         assert!(parse(&["run".into()]).is_err());
+    }
+
+    fn strings(args: &[&str]) -> Vec<String> {
+        args.iter().map(|argument| argument.to_string()).collect()
+    }
+
+    #[test]
+    fn help_selects_the_usage_text() {
+        for args in [
+            &["--help"][..],
+            &["-h"],
+            &["help"],
+            &["--model", "alpha/m", "--help"],
+            &["--model", "alpha/m", "help"],
+        ] {
+            assert_eq!(parse_invocation(&strings(args)), Ok(Invocation::Help));
+        }
+        let mut usage = Vec::new();
+        print_usage(&mut usage);
+        let usage = String::from_utf8(usage).expect("utf-8");
+        for command in [
+            "run", "status", "resume", "fork", "approve", "reject", "cancel",
+        ] {
+            assert!(usage.contains(&format!("\n  {command} ")), "{command}");
+        }
+        assert!(usage.contains("--retry") && usage.contains("--after-step"));
+    }
+
+    #[test]
+    fn global_flags_before_the_command_are_kept_for_the_runtime() {
+        assert_eq!(
+            parse_invocation(&strings(&["--model", "alpha/m", "resume", "run-1"])),
+            Ok(Invocation::Command {
+                flags: strings(&["--model", "alpha/m"]),
+                command: Command::Resume {
+                    run_id: "run-1".into(),
+                    retry: None,
+                },
+            })
+        );
+        assert_eq!(
+            parse_invocation(&strings(&["status", "run-1"])),
+            Ok(Invocation::Command {
+                flags: Vec::new(),
+                command: Command::Status {
+                    run_id: "run-1".into()
+                },
+            })
+        );
+        assert!(parse_invocation(&strings(&["--no-such-flag", "status", "run-1"])).is_err());
+        assert!(parse_invocation(&strings(&["--model", "alpha/m"])).is_err());
     }
 
     #[test]

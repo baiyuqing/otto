@@ -65,10 +65,14 @@ share whatever budget is left, so a large upstream result is cut with a
 `[truncated]` marker instead of failing the attempt. A stored step result is
 capped the same way, which keeps later prompts and list responses bounded.
 
-When a run starts, Otto snapshots the workflow plus each referenced agent's
-instructions, model choice, tool allowlist, and write policy. Editing the
-source files affects new runs only. The current sandbox remains authoritative
-and a tool that no longer exists fails closed.
+When the workflow runtime of a process starts, Otto reads the definition files
+and snapshots each workflow plus each referenced agent's instructions, model
+choice, tool allowlist, and write policy. Runs started by that process use the
+snapshot, so editing the source files affects new runs only after the process
+that owns the workflow runtime (a TUI, REPL, `otto serve` or `otto workflow`
+process) is restarted; a run that already started keeps its stored snapshot.
+The current sandbox remains authoritative and a tool that no longer exists
+fails closed.
 
 Agent definitions may declare a workflow write policy in `AGENT.md`
 frontmatter:
@@ -108,7 +112,11 @@ are append-only Pi v3 files under `~/.otto/workflow-sessions`. Only one Otto
 process may mutate workflows for one workspace at a time. `otto serve` exposes
 the same controller through the Web UI and `/v1/workflows` routes. While the
 server owns the workspace lock, use those surfaces rather than a second
-`otto workflow` CLI process.
+`otto workflow` CLI process. `otto workflow --help` lists the commands. The
+global flags that select the workspace and runtime (`--cwd`, `--config`,
+`--model`) go before the command, as in `otto workflow --model PROVIDER/ID
+resume RUN_ID`; `resume` and `fork` need the `--model` the run was started
+with.
 
 Recovery is deliberately conservative:
 

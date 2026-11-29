@@ -127,7 +127,6 @@ mod tests {
             token: String::new(),
             remote_listener: false,
             logger: None,
-            workflows: None,
             schedule: None,
             session_idle_timeout: None,
             max_open_sessions: None,

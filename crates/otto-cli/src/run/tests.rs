@@ -501,6 +501,57 @@ async fn help_writes_usage_and_exits_zero() {
     assert!(stderr.is_empty());
 }
 
+async fn run_args(args: &[&str]) -> (i32, String, String) {
+    let args: Vec<String> = args.iter().map(|argument| argument.to_string()).collect();
+    let mut stdout = Vec::new();
+    let mut stderr = Vec::new();
+    let code = run(
+        &args,
+        Box::new(Cursor::new(Vec::new())),
+        &mut stdout,
+        &mut stderr,
+        Vec::new(),
+        false,
+        &tokio_util::sync::CancellationToken::new(),
+        &crate::terminate::Terminate::new(),
+    )
+    .await;
+    (
+        code,
+        String::from_utf8_lossy(&stdout).into_owned(),
+        String::from_utf8_lossy(&stderr).into_owned(),
+    )
+}
+
+#[tokio::test]
+async fn workflow_help_prints_the_workflow_usage_and_exits_zero() {
+    for args in [&["workflow", "--help"][..], &["workflow", "help"]] {
+        let (code, stdout, stderr) = run_args(args).await;
+        assert_eq!(code, 0, "{args:?}: {stderr}");
+        assert!(stdout.starts_with("Usage: otto workflow "), "{stdout}");
+        for command in [
+            "run", "status", "resume", "fork", "approve", "reject", "cancel",
+        ] {
+            assert!(stdout.contains(&format!("\n  {command} ")), "{command}");
+        }
+        assert!(stderr.is_empty(), "{stderr}");
+    }
+    let (code, _, stderr) = run_args(&["workflow", "bogus"]).await;
+    assert_eq!(code, 2);
+    assert_eq!(stderr, "otto: unknown workflow command \"bogus\"\n");
+}
+
+#[tokio::test]
+async fn workflow_accepts_the_global_flags_before_its_command() {
+    // The flags reach the shared option parser, which validates them.
+    let (code, _, stderr) = run_args(&["workflow", "--thinking", "bogus", "status", "run-1"]).await;
+    assert_eq!(code, 2);
+    assert_eq!(
+        stderr,
+        "otto: --thinking must be one of low, medium, high, xhigh, max\n"
+    );
+}
+
 // ---- load_workspace ----
 
 use otto::fixtures::{shared_with_offline_sandbox, shared_with_sandbox_driver_override};

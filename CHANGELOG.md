@@ -7,6 +7,27 @@ commit ledger; Git and release tags retain the full history. See the
 
 ## Unreleased
 
+- `otto serve` now uses a workflow controller that is composed after a
+  workspace loaded, for example when another process held the workspace's
+  workflow lock at load and released it later. Before, the workflow routes
+  returned `501`, `GET /v1/workspaces` reported `workflows: false`,
+  `DELETE /v1/workspaces` ignored the workspace's active runs and shutdown did
+  not close that controller. The server composes the controller on the next
+  workflow request or session start in the workspace, and `/metrics` counts
+  runs of every loaded workspace. See
+  [servers](docs/manual/servers-and-connectors.md#agent-server).
+
+- `otto workflow --help` and `otto workflow help` print the workflow commands
+  and exit with status 0; before, they exited with status 2. `otto workflow`
+  accepts the global flags (`--cwd`, `--config`, `--model`) before the command,
+  so `resume` and `fork` can use the `--model` of the run. See
+  [automation](docs/manual/automation.md).
+
+- `GET /v1/workflows` list items no longer carry the run `input` or the step
+  `prompt`, `result` and `error`; `GET /v1/workflows/{id}` returns them. A
+  page of 200 runs was not bounded by size before. See
+  [servers](docs/manual/servers-and-connectors.md).
+
 - An `after_tool` hook `content` replacement of a Bash result that returned a
   summary, or of a Read result that returned a Bash log excerpt, now reaches
   the model and the session transcript, as for other tools. Before, the model

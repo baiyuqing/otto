@@ -53,6 +53,7 @@ mod acquire;
 mod fence;
 mod heartbeat;
 mod keeper;
+mod phase;
 mod stall;
 
 pub use acquire::LeaseWait;
@@ -60,6 +61,7 @@ pub(crate) use acquire::*;
 pub use fence::new_keeper;
 use heartbeat::*;
 pub(crate) use keeper::*;
+use phase::LeasePhase;
 
 /// Default lease duration `L`, in seconds, for a newly created lease
 /// directory.
@@ -420,10 +422,8 @@ pub struct Lease {
     write_lock: Mutex<()>,
     last_renewal: Mutex<Option<Instant>>,
     seq: AtomicU64,
-    fenced: AtomicBool,
-    superseded: AtomicBool,
-    released: AtomicBool,
-    lost_reason: Mutex<Option<String>>,
+    /// See `phase.rs`.
+    phase: Mutex<LeasePhase>,
     /// Test-only failure injection: when set, the next heartbeat write
     /// reports an error instead of writing, so a test can force renewal to
     /// fail deterministically rather than racing the watchdog's tick
@@ -484,16 +484,12 @@ impl Lease {
     ///
     /// Evaluates the same two conditions the watchdog fences on --
     /// `Lease::should_fence` -- itself, rather than only trusting the
-    /// `fenced` flag the watchdog sets: a caller between renewal thread
+    /// `Fenced` phase the watchdog sets: a caller between renewal thread
     /// ticks must see a lease it can no longer trust before that thread
     /// gets to it.
     pub fn check(&self) -> Result<(), String> {
-        if self.released.load(Ordering::Acquire) {
-            return Err("session lease released".to_string());
-        }
-        if self.fenced.load(Ordering::Acquire) {
-            let reason = self.lost_reason.lock().unwrap().clone().unwrap_or_default();
-            return Err(format!("session lease lost: {reason}"));
+        if let Some(error) = self.terminal_error() {
+            return Err(error);
         }
         if let Some(reason) = self.should_fence(true) {
             return Err(format!("session lease lost: {reason}"));
@@ -511,7 +507,7 @@ impl Lease {
         self.check().map_err(otto_core::session::PiError::other)?;
         let result = action();
         if result.is_ok() {
-            self.released.store(true, Ordering::Release);
+            self.mark_released();
         }
         result
     }
@@ -521,21 +517,19 @@ impl Lease {
     /// Safe to call after the lease directory has been renamed, since
     /// writes go through the descriptor opened at acquisition time.
     ///
-    /// A no-op once this lease is lost -- a successor epoch appeared
-    /// (`superseded`) or the watchdog already fenced this process
-    /// (`fenced`) -- rather than an error: a successor epoch's acquirer now
-    /// owns the heartbeat file, so a released record written from this
-    /// epoch would overwrite the successor's own record. Returns `Ok(())`
-    /// without writing and without setting `released`.
+    /// A no-op once the lease left the `Held` phase -- released already, a
+    /// successor epoch appeared (`Superseded`) or the watchdog fenced this
+    /// process (`Fenced`) -- rather than an error: a successor epoch's
+    /// acquirer now owns the heartbeat file, so a released record written
+    /// from this epoch would overwrite the successor's own record. Returns
+    /// `Ok(())` without writing and without changing the phase.
     pub fn release(&self) -> std::io::Result<()> {
         let _guard = self.write_lock.lock().unwrap();
-        if self.released.load(Ordering::Acquire)
-            || self.superseded.load(Ordering::Acquire)
-            || self.fenced.load(Ordering::Acquire)
-        {
+        // The phase mutex is released again before the heartbeat write, so
+        // the watchdog does not wait on a blocked disk.
+        if !self.mark_released() {
             return Ok(());
         }
-        self.released.store(true, Ordering::Release);
         self.write_heartbeat_locked(true)
     }
 
@@ -561,10 +555,6 @@ impl Lease {
         write_heartbeat_record(&self.dir, &record)
     }
 
-    fn set_lost_reason(&self, reason: String) {
-        *self.lost_reason.lock().unwrap() = Some(reason);
-    }
-
     /// Checks whether a successor epoch has appeared and, only if not,
     /// renews the heartbeat if `L`/3 has passed since the last successful
     /// renewal. Called by the `Keeper`'s renewal thread.
@@ -574,13 +564,13 @@ impl Lease {
     /// epoch's acquirer already owns the heartbeat file at that point, and
     /// one more record from this epoch would overwrite the successor's own.
     fn maybe_renew(&self) {
-        if self.released.load(Ordering::Acquire) || self.fenced.load(Ordering::Acquire) {
+        if !self.is_held() {
             return;
         }
         if let Ok(true) =
             fsops::exists_at_no_follow(&self.dir, &format!("epoch-{}", self.epoch + 1))
         {
-            self.superseded.store(true, Ordering::Release);
+            self.mark_superseded();
             return;
         }
         let last = *self.last_renewal.lock().unwrap();
@@ -588,10 +578,7 @@ impl Lease {
         if due {
             let reading = Instant::now();
             let _guard = self.write_lock.lock().unwrap();
-            if !self.released.load(Ordering::Acquire)
-                && !self.superseded.load(Ordering::Acquire)
-                && self.write_heartbeat_locked(false).is_ok()
-            {
+            if self.is_held() && self.write_heartbeat_locked(false).is_ok() {
                 *self.last_renewal.lock().unwrap() = Some(reading);
             }
         }
@@ -632,10 +619,7 @@ impl Lease {
             write_lock: Mutex::new(()),
             last_renewal: Mutex::new(Some(Instant::now())),
             seq: AtomicU64::new(0),
-            fenced: AtomicBool::new(false),
-            superseded: AtomicBool::new(false),
-            released: AtomicBool::new(false),
-            lost_reason: Mutex::new(None),
+            phase: Mutex::new(LeasePhase::Held),
             fail_renewal: AtomicBool::new(false),
         });
         lease
@@ -646,8 +630,7 @@ impl Lease {
 
     #[cfg(any(test, feature = "test-support"))]
     pub fn mark_lost_for_test(&self, reason: &str) {
-        self.fenced.store(true, Ordering::Release);
-        self.set_lost_reason(reason.to_string());
+        self.mark_fenced(reason.to_string());
     }
 
     /// Backdates the last successful renewal, so [`Lease::check`] and

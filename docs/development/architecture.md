@@ -258,6 +258,14 @@ unstarted reservation and defers disposal until active work releases admission.
 resources itself. Disposal runs outside the Controller mutex, and concurrent
 `close` callers wait for the same result.
 
+`otto-session/src/lease/phase.rs` owns the phase of a writer lease: `Held`,
+`Released`, `Superseded` or `Fenced { reason }`, behind one mutex that is never
+held across file I/O. The transitions are `Held` to `Released`, `Superseded` or
+`Fenced`, and `Superseded` to `Fenced`; `Released` and `Fenced` never change.
+Each transition method returns whether it moved the phase, and the keeper stops
+the process only when `Held` or `Superseded` moved to `Fenced`, so a decision
+that raced a release is a no-op. `check` reads the error text from the phase.
+
 `otto-acp/src/prompt_slot.rs` owns connection-local prompt admission. Its activity
 is `Idle`, `Prompt(token)` or `Wake(token)`; the occupied states carry the token
 that cancellation signals. Admission, wake handoff and release transition under

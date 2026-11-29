@@ -7,6 +7,10 @@ commit ledger; Git and release tags retain the full history. See the
 
 ## Unreleased
 
+- In the terminal UI, dragging a text selection to the top or bottom of the
+  transcript now scrolls and extends the selection, so releasing the mouse can
+  copy text across several screens.
+
 - Workflow and agent definitions are read when they are used: each start,
   `workflow_list`, `workflow_inspect` and `otto workflow run` reads the current
   `.otto/workflows/*.toml` and `AGENT.md` files, so a new or edited definition

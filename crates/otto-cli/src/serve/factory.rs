@@ -266,7 +266,7 @@ impl Factory for ServeFactory {
                 .into_iter()
                 .map(|(path, host)| otto_server::WorkspaceInfo {
                     path,
-                    workflows: host.workflows.is_some(),
+                    workflows: host.workflows().is_some(),
                 })
                 .collect(),
         }
@@ -336,7 +336,7 @@ impl Factory for ServeFactory {
         Ok((
             otto_server::WorkspaceInfo {
                 path: canonical.to_string_lossy().into_owned(),
-                workflows: host.workflows.is_some(),
+                workflows: host.workflows().is_some(),
             },
             newly_loaded,
         ))
@@ -359,7 +359,7 @@ impl Factory for ServeFactory {
             Some(path) => self.workspaces.host(path).await?,
             None => Arc::clone(self.workspaces.startup_host()),
         };
-        host.workflows.clone()
+        host.workflows_or_compose().await
     }
 
     async fn workflow_controllers(&self) -> Vec<Arc<otto::workflow::Controller>> {
@@ -367,7 +367,7 @@ impl Factory for ServeFactory {
             .list()
             .await
             .into_iter()
-            .filter_map(|(_, host)| host.workflows.clone())
+            .filter_map(|(_, host)| host.workflows())
             .collect()
     }
 }

@@ -104,7 +104,6 @@ impl Harness {
             token: String::new(),
             remote_listener: false,
             logger: Some(Arc::new(Logger::discard())),
-            workflows: None,
             schedule: None,
             session_idle_timeout: None,
             max_open_sessions: None,
@@ -205,7 +204,6 @@ impl Harness {
             logger: Some(Arc::new(Logger::new(Box::new(SharedSink(Arc::clone(
                 &log,
             )))))),
-            workflows: options.workflows,
             schedule: options.schedule,
             session_idle_timeout: options.session_idle_timeout,
             max_open_sessions: options.max_open_sessions,

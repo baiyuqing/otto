@@ -232,6 +232,38 @@ async fn workflow_routes_start_and_report_a_durable_run() {
         tokio::task::yield_now().await;
     }
     assert_eq!(status, "succeeded");
+
+    // A list page leaves out the unbounded text fields; the run view has them.
+    let detail = harness
+        .send("GET", &format!("/v1/workflows/{id}"), None)
+        .await;
+    let detail_run = &detail.json()["run"];
+    assert_eq!(detail_run["input"], "request");
+    assert!(
+        !detail_run["steps"][0]["result"]
+            .as_str()
+            .unwrap_or_default()
+            .is_empty(),
+        "{}",
+        detail.body
+    );
+    let list = harness.send("GET", "/v1/workflows", None).await;
+    assert_eq!(list.status, StatusCode::OK, "{}", list.body);
+    let listed = list.json();
+    let listed_run = &listed["runs"][0];
+    assert_eq!(listed_run["id"].as_str(), Some(id.as_str()));
+    assert_eq!(listed_run["status"], "succeeded");
+    assert!(listed_run.get("input").is_none(), "{}", list.body);
+    let listed_step = &listed_run["steps"][0];
+    assert_eq!(listed_step["id"], "work");
+    for omitted in ["prompt", "result", "error"] {
+        assert!(
+            listed_step.get(omitted).is_none(),
+            "{omitted}: {}",
+            list.body
+        );
+    }
+
     let events = harness
         .send("GET", &format!("/v1/workflows/{id}/events?after=0"), None)
         .await;

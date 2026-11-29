@@ -12,9 +12,77 @@ use serde::{Deserialize, Serialize};
 use super::{Server, error_response, json_response, workspace_load_error_response};
 use otto::workflow::{ApprovalRequest, Error, Run};
 
+/// One run in a list page. The run input and each step's prompt, result and
+/// error are left out: each is bounded to 64 KiB, so a page of 200 runs
+/// would otherwise be unbounded in practice. `GET /v1/workflows/{id}` returns
+/// them.
+#[derive(Serialize)]
+struct RunSummary {
+    id: String,
+    workflow: String,
+    workspace: String,
+    profile: String,
+    provider: String,
+    model: String,
+    forked_from_run_id: Option<String>,
+    forked_from_event_seq: Option<i64>,
+    forked_from_step_id: Option<String>,
+    status: otto::workflow::RunStatus,
+    created_at: String,
+    steps: Vec<StepSummary>,
+}
+
+#[derive(Serialize)]
+struct StepSummary {
+    id: String,
+    kind: otto::workflow::StepKind,
+    agent: String,
+    needs: Vec<String>,
+    status: otto::workflow::StepStatus,
+    attempt: u32,
+    transcript_path: String,
+    source_run_id: Option<String>,
+    source_step_id: Option<String>,
+    source_attempt: Option<u32>,
+}
+
+impl From<Run> for RunSummary {
+    fn from(run: Run) -> Self {
+        Self {
+            id: run.id,
+            workflow: run.workflow,
+            workspace: run.workspace,
+            profile: run.profile,
+            provider: run.provider,
+            model: run.model,
+            forked_from_run_id: run.forked_from_run_id,
+            forked_from_event_seq: run.forked_from_event_seq,
+            forked_from_step_id: run.forked_from_step_id,
+            status: run.status,
+            created_at: run.created_at,
+            steps: run
+                .steps
+                .into_iter()
+                .map(|step| StepSummary {
+                    id: step.id,
+                    kind: step.kind,
+                    agent: step.agent,
+                    needs: step.needs,
+                    status: step.status,
+                    attempt: step.attempt,
+                    transcript_path: step.transcript_path,
+                    source_run_id: step.source_run_id,
+                    source_step_id: step.source_step_id,
+                    source_attempt: step.source_attempt,
+                })
+                .collect(),
+        }
+    }
+}
+
 #[derive(Serialize)]
 struct ListResponse {
-    runs: Vec<Run>,
+    runs: Vec<RunSummary>,
     /// Cursor for the next page; empty on the last page.
     next_before: String,
 }
@@ -170,7 +238,7 @@ pub async fn list(
         Ok(page) => json_response(
             StatusCode::OK,
             &ListResponse {
-                runs: page.runs,
+                runs: page.runs.into_iter().map(RunSummary::from).collect(),
                 next_before: page.next_before,
             },
         ),

@@ -108,9 +108,16 @@ pub async fn build_controller(
     shared_controller(&builder, runtime, stderr).await
 }
 
+/// The workspace's workflow controller when one has been composed. Every
+/// composition path (`build_controller`, a session's runner build) fills the
+/// same cell, so this is the single controller of the builder's workspace.
+pub fn current(builder: &Builder) -> Option<Arc<Controller>> {
+    builder.workflows.get().cloned()
+}
+
 /// Join active workflow boundaries before an owning frontend exits.
 pub async fn close(builder: &Builder) {
-    if let Some(controller) = builder.workflows.get() {
+    if let Some(controller) = current(builder) {
         controller.close().await;
     }
 }

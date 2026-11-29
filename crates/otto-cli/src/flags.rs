@@ -313,6 +313,15 @@ fn validate(options: &CliOptions, ui_visited: bool) -> Result<(), ParseFailure> 
     Ok(())
 }
 
+/// Splits `args` into the leading flags and the arguments after them, the way
+/// the flag scanner stops at the first non-flag argument. A refused flag is
+/// [`ParseFailure::Unsafe`].
+pub fn split_leading_flags(args: &[String]) -> Result<(&[String], &[String]), ParseFailure> {
+    let mut set = FlagSet::new();
+    let rest = set.parse(args).map_err(|()| ParseFailure::Unsafe)?;
+    Ok(args.split_at(args.len() - rest.len()))
+}
+
 /// The exact usage text the binary writes.
 pub fn print_usage(output: &mut dyn Write) {
     let _ = output.write_all(USAGE.as_bytes());
@@ -332,7 +341,7 @@ const USAGE: &str = r"Usage: otto [options]
        otto memory status|list|show|forget|history|diff|restore|state|verify ...
        otto mcp list|add|remove|enable|disable|login|logout ...
        otto plugin install|list|inspect|enable|disable|trust|revoke|remove ...
-       otto workflow run|status|resume|fork|approve|reject|cancel ...
+       otto workflow [options] run|status|resume|fork|approve|reject|cancel ...   (otto workflow --help)
        otto eval memory-retraction [--layer 2|3|all] [--dry-run] ...   development evaluation of memory retraction (needs a build with --features eval)
        otto sandbox setup [--config PATH] [--cwd PATH]
        otto setup [--config PATH]

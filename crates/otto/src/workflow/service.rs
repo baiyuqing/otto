@@ -263,10 +263,11 @@ impl Controller {
 
     /// Returns the run once no driver owns it, following relaunches, or as
     /// soon as its status needs an external action: paused, waiting or final.
+    /// A canceling run is still owned by the driver whose attempts end it.
     pub async fn wait(&self, run_id: &str) -> Result<Run, Error> {
         loop {
             let run = self.get(run_id)?;
-            if run.status != RunStatus::Running {
+            if !matches!(run.status, RunStatus::Running | RunStatus::Canceling) {
                 return Ok(run);
             }
             let done = self
@@ -356,74 +357,18 @@ impl Controller {
         Ok(fork)
     }
 
-    pub fn respond(self: &Arc<Self>, request_id: &str, approved: bool) -> Result<Run, Error> {
-        let service = self
-            .approval_service
-            .lock()
-            .map_err(|_| runtime_unavailable())?
-            .as_ref()
-            .and_then(std::sync::Weak::upgrade);
-        if let Some(service) = service {
-            let domain = self.approval_request(request_id)?;
-            let request = crate::workflow::approval::publish(&service, &self.workspace, &domain)
-                .map_err(approval_failure)?;
-            service
-                .decide(
-                    &request.id,
-                    &request.scope,
-                    request.revision,
-                    approved,
-                    "",
-                    &crate::approval::Actor::local("workflow-command"),
-                )
-                .map_err(approval_failure)?;
-            service
-                .apply_available(&self.workspace)
-                .map_err(approval_failure)?;
-            return self.get(&domain.run_id);
-        }
-        self.respond_authorized(request_id, approved)
-    }
-
-    pub(crate) fn respond_authorized(
-        self: &Arc<Self>,
-        request_id: &str,
-        approved: bool,
-    ) -> Result<Run, Error> {
-        let request = self
-            .store
-            .request(request_id)?
-            .ok_or_else(|| Error::not_found("approval request not found"))?;
-        self.get(&request.run_id)?;
-        if !approved {
-            // Rejecting a gate cancels the run, so its in-flight attempts are
-            // stopped before the store records the cancellation; otherwise a
-            // sibling agent keeps working after the human said no.
-            if let Ok(active) = self.active.lock()
-                && let Some(active) = active.get(&request.run_id)
-            {
-                active.cancel.cancel();
-            }
-        }
-        let run_id = self.store.respond(request_id, approved)?;
-        let run = self.get(&run_id)?;
-        if approved && run.status == RunStatus::Running {
-            self.launch(run_id)?;
-        } else {
-            self.log_run_if_final(&run);
-        }
-        Ok(run)
-    }
-
+    /// Cancels a run the way a rejected gate does: the store first records
+    /// the cancellation (`canceling` while an attempt runs, else `canceled`),
+    /// then the run's driver is stopped and awaited, and it records each
+    /// stopped attempt as canceled, which makes a canceling run `canceled`.
+    /// Returns after the driver finished.
     pub async fn cancel(&self, run_id: &str) -> Result<Run, Error> {
+        self.get(run_id)?;
+        let transition = self.store.cancel_run(run_id)?;
+        self.retire_stale_gates(run_id);
         self.stop_driver(run_id).await?;
-        let before = self.get(run_id)?.status;
-        self.store.cancel_run(run_id)?;
-        let run = self.get(run_id)?;
-        if !is_final(before) {
-            self.log_run_if_final(&run);
-        }
-        Ok(run)
+        self.log_if_ended(run_id, transition);
+        self.get(run_id)
     }
 
     /// Cancels the run's driver and waits until it has finished. A driver
@@ -478,15 +423,20 @@ impl Controller {
             .clone()
     }
 
-    /// Writes `workflow_run_finished` when `run` has a final status.
-    fn log_run_if_final(&self, run: &Run) {
-        if !is_final(run.status) {
+    /// Writes `workflow_run_finished` when `transition` ended the run. Every
+    /// caller of a store transaction that can end a run calls this with the
+    /// transaction's result, so the event is written once per run end.
+    pub(super) fn log_if_ended(&self, run_id: &str, transition: RunTransition) {
+        if !transition.ended() {
             return;
         }
+        let Ok(run) = self.get(run_id) else {
+            return;
+        };
         let mut fields = vec![
             ("run_id", run.id.clone()),
             ("workflow", run.workflow.clone()),
-            ("status", run.status.as_str().to_string()),
+            ("status", transition.after.as_str().to_string()),
         ];
         if let Some(duration) = self.store.run_age_ms(&run.id) {
             fields.push(("duration_ms", duration.to_string()));
@@ -559,7 +509,9 @@ impl Controller {
         }
         for run_id in run_ids {
             let _ = self.stop_driver(&run_id).await;
-            let _ = self.store.pause_run(&run_id, "workflow runtime closed");
+            if let Ok(transition) = self.store.pause_run(&run_id, "workflow runtime closed") {
+                self.log_if_ended(&run_id, transition);
+            }
         }
         self.executor.close().await;
     }
@@ -585,14 +537,25 @@ impl Controller {
         let controller = Arc::clone(self);
         tokio::spawn(async move {
             if let Err(error) = controller.drive(&run_id, &cancel).await {
-                // A paused run must explain itself: the cause goes to the log and
-                // onto the interrupted attempts it stopped.
+                // The cause goes to the log and onto the attempts the pause
+                // interrupts. The pause settles the run with no owner, so the
+                // run may now be paused, waiting, canceling or final.
                 let reason = error.to_string();
+                let status = match controller.store.pause_run(&run_id, &reason) {
+                    Ok(transition) => {
+                        controller.log_if_ended(&run_id, transition);
+                        transition.after.as_str()
+                    }
+                    Err(_) => "unknown",
+                };
                 controller.logger.error(
-                    "workflow_run_paused",
-                    &[("run_id", run_id.clone()), ("reason", reason.clone())],
+                    "workflow_driver_error",
+                    &[
+                        ("run_id", run_id.clone()),
+                        ("reason", reason),
+                        ("status", status.to_string()),
+                    ],
                 );
-                let _ = controller.store.pause_run(&run_id, &reason);
             }
             let active = controller
                 .active
@@ -613,7 +576,7 @@ impl Controller {
             }
             if controller
                 .get(&run_id)
-                .is_ok_and(|run| is_final(run.status))
+                .is_ok_and(|run| run.status.is_final())
             {
                 controller.forget_budget(&run_id);
             }
@@ -621,13 +584,6 @@ impl Controller {
         });
         Ok(())
     }
-}
-
-fn is_final(status: RunStatus) -> bool {
-    matches!(
-        status,
-        RunStatus::Succeeded | RunStatus::Failed | RunStatus::Canceled
-    )
 }
 
 /// The step prompt, the run input and the handoff line: the part of an attempt
@@ -727,25 +683,6 @@ fn runtime_unavailable() -> Error {
     Error::unavailable("workflow runtime unavailable")
 }
 
-fn approval_failure(error: crate::approval::Error) -> Error {
-    match error {
-        crate::approval::Error::Unavailable => {
-            Error::unavailable("workflow approval service unavailable")
-        }
-        crate::approval::Error::CommitUnknown => {
-            Error::unavailable("workflow approval commit is unknown; reconcile before retrying")
-        }
-        crate::approval::Error::NotFound => Error::not_found("approval request not found"),
-        crate::approval::Error::Unauthorized => {
-            Error::conflict("workflow approval is not permitted in this workspace")
-        }
-        crate::approval::Error::Conflict => {
-            Error::conflict("workflow approval changed or was already decided")
-        }
-        crate::approval::Error::Invalid(message) => Error::invalid(message),
-    }
-}
-
 fn random_id() -> std::io::Result<String> {
     use std::io::Read;
     let mut bytes = [0u8; 16];
@@ -762,6 +699,9 @@ fn secure_directory(path: &Path) -> Result<(), Error> {
 
 mod definition;
 mod drive;
+mod gates;
+
+use gates::approval_failure;
 
 pub use definition::*;
 

@@ -143,28 +143,12 @@ agent = "worker"
 prompt = "b"
 "#;
 
-struct GateExecutor {
-    started: Arc<AtomicBool>,
-    canceled: Arc<AtomicBool>,
-}
-
-#[async_trait::async_trait]
-impl Executor for GateExecutor {
-    async fn execute(&self, attempt: Attempt, control: &Control) -> Result<String, String> {
-        if attempt.step_id == "work" {
-            self.started.store(true, Ordering::SeqCst);
-            control.cancellation_token().cancelled().await;
-            self.canceled.store(true, Ordering::SeqCst);
-            return Err("context canceled".to_string());
-        }
-        Ok(format!("{} complete", attempt.step_id))
-    }
-}
-
 mod budget;
 mod concurrency;
 mod controller;
 mod definitions;
+mod gate_service;
+mod gates;
 mod recovery;
 mod resume;
 mod store;

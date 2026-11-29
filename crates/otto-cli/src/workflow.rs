@@ -214,14 +214,23 @@ async fn execute(
             }
         }
         Command::Approve { request_id } => {
-            let run = controller.respond(&request_id, true)?;
+            let run = controller.respond(&request_id, true).await?;
             if run.status == RunStatus::Running {
                 controller.wait(&run.id).await?
             } else {
                 run
             }
         }
-        Command::Reject { request_id } => controller.respond(&request_id, false)?,
+        Command::Reject { request_id } => {
+            // A rejection with attempts in flight leaves the run `canceling`
+            // until they stop; report the run once it is `canceled`.
+            let run = controller.respond(&request_id, false).await?;
+            if run.status == RunStatus::Canceling {
+                controller.wait(&run.id).await?
+            } else {
+                run
+            }
+        }
         Command::Cancel { run_id } => controller.cancel(&run_id).await?,
     })
 }

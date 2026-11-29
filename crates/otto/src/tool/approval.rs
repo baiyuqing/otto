@@ -31,8 +31,9 @@ pub(crate) fn request_definition() -> ToolDefinition {
         "request_approval",
         "Request an actual user choice or approval checkpoint, or inspect a \
             prepared subject_ref. Supply exactly one of proposal or subject_ref; an \
-            empty value counts as omitted. Returns the recorded decision and \
-            feedback. AUTO reviews ordinary operations against original user \
+            empty value counts as omitted. A subject_ref must name a request of \
+            this session; a workspace approval such as a workflow gate is refused. \
+            Returns the recorded decision and feedback. AUTO reviews ordinary operations against original user \
             evidence; explicit user choices and checkpoints require a person. \
             MANUAL asks the user, NEVER rejects additional authority, and YOLO \
             bypasses review. Later calls in this batch will not execute. A \
@@ -105,10 +106,18 @@ impl Tool for RequestApproval {
                     .as_ref()
                     .map_or("", otto_session::origin::Origin::as_str),
             ),
-            (None, Some(id)) => {
-                self.service
-                    .get(&id, &self.scope.workspace, Some(&self.scope.session_id))
-            }
+            (None, Some(id)) => self
+                .service
+                .get(&id, &self.scope.workspace, Some(&self.scope.session_id))
+                .and_then(|request| {
+                    // Waiting on a request withdraws it when the call is
+                    // canceled, so the model may wait only on a request of its
+                    // own session.
+                    match foreign(&request.scope, &self.scope) {
+                        Some(refusal) => Err(crate::approval::Error::Invalid(refusal)),
+                        None => Ok(request),
+                    }
+                }),
             _ => {
                 return error_result("supply exactly one of proposal or subject_ref").not_started();
             }
@@ -161,7 +170,9 @@ impl Tool for Control {
                 "approval_pending"
             },
             if self.revoke {
-                "Withdraw an exact pending approval in this session. Cannot approve, undo execution or remove permanent grants."
+                "Withdraw an exact pending approval requested in this session. Refuses a \
+                    workspace approval such as a workflow gate and a request of another \
+                    session or task. Cannot approve, undo execution or remove permanent grants."
             } else {
                 "List pending approvals visible to this session. Decisions come from the user or the session AUTO policy."
             },
@@ -194,14 +205,12 @@ impl Tool for Control {
                 &self.scope.workspace,
                 Some(&self.scope.session_id),
             ) {
-                Ok(r)
-                    if !self.scope.task_id.is_empty() && r.scope.task_id != self.scope.task_id =>
-                {
-                    error_result("approval belongs to another task")
-                }
-                Ok(r) => match self.service.withdraw(&r.id, &r.scope, r.revision) {
-                    Ok(_) => text_result("Approval withdrawn."),
-                    Err(e) => error_result(e),
+                Ok(r) => match foreign(&r.scope, &self.scope) {
+                    Some(refusal) => error_result(refusal),
+                    None => match self.service.withdraw(&r.id, &r.scope, r.revision) {
+                        Ok(_) => text_result("Approval withdrawn."),
+                        Err(e) => error_result(e),
+                    },
                 },
                 Err(crate::approval::Error::NotFound) => {
                     if let Some(legacy) = &self.legacy {
@@ -239,6 +248,22 @@ impl Tool for Control {
                 Err(e) => error_result(e),
             }
         }
+    }
+}
+
+/// Why a model-callable approval tool running in `caller` must not wait on or
+/// withdraw a request of `scope`, or `None` when it may. A request without a
+/// session is a workspace approval, such as a workflow gate, that only a
+/// person decides; a request of another session or task is not the caller's.
+fn foreign(scope: &Scope, caller: &Scope) -> Option<&'static str> {
+    if scope.session_id.is_empty() {
+        Some("a workspace approval such as a workflow gate is decided only by the user")
+    } else if scope.session_id != caller.session_id {
+        Some("approval belongs to another session")
+    } else if !caller.task_id.is_empty() && scope.task_id != caller.task_id {
+        Some("approval belongs to another task")
+    } else {
+        None
     }
 }
 
@@ -301,6 +326,137 @@ mod tests {
             State::Pending
         );
     }
+    fn proposal(kind: Kind, scope: Scope, source: &str, id: &str) -> Proposal {
+        Proposal {
+            kind,
+            authority: Authority::Consent,
+            scope,
+            subject: Subject {
+                tool_call_id: String::new(),
+                source: source.into(),
+                id: id.into(),
+                version: "v1".into(),
+                details: "Ship?".into(),
+            },
+            title: "Approve".into(),
+            reason: "Before proceeding".into(),
+            persistent: false,
+            blocking: false,
+            expires_at: None,
+        }
+    }
+
+    #[tokio::test]
+    async fn model_tools_refuse_a_workflow_gate_and_another_sessions_request() {
+        let service = Arc::new(Service::in_memory().unwrap());
+        let session = Scope {
+            workspace: "/w".into(),
+            session_id: "s".into(),
+            task_id: String::new(),
+            run_id: String::new(),
+        };
+        // A workflow gate is workspace-scoped: no session owns it.
+        let gate_scope = Scope {
+            session_id: String::new(),
+            run_id: "run-1".into(),
+            ..session.clone()
+        };
+        let gate = service
+            .create(proposal(
+                Kind::Authorization,
+                gate_scope,
+                "workflow",
+                "req-1",
+            ))
+            .unwrap();
+        // A request of session `other` that `s` can see: the store adds `s`
+        // to the visibility of a memory request with the same subject.
+        let other = Scope {
+            session_id: "other".into(),
+            ..session.clone()
+        };
+        let foreign = service
+            .create(proposal(Kind::Confirmation, other, "memory", "candidate"))
+            .unwrap();
+        service
+            .create(proposal(
+                Kind::Confirmation,
+                session.clone(),
+                "memory",
+                "candidate",
+            ))
+            .unwrap();
+        assert!(service.get(&foreign.id, "/w", Some("s")).is_ok());
+
+        let control = Control {
+            service: service.clone(),
+            scope: session.clone(),
+            revoke: true,
+            expected_id: None,
+            legacy: None,
+        };
+        let cancel = CancellationToken::new();
+        for (id, refusal) in [
+            (&gate.id, "workflow gate"),
+            (&foreign.id, "another session"),
+        ] {
+            let result = control
+                .execute(
+                    &super::super::testutil::raw(&json!({ "id": id }).to_string()),
+                    &cancel,
+                )
+                .await;
+            assert!(result.is_error, "{}", result.content);
+            assert!(result.content.contains(refusal), "{}", result.content);
+        }
+        let waiter = RequestApproval {
+            service: service.clone(),
+            scope: session,
+            turn_origin: None,
+        };
+        let operation = OperationId::new("inspect-gate").unwrap();
+        let args = super::super::testutil::raw(
+            &json!({"title": "Gate", "reason": "Check", "subject_ref": gate.id}).to_string(),
+        );
+        let waited = waiter
+            .execute_call(
+                ToolCall {
+                    tool_call_id: "call-1",
+                    operation_id: &operation,
+                    name: "request_approval",
+                    arguments: &args,
+                    attempt: 1,
+                },
+                &cancel,
+            )
+            .await;
+        assert!(waited.is_error, "{}", waited.content);
+        assert!(
+            waited.content.contains("workflow gate"),
+            "{}",
+            waited.content
+        );
+        for id in [&gate.id, &foreign.id] {
+            assert_eq!(
+                service.get(id, "/w", Some("s")).unwrap().state,
+                State::Pending
+            );
+        }
+
+        // A person still decides the gate.
+        let decided = service
+            .decide(
+                &gate.id,
+                &gate.scope,
+                gate.revision,
+                true,
+                "",
+                &crate::approval::Actor::local("test-ui"),
+            )
+            .unwrap();
+        assert_eq!(decided.state, State::Approved);
+    }
+
     #[tokio::test]
     async fn model_request_waits_for_a_real_decision_and_returns_feedback() {
         for (allow, arguments) in [

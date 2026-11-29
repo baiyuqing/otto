@@ -1,9 +1,9 @@
 //! Table tests for the run settlement rules.
 
 use super::contracts::{RunStatus, StepStatus};
-use super::settlement::{Resume, RunOwner, StepCounts, next_status, resume};
+use super::settlement::{Resume, RunOwner, StepCounts, cancellation, next_status, resume, settle};
 
-use RunStatus::{Canceled, Failed, Paused, Running, Succeeded, Waiting};
+use RunStatus::{Canceled, Canceling, Failed, Paused, Running, Succeeded, Waiting};
 
 /// (status name, count) pairs; pending steps are named `pending_unblocked`
 /// and `pending_blocked`.
@@ -164,7 +164,75 @@ fn resume_without_a_retry_admits_only_a_paused_run_without_failed_or_interrupted
         resume(Failed, &counts(&[("failed", 1)])),
         Resume::Reject(_)
     ));
-    for status in [Running, Waiting, Succeeded, Canceled] {
+    for status in [Running, Waiting, Canceling, Succeeded, Canceled] {
         assert_eq!(resume(status, &ready), Resume::Unchanged, "{status:?}");
     }
+}
+
+#[test]
+fn settle_keeps_final_runs_and_ends_a_canceling_run_with_its_last_attempt() {
+    // (stored status, step counts, settled status for either owner)
+    let table: &[(RunStatus, Entries, RunStatus)] = &[
+        // Final statuses never change, whatever the steps say.
+        (Succeeded, &[("running", 1)], Succeeded),
+        (Failed, &[("ready", 1)], Failed),
+        (Failed, &[("succeeded", 2)], Failed),
+        (Canceled, &[("running", 1)], Canceled),
+        (Canceled, &[("succeeded", 1)], Canceled),
+        // A canceling run waits for every running attempt.
+        (Canceling, &[("running", 1), ("canceled", 2)], Canceling),
+        (Canceling, &[("running", 2), ("succeeded", 1)], Canceling),
+        // With no attempt running it is canceled, also when the last attempt
+        // succeeded, failed or was interrupted.
+        (Canceling, &[("canceled", 3)], Canceled),
+        (Canceling, &[("succeeded", 2), ("canceled", 1)], Canceled),
+        (Canceling, &[("failed", 1), ("canceled", 1)], Canceled),
+        (Canceling, &[("interrupted", 1), ("canceled", 1)], Canceled),
+        (Canceling, &[("succeeded", 3)], Canceled),
+    ];
+    for (stored, entries, settled) in table {
+        let counts = counts(entries);
+        for owner in [RunOwner::Driver, RunOwner::None] {
+            assert_eq!(
+                settle(*stored, &counts, owner),
+                *settled,
+                "{stored:?}, {owner:?}, {entries:?}"
+            );
+        }
+    }
+    // A live run follows the step rules.
+    let live: &[(Entries, RunStatus, RunStatus)] = &[
+        (&[("ready", 1)], Running, Paused),
+        (&[("waiting", 1)], Waiting, Waiting),
+        (&[("failed", 1)], Failed, Failed),
+        (&[("canceled", 1)], Canceled, Canceled),
+    ];
+    for &(entries, driver, none) in live {
+        let counts = counts(entries);
+        for stored in [Running, Waiting, Paused] {
+            assert_eq!(
+                settle(stored, &counts, RunOwner::Driver),
+                driver,
+                "{stored:?} {entries:?}"
+            );
+            assert_eq!(
+                settle(stored, &counts, RunOwner::None),
+                none,
+                "{stored:?} {entries:?}"
+            );
+        }
+    }
+}
+
+#[test]
+fn a_cancellation_is_canceling_only_while_an_attempt_runs() {
+    assert_eq!(
+        cancellation(&counts(&[("running", 1), ("canceled", 2)])),
+        Canceling
+    );
+    assert_eq!(
+        cancellation(&counts(&[("canceled", 2), ("succeeded", 1)])),
+        Canceled
+    );
+    assert_eq!(cancellation(&counts(&[])), Canceled);
 }

@@ -159,6 +159,10 @@ struct CopiedStep {
     attempt: i64,
     result: String,
     transcript_path: String,
+    /// The run, step and attempt that own the result.
+    source_run_id: String,
+    source_step_id: String,
+    source_attempt: i64,
 }
 pub struct SqliteWorkflowStore {
     connection: Mutex<Connection>,
@@ -196,9 +200,7 @@ impl SqliteWorkflowStore {
         Self::initialize(Connection::open_in_memory().expect("in-memory database")).expect("schema")
     }
     fn initialize(connection: Connection) -> Result<Self, String> {
-        connection
-            .execute_batch(SCHEMA)
-            .map_err(|_| unavailable())?;
+        create_schema(&connection)?;
         migrate_schema(&connection)?;
         Ok(Self {
             connection: Mutex::new(connection),
@@ -376,7 +378,7 @@ impl WorkflowStore for SqliteWorkflowStore {
         step_id: &str,
         attempt: u32,
         result: Result<&str, &str>,
-    ) -> Result<(), Error> {
+    ) -> Result<RunTransition, Error> {
         SqliteWorkflowStore::finish_attempt(self, run_id, step_id, attempt, result)
     }
 
@@ -386,7 +388,7 @@ impl WorkflowStore for SqliteWorkflowStore {
         step_id: &str,
         attempt: u32,
         error: &str,
-    ) -> Result<(), Error> {
+    ) -> Result<RunTransition, Error> {
         SqliteWorkflowStore::interrupt_attempt(self, run_id, step_id, attempt, error)
     }
 
@@ -394,7 +396,7 @@ impl WorkflowStore for SqliteWorkflowStore {
         SqliteWorkflowStore::recover(self, workspace)
     }
 
-    fn pause_run(&self, run_id: &str, error: &str) -> Result<(), Error> {
+    fn pause_run(&self, run_id: &str, error: &str) -> Result<RunTransition, Error> {
         SqliteWorkflowStore::pause_run(self, run_id, error)
     }
 
@@ -407,11 +409,11 @@ impl WorkflowStore for SqliteWorkflowStore {
         SqliteWorkflowStore::request_approval(self, request_id, run_id, step_id)
     }
 
-    fn respond(&self, request_id: &str, approved: bool) -> Result<String, Error> {
+    fn respond(&self, request_id: &str, approved: bool) -> Result<GateAnswer, Error> {
         SqliteWorkflowStore::respond(self, request_id, approved)
     }
 
-    fn settle(&self, run_id: &str) -> Result<(), Error> {
+    fn settle(&self, run_id: &str) -> Result<RunTransition, Error> {
         SqliteWorkflowStore::settle(self, run_id)
     }
 
@@ -423,11 +425,16 @@ impl WorkflowStore for SqliteWorkflowStore {
         SqliteWorkflowStore::resume(self, run_id)
     }
 
-    fn cancel_attempt(&self, run_id: &str, step_id: &str, attempt: u32) -> Result<(), Error> {
+    fn cancel_attempt(
+        &self,
+        run_id: &str,
+        step_id: &str,
+        attempt: u32,
+    ) -> Result<RunTransition, Error> {
         SqliteWorkflowStore::cancel_attempt(self, run_id, step_id, attempt)
     }
 
-    fn cancel_run(&self, run_id: &str) -> Result<(), Error> {
+    fn cancel_run(&self, run_id: &str) -> Result<RunTransition, Error> {
         SqliteWorkflowStore::cancel_run(self, run_id)
     }
 

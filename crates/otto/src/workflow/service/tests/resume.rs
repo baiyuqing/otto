@@ -143,6 +143,7 @@ needs = ["gate"]
 
     let approved = controller
         .respond("request-1", true)
+        .await
         .expect("approve while paused");
     assert_eq!(approved.status, RunStatus::Paused, "{:?}", approved.steps);
     assert_eq!(approved.steps[1].status, StepStatus::Succeeded);

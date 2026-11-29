@@ -237,7 +237,10 @@ needs = ["work", "approve"]
         .expect("requests")
         .pop()
         .expect("request");
-    let resumed = controller.respond(&request.id, true).expect("approve");
+    let resumed = controller
+        .respond(&request.id, true)
+        .await
+        .expect("approve");
     assert_eq!(resumed.status, RunStatus::Running);
     let completed = controller.wait(&run.id).await.expect("complete");
     assert_eq!(completed.status, RunStatus::Succeeded);

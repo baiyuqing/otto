@@ -1,7 +1,7 @@
 //! Step-state conversions and run progress/settlement transactions.
 
 use super::*;
-use crate::workflow::settlement::{RunOwner, StepCounts, next_status};
+use crate::workflow::settlement::{self, RunOwner, StepCounts};
 
 impl StepKind {
     pub(super) fn parse(value: &str) -> Result<Self, Error> {
@@ -20,6 +20,7 @@ impl RunStatus {
             "running" => Ok(Self::Running),
             "waiting" => Ok(Self::Waiting),
             "paused" => Ok(Self::Paused),
+            "canceling" => Ok(Self::Canceling),
             "succeeded" => Ok(Self::Succeeded),
             "failed" => Ok(Self::Failed),
             "canceled" => Ok(Self::Canceled),
@@ -99,6 +100,10 @@ pub(super) fn advance_ready(transaction: &Transaction<'_>, run_id: &str) -> Resu
     Ok(())
 }
 
+/// The steps of `run_id` that succeeded at or before `boundary_seq`, by step
+/// id. Each names the run, step and attempt that own its result: the step
+/// itself, or, for a step that was copied into `run_id` by a fork, the
+/// reference that fork recorded.
 pub(super) fn copied_steps_at(
     transaction: &Transaction<'_>,
     run_id: &str,
@@ -106,7 +111,9 @@ pub(super) fn copied_steps_at(
 ) -> Result<HashMap<String, CopiedStep>, Error> {
     let mut statement = transaction
         .prepare(
-            "SELECT e.step_id, e.seq, s.attempt, s.result, s.transcript_path
+            "SELECT e.step_id, e.seq, s.attempt, s.result, s.transcript_path,
+                    COALESCE(s.source_run_id, s.run_id), COALESCE(s.source_step_id, s.id),
+                    COALESCE(s.source_attempt, s.attempt)
              FROM workflow_events e
              JOIN workflow_steps s ON s.run_id = e.run_id AND s.id = e.step_id
              WHERE e.run_id = ?1 AND e.seq <= ?2
@@ -123,6 +130,9 @@ pub(super) fn copied_steps_at(
                     attempt: row.get(2)?,
                     result: row.get(3)?,
                     transcript_path: row.get(4)?,
+                    source_run_id: row.get(5)?,
+                    source_step_id: row.get(6)?,
+                    source_attempt: row.get(7)?,
                 },
             ))
         })
@@ -170,42 +180,105 @@ pub(super) fn step_counts(
     Ok(StepCounts::of(&steps))
 }
 
-/// Derives the run status from its steps with [`next_status`] and writes it:
-/// the single authority over run lifecycle. `owner` says whether a driver
-/// claims the run's ready steps after this transaction. A status that does
-/// not change writes no second event.
+/// Derives the run status from its stored status and steps with
+/// [`settlement::settle`] and writes it: the single authority over run
+/// lifecycle. `owner` says whether a driver claims the run's ready steps
+/// after this transaction. A status that does not change writes no event.
+/// A run that becomes `failed` cancels its waiting gates and their pending
+/// requests, as the failure of an attempt does.
 pub(super) fn settle_run(
     transaction: &Transaction<'_>,
     run_id: &str,
     owner: RunOwner,
-) -> Result<(), Error> {
-    let status = run_status(transaction, run_id)?;
-    // A canceled run is owned by the caller that canceled it; terminal runs are
-    // final.
-    if matches!(
-        status,
-        RunStatus::Succeeded | RunStatus::Failed | RunStatus::Canceled
-    ) {
-        return Ok(());
+) -> Result<RunTransition, Error> {
+    let before = run_status(transaction, run_id)?;
+    let after = settlement::settle(before, &step_counts(transaction, run_id)?, owner);
+    if after == RunStatus::Failed && before != RunStatus::Failed {
+        transaction
+            .execute(
+                "UPDATE workflow_steps SET status = 'canceled'
+                 WHERE run_id = ?1 AND status = 'waiting'",
+                [run_id],
+            )
+            .map_err(|_| op_error())?;
+        cancel_unanswerable_requests(transaction, run_id)?;
     }
-    let next = next_status(&step_counts(transaction, run_id)?, owner);
-    if next == status {
-        return Ok(());
+    record_status(transaction, run_id, before, after)
+}
+
+/// Writes `after` and its run event when it differs from `before`.
+pub(super) fn record_status(
+    transaction: &Transaction<'_>,
+    run_id: &str,
+    before: RunStatus,
+    after: RunStatus,
+) -> Result<RunTransition, Error> {
+    let transition = RunTransition { before, after };
+    if after == before {
+        return Ok(transition);
     }
-    transaction
+    let changed = transaction
         .execute(
-            "UPDATE workflow_runs SET status = ?2, updated_at = ?3 WHERE id = ?1",
-            params![run_id, next.as_str(), timestamp()],
+            "UPDATE workflow_runs SET status = ?3, updated_at = ?4
+             WHERE id = ?1 AND status = ?2",
+            params![run_id, before.as_str(), after.as_str(), timestamp()],
         )
         .map_err(|_| op_error())?;
-    let kind = match next {
+    if changed != 1 {
+        return Err(op_error());
+    }
+    let kind = match after {
         RunStatus::Running => "run_resumed",
         RunStatus::Waiting => "run_waiting",
         RunStatus::Paused => "run_paused",
+        RunStatus::Canceling => "run_canceling",
         RunStatus::Succeeded => "run_succeeded",
         RunStatus::Failed => "run_failed",
         RunStatus::Canceled => "run_canceled",
     };
-    event(transaction, run_id, kind, "", next.as_str())?;
+    event(transaction, run_id, kind, "", after.as_str())?;
+    Ok(transition)
+}
+
+/// Cancels the pending approval requests of `run_id` whose step no longer
+/// waits for an answer, so a request is pending exactly while its gate step
+/// is `waiting`. Every transaction that moves a gate step out of `waiting`
+/// other than by answering its request calls this.
+pub(super) fn cancel_unanswerable_requests(
+    transaction: &Transaction<'_>,
+    run_id: &str,
+) -> Result<(), Error> {
+    transaction
+        .execute(
+            "UPDATE workflow_requests SET status = 'canceled', responded_at = ?2
+             WHERE run_id = ?1 AND status = 'pending'
+               AND step_id NOT IN (
+                   SELECT id FROM workflow_steps WHERE run_id = ?1 AND status = 'waiting'
+               )",
+            params![run_id, timestamp()],
+        )
+        .map_err(|_| op_error())?;
     Ok(())
+}
+
+/// Records a cancellation that a rejected gate or `cancel` decided: every
+/// unfinished step that is not running becomes `canceled`, with its pending
+/// approval request, and the run becomes what [`settlement::cancellation`]
+/// says. A running attempt is left running; its driver records it as
+/// canceled when it ends, and the last one settles the run to `canceled`.
+pub(super) fn cancel_unfinished(
+    transaction: &Transaction<'_>,
+    run_id: &str,
+) -> Result<RunTransition, Error> {
+    let before = run_status(transaction, run_id)?;
+    transaction
+        .execute(
+            "UPDATE workflow_steps SET status = 'canceled'
+             WHERE run_id = ?1 AND status IN ('pending','ready','waiting','interrupted')",
+            [run_id],
+        )
+        .map_err(|_| op_error())?;
+    cancel_unanswerable_requests(transaction, run_id)?;
+    let after = settlement::cancellation(&step_counts(transaction, run_id)?);
+    record_status(transaction, run_id, before, after)
 }

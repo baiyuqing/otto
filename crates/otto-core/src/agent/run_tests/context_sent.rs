@@ -12,11 +12,11 @@ fn positions(sections: &[ContextSection]) -> Vec<(String, Option<u32>)> {
         .flat_map(|section| section.items.iter())
         .map(|item| (item.label.clone(), item.position))
         .collect();
-    items.sort_by_key(|(_, position)| position.map_or(u32::MAX, |p| p));
+    items.sort_by_key(|(_, position)| position.unwrap_or(u32::MAX));
     items
 }
 
-fn find<'a>(sections: &'a [ContextSection], kind: SectionKind) -> Option<&'a ContextSection> {
+fn find(sections: &[ContextSection], kind: SectionKind) -> Option<&ContextSection> {
     sections.iter().find(|section| section.kind == kind)
 }
 

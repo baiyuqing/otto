@@ -128,7 +128,8 @@ impl SqliteWorkflowStore {
                 event(&transaction, id, "step_ready", &step.id, status.as_str())?;
             }
         }
-        settle_run(&transaction, id)?;
+        // The controller launches a driver for a fork that is left running.
+        settle_run(&transaction, id, RunOwner::Driver)?;
         transaction.commit().map_err(|_| op_error())?;
         drop(connection);
         self.get_run(id)?.ok_or_else(op_error)

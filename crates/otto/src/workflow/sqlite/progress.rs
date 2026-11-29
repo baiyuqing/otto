@@ -1,6 +1,7 @@
 //! Step-state conversions and run progress/settlement transactions.
 
 use super::*;
+use crate::workflow::settlement::{RunOwner, StepCounts, next_status};
 
 impl StepKind {
     pub(super) fn parse(value: &str) -> Result<Self, Error> {
@@ -130,11 +131,8 @@ pub(super) fn copied_steps_at(
         .map_err(|_| op_error())
 }
 
-/// Derives the run status from its steps and writes it: the single authority
-/// over run lifecycle. Every step transition settles, so a run can never be
-/// left `running` without an owner, and a status that does not change writes no
-/// second event.
-pub(super) fn settle_run(transaction: &Transaction<'_>, run_id: &str) -> Result<(), Error> {
+/// The stored status of `run_id`.
+pub(super) fn run_status(transaction: &Transaction<'_>, run_id: &str) -> Result<RunStatus, Error> {
     let status: String = transaction
         .query_row(
             "SELECT status FROM workflow_runs WHERE id = ?1",
@@ -142,57 +140,72 @@ pub(super) fn settle_run(transaction: &Transaction<'_>, run_id: &str) -> Result<
             |row| row.get(0),
         )
         .map_err(|_| op_error())?;
+    RunStatus::parse(&status)
+}
+
+/// The number of the run's steps in each status, with pending steps split by
+/// whether every step they need has succeeded.
+pub(super) fn step_counts(
+    transaction: &Transaction<'_>,
+    run_id: &str,
+) -> Result<StepCounts, Error> {
+    let mut statement = transaction
+        .prepare("SELECT id, status, needs_json FROM workflow_steps WHERE run_id = ?1")
+        .map_err(|_| op_error())?;
+    let rows = statement
+        .query_map([run_id], |row| {
+            Ok((
+                row.get::<String>(0)?,
+                row.get::<String>(1)?,
+                row.get::<String>(2)?,
+            ))
+        })
+        .map_err(|_| op_error())?;
+    let mut steps = Vec::new();
+    for row in rows {
+        let (id, status, needs) = row.map_err(|_| op_error())?;
+        let needs: Vec<String> = serde_json::from_str(&needs).map_err(|_| corrupt())?;
+        steps.push((id, StepStatus::parse(&status)?, needs));
+    }
+    Ok(StepCounts::of(&steps))
+}
+
+/// Derives the run status from its steps with [`next_status`] and writes it:
+/// the single authority over run lifecycle. `owner` says whether a driver
+/// claims the run's ready steps after this transaction. A status that does
+/// not change writes no second event.
+pub(super) fn settle_run(
+    transaction: &Transaction<'_>,
+    run_id: &str,
+    owner: RunOwner,
+) -> Result<(), Error> {
+    let status = run_status(transaction, run_id)?;
     // A canceled run is owned by the caller that canceled it; terminal runs are
     // final.
-    if matches!(status.as_str(), "succeeded" | "failed" | "canceled") {
+    if matches!(
+        status,
+        RunStatus::Succeeded | RunStatus::Failed | RunStatus::Canceled
+    ) {
         return Ok(());
     }
-    let (unfinished, active, waiting, interrupted, failed): (i64, i64, i64, i64, i64) = transaction
-        .query_row(
-            "SELECT
-                    SUM(CASE WHEN status != 'succeeded' THEN 1 ELSE 0 END),
-                    SUM(CASE WHEN status IN ('ready','running') THEN 1 ELSE 0 END),
-                    SUM(CASE WHEN status = 'waiting' THEN 1 ELSE 0 END),
-                    SUM(CASE WHEN status = 'interrupted' THEN 1 ELSE 0 END),
-                    SUM(CASE WHEN status = 'failed' THEN 1 ELSE 0 END)
-                 FROM workflow_steps WHERE run_id = ?1",
-            [run_id],
-            |row| {
-                Ok((
-                    row.get(0)?,
-                    row.get(1)?,
-                    row.get(2)?,
-                    row.get(3)?,
-                    row.get(4)?,
-                ))
-            },
-        )
-        .map_err(|_| op_error())?;
-    let (next, kind, event_status) = if unfinished == 0 {
-        ("succeeded", "run_succeeded", "succeeded")
-    } else if active > 0 {
-        ("running", "run_resumed", "running")
-    } else if waiting > 0 {
-        ("waiting", "run_waiting", "waiting")
-    } else if interrupted > 0 {
-        ("paused", "run_paused", "paused")
-    } else if failed > 0 {
-        ("failed", "run_failed", "failed")
-    } else {
-        // Only canceled steps remain: nothing failed and nothing can advance
-        // them, so the run reaches its durable cancellation instead of staying
-        // `running` with no owner.
-        ("canceled", "run_canceled", "canceled")
-    };
+    let next = next_status(&step_counts(transaction, run_id)?, owner);
     if next == status {
         return Ok(());
     }
     transaction
         .execute(
             "UPDATE workflow_runs SET status = ?2, updated_at = ?3 WHERE id = ?1",
-            params![run_id, next, timestamp()],
+            params![run_id, next.as_str(), timestamp()],
         )
         .map_err(|_| op_error())?;
-    event(transaction, run_id, kind, "", event_status)?;
+    let kind = match next {
+        RunStatus::Running => "run_resumed",
+        RunStatus::Waiting => "run_waiting",
+        RunStatus::Paused => "run_paused",
+        RunStatus::Succeeded => "run_succeeded",
+        RunStatus::Failed => "run_failed",
+        RunStatus::Canceled => "run_canceled",
+    };
+    event(transaction, run_id, kind, "", next.as_str())?;
     Ok(())
 }

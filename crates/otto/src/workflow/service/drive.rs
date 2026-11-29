@@ -53,6 +53,11 @@ impl Controller {
 
             let budget = self.run_budget(run_id);
             let mut attempts = JoinSet::new();
+            // Canceled by the first attempt of this batch whose deadline
+            // expires. Its interruption pauses the run, so a step still
+            // waiting for a permit at that point is not claimed and stays
+            // ready for an explicit retry.
+            let deadline_expired = CancellationToken::new();
             for step in agents {
                 let permit = Arc::clone(&self.semaphore)
                     .acquire_owned()
@@ -61,6 +66,10 @@ impl Controller {
                 if cancel.is_cancelled() {
                     drop(permit);
                     return Ok(());
+                }
+                if deadline_expired.is_cancelled() {
+                    drop(permit);
+                    break;
                 }
                 let next_attempt = step.attempt.saturating_add(1);
                 let run_root = self.transcript_root.join(run_id);
@@ -101,6 +110,7 @@ impl Controller {
                 let parent_cancel = cancel.clone();
                 let started = Instant::now();
                 let deadlines = self.deadlines;
+                let deadline_expired = deadline_expired.clone();
                 attempts.spawn(async move {
                     let deadline = deadlines
                         .step_timeout
@@ -118,6 +128,7 @@ impl Controller {
                         }
                         () = deadline.expired() => {
                             timed_out = true;
+                            deadline_expired.cancel();
                             control.stop(otto_core::model::OperationStopReason::Deadline);
                             // Grace is only an observation window. Keep owning
                             // the effectful future until it safely settles.

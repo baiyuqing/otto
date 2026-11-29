@@ -419,3 +419,155 @@ needs = ["work", "approve"]
         "a rejected run kept executing its sibling"
     );
 }
+
+#[test]
+fn crash_with_a_ready_sibling_pauses_the_run() {
+    let store = Store::open_in_memory();
+    store
+        .create_run(
+            "run-1",
+            &definition(TWO_STEP),
+            "/w",
+            "p",
+            "provider",
+            "m",
+            "",
+        )
+        .expect("create");
+    store
+        .claim_ready("run-1", "a", "/tmp/a1.jsonl")
+        .expect("claim a");
+
+    // Process death here: `b` is ready, waiting for a permit, and no driver
+    // exists after the restart to claim it.
+    assert_eq!(store.recover("/w").expect("recover"), 1);
+    let run = store.get_run("run-1").expect("get").expect("run");
+    assert_eq!(run.status, RunStatus::Paused);
+    assert_eq!(run.steps[0].status, StepStatus::Interrupted);
+    assert_eq!(run.steps[1].status, StepStatus::Ready);
+
+    store
+        .retry("run-1", "a")
+        .expect("the interrupted step is retryable");
+    assert_eq!(
+        store.get_run("run-1").expect("get").expect("run").status,
+        RunStatus::Running
+    );
+}
+
+#[test]
+fn a_paused_run_stays_paused_after_recover() {
+    let store = Store::open_in_memory();
+    store
+        .create_run(
+            "run-1",
+            &definition(TWO_STEP),
+            "/w",
+            "p",
+            "provider",
+            "m",
+            "",
+        )
+        .expect("create");
+    store
+        .claim_ready("run-1", "a", "/tmp/a1.jsonl")
+        .expect("claim a");
+    // A graceful close while `b` still waited for a permit.
+    store
+        .pause_run("run-1", "workflow runtime closed")
+        .expect("pause");
+    assert_eq!(
+        store.get_run("run-1").expect("get").expect("run").status,
+        RunStatus::Paused
+    );
+    let events = store.events("run-1", 0).expect("events").len();
+
+    for _ in 0..3 {
+        assert_eq!(store.recover("/w").expect("recover"), 0);
+        let run = store.get_run("run-1").expect("get").expect("run");
+        assert_eq!(run.status, RunStatus::Paused);
+        assert_eq!(run.steps[0].status, StepStatus::Interrupted);
+        assert_eq!(run.steps[1].status, StepStatus::Ready);
+    }
+    assert_eq!(
+        store.events("run-1", 0).expect("events").len(),
+        events,
+        "recovery of a paused run wrote events"
+    );
+}
+
+/// Fails the first attempt of `timeout` by waiting for its deadline; every
+/// other attempt succeeds and counts the `sibling` attempts.
+struct QueuedTimeoutExecutor {
+    sibling_attempts: Arc<AtomicUsize>,
+}
+
+#[async_trait::async_trait]
+impl Executor for QueuedTimeoutExecutor {
+    async fn execute(&self, attempt: Attempt, control: &Control) -> Result<String, String> {
+        if attempt.step_id == "timeout" && attempt.attempt == 1 {
+            control.cancellation_token().cancelled().await;
+            return Err("stopped".into());
+        }
+        if attempt.step_id == "sibling" {
+            self.sibling_attempts.fetch_add(1, Ordering::SeqCst);
+        }
+        Ok(format!("{} done", attempt.step_id))
+    }
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_timeout_pauses_the_run_before_a_queued_sibling_is_claimed() {
+    let sibling_attempts = Arc::new(AtomicUsize::new(0));
+    let definition = definition(
+        br#"version = 1
+[[steps]]
+id = "timeout"
+agent = "worker"
+prompt = "timeout"
+[[steps]]
+id = "sibling"
+agent = "worker"
+prompt = "sibling"
+"#,
+    );
+    let transcripts = tempfile::tempdir().expect("transcripts");
+    // One permit: `sibling` waits for the permit that `timeout` holds.
+    let controller = Controller::new_with_deadlines(
+        Arc::new(Store::open_in_memory()),
+        Catalog::from_definitions(vec![definition]),
+        Arc::new(QueuedTimeoutExecutor {
+            sibling_attempts: Arc::clone(&sibling_attempts),
+        }),
+        workspace().into(),
+        transcripts.path().into(),
+        RuntimeIdentity::default(),
+        1,
+        DeadlinePolicy {
+            step_timeout: Some(Duration::from_secs(1)),
+            cancellation_grace: Duration::from_millis(100),
+        },
+        Arc::new(Logger::discard()),
+        Default::default(),
+    );
+    let run = controller.start("flow", "").await.expect("start");
+
+    let paused = controller.wait(&run.id).await.expect("wait");
+    assert_eq!(paused.status, RunStatus::Paused, "{:?}", paused.steps);
+    assert_eq!(paused.steps[0].status, StepStatus::Interrupted);
+    assert_eq!(paused.steps[0].error, "workflow step deadline exceeded");
+    assert_eq!(paused.steps[1].status, StepStatus::Ready);
+    assert_eq!(paused.steps[1].attempt, 0, "the sibling was claimed");
+    assert_eq!(sibling_attempts.load(Ordering::SeqCst), 0);
+    // The driver did not relaunch the paused run.
+    assert_eq!(controller.active_runs(), 0);
+
+    let resumed = controller
+        .resume(&run.id, Some("timeout"))
+        .await
+        .expect("retry the timed-out step");
+    assert_eq!(resumed.status, RunStatus::Running);
+    let done = controller.wait(&run.id).await.expect("wait");
+    assert_eq!(done.status, RunStatus::Succeeded, "{:?}", done.steps);
+    assert_eq!(sibling_attempts.load(Ordering::SeqCst), 1);
+}

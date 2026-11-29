@@ -5,6 +5,7 @@ pub mod error;
 pub(crate) mod provenance;
 pub mod repository;
 pub mod service;
+pub(crate) mod settlement;
 pub mod sqlite;
 pub(crate) mod tool;
 pub use crate::workflow::sqlite::SqliteWorkflowStore as Store;
@@ -15,3 +16,5 @@ pub use service::{Catalog, Controller, Executor};
 
 #[cfg(test)]
 pub(crate) mod conversation_tests;
+#[cfg(test)]
+mod settlement_tests;

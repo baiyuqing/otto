@@ -65,6 +65,11 @@ async fn remote_call(remote: &Remote, ticket: &Ticket, request: Request) -> Resu
                 .map_err(|e| e.to_string())?
                 .into_iter(),
         ))),
+        Request::Workflows => client
+            .workflow_definitions(session)
+            .await
+            .map(Reply::Workflows)
+            .map_err(|error| error.to_string()),
         Request::Context => client
             .context(session)
             .await

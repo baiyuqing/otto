@@ -10,7 +10,7 @@ impl App {
         _backend: &Backend<'_>,
         _cancel: &CancellationToken,
     ) -> Option<Action> {
-        self.composer_notices.clear();
+        self.composer_notice = None;
         if line.starts_with('/') {
             if !self.connected {
                 self.push_system("TUI disconnected");

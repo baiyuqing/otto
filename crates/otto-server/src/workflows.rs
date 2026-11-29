@@ -9,7 +9,7 @@ use axum::http::{StatusCode, header};
 use axum::response::Response;
 use serde::{Deserialize, Serialize};
 
-use super::{Server, error_response, json_response, workspace_load_error_response};
+use super::{Server, error_response, json_response, not_found, workspace_load_error_response};
 use otto::workflow::{ApprovalRequest, Error, Run};
 
 /// One run in a list page. The run input and each step's prompt, result and
@@ -130,6 +130,69 @@ pub struct WorkflowsQuery {
     limit: Option<usize>,
     /// Return runs created before this cursor (a run's `created_at`).
     before: Option<String>,
+}
+
+#[derive(Serialize)]
+struct DefinitionSummary {
+    name: String,
+    description: String,
+}
+
+#[derive(Serialize)]
+struct DefinitionsResponse {
+    definitions: Vec<DefinitionSummary>,
+    diagnostic_count: usize,
+}
+
+#[cfg(test)]
+mod definition_tests {
+    use super::display_text;
+
+    #[test]
+    fn display_text_bounds_and_flattens_untrusted_configuration() {
+        assert_eq!(display_text("a\n\x1b[31m"), "a  [31m");
+        assert_eq!(display_text(&"x".repeat(300)).chars().count(), 256);
+    }
+}
+
+/// Single-line, bounded display text: workflow configuration is untrusted input.
+fn display_text(value: &str) -> String {
+    value
+        .chars()
+        .take(256)
+        .map(|c| if c.is_control() { ' ' } else { c })
+        .collect::<String>()
+        .trim()
+        .to_owned()
+}
+
+/// Only names and descriptions leave the server, scoped to this session's workspace.
+pub async fn definitions(State(server): State<Arc<Server>>, Path(id): Path<String>) -> Response {
+    let Some(session) = server.session_for_route(&id).await else {
+        return not_found("session not found");
+    };
+    let builder = session.ctrl.builder();
+    match otto::runtime::workflow::discover_definitions(builder) {
+        Ok(catalog) => json_response(
+            StatusCode::OK,
+            &DefinitionsResponse {
+                definitions: catalog
+                    .definitions()
+                    .iter()
+                    .map(|definition| DefinitionSummary {
+                        name: display_text(&definition.name),
+                        description: display_text(&definition.description),
+                    })
+                    .collect(),
+                diagnostic_count: catalog.diagnostics().len().min(100),
+            },
+        ),
+        Err(_) => error_response(
+            StatusCode::INTERNAL_SERVER_ERROR,
+            "workflow_discovery_failed",
+            "workflow definitions could not be read",
+        ),
+    }
 }
 
 fn unavailable() -> Response {

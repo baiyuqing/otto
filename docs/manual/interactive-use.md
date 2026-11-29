@@ -489,7 +489,7 @@ Turns:
 
 Commands available while attached: `/help`, `/init`, `/session`, `/new`,
 `/clear`, `/resume` (the sessions of the workspace), `/fork`, `/rename`, `/compact`,
-`/context`, `/agents`, `/model`, `/thinking`, `/memory`, `/remember`, `/skill`,
+`/context`, `/agents`, `/workflows`, `/model`, `/thinking`, `/memory`, `/remember`, `/skill`,
 `/permissions`, `/sandbox`, `/sandbox reload`, `/sandbox allow|network|exclude`,
 `/approve [<id>]`, `/approve <id> always`, `/task`, `/tasks`,
 `/timers`, `/mcp` (status only), `/archive`, `/delete`, and `/exit`.

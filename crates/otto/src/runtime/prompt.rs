@@ -273,8 +273,8 @@ pub(crate) fn system_prompt_for(
             workflow_list({}), workflow_inspect({\"name\":\"review\"}), then \
             workflow_start({\"name\":\"review\",\"input\":\"authorized review \
             scope\"}); report returned run_id.\n4. User: Run the process. \
-            Assistant: workflow_list({}); if empty, explain .otto/workflows setup \
-            and owner restart; if materially ambiguous, ask which discovered \
+            Assistant: workflow_list({}); if empty, explain .otto/workflows setup; \
+            if materially ambiguous, ask which discovered \
             process, never invent one.\n5. Tool reports a pending human gate. \
             Assistant: report run_id/request_id and actual human approval route; do \
             not decide the gate.\n6. User: How is that run doing? Assistant: \

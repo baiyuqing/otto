@@ -11,6 +11,17 @@ commit ledger; Git and release tags retain the full history. See the
   transcript now scrolls and extends the selection, so releasing the mouse can
   copy text across several screens.
 
+- Workflow and agent definitions are read when they are used: each start,
+  `workflow_list`, `workflow_inspect` and `otto workflow run` reads the current
+  `.otto/workflows/*.toml` and `AGENT.md` files, so a new or edited definition
+  needs no restart of the owning process. A started run keeps its stored
+  snapshot. A conversational `workflow_start` stores the definition its
+  approval showed and is refused when the files changed after the approval.
+  Discovery warnings are written to the process log at each start. A TUI, REPL
+  or ACP session that was built while another process held the workspace's
+  workflow lock now takes the lock at its next workflow tool call; before, the
+  lock error remained until the session was started or resumed again.
+
 - Workflow runs have a new status, `canceling`. Rejecting a gate or canceling
   a run while attempts still run records the decision, cancels the other
   steps, and keeps the run `canceling` until the attempts have stopped; each

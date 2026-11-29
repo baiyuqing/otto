@@ -178,22 +178,8 @@ impl Builder {
         // Disabling conversational delegation must not disable named workflow
         // execution. This internal runner never exposes parent tools.
         if !include_parent_tools {
-            let mut discovery = self.config.clone();
-            discovery.agents.enabled = Some(true);
-            catalogs.agents = otto_core::config::resolve_agents(
-                &discovery,
-                &self.environment,
-                &self.workspace_path,
-            )
-            .map_err(|error| error.to_string())?;
-            let roots = crate::config::layered::catalog_roots(
-                &discovery,
-                Path::new(&self.home),
-                Path::new(&self.workspace_path),
-                &catalogs.agents.roots,
-                "agents",
-            )?;
-            let paths: Vec<PathBuf> = roots.into_iter().map(PathBuf::from).collect();
+            let (agents, paths) = crate::runtime::workflow::agent_roots(self)?;
+            catalogs.agents = agents;
             let (catalog, diagnostics) = crate::subagent::Catalog::discover(&paths);
             catalogs.agent_catalog = catalog;
             for warning in diagnostics {
@@ -392,22 +378,16 @@ impl Builder {
                 &redaction_values,
             )));
             if include_parent_tools {
-                let controller = Box::pin(crate::runtime::workflow::shared_controller(
-                    self, runtime, warnings,
+                let slot = Box::pin(crate::runtime::workflow::session_slot(
+                    self,
+                    runtime,
+                    session,
+                    Arc::clone(resources.notifications()) as Arc<dyn otto_core::mailbox::Mailbox>,
+                    warnings,
                 ))
                 .await;
-                if !self.no_session
-                    && let Ok(controller) = &controller
-                {
-                    crate::runtime::workflow_notifications::bind(
-                        controller,
-                        session.clone(),
-                        &(Arc::clone(resources.notifications())
-                            as Arc<dyn otto_core::mailbox::Mailbox>),
-                    );
-                }
                 let parent = crate::workflow::tool::Parent::new(
-                    controller,
+                    slot,
                     session.header().id.clone(),
                     !self.no_session,
                     Arc::clone(resources.budget()),
@@ -698,7 +678,6 @@ impl Builder {
             subagents,
             skills: catalogs.skills.clone(),
             discovered_skills: catalogs.discovered_skills.clone(),
-            agents: catalogs.agent_catalog.clone(),
             connecting_mcp,
             task_control,
             memory_client,

@@ -72,7 +72,16 @@ async fn every_attempt_of_a_parent_started_run_charges_the_parents_root() {
     );
 
     let run = controller
-        .start_parent("flow", "input", "session", "operation", parent.clone())
+        .start_parent(
+            "flow",
+            "input",
+            "session",
+            "operation",
+            parent.clone(),
+            crate::workflow::service::StartAdmission::Approved {
+                definition_hash: &controller.inspect("flow").unwrap().hash,
+            },
+        )
         .await
         .expect("start");
     let finished = controller.wait(&run.id).await.expect("wait");

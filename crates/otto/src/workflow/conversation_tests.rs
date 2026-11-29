@@ -67,6 +67,68 @@ pub(crate) fn controller(
         1,
     )
 }
+/// Wraps `tools` so each call runs through a registry with an in-memory
+/// approval service, as a parent runner's registry does. Without a reviewer
+/// that service approves bounded authority, so `workflow_start` reaches
+/// `execute_approved` with the subject its `approval_spec_async` produced.
+pub(crate) fn through_approvals(
+    tools: Vec<Box<dyn crate::tool::Tool + Send + Sync>>,
+    approvals: &Arc<crate::approval::Service>,
+    session: &str,
+) -> Vec<Box<dyn crate::tool::Tool + Send + Sync>> {
+    let definitions: Vec<_> = tools.iter().map(|tool| tool.definition()).collect();
+    let registry = Arc::new(
+        crate::tool::registry::Registry::new(tools)
+            .unwrap()
+            .with_approval(
+                Arc::clone(approvals),
+                otto_core::approval::Scope {
+                    workspace: crate::fixtures::shared_workspace().into(),
+                    session_id: session.into(),
+                    task_id: String::new(),
+                    run_id: String::new(),
+                },
+            ),
+    );
+    definitions
+        .into_iter()
+        .map(|definition| {
+            Box::new(ThroughApproval {
+                definition,
+                registry: Arc::clone(&registry),
+            }) as Box<dyn crate::tool::Tool + Send + Sync>
+        })
+        .collect()
+}
+struct ThroughApproval {
+    definition: otto_core::model::ToolDefinition,
+    registry: Arc<crate::tool::registry::Registry>,
+}
+#[async_trait::async_trait]
+impl crate::tool::Tool for ThroughApproval {
+    fn definition(&self) -> otto_core::model::ToolDefinition {
+        self.definition.clone()
+    }
+    fn retry_safety(&self) -> otto_core::model::RetrySafety {
+        otto_core::tool::ToolExecutor::retry_safety(self.registry.as_ref(), &self.definition.name)
+    }
+    async fn execute(
+        &self,
+        _: &serde_json::value::RawValue,
+        _: &tokio_util::sync::CancellationToken,
+    ) -> otto_core::tool::ToolResult {
+        otto_core::tool::ToolResult::error("a tool call identity is required")
+    }
+    async fn execute_call(
+        &self,
+        call: otto_core::tool::ToolCall<'_>,
+        cancel: &tokio_util::sync::CancellationToken,
+    ) -> otto_core::tool::ToolResult {
+        otto_core::tool::ToolExecutor::execute(self.registry.as_ref(), call, cancel)
+            .await
+            .result
+    }
+}
 pub(crate) fn session(id: &str) -> SharedSession {
     SharedSession::new(Arc::new(MemoryHandle::new(Header {
         version: CURRENT_VERSION,
@@ -141,6 +203,9 @@ async fn receipt_atomicity_reconciliation_workspace_and_input_guards() {
                 Default::default(),
                 otto_core::agent::budget::untimed(),
             ),
+            crate::workflow::service::StartAdmission::Approved {
+                definition_hash: &owner.inspect("documentation-review").unwrap().hash,
+            },
         )
         .await
         .unwrap();
@@ -156,6 +221,9 @@ async fn receipt_atomicity_reconciliation_workspace_and_input_guards() {
                 Default::default(),
                 otto_core::agent::budget::untimed(),
             ),
+            crate::workflow::service::StartAdmission::Approved {
+                definition_hash: &owner.inspect("documentation-review").unwrap().hash,
+            },
         )
         .await
         .unwrap();
@@ -178,7 +246,10 @@ async fn receipt_atomicity_reconciliation_workspace_and_input_guards() {
                     "test-root",
                     Default::default(),
                     otto_core::agent::budget::untimed()
-                )
+                ),
+                crate::workflow::service::StartAdmission::Approved {
+                    definition_hash: &owner.inspect("documentation-review").unwrap().hash
+                }
             )
             .await
             .is_err()
@@ -194,7 +265,10 @@ async fn receipt_atomicity_reconciliation_workspace_and_input_guards() {
                     "test-root",
                     Default::default(),
                     otto_core::agent::budget::untimed()
-                )
+                ),
+                crate::workflow::service::StartAdmission::Approved {
+                    definition_hash: &owner.inspect("documentation-review").unwrap().hash
+                }
             )
             .await
             .is_err()
@@ -232,6 +306,9 @@ async fn receipt_atomicity_reconciliation_workspace_and_input_guards() {
                 Default::default(),
                 otto_core::agent::budget::untimed(),
             ),
+            crate::workflow::service::StartAdmission::Approved {
+                definition_hash: &owner.inspect("documentation-review").unwrap().hash,
+            },
         )
         .await
         .unwrap();
@@ -262,6 +339,9 @@ async fn lifecycle_replay_restart_gate_dedup_and_no_new_session_redirect() {
                 Default::default(),
                 otto_core::agent::budget::untimed(),
             ),
+            crate::workflow::service::StartAdmission::Approved {
+                definition_hash: &owner.inspect("documentation-review").unwrap().hash,
+            },
         )
         .await
         .unwrap();
@@ -408,6 +488,9 @@ async fn receipt_survives_crash_before_launch_and_does_not_retry_interrupted_eff
                 Default::default(),
                 otto_core::agent::budget::untimed(),
             ),
+            crate::workflow::service::StartAdmission::Approved {
+                definition_hash: &owner.inspect("documentation-review").unwrap().hash,
+            },
         )
         .await
         .unwrap();
@@ -444,6 +527,9 @@ async fn same_operation_returns_original_snapshot_after_catalog_restart() {
                 Default::default(),
                 otto_core::agent::budget::untimed(),
             ),
+            crate::workflow::service::StartAdmission::Approved {
+                definition_hash: &owner.inspect("documentation-review").unwrap().hash,
+            },
         )
         .await
         .unwrap();
@@ -466,6 +552,7 @@ async fn same_operation_returns_original_snapshot_after_catalog_restart() {
                 Default::default(),
                 otto_core::agent::budget::untimed(),
             ),
+            crate::workflow::service::StartAdmission::ReceiptOnly,
         )
         .await
         .unwrap();
@@ -592,6 +679,9 @@ async fn failed_enqueue_keeps_ordered_page_pending() {
                 Default::default(),
                 otto_core::agent::budget::untimed(),
             ),
+            crate::workflow::service::StartAdmission::Approved {
+                definition_hash: &owner.inspect("documentation-review").unwrap().hash,
+            },
         )
         .await
         .unwrap();

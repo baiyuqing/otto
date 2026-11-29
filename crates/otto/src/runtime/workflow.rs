@@ -13,7 +13,11 @@ use otto_core::session::{CURRENT_VERSION, Header, Session};
 use crate::runtime::builder::{Builder, MemoryHandle, Runner, SharedSession};
 use crate::subagent::runner::{Runner as SubagentRunner, StartRequest};
 use crate::subagent::tasks::TaskStatus;
-use crate::workflow::{Attempt, Catalog, Controller, DeadlinePolicy, Executor, RuntimeIdentity};
+use crate::workflow::service::DiskDefinitions;
+use crate::workflow::tool::{Compose, ControllerSlot};
+use crate::workflow::{Attempt, Controller, DeadlinePolicy, Executor, RuntimeIdentity};
+use otto_core::config::agents::AgentsRuntime;
+use otto_core::mailbox::Mailbox;
 use otto_platform::deadline::Control;
 use otto_platform::random::random_id;
 
@@ -136,12 +140,79 @@ pub(crate) async fn shared_controller(
         .cloned()
 }
 
+/// The workflow controller slot of one parent runner's workflow tools. On
+/// success the session's lifecycle notices are bound here; on failure the
+/// slot keeps a composer and the first workflow call composes again.
+pub(crate) async fn session_slot(
+    builder: &Builder,
+    runtime: &Runtime,
+    session: &SharedSession,
+    mailbox: Arc<dyn Mailbox>,
+    warnings: &mut (dyn Write + Send),
+) -> ControllerSlot {
+    match shared_controller(builder, runtime, warnings).await {
+        Ok(controller) => {
+            bind_notices(builder, &controller, session, &mailbox);
+            ControllerSlot::Ready(controller)
+        }
+        Err(_) => ControllerSlot::Unavailable(Box::new(SessionComposer {
+            builder: builder.workflow_composer(),
+            runtime: runtime.clone(),
+            session: session.clone(),
+            mailbox,
+        })),
+    }
+}
+
+/// Binds `session`'s lifecycle notices to `controller`, except for a
+/// `--no-session` process, which has no durable session to deliver to.
+fn bind_notices(
+    builder: &Builder,
+    controller: &Arc<Controller>,
+    session: &SharedSession,
+    mailbox: &Arc<dyn Mailbox>,
+) {
+    if !builder.no_session {
+        crate::runtime::workflow_notifications::bind(controller, session.clone(), mailbox);
+    }
+}
+
+/// Composes the controller for a session whose runner was built while
+/// composition failed.
+struct SessionComposer {
+    /// A copy of the runner's builder; it shares the builder's controller
+    /// cell, so a composition here is the workspace's one controller.
+    builder: Builder,
+    runtime: Runtime,
+    session: SharedSession,
+    mailbox: Arc<dyn Mailbox>,
+}
+
+#[async_trait::async_trait]
+impl Compose for SessionComposer {
+    async fn compose(&self) -> Result<Arc<Controller>, String> {
+        // A tool call has no terminal to write to; build warnings go to the
+        // process log, which interactive frontends discard.
+        let mut warnings = Vec::new();
+        let controller = shared_controller(&self.builder, &self.runtime, &mut warnings).await;
+        for line in String::from_utf8_lossy(&warnings).lines() {
+            self.builder
+                .logger
+                .warn("workflow_compose_warning", &[("warning", line.to_string())]);
+        }
+        let controller = controller?;
+        bind_notices(&self.builder, &controller, &self.session, &self.mailbox);
+        Ok(controller)
+    }
+}
+
 async fn compose_controller(
     builder: &Builder,
     runtime: &Runtime,
     stderr: &mut (dyn Write + Send),
 ) -> Result<Arc<Controller>, String> {
     let lock = lock_workspace(&builder.home, &builder.workspace_path)?;
+    let (_, agent_roots) = agent_roots(builder)?;
     let id = random_id().map_err(|error| format!("create workflow runtime id: {error}"))?;
     let session = SharedSession::new(Arc::new(MemoryHandle::new(Header {
         version: CURRENT_VERSION,
@@ -157,15 +228,32 @@ async fn compose_controller(
             .build_workflow_runner(&session, runtime, stderr)
             .await?,
     );
+    let definitions = DiskDefinitions::new(
+        workflow_roots(&builder.home, &builder.workspace_path),
+        agent_roots,
+    );
+    let controller = finish_controller(builder, runtime, Arc::clone(&owner), definitions);
+    if controller.is_err() {
+        // A failed composition is tried again on the next workflow call, so
+        // the runner built for it must not keep its session resources.
+        owner.close();
+        owner.session().close_resources().await;
+    }
+    let controller = controller?;
+    controller.set_guard(Box::new(lock));
+    Ok(controller)
+}
+
+/// The controller over `owner`, the internal runner that executes steps.
+fn finish_controller(
+    builder: &Builder,
+    runtime: &Runtime,
+    owner: Arc<Runner>,
+    definitions: DiskDefinitions,
+) -> Result<Arc<Controller>, String> {
     let runner = owner
         .subagents()
         .ok_or_else(|| "workflow runtime requires enabled agents".to_string())?;
-
-    let roots = workflow_roots(&builder.home, &builder.workspace_path);
-    let (catalog, warnings) = Catalog::discover(&roots, owner.agents());
-    for warning in warnings {
-        let _ = writeln!(stderr, "warning: {warning}");
-    }
     let store = builder
         .storage
         .workflow(&Path::new(&builder.home).join(".otto/workflows.db"))?;
@@ -180,7 +268,7 @@ async fn compose_controller(
     .map_err(|error| error.to_string())?;
     let controller = Controller::new_with_deadlines(
         store,
-        catalog,
+        definitions,
         Arc::new(AgentExecutor {
             owner,
             runner,
@@ -207,8 +295,29 @@ async fn compose_controller(
         runtime.budget,
     );
     controller.attach_approvals(&builder.approvals)?;
-    controller.set_guard(Box::new(lock));
     Ok(controller)
+}
+
+/// The agents configuration and the `AGENT.md` roots of the internal
+/// workflow runner: agents enabled even when conversational delegation is
+/// off, with the same project-trust filtering as every catalog root.
+pub(crate) fn agent_roots(builder: &Builder) -> Result<(AgentsRuntime, Vec<PathBuf>), String> {
+    let mut discovery = builder.config.clone();
+    discovery.agents.enabled = Some(true);
+    let agents = otto_core::config::resolve_agents(
+        &discovery,
+        &builder.environment,
+        &builder.workspace_path,
+    )
+    .map_err(|error| error.to_string())?;
+    let roots = crate::config::layered::catalog_roots(
+        &discovery,
+        Path::new(&builder.home),
+        Path::new(&builder.workspace_path),
+        &agents.roots,
+        "agents",
+    )?;
+    Ok((agents, roots.into_iter().map(PathBuf::from).collect()))
 }
 
 fn workflow_roots(home: &str, workspace: &str) -> Vec<PathBuf> {

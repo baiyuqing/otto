@@ -35,6 +35,18 @@ struct ActiveRun {
     relaunch_requested: bool,
 }
 
+/// How a conversational `workflow_start` was admitted.
+#[derive(Clone, Copy, Debug)]
+pub(crate) enum StartAdmission<'a> {
+    /// The approval named the definition with this hash. A run is created
+    /// only from a definition read at the start with the same hash.
+    Approved { definition_hash: &'a str },
+    /// No approval was requested because the definition was not discovered
+    /// when the call was admitted. Only the run of an earlier attempt of the
+    /// same operation is returned; no run is created.
+    ReceiptOnly,
+}
+
 /// Whether the driver task of one launch is still running. Every waiter holds
 /// a receiver, so a waiter that subscribes before the driver finishes observes
 /// `Finished`; a waiter that subscribes later finds no active run.
@@ -61,7 +73,9 @@ pub struct Controller {
     deliveries: Mutex<Option<Vec<Arc<dyn Delivery>>>>,
     pub(crate) approval_service: Mutex<Option<std::sync::Weak<crate::approval::Service>>>,
     pub(crate) store: Arc<dyn WorkflowStore>,
-    catalog: Catalog,
+    /// Read at every start, list and inspect; a run keeps the definition it
+    /// stored at its start.
+    definitions: Box<dyn DefinitionSource>,
     executor: Arc<dyn Executor>,
     pub(crate) workspace: String,
     transcript_root: PathBuf,
@@ -78,13 +92,17 @@ pub struct Controller {
     /// of the parent turn that started it, or a root of its own. In memory
     /// only, so a run recovered by a new process gets a new root.
     budgets: Mutex<HashMap<String, otto_core::agent::budget::RootBudget>>,
+    /// The number of [`Controller::register_delivery`] calls, so a test can
+    /// check that a session binds its notices once.
+    #[cfg(test)]
+    pub(crate) delivery_registrations: std::sync::atomic::AtomicUsize,
 }
 
 impl Controller {
     #[allow(clippy::too_many_arguments)]
     pub fn new(
         store: Arc<dyn WorkflowStore>,
-        catalog: Catalog,
+        definitions: impl DefinitionSource + 'static,
         executor: Arc<dyn Executor>,
         workspace: String,
         transcript_root: PathBuf,
@@ -94,7 +112,7 @@ impl Controller {
         // Tests that have no process log write no events.
         Self::new_with_deadlines(
             store,
-            catalog,
+            definitions,
             executor,
             workspace,
             transcript_root,
@@ -109,7 +127,7 @@ impl Controller {
     #[allow(clippy::too_many_arguments)]
     pub(crate) fn new_with_deadlines(
         store: Arc<dyn WorkflowStore>,
-        catalog: Catalog,
+        definitions: impl DefinitionSource + 'static,
         executor: Arc<dyn Executor>,
         workspace: String,
         transcript_root: PathBuf,
@@ -123,7 +141,7 @@ impl Controller {
             deliveries: Mutex::new(Some(Vec::new())),
             approval_service: Mutex::new(None),
             store,
-            catalog,
+            definitions: Box::new(definitions),
             executor,
             workspace,
             transcript_root,
@@ -135,16 +153,35 @@ impl Controller {
             guard: Mutex::new(None),
             budget_policy,
             budgets: Mutex::new(HashMap::new()),
+            #[cfg(test)]
+            delivery_registrations: std::sync::atomic::AtomicUsize::new(0),
         })
     }
 
-    /// Construction-time catalog, including invalid-definition diagnostics.
-    pub fn catalog(&self) -> (&[Definition], &[String]) {
-        (&self.catalog.definitions, &self.catalog.diagnostics)
+    /// The catalog read at this call, including invalid-definition
+    /// diagnostics.
+    pub fn catalog(&self) -> Catalog {
+        self.definitions.discover()
     }
 
+    /// The named definition as read at this call.
     pub fn inspect(&self, name: &str) -> Result<Definition, Error> {
-        self.catalog.lookup(name).cloned().ok_or_else(|| Error::not_found("workflow not found; use workflow_list and restart the owner after editing definitions"))
+        self.catalog().lookup(name).cloned().ok_or_else(|| {
+            Error::not_found("workflow not found; use workflow_list to see the discovered definitions and diagnostics")
+        })
+    }
+
+    /// The catalog a start validates against. Its diagnostics go to the
+    /// process log once per start.
+    fn start_catalog(&self) -> Catalog {
+        let catalog = self.catalog();
+        for warning in catalog.diagnostics() {
+            self.logger.warn(
+                "workflow_definition_warning",
+                &[("warning", warning.clone())],
+            );
+        }
+        catalog
     }
 
     pub(crate) fn set_guard(&self, guard: Box<dyn Send>) {
@@ -156,8 +193,8 @@ impl Controller {
 
     pub async fn start(self: &Arc<Self>, workflow: &str, input: &str) -> Result<Run, Error> {
         super::provenance::admit_start()?;
-        let definition = self
-            .catalog
+        let catalog = self.start_catalog();
+        let definition = catalog
             .lookup(workflow)
             .ok_or_else(|| Error::not_found(format!("workflow {workflow:?} not found")))?;
         validate_write_coordination(definition)?;
@@ -177,6 +214,8 @@ impl Controller {
     }
 
     /// Admits only a trusted parent binding; the workflow executor has no binding.
+    /// The run of an earlier attempt of the same operation is returned first;
+    /// otherwise `admission` decides whether a run is created.
     pub(crate) async fn start_parent(
         self: &Arc<Self>,
         workflow: &str,
@@ -184,6 +223,7 @@ impl Controller {
         session: &str,
         operation: &str,
         budget: otto_core::agent::budget::RootBudget,
+        admission: StartAdmission<'_>,
     ) -> Result<Run, Error> {
         super::provenance::admit_start()?;
         if let Some(run) = self.store.origin_run(&self.workspace, session, operation)? {
@@ -194,10 +234,20 @@ impl Controller {
             }
             return Ok(run);
         }
-        let definition = self
-            .catalog
+        let StartAdmission::Approved { definition_hash } = admission else {
+            return Err(Error::not_found(format!(
+                "workflow {workflow:?} was not discovered when this call was admitted; use workflow_list, then call workflow_start again"
+            )));
+        };
+        let catalog = self.start_catalog();
+        let definition = catalog
             .lookup(workflow)
             .ok_or_else(|| Error::not_found("workflow not found; use workflow_list"))?;
+        if definition.hash != definition_hash {
+            return Err(Error::conflict(
+                "workflow definition changed after approval; call workflow_start again to approve the current definition",
+            ));
+        }
         validate_write_coordination(definition)?;
         validate_prompt_budget(definition, input)?;
         let id = random_id().map_err(|_| Error::internal("generate workflow id failed"))?;
@@ -468,6 +518,9 @@ impl Controller {
     }
 
     pub(crate) fn register_delivery(&self, binding: Arc<dyn Delivery>) {
+        #[cfg(test)]
+        self.delivery_registrations
+            .fetch_add(1, std::sync::atomic::Ordering::SeqCst);
         let mut deliveries = self.deliveries.lock().unwrap_or_else(|p| p.into_inner());
         if let Some(deliveries) = deliveries.as_mut() {
             // A closed runner stops its binding; drop it so the list stays bounded.

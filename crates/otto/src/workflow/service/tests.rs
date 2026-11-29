@@ -150,5 +150,6 @@ mod definitions;
 mod gate_service;
 mod gates;
 mod recovery;
+mod reload;
 mod resume;
 mod store;

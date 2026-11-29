@@ -294,10 +294,28 @@ fn finish_controller(
     Ok(controller)
 }
 
+pub(super) fn disk_definitions(builder: &Builder) -> Result<DiskDefinitions, String> {
+    let (_, roots, context) = agent_roots(builder)?;
+    Ok(DiskDefinitions::new(
+        workflow_roots(&builder.home, &builder.workspace_path),
+        roots,
+    )
+    .with_agent_context(context))
+}
+
 /// The agents configuration and the `AGENT.md` roots of the internal
 /// workflow runner: agents enabled even when conversational delegation is
 /// off, with the same project-trust filtering as every catalog root.
-pub(crate) fn agent_roots(builder: &Builder) -> Result<(AgentsRuntime, Vec<PathBuf>), String> {
+pub(crate) fn agent_roots(
+    builder: &Builder,
+) -> Result<
+    (
+        AgentsRuntime,
+        Vec<PathBuf>,
+        crate::subagent::definition::DiscoveryContext,
+    ),
+    String,
+> {
     let mut discovery = builder.config.clone();
     discovery.agents.enabled = Some(true);
     let agents = otto_core::config::resolve_agents(
@@ -306,27 +324,26 @@ pub(crate) fn agent_roots(builder: &Builder) -> Result<(AgentsRuntime, Vec<PathB
         &builder.workspace_path,
     )
     .map_err(|error| error.to_string())?;
-    let roots = crate::config::layered::catalog_roots(
+    let selection = crate::config::layered::catalog_selection(
         &discovery,
         Path::new(&builder.home),
         Path::new(&builder.workspace_path),
         &agents.roots,
         "agents",
     )?;
-    Ok((agents, roots.into_iter().map(PathBuf::from).collect()))
+    Ok((
+        agents,
+        selection.roots.into_iter().map(PathBuf::from).collect(),
+        crate::subagent::definition::DiscoveryContext {
+            excluded_untrusted: selection.excluded_untrusted,
+            disabled: false,
+        },
+    ))
 }
 
 /// Discover the current workspace's definitions without opening a workflow runtime.
 pub fn discover_definitions(builder: &Builder) -> Result<Catalog, String> {
     Ok(disk_definitions(builder)?.discover())
-}
-
-fn disk_definitions(builder: &Builder) -> Result<DiskDefinitions, String> {
-    let (_, agent_roots) = agent_roots(builder)?;
-    Ok(DiskDefinitions::new(
-        workflow_roots(&builder.home, &builder.workspace_path),
-        agent_roots,
-    ))
 }
 
 fn workflow_roots(home: &str, workspace: &str) -> Vec<PathBuf> {

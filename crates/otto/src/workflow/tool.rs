@@ -180,7 +180,9 @@ impl Tool for WorkflowTool {
             "workflow_list" => (
                 "List existing workflow summaries, source paths and discovery \
                     diagnostics (100 definitions, 20 diagnostics maximum), read from the \
-                    definition files at this call. Empty catalog includes setup guidance. \
+                    definition files at this call. Unresolved agents report known invalid definitions or \
+                    project directories excluded for missing executable trust; excluded contents are not inspected. \
+                    Diagnostics do not grant trust. Empty catalog includes setup guidance. \
                     Does not execute anything.",
                 json!({}),
                 json!([]),

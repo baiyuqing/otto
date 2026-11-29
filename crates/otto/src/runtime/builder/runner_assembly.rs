@@ -178,10 +178,10 @@ impl Builder {
         // Disabling conversational delegation must not disable named workflow
         // execution. This internal runner never exposes parent tools.
         if !include_parent_tools {
-            let (agents, paths) = crate::runtime::workflow::agent_roots(self)?;
+            let (agents, paths, context) = crate::runtime::workflow::agent_roots(self)?;
             catalogs.agents = agents;
             let (catalog, diagnostics) = crate::subagent::Catalog::discover(&paths);
-            catalogs.agent_catalog = catalog;
+            catalogs.agent_catalog = catalog.with_discovery_context(context);
             for warning in diagnostics {
                 let _ = writeln!(warnings, "warning: {warning}");
             }

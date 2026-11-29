@@ -346,7 +346,16 @@ Otto should inspect the definition, start it, return a run ID and report the
 human gate. Accept or reject it through the supported approval surface. The
 sample has no executor and never applies fixes. To keep definitions outside a
 project, use the same layouts under `~/.otto/agents/` and `~/.otto/workflows/`;
-workspace definitions take precedence over same-name home definitions.
+eligible workspace definitions take precedence over same-name home definitions.
+
+The workspace Agent directory is searched only when allowed by
+[project executable trust](getting-started.md#project-executable-trust).
+Workflow discovery can find the TOML even if it does not search the project
+Agent directory. If a referenced Agent cannot be resolved, `workflow_list`
+reports when that directory was skipped. Use `otto config explain --cwd .`
+from the workspace to check trust and configuration. Restarting alone does not
+change trust. If you maintain the Agent as a personal definition instead, keep
+it under `~/.otto/agents/`.
 
 Rebuild/install with `make install` and restart running Otto and connector
 processes to pick up new executable capabilities. Do not start a second CLI

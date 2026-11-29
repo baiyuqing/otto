@@ -11,6 +11,10 @@ commit ledger; Git and release tags retain the full history. See the
   definitions by name and description without starting a run, calling the
   model, or acquiring the workflow runtime lock.
 
+- Workflow discovery explains when a referenced Agent cannot be resolved and
+  project Agent directories were not searched because executable trust is
+  missing. The trust requirement is unchanged.
+
 - In the terminal UI, dragging a text selection to the top or bottom of the
   transcript now scrolls and extends the selection, so releasing the mouse can
   copy text across several screens.

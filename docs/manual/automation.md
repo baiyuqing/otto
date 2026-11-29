@@ -225,6 +225,11 @@ export.
 
 ### Choosing workflows from conversation
 
+In the TUI, enter `/workflows` to list names and descriptions for the current
+workspace. In an attached TUI this is the workspace on `otto serve`. The
+command reads definitions without calling the model, starting a run, or
+acquiring the workflow runtime lock.
+
 Use direct execution for a short, simple task; use interactive sub-agents when
 an investigation's next steps depend on findings. Prefer an existing durable
 workflow for a known process that needs ordered stages, restart recovery or

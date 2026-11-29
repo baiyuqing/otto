@@ -611,6 +611,8 @@ async fn a_session_composes_the_controller_after_the_lock_is_released_and_binds_
     let runner = builder.build_runner(&session, &runtime()).await.unwrap();
     let cancel = CancellationToken::new();
     runner.run("list", &mut |_| {}, &cancel).await.unwrap();
+    let catalog = crate::runtime::workflow::discover_definitions(&builder).unwrap();
+    assert!(catalog.lookup("documentation-review").is_some());
     assert!(builder.workflows.get().is_none());
     drop(held);
     runner

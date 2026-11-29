@@ -13,7 +13,7 @@ use otto_core::session::{CURRENT_VERSION, Header, Session};
 use crate::runtime::builder::{Builder, MemoryHandle, Runner, SharedSession};
 use crate::subagent::runner::{Runner as SubagentRunner, StartRequest};
 use crate::subagent::tasks::TaskStatus;
-use crate::workflow::service::DiskDefinitions;
+use crate::workflow::service::{Catalog, DefinitionSource, DiskDefinitions};
 use crate::workflow::tool::{Compose, ControllerSlot};
 use crate::workflow::{Attempt, Controller, DeadlinePolicy, Executor, RuntimeIdentity};
 use otto_core::config::agents::AgentsRuntime;
@@ -212,7 +212,7 @@ async fn compose_controller(
     stderr: &mut (dyn Write + Send),
 ) -> Result<Arc<Controller>, String> {
     let lock = lock_workspace(&builder.home, &builder.workspace_path)?;
-    let (_, agent_roots) = agent_roots(builder)?;
+    let definitions = disk_definitions(builder)?;
     let id = random_id().map_err(|error| format!("create workflow runtime id: {error}"))?;
     let session = SharedSession::new(Arc::new(MemoryHandle::new(Header {
         version: CURRENT_VERSION,
@@ -227,10 +227,6 @@ async fn compose_controller(
         builder
             .build_workflow_runner(&session, runtime, stderr)
             .await?,
-    );
-    let definitions = DiskDefinitions::new(
-        workflow_roots(&builder.home, &builder.workspace_path),
-        agent_roots,
     );
     let controller = finish_controller(builder, runtime, Arc::clone(&owner), definitions);
     if controller.is_err() {
@@ -318,6 +314,19 @@ pub(crate) fn agent_roots(builder: &Builder) -> Result<(AgentsRuntime, Vec<PathB
         "agents",
     )?;
     Ok((agents, roots.into_iter().map(PathBuf::from).collect()))
+}
+
+/// Discover the current workspace's definitions without opening a workflow runtime.
+pub fn discover_definitions(builder: &Builder) -> Result<Catalog, String> {
+    Ok(disk_definitions(builder)?.discover())
+}
+
+fn disk_definitions(builder: &Builder) -> Result<DiskDefinitions, String> {
+    let (_, agent_roots) = agent_roots(builder)?;
+    Ok(DiskDefinitions::new(
+        workflow_roots(&builder.home, &builder.workspace_path),
+        agent_roots,
+    ))
 }
 
 fn workflow_roots(home: &str, workspace: &str) -> Vec<PathBuf> {

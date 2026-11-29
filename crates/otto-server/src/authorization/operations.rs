@@ -95,6 +95,7 @@ operations! {
     SessionTaskGet => GET "/v1/sessions/{id}/tasks/{task_id}",
     SessionTaskCancel => POST "/v1/sessions/{id}/tasks/{task_id}/cancel",
     SessionTimerList => GET "/v1/sessions/{id}/timers",
+    SessionWorkflowDefinitions => GET "/v1/sessions/{id}/workflow-definitions",
     SessionTimerCancel => POST "/v1/sessions/{id}/timers/{timer_id}/cancel",
     SessionMcpList => GET "/v1/sessions/{id}/mcp",
     MemoryRecordList => GET "/v1/sessions/{id}/memory/records",

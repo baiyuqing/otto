@@ -7,6 +7,10 @@ commit ledger; Git and release tags retain the full history. See the
 
 ## Unreleased
 
+- In the terminal UI, `/workflows` lists the current workspace's workflow
+  definitions by name and description without starting a run, calling the
+  model, or acquiring the workflow runtime lock.
+
 - In the terminal UI, dragging a text selection to the top or bottom of the
   transcript now scrolls and extends the selection, so releasing the mouse can
   copy text across several screens.

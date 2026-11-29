@@ -162,6 +162,7 @@ impl Executor for GateExecutor {
 }
 
 mod budget;
+mod concurrency;
 mod controller;
 mod definitions;
 mod recovery;

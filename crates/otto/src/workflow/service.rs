@@ -15,7 +15,7 @@ use std::sync::{Arc, Mutex};
 #[cfg(test)]
 use std::time::Duration;
 use std::time::Instant;
-use tokio::sync::{Notify, Semaphore};
+use tokio::sync::{Semaphore, watch};
 use tokio::task::JoinSet;
 use tokio_util::sync::CancellationToken;
 const MAX_DEFINITION_BYTES: usize = 1 << 20;
@@ -31,8 +31,23 @@ pub trait Executor: Send + Sync {
 
 struct ActiveRun {
     cancel: CancellationToken,
-    done: Arc<Notify>,
+    done: watch::Receiver<DriverPhase>,
     relaunch_requested: bool,
+}
+
+/// Whether the driver task of one launch is still running. Every waiter holds
+/// a receiver, so a waiter that subscribes before the driver finishes observes
+/// `Finished`; a waiter that subscribes later finds no active run.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum DriverPhase {
+    Driving,
+    Finished,
+}
+
+/// Returns when the driver behind `done` has finished. A dropped sender means
+/// the driver task is gone, which is the same outcome.
+async fn driver_finished(mut done: watch::Receiver<DriverPhase>) {
+    let _ = done.wait_for(|phase| *phase == DriverPhase::Finished).await;
 }
 
 #[async_trait::async_trait]
@@ -146,6 +161,7 @@ impl Controller {
             .lookup(workflow)
             .ok_or_else(|| Error::not_found(format!("workflow {workflow:?} not found")))?;
         validate_write_coordination(definition)?;
+        validate_prompt_budget(definition, input)?;
         let id = random_id().map_err(|_| Error::internal("generate workflow id failed"))?;
         let run = self.store.create_run(
             &id,
@@ -183,6 +199,7 @@ impl Controller {
             .lookup(workflow)
             .ok_or_else(|| Error::not_found("workflow not found; use workflow_list"))?;
         validate_write_coordination(definition)?;
+        validate_prompt_budget(definition, input)?;
         let id = random_id().map_err(|_| Error::internal("generate workflow id failed"))?;
         let (run, created) = self.store.create_origin_run(
             &id,
@@ -244,17 +261,49 @@ impl Controller {
         self.store.events(run_id, after)
     }
 
+    /// Returns the run once no driver owns it, following relaunches, or as
+    /// soon as its status needs an external action: paused, waiting or final.
     pub async fn wait(&self, run_id: &str) -> Result<Run, Error> {
-        let done = self
-            .active
-            .lock()
-            .map_err(|_| runtime_unavailable())?
-            .get(run_id)
-            .map(|active| Arc::clone(&active.done));
-        if let Some(done) = done {
-            done.notified().await;
+        loop {
+            let run = self.get(run_id)?;
+            if run.status != RunStatus::Running {
+                return Ok(run);
+            }
+            let done = self
+                .active
+                .lock()
+                .map_err(|_| runtime_unavailable())?
+                .get(run_id)
+                .map(|active| active.done.clone());
+            let Some(done) = done else {
+                return Ok(run);
+            };
+            driver_finished(done.clone()).await;
+            if self.forget_finished_driver(run_id, &done)? {
+                return self.get(run_id);
+            }
         }
-        self.get(run_id)
+    }
+
+    /// Removes the run's active entry when it still holds `done` after that
+    /// driver finished. A driver task removes its own entry before it reports
+    /// `Finished`, so only a task that ended without that cleanup (a panic,
+    /// which drops the sender) leaves it; a waiter would otherwise find the same
+    /// finished entry on every iteration.
+    fn forget_finished_driver(
+        &self,
+        run_id: &str,
+        done: &watch::Receiver<DriverPhase>,
+    ) -> Result<bool, Error> {
+        let mut active = self.active.lock().map_err(|_| runtime_unavailable())?;
+        if active
+            .get(run_id)
+            .is_some_and(|entry| entry.done.same_channel(done))
+        {
+            active.remove(run_id);
+            return Ok(true);
+        }
+        Ok(false)
     }
 
     pub async fn resume(
@@ -298,6 +347,7 @@ impl Controller {
                 "workflow runtime no longer matches the stored run",
             ));
         }
+        validate_prompt_budget(&source.definition, &source.input)?;
         let id = random_id().map_err(|_| Error::internal("generate workflow id failed"))?;
         let fork = self.store.fork_run(&id, run_id, after_step)?;
         if fork.status == RunStatus::Running {
@@ -366,16 +416,7 @@ impl Controller {
     }
 
     pub async fn cancel(&self, run_id: &str) -> Result<Run, Error> {
-        let active = self
-            .active
-            .lock()
-            .map_err(|_| runtime_unavailable())?
-            .get(run_id)
-            .map(|active| (active.cancel.clone(), Arc::clone(&active.done)));
-        if let Some((cancel, done)) = active {
-            cancel.cancel();
-            done.notified().await;
-        }
+        self.stop_driver(run_id).await?;
         let before = self.get(run_id)?.status;
         self.store.cancel_run(run_id)?;
         let run = self.get(run_id)?;
@@ -383,6 +424,26 @@ impl Controller {
             self.log_run_if_final(&run);
         }
         Ok(run)
+    }
+
+    /// Cancels the run's driver and waits until it has finished. A driver
+    /// that relaunched itself before it saw the cancellation is stopped too,
+    /// so no driver owns the run when this returns.
+    async fn stop_driver(&self, run_id: &str) -> Result<(), Error> {
+        loop {
+            let active = self
+                .active
+                .lock()
+                .map_err(|_| runtime_unavailable())?
+                .get(run_id)
+                .map(|active| (active.cancel.clone(), active.done.clone()));
+            let Some((cancel, done)) = active else {
+                return Ok(());
+            };
+            cancel.cancel();
+            driver_finished(done.clone()).await;
+            self.forget_finished_driver(run_id, &done)?;
+        }
     }
 
     fn set_budget(&self, run_id: &str, budget: otto_core::agent::budget::RootBudget) {
@@ -479,24 +540,25 @@ impl Controller {
         for binding in deliveries {
             binding.join().await;
         }
-        let active: Vec<(String, CancellationToken, Arc<Notify>)> = self
+        let run_ids: Vec<String> = self
             .active
             .lock()
             .unwrap_or_else(|poison| poison.into_inner())
-            .iter()
-            .map(|(run_id, active)| {
-                (
-                    run_id.clone(),
-                    active.cancel.clone(),
-                    Arc::clone(&active.done),
-                )
-            })
+            .keys()
+            .cloned()
             .collect();
-        for (_, cancel, _) in &active {
-            cancel.cancel();
+        for run_id in &run_ids {
+            if let Some(active) = self
+                .active
+                .lock()
+                .unwrap_or_else(|poison| poison.into_inner())
+                .get(run_id)
+            {
+                active.cancel.cancel();
+            }
         }
-        for (run_id, _, done) in active {
-            done.notified().await;
+        for run_id in run_ids {
+            let _ = self.stop_driver(&run_id).await;
             let _ = self.store.pause_run(&run_id, "workflow runtime closed");
         }
         self.executor.close().await;
@@ -504,7 +566,7 @@ impl Controller {
 
     fn launch(self: &Arc<Self>, run_id: String) -> Result<(), Error> {
         let cancel = CancellationToken::new();
-        let done = Arc::new(Notify::new());
+        let (finished, done) = watch::channel(DriverPhase::Driving);
         {
             let mut active = self.active.lock().map_err(|_| runtime_unavailable())?;
             if let Some(active) = active.get_mut(&run_id) {
@@ -515,7 +577,7 @@ impl Controller {
                 run_id.clone(),
                 ActiveRun {
                     cancel: cancel.clone(),
-                    done: Arc::clone(&done),
+                    done,
                     relaunch_requested: false,
                 },
             );
@@ -555,7 +617,7 @@ impl Controller {
             {
                 controller.forget_budget(&run_id);
             }
-            done.notify_one();
+            finished.send_replace(DriverPhase::Finished);
         });
         Ok(())
     }
@@ -568,24 +630,55 @@ fn is_final(status: RunStatus) -> bool {
     )
 }
 
-/// Assembles one attempt prompt. Dependency results share whatever budget the
-/// step prompt and workflow input leave, so a large upstream result truncates
-/// with a marker instead of failing after the attempt is already claimed.
-fn attempt_prompt(run: &Run, step: &StepRecord) -> Result<String, Error> {
-    let mut prompt = step.prompt.clone();
-    if !run.input.is_empty() {
+/// The step prompt, the run input and the handoff line: the part of an attempt
+/// prompt that predecessor results cannot shrink. Fails when it alone exceeds
+/// the prompt budget.
+fn base_prompt(
+    step_prompt: &str,
+    kind: StepKind,
+    needs: &[String],
+    input: &str,
+) -> Result<String, Error> {
+    let mut prompt = step_prompt.to_string();
+    if !input.is_empty() {
         prompt.push_str("\n\n## Workflow input\n");
-        prompt.push_str(&run.input);
+        prompt.push_str(input);
     }
-    if step.kind == StepKind::Handoff {
+    if kind == StepKind::Handoff {
         prompt.push_str("\n\n## Handoff\nYou are receiving control from: ");
-        prompt.push_str(&step.needs.join(", "));
+        prompt.push_str(&needs.join(", "));
     }
     if prompt.len() > MAX_TEXT_BYTES {
         return Err(Error::invalid(
             "workflow step prompt and input exceed 65536 UTF-8 bytes",
         ));
     }
+    Ok(prompt)
+}
+
+/// Rejects a run whose step prompt and input cannot fit one attempt prompt,
+/// before the run is stored.
+fn validate_prompt_budget(definition: &Definition, input: &str) -> Result<(), Error> {
+    for step in definition
+        .steps
+        .iter()
+        .filter(|step| step.kind != StepKind::Approval)
+    {
+        base_prompt(&step.prompt, step.kind, &step.needs, input).map_err(|_| {
+            Error::invalid(format!(
+                "workflow input and the prompt of step {:?} exceed 65536 UTF-8 bytes",
+                step.id
+            ))
+        })?;
+    }
+    Ok(())
+}
+
+/// Assembles one attempt prompt. Dependency results share whatever budget the
+/// step prompt and workflow input leave, so a large upstream result truncates
+/// with a marker instead of failing after the attempt is already claimed.
+fn attempt_prompt(run: &Run, step: &StepRecord) -> Result<String, Error> {
+    let mut prompt = base_prompt(&step.prompt, step.kind, &step.needs, &run.input)?;
     for (index, dependency) in step.needs.iter().enumerate() {
         let result = run
             .steps

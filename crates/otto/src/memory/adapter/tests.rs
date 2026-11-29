@@ -333,7 +333,7 @@ async fn suppress_and_invalidate_set_record_state_and_report_remaining_levels() 
                 id: target.id.clone(),
             })
             .unwrap();
-        assert_eq!(record.state, state);
+        assert_eq!(record.state(), state);
         assert_eq!(record.state_reason, reason);
         assert_eq!(record.revision, 2);
         assert_eq!(

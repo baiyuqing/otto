@@ -162,11 +162,12 @@ fn sources(source: &super::Provenance) -> Vec<port::SourceRef> {
         .collect()
 }
 fn item(service: &str, record: Record, standing: bool) -> port::RecallItem {
-    let mut metadata = record.metadata;
+    let mut metadata = record.stored_metadata();
+    let state = record.state();
     metadata.insert("otto.kind".into(), record.kind);
     metadata.insert("otto.key".into(), record.key);
     metadata.insert("otto.standing".into(), standing.to_string());
-    metadata.insert("otto.state".into(), record.state.as_str().into());
+    metadata.insert("otto.state".into(), state.as_str().into());
     if !record.superseded_by.is_empty() {
         metadata.insert("otto.superseded_by".into(), record.superseded_by);
     }

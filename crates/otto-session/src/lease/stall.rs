@@ -22,7 +22,7 @@
 //!   directory cannot be trusted; otherwise the call proceeds.
 //! - The watchdog reads nothing. It stays free of file I/O, so an unreachable
 //!   file system cannot delay it. The renewal thread performs the same
-//!   `epoch-<n+1>` check on each of its ticks and sets `superseded`, which
+//!   `epoch-<n+1>` check on each of its ticks and marks the lease superseded, which
 //!   the watchdog reads on its next tick.
 //!
 //! The renewal thread renews in the same period. When the grace period ends
@@ -108,11 +108,10 @@ impl Lease {
     /// read of the lease directory; without it, by nothing. The watchdog
     /// passes `false`.
     pub(super) fn should_fence(&self, probe: bool) -> Option<String> {
-        if self.released.load(Ordering::Acquire) {
-            return None;
-        }
-        if self.superseded.load(Ordering::Acquire) {
-            return Some(self.superseded_reason());
+        match self.phase() {
+            LeasePhase::Held => {}
+            LeasePhase::Superseded => return Some(self.superseded_reason()),
+            LeasePhase::Released | LeasePhase::Fenced { .. } => return None,
         }
         let instant = (*self.last_renewal.lock().unwrap())?;
         let elapsed = instant.elapsed();
@@ -133,7 +132,7 @@ impl Lease {
         ))
     }
 
-    fn superseded_reason(&self) -> String {
+    pub(super) fn superseded_reason(&self) -> String {
         format!(
             "a successor epoch was created while this process held epoch {}",
             self.epoch
@@ -144,7 +143,7 @@ impl Lease {
     fn revalidate_after_stall(&self) -> Option<String> {
         match fsops::exists_at_no_follow(&self.dir, &format!("epoch-{}", self.epoch + 1)) {
             Ok(true) => {
-                self.superseded.store(true, Ordering::Release);
+                self.mark_superseded();
                 Some(self.superseded_reason())
             }
             Ok(false) => None,

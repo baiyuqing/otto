@@ -252,7 +252,7 @@ fn remember_with_review_at_stores_it_and_a_plain_remember_has_none() {
         stored.review_at.map(|t| t.timestamp()),
         Some(deadline.timestamp())
     );
-    assert_eq!(stored.state, RecordState::Active);
+    assert_eq!(stored.state(), RecordState::Active);
     assert!(stored.verified_at.is_none());
     let plain = service
         .remember(&remember(&user_scope(), "shell", "prefers fish"))
@@ -304,7 +304,7 @@ fn state_changes_keep_updated_at_and_verify_sets_verified_at_only() {
             review_at: None,
         })
         .unwrap();
-    assert_eq!(verified.state, RecordState::Active);
+    assert_eq!(verified.state(), RecordState::Active);
     assert!(verified.verified_at.is_some());
     assert_eq!(verified.updated_at, record.updated_at);
     assert_eq!(search(Vec::new()).len(), 1);

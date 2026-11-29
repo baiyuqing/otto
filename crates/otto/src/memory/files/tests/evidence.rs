@@ -2,6 +2,8 @@
 mod lock_tests;
 #[path = "evidence_recovery_tests.rs"]
 mod recovery_tests;
+#[path = "evidence_review_phase_tests.rs"]
+mod review_phase_tests;
 
 use super::*;
 use crate::memory::evidence::{self, Evidence, EvidenceProvenance};
@@ -73,7 +75,7 @@ fn evidence_update_invalidates_chain_and_requires_explicit_rebinding() {
     let b = get(&store, &b);
     let c = get(&store, &c);
     assert_eq!(
-        (b.state, c.state),
+        (b.state(), c.state()),
         (RecordState::NeedsReview, RecordState::NeedsReview)
     );
     assert!(verify(&store, &b).is_err());
@@ -107,7 +109,7 @@ fn evidence_update_invalidates_chain_and_requires_explicit_rebinding() {
         false,
     )
     .unwrap();
-    rebound.state = RecordState::Active;
+    rebound.phase = RecordState::Active.into();
     rebound.state_reason.clear();
     let rebound = store
         .upsert(&UpsertRequest {
@@ -115,8 +117,8 @@ fn evidence_update_invalidates_chain_and_requires_explicit_rebinding() {
             expected_revision: Some(b.revision),
         })
         .unwrap();
-    assert_eq!(rebound.state, RecordState::Active);
-    assert_eq!(get(&store, &c).state, RecordState::NeedsReview);
+    assert_eq!(rebound.state(), RecordState::Active);
+    assert_eq!(get(&store, &c).state(), RecordState::NeedsReview);
 }
 
 #[test]
@@ -162,8 +164,8 @@ fn evidence_retirement_forget_expiry_and_review_due_invalidate_transitively() {
                 store.put_record(&edited).unwrap();
             }
         }
-        assert_eq!(get(&store, &b).state, RecordState::NeedsReview, "{event}");
-        assert_eq!(get(&store, &c).state, RecordState::NeedsReview, "{event}");
+        assert_eq!(get(&store, &b).state(), RecordState::NeedsReview, "{event}");
+        assert_eq!(get(&store, &c).state(), RecordState::NeedsReview, "{event}");
     }
 }
 
@@ -206,9 +208,9 @@ fn evidence_temporary_missing_or_corrupt_source_is_not_invalidation() {
     let path = record_path(&store, &a.id);
     let bytes = fs::read(&path).unwrap();
     fs::remove_file(&path).unwrap();
-    assert_eq!(get(&store, &b).state, RecordState::Active);
+    assert_eq!(get(&store, &b).state(), RecordState::Active);
     fs::write(&path, "temporarily incomplete").unwrap();
-    assert_eq!(get(&store, &c).state, RecordState::Active);
+    assert_eq!(get(&store, &c).state(), RecordState::Active);
     fs::write(&path, bytes).unwrap();
     assert_eq!(get(&store, &b).revision, b.revision);
 }
@@ -250,6 +252,6 @@ fn evidence_observation_is_an_anchor_not_external_monitoring() {
             expected_revision: Some(record.revision),
         })
         .unwrap();
-    assert_eq!(changed.state, RecordState::NeedsReview);
+    assert_eq!(changed.state(), RecordState::NeedsReview);
     assert!(verify(&store, &changed).is_err());
 }

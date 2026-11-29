@@ -78,7 +78,7 @@ async fn a_stale_expected_revision_is_a_conflict_and_changes_nothing() {
         id: record.id.clone(),
     }) {
         Ok(Reply::MemoryRecord(current)) => {
-            assert_eq!(current.state, RecordState::Active);
+            assert_eq!(current.state(), RecordState::Active);
             assert_eq!(current.revision, 2);
         }
         other => panic!("{:?}", other.map(|_| ())),
@@ -87,7 +87,9 @@ async fn a_stale_expected_revision_is_a_conflict_and_changes_nothing() {
         .controller
         .management_typed(retract(&record.id, Some(2)))
     {
-        Ok(Reply::MemoryStateChanged(changed)) => assert_eq!(changed.state, RecordState::Retracted),
+        Ok(Reply::MemoryStateChanged(changed)) => {
+            assert_eq!(changed.state(), RecordState::Retracted)
+        }
         other => panic!("{:?}", other.map(|_| ())),
     }
 }
@@ -167,7 +169,7 @@ async fn the_candidate_page_lists_pending_retracts_and_a_second_decision_conflic
     };
     match controller.management_typed(review(&first.candidates[0].id)) {
         Ok(Reply::MemoryReviewed(_, result)) => {
-            assert_eq!(result.record.unwrap().state, RecordState::Retracted)
+            assert_eq!(result.record.unwrap().state(), RecordState::Retracted)
         }
         other => panic!("{:?}", other.map(|_| ())),
     }

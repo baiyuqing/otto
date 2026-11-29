@@ -72,7 +72,7 @@ impl From<&memory::Record> for MemoryRecord {
                 .map_or("unknown", |origin| origin.as_str()),
             confidence: record.confidence,
             revision: record.revision,
-            state: record.state.as_str(),
+            state: record.state().as_str(),
             state_reason: record.state_reason.clone(),
             superseded_by: record.superseded_by.clone(),
             created_at: record.created_at,

@@ -16,7 +16,7 @@ use std::sync::Arc;
 
 use chrono::Utc;
 use otto_core::model::ToolDefinition;
-use otto_core::tool::ToolResult;
+use otto_core::tool::{PersistedOverride, ToolResult};
 use serde::Deserialize;
 use serde_json::json;
 use serde_json::value::RawValue;
@@ -142,8 +142,7 @@ impl Tool for MemorySearchTool {
         if records.is_empty() {
             return ToolResult {
                 content: "no matching records".into(),
-                persisted_content: Some("0 records".into()),
-                content_scope: Default::default(),
+                persisted: Some(PersistedOverride::turn("0 records")),
                 is_error: false,
                 outcome_override: None,
             };
@@ -179,13 +178,17 @@ impl Tool for MemorySearchTool {
                 record.kind,
                 record.key,
                 record.revision,
-                record.state.as_str(),
+                record.state().as_str(),
                 superseded_by,
                 record.text
             );
         }
         let mut rendered = capped_text_result(&content, self.max_output_bytes);
-        rendered.persisted_content = Some(format!("{} records: {}", records.len(), ids.join(", ")));
+        rendered.persisted = Some(PersistedOverride::turn(format!(
+            "{} records: {}",
+            records.len(),
+            ids.join(", ")
+        )));
         rendered
     }
 }
@@ -351,7 +354,7 @@ impl Tool for RememberTool {
                 Ok(current) => current,
                 Err(error) => return error_result(error),
             };
-            if crate::memory::evidence::condition_changed(&current) {
+            if current.rebind_required() {
                 return error_result(
                     "evidence needs explicit verification and rebinding; supply evidence and applicability",
                 );

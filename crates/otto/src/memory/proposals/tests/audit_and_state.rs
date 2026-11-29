@@ -168,7 +168,7 @@ fn state_text_holds_the_record_fields_the_evidence_and_the_prompt_version() {
         "kind: preference\n".to_owned(),
         "key: editor\n".to_owned(),
         format!("revision: {}\n", target.revision),
-        format!("state: {}\n", target.state.as_str()),
+        format!("state: {}\n", target.state().as_str()),
         format!("text:\n{RECORD_TEXT}\n"),
         "[e1] (source: user, trust: local)\nI stopped using vim.\n".to_owned(),
         "[e2] (source: web page, trust: external)\nThe page says vim is dead.\n".to_owned(),

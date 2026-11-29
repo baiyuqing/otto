@@ -31,7 +31,7 @@ fn accepted_state_change(action: CandidateAction, expected_state: RecordState) {
 
     let stored = store.get(&record_ref(&scope, "rec-t")).unwrap();
     assert_eq!(outcome.record.as_ref(), Some(&stored));
-    assert_eq!(stored.state, expected_state, "{action:?}");
+    assert_eq!(stored.state(), expected_state, "{action:?}");
     assert_eq!(stored.state_reason, "the user said so");
     assert_eq!(stored.superseded_by, "");
     assert_eq!(stored.revision, 2);
@@ -72,7 +72,7 @@ fn an_accepted_supersede_writes_the_replacement_and_marks_the_target_superseded(
     let replacement = store.get(&record_ref(&scope, "rec-new")).unwrap();
     assert_eq!(outcome.record.as_ref(), Some(&replacement));
     assert_eq!(replacement.revision, 1);
-    assert_eq!(replacement.state, RecordState::Active);
+    assert_eq!(replacement.state(), RecordState::Active);
     assert_eq!(replacement.text, "prefers terse replies");
     assert_eq!(
         (replacement.kind.as_str(), replacement.key.as_str()),
@@ -85,7 +85,7 @@ fn an_accepted_supersede_writes_the_replacement_and_marks_the_target_superseded(
     assert!(!replacement.metadata.contains_key(CORRECTS_METADATA));
 
     let retired = store.get(&record_ref(&scope, "rec-t")).unwrap();
-    assert_eq!(retired.state, RecordState::Superseded);
+    assert_eq!(retired.state(), RecordState::Superseded);
     assert_eq!(retired.superseded_by, "rec-new");
     assert_eq!(retired.state_reason, "the user said so");
     assert_eq!(retired.revision, 2);
@@ -126,10 +126,10 @@ fn an_accepted_correct_writes_a_replacement_that_names_the_retracted_target() {
             .map(String::as_str),
         Some("rec-t")
     );
-    assert_eq!(replacement.state, RecordState::Active);
+    assert_eq!(replacement.state(), RecordState::Active);
     assert_eq!(replacement.text, "prefers terse replies");
     let retired = store.get(&record_ref(&scope, "rec-t")).unwrap();
-    assert_eq!(retired.state, RecordState::Retracted);
+    assert_eq!(retired.state(), RecordState::Retracted);
     assert_eq!(retired.superseded_by, "");
     assert_eq!(retired.state_reason, "the user said so");
     assert_eq!(retired.revision, 2);
@@ -234,7 +234,7 @@ fn a_supersede_of_a_standing_preference_does_not_count_the_retired_target_agains
         .unwrap();
     assert_eq!(outcome.record.unwrap().id, "rec-new");
     assert_eq!(
-        store.get(&record_ref(&scope, "rec-0")).unwrap().state,
+        store.get(&record_ref(&scope, "rec-0")).unwrap().state(),
         RecordState::Superseded
     );
 }
@@ -329,7 +329,7 @@ fn a_rejected_lifecycle_candidate_writes_only_its_receipt() {
         assert_eq!(outcome.candidate.result_revision, 0);
         assert_eq!(stored_files(&store), before, "{action:?}");
         assert_eq!(
-            store.get(&record_ref(&scope, "rec-t")).unwrap().state,
+            store.get(&record_ref(&scope, "rec-t")).unwrap().state(),
             RecordState::Active
         );
         assert!(store.path("candidates/archive", "cand-1", "json").is_file());

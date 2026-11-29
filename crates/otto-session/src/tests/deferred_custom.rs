@@ -31,8 +31,7 @@ async fn goal_custom_record_survives_reopen_and_rejects_invalid_data() {
             .is_err()
     );
     assert_eq!(store.goal(), Some(goal.clone()));
-    let mut updated = goal.clone();
-    updated.note = "newer state".into();
+    let updated = goal.cancel("newer state".into()).unwrap();
     assert!(
         store
             .compare_and_set_goal(Some(&goal), &updated)

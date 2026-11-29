@@ -155,12 +155,12 @@ fn set_state_writes_a_new_revision_and_keeps_content_and_update_time() {
         assert_eq!(written.revision, expected_revision + 1);
         // Fails if a lifecycle write moves the content update time.
         assert_eq!(written.updated_at, original.updated_at);
-        assert_eq!(written.state, state);
+        assert_eq!(written.state(), state);
         assert_eq!(written.superseded_by, replacement);
         assert_eq!(written.state_reason, reason);
         let mut content = written.clone();
         content.revision = original.revision;
-        content.state = original.state;
+        content.phase = original.state().into();
         content.superseded_by = String::new();
         content.state_reason = String::new();
         assert_eq!(content, original, "content fields changed for {state:?}");
@@ -205,7 +205,7 @@ fn returning_to_active_clears_the_replacement_and_the_reason() {
             "ignored",
         ))
         .unwrap();
-    assert_eq!(active.state, RecordState::Active);
+    assert_eq!(active.state(), RecordState::Active);
     // Fails if superseded_by survives the return to active.
     assert_eq!(active.superseded_by, "");
     // Fails if state_reason survives the return to active.
@@ -369,7 +369,7 @@ fn verify_returns_needs_review_to_active_and_keeps_other_states() {
         .verify(&verify_request(&scope, "rec-1", 2, None, at(10)))
         .unwrap();
     // Fails if verify leaves a needs_review record in needs_review.
-    assert_eq!(verified.state, RecordState::Active);
+    assert_eq!(verified.state(), RecordState::Active);
     assert_eq!(verified.state_reason, "");
 
     store
@@ -386,13 +386,13 @@ fn verify_returns_needs_review_to_active_and_keeps_other_states() {
         .verify(&verify_request(&scope, "rec-2", 2, None, at(11)))
         .unwrap();
     // Fails if verify reactivates a retracted record.
-    assert_eq!(again.state, RecordState::Retracted);
+    assert_eq!(again.state(), RecordState::Retracted);
     assert_eq!(again.state_reason, "wrong");
     assert_eq!(again.verified_at, Some(at(11)));
     let twice = store
         .verify(&verify_request(&scope, "rec-2", 3, None, at(12)))
         .unwrap();
-    assert_eq!(twice.state, RecordState::Retracted);
+    assert_eq!(twice.state(), RecordState::Retracted);
 }
 
 #[test]
@@ -753,7 +753,7 @@ fn restoring_a_revision_that_was_retracted_yields_an_active_unverified_record() 
         .unwrap()
         .revisions[1]
         .clone();
-    assert_eq!(retracted.state, RecordState::Retracted);
+    assert_eq!(retracted.state(), RecordState::Retracted);
     let restored = store
         .restore(&StoreRestoreRequest {
             reference: record_ref(&scope, "rec-1"),
@@ -763,7 +763,7 @@ fn restoring_a_revision_that_was_retracted_yields_an_active_unverified_record() 
         })
         .unwrap();
     // Fails if restore copies the old state, reason, verification time or deadline.
-    assert_eq!(restored.state, RecordState::Active);
+    assert_eq!(restored.state(), RecordState::Active);
     assert_eq!(restored.state_reason, "");
     assert_eq!(restored.superseded_by, "");
     assert_eq!(restored.verified_at, None);

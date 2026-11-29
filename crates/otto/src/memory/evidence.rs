@@ -1,12 +1,23 @@
 //! Additive built-in evidence metadata; the neutral plugin contract is unchanged.
+//!
+//! `CONDITION_CHANGED` is the stored form of `RecordPhase::rebind_required`:
+//! the record file loader converts it into the phase and the writer renders it
+//! back, so it is absent from `Record::metadata`.
 use std::collections::BTreeMap;
 
 use serde::{Deserialize, Serialize};
 
-use super::{Record, Result, invalid_request};
+use super::{Result, invalid_request};
 
 pub const APPLICABILITY: &str = "evidence.applicability";
 pub const CONDITION_CHANGED: &str = "evidence.condition_changed";
+/// `state_reason` of a record that became `needs_review` because its evidence
+/// changed or stopped being effective.
+pub(crate) const RECONCILED_REASON: &str =
+    "evidence changed or is no longer effective; verify and rebind";
+/// `state_reason` of a record written with a changed applicability condition.
+pub(crate) const CONDITION_CHANGED_REASON: &str =
+    "applicability condition changed; verify and rebind";
 const PREFIX: &str = "evidence.item.";
 
 /// Attribution describes evidence, not authorization or verified truth.
@@ -142,11 +153,4 @@ pub fn schema() -> serde_json::Value {
              "required": ["type", "session_id", "event_id", "provenance"]}
         ]}
     })
-}
-
-pub(crate) fn condition_changed(record: &Record) -> bool {
-    record
-        .metadata
-        .get(CONDITION_CHANGED)
-        .is_some_and(|value| value == "true")
 }

@@ -62,7 +62,7 @@ fn unknown_lifecycle(id: &str) -> RecordLifecycle {
 }
 
 fn live_lifecycle(record: &Record, now: chrono::DateTime<chrono::Utc>) -> RecordLifecycle {
-    let status = match record.state {
+    let status = match record.state() {
         RecordState::Active if record.expired(now) => RecordStatus::Expired,
         RecordState::Active => RecordStatus::Active,
         RecordState::NeedsReview => RecordStatus::NeedsReview,

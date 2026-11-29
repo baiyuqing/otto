@@ -86,23 +86,17 @@ async fn evidence_human_inspect_condition_change_and_rebind_are_usable() {
         Reply::Remembered(record) => record,
         _ => panic!("remember reply"),
     };
-    assert_eq!(updated.state, RecordState::NeedsReview);
+    assert_eq!(updated.state(), RecordState::NeedsReview);
     assert_eq!(
         crate::memory::evidence::read(&updated.metadata).unwrap(),
         crate::memory::evidence::read(&bound.metadata).unwrap()
     );
-    assert_eq!(
-        updated
-            .metadata
-            .get(crate::memory::evidence::CONDITION_CHANGED)
-            .map(String::as_str),
-        Some("true")
-    );
+    assert!(updated.rebind_required());
     let rebound = match controller.management_typed(bind(updated.revision)).unwrap() {
         Reply::Remembered(record) => record,
         _ => panic!("bind reply"),
     };
-    assert_eq!(rebound.state, RecordState::Active);
+    assert_eq!(rebound.state(), RecordState::Active);
     // Source revision invalidation must also survive the HUMAN keyed path.
     controller
         .management_typed(
@@ -117,7 +111,7 @@ async fn evidence_human_inspect_condition_change_and_rebind_are_usable() {
         .unwrap(),
     );
     if let Ok(Reply::Remembered(record)) = attempted {
-        assert_eq!(record.state, RecordState::NeedsReview);
+        assert_eq!(record.state(), RecordState::NeedsReview);
         assert_eq!(
             crate::memory::evidence::read(&record.metadata).unwrap(),
             crate::memory::evidence::read(&rebound.metadata).unwrap()
@@ -149,7 +143,7 @@ async fn evidence_human_inspect_condition_change_and_rebind_are_usable() {
         .unwrap();
     match cleared {
         Reply::Remembered(record) => {
-            assert_eq!(record.state, RecordState::Active);
+            assert_eq!(record.state(), RecordState::Active);
             assert!(
                 crate::memory::evidence::read(&record.metadata)
                     .unwrap()

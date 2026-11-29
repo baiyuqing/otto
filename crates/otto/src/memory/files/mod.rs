@@ -409,7 +409,7 @@ impl FileStore {
         // wins, then the larger id; the others are reported.
         let mut winners: BTreeMap<(Scope, String, String), usize> = BTreeMap::new();
         for (index, record) in found.iter().enumerate() {
-            if record.key.is_empty() || record.state != RecordState::Active {
+            if record.key.is_empty() || record.state() != RecordState::Active {
                 continue;
             }
             let key = (
@@ -437,7 +437,7 @@ impl FileStore {
                 Some(&winner)
                     if winner != index
                         && !record.key.is_empty()
-                        && record.state == RecordState::Active =>
+                        && record.state() == RecordState::Active =>
                 {
                     invalid.push(InvalidFile {
                         path: self.path("records", &record.id, "md"),

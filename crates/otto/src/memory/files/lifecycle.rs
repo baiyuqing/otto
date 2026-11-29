@@ -39,10 +39,7 @@ impl FileStore {
             if request.state == RecordState::NeedsReview
                 && !crate::memory::evidence::read(&desired.metadata)?.is_empty()
             {
-                desired.metadata.insert(
-                    crate::memory::evidence::CONDITION_CHANGED.into(),
-                    "true".into(),
-                );
+                desired.phase = desired.phase.needs_rebind();
             }
             self.write_lifecycle(snapshot, desired)
         })
@@ -62,8 +59,8 @@ impl FileStore {
             let mut desired = next_revision(&current)?;
             desired.verified_at = Some(request.verified_at);
             desired.review_at = request.review_at;
-            if current.state == RecordState::NeedsReview {
-                desired.state = RecordState::Active;
+            if current.state() == RecordState::NeedsReview {
+                desired.phase = current.phase.activated().map_err(|_| rebind_required())?;
                 desired.state_reason = String::new();
             }
             self.write_lifecycle(snapshot, desired)
@@ -109,12 +106,7 @@ impl FileStore {
     /// a lifecycle write, so it is not checked.
     fn write_lifecycle(&self, snapshot: &Snapshot, desired: Record) -> Result<Record> {
         validate_record(&desired)?;
-        if desired.state == RecordState::Active {
-            if crate::memory::evidence::condition_changed(&desired) {
-                return Err(invalid_request(
-                    "changed applicability requires explicit rebinding",
-                ));
-            }
+        if desired.state() == RecordState::Active {
             self.check_evidence(snapshot, &desired, None)?;
         }
         guard_record(self.guard(), &desired)?;
@@ -134,7 +126,10 @@ pub(super) fn state_revision(
     reason: &str,
 ) -> Result<Record> {
     let mut desired = next_revision(current)?;
-    desired.state = state;
+    desired.phase = current
+        .phase
+        .in_state(state)
+        .map_err(|_| rebind_required())?;
     desired.superseded_by = String::new();
     desired.state_reason = reason.to_string();
     match state {
@@ -143,6 +138,11 @@ pub(super) fn state_revision(
         RecordState::NeedsReview | RecordState::Retracted => {}
     }
     Ok(desired)
+}
+
+/// The error of a change to `Active` while the record must be rebound.
+pub(super) fn rebind_required() -> Error {
+    invalid_request("changed applicability requires explicit rebinding")
 }
 
 /// A copy of `current` with the revision advanced; every other field is
@@ -161,7 +161,7 @@ fn check_replacement(snapshot: &Snapshot, current: &Record, replacement_id: &str
     let valid = replacement_id != current.id
         && snapshot
             .record(&current.scope, replacement_id)
-            .is_some_and(|replacement| replacement.state == RecordState::Active);
+            .is_some_and(|replacement| replacement.state() == RecordState::Active);
     if valid {
         Ok(())
     } else {

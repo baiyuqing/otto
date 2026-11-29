@@ -487,8 +487,7 @@ mod tests {
                 tool_call_id: "c2".into(),
                 result: ToolResult {
                     content: "x".into(),
-                    persisted_content: None,
-                    content_scope: Default::default(),
+                    persisted: None,
                     is_error: true,
                     outcome_override: None,
                 },

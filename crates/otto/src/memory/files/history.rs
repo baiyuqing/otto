@@ -187,16 +187,20 @@ impl FileStore {
                 Err(RevisionProblem::Missing) => return Err(Error::new(ErrorKind::NotFound)),
                 Err(RevisionProblem::Invalid(_)) => return Err(Error::new(ErrorKind::Corrupt)),
             };
-            if crate::memory::evidence::condition_changed(&current) {
-                return Err(invalid_request(
-                    "current evidence needs explicit verification and rebinding",
-                ));
-            }
+            current.phase.activated().map_err(|_| {
+                invalid_request("current evidence needs explicit verification and rebinding")
+            })?;
             let mut metadata = restored.metadata;
             metadata.insert(
                 RESTORED_FROM_REVISION_METADATA.into(),
                 request.revision.to_string(),
             );
+            // Restored content starts active and unverified, unless the restored
+            // revision itself required a rebind.
+            let phase = restored
+                .phase
+                .activated()
+                .map_err(|_| super::lifecycle::rebind_required())?;
             let desired = Record {
                 id: current.id.clone(),
                 scope: current.scope.clone(),
@@ -214,14 +218,9 @@ impl FileStore {
                 created_at: current.created_at,
                 updated_at: request.restored_at,
                 expires_at: restored.expires_at,
-                // Restored content starts active and unverified.
+                phase,
                 ..Record::default()
             };
-            if crate::memory::evidence::condition_changed(&desired) {
-                return Err(invalid_request(
-                    "changed applicability requires explicit rebinding",
-                ));
-            }
             validate_record(&desired)?;
             guard_record(self.guard(), &desired)?;
             self.replace_record(snapshot, &desired, true)?;

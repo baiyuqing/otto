@@ -290,7 +290,7 @@ async fn a_superseded_record_is_replaced_by_its_replacement_in_recall() {
     );
 
     let superseded = fixture.set_state(&old, RecordState::Superseded, &new.id);
-    assert_eq!(superseded.state, RecordState::Superseded);
+    assert_eq!(superseded.state(), RecordState::Superseded);
     assert_eq!(superseded.superseded_by, new.id);
     let request = fixture.provider_request().await;
     assert!(

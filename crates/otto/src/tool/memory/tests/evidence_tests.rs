@@ -54,7 +54,7 @@ async fn evidence_model_write_is_pending_and_condition_report_preserves_bindings
                 id: accepted.id.clone()
             })
             .unwrap()
-            .state,
+            .state(),
         RecordState::Active
     );
     let reference = CandidateRef {
@@ -73,7 +73,7 @@ async fn evidence_model_write_is_pending_and_condition_report_preserves_bindings
         .unwrap()
         .record
         .unwrap();
-    assert_eq!(reviewed.state, RecordState::NeedsReview);
+    assert_eq!(reviewed.state(), RecordState::NeedsReview);
     assert_eq!(
         crate::memory::evidence::read(&reviewed.metadata).unwrap(),
         crate::memory::evidence::read(&accepted.metadata).unwrap()

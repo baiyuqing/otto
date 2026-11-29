@@ -103,7 +103,7 @@ fn field_changes_are_listed_in_a_fixed_order() {
     to.verified_at = Some(timestamp(1_700_000_050));
     to.state_reason = "outdated".into();
     to.superseded_by = "r2".into();
-    to.state = RecordState::Superseded;
+    to.phase = RecordState::Superseded.into();
 
     let fields: Vec<&str> = field_changes(&from, &to)
         .iter()
@@ -266,7 +266,7 @@ fn comparison_omits_the_text_block_when_the_texts_are_equal() {
 fn a_state_change_is_a_field_change_with_the_old_and_new_state() {
     let from = revision_record(1, "vim");
     let mut to = revision_record(2, "vim");
-    to.state = RecordState::Retracted;
+    to.phase = RecordState::Retracted.into();
     to.state_reason = "wrong".into();
 
     assert_eq!(
@@ -289,7 +289,7 @@ fn a_state_change_is_a_field_change_with_the_old_and_new_state() {
 #[test]
 fn history_shows_the_state_and_the_replacement_of_each_revision() {
     let mut superseded = revision_record(2, "vim");
-    superseded.state = RecordState::Superseded;
+    superseded.phase = RecordState::Superseded.into();
     superseded.superseded_by = "r9".into();
     let history = RecordHistory {
         revisions: vec![revision_record(1, "vim"), superseded],

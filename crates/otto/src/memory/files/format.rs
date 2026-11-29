@@ -129,7 +129,7 @@ pub(super) fn encode_record_file(record: &Record) -> Result<String> {
     out.push_str("\nmetadata: ");
     out.push_str(&encoded.metadata);
     out.push_str("\nstate: ");
-    encode_string(record.state.as_str(), &mut out);
+    encode_string(record.state().as_str(), &mut out);
     out.push_str("\nverified_at: ");
     push_optional_time(record.verified_at, &mut out);
     out.push_str("\nreview_at: ");
@@ -199,7 +199,7 @@ pub(super) fn parse_record(id: &str, content: &str) -> std::result::Result<Recor
     let state_name: String = optional_field(&fields, "state", RecordState::Active.as_str().into())?;
     let verified_at: Option<String> = optional_field(&fields, "verified_at", None)?;
     let review_at: Option<String> = optional_field(&fields, "review_at", None)?;
-    let record = Record {
+    let mut record = Record {
         id: id.to_string(),
         scope: field(&fields, "scope")?,
         kind: field(&fields, "kind")?,
@@ -220,15 +220,19 @@ pub(super) fn parse_record(id: &str, content: &str) -> std::result::Result<Recor
         created_at: parse_time(&created_at)?,
         updated_at: parse_time(&updated_at)?,
         expires_at: expires_at.as_deref().map(parse_time).transpose()?,
-        state: RecordState::ALL
+        phase: RecordState::ALL
             .into_iter()
             .find(|state| state.as_str() == state_name)
-            .ok_or("invalid record state")?,
+            .ok_or("invalid record state")?
+            .into(),
         verified_at: verified_at.as_deref().map(parse_time).transpose()?,
         review_at: review_at.as_deref().map(parse_time).transpose()?,
         superseded_by: optional_field(&fields, "superseded_by", String::new())?,
         state_reason: optional_field(&fields, "state_reason", String::new())?,
     };
+    record
+        .absorb_stored_marker(crate::memory::evidence::RECONCILED_REASON)
+        .map_err(|error| error.to_string())?;
     if !crate::memory::codec::valid_stored_float(record.confidence) {
         return Err("confidence outside [0, 1]".into());
     }
@@ -416,7 +420,7 @@ mod tests {
 
     fn lifecycle_record() -> Record {
         let mut record = record();
-        record.state = RecordState::Superseded;
+        record.phase = RecordState::Superseded.into();
         record.verified_at = Some(at(4));
         record.review_at = Some(at(20));
         record.superseded_by = "rec-2".into();
@@ -464,7 +468,7 @@ mod tests {
             + "\n";
         assert!(!legacy.contains("state"), "{legacy}");
         let parsed = parse_record("rec-1", &legacy).expect("parse");
-        assert_eq!(parsed.state, RecordState::Active);
+        assert_eq!(parsed.state(), RecordState::Active);
         assert_eq!(parsed.verified_at, None);
         assert_eq!(parsed.review_at, None);
         assert_eq!(parsed.superseded_by, "");
@@ -482,7 +486,7 @@ mod tests {
         let duplicate = good.replacen("kind:", "state: \"active\"\nkind:", 1);
         assert!(parse_record("rec-1", &duplicate).is_err());
         let mut no_replacement = record();
-        no_replacement.state = RecordState::Superseded;
+        no_replacement.phase = RecordState::Superseded.into();
         assert!(validate_record(&no_replacement).is_err());
         let bytes = encode_record_file(&no_replacement).expect("encode");
         assert!(parse_record("rec-1", &bytes).is_err());

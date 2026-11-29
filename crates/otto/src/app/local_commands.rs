@@ -196,7 +196,7 @@ fn reply_summary(reply: &Reply) -> String {
             record.scope.namespace,
             record.scope.id,
             record.revision,
-            record.state.as_str()
+            record.state().as_str()
         ),
         MemoryReviewed(decision, result) => {
             let mut summary = format!(
@@ -215,7 +215,7 @@ fn reply_summary(reply: &Reply) -> String {
                     record.scope.namespace,
                     record.scope.id,
                     record.revision,
-                    record.state.as_str()
+                    record.state().as_str()
                 ));
             }
             if let Some(tombstone) = &result.tombstone {

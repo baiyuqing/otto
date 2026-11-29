@@ -60,7 +60,8 @@ under fixed headings. There is no template language. Definitions have at most
 stored.
 
 Prompts and stored results are bounded to 64 KiB. A step prompt plus the run
-input must fit that budget before the attempt starts, and predecessor results
+input must fit that budget: starting or forking a run is rejected, and nothing is
+stored, when any step's prompt plus the input exceeds it. Predecessor results
 share whatever budget is left, so a large upstream result is cut with a
 `[truncated]` marker instead of failing the attempt. A stored step result is
 capped the same way, which keeps later prompts and list responses bounded.
@@ -124,7 +125,9 @@ Recovery is deliberately conservative:
 - A configured `workflow_step_timeout` has the same durable result: the active
   attempt and step become `interrupted`, the run becomes `paused`, and no
   dependent step is admitted. Cleanup of the active effectful boundary is
-  awaited rather than detached.
+  awaited rather than detached. The same holds when a batch ends early on a
+  store error: the remaining attempts are canceled and awaited before the
+  driver returns.
 - Interrupted and failed steps are never retried automatically. Use
   `otto workflow resume <run-id> --retry <step-id>` only after considering
   whether the step's last tool call may already have caused an external effect.

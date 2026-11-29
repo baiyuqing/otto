@@ -2,11 +2,16 @@
 use super::{ApprovalRequest, Controller};
 use crate::approval::{Domain, Error, Proposal, Result, Service, digest};
 use otto_core::approval::{Authority, Kind, Request, State, Subject};
+use std::collections::HashSet;
 use std::sync::{Arc, Weak};
 pub struct Adapter {
     pub controller: Weak<Controller>,
 }
 impl Domain for Adapter {
+    /// The gate prompt of a pending workflow request. A request that is no
+    /// longer pending (answered, or canceled with its step) is a conflict, so
+    /// the approval service supersedes its pending request instead of
+    /// presenting a gate nobody can answer.
     fn details(&self, request: &Request) -> Result<String> {
         let ctrl = self.controller.upgrade().ok_or(Error::Unavailable)?;
         let pending = ctrl
@@ -14,6 +19,9 @@ impl Domain for Adapter {
             .map_err(|_| Error::Unavailable)?;
         if pending.run_id != request.scope.run_id {
             return Err(Error::Unauthorized);
+        }
+        if pending.status != "pending" {
+            return Err(Error::Conflict);
         }
         Ok(pending.prompt)
     }
@@ -57,6 +65,10 @@ pub fn publish(service: &Service, workspace: &str, request: &ApprovalRequest) ->
     })
 }
 impl Controller {
+    /// Registers the workflow domain and reconciles the approval service with
+    /// the stored gates: a pending service request whose workflow request is
+    /// no longer pending is superseded, and each pending request of a run
+    /// that has not ended is published.
     pub(crate) fn attach_approvals(
         self: &Arc<Self>,
         service: &Arc<Service>,
@@ -74,10 +86,14 @@ impl Controller {
                 }),
             )
             .map_err(|e| e.to_string())?;
+        let mut pending = Vec::new();
         for run in self
             .list()
             .map_err(|error| format!("workflow runs unavailable: {}", error.message()))?
         {
+            if run.status.is_final() {
+                continue;
+            }
             for request in self.requests(&run.id).map_err(|error| {
                 format!(
                     "workflow approval requests unavailable: {}",
@@ -85,14 +101,24 @@ impl Controller {
                 )
             })? {
                 if request.status == "pending" {
-                    publish(service, &self.workspace, &request).map_err(|e| e.to_string())?;
+                    pending.push(request);
                 }
             }
+        }
+        let live: HashSet<&str> = pending.iter().map(|request| request.id.as_str()).collect();
+        service
+            .supersede_pending(&self.workspace, "workflow", |request| {
+                !live.contains(request.subject.id.as_str())
+            })
+            .map_err(|e| e.to_string())?;
+        for request in &pending {
+            publish(service, &self.workspace, request).map_err(|e| e.to_string())?;
         }
         service
             .apply_available(&self.workspace)
             .map_err(|e| e.to_string())
     }
+
     pub(crate) fn approval_request(
         &self,
         id: &str,

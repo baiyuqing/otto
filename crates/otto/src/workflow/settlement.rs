@@ -1,10 +1,10 @@
-//! Run settlement: the run status that follows from the statuses of a run's
-//! steps and from whether a driver owns the run, and what a resume without a
-//! retried step does.
+//! Run settlement: the run status that follows from the stored run status,
+//! the statuses of a run's steps and whether a driver owns the run, and what
+//! a resume without a retried step does.
 //!
-//! The SQLite store applies [`next_status`] in every transaction that changes a
-//! step, so the stored run status is a function of the stored steps and of the
-//! [`RunOwner`] the caller passes.
+//! The SQLite store applies [`settle`] in every transaction that changes a
+//! step, so the stored run status is a function of the previous status, the
+//! stored steps and the [`RunOwner`] the caller passes.
 
 use super::contracts::{RunStatus, StepStatus};
 use std::collections::HashSet;
@@ -100,7 +100,9 @@ impl StepCounts {
 ///    explicit resume. This rule precedes the failed rule so that a retry of
 ///    an interrupted sibling of a failed step runs that sibling; the run
 ///    becomes `failed` when the sibling finishes.
-/// 5. A step failed: `failed`.
+/// 5. A step failed: `failed`. The store cancels the run's waiting gates and
+///    their pending requests in the same transaction, as a failure does when
+///    its attempt ends; a retry re-admits them.
 /// 6. A step waits for an approval answer: `waiting`.
 /// 7. A pending step is unblocked: `paused`. This is the state after a gate is
 ///    approved while the run is paused; a resume makes the step ready.
@@ -129,13 +131,41 @@ pub(crate) fn next_status(counts: &StepCounts, owner: RunOwner) -> RunStatus {
     }
 }
 
+/// The run status a settling transaction records for a run whose stored
+/// status is `stored`:
+///
+/// - `succeeded`, `failed` and `canceled` are final and stay unchanged.
+/// - `canceling` follows [`cancellation`]: it stays `canceling` while an
+///   attempt runs and becomes `canceled` when none does. The steps of a
+///   canceling run never become ready again, so the owner does not matter.
+/// - `running`, `waiting` and `paused` follow [`next_status`].
+pub(crate) fn settle(stored: RunStatus, counts: &StepCounts, owner: RunOwner) -> RunStatus {
+    match stored {
+        RunStatus::Succeeded | RunStatus::Failed | RunStatus::Canceled => stored,
+        RunStatus::Canceling => cancellation(counts),
+        RunStatus::Running | RunStatus::Waiting | RunStatus::Paused => next_status(counts, owner),
+    }
+}
+
+/// The run status a rejected gate or a cancel records after it canceled every
+/// unfinished step that is not running: `canceling` while an attempt still
+/// runs, because its effects are not over, else `canceled`.
+pub(crate) fn cancellation(counts: &StepCounts) -> RunStatus {
+    if counts.running > 0 {
+        RunStatus::Canceling
+    } else {
+        RunStatus::Canceled
+    }
+}
+
 /// What a resume without a retried step does to a run.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Resume {
     /// Record `running`, make unblocked pending steps ready and settle for the
     /// driver that the controller launches.
     Admit,
-    /// Leave the run unchanged: it is running, waiting, succeeded or canceled.
+    /// Leave the run unchanged: it is running, waiting, canceling, succeeded
+    /// or canceled.
     Unchanged,
     /// Refuse with this conflict message: a step must be selected for retry.
     Reject(&'static str),
@@ -152,8 +182,10 @@ pub(crate) fn resume(status: RunStatus, counts: &StepCounts) -> Resume {
         ),
         RunStatus::Paused => Resume::Admit,
         RunStatus::Failed => Resume::Reject("workflow run failed; select a failed step for retry"),
-        RunStatus::Running | RunStatus::Waiting | RunStatus::Succeeded | RunStatus::Canceled => {
-            Resume::Unchanged
-        }
+        RunStatus::Running
+        | RunStatus::Waiting
+        | RunStatus::Canceling
+        | RunStatus::Succeeded
+        | RunStatus::Canceled => Resume::Unchanged,
     }
 }

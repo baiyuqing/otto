@@ -341,7 +341,9 @@ meaningful words overlap the index. User commands and HTTP/ACP APIs are not
 automatically model-callable tools.
 
 `approval_pending` queries the pending requests visible to this session. `approval_revoke` withdraws it by exact ID. It cannot approve, undo an
-executed command, remove permanent grants, or affect another session.
+executed command, remove permanent grants, or affect another session. It
+refuses a workspace approval such as a workflow gate, which only a person
+decides, and a request of another session.
 
 While approval waits, you can ask why it is needed or ask Otto to withdraw it.
 This conversation has only help, approval query/withdrawal and queue tools;
@@ -556,9 +558,9 @@ are served at the root. Request and error bodies are JSON.
 | `GET /v1/workflows/{id}/events?after=N` | Replay durable workflow SSE events after sequence `N`; unlike turn events, replay survives process restart. |
 | `POST /v1/workflows/{id}/resume` | Resume a run; `{"retry":"step-id"}` explicitly retries one `interrupted` or `failed` step and re-admits the steps that failure canceled. |
 | `POST /v1/workflows/{id}/fork` | Create a new run from a committed step boundary with `{"after_step":"step-id"}`. |
-| `POST /v1/workflows/{id}/cancel` | Cancel a run after its active attempts stop. |
+| `POST /v1/workflows/{id}/cancel` | Cancel a run: every step that is not running is canceled, the run is `canceling` while attempts still run, and the response returns after they stopped and the run is `canceled`. `409` for a run that already ended. |
 | `POST /v1/workflows/requests/{id}/approve` | Approve a durable workflow gate. Searches every loaded workspace for the request id. |
-| `POST /v1/workflows/requests/{id}/reject` | Reject a durable workflow gate: the run is canceled and its in-flight attempts stop. Searches every loaded workspace for the request id. |
+| `POST /v1/workflows/requests/{id}/reject` | Reject a durable workflow gate: every step that is not running is canceled, the in-flight attempts are stopped, and the run is returned as `canceling` until the last attempt ends, then `canceled`. Searches every loaded workspace for the request id. |
 | `POST /v1/sandbox/reload` | Re-read `[sandbox]` and apply it to every loaded workspace; `409` while any session in any loaded workspace has a turn in flight, or `409 sandbox_reload_failed` when any workspace's reload fails; `501` when the process has no reloadable sandbox. With one loaded workspace, returns the sandbox object now in effect, as before; with more than one, the startup workspace's sandbox fields stay at the top level and an added `workspaces` array carries each workspace's own `{"workspace", "sandbox", "error"}` (`sandbox` and `error` are mutually exclusive). The sandbox object carries the optional arrays `inert_read_paths` (`read_paths` entries not below any denied path) and `skipped_deny_paths` (built-in denylist entries that contain a writable root); each is present only when non-empty. |
 | `POST /v1/sessions/{id}/sandbox/changes` | Write one `[sandbox]` change to the serve process's configuration file and reload every loaded workspace: `{"change":"allow_read_path"\|"network"\|"exclude_command","value":"..."}`. A read path is resolved to an absolute, symlink-free path first. `200` returns the sandbox object as `POST /v1/sandbox/reload` does, plus `change_summary`, `config_path` and `followup` (the prompt that makes the model retry a refused command; `null` for `network deny`). `400 invalid_sandbox_change`; `404` unknown session; `409 turn_active` while any session has a turn in flight; `409 sandbox_change_failed` (for example the path is already readable, or the reload failed and the change was rolled back); `409 sandbox_reload_failed` when another workspace fails to reload; `501` without a reloadable sandbox. |
 | `GET /v1/info` | Process-level static info: workspace, `provider` (provider name), `provider_type`, `model` (model ID), sandbox summary, and `models`, the configured selectors (`<provider>/<model_id>`). |
@@ -568,10 +570,20 @@ are served at the root. Request and error bodies are JSON.
 | `GET /healthz` | `{"status":"ok","sessions_open":N}`. |
 | `GET /metrics` | Prometheus text-format metrics. |
 
+A run's `status` is `running`, `waiting` (a gate waits for an answer),
+`paused` (an interrupted or unclaimed ready step waits for an explicit resume
+or retry), `canceling` (a rejection or cancel was recorded and in-flight
+attempts are stopping), `succeeded`, `failed` or `canceled`. The last three are
+final.
+
 Workflow routes report failure by kind: `400` for an invalid request or page
 limit, `404` when the workspace has no such run, request, or definition, `409`
 when the run cannot change state as asked, and `503` when the workflow store is
-unavailable. `501` still means the workspace has no workflow runtime.
+unavailable. `501` still means the workspace has no workflow runtime. Answering
+a gate request that is no longer pending, such as one canceled by a step
+failure, is a `409` and changes nothing; so is an answer that the approval
+service recorded but the gate did not, with the application state in the
+message.
 
 A turn keeps running after its client disconnects; `POST .../cancel` is the
 only way to stop it.
@@ -1658,6 +1670,8 @@ Provider runtime events shared by non-interactive frontends:
 | `schedule_store_error` | `operation`, `error` |
 | `workflow_step_finished` | `run_id`, `workflow`, `step_id`, `status`, `duration_ms` |
 | `workflow_run_finished` | `run_id`, `workflow`, `status`, `duration_ms` |
+| `workflow_driver_error` | `run_id`, `reason`, `status` |
+| `workflow_gate_retire_failed` | `run_id`, `error` |
 | `mcp_server_connected` | `server`, `transport`, `tools` |
 | `mcp_server_failed` | `server`, `transport`, `error` |
 
@@ -1674,7 +1688,17 @@ schedule, workflow, and MCP events are also written by `otto acp` and
 - `workflow_step_finished`: `status` is `succeeded`, `failed`, `canceled`, or
   `interrupted` (the run's deadline passed). `workflow_run_finished` is
   written once, when the run ends as `succeeded`, `failed`, or `canceled`; its
-  `duration_ms` counts from the run's creation, approval waits included.
+  `duration_ms` counts from the run's creation, approval waits included. A
+  rejected or canceled run that waited for in-flight attempts writes it when
+  the last attempt ends.
+- `workflow_driver_error` (`ERROR`): a run's driver stopped on a store or
+  runtime error. The in-flight attempts of a running or waiting run were
+  interrupted. `status` is the run status that followed: `paused` for an
+  explicit resume or retry, or `waiting`, `canceling` or a final status.
+- `workflow_gate_retire_failed` (`WARN`): the approval of a gate that a
+  failure, cancel or rejection canceled could not be superseded. It is
+  superseded when an approval surface next reads it or at the next start;
+  answering it is refused.
 - `mcp_server_connected`: `tools` is the number of tools kept after filtering.
   `mcp_server_failed` is `WARN` and carries the error `/mcp` shows. A server
   that needs `otto mcp login` or is disabled writes neither event.

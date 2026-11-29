@@ -1,9 +1,26 @@
-//! Workflow schema DDL and the legacy schema migration.
+//! Workflow schema DDL, its version and the legacy delivery backfill.
 
 use super::*;
 
-pub(super) const SCHEMA: &str = r#"
-PRAGMA foreign_keys = ON;
+/// The workflow table layout recorded in `PRAGMA user_version`. A database
+/// without it (version 0) was created before the `canceling` run status, and
+/// its CHECK constraints reject that status.
+const SCHEMA_VERSION: i64 = 1;
+
+/// Every workflow table, each listed after the tables whose rows reference it,
+/// so dropping them in this order never violates a foreign key.
+const TABLES: [&str; 8] = [
+    "workflow_pending",
+    "workflow_events",
+    "workflow_origins",
+    "workflow_requests",
+    "workflow_attempts",
+    "workflow_steps",
+    "workflow_runs",
+    "workflow_delivery_schema",
+];
+
+const SCHEMA: &str = r#"
 CREATE TABLE IF NOT EXISTS workflow_runs (
     id TEXT PRIMARY KEY,
     workflow TEXT NOT NULL,
@@ -18,7 +35,7 @@ CREATE TABLE IF NOT EXISTS workflow_runs (
     forked_from_event_seq INTEGER,
     forked_from_step_id TEXT,
     status TEXT NOT NULL CHECK (status IN (
-        'running','waiting','paused','succeeded','failed','canceled'
+        'running','waiting','paused','canceling','succeeded','failed','canceled'
     )),
     created_at TEXT NOT NULL,
     updated_at TEXT NOT NULL
@@ -96,6 +113,69 @@ CREATE TABLE IF NOT EXISTS workflow_pending (
 ) STRICT;
 CREATE TABLE IF NOT EXISTS workflow_delivery_schema (version INTEGER PRIMARY KEY) STRICT;
 "#;
+
+/// Creates the workflow tables. Tables of an older layout are dropped and
+/// created again, which removes their runs, and one warning line goes to
+/// standard error. The check and the change run under one write lock, so a
+/// second process opening the same file waits and then finds the current
+/// layout.
+pub(super) fn create_schema(connection: &Connection) -> Result<(), String> {
+    // `foreign_keys` cannot change inside a transaction.
+    connection
+        .execute_batch("PRAGMA foreign_keys = ON")
+        .map_err(|_| unavailable())?;
+    connection
+        .execute_batch("BEGIN IMMEDIATE")
+        .map_err(|_| unavailable())?;
+    match create_in_transaction(connection) {
+        Ok(recreated) => {
+            connection
+                .execute_batch("COMMIT")
+                .map_err(|_| unavailable())?;
+            if recreated {
+                eprintln!(
+                    "warning: the workflow store had an older table layout; its workflow tables were recreated and the stored runs removed"
+                );
+            }
+            Ok(())
+        }
+        Err(error) => {
+            let _ = connection.execute_batch("ROLLBACK");
+            Err(error)
+        }
+    }
+}
+
+/// Returns whether tables of an older layout were dropped.
+fn create_in_transaction(connection: &Connection) -> Result<bool, String> {
+    let version: i64 = connection
+        .query_row("PRAGMA user_version", (), |row| row.get(0))
+        .map_err(|_| unavailable())?;
+    let tables: i64 = connection
+        .query_row(
+            "SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name = 'workflow_runs'",
+            (),
+            |row| row.get(0),
+        )
+        .map_err(|_| unavailable())?;
+    let recreate = version < SCHEMA_VERSION && tables > 0;
+    if recreate {
+        for table in TABLES {
+            connection
+                .execute_batch(&format!("DROP TABLE IF EXISTS {table}"))
+                .map_err(|_| unavailable())?;
+        }
+    }
+    connection
+        .execute_batch(SCHEMA)
+        .map_err(|_| unavailable())?;
+    if version < SCHEMA_VERSION {
+        connection
+            .pragma_update("user_version", SCHEMA_VERSION)
+            .map_err(|_| unavailable())?;
+    }
+    Ok(recreate)
+}
 
 pub(super) fn migrate_schema(connection: &Connection) -> Result<(), String> {
     // One-time legacy backfill, never repeated after acknowledgement or on reopen.

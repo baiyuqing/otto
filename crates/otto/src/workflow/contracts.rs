@@ -84,6 +84,10 @@ pub enum RunStatus {
     Running,
     Waiting,
     Paused,
+    /// A rejected gate or a cancel was recorded while attempts still run.
+    /// Every other unfinished step is canceled; the run becomes `canceled`
+    /// when its last attempt ends.
+    Canceling,
     Succeeded,
     Failed,
     Canceled,
@@ -118,11 +122,45 @@ impl RunStatus {
             Self::Running => "running",
             Self::Waiting => "waiting",
             Self::Paused => "paused",
+            Self::Canceling => "canceling",
             Self::Succeeded => "succeeded",
             Self::Failed => "failed",
             Self::Canceled => "canceled",
         }
     }
+
+    /// Whether the run has ended: no transaction changes its status again,
+    /// except a retry of a failed run.
+    pub fn is_final(self) -> bool {
+        matches!(self, Self::Succeeded | Self::Failed | Self::Canceled)
+    }
+}
+
+/// The run status at the start and at the end of one store transaction.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct RunTransition {
+    pub before: RunStatus,
+    pub after: RunStatus,
+}
+
+impl RunTransition {
+    /// Whether this transaction ended the run. Exactly one transaction ends
+    /// a run, so its caller writes the run-finished log event.
+    pub fn ended(self) -> bool {
+        !self.before.is_final() && self.after.is_final()
+    }
+}
+
+/// What answering a workflow gate wrote.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum GateAnswer {
+    /// The answer was recorded in this transaction.
+    Recorded {
+        run_id: String,
+        transition: RunTransition,
+    },
+    /// The request already had this answer; nothing was written.
+    Repeated { run_id: String },
 }
 
 impl StepStatus {

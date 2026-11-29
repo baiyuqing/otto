@@ -4,18 +4,15 @@ use super::*;
 use crate::workflow::settlement::{self, Resume};
 
 impl SqliteWorkflowStore {
-    pub(super) fn pause_run(&self, run_id: &str, error: &str) -> Result<(), Error> {
+    pub(super) fn pause_run(&self, run_id: &str, error: &str) -> Result<RunTransition, Error> {
         let mut connection = self.connection.lock().map_err(|_| op_error())?;
         let transaction = connection.transaction().map_err(|_| op_error())?;
-        let status: String = transaction
-            .query_row(
-                "SELECT status FROM workflow_runs WHERE id = ?1",
-                [run_id],
-                |row| row.get(0),
-            )
-            .map_err(|_| op_error())?;
-        if !matches!(status.as_str(), "running" | "waiting") {
-            return Ok(());
+        let status = run_status(&transaction, run_id)?;
+        if !matches!(status, RunStatus::Running | RunStatus::Waiting) {
+            return Ok(RunTransition {
+                before: status,
+                after: status,
+            });
         }
         let attempts = {
             let mut statement = transaction
@@ -33,13 +30,16 @@ impl SqliteWorkflowStore {
                 .map_err(|_| op_error())?
         };
         for (step_id, attempt) in attempts {
-            transaction
+            let changed = transaction
                 .execute(
                     "UPDATE workflow_steps SET status = 'interrupted', error = ?3
                      WHERE run_id = ?1 AND id = ?2 AND status IN ('running','canceled')",
                     params![run_id, step_id, error],
                 )
                 .map_err(|_| op_error())?;
+            if changed != 1 {
+                return Err(op_error());
+            }
             transaction
                 .execute(
                     "UPDATE workflow_attempts SET status = 'interrupted', finished_at = ?4
@@ -59,8 +59,9 @@ impl SqliteWorkflowStore {
         // No driver claims the run's ready steps after this, so a run with an
         // interrupted or ready step is paused; a run that only waits for an
         // approval answer stays `waiting`.
-        settle_run(&transaction, run_id, RunOwner::None)?;
-        transaction.commit().map_err(|_| op_error())
+        let transition = settle_run(&transaction, run_id, RunOwner::None)?;
+        transaction.commit().map_err(|_| op_error())?;
+        Ok(transition)
     }
 
     pub(super) fn request_approval(
@@ -90,12 +91,16 @@ impl SqliteWorkflowStore {
             return Err(Error::conflict("workflow approval step is not ready"));
         }
         let now = timestamp();
-        transaction
+        let changed = transaction
             .execute(
-                "UPDATE workflow_steps SET status = 'waiting' WHERE run_id = ?1 AND id = ?2",
+                "UPDATE workflow_steps SET status = 'waiting'
+                 WHERE run_id = ?1 AND id = ?2 AND status = 'ready'",
                 params![run_id, step_id],
             )
             .map_err(|_| op_error())?;
+        if changed != 1 {
+            return Err(Error::conflict("workflow approval step is not ready"));
+        }
         // `workflow_requests` is unique per (run, step): re-asking a gate keeps a
         // still-pending request id, and a re-asked answered gate takes a fresh id
         // so the approval service presents it again.
@@ -151,10 +156,14 @@ impl SqliteWorkflowStore {
         })
     }
 
-    pub(super) fn respond(&self, request_id: &str, approved: bool) -> Result<String, Error> {
+    /// Records the answer to a pending gate request. The request must be
+    /// pending, its step `waiting` and its run not final; otherwise nothing is
+    /// written. An approval makes the step succeed and settles the run. A
+    /// rejection records the cancellation with [`cancel_unfinished`].
+    pub(super) fn respond(&self, request_id: &str, approved: bool) -> Result<GateAnswer, Error> {
         let mut connection = self.connection.lock().map_err(|_| op_error())?;
         let transaction = connection.transaction().map_err(|_| op_error())?;
-        let row = transaction
+        let (run_id, step_id, status) = transaction
             .query_row(
                 "SELECT run_id, step_id, status FROM workflow_requests WHERE id = ?1",
                 [request_id],
@@ -170,92 +179,85 @@ impl SqliteWorkflowStore {
             .map_err(|_| op_error())?
             .ok_or_else(|| Error::not_found("approval request not found"))?;
         let wanted = if approved { "approved" } else { "rejected" };
-        if row.2 == wanted {
-            return Ok(row.0);
+        if status == wanted {
+            return Ok(GateAnswer::Repeated { run_id });
         }
-        if row.2 != "pending" {
-            return Err(Error::conflict(
-                "approval request already answered differently",
-            ));
+        match status.as_str() {
+            "pending" => {}
+            "canceled" => {
+                return Err(Error::conflict(
+                    "approval request was canceled because its step no longer waits",
+                ));
+            }
+            _ => {
+                return Err(Error::conflict(
+                    "approval request already answered differently",
+                ));
+            }
         }
-        let now = timestamp();
+        let run = run_status(&transaction, &run_id)?;
+        if run.is_final() {
+            return Err(Error::conflict("workflow run already finished"));
+        }
+        let (step_status, step_result) = if approved {
+            ("succeeded", "approved")
+        } else {
+            ("canceled", "")
+        };
+        let changed = transaction
+            .execute(
+                "UPDATE workflow_steps SET status = ?3, result = ?4
+                 WHERE run_id = ?1 AND id = ?2 AND status = 'waiting'",
+                params![run_id, step_id, step_status, step_result],
+            )
+            .map_err(|_| op_error())?;
+        if changed != 1 {
+            return Err(Error::conflict("workflow approval step is not waiting"));
+        }
         transaction
             .execute(
                 "UPDATE workflow_requests SET status = ?2, responded_at = ?3 WHERE id = ?1",
-                params![request_id, wanted, now],
+                params![request_id, wanted, timestamp()],
             )
             .map_err(|_| op_error())?;
-        if approved {
+        let transition = if approved {
             // A paused run has no driver and resumes only through an explicit
             // resume or retry, so the answer settles it without one. For a
             // running or waiting run the controller launches a driver when the
             // answer leaves it running.
-            let owner = match run_status(&transaction, &row.0)? {
+            let owner = match run {
                 RunStatus::Paused => RunOwner::None,
                 _ => RunOwner::Driver,
             };
-            transaction
-                .execute(
-                    "UPDATE workflow_steps SET status = 'succeeded', result = 'approved'
-                     WHERE run_id = ?1 AND id = ?2 AND status = 'waiting'",
-                    params![row.0, row.1],
-                )
-                .map_err(|_| op_error())?;
             event(
                 &transaction,
-                &row.0,
+                &run_id,
                 "approval_approved",
-                &row.1,
+                &step_id,
                 "succeeded",
             )?;
-            advance_ready(&transaction, &row.0)?;
-            settle_run(&transaction, &row.0, owner)?;
+            advance_ready(&transaction, &run_id)?;
+            settle_run(&transaction, &run_id, owner)?
         } else {
-            transaction
-                .execute(
-                    "UPDATE workflow_steps SET status = 'canceled'
-                     WHERE run_id = ?1 AND status NOT IN ('succeeded','failed','canceled')",
-                    [row.0.as_str()],
-                )
-                .map_err(|_| op_error())?;
-            transaction
-                .execute(
-                    "UPDATE workflow_attempts SET status = 'canceled', finished_at = ?2
-                     WHERE run_id = ?1 AND status = 'running'",
-                    params![row.0, now],
-                )
-                .map_err(|_| op_error())?;
-            transaction
-                .execute(
-                    "UPDATE workflow_requests SET status = 'canceled', responded_at = ?2
-                     WHERE run_id = ?1 AND status = 'pending'",
-                    params![row.0, now],
-                )
-                .map_err(|_| op_error())?;
-            transaction
-                .execute(
-                    "UPDATE workflow_runs SET status = 'canceled', updated_at = ?2 WHERE id = ?1",
-                    params![row.0, now],
-                )
-                .map_err(|_| op_error())?;
             event(
                 &transaction,
-                &row.0,
+                &run_id,
                 "approval_rejected",
-                &row.1,
+                &step_id,
                 "canceled",
             )?;
-            event(&transaction, &row.0, "run_canceled", "", "canceled")?;
-        }
+            cancel_unfinished(&transaction, &run_id)?
+        };
         transaction.commit().map_err(|_| op_error())?;
-        Ok(row.0)
+        Ok(GateAnswer::Recorded { run_id, transition })
     }
 
-    pub(super) fn settle(&self, run_id: &str) -> Result<(), Error> {
+    pub(super) fn settle(&self, run_id: &str) -> Result<RunTransition, Error> {
         let mut connection = self.connection.lock().map_err(|_| op_error())?;
         let transaction = connection.transaction().map_err(|_| op_error())?;
-        settle_run(&transaction, run_id, RunOwner::Driver)?;
-        transaction.commit().map_err(|_| op_error())
+        let transition = settle_run(&transaction, run_id, RunOwner::Driver)?;
+        transaction.commit().map_err(|_| op_error())?;
+        Ok(transition)
     }
 
     pub(super) fn retry(&self, run_id: &str, step_id: &str) -> Result<(), Error> {

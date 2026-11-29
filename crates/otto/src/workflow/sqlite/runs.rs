@@ -109,9 +109,9 @@ impl SqliteWorkflowStore {
                         copied_step
                             .map(|step| step.transcript_path.as_str())
                             .unwrap_or(""),
-                        copied_step.map(|_| source_run_id),
-                        copied_step.map(|_| step.id.as_str()),
-                        copied_step.map(|step| step.attempt),
+                        copied_step.map(|step| step.source_run_id.as_str()),
+                        copied_step.map(|step| step.source_step_id.as_str()),
+                        copied_step.map(|step| step.source_attempt),
                     ],
                 )
                 .map_err(|_| op_error())?;
@@ -135,7 +135,9 @@ impl SqliteWorkflowStore {
         self.get_run(id)?.ok_or_else(op_error)
     }
 
-    pub(super) fn cancel_run(&self, run_id: &str) -> Result<(), Error> {
+    /// Records a cancel with [`cancel_unfinished`]. A final run is refused; a
+    /// canceling run is left as it is, since its cancellation is recorded.
+    pub(super) fn cancel_run(&self, run_id: &str) -> Result<RunTransition, Error> {
         let mut connection = self.connection.lock().map_err(|_| op_error())?;
         let transaction = connection.transaction().map_err(|_| op_error())?;
         let status: Option<String> = transaction
@@ -149,38 +151,19 @@ impl SqliteWorkflowStore {
         let Some(status) = status else {
             return Err(Error::not_found("workflow run not found"));
         };
-        if matches!(status.as_str(), "succeeded" | "failed" | "canceled") {
+        let status = RunStatus::parse(&status)?;
+        if status.is_final() {
             return Err(Error::conflict("workflow run already finished"));
         }
-        transaction
-            .execute(
-                "UPDATE workflow_steps SET status = 'canceled'
-                 WHERE run_id = ?1 AND status NOT IN ('succeeded','failed','canceled')",
-                [run_id],
-            )
-            .map_err(|_| op_error())?;
-        transaction
-            .execute(
-                "UPDATE workflow_requests SET status = 'canceled', responded_at = ?2
-                 WHERE run_id = ?1 AND status = 'pending'",
-                params![run_id, timestamp()],
-            )
-            .map_err(|_| op_error())?;
-        transaction
-            .execute(
-                "UPDATE workflow_attempts SET status = 'canceled', finished_at = ?2
-                 WHERE run_id = ?1 AND status = 'running'",
-                params![run_id, timestamp()],
-            )
-            .map_err(|_| op_error())?;
-        transaction
-            .execute(
-                "UPDATE workflow_runs SET status = 'canceled', updated_at = ?2 WHERE id = ?1",
-                params![run_id, timestamp()],
-            )
-            .map_err(|_| op_error())?;
-        event(&transaction, run_id, "run_canceled", "", "canceled")?;
-        transaction.commit().map_err(|_| op_error())
+        if status == RunStatus::Canceling {
+            return Ok(RunTransition {
+                before: status,
+                after: status,
+            });
+        }
+        let transition = cancel_unfinished(&transaction, run_id)?;
+        transaction.commit().map_err(|_| op_error())?;
+        Ok(transition)
     }
 
     pub(super) fn list_runs(&self, workspace: &str, query: &ListQuery) -> Result<Vec<Run>, Error> {

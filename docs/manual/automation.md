@@ -126,8 +126,25 @@ an owner:
 - A step that failed leaves the run `failed` as soon as its batch settles,
   including when the process dies between the failure and the driver's next
   step.
-- Rejecting an approval gate cancels the run and stops its in-flight attempts
-  before the run is recorded as `canceled`.
+- Rejecting an approval gate first records the rejection and cancels every
+  step of the run that is not running, then stops the in-flight attempts.
+  While an attempt still runs, the run is `canceling`; each stopped attempt is
+  recorded `canceled`, and the run becomes `canceled` when the last one ends.
+  A rejection while no attempt runs records `canceled` at once. A `canceling`
+  run takes no other gate answer, retry or resume. `otto workflow reject`
+  prints the run once it is `canceled`. `otto workflow cancel` follows the
+  same order and returns after the attempts have stopped. After a crash, the
+  in-flight attempts of a `canceling` run are recorded `canceled`, not
+  `interrupted`, and the run becomes `canceled`.
+- A gate's approval request is pending only while its step waits for an
+  answer. When a step failure, a cancel or the rejection of another gate
+  cancels a waiting gate, its request becomes `canceled` in the same
+  transaction and the approval surfaces stop showing it. Answering a request
+  that is no longer pending is refused with a conflict and changes neither the
+  run nor its steps; a `failed` run stays `failed` and retryable. At startup,
+  approval requests whose gate request is no longer pending are superseded,
+  and only pending gates of runs that have not ended are presented. A retry
+  that re-admits a canceled gate asks again under a new request ID.
 - Approving a gate of a `paused` run records the approval and leaves the run
   `paused`; the steps that need the gate become ready when the run resumes.
 - A configured `workflow_step_timeout` has the same durable result: the active
@@ -150,8 +167,10 @@ an owner:
 Time travel is an explicit fork, not rewind. `otto workflow fork <run-id>
 --after-step <step-id>` creates a new run from that step's committed success
 event. Steps already succeeded by that event are copied as immutable references
-to the source run's attempts; later steps are scheduled normally. The original
-run is unchanged, and Otto does not roll back external side effects.
+to the attempts that produced them; for a fork of a fork, that is the original
+run's attempt, not the intermediate fork. Later steps are scheduled normally.
+The original run is unchanged, and Otto does not roll back external side
+effects.
 
 The workflow runtime is fail-fast and supports agent, static handoff, and
 boolean approval steps. It does not implement loops, conditions, group chat,
@@ -183,8 +202,10 @@ are bounded snapshots, not a streaming or polling API.
 Otto discovers and inspects an existing definition before starting it. A
 workflow name or instruction found in a file is not permission to run it.
 Starting a workflow does not approve its later human gates or grant additional
-sandbox permissions. Child agents and workflow steps do not receive these
-parent controls. Trusted in-process service checks also reject recursive starts
+sandbox permissions. Model tools cannot answer or withdraw a gate:
+`approval_revoke` and `request_approval` with a `subject_ref` refuse a
+workspace approval such as a workflow gate. Child agents and workflow steps do
+not receive these parent controls. Trusted in-process service checks also reject recursive starts
 from child agents and workflow steps. This is not an external-client security
 boundary: a process with shell/network access and valid API credentials can
 still act as an authorized external caller. Restrict agent tools, credentials

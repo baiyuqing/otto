@@ -7,6 +7,41 @@ commit ledger; Git and release tags retain the full history. See the
 
 ## Unreleased
 
+- Workflow runs have a new status, `canceling`. Rejecting a gate or canceling
+  a run while attempts still run records the decision, cancels the other
+  steps, and keeps the run `canceling` until the attempts have stopped; each
+  is recorded `canceled` and the run becomes `canceled`, also after a crash.
+  Before, the run was recorded `canceled` while sibling attempts still ran.
+  The value appears in run JSON, `WorkflowRun.status` of the HTTP API and the
+  `otto_workflow_runs{status}` metric; `otto workflow reject` prints the run
+  once it is `canceled`. A `~/.otto/workflows.db` created before this change
+  cannot store the value: its workflow tables are recreated at the first open,
+  which removes the stored runs, and one warning line is printed.
+
+- Workflow gates follow their steps. When a step failure, a cancel or the
+  rejection of another gate cancels a waiting gate, its approval request is
+  canceled in the same transaction and the approval surfaces stop showing it;
+  at startup, approvals of gates that are no longer pending are superseded.
+  Before, the gate of a failed run stayed pending: rejecting it recorded the
+  `failed` run as `canceled`, which `--retry` then refused, and approving it
+  recorded a success that a fork copied, so the gate's dependents ran in the
+  fork. Answering such a request is now a conflict that changes nothing.
+  `otto workflow approve|reject` and `POST /v1/workflows/requests/{id}/...`
+  return an error when the approval was decided but the gate did not record
+  it, instead of reporting success. A fork of a fork now references the
+  original run's attempts. See [workflows](docs/manual/automation.md).
+
+- The model tools `approval_revoke` and `request_approval` with a
+  `subject_ref` refuse workspace approvals, such as workflow gates, and
+  requests of another session. Before, the model could withdraw a workflow
+  gate, and the approval service applied the withdrawal as a rejection that
+  canceled the run. The CLI, HTTP, TUI and chat approval surfaces still decide
+  gates.
+
+- A workflow driver that stops on an error writes `workflow_driver_error`
+  with the run status that followed, instead of `workflow_run_paused` for a
+  run that may be `waiting` or final.
+
 - Workflow runs no longer stay `running` without an owner after a crash, a
   graceful close or a step timeout. A run with an interrupted step, or with a
   ready step that no attempt claimed, is now `paused` and stays `paused` across

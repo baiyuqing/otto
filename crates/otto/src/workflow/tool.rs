@@ -125,7 +125,9 @@ pub(crate) fn status(controller: &Controller, id: &str) -> Result<serde_json::Va
             requires selecting a failed/interrupted step for explicit retry with \
             `otto workflow resume RUN_ID --retry STEP_ID`. `otto workflow resume \
             RUN_ID` without --retry does not retry failed steps and rejects paused \
-            runs. Never automatically retry uncertain effects."}),
+            runs. Canceling: a rejection or cancel is stopping in-flight attempts; \
+            the run becomes canceled and takes no answer, retry or resume. Never \
+            automatically retry uncertain effects."}),
     )
 }
 #[async_trait::async_trait]

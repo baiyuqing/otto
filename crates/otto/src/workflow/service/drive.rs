@@ -33,13 +33,7 @@ impl Controller {
                         let request_id = random_id()
                             .map_err(|_| Error::internal("generate workflow id failed"))?;
                         let request = self.store.request_approval(&request_id, run_id, &step.id)?;
-                        if let Some(service) = self
-                            .approval_service
-                            .lock()
-                            .map_err(|_| runtime_unavailable())?
-                            .as_ref()
-                            .and_then(std::sync::Weak::upgrade)
-                        {
+                        if let Some(service) = self.attached_approvals()? {
                             crate::workflow::approval::publish(&service, &self.workspace, &request)
                                 .map_err(approval_failure)?;
                         }
@@ -143,21 +137,23 @@ impl Controller {
                 }
             }
             let BatchOutcome { failed, timed_out } = outcome;
-            // A batch canceled by `cancel` or `close` belongs to that caller: the
-            // driver leaves the run status to it. A batch whose own failure
-            // canceled its attempts must still settle below.
+            // A batch canceled by a rejection, `cancel` or `close` belongs to
+            // that caller: the driver leaves the run status to it. A batch
+            // whose own failure canceled its attempts must still settle below.
             if cancel.is_cancelled() && !failed && !timed_out {
                 return Ok(());
             }
             // Each settled attempt settles the run in its own transaction; settle
             // once more so a batch that ended in failure or timeout can never leave
             // the run `running` with no owner.
-            self.store.settle(run_id)?;
+            let transition = self.store.settle(run_id)?;
+            if transition.ended() && transition.after == RunStatus::Failed {
+                self.retire_stale_gates(run_id);
+            }
+            self.log_if_ended(run_id, transition);
             if timed_out || failed {
-                self.log_run_if_final(&self.get(run_id)?);
                 return Ok(());
             }
-            self.log_run_if_final(&self.get(run_id)?);
         }
     }
 
@@ -209,7 +205,9 @@ impl Controller {
         })
     }
 
-    /// Records one settled attempt of the batch.
+    /// Records one settled attempt of the batch. An attempt that ended after
+    /// the run's cancellation is recorded as canceled whatever it returned;
+    /// in a canceling run the last such record makes the run `canceled`.
     fn settle_attempt(
         &self,
         run: &Run,
@@ -219,45 +217,41 @@ impl Controller {
     ) -> Result<(), Error> {
         let (attempt, result, canceled, attempt_timed_out, started) =
             joined.map_err(|_| Error::internal("workflow attempt task failed"))?;
-        if attempt_timed_out {
-            self.store.interrupt_attempt(
-                &attempt.run_id,
-                &attempt.step_id,
-                attempt.attempt,
-                "workflow step deadline exceeded",
-            )?;
-            self.log_step_finished(run, &attempt.step_id, "interrupted", started);
+        let (run_id, step_id, number) = (&attempt.run_id, &attempt.step_id, attempt.attempt);
+        let (transition, status) = if attempt_timed_out {
             outcome.timed_out = true;
-            return Ok(());
-        }
-        if canceled {
-            self.store
-                .cancel_attempt(&attempt.run_id, &attempt.step_id, attempt.attempt)?;
-            self.log_step_finished(run, &attempt.step_id, "canceled", started);
-            return Ok(());
-        }
-        match result {
-            Ok(result) => {
-                self.store.finish_attempt(
-                    &attempt.run_id,
-                    &attempt.step_id,
-                    attempt.attempt,
-                    Ok(&result),
-                )?;
-                self.log_step_finished(run, &attempt.step_id, "succeeded", started);
+            let error = "workflow step deadline exceeded";
+            let transition = self
+                .store
+                .interrupt_attempt(run_id, step_id, number, error)?;
+            (transition, "interrupted")
+        } else if canceled {
+            (
+                self.store.cancel_attempt(run_id, step_id, number)?,
+                "canceled",
+            )
+        } else {
+            match result {
+                Ok(result) => {
+                    let transition =
+                        self.store
+                            .finish_attempt(run_id, step_id, number, Ok(&result))?;
+                    (transition, "succeeded")
+                }
+                Err(error) => {
+                    let transition =
+                        self.store
+                            .finish_attempt(run_id, step_id, number, Err(&error))?;
+                    // The failure canceled the run's waiting gates.
+                    self.retire_stale_gates(run_id);
+                    cancel.cancel();
+                    outcome.failed = true;
+                    (transition, "failed")
+                }
             }
-            Err(error) => {
-                self.store.finish_attempt(
-                    &attempt.run_id,
-                    &attempt.step_id,
-                    attempt.attempt,
-                    Err(&error),
-                )?;
-                self.log_step_finished(run, &attempt.step_id, "failed", started);
-                cancel.cancel();
-                outcome.failed = true;
-            }
-        }
+        };
+        self.log_step_finished(run, step_id, status, started);
+        self.log_if_ended(run_id, transition);
         Ok(())
     }
 

@@ -284,7 +284,7 @@ async fn respond(server: Arc<Server>, id: String, approved: bool) -> Response {
     }
     let mut last_error = Error::not_found("approval request not found");
     for controller in controllers {
-        match controller.respond(&id, approved) {
+        match controller.respond(&id, approved).await {
             Ok(run) => {
                 return match controller.requests(&run.id) {
                     Ok(requests) => json_response(StatusCode::OK, &View { run, requests }),

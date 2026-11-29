@@ -1379,7 +1379,7 @@ components:
         forked_from_step_id: {type: string, nullable: true}
         status:
           type: string
-          enum: [running, waiting, paused, succeeded, failed, canceled]
+          enum: [running, waiting, paused, canceling, succeeded, failed, canceled]
         created_at: {type: string}
         steps:
           type: array
@@ -4609,7 +4609,10 @@ paths:
         "403":
           $ref: "#/components/responses/Forbidden"
         "409":
-          description: Request conflict
+          description: >-
+            The request is not pending (answered differently, or canceled with
+            its step), the run ended, or the approval was decided but the gate
+            did not record it; nothing changed.
         "503":
           description: Workflow store unavailable
   /v1/workflows/requests/{id}/reject:
@@ -4619,7 +4622,10 @@ paths:
       summary: Reject one durable workflow gate and cancel the run
       responses:
         "200":
-          description: Gate rejected; the run is canceled and its in-flight attempts stop
+          description: >-
+            Gate rejected. Steps that are not running are canceled and the
+            in-flight attempts are stopped; the run is `canceling` until the
+            last attempt ends, then `canceled`.
           content:
             application/json:
               schema:
@@ -4629,7 +4635,10 @@ paths:
         "403":
           $ref: "#/components/responses/Forbidden"
         "409":
-          description: Request conflict
+          description: >-
+            The request is not pending (answered differently, or canceled with
+            its step), the run ended, or the approval was decided but the gate
+            did not record it; nothing changed.
         "503":
           description: Workflow store unavailable
   /v1/workspaces:

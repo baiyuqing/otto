@@ -7,6 +7,10 @@ commit ledger; Git and release tags retain the full history. See the
 
 ## Unreleased
 
+- In the terminal UI, dragging a text selection to the top or bottom of the
+  transcript now scrolls and extends the selection, so releasing the mouse can
+  copy text across several screens.
+
 - Workflow runs have a new status, `canceling`. Rejecting a gate or canceling
   a run while attempts still run records the decision, cancels the other
   steps, and keeps the run `canceling` until the attempts have stopped; each

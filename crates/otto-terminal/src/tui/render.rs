@@ -24,6 +24,13 @@ use otto_platform::deadline::round_to_seconds;
 /// Draws one frame.
 pub(crate) fn draw(frame: &mut Frame, app: &App) {
     let area = frame.area();
+    if app.observer.active
+        || app.has_surface()
+        || area.width < MIN_TERMINAL_WIDTH
+        || area.height < MIN_TERMINAL_HEIGHT
+    {
+        app.transcript_selection.reset();
+    }
     let active = app.active_view().zip(app.surfaces.top());
     if area.width < MIN_TERMINAL_WIDTH || area.height < MIN_TERMINAL_HEIGHT {
         frame.render_widget(
@@ -257,6 +264,8 @@ fn draw_transcript(frame: &mut Frame, app: &App, area: Rect) {
     // knows how the entries wrap at this width.
     app.max_scroll.set(bottom);
     let top = app.scroll.map_or(bottom, |top| top.min(bottom)) as usize;
+    app.transcript_selection
+        .viewport(area, top, cache.row_count(), app.show_details);
     let window_end = top + height;
     // Only the visible rows are cloned out of the cache.
     let mut window = cache.rows(top..window_end);
@@ -272,6 +281,7 @@ fn draw_transcript(frame: &mut Frame, app: &App, area: Rect) {
     // could keep a gutter marker on each one, and re-wrapping here would
     // split those rows again and lose the alignment.
     frame.render_widget(Paragraph::new(Text::from(window)), area);
+    app.transcript_selection.highlight(frame.buffer_mut());
 }
 
 /// Spinner frames, in order.
@@ -294,7 +304,15 @@ fn spinner_frame(elapsed: Duration) -> &'static str {
 
 /// Only animated or time-dependent surfaces need timer-driven redraws.
 pub(super) fn needs_animation(app: &App) -> bool {
-    app.busy() || app.has_surface() || needs_task_clock(&app.tasks)
+    app.transcript_selection.active()
+        || app.busy()
+        || app.has_surface()
+        || needs_task_clock(&app.tasks)
+}
+
+pub(super) fn animation_tick(app: &mut App) -> bool {
+    super::transcript_selection::tick(app);
+    needs_animation(app)
 }
 
 /// The line shown under the transcript while a turn is in flight: the phase

@@ -80,7 +80,7 @@ pub(super) fn drive_turn<B: Backend, T, E>(
                     frame_gate::Redraw::None
                 }
                 _=frames.tick()=>{
-                    if render::needs_animation(app) {
+                    if render::animation_tick(app) {
                         frame_gate::Redraw::Immediate
                     } else {
                         frame_gate::Redraw::None

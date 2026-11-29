@@ -187,7 +187,7 @@ pub(super) async fn run_loop<B: TerminalBackend>(
             }
             Ev::Tick => {
                 ui.app.poll_observer();
-                if render::needs_animation(&ui.app) {
+                if render::animation_tick(&mut ui.app) {
                     frame_gate::Redraw::Immediate
                 } else {
                     frame_gate::Redraw::None

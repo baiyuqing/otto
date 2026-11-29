@@ -32,6 +32,9 @@ mod render;
 mod scroll_tests;
 mod selection;
 mod transcript;
+mod transcript_selection;
+#[cfg(test)]
+mod transcript_selection_tests;
 mod widgets;
 
 use std::future::Future;
@@ -119,6 +122,18 @@ fn apply_selection<B: Backend>(
     col: u16,
     row: u16,
 ) -> Result<Option<String>, ReplError> {
+    let document = !app.observer.active
+        && !app.has_surface()
+        && app.transcript_selection.apply(phase, col, row);
+    if document {
+        app.selection = None;
+        redraw(terminal, app)?;
+        return Ok(if phase == DragPhase::End {
+            app.transcript_selection.text(app)
+        } else {
+            None
+        });
+    }
     match phase {
         DragPhase::Start => app.selection = Some(Selection::new(col, row)),
         // A drag that started before Otto was listening has no anchor.
@@ -273,7 +288,7 @@ async fn run_app<B: Backend>(
             }
             IdleEvent::Animation => {
                 app.poll_observer();
-                render::needs_animation(&app)
+                render::animation_tick(&mut app)
             }
             IdleEvent::FeaturesTick => {
                 app.tick_features();
@@ -480,6 +495,7 @@ async fn apply_input<B: Backend>(
     match event {
         #[cfg(unix)]
         TuiEvent::Suspend(_reader_parked) => {
+            app.transcript_selection.reset();
             app.program_status.suspend();
             let result = job_control::suspend(terminal).await;
             app.program_status.resume();
@@ -492,6 +508,7 @@ async fn apply_input<B: Backend>(
             Ok(app.handle_key(key, backend, cancel))
         }
         TuiEvent::Paste(text) => {
+            app.transcript_selection.reset();
             app.insert_text(&text);
             Ok(None)
         }

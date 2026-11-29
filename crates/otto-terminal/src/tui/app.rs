@@ -122,6 +122,7 @@ pub(crate) struct App {
     /// Rendered transcript rows kept between frames; synced by the renderer.
     pub transcript_cache: std::cell::RefCell<super::transcript::render_cache::RenderCache>,
     pub selection: Option<Selection>,
+    pub transcript_selection: super::transcript_selection::TranscriptSelection,
     pub show_details: bool,
     pub tasks: Vec<Task>,
     pub observer: super::observer::Observer,
@@ -209,6 +210,7 @@ impl App {
             max_scroll: Default::default(),
             transcript_cache: Default::default(),
             selection: None,
+            transcript_selection: Default::default(),
             show_details: false,
             tasks: Vec::new(),
             observer: Default::default(),

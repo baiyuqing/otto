@@ -268,9 +268,12 @@ capability.
 - The composer shows at least 3 input rows even when empty or short, and
   grows with wrapped input up to 12 rows before it scrolls instead of
   growing further.
-- Mouse wheel scrolls; left-drag copies visible transcript text on release,
-  without gutters/padding but preserving code indentation. Any key/wheel clears
-  the highlight. Clipboard support requires a host helper.
+- Mouse wheel scrolls the transcript. To select across screens, drag with the
+  left button held to the top or bottom of the transcript and keep it there.
+  The transcript scrolls and the selection grows until you release the button
+  or move away from the edge. Releasing copies the selected text without gutters
+  or padding, preserving code indentation. Any key/wheel clears the highlight.
+  Clipboard support requires a host helper.
 - The task panel shows up to four rows for this session's queued/running
   children; `/agents` includes other sessions and completed tasks.
 - The footer shows model, approval mode, token totals/cache share, context,
@@ -368,7 +371,7 @@ still running.
 | `Ctrl+O` | Toggle a tool call between its folded summary and full arguments/output |
 | `F6` (configurable) | Toggle the read-only sub-agent observer; `[ui.observer]` customizes toggle/open/back bindings |
 | `F8` / `F9` (local macOS TUI) | Paste an image from the clipboard / remove the last draft image |
-| Left-button drag | Select visible text and copy it to the clipboard on release |
+| Left-button drag | Select text and copy it on release; hold at a transcript edge to scroll and extend the selection |
 | Mouse wheel, `PgUp` / `PgDn` | Navigate the focused screen control, or scroll the transcript |
 | `Home` / `End` | Move the cursor to the start or end of the composer |
 | `Ctrl+End` | Jump to the transcript bottom and resume following new messages (with no feature screen open) |

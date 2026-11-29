@@ -10,6 +10,7 @@ impl App {
         cancel: &CancellationToken,
     ) -> Option<Action> {
         self.selection = None;
+        self.transcript_selection.reset();
         if super::super::input::is_ctrl_c(key) {
             if self.busy() {
                 return Some(Action::CancelTurn);

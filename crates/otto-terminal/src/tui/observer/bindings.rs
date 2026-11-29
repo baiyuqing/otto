@@ -9,8 +9,6 @@ pub(crate) struct Bindings {
     toggle: Option<KeyEvent>,
     open: Option<KeyEvent>,
     back: Option<KeyEvent>,
-    workflow: Option<KeyEvent>,
-    pub workflow_label: String,
     pub label: String,
     pub back_label: String,
     pub entry_label: String,
@@ -27,23 +25,6 @@ impl Bindings {
         let toggle = parse_key(&bindings.toggle)?;
         let open = parse_key(&bindings.open)?;
         let back = parse_key(&bindings.back)?;
-        let workflow = parse_key(&bindings.workflow)?;
-        // Existing F6 bindings (including user overrides) retain precedence.
-        if workflow.is_some_and(|key| [toggle, open, back].contains(&Some(key))) {
-            return Err("ui.observer.workflow collides with an existing observer binding".into());
-        }
-        if workflow.is_some_and(|key| {
-            matches!(key.code, KeyCode::Enter | KeyCode::Tab | KeyCode::BackTab | KeyCode::Esc)
-                || (matches!(key.code, KeyCode::Char(_))
-                    && !key.modifiers.intersects(KeyModifiers::CONTROL | KeyModifiers::ALT))
-                || (key.modifiers.contains(KeyModifiers::CONTROL)
-                    && matches!(key.code,
-                        KeyCode::Char(character) if "aceouvsjm".contains(character.to_ascii_lowercase())))
-                || (key.modifiers.is_empty() && !matches!(key.code, KeyCode::F(_)))
-                || (key.code == KeyCode::End && key.modifiers.contains(KeyModifiers::CONTROL))
-        }) {
-            return Err("ui.observer.workflow must not override composer or navigation controls".into());
-        }
         if toggle.is_none() && (open.is_none() || back.is_none()) {
             return Err("ui.observer needs a toggle, or both open and back bindings".into());
         }
@@ -118,17 +99,21 @@ impl Bindings {
             toggle,
             open,
             back,
-            workflow,
-            workflow_label: escape_single_line_text(bindings.workflow.trim()),
             label: labels,
             back_label,
             entry_label,
         })
     }
 
-    pub fn workflow(&self, key: KeyEvent) -> bool {
-        matches_key(self.workflow, key)
+    pub fn workflow_available(&self) -> bool {
+        let f7 = KeyEvent::new(KeyCode::F(7), KeyModifiers::NONE);
+        !self.toggle(f7) && !self.open(f7) && !self.back(f7)
     }
+
+    pub fn workflow(&self, key: KeyEvent) -> bool {
+        key.code == KeyCode::F(7) && key.modifiers.is_empty() && self.workflow_available()
+    }
+
     pub fn toggle(&self, key: KeyEvent) -> bool {
         matches_key(self.toggle, key)
     }
@@ -234,27 +219,20 @@ mod tests {
     use super::*;
 
     #[test]
-    fn workflow_respects_composer_controls_and_existing_observer_keys() {
-        for workflow in [
-            "Ctrl+A", "Ctrl+E", "Ctrl+O", "Ctrl+U", "Ctrl+V", "Ctrl+S", "Up", "Esc", "F6",
-        ] {
-            assert!(
-                Bindings::parse(&ObserverBindings {
-                    workflow: workflow.into(),
-                    ..Default::default()
-                })
-                .is_err(),
-                "{workflow}"
-            );
+    fn fixed_workflow_key_yields_to_existing_observer_bindings() {
+        let f7 = KeyEvent::new(KeyCode::F(7), KeyModifiers::NONE);
+        assert!(Bindings::default().workflow(f7));
+        for action in ["toggle", "open", "back"] {
+            let mut config = ObserverBindings::default();
+            match action {
+                "toggle" => config.toggle = "F7".into(),
+                "open" => config.open = "F7".into(),
+                _ => config.back = "F7".into(),
+            }
+            let keys = Bindings::parse(&config).unwrap();
+            assert!(!keys.workflow(f7));
+            assert!(keys.toggle(f7) || keys.open(f7) || keys.back(f7));
         }
-        let keys = Bindings::parse(&ObserverBindings {
-            workflow: "Alt+w".into(),
-            ..Default::default()
-        })
-        .unwrap();
-        assert!(keys.workflow(KeyEvent::new(KeyCode::Char('w'), KeyModifiers::ALT)));
-        assert!(!keys.workflow(KeyEvent::new(KeyCode::F(7), KeyModifiers::NONE)));
-        assert!(keys.toggle(KeyEvent::new(KeyCode::F(6), KeyModifiers::NONE)));
     }
 
     #[test]
@@ -271,7 +249,6 @@ mod tests {
             toggle: String::new(),
             open: "Ctrl+Left".into(),
             back: "Ctrl+Right".into(),
-            ..Default::default()
         })
         .unwrap();
         assert!(bindings.open(KeyEvent::new(KeyCode::Left, KeyModifiers::CONTROL)));
@@ -391,7 +368,6 @@ mod tests {
                 toggle: String::new(),
                 open: "F7".into(),
                 back: String::new(),
-                ..Default::default()
             },
         ] {
             assert!(Bindings::parse(&config).is_err());

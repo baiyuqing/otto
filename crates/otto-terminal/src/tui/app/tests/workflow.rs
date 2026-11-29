@@ -173,7 +173,7 @@ fn workflow_reads_coalesce_and_session_operations_invalidate_queued_reads() {
 }
 
 #[test]
-fn workflow_f6_returns_to_existing_observer_and_disabled_key_is_inert() {
+fn workflow_f6_returns_to_existing_observer_and_legacy_f7_still_toggles_it() {
     let (mut app, remote) = app();
     press(&mut app, &remote, KeyCode::F(7));
     press(&mut app, &remote, KeyCode::F(6));
@@ -181,12 +181,13 @@ fn workflow_f6_returns_to_existing_observer_and_disabled_key_is_inert() {
     assert!(app.observer.active);
     app.observer.bindings =
         crate::tui::observer::bindings::Bindings::parse(&otto_core::config::ui::ObserverBindings {
-            workflow: String::new(),
+            toggle: "F7".into(),
             ..Default::default()
         })
         .unwrap();
     press(&mut app, &remote, KeyCode::F(7));
     assert!(app.workflow_page().is_none());
+    assert!(!app.observer.active);
 }
 
 #[test]
@@ -248,12 +249,11 @@ fn workflow_does_not_capture_approval_surface_keys() {
 }
 
 #[test]
-fn workflow_binding_collision_rejected_without_stealing_f6() {
-    let mut config = otto_core::config::ui::ObserverBindings::default();
-    config.workflow = "F6".into();
-    assert!(crate::tui::observer::bindings::Bindings::parse(&config).is_err());
-    config.toggle = "F8".into();
-    config.workflow = "F7".into();
+fn workflow_fixed_f7_coexists_with_custom_subagent_toggle() {
+    let config = otto_core::config::ui::ObserverBindings {
+        toggle: "F8".into(),
+        ..Default::default()
+    };
     let (mut app, remote) = app();
     app.observer.bindings = crate::tui::observer::bindings::Bindings::parse(&config).unwrap();
     press(&mut app, &remote, KeyCode::F(8));

@@ -73,17 +73,19 @@ pub(crate) fn footer_text(app: &App) -> String {
             app.observer.bindings.entry_label
         );
     }
-    if app.connected && !app.observer.bindings.workflow_label.is_empty() {
+    if app.connected {
         let hint = match app.workflow.activity {
             Activity::Known { waiting, .. } if waiting > 0 => Some("workflow waiting"),
             Activity::Known { running, .. } if running > 0 => Some("workflow running"),
             _ => None,
         };
         if let Some(hint) = hint {
-            text = format!(
-                "{hint} · {} to view | {text}",
-                app.observer.bindings.workflow_label
-            );
+            let shortcut = if app.observer.bindings.workflow_available() {
+                " · F7 to view"
+            } else {
+                ""
+            };
+            text = format!("{hint}{shortcut} | {text}");
         }
     }
     match &app.status {

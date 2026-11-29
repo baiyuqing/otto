@@ -292,8 +292,9 @@ Press `F7` in the main conversation to see workflow **runs** in this workspace.
 You do not need to open the page first: while a run is active, the main view
 shows workflow activity and the key to open the observer. Runs waiting for
 approval are identified separately. The hint disappears once no runs are
-active, without adding messages to the conversation. To change the shortcut,
-set `workflow = "Alt+w"` under `[ui.observer]`; an empty value disables it.
+active, without adding messages to the conversation. F7 is fixed. If an existing sub-agent
+observer binding already uses F7, that binding keeps precedence and the
+workflow activity hint omits the shortcut.
 
 Read the graph from left to right. Each node is a **step**, not a distinct
 agent: two steps may call the same agent, and an approval step calls none.

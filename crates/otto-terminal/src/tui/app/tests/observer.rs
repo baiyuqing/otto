@@ -109,7 +109,6 @@ fn observer_help_shows_actual_configured_keys() {
             toggle: "F8".into(),
             open: "Ctrl+Left".into(),
             back: "Ctrl+Right".into(),
-            workflow: "F7".into(),
         })
         .unwrap();
     app.dispatch_line(

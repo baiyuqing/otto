@@ -31,21 +31,17 @@ async fn workflow_hint_is_drawn_in_main_footer_and_tracks_activity() {
         running: 0,
         waiting: 1,
     };
-    app.observer.bindings = Bindings::parse(&ObserverBindings {
-        workflow: "Alt+w".into(),
-        ..Default::default()
-    })
-    .unwrap();
-    assert!(rendered(&app, 80, 20).contains("workflow waiting · Alt+w to view"));
     app.connected = false;
     assert!(!rendered(&app, 80, 20).contains("workflow waiting"));
     app.connected = true;
     app.observer.bindings = Bindings::parse(&ObserverBindings {
-        workflow: String::new(),
+        toggle: "F7".into(),
         ..Default::default()
     })
     .unwrap();
-    assert!(!rendered(&app, 80, 20).contains("workflow waiting"));
+    let screen = rendered(&app, 80, 20);
+    assert!(screen.contains("workflow waiting"));
+    assert!(!screen.contains("F7 to view"));
     assert_eq!(app.entries.len(), before);
 }
 
@@ -65,7 +61,6 @@ async fn observer_hint_uses_the_configured_entry_key_not_the_back_key() {
             toggle: toggle.into(),
             open: open.into(),
             back: back.into(),
-            workflow: String::new(),
         })
         .expect("valid observer bindings");
         let footer = footer_text(&app);

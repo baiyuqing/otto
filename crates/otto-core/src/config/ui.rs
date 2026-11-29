@@ -10,7 +10,7 @@ use super::ConfigError;
 pub struct Ui {
     #[serde(default)]
     pub mode: String,
-    /// Client-side keys for the read-only sub-agent and workflow observers.
+    /// Client-side keys for the read-only sub-agent observer.
     #[serde(default)]
     pub observer: ObserverBindings,
 }
@@ -23,8 +23,6 @@ pub struct ObserverBindings {
     pub toggle: String,
     pub open: String,
     pub back: String,
-    /// Read-only workflow observer key; empty disables it.
-    pub workflow: String,
 }
 
 impl Default for ObserverBindings {
@@ -33,7 +31,6 @@ impl Default for ObserverBindings {
             toggle: "F6".into(),
             open: String::new(),
             back: "Esc".into(),
-            workflow: "F7".into(),
         }
     }
 }
@@ -116,11 +113,6 @@ mod tests {
         assert_eq!(file.ui.observer.toggle, "");
         assert_eq!(file.ui.observer.open, "Ctrl+Left");
         assert_eq!(file.ui.observer.back, "Ctrl+Right");
-        assert_eq!(file.ui.observer.workflow, "F7");
-        let disabled: File = toml::from_str("[ui.observer]\nworkflow = \"\"\n").unwrap();
-        assert_eq!(disabled.ui.observer.workflow, "");
-        let custom: File = toml::from_str("[ui.observer]\nworkflow = \"Alt+w\"\n").unwrap();
-        assert_eq!(custom.ui.observer.workflow, "Alt+w");
         assert!(toml::from_str::<File>("[ui.observer]\ntoggl = \"F6\"\n").is_err());
     }
 

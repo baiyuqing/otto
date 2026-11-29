@@ -42,6 +42,7 @@ mod observer;
 mod queued_input;
 mod requests;
 mod submission;
+pub(super) mod workflow;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct TurnStatus {
@@ -133,6 +134,7 @@ pub(crate) struct App {
     pub tasks: Vec<Task>,
     pub observer: super::observer::Observer,
     observer_refreshed: Option<Instant>,
+    pub(crate) workflow: workflow::Workflow,
     pub(crate) attached: bool,
     pub driver: Option<Driver>,
     pub geometry: RefCell<Geometry>,
@@ -246,6 +248,7 @@ impl App {
             tasks: Vec::new(),
             observer: Default::default(),
             observer_refreshed: None,
+            workflow: Default::default(),
             attached: matches!(backend, Backend::Attach(_)),
             driver: None,
             geometry: Default::default(),

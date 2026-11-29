@@ -48,6 +48,7 @@ mod status_cases;
 mod steer_interrupt_cases;
 mod turns_cases;
 mod wake_cases;
+mod workflow_observer_cases;
 mod workspace_cases;
 mod workspace_diff_cases;
 

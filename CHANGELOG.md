@@ -7,6 +7,11 @@ commit ledger; Git and release tags retain the full history. See the
 
 ## Unreleased
 
+- The terminal UI shows a workflow activity hint on the main page. Press `F7`
+  to follow a run's dependency graph and step status, or choose a past run,
+  without interrupting the conversation. Attached terminals observe the
+  workspace on the server.
+
 - In the terminal UI, `/workflows` lists the current workspace's workflow
   definitions by name and description without starting a run, calling the
   model, or acquiring the workflow runtime lock.

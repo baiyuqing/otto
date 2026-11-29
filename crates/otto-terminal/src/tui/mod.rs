@@ -36,6 +36,7 @@ mod transcript_selection;
 #[cfg(test)]
 mod transcript_selection_tests;
 mod widgets;
+mod workflow_observer;
 
 use std::future::Future;
 use std::io;
@@ -288,6 +289,7 @@ async fn run_app<B: Backend>(
             }
             IdleEvent::Animation => {
                 app.poll_observer();
+                app.poll_workflow();
                 render::animation_tick(&mut app)
             }
             IdleEvent::FeaturesTick => {

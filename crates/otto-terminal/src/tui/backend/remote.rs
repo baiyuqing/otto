@@ -80,6 +80,21 @@ async fn remote_call(remote: &Remote, ticket: &Ticket, request: Request) -> Resu
             .await
             .map(Reply::ObserverSnapshot)
             .map_err(|error| error.to_string()),
+        Request::WorkflowObserver(selected) => client
+            .workflow_observer(session, selected.as_deref())
+            .await
+            .map(Reply::WorkflowObserver)
+            .map_err(|error| error.to_string()),
+        Request::WorkflowActivity => {
+            let activity = client
+                .workflow_activity(session)
+                .await
+                .map_err(|error| error.to_string())?;
+            Ok(Reply::WorkflowActivity {
+                running: activity.running,
+                waiting: activity.waiting,
+            })
+        }
         Request::Agents(query) => client
             .tasks(&query)
             .await

@@ -41,6 +41,7 @@ pub mod turn;
 mod turn_routes;
 mod turn_runner;
 mod wake_replies;
+mod workflow_observer;
 pub mod workflows;
 mod workspace_factory;
 pub mod workspaces;
@@ -536,6 +537,8 @@ pub(crate) fn api_routes() -> OperationRoutes {
         .add(Op::SessionWakeReplies, wake_replies::list)
         .add(Op::SessionTaskList, tasks::list)
         .add(Op::SessionTaskObserver, tasks::observer)
+        .add(Op::SessionWorkflowObserver, workflow_observer::snapshot)
+        .add(Op::SessionWorkflowActivity, workflow_observer::activity)
         .add(Op::SessionDeliveryGet, delivery::get)
         .add(Op::SessionTaskGet, tasks::get)
         .add(Op::SessionTaskCancel, tasks::cancel)

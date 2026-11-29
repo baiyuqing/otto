@@ -129,7 +129,6 @@ pub struct Options {
     /// ids and model names.
     pub remote_listener: bool,
     pub logger: Option<Arc<Logger>>,
-    pub workflows: Option<Arc<otto::workflow::Controller>>,
     /// The scheduled-delivery store shared by every workspace; `None` when
     /// `~/.otto/schedule.db` could not be opened.
     pub schedule: Option<Arc<dyn otto::schedule::ScheduleStore>>,
@@ -300,7 +299,6 @@ pub struct Server {
     /// `None` keeps every open session, whatever the count.
     max_open_sessions: Option<usize>,
     cancel: CancellationToken,
-    workflows: Option<Arc<otto::workflow::Controller>>,
     schedule: Option<Arc<dyn otto::schedule::ScheduleStore>>,
     /// Bumped whenever a `GET /v1/status` snapshot could change: a session
     /// opened or closed, a turn started or finished, a task registry update,
@@ -351,7 +349,6 @@ impl Server {
             session_idle_timeout: options.session_idle_timeout,
             max_open_sessions: options.max_open_sessions,
             cancel: CancellationToken::new(),
-            workflows: options.workflows,
             schedule: options.schedule,
             status_changed: watch::channel(0).0,
         })
@@ -373,8 +370,8 @@ impl Server {
 
     /// Cancels every in-flight turn, then closes every open controller.
     pub async fn close(&self) -> Result<(), String> {
-        if let Some(workflows) = &self.workflows {
-            workflows.close().await;
+        for controller in self.factory.workflow_controllers().await {
+            controller.close().await;
         }
         let sessions: Vec<Arc<OpenSession>> = {
             let mut map = self

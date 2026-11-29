@@ -1,6 +1,7 @@
 //! Workflow definition catalog, parsing and validation.
 
 use super::*;
+use crate::sandbox::WritePattern;
 use otto_platform::hex::to_hex;
 
 #[derive(Clone, Debug, Default)]
@@ -116,33 +117,33 @@ impl Catalog {
     }
 }
 
+/// Rejects two steps that may run concurrently when both can write and their
+/// write scopes overlap. Agent and handoff steps both run an agent; other
+/// steps write nothing.
 pub(crate) fn validate_write_coordination(definition: &Definition) -> Result<(), Error> {
     let agents: HashMap<&str, &AgentSnapshot> = definition
         .agents
         .iter()
         .map(|agent| (agent.name.as_str(), agent))
         .collect();
-    for (left_index, left) in definition.steps.iter().enumerate() {
-        if left.kind != StepKind::Agent {
+    let mut writers = Vec::new();
+    for step in &definition.steps {
+        if !matches!(step.kind, StepKind::Agent | StepKind::Handoff) {
             continue;
         }
-        let Some(left_agent) = agents.get(left.agent.as_str()) else {
+        let Some(agent) = agents.get(step.agent.as_str()) else {
             continue;
         };
-        let Some(left_writer) = writer_scope(left_agent) else {
-            continue;
-        };
-        for right in definition.steps.iter().skip(left_index + 1) {
-            if right.kind != StepKind::Agent || ordered_by_dependency(definition, left, right) {
+        if let Some(scope) = writer_scope(agent)? {
+            writers.push((step, scope));
+        }
+    }
+    for (index, (left, left_writer)) in writers.iter().enumerate() {
+        for (right, right_writer) in writers.iter().skip(index + 1) {
+            if ordered_by_dependency(definition, left, right) {
                 continue;
             }
-            let Some(right_agent) = agents.get(right.agent.as_str()) else {
-                continue;
-            };
-            let Some(right_writer) = writer_scope(right_agent) else {
-                continue;
-            };
-            if writer_scopes_conflict(&left_writer, &right_writer) {
+            if writer_scopes_conflict(left_writer, right_writer) {
                 return Err(Error::invalid(format!(
                     "steps {:?} and {:?} may run concurrently and both can write; add a dependency or use disjoint owned_paths write policies",
                     left.id, right.id
@@ -153,53 +154,57 @@ pub(crate) fn validate_write_coordination(definition: &Definition) -> Result<(),
     Ok(())
 }
 
+/// What one writing step may write.
 #[derive(Debug, PartialEq, Eq)]
-enum WriterScope<'a> {
+enum WriterScope {
+    /// `single_writer`: the whole workspace.
     Global,
-    Owned(&'a [String]),
+    /// `owned_paths`: the paths matching these patterns, for `write`, `edit`
+    /// and the Bash sandbox alike.
+    Owned(Vec<WritePattern>),
 }
 
-fn writer_scope(agent: &AgentSnapshot) -> Option<WriterScope<'_>> {
+/// The native tools that write workspace files. `read_only` and
+/// `propose_only` agents may hold them because the child runtime refuses
+/// `write` and `edit` and limits Bash to the private directories.
+const MUTATION_TOOLS: [&str; 3] = ["write", "edit", "bash"];
+
+fn writer_scope(agent: &AgentSnapshot) -> Result<Option<WriterScope>, Error> {
     if !agent_can_mutate(agent) {
-        return None;
+        return Ok(None);
     }
-    match agent.write_policy {
+    Ok(match agent.write_policy {
         SnapshotWritePolicy::ReadOnly | SnapshotWritePolicy::ProposeOnly => None,
         SnapshotWritePolicy::SingleWriter => Some(WriterScope::Global),
-        SnapshotWritePolicy::OwnedPaths => Some(WriterScope::Owned(&agent.write_paths)),
-    }
+        SnapshotWritePolicy::OwnedPaths => Some(WriterScope::Owned(
+            agent
+                .write_paths
+                .iter()
+                .map(|pattern| {
+                    WritePattern::parse(pattern)
+                        .map_err(|error| Error::invalid(format!("agent {:?}: {error}", agent.name)))
+                })
+                .collect::<Result<_, _>>()?,
+        )),
+    })
 }
 
+/// An agent without a `tools` list gets every child tool, so it can write.
 fn agent_can_mutate(agent: &AgentSnapshot) -> bool {
     agent.tools.as_ref().is_none_or(|tools| {
         tools
             .iter()
-            .any(|tool| matches!(tool.as_str(), "write" | "edit"))
+            .any(|tool| MUTATION_TOOLS.contains(&tool.as_str()))
     })
 }
 
-fn writer_scopes_conflict(left: &WriterScope<'_>, right: &WriterScope<'_>) -> bool {
+fn writer_scopes_conflict(left: &WriterScope, right: &WriterScope) -> bool {
     match (left, right) {
         (WriterScope::Global, _) | (_, WriterScope::Global) => true,
-        (WriterScope::Owned(left), WriterScope::Owned(right)) => left.iter().any(|left| {
-            right
-                .iter()
-                .any(|right| ownership_patterns_overlap(left, right))
-        }),
+        (WriterScope::Owned(left), WriterScope::Owned(right)) => left
+            .iter()
+            .any(|left| right.iter().any(|right| left.overlaps(right))),
     }
-}
-
-fn ownership_patterns_overlap(left: &str, right: &str) -> bool {
-    left == right
-        || pattern_prefix(left).is_some_and(|prefix| right.starts_with(prefix))
-        || pattern_prefix(right).is_some_and(|prefix| left.starts_with(prefix))
-}
-
-fn pattern_prefix(pattern: &str) -> Option<&str> {
-    pattern
-        .strip_suffix("/**")
-        .or_else(|| pattern.strip_suffix("/*"))
-        .or_else(|| pattern.split_once('*').map(|(prefix, _)| prefix))
 }
 
 fn ordered_by_dependency(definition: &Definition, left: &Step, right: &Step) -> bool {

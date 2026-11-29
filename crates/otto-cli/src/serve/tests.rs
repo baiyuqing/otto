@@ -327,7 +327,7 @@ fn a_prefix_lookalike_sibling_of_a_trusted_directory_is_not_admitted() {
 fn dummy_host(workspace_root: &Path, session_root: &Path) -> Arc<WorkspaceHost> {
     Arc::new(WorkspaceHost {
         builder: Arc::new(otto::fixtures::builder(workspace_root, session_root)),
-        workflows: None,
+        runtime: Runtime::default(),
         delivery_setup: None,
         reloader: None,
     })

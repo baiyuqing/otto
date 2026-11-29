@@ -1386,6 +1386,44 @@ components:
           items:
             $ref: "#/components/schemas/WorkflowStep"
       required: [id, workflow, workspace, profile, provider, model, input, forked_from_run_id, forked_from_event_seq, forked_from_step_id, status, created_at, steps]
+    WorkflowRunSummary:
+      type: object
+      description: A run in a list page. It omits the run `input` and each step's `prompt`, `result` and `error`, which `GET /v1/workflows/{id}` returns.
+      properties:
+        id: {type: string}
+        workflow: {type: string}
+        workspace: {type: string}
+        profile: {type: string}
+        provider: {type: string}
+        model: {type: string}
+        forked_from_run_id: {type: string, nullable: true}
+        forked_from_event_seq: {type: integer, nullable: true}
+        forked_from_step_id: {type: string, nullable: true}
+        status:
+          type: string
+          enum: [running, waiting, paused, succeeded, failed, canceled]
+        created_at: {type: string}
+        steps:
+          type: array
+          items:
+            type: object
+            properties:
+              id: {type: string}
+              kind: {type: string, enum: [agent, approval, handoff]}
+              agent: {type: string}
+              needs:
+                type: array
+                items: {type: string}
+              status:
+                type: string
+                enum: [pending, ready, running, waiting, succeeded, failed, canceled, interrupted]
+              attempt: {type: integer}
+              transcript_path: {type: string}
+              source_run_id: {type: string, nullable: true}
+              source_step_id: {type: string, nullable: true}
+              source_attempt: {type: integer, nullable: true}
+            required: [id, kind, agent, needs, status, attempt, transcript_path, source_run_id, source_step_id, source_attempt]
+      required: [id, workflow, workspace, profile, provider, model, forked_from_run_id, forked_from_event_seq, forked_from_step_id, status, created_at, steps]
     WorkflowRequest:
       type: object
       properties:
@@ -1411,7 +1449,7 @@ components:
         runs:
           type: array
           items:
-            $ref: "#/components/schemas/WorkflowRun"
+            $ref: "#/components/schemas/WorkflowRunSummary"
         next_before:
           type: string
           description: Cursor for the next page; empty on the last page.

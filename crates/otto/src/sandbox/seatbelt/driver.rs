@@ -41,6 +41,7 @@ use crate::sandbox::{
 
 mod checks;
 mod driver_impl;
+mod scoped_profiles;
 mod startup_probe;
 mod stderr_filter;
 use checks::*;
@@ -119,6 +120,8 @@ pub(crate) struct SeatbeltDriver {
     progress: Condvar,
     /// Streams the sandbox's denial events; `None` when `log` cannot start.
     monitor: Option<violations::Monitor>,
+    /// Profiles for write scopes other than the workspace.
+    scoped: tokio::sync::Mutex<scoped_profiles::ScopedProfiles>,
 }
 
 impl std::fmt::Debug for SeatbeltDriver {
@@ -235,6 +238,7 @@ impl SeatbeltDriver {
             read_paths: options.read_paths.clone(),
             deny_read_paths: options.deny_read_paths.clone(),
             network: Some(network),
+            write_scope: crate::sandbox::WriteScope::Workspace,
         };
         let generated = profile::generate(&profile_options);
         let Ok(generated) = generated else {
@@ -274,6 +278,7 @@ impl SeatbeltDriver {
             inner: Mutex::new(Inner::default()),
             progress: Condvar::new(),
             monitor,
+            scoped: tokio::sync::Mutex::default(),
         };
         match driver.run_startup_self_test(cancel).await {
             Ok(()) => Ok(driver),
@@ -346,7 +351,9 @@ impl SeatbeltDriver {
 
     /// Rewrites the profile for new read paths and network mode, keeping the
     /// private state tree. The private directories, and so
-    /// [`SeatbeltDriver::private_directories`], do not change.
+    /// [`SeatbeltDriver::private_directories`], do not change. When the
+    /// profile text changes, every scoped profile is removed and regenerated
+    /// on its next use.
     ///
     /// The profile is generated first, so a rejected input writes nothing. The
     /// new profile is then written and the startup self-test runs under it; a
@@ -414,6 +421,7 @@ impl SeatbeltDriver {
                 restore(self);
                 return Err(error);
             }
+            self.discard_scoped_profiles().await;
         }
         *self
             .profile
@@ -431,17 +439,6 @@ impl SeatbeltDriver {
     /// roots. `HOME` is the user's home directory.
     pub(crate) fn private_directories(&self) -> PrivateDirectories {
         self.state.directories.clone()
-    }
-
-    /// `-f <profile> -- <argv...>`, the only argument shape this driver uses.
-    fn sandbox_exec_args(&self, argv: impl Iterator<Item = String>) -> Vec<String> {
-        let mut args = vec![
-            "-f".to_string(),
-            self.profile_path.clone(),
-            "--".to_string(),
-        ];
-        args.extend(argv);
-        args
     }
 
     fn close_monitor(&self) {
@@ -491,15 +488,24 @@ impl SeatbeltDriver {
     }
 }
 
+/// `-f <profile> -- <argv...>`, the only argument shape this driver uses.
+fn sandbox_exec_args(profile: &str, argv: impl Iterator<Item = String>) -> Vec<String> {
+    let mut args = vec!["-f".to_string(), profile.to_string(), "--".to_string()];
+    args.extend(argv);
+    args
+}
+
 /// The Perl program the allowed-write probe runs.
 ///
 /// It re-opens each writable fixture by path with `O_NOFOLLOW`, checks the
 /// descriptor's device, inode, type, owner, permissions and link count against
 /// the values the host measured, then truncates and rewrites it. A mismatch
 /// exits non-zero rather than writing, so a fixture swapped between the host's
-/// last check and the child's open is caught inside the sandbox.
+/// last check and the child's open is caught inside the sandbox. The value is
+/// followed by seven arguments per fixture; any other count exits 64.
 const WRITE_PROBE_SCRIPT: &str = concat!(
-    r#"my $value = $ARGV[0]; for my $base (1, 8) { "#,
+    r#"my $value = $ARGV[0]; (@ARGV > 1 && (@ARGV - 1) % 7 == 0) or exit 64; "#,
+    r#"for (my $base = 1; $base < @ARGV; $base += 7) { "#,
     r#"my ($path, $device, $inode, $type, $uid, $mode, $links) = @ARGV[$base..$base+6]; "#,
     r#"sysopen(my $fh, $path, O_WRONLY|O_NOFOLLOW) or exit 65; "#,
     r#"my @stat = stat($fh); @stat or exit 66; "#,

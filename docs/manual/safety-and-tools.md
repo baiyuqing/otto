@@ -852,6 +852,16 @@ that the sandboxed child cannot read. Source, tests and generated files remain
 writable. Git program settings/hooks and workspace identity are protected;
 see [Git metadata restrictions](#git-metadata-is-read-only-in-the-seatbelt-sandbox).
 
+A sub-agent whose `AGENT.md` declares `write_policy: read_only`,
+`propose_only` or `owned_paths` runs Bash under a separate profile with a
+smaller writable set: the private `tmp` and `cache` directories and, for
+`owned_paths`, the paths of the selected workspace that match its
+`write_paths` patterns. Its read rules and Git metadata restrictions are the
+same as the session's. Otto writes that profile to the `profiles` directory on
+the agent's first Bash call and runs the startup self-test under it before the
+command starts. Without Seatbelt such a Bash call does not run; see
+[write policies](automation.md#write-policies-limit-edit-write-and-bash).
+
 When the selected workspace is a Git worktree, Otto also admits the other
 worktrees of that repository. Candidates come from `git worktree list
 --porcelain` run in the workspace. A candidate is admitted only when its own

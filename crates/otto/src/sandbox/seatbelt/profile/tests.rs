@@ -117,6 +117,7 @@ fn new_fixture() -> Fixture {
         read_paths: Vec::new(),
         deny_read_paths: Vec::new(),
         network: Some(NetworkMode::Deny),
+        write_scope: crate::sandbox::WriteScope::Workspace,
     };
     Fixture {
         temp: Some(temp),
@@ -186,3 +187,4 @@ mod deny_rules;
 mod dynamic_literals;
 mod read_policy;
 mod system_rules;
+mod write_scope_rules;

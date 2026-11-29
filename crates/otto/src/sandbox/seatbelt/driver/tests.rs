@@ -3,6 +3,9 @@ use tokio_util::sync::CancellationToken;
 use super::{Options, SeatbeltDriver};
 use crate::sandbox::{Error, NetworkMode, UnavailableReason};
 
+#[cfg(target_os = "macos")]
+mod write_scope;
+
 /// The shape a session has when it starts in `$HOME`, which contains
 /// `$HOME/Library/Caches`.
 #[tokio::test]
@@ -389,6 +392,7 @@ async fn run_status(
                 dir: fixture.workspace.clone(),
                 env: vec!["PATH=/usr/bin:/bin".to_string()],
                 report_denials,
+                ..Default::default()
             },
             Streams {
                 stdout: &mut Vec::new(),

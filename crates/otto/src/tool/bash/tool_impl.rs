@@ -10,11 +10,22 @@ impl Tool for BashTool {
     }
 
     fn definition(&self) -> ToolDefinition {
-        if self.approvals.is_some() {
+        let mut definition = if self.approvals.is_some() {
             bash_definition_with_approvals()
         } else {
             bash_definition()
+        };
+        if let Some(note) = write_scope_note(&self.write_scope) {
+            definition.description = format!("{} {note}", definition.description);
         }
+        definition
+    }
+
+    fn with_write_scope(&self, scope: &WriteScope) -> Option<Box<dyn Tool + Send + Sync>> {
+        Some(Box::new(Self {
+            write_scope: scope.clone(),
+            ..self.clone()
+        }))
     }
 
     fn approval_spec(
@@ -27,6 +38,11 @@ impl Tool for BashTool {
             .excluded
             .as_ref()
             .is_some_and(|excluded| excluded.matches(&args.command));
+        if self.narrowed()
+            && (excluded || args.sandbox_permissions == SandboxPermissions::RequireEscalated)
+        {
+            return Err(self.argument_error(UNSANDBOXED_UNAVAILABLE));
+        }
         let gate = self.effect_gate(&args, excluded);
         if args.sandbox_read_path.is_empty()
             && (args.sandbox_permissions == SandboxPermissions::UseDefault || excluded)
@@ -193,6 +209,7 @@ impl Tool for BashTool {
                     &self.executor,
                     &target.to_string_lossy(),
                     &self.environment,
+                    &self.write_scope,
                     argv,
                     deadline,
                     &child,

@@ -49,6 +49,11 @@ use tokio_util::sync::CancellationToken;
 /// The text reported when the request is already cancelled.
 pub(crate) const CONTEXT_CANCELED: &str = "context canceled";
 
+/// The tools that run sandboxed commands in the workspace, which therefore
+/// must honor a narrowed [`crate::sandbox::WriteScope`]; see
+/// [`Tool::with_write_scope`].
+pub(crate) const SCOPED_WRITE_TOOLS: [&str; 1] = ["bash"];
+
 pub struct ApprovalSpec {
     pub version: String,
     pub source: String,
@@ -108,6 +113,19 @@ pub trait Tool: Send + Sync {
 
     fn batch_control(&self) -> otto_core::approval::BatchControl {
         otto_core::approval::BatchControl::Continue
+    }
+
+    /// A copy of this tool whose sandboxed commands may write only what
+    /// `scope` allows. `None` means the tool runs no sandboxed command, so it
+    /// has nothing to narrow. A tool named in [`SCOPED_WRITE_TOOLS`] must
+    /// return `Some`, and a wrapper must forward to the tool it wraps:
+    /// [`registry::Registry::with_write_scope`] refuses a registry where one
+    /// of those tools returns `None`.
+    fn with_write_scope(
+        &self,
+        _scope: &crate::sandbox::WriteScope,
+    ) -> Option<Box<dyn Tool + Send + Sync>> {
+        None
     }
 
     async fn execute_approved(

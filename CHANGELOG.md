@@ -42,6 +42,39 @@ commit ledger; Git and release tags retain the full history. See the
   with the run status that followed, instead of `workflow_run_paused` for a
   run that may be `waiting` or final.
 
+- Security fix: an agent's `write_policy` now limits Bash, and `owned_paths`
+  matches the resolved path. Before, a `read_only`, `propose_only` or
+  `owned_paths` agent could write any workspace file through Bash, and
+  `docs/../src/lib.rs` passed `docs/**`. Bash of a `read_only` or
+  `propose_only` agent now writes only its private directories, and of an
+  `owned_paths` agent only the matching paths; without the Seatbelt sandbox
+  such a Bash call fails. `write` and `edit` paths are resolved before
+  matching, `*` matches within one path segment, and invalid `write_paths`
+  patterns are rejected when the definition loads. Workflow validation now
+  checks handoff steps and counts `bash` as a write tool. See
+  [automation](docs/manual/automation.md#write-policies-limit-edit-write-and-bash).
+
+- `otto serve` now uses a workflow controller that is composed after a
+  workspace loaded, for example when another process held the workspace's
+  workflow lock at load and released it later. Before, the workflow routes
+  returned `501`, `GET /v1/workspaces` reported `workflows: false`,
+  `DELETE /v1/workspaces` ignored the workspace's active runs and shutdown did
+  not close that controller. The server composes the controller on the next
+  workflow request or session start in the workspace, and `/metrics` counts
+  runs of every loaded workspace. See
+  [servers](docs/manual/servers-and-connectors.md#agent-server).
+
+- `otto workflow --help` and `otto workflow help` print the workflow commands
+  and exit with status 0; before, they exited with status 2. `otto workflow`
+  accepts the global flags (`--cwd`, `--config`, `--model`) before the command,
+  so `resume` and `fork` can use the `--model` of the run. See
+  [automation](docs/manual/automation.md).
+
+- `GET /v1/workflows` list items no longer carry the run `input` or the step
+  `prompt`, `result` and `error`; `GET /v1/workflows/{id}` returns them. A
+  page of 200 runs was not bounded by size before. See
+  [servers](docs/manual/servers-and-connectors.md).
+
 - Workflow runs no longer stay `running` without an owner after a crash, a
   graceful close or a step timeout. A run with an interrupted step, or with a
   ready step that no attempt claimed, is now `paused` and stays `paused` across

@@ -1075,10 +1075,14 @@ the same time with the same `~/.otto`, each on its own sessions.
   (see [Agent server](servers-and-connectors.md#agent-server)).
 - Workflows of one workspace run in one process at a time, the first that
   starts its workflow runtime there (`~/.otto/workflow-locks/<key>.lock`).
-  In a TUI or REPL, a workflow call while another process holds the lock
-  returns `workflow runtime is already active for this workspace`, and the
-  next call tries again. `otto serve` checks the lock when it loads a
-  workspace (see [Agent server](servers-and-connectors.md#agent-server)).
+  A TUI or REPL session takes the lock when its runner is built, at session
+  start or resume. If another process holds it then, every workflow tool call
+  in that session returns `Workflow controller unavailable: workflow runtime is
+  already active for this workspace`, and the result does not change when the
+  other process exits; start or resume the session again after it has exited.
+  `otto serve` checks the lock when it loads a workspace and again on the next
+  workflow request or session start in that workspace (see
+  [Agent server](servers-and-connectors.md#agent-server)).
 - Memory records, `config.toml`, ChatGPT and MCP OAuth credentials,
   `workspace.json`, `serve-workspaces.json` and the plugin registry are
   written under a file lock and re-read under that lock, so a write from one

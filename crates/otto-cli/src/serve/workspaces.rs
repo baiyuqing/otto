@@ -5,10 +5,40 @@ use super::*;
 // ---- the workspace registry ----
 
 /// One loaded workspace: its composition root, its own `/sandbox reload`
-/// state, and, when the workflow lock was acquired, its workflow controller.
+/// state and the runtime used to compose its workflow controller.
 pub(super) struct DeliverySetupCapability {
     pub(super) executor: Arc<otto::sandbox::Executor>,
     pub(super) environment: Vec<String>,
+}
+
+impl WorkspaceHost {
+    /// The workspace's workflow controller when one exists. The controller is
+    /// owned by the workspace's builder, so a controller composed after the
+    /// workspace loaded (by a session's runner build or by
+    /// [`workflows_or_compose`](Self::workflows_or_compose)) is the one
+    /// returned here.
+    pub(super) fn workflows(&self) -> Option<Arc<otto::workflow::Controller>> {
+        otto::runtime::workflow::current(&self.builder)
+    }
+
+    /// The workspace's workflow controller, composing it when none exists yet.
+    /// Another process may have held the workspace's workflow lock when the
+    /// workspace loaded; a request that needs the controller retries once the
+    /// lock is free. A failed attempt returns `None` and is not stored.
+    pub(super) async fn workflows_or_compose(&self) -> Option<Arc<otto::workflow::Controller>> {
+        if let Some(controller) = self.workflows() {
+            return Some(controller);
+        }
+        if self.runtime.model.is_empty() {
+            return None;
+        }
+        // The caller has no writer to thread through, so discovery warnings go
+        // to the process standard error, as `Factory::load_workspace` does.
+        let mut stderr = std::io::stderr();
+        crate::workflow::build_controller(Arc::clone(&self.builder), &self.runtime, &mut stderr)
+            .await
+            .ok()
+    }
 }
 
 impl DeliverySetupCapability {
@@ -19,7 +49,9 @@ impl DeliverySetupCapability {
 
 pub(super) struct WorkspaceHost {
     pub(super) builder: Arc<Builder>,
-    pub(super) workflows: Option<Arc<otto::workflow::Controller>>,
+    /// The runtime a workflow controller is composed with. An empty model
+    /// means no controller is composed for this workspace.
+    pub(super) runtime: Runtime,
     /// The elevated executor plus its matching environment, retained solely
     /// for constrained delivery worktree setup. It is intentionally private:
     /// ordinary server routes and source runners cannot obtain either a target
@@ -100,7 +132,9 @@ impl Workspaces {
     /// touching `loaded`, matching the spec's "leaves nothing in the
     /// registry". A failed workflow-controller lock is not this kind of
     /// failure: it mirrors startup's own handling, where the workspace loads
-    /// with `workflows: None` and a stderr warning.
+    /// without a controller and a stderr warning. The controller is composed
+    /// later, on the first workflow request or session build that finds the
+    /// lock free.
     ///
     /// `persist` records a newly-built host's path into the persisted
     /// workspace list file, still under `loaded`'s lock so two concurrent
@@ -131,25 +165,18 @@ impl Workspaces {
             &builder.overrides,
         )
         .map_err(|error| builder.redact_error(&error.to_string(), Some(runtime)))?;
-        let workflows = match crate::workflow::build_controller(
-            Arc::clone(&builder),
-            &workspace_runtime,
-            stderr,
-        )
-        .await
+        if let Err(error) =
+            crate::workflow::build_controller(Arc::clone(&builder), &workspace_runtime, stderr)
+                .await
         {
-            Ok(controller) => Some(controller),
-            Err(error) => {
-                let redacted = builder.redact_error(&error, Some(runtime));
-                if !redacted.is_empty() {
-                    let _ = writeln!(stderr, "warning: workflows disabled for {path}: {redacted}");
-                }
-                None
+            let redacted = builder.redact_error(&error, Some(runtime));
+            if !redacted.is_empty() {
+                let _ = writeln!(stderr, "warning: workflows disabled for {path}: {redacted}");
             }
-        };
+        }
         let host = Arc::new(WorkspaceHost {
             builder,
-            workflows,
+            runtime: workspace_runtime,
             delivery_setup: match (sandbox.approval_executor, sandbox.approval_environment) {
                 (Some(executor), Some(environment)) => Some(DeliverySetupCapability {
                     executor,
@@ -183,7 +210,7 @@ impl Workspaces {
         let mut loaded = self.loaded.lock().await;
         let host = loaded.get(path).cloned();
         if let Some(host) = &host
-            && let Some(controller) = &host.workflows
+            && let Some(controller) = host.workflows()
             && controller.active_runs() > 0
         {
             return Err(otto_server::WorkspaceRemoveError::InUse(
@@ -200,10 +227,8 @@ impl Workspaces {
             }
         }
         loaded.remove(path);
-        if let Some(host) = host
-            && let Some(controller) = &host.workflows
-        {
-            controller.close().await;
+        if let Some(host) = host {
+            otto::runtime::workflow::close(&host.builder).await;
         }
         if let Err(error) = remove_from_workspace_list(home, path) {
             let _ = writeln!(stderr, "warning: cannot update workspace list: {error}");

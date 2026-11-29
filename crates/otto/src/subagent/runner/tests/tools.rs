@@ -24,12 +24,7 @@ fn child_tools_preserve_retry_safety_only_for_allowed_registry_tools() {
         ])
         .unwrap(),
     );
-    let mut tools = child_tools(
-        registry,
-        WritePolicy::SingleWriter,
-        Vec::new(),
-        Arc::new(Inbox::new(None)),
-    );
+    let mut tools = child_tools(registry, WriteAccess::Workspace, Arc::new(Inbox::new(None)));
     assert_eq!(tools.retry_safety("otto_help"), RetrySafety::ReadOnly);
     for name in ["read", "edit", "agent_report", "missing"] {
         assert_eq!(tools.retry_safety(name), RetrySafety::NonIdempotent);
@@ -43,8 +38,7 @@ async fn write_policy_denies_mutation_tools_before_execution() {
     let registry = Arc::new(Registry::new(vec![stub("read"), stub("write")]).unwrap());
     let tools = child_tools(
         registry,
-        WritePolicy::ProposeOnly,
-        Vec::new(),
+        WriteAccess::ProposeOnly,
         Arc::new(Inbox::new(None)),
     );
 
@@ -55,43 +49,10 @@ async fn write_policy_denies_mutation_tools_before_execution() {
 }
 
 #[tokio::test]
-async fn owned_paths_allows_only_matching_mutations() {
-    let registry = Arc::new(Registry::new(vec![stub("write")]).unwrap());
-    let tools = child_tools(
-        registry,
-        WritePolicy::OwnedPaths,
-        vec!["crates/otto/**".to_string(), "docs/*.md".to_string()],
-        Arc::new(Inbox::new(None)),
-    );
-
-    let allowed = execute_child(
-        &tools,
-        "write",
-        r#"{"path":"crates/otto/src/lib.rs","content":"x"}"#,
-    )
-    .await;
-    assert!(!allowed.result.is_error, "{allowed:?}");
-
-    let denied = execute_child(
-        &tools,
-        "write",
-        r#"{"path":"crates/otto-core/src/lib.rs","content":"x"}"#,
-    )
-    .await;
-    assert!(denied.result.is_error, "{denied:?}");
-    assert!(denied.result.content.contains("owned_paths"), "{denied:?}");
-}
-
-#[tokio::test]
 async fn agent_report_is_child_only_and_pushes_parent_notification() {
     let parent_inbox = Arc::new(Inbox::new(None));
     let registry = Arc::new(Registry::new(vec![stub("read")]).unwrap());
-    let tools = child_tools(
-        registry,
-        WritePolicy::SingleWriter,
-        Vec::new(),
-        parent_inbox.clone(),
-    );
+    let tools = child_tools(registry, WriteAccess::Workspace, parent_inbox.clone());
     assert!(
         tool_names(&tools.definitions()).contains(&"agent_report".to_string()),
         "child definitions should include agent_report"
@@ -121,8 +82,7 @@ async fn agent_report_errors_once_budget_is_used_up() {
     let registry = Arc::new(Registry::new(vec![stub("read")]).unwrap());
     let tools = child_tools_with_budget(
         registry,
-        WritePolicy::SingleWriter,
-        Vec::new(),
+        WriteAccess::Workspace,
         parent_inbox.clone(),
         REPORT_BUDGET,
     );
@@ -159,13 +119,7 @@ async fn agent_report_errors_once_budget_is_used_up() {
 async fn agent_report_invalid_call_does_not_consume_budget() {
     let parent_inbox = Arc::new(Inbox::new(None));
     let registry = Arc::new(Registry::new(vec![stub("read")]).unwrap());
-    let tools = child_tools_with_budget(
-        registry,
-        WritePolicy::SingleWriter,
-        Vec::new(),
-        parent_inbox.clone(),
-        1,
-    );
+    let tools = child_tools_with_budget(registry, WriteAccess::Workspace, parent_inbox.clone(), 1);
 
     let empty = execute_child(&tools, "agent_report", r#"{"message":""}"#).await;
     assert!(empty.result.is_error, "{empty:?}");
@@ -192,8 +146,8 @@ async fn parent_message_grants_one_more_report() {
     let tools = ChildTools {
         registry,
         allowed: None,
-        write_policy: WritePolicy::SingleWriter,
-        write_paths: Vec::new(),
+        write_access: WriteAccess::Workspace,
+        workspace: None,
         parent_inbox: parent_inbox.clone(),
         task_id: task.id.clone(),
         session_id: "test-child-session".to_string(),
@@ -382,6 +336,11 @@ async fn plugin_argument_rewrites_obey_child_owned_path_policy() {
     let tasks = Arc::new(Tasks::new());
     let mut config = test_config(&provider, &tasks, vec![tool.boxed()]);
     config.template.plugins = Some(runtime);
+    // A workspace in which the original path would resolve inside the owned
+    // pattern, so only the rewrite can make the policy refuse the call.
+    config.workspace = Some(Arc::new(
+        crate::workspace::confined::Workspace::new(temp.path()).unwrap(),
+    ));
     config.catalog = catalog(vec![Definition {
         name: "writer".into(),
         write_policy: WritePolicy::OwnedPaths,

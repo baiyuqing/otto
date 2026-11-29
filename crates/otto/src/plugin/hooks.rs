@@ -449,6 +449,7 @@ impl Runtime {
                     dir: self.execution.workspace.clone(),
                     env: invocation.environment,
                     report_denials: false,
+                    write_scope: crate::sandbox::WriteScope::Workspace,
                 },
                 Streams {
                     stdout: &mut stdout,

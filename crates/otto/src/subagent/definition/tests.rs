@@ -112,6 +112,26 @@ fn an_invalid_definition_is_skipped_with_one_warning() {
             "---\nname: x\ndescription: d\nwrite_policy: owned_paths\nwrite_paths: ../outside\n---\nbody\n",
             "write_paths item",
         ),
+        (
+            "x",
+            "---\nname: x\ndescription: d\nwrite_policy: owned_paths\nwrite_paths: docs/../crates/**\n---\nbody\n",
+            "`.` or `..` segment",
+        ),
+        (
+            "x",
+            "---\nname: x\ndescription: d\nwrite_policy: owned_paths\nwrite_paths: /etc/**\n---\nbody\n",
+            "must be workspace-relative",
+        ),
+        (
+            "x",
+            "---\nname: x\ndescription: d\nwrite_policy: owned_paths\nwrite_paths: docs//a.md\n---\nbody\n",
+            "empty segment",
+        ),
+        (
+            "x",
+            "---\nname: x\ndescription: d\nwrite_policy: owned_paths\nwrite_paths: docs/a**\n---\nbody\n",
+            "`**` must be a whole segment",
+        ),
     ];
 
     for (directory_name, content, want) in cases {
@@ -193,6 +213,23 @@ fn write_policy_frontmatter_is_loaded() {
     let planner = catalog.lookup("planner").expect("planner");
     assert_eq!(planner.write_policy, WritePolicy::ProposeOnly);
     assert!(planner.write_paths.is_empty());
+}
+
+#[test]
+fn a_leading_dot_slash_in_write_paths_is_removed() {
+    let root = tempfile::tempdir().expect("a temporary directory");
+    write_agent(
+        root.path(),
+        "executor",
+        "write_policy: owned_paths\nwrite_paths: ./docs/**, ././crates/*.toml\n",
+        "body\n",
+    );
+
+    let (catalog, warnings) = Catalog::discover(&[root.path().to_path_buf()]);
+
+    assert!(warnings.is_empty(), "warnings = {warnings:?}");
+    let executor = catalog.lookup("executor").expect("executor");
+    assert_eq!(executor.write_paths, ["docs/**", "crates/*.toml"]);
 }
 
 /// An AGENT.md link pointing outside its definition directory is skipped,

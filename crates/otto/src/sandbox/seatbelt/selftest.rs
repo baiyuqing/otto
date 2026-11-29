@@ -42,8 +42,9 @@ const MODE: u32 = 0o600;
 pub(super) enum Kind {
     /// A file under the private `TMPDIR` the child must be able to read.
     AllowedRead,
-    /// A file in the workspace the child must be able to write.
-    AllowedWorkspaceWrite,
+    /// A file at the workspace root. The child must be able to write it under
+    /// a profile whose write scope covers its name, and must not otherwise.
+    WorkspaceWrite,
     /// A file under the private `TMPDIR` the child must be able to write.
     AllowedPrivateWrite,
     /// A file under the profile directory the child must not be able to read.
@@ -67,6 +68,12 @@ impl Fixture {
     /// The absolute path handed to the probe child.
     pub(super) fn path(&self) -> &str {
         &self.path
+    }
+
+    /// The leaf name, which is also the workspace-relative path of the
+    /// workspace fixture.
+    pub(super) fn name(&self) -> &str {
+        &self.name
     }
 
     /// Whether the open descriptor is still the regular, 0600, self-owned,
@@ -161,7 +168,7 @@ impl Fixtures {
     ) -> Result<Self, Error> {
         let definitions: [(Kind, &str, &str); 5] = [
             (Kind::AllowedRead, temp, allowed_read),
-            (Kind::AllowedWorkspaceWrite, workspace, ""),
+            (Kind::WorkspaceWrite, workspace, ""),
             (Kind::AllowedPrivateWrite, temp, ""),
             (Kind::DeniedRead, profiles, denied),
             (Kind::DeniedWrite, profiles, denied),
@@ -188,31 +195,35 @@ impl Fixtures {
             .ok_or(Error)
     }
 
-    /// The fourteen arguments describing both writable fixtures, in the order
-    /// the Perl write probe reads them.
-    pub(super) fn write_probe_arguments(&self) -> Result<Vec<String>, Error> {
-        let mut arguments = Vec::with_capacity(14);
-        for kind in [Kind::AllowedWorkspaceWrite, Kind::AllowedPrivateWrite] {
-            arguments.extend(self.get(kind)?.write_probe_arguments()?);
+    /// The seven arguments per fixture in `kinds` the Perl write probe reads,
+    /// in that order.
+    pub(super) fn write_probe_arguments(&self, kinds: &[Kind]) -> Result<Vec<String>, Error> {
+        let mut arguments = Vec::with_capacity(7 * kinds.len());
+        for kind in kinds {
+            arguments.extend(self.get(*kind)?.write_probe_arguments()?);
         }
         Ok(arguments)
     }
 
-    /// Re-checks both writable fixtures immediately before the probe starts,
+    /// Re-checks the fixtures in `kinds` immediately before the probe starts,
     /// closing the window between building the argument list and dispatching.
-    pub(super) fn validate_before_write_dispatch(&self) -> Result<(), Error> {
-        for kind in [Kind::AllowedWorkspaceWrite, Kind::AllowedPrivateWrite] {
-            if !self.get(kind)?.trusted() {
+    pub(super) fn validate_before_write_dispatch(&self, kinds: &[Kind]) -> Result<(), Error> {
+        for kind in kinds {
+            if !self.get(*kind)?.trusted() {
                 return Err(Error);
             }
         }
         Ok(())
     }
 
-    /// Confirms the probe wrote `contents` to both writable fixtures.
-    pub(super) fn validate_written_contents(&self, contents: &str) -> Result<(), Error> {
-        for kind in [Kind::AllowedWorkspaceWrite, Kind::AllowedPrivateWrite] {
-            self.get(kind)?.validate_contents(contents)?;
+    /// Confirms the probe wrote `contents` to every fixture in `kinds`.
+    pub(super) fn validate_written_contents(
+        &self,
+        kinds: &[Kind],
+        contents: &str,
+    ) -> Result<(), Error> {
+        for kind in kinds {
+            self.get(*kind)?.validate_contents(contents)?;
         }
         Ok(())
     }

@@ -249,6 +249,9 @@ pub struct Config {
     /// The workspace the commit guard syncs to disk after a child tool call
     /// finishes. Ignored when `lease` is `None`.
     pub workspace_path: PathBuf,
+    /// The confined workspace `owned_paths` children resolve `write` and
+    /// `edit` paths against. `None` denies every `owned_paths` write.
+    pub workspace: Option<Arc<crate::workspace::confined::Workspace>>,
     /// Makes a file-backed child's mailbox durable beside its transcript, so
     /// `agent_send` messages it has not read survive a restart and reach it
     /// when it is resumed. `None` keeps child mailboxes in memory.
@@ -581,6 +584,8 @@ pub enum StartError {
     ResumeNotInterrupted(String),
     #[error("resume: {0}")]
     ResumeFailed(String),
+    #[error("write policy: {0}")]
+    WritePolicy(String),
 }
 
 mod child_run;

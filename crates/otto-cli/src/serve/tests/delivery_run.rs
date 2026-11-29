@@ -370,7 +370,7 @@ async fn delivery_factory_complete_controlled_flow_persists_status_notifies_and_
     builder.sandbox_environment = Some(Vec::new());
     let host = Arc::new(WorkspaceHost {
         builder: Arc::new(builder),
-        workflows: None,
+        runtime: Runtime::default(),
         delivery_setup: None,
         reloader: None,
     });

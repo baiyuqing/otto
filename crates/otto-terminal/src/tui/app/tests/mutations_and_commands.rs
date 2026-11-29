@@ -142,7 +142,7 @@ fn command_arguments_survive_completion_and_pending_mutation_defers_plain_input(
         app.submit_input(&Backend::Attach(&remote), &CancellationToken::new()),
         None
     );
-    assert_eq!(app.queued_input.as_deref(), Some("after configuration"));
+    assert_eq!(app.queued_input.text(), Some("after configuration"));
     app.apply_completion(Completion {
         mutation: true,
         ticket,
@@ -158,7 +158,7 @@ fn command_arguments_survive_completion_and_pending_mutation_defers_plain_input(
     assert!(!app.has_writes());
     assert_eq!(
         app.submit_queued_input(&Backend::Attach(&remote), &CancellationToken::new()),
-        Some(Action::Prompt("after configuration".into()))
+        Some(Action::QueuedPrompt("after configuration".into()))
     );
 }
 #[test]

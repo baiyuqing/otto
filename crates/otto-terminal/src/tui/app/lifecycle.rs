@@ -39,7 +39,7 @@ impl App {
         if !self.busy() {
             let mut new_count = 0;
             for id in status.unresolved_input_ids {
-                if self.queued_input_id.as_ref() != Some(&id)
+                if self.queued_input.local_input_id() != Some(id.as_str())
                     && self.noticed_unresolved_inputs.insert((
                         self.info.workspace.clone(),
                         self.info.session_id.clone(),
@@ -237,7 +237,7 @@ impl App {
             self.surfaces.clear();
             // The run that owned the tracked guidance ended with the session.
             self.queued_steer = None;
-            self.queued_input = None;
+            self.queued_input.clear();
             self.pending_steers.clear();
             self.delivered_steers.clear();
             self.new_messages = false;

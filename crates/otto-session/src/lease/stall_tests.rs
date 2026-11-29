@@ -98,7 +98,7 @@ fn check_before_the_watchdog_noticed_the_stall_returns_ok() {
     stop(&lease.keeper, &lease, STOP);
     // The keeper has no threads: the tick stays stale, no grace period.
     assert_eq!(lease.check(), Ok(()));
-    assert!(!lease.superseded.load(Ordering::Acquire));
+    assert!(lease.is_held());
 }
 
 #[test]
@@ -122,7 +122,7 @@ fn check_first_after_a_stall_with_successor_returns_err() {
     stop(&lease.keeper, &lease, STOP);
     let error = lease.check().unwrap_err();
     assert!(error.contains("successor epoch"), "{error}");
-    assert!(lease.superseded.load(Ordering::Acquire));
+    assert_eq!(lease.phase(), LeasePhase::Superseded);
 }
 
 #[test]
@@ -168,7 +168,7 @@ fn the_watchdog_rule_reads_no_file_while_the_time_rule_is_deferred() {
     stop(&lease.keeper, &lease, STOP);
     // Without `probe` the successor marker on disk is not read.
     assert_eq!(lease.should_fence(false), None);
-    assert!(!lease.superseded.load(Ordering::Acquire));
+    assert!(lease.is_held());
     let reason = lease.should_fence(true).unwrap();
     assert!(reason.contains("successor epoch"), "{reason}");
 }
@@ -181,5 +181,5 @@ fn released_lease_is_not_fenced_after_a_stall() {
     std::thread::sleep(GRACE * 4);
     assert!(held.fenced_at.lock().unwrap().is_none());
     assert_eq!(held.lease.should_fence(true), None);
-    assert!(!held.lease.fenced.load(Ordering::Acquire));
+    assert_eq!(held.lease.phase(), LeasePhase::Released);
 }

@@ -258,6 +258,19 @@ unstarted reservation and defers disposal until active work releases admission.
 resources itself. Disposal runs outside the Controller mutex, and concurrent
 `close` callers wait for the same result.
 
+`otto-core/src/goal.rs` owns the goal phase. A goal is `Draft`, `Open`,
+`Achieved`, `Failed` or `Cancelled`; `Open` carries an execution (`Ready`,
+`AwaitingUser`, `WaitingChildren` with its non-empty child ids, `Paused`,
+`Blocked`, `Interrupted`, `RetryExhausted` or `BudgetExhausted`), `Achieved`
+carries one evidence entry per criterion, and `Failed` and `Cancelled` carry a
+required note. The fields are private, and every writer (`manage_goal` and the
+agent loop) changes the phase through the transition methods, which check the
+current phase and the length and count bounds. The `otto.goal` entry and the
+model-visible snapshot keep the flat record with `status`, `execution`, `note`,
+`evidence` and `waiting_children`; deserialization rejects any combination the
+phases cannot represent. A turn's goal correction is `NotSent`, `Queued` or
+`Sent`.
+
 `otto-acp/src/prompt_slot.rs` owns connection-local prompt admission. Its activity
 is `Idle`, `Prompt(token)` or `Wake(token)`; the occupied states carry the token
 that cancellation signals. Admission, wake handoff and release transition under

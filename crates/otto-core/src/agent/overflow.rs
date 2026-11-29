@@ -89,8 +89,7 @@ pub struct RunDispatchState {
     pub progress: ProgressGuard,
     pub yield_after_batch: bool,
     pub batch_has_errors: bool,
-    pub goal_completion_requested: bool,
-    pub goal_correction_pending: bool,
+    pub goal_correction: super::goals::GoalCorrection,
 }
 
 impl RunDispatchState {

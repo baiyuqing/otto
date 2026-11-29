@@ -2,7 +2,7 @@
 use std::sync::Arc;
 
 use otto_core::agent::redactor::Redactor;
-use otto_core::goal::{Execution, Goal, Status};
+use otto_core::goal::{Goal, GoalError, Phase};
 use otto_core::model::{OperationDisposition, Role, ToolDefinition};
 use otto_core::session::Session;
 use otto_core::tool::ToolResult;
@@ -30,6 +30,8 @@ struct Args {
     user_quote: Option<String>,
     max_retries: Option<u8>,
 }
+
+const INVALID_GOAL: &str = "invalid goal: check objective, criteria, evidence and length limits";
 
 pub struct ManageGoal {
     session: Arc<dyn Session + Send + Sync>,
@@ -116,14 +118,17 @@ impl Tool for ManageGoal {
             Err(e) => return preflight_error(e),
         };
         let previous = self.session.goal();
-        if previous.as_ref().map(|g| g.revision) != args.revision {
+        if previous.as_ref().map(|g| g.revision()) != args.revision {
             return preflight_error("goal revision mismatch; reload the current goal");
         }
         let clean = |s: &str| self.redactor.redact_string(s.trim());
         let note = args.note.as_deref().map(clean).unwrap_or_default();
         let authorized = self.user_reference(&args);
-        let mut goal = if args.action == "draft" {
-            if previous.as_ref().is_some_and(|g| g.status == Status::Open) {
+        let goal = if args.action == "draft" {
+            if previous
+                .as_ref()
+                .is_some_and(|g| matches!(g.phase(), Phase::Open { .. }))
+            {
                 return preflight_error("cancel the open goal before replacing it");
             }
             if !authorized {
@@ -132,155 +137,75 @@ impl Tool for ManageGoal {
             let Some(objective) = args.objective.as_deref() else {
                 return preflight_error("objective is required");
             };
-            let mut goal = Goal::draft(clean(objective));
-            if let Some(old) = &previous {
-                let Some(revision) = old.revision.checked_add(1) else {
-                    return preflight_error("goal revision exhausted");
-                };
-                goal.revision = revision;
-            }
-            goal.criteria = args
+            let revision = match &previous {
+                Some(old) => match old.revision().checked_add(1) {
+                    Some(revision) => revision,
+                    None => return preflight_error("goal revision exhausted"),
+                },
+                None => 1,
+            };
+            let criteria = args
                 .criteria
                 .as_ref()
                 .map(|v| v.iter().map(|s| clean(s)).collect())
                 .unwrap_or_default();
-            if let Some(max) = args.max_retries {
-                if max > 10 {
+            let max_retries = match args.max_retries {
+                Some(max) if max > 10 => {
                     return preflight_error("max_retries must be at most 10");
                 }
-                goal.max_retries = max;
+                Some(max) => max,
+                None => otto_core::goal::DEFAULT_RETRIES,
+            };
+            match Goal::new_draft(revision, clean(objective), criteria, max_retries) {
+                Ok(goal) => goal,
+                Err(_) => return preflight_error(INVALID_GOAL),
             }
-            goal
         } else {
-            let Some(mut goal) = previous.clone() else {
+            let Some(current) = previous.as_ref() else {
                 return preflight_error("draft a goal first");
             };
-            goal.revision = match goal.revision.checked_add(1) {
-                Some(v) => v,
-                None => return preflight_error("goal revision exhausted"),
+            let Some(goal) = current.bump_revision() else {
+                return preflight_error("goal revision exhausted");
             };
-            match args.action.as_str() {
-                "activate" if goal.status == Status::Draft && authorized => {
-                    if let Some(criteria) = &args.criteria {
-                        goal.criteria = criteria.iter().map(|s| clean(s)).collect();
-                    }
-                    goal.status = Status::Open;
-                    goal.execution = Execution::Ready;
-                }
+            let next = match args.action.as_str() {
+                "activate" if authorized => goal.activate(
+                    args.criteria
+                        .as_ref()
+                        .map(|criteria| criteria.iter().map(|s| clean(s)).collect()),
+                ),
                 "achieved" if goal.needs_disposition() => {
                     let Some(evidence) = &args.evidence else {
                         return preflight_error("one evidence reference per criterion is required");
                     };
-                    if evidence.len() != goal.criteria.len()
+                    if evidence.len() != goal.criteria().len()
                         || !evidence.iter().all(|s| self.evidence_exists(s))
                     {
                         return preflight_error(
                             "each criterion needs an existing successful operation or user acceptance reference",
                         );
                     }
-                    goal.evidence = evidence.iter().map(|s| clean(s)).collect();
-                    goal.status = Status::Achieved;
-                    goal.execution = Execution::Ended;
+                    goal.achieve(evidence.iter().map(|s| clean(s)).collect())
                 }
-                "blocked" if goal.needs_disposition() && !note.is_empty() => {
-                    goal.execution = Execution::Blocked;
-                    goal.note = note;
-                }
-                "retry_exhausted"
-                    if goal.status == Status::Open
-                        && matches!(
-                            goal.execution,
-                            Execution::Ready | Execution::Blocked | Execution::Interrupted
-                        )
-                        && goal.retries == goal.max_retries
-                        && !note.is_empty() =>
-                {
-                    goal.execution = Execution::RetryExhausted;
-                    goal.note = note;
-                }
-                "awaiting_user" if goal.needs_disposition() && !note.is_empty() => {
-                    goal.execution = Execution::AwaitingUser;
-                    goal.note = note;
-                }
-                "failed" if goal.needs_disposition() && !note.is_empty() => {
-                    goal.status = Status::Failed;
-                    goal.execution = Execution::Ended;
-                    goal.note = note;
-                }
-                "retry"
-                    if goal.status == Status::Open
-                        && matches!(
-                            goal.execution,
-                            Execution::Blocked | Execution::Interrupted
-                        )
-                        && goal.retries == goal.max_retries =>
-                {
-                    goal.execution = Execution::RetryExhausted;
-                }
-                "retry"
-                    if goal.status == Status::Open
-                        && matches!(
-                            goal.execution,
-                            Execution::Blocked | Execution::Interrupted
-                        )
-                        && goal.retries < goal.max_retries
-                        && !note.is_empty()
-                        && note != goal.note =>
-                {
-                    goal.retries += 1;
-                    goal.execution = Execution::Ready;
-                    goal.note = note;
-                }
-                "pause"
-                    if goal.status == Status::Open
-                        && authorized
-                        && goal.execution != Execution::Paused =>
-                {
-                    goal.execution = Execution::Paused;
-                    goal.note = note;
-                }
-                "cancel" if matches!(goal.status, Status::Draft | Status::Open) && authorized => {
-                    goal.status = Status::Cancelled;
-                    goal.execution = Execution::Ended;
-                    goal.note = if note.is_empty() {
-                        "Cancelled at user request".into()
-                    } else {
-                        note
-                    };
-                }
-                "resume"
-                    if goal.status == Status::Open
-                        && matches!(
-                            goal.execution,
-                            Execution::Paused
-                                | Execution::AwaitingUser
-                                | Execution::Blocked
-                                | Execution::Interrupted
-                                | Execution::BudgetExhausted
-                                | Execution::RetryExhausted
-                                | Execution::WaitingChildren
-                        )
-                        && authorized =>
-                {
-                    goal.execution = Execution::Ready;
-                    goal.note = note;
-                }
-                _ => {
+                "blocked" => goal.block(note),
+                "retry_exhausted" => goal.retry_exhausted(note),
+                "awaiting_user" => goal.await_user(note),
+                "failed" => goal.fail(note),
+                "retry" => goal.retry(note),
+                "pause" if authorized => goal.pause(note),
+                "cancel" if authorized => goal.cancel(note),
+                "resume" if authorized => goal.resume(note),
+                _ => Err(GoalError::Transition),
+            };
+            match next {
+                Ok(goal) => goal,
+                Err(GoalError::Invalid) => return preflight_error(INVALID_GOAL),
+                Err(GoalError::Transition) => {
                     return preflight_error(
                         "invalid transition, missing note, retry limit, or missing explicit user reference; goal unchanged",
                     );
                 }
             }
-            goal
         };
-        if goal.execution != Execution::WaitingChildren {
-            goal.waiting_children.clear();
-        }
-        if !goal.is_valid() {
-            return preflight_error(
-                "invalid goal: check objective, criteria, evidence and length limits",
-            );
-        }
         match self
             .session
             .compare_and_set_goal(previous.as_ref(), &goal)
@@ -301,16 +226,22 @@ impl Tool for ManageGoal {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use otto_core::goal::OpenExecution;
     use otto_core::session::MemorySession;
+
+    fn ready_goal(objective: &str, criterion: &str, max_retries: u8) -> Goal {
+        Goal::new_draft(1, objective.into(), vec![criterion.into()], max_retries)
+            .unwrap()
+            .activate(None)
+            .unwrap()
+    }
 
     #[tokio::test]
     async fn resume_waiting_children_requires_authorized_user_reference_and_clears_wait() {
         let session = Arc::new(MemorySession::new());
-        let mut goal = Goal::draft("Verify export".into());
-        goal.criteria = vec!["Export tests pass".into()];
-        goal.status = Status::Open;
-        goal.execution = Execution::WaitingChildren;
-        goal.waiting_children = vec!["task-1".into()];
+        let goal = ready_goal("Verify export", "Export tests pass", 2)
+            .wait_for_children(vec!["task-1".into()])
+            .unwrap();
         assert!(session.compare_and_set_goal(None, &goal).await.unwrap());
         let user = otto_core::model::Message {
             id: "user-1".into(),
@@ -333,16 +264,21 @@ mod tests {
         .unwrap();
         assert!(!tool.execute(&args, &cancel).await.is_error);
         let resumed = session.goal().unwrap();
-        assert_eq!(resumed.execution, Execution::Ready);
-        assert!(resumed.waiting_children.is_empty());
-        assert_eq!(resumed.revision, 2);
+        assert_eq!(resumed.open_execution(), Some(&OpenExecution::Ready));
+        assert!(resumed.waiting_children().is_empty());
+        assert_eq!(resumed.revision(), 2);
     }
 
     #[tokio::test]
     async fn activation_keeps_draft_criteria_and_achievement_accepts_input_id() {
         let session = Arc::new(MemorySession::new());
-        let mut draft = Goal::draft("Verify export".into());
-        draft.criteria.push("Owner verifies export".into());
+        let draft = Goal::new_draft(
+            1,
+            "Verify export".into(),
+            vec!["Owner verifies export".into()],
+            2,
+        )
+        .unwrap();
         assert!(session.compare_and_set_goal(None, &draft).await.unwrap());
         session
             .append(otto_core::model::Message {
@@ -366,18 +302,16 @@ mod tests {
             assert!(!result.is_error, "{}", result.content);
         }
         let goal = session.goal().unwrap();
-        assert_eq!(goal.criteria, draft.criteria);
-        assert_eq!(goal.status, Status::Achieved);
+        assert_eq!(goal.criteria(), draft.criteria());
+        assert!(matches!(goal.phase(), Phase::Achieved { .. }));
     }
 
     #[tokio::test]
     async fn goal_retry_limit_stops_new_attempts_without_failing_the_goal() {
         let session = Arc::new(MemorySession::new());
-        let mut goal = Goal::draft("Verify export".into());
-        goal.criteria = vec!["Export tests pass".into()];
-        goal.status = Status::Open;
-        goal.execution = Execution::Interrupted;
-        goal.max_retries = 1;
+        let goal = ready_goal("Verify export", "Export tests pass", 1)
+            .interrupt("stopped".into())
+            .unwrap();
         assert!(session.compare_and_set_goal(None, &goal).await.unwrap());
         let tool = ManageGoal::new(session.clone(), &[]);
         let cancel = CancellationToken::default();
@@ -390,22 +324,23 @@ mod tests {
         };
         assert!(!tool.execute(&retry(1), &cancel).await.is_error);
         let previous = session.goal().unwrap();
-        assert_eq!(previous.retries, 1);
-        assert_eq!(previous.execution, Execution::Ready);
-        let mut interrupted = previous.clone();
-        interrupted.execution = Execution::Interrupted;
+        assert_eq!(previous.retries(), 1);
+        assert_eq!(previous.open_execution(), Some(&OpenExecution::Ready));
+        let interrupted = previous.interrupt("stopped again".into()).unwrap();
         assert!(
             session
                 .compare_and_set_goal(Some(&previous), &interrupted)
                 .await
                 .unwrap()
         );
-        tool.execute(&retry(previous.revision), &cancel).await;
+        tool.execute(&retry(previous.revision()), &cancel).await;
         let stopped = session.goal().unwrap();
-        assert_eq!(stopped.execution, Execution::RetryExhausted);
-        assert_eq!(stopped.status, Status::Open);
+        assert_eq!(
+            stopped.open_execution(),
+            Some(&OpenExecution::RetryExhausted)
+        );
         assert!(
-            tool.execute(&retry(stopped.revision), &cancel)
+            tool.execute(&retry(stopped.revision()), &cancel)
                 .await
                 .is_error
         );

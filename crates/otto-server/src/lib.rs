@@ -572,6 +572,7 @@ pub(crate) fn api_routes() -> OperationRoutes {
         .add(Op::ScheduleDelivered, schedule::delivered)
         .add(Op::TaskList, agents::list)
         .add(Op::TaskGet, agents::get)
+        .add(Op::SessionWorkflowDefinitions, workflows::definitions)
         .add(Op::WorkflowList, workflows::list)
         .add(Op::WorkflowStart, workflows::start)
         .add(Op::WorkflowGet, workflows::get)

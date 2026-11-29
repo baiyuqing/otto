@@ -1,5 +1,5 @@
 //! Runtime discovery regression: root selection must reach workflow diagnostics.
-use super::workflow::discover_definitions;
+use super::workflow::{discover_definitions, disk_definitions};
 use crate::fixtures;
 use crate::workflow::{Attempt, Controller, Executor, RuntimeIdentity, Store};
 use otto_platform::deadline::Control;
@@ -19,7 +19,7 @@ impl Executor for NoExecution {
 fn listing(builder: &crate::runtime::builder::Builder) -> Arc<Controller> {
     Controller::new(
         Arc::new(Store::open_in_memory()),
-        discover_definitions(builder).unwrap(),
+        disk_definitions(builder).unwrap(),
         Arc::new(NoExecution),
         builder.workspace_path.clone(),
         Path::new(&builder.workspace_path).join("transcripts"),
@@ -60,6 +60,10 @@ fn workflow_discovery_reports_trust_without_probing_excluded_agent_definitions()
     let source = listing(&builder);
     let catalog = source.catalog();
     assert!(catalog.definitions().is_empty());
+    assert_eq!(
+        discover_definitions(&builder).unwrap().diagnostics(),
+        catalog.diagnostics()
+    );
     let diagnostics = catalog.diagnostics().join("\n");
     assert!(
         diagnostics.contains("references unknown agent \"reviewer\""),

@@ -7,6 +7,10 @@ commit ledger; Git and release tags retain the full history. See the
 
 ## Unreleased
 
+- In the terminal UI, `/workflows` lists the current workspace's workflow
+  definitions by name and description without starting a run, calling the
+  model, or acquiring the workflow runtime lock.
+
 - The terminal UI clears model and reasoning update banners after five seconds,
   even when no further input arrives.
 

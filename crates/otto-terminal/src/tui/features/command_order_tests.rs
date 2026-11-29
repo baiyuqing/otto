@@ -33,6 +33,7 @@ fn catalog_lists_commands_by_workflow_group() {
             "/task",
             "/agents",
             "/timers",
+            "/workflows",
             "/new",
             "/clear",
             "/resume",

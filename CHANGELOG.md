@@ -19,6 +19,47 @@ commit ledger; Git and release tags retain the full history. See the
   checks handoff steps and counts `bash` as a write tool. See
   [automation](docs/manual/automation.md#write-policies-limit-edit-write-and-bash).
 
+- `otto serve` now uses a workflow controller that is composed after a
+  workspace loaded, for example when another process held the workspace's
+  workflow lock at load and released it later. Before, the workflow routes
+  returned `501`, `GET /v1/workspaces` reported `workflows: false`,
+  `DELETE /v1/workspaces` ignored the workspace's active runs and shutdown did
+  not close that controller. The server composes the controller on the next
+  workflow request or session start in the workspace, and `/metrics` counts
+  runs of every loaded workspace. See
+  [servers](docs/manual/servers-and-connectors.md#agent-server).
+
+- `otto workflow --help` and `otto workflow help` print the workflow commands
+  and exit with status 0; before, they exited with status 2. `otto workflow`
+  accepts the global flags (`--cwd`, `--config`, `--model`) before the command,
+  so `resume` and `fork` can use the `--model` of the run. See
+  [automation](docs/manual/automation.md).
+
+- `GET /v1/workflows` list items no longer carry the run `input` or the step
+  `prompt`, `result` and `error`; `GET /v1/workflows/{id}` returns them. A
+  page of 200 runs was not bounded by size before. See
+  [servers](docs/manual/servers-and-connectors.md).
+
+- Workflow runs no longer stay `running` without an owner after a crash, a
+  graceful close or a step timeout. A run with an interrupted step, or with a
+  ready step that no attempt claimed, is now `paused` and stays `paused` across
+  restarts, so `otto workflow resume --retry` works. A step timeout no longer
+  starts steps queued for `[agents].max_parallel`. `otto workflow resume`
+  without `--retry` now starts the ready steps of a paused run that has no
+  failed or interrupted step, and is rejected for a failed run. Approving a
+  gate of a paused run keeps the run paused instead of recording it as
+  `canceled`. See [workflows](docs/manual/automation.md).
+
+- Starting or forking a workflow run is rejected before the run is stored when
+  any step's prompt plus the run input exceeds 64 KiB. Before, the run was
+  stored and paused at that step, and every retry failed the same way. See
+  [automation](docs/manual/automation.md).
+
+- `otto workflow run`, `resume`, `fork` and `approve` wait until the run
+  settles even when its driver relaunches; before, they could exit while the
+  run was still being driven. Two concurrent cancels of one workflow run, or a
+  cancel during shutdown, now all return instead of one waiting forever.
+
 - An `after_tool` hook `content` replacement of a Bash result that returned a
   summary, or of a Read result that returned a Bash log excerpt, now reaches
   the model and the session transcript, as for other tools. Before, the model

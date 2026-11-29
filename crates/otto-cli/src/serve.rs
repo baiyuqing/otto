@@ -153,26 +153,21 @@ pub async fn run(
         .shared
         .parent_tool_factory
         .install(Arc::new(DeliveryToolFactory::new(Arc::clone(&delivery))));
-    let workflows = if runtime.model.is_empty() {
-        None
-    } else {
-        match super::workflow::build_controller(Arc::clone(&builder), &runtime, stderr).await {
-            Ok(controller) => Some(controller),
-            Err(error) => {
-                let redacted = builder.redact_error(&error, Some(&runtime));
-                if !redacted.is_empty() {
-                    let _ = writeln!(stderr, "warning: workflows disabled: {redacted}");
-                }
-                None
-            }
+    if !runtime.model.is_empty()
+        && let Err(error) =
+            super::workflow::build_controller(Arc::clone(&builder), &runtime, stderr).await
+    {
+        let redacted = builder.redact_error(&error, Some(&runtime));
+        if !redacted.is_empty() {
+            let _ = writeln!(stderr, "warning: workflows disabled: {redacted}");
         }
-    };
+    }
     let info = builder.runtime_info(&runtime);
     let models = otto::config::configured_model_selectors(&builder.config);
     let workspace_path = builder.workspace_path.clone();
     let host = Arc::new(WorkspaceHost {
         builder: Arc::clone(&builder),
-        workflows,
+        runtime: runtime.clone(),
         delivery_setup: match (delivery_setup_executor, delivery_setup_environment) {
             (Some(executor), Some(environment)) => Some(DeliverySetupCapability {
                 executor,
@@ -219,7 +214,6 @@ pub async fn run(
         token,
         remote_listener: remote,
         logger: Some(Arc::clone(&builder.logger)),
-        workflows: host.workflows.clone(),
         schedule: builder.schedule.clone(),
         session_idle_timeout: listen.session_idle_timeout,
         max_open_sessions: listen.max_open_sessions,
@@ -267,13 +261,6 @@ pub async fn run(
     }
     let close_error = server.close().await.err();
     delivery.shutdown().await;
-    // Every loaded workspace owns its own controller, not only startup.
-    let hosts: Vec<_> = workspaces.loaded.lock().await.values().cloned().collect();
-    for host in hosts {
-        if let Some(controller) = &host.workflows {
-            controller.close().await;
-        }
-    }
     let sandbox_error = control.close().await.err();
 
     let redact = |message: &str| -> String { format!("serve: {message}") };

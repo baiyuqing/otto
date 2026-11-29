@@ -31,9 +31,17 @@ pub async fn run_with_extensions(
     let startup_started = Instant::now();
     let mut startup_trace: StartupTrace;
 
+    let mut workflow_flags: Vec<String> = Vec::new();
     let workflow_command = if args.first().is_some_and(|first| first == "workflow") {
-        match crate::workflow::parse(&args[1..]) {
-            Ok(command) => Some(command),
+        match crate::workflow::parse_invocation(&args[1..]) {
+            Ok(crate::workflow::Invocation::Help) => {
+                crate::workflow::print_usage(stdout);
+                return 0;
+            }
+            Ok(crate::workflow::Invocation::Command { flags, command }) => {
+                workflow_flags = flags;
+                Some(command)
+            }
             Err(message) => {
                 let _ = writeln!(stderr, "{message}");
                 return 2;
@@ -47,7 +55,7 @@ pub async fn run_with_extensions(
         Err(code) => return code,
     };
     let flag_args: Vec<String> = if workflow_command.is_some() {
-        Vec::new()
+        workflow_flags
     } else if let Some(command) = &eval_command {
         eval_gate::startup_flags(command)
     } else {

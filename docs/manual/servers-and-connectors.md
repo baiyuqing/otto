@@ -233,10 +233,15 @@ for every workspace.
   contain a writable root and are not applied. Each array is present only when
   it is non-empty.
 - Each loaded workspace with a workflow database keeps its own file lock
-  (`~/.otto/workflow-locks/{key}.lock`); a workspace whose lock is held by
-  another process has workflows disabled for it (`GET/POST /v1/workflows`
-  returns the same error a single-workspace server returns when workflows
-  are disabled), while its sessions and turns still work.
+  (`~/.otto/workflow-locks/{key}.lock`); while another process holds it, the
+  workspace has no workflow controller (`GET/POST /v1/workflows` returns the
+  same `501` a single-workspace server returns when workflows are disabled,
+  and `GET /v1/workspaces` reports `workflows: false`), while its sessions
+  and turns still work. The server composes the controller when the lock is
+  free at the next `GET/POST /v1/workflows` request for that workspace or the
+  next session start in it. A workspace has one controller: the workflow
+  routes, `GET /v1/workspaces`, `DELETE /v1/workspaces` (`409` while a run is
+  active), `/metrics` and server shutdown all use it.
 - `DELETE /v1/workspaces?path=...` unloads a workspace and removes it from
   the persisted list: `204` on success, `404 WORKSPACE_NOT_FOUND` when it is
   neither loaded nor listed, `409 WORKSPACE_IS_STARTUP` for the startup
@@ -551,7 +556,7 @@ are served at the root. Request and error bodies are JSON.
 | `POST /v1/schedule/claim` | Body `{}`. Claims up to 10 due [`schedule`](safety-and-tools.md#schedule) items with origin `web` for 120 s and returns `{"items":[{"id":"s7","due_at":<unix ms>,"text":"..."}]}`; a claimed item is not returned again until the claim expires. `503 schedule_unavailable` when `~/.otto/schedule.db` could not be opened. |
 | `POST /v1/schedule/{id}/delivered` | Body `{"due_at":<unix ms>}` from the claim. Records the delivery and returns `{}`, also when it was already recorded. `404` for an id that is not `s<n>`, `400` for a bad body, `503` as above. |
 | `GET /v1/sessions/{id}/mcp` | List the session's MCP servers and their connection state, in configuration order. |
-| `GET/POST /v1/workflows?workspace=<path>` | List that workspace's workflow runs newest first (default the startup workspace), or start one there with `{"name":"...","input":"..."}`. The list takes `limit` (default 50, at most 200) and `before` (the `next_before` cursor of the previous page, empty when there are no older runs) and returns `{"runs":[...],"next_before":...}`. |
+| `GET/POST /v1/workflows?workspace=<path>` | List that workspace's workflow runs newest first (default the startup workspace), or start one there with `{"name":"...","input":"..."}`. The list takes `limit` (default 50, at most 200) and `before` (the `next_before` cursor of the previous page, empty when there are no older runs) and returns `{"runs":[...],"next_before":...}`. Each listed run omits its `input` and each step's `prompt`, `result` and `error` (each up to 64 KiB); `GET /v1/workflows/{id}` returns them. |
 | `GET /v1/workflows/{id}` | Return a run, its steps, and its approval requests. Searches every loaded workspace for the run id. |
 | `GET /v1/workflows/{id}/events?after=N` | Replay durable workflow SSE events after sequence `N`; unlike turn events, replay survives process restart. |
 | `POST /v1/workflows/{id}/resume` | Resume a run; `{"retry":"step-id"}` explicitly retries one `interrupted` or `failed` step and re-admits the steps that failure canceled. |

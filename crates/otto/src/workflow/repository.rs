@@ -56,20 +56,28 @@ pub trait WorkflowStore: Send + Sync {
         attempt: u32,
         error: &str,
     ) -> Result<()>;
-    /// Interrupts every in-flight attempt of this workspace's runs, records the
-    /// cause and settles each run to its durable outcome.
+    /// Interrupts every in-flight attempt of this workspace's runs and settles
+    /// each unfinished run with no owner: a run with an interrupted or ready
+    /// step becomes `paused`. Idempotent: a paused run stays paused.
     fn recover(&self, workspace: &str) -> Result<usize>;
     /// Interrupts the run's in-flight attempts, recording `error` on them, and
-    /// leaves the run paused for an explicit resume.
+    /// settles the run with no owner: a run with an interrupted or ready step
+    /// becomes `paused` for an explicit resume or retry.
     fn pause_run(&self, run_id: &str, error: &str) -> Result<()>;
     fn request_approval(&self, id: &str, run_id: &str, step_id: &str) -> Result<ApprovalRequest>;
     fn respond(&self, request_id: &str, approved: bool) -> Result<String>;
-    /// Re-derives the run status from its steps. Idempotent, so a driver may
-    /// settle after every batch without duplicating events.
+    /// Re-derives the run status from its steps for the driver that drives
+    /// the run. Idempotent, so a driver may settle after every batch without
+    /// duplicating events.
     fn settle(&self, run_id: &str) -> Result<()>;
     /// Re-admits one failed or interrupted step, reviving the steps a failure
     /// canceled, and leaves the run running.
     fn retry(&self, run_id: &str, step_id: &str) -> Result<()>;
+    /// Resumes a run without retrying a step. A paused run with no failed or
+    /// interrupted step becomes running and its unblocked pending steps ready;
+    /// a paused run with such a step and a failed run are rejected with a
+    /// conflict; a running, waiting or final run is left unchanged.
+    fn resume(&self, run_id: &str) -> Result<()>;
     fn cancel_attempt(&self, run_id: &str, step_id: &str, attempt: u32) -> Result<()>;
     fn cancel_run(&self, run_id: &str) -> Result<()>;
     /// One page of runs for the workspace, newest first.

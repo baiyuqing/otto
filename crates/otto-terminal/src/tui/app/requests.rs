@@ -67,7 +67,7 @@ impl App {
         let ticket = self.ticket(surface, g);
         self.pending.insert((surface, g));
         if composer_feedback {
-            self.composer_notices.clear();
+            self.composer_notice = None;
             self.composer_feedback.insert((surface, g));
         }
         if let Some(driver) = &mut self.driver {

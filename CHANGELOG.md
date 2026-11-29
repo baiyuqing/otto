@@ -11,6 +11,9 @@ commit ledger; Git and release tags retain the full history. See the
   definitions by name and description without starting a run, calling the
   model, or acquiring the workflow runtime lock.
 
+- The terminal UI clears model and reasoning update banners after five seconds,
+  even when no further input arrives.
+
 - Workflow discovery explains when a referenced Agent cannot be resolved and
   project Agent directories were not searched because executable trust is
   missing. The trust requirement is unchanged.

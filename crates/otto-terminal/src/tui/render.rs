@@ -312,7 +312,7 @@ pub(super) fn needs_animation(app: &App) -> bool {
 
 pub(super) fn animation_tick(app: &mut App) -> bool {
     super::transcript_selection::tick(app);
-    needs_animation(app)
+    app.expire_composer_notice() || needs_animation(app)
 }
 
 /// The line shown under the transcript while a turn is in flight: the phase
@@ -451,7 +451,7 @@ pub(super) fn queued_banner_style() -> Style {
 fn composer_banner_lines(app: &App) -> Vec<Line<'static>> {
     let style = queued_banner_style();
     let mut lines: Vec<_> = app
-        .composer_notices
+        .composer_notice_lines()
         .iter()
         .map(|text| ("◆ UPDATED  ", text.as_str()))
         .chain(

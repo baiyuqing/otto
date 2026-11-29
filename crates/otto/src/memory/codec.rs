@@ -65,7 +65,7 @@ pub(crate) fn encode_record(record: &Record) -> Result<EncodedRecord> {
     if labels.len() > MAX_LABELS_JSON_BYTES {
         return Err(corrupt());
     }
-    let metadata = json::encode_string_map(&record.metadata);
+    let metadata = json::encode_string_map(&record.stored_metadata());
     if metadata.len() > MAX_METADATA_BYTES {
         return Err(corrupt());
     }

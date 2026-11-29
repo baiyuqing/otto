@@ -13,14 +13,14 @@ fn evidence_upstream_restore_and_restart_never_restore_downstream() {
             restored_at: Utc::now(),
         })
         .unwrap();
-    assert_eq!(a.state, RecordState::Active);
-    assert_eq!(get(&store, &b).state, RecordState::NeedsReview);
+    assert_eq!(a.state(), RecordState::Active);
+    assert_eq!(get(&store, &b).state(), RecordState::NeedsReview);
     let reopened = FileStore::open(
         store.root(),
         crate::memory::repository::MemoryOptions::default(),
     )
     .unwrap();
-    assert_eq!(get(&reopened, &c).state, RecordState::NeedsReview);
+    assert_eq!(get(&reopened, &c).state(), RecordState::NeedsReview);
     assert_eq!(get(&reopened, &b).revision, 2);
 }
 
@@ -29,9 +29,9 @@ fn evidence_successful_verify_checks_current_pins_and_does_not_restore_dependent
     let (_dir, store) = open_temp();
     let (_a, b, c) = chain(&store);
     let b = verify(&store, &b).unwrap();
-    assert_eq!(b.state, RecordState::Active);
+    assert_eq!(b.state(), RecordState::Active);
     assert!(b.verified_at.is_some());
-    assert_eq!(get(&store, &c).state, RecordState::NeedsReview);
+    assert_eq!(get(&store, &c).state(), RecordState::NeedsReview);
 }
 
 #[test]
@@ -65,7 +65,7 @@ fn evidence_forgotten_source_allows_dependent_retirement() {
             })
             .unwrap();
         let b = get(&store, &b);
-        assert_eq!(b.state, RecordState::NeedsReview);
+        assert_eq!(b.state(), RecordState::NeedsReview);
         store
             .propose(&[proposal(&b.scope, "retire", action, &b.id, b.revision)])
             .unwrap();
@@ -82,7 +82,7 @@ fn evidence_forgotten_source_allows_dependent_retirement() {
         store.review(&request).unwrap();
         let retired = get(&store, &b);
         assert_eq!(
-            retired.state,
+            retired.state(),
             if action == CandidateAction::Supersede {
                 RecordState::Superseded
             } else {
@@ -104,7 +104,7 @@ fn evidence_failed_retirement_does_not_publish_replacement() {
         let (_, mut b, _) = chain(&store);
         // Simulate an existing inactive dependency cycle: retirement must still
         // validate it before publishing an otherwise valid replacement.
-        b.state = RecordState::NeedsReview;
+        b.phase = RecordState::NeedsReview.into();
         let self_anchor = anchor(&b);
         evidence::bind(&mut b.metadata, &[self_anchor], "condition", false).unwrap();
         store.put_record(&b).unwrap();
@@ -139,7 +139,7 @@ fn evidence_inactive_update_cannot_introduce_missing_or_cross_scope_anchors() {
     );
     for id in ["missing", "other-scope"] {
         let mut desired = b.clone();
-        desired.state = RecordState::Retracted;
+        desired.phase = RecordState::Retracted.into();
         let mut source = b.clone();
         source.id = id.into();
         evidence::bind(
@@ -176,7 +176,7 @@ fn evidence_inactive_update_cannot_introduce_ineffective_source() {
     let (_dir, store) = open_temp();
     let scope = user(&store);
     let mut source = sample_record("source", &scope, "", "source");
-    source.state = RecordState::NeedsReview;
+    source.phase = RecordState::NeedsReview.into();
     let source = store
         .upsert(&UpsertRequest {
             record: source,
@@ -201,7 +201,7 @@ fn assert_inactive_targets_reject_new_anchor(store: &FileStore, source: &Record)
                 "",
                 "inactive target",
             );
-            target.state = state;
+            target.phase = state.into();
             if state == RecordState::Superseded {
                 target.superseded_by = source.id.clone();
             }
@@ -257,19 +257,13 @@ fn evidence_human_keyed_service_update_preserves_invalidated_bindings() {
     };
     let updated = service.remember(&request).unwrap();
     assert_eq!(updated.id, b.id);
-    assert_eq!(updated.state, RecordState::NeedsReview);
-    assert_eq!(updated.metadata, invalid.metadata);
-    assert_eq!(
-        updated
-            .metadata
-            .get(evidence::CONDITION_CHANGED)
-            .map(String::as_str),
-        Some("true")
-    );
+    assert_eq!(updated.state(), RecordState::NeedsReview);
+    assert_eq!(updated.stored_metadata(), invalid.stored_metadata());
+    assert!(updated.rebind_required());
     let mut explicit = request;
     evidence::bind(&mut explicit.metadata, &[], "independent conclusion", false).unwrap();
     let cleared = service.remember(&explicit).unwrap();
-    assert_eq!(cleared.state, RecordState::Active);
+    assert_eq!(cleared.state(), RecordState::Active);
     assert!(evidence::read(&cleared.metadata).unwrap().is_empty());
 }
 

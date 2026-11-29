@@ -21,7 +21,7 @@ pub fn render_history(history: &RecordHistory) -> String {
                     .origin
                     .map(|origin| origin.as_str())
                     .unwrap_or(""),
-                record.state.as_str()
+                record.state().as_str()
             );
             if !record.superseded_by.is_empty() {
                 line.push_str(&format!(" superseded_by={}", record.superseded_by));
@@ -113,13 +113,13 @@ pub(crate) fn field_changes(from: &Record, to: &Record) -> Vec<FieldChange> {
     );
     compare(
         "metadata",
-        format!("{:?}", from.metadata),
-        format!("{:?}", to.metadata),
+        format!("{:?}", from.stored_metadata()),
+        format!("{:?}", to.stored_metadata()),
     );
     compare(
         "state",
-        from.state.as_str().to_string(),
-        to.state.as_str().to_string(),
+        from.state().as_str().to_string(),
+        to.state().as_str().to_string(),
     );
     compare(
         "superseded_by",

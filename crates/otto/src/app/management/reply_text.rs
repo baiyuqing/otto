@@ -75,7 +75,7 @@ pub fn format_management_reply(reply: &crate::app::management::Reply) -> String 
             let mut text = format!(
                 "state of {} is now {} (revision {})",
                 record.id,
-                record.state.as_str(),
+                record.state().as_str(),
                 record.revision
             );
             if !record.superseded_by.is_empty() {
@@ -248,7 +248,7 @@ fn render_list_result(records: &[crate::memory::Record], next_cursor: &str) -> S
             record.kind,
             record.key,
             record.revision,
-            record.state.as_str(),
+            record.state().as_str(),
             if record.superseded_by.is_empty() {
                 String::new()
             } else {

@@ -305,7 +305,7 @@ async fn needs_review_record_leaves_the_default_list_and_appears_under_its_state
         Ok(Reply::MemoryStateChanged(changed)) => changed,
         other => panic!("{:?}", other.map(|_| ())),
     };
-    assert_eq!(changed.state, RecordState::NeedsReview);
+    assert_eq!(changed.state(), RecordState::NeedsReview);
     assert_eq!(changed.revision, record.revision + 1);
     assert_eq!(changed.updated_at, record.updated_at);
     assert!(!listed_ids(controller, "list --scope user").contains(&record.id));
@@ -338,7 +338,7 @@ async fn verify_returns_a_needs_review_record_to_active() {
     let record = remember_text(controller, "editor", "prefers vim");
     run_memory(controller, &format!("state {} needs-review", record.id)).unwrap();
     match run_memory(controller, &format!("verify {}", record.id)) {
-        Ok(Reply::MemoryVerified(verified)) => assert_eq!(verified.state, RecordState::Active),
+        Ok(Reply::MemoryVerified(verified)) => assert_eq!(verified.state(), RecordState::Active),
         other => panic!("{:?}", other.map(|_| ())),
     }
     assert!(listed_ids(controller, "list --scope user").contains(&record.id));
@@ -376,7 +376,7 @@ async fn superseded_requires_an_active_replacement_record() {
         &format!("state {} superseded {}", old.id, replacement.id),
     ) {
         Ok(Reply::MemoryStateChanged(changed)) => {
-            assert_eq!(changed.state, RecordState::Superseded);
+            assert_eq!(changed.state(), RecordState::Superseded);
             assert_eq!(changed.superseded_by, replacement.id);
         }
         other => panic!("{:?}", other.map(|_| ())),

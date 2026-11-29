@@ -163,7 +163,7 @@ pub(super) fn render_record_line(record: &Record) -> String {
         record.kind,
         record.key,
         record.revision,
-        record.state.as_str()
+        record.state().as_str()
     );
     if !record.superseded_by.is_empty() {
         line.push_str(&format!(" superseded_by={}", record.superseded_by));
@@ -278,7 +278,7 @@ fn apply(
                 let mut text = format!(
                     "state of {} is now {} (revision {})",
                     record.id,
-                    record.state.as_str(),
+                    record.state().as_str(),
                     record.revision
                 );
                 if !record.superseded_by.is_empty() {

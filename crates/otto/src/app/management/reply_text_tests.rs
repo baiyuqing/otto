@@ -209,7 +209,7 @@ fn record_in_state(state: RecordState) -> Record {
         revision: 3,
         created_at: timestamp(1_700_000_000),
         updated_at: timestamp(1_700_000_000),
-        state,
+        phase: state.into(),
         ..Record::default()
     }
 }
@@ -221,7 +221,7 @@ fn state_changed_reply_names_state_revision_replacement_and_reason() {
         format_management_reply(&Reply::MemoryStateChanged(record.clone())),
         "state of r1 is now needs_review (revision 3)"
     );
-    record.state = RecordState::Superseded;
+    record.phase = RecordState::Superseded.into();
     record.superseded_by = "r2".into();
     record.state_reason = "newer".into();
     assert_eq!(

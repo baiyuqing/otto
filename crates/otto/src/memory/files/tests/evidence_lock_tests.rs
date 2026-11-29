@@ -18,7 +18,7 @@ fn reads_take_no_lock_while_all_evidence_is_current() {
     let source = put(&store, "a", &scope, "", "source");
     let dependent = dependent(&store, &scope, "b", &source);
     let _held = acquire(store.root(), Duration::ZERO).unwrap();
-    assert_eq!(get(&store, &dependent).state, RecordState::Active);
+    assert_eq!(get(&store, &dependent).state(), RecordState::Active);
     assert_eq!(store.list(&list_request(&scope)).unwrap().records.len(), 2);
 }
 
@@ -36,7 +36,7 @@ fn a_read_that_must_reconcile_takes_the_lock() {
     assert_eq!(store.get(&reference).unwrap_err().kind, ErrorKind::Busy);
     drop(held);
     assert_eq!(
-        store.get(&reference).unwrap().state,
+        store.get(&reference).unwrap().state(),
         RecordState::NeedsReview
     );
 }

@@ -3,7 +3,8 @@
 //! It runs the child with no confinement at all, so it advertises only
 //! [`Capabilities::network_allow`] and the executor accepts it exclusively for
 //! the unconfined/allow policy. Process-group containment still applies: see
-//! [`super::process`].
+//! [`super::process`]. It cannot narrow writes, so it refuses every
+//! [`WriteScope`] except [`WriteScope::Workspace`].
 
 use async_trait::async_trait;
 use std::time::Duration;
@@ -11,7 +12,8 @@ use tokio_util::sync::CancellationToken;
 
 use super::process::{Manager, Spec};
 use super::{
-    Capabilities, DEFAULT_CANCELLATION_GRACE, Driver, DriverId, Error, ExitStatus, Request, Streams,
+    Capabilities, DEFAULT_CANCELLATION_GRACE, Driver, DriverId, Error, ExitStatus, Request,
+    Streams, WriteScope,
 };
 
 /// The identifier this driver reports.
@@ -59,6 +61,9 @@ impl Driver for DirectDriver {
         cancel: &CancellationToken,
         cancellation_grace: Duration,
     ) -> (ExitStatus, Result<(), Error>) {
+        if request.write_scope != WriteScope::Workspace {
+            return (ExitStatus::default(), Err(Error::WriteScopeUnsupported));
+        }
         let Some((path, args)) = request.argv.split_first() else {
             return (ExitStatus::default(), Err(Error::InvalidRequest));
         };
@@ -223,6 +228,50 @@ mod tests {
         ] {
             assert!(!text.contains(&secret), "launch error exposed {secret}");
         }
+        executor.close().expect("executor close");
+    }
+
+    #[tokio::test]
+    async fn a_narrowed_write_scope_is_refused_before_any_child_starts() {
+        let (_guard, workspace) = canonical_temp_dir();
+        let marker = workspace.join("created");
+        let narrowed = [
+            crate::sandbox::WriteScope::PrivateOnly,
+            crate::sandbox::WriteScope::Paths(vec![
+                crate::sandbox::WritePattern::parse("**").expect("pattern"),
+            ]),
+        ];
+        let driver = Arc::new(DirectDriver::new());
+        let executor =
+            Executor::new(driver.clone(), unconfined_allow(), &workspace).expect("executor");
+        for scope in narrowed {
+            let request = || Request {
+                argv: vec!["/usr/bin/touch".into(), marker.display().to_string()],
+                dir: workspace.clone(),
+                env: vec!["PATH=/usr/bin:/bin".into()],
+                write_scope: scope.clone(),
+                ..Default::default()
+            };
+            let (mut out, mut err) = discard();
+            let streams = Streams {
+                stdout: &mut out,
+                stderr: &mut err,
+            };
+            let (_, through_executor) = executor
+                .execute(request(), streams, &CancellationToken::new())
+                .await;
+            assert_eq!(through_executor, Err(Error::WriteScopeUnsupported));
+            let (mut out, mut err) = discard();
+            let streams = Streams {
+                stdout: &mut out,
+                stderr: &mut err,
+            };
+            let (_, direct) = driver
+                .execute(request(), streams, &CancellationToken::new())
+                .await;
+            assert_eq!(direct, Err(Error::WriteScopeUnsupported));
+        }
+        assert!(!marker.exists(), "a refused request ran its command");
         executor.close().expect("executor close");
     }
 

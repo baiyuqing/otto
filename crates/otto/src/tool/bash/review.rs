@@ -233,6 +233,7 @@ impl BashTool {
                 &self.executor,
                 &target.to_string_lossy(),
                 &self.environment,
+                &self.write_scope,
                 &["rev-parse", "--verify", &commit_ref],
                 deadline,
                 cancel,
@@ -250,6 +251,7 @@ impl BashTool {
                 &self.executor,
                 &target.to_string_lossy(),
                 &self.environment,
+                &self.write_scope,
                 &["merge-base", base, "HEAD"],
                 deadline,
                 cancel,
@@ -268,6 +270,7 @@ impl BashTool {
                 &self.executor,
                 &target.to_string_lossy(),
                 &self.environment,
+                &self.write_scope,
                 &[
                     "--no-pager",
                     "diff",

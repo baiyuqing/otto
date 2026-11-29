@@ -66,6 +66,7 @@ async fn it_delegates_the_exact_request_and_keeps_redaction_state_per_call() {
             env: strings(&["FIRST=original", "SECOND=preserved"]),
             report_denials: true,
             stdin: None,
+            write_scope: crate::sandbox::WriteScope::Workspace,
         })
         .collect();
     assert_eq!(executor.requests(), expected);

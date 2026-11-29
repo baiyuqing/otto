@@ -190,6 +190,7 @@ macro_rules! driver_contract {
         $crate::sandbox::conformance_tests::contract_check!($case, concurrent_calls_complete);
         $crate::sandbox::conformance_tests::contract_check!($case, advertised_read_confinement);
         $crate::sandbox::conformance_tests::contract_check!($case, advertised_write_confinement);
+        $crate::sandbox::conformance_tests::contract_check!($case, advertised_scoped_writes);
         $crate::sandbox::conformance_tests::contract_check!($case, advertised_local_tcp_allow);
         $crate::sandbox::conformance_tests::contract_check!($case, advertised_local_tcp_deny);
         $crate::sandbox::conformance_tests::contract_check!($case, advertised_unix_socket_deny);

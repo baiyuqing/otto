@@ -260,6 +260,12 @@ Only the user or their session approval mode can approve; do not run /approve in
         let excluded = self.excluded.as_ref().filter(|excluded| {
             args.sandbox_read_path.is_empty() && excluded.matches(&args.command)
         });
+        if self.narrowed()
+            && (excluded.is_some()
+                || args.sandbox_permissions == SandboxPermissions::RequireEscalated)
+        {
+            return self.argument_error(UNSANDBOXED_UNAVAILABLE);
+        }
         if !authorized && let Some((effect, segment)) = self.effect_gate(&args, excluded.is_some())
         {
             let what = match effect {

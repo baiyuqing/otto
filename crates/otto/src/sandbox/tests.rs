@@ -27,6 +27,7 @@ impl FakeDriver {
                 network_deny: true,
                 network_allow: true,
                 unix_socket_deny: true,
+                scoped_writes: false,
             },
             requests: Mutex::new(Vec::new()),
             close_calls: Mutex::new(0),
@@ -163,6 +164,10 @@ fn every_error_renders_its_fixed_text() {
     assert_eq!(
         Error::EnvironmentUnsafe.to_string(),
         "sandbox environment is unsafe"
+    );
+    assert_eq!(
+        Error::WriteScopeUnsupported.to_string(),
+        "sandbox driver cannot limit writes to the requested scope"
     );
     assert_eq!(
         Error::ChildLaunch.to_string(),
@@ -390,6 +395,26 @@ async fn executor_forwards_the_validated_request() {
     let request = valid_request(&workspace);
     run(&executor, request.clone()).await.expect("execute");
     assert_eq!(driver.requests.lock().unwrap().as_slice(), &[request]);
+}
+
+#[tokio::test]
+async fn executor_refuses_a_narrowed_scope_unless_the_driver_can_narrow() {
+    let (driver, executor, temp) = new_test_executor();
+    let workspace = std::fs::canonicalize(temp.path()).unwrap();
+    let mut request = valid_request(&workspace);
+    request.write_scope = WriteScope::PrivateOnly;
+    assert_eq!(
+        run(&executor, request.clone()).await,
+        Err(Error::WriteScopeUnsupported)
+    );
+    assert_eq!(driver.execute_calls(), 0);
+
+    let mut narrowing = FakeDriver::new();
+    narrowing.capabilities.scoped_writes = true;
+    let narrowing = Arc::new(narrowing);
+    let executor = Executor::new(narrowing.clone(), workspace_policy(), &workspace).unwrap();
+    run(&executor, request.clone()).await.expect("execute");
+    assert_eq!(narrowing.requests.lock().unwrap().as_slice(), &[request]);
 }
 
 #[tokio::test]

@@ -174,6 +174,18 @@ impl Workspace {
         self.canonical_for_write(path)
     }
 
+    /// The root-relative, `/`-separated name of the file a write to `path`
+    /// changes: [`Workspace::resolve_for_write`] relative to the root, so
+    /// `..`, an absolute path inside the workspace and symbolic links in every
+    /// element are resolved. A path that resolves outside the workspace, does
+    /// not resolve, or is not UTF-8 is an error. The root itself is `.`.
+    pub(crate) fn write_target(&self, path: &Path) -> io::Result<String> {
+        let resolved = self.canonical_for_write(path)?;
+        let relative = rel(bytes(&self.root), bytes(&resolved))?;
+        String::from_utf8(relative)
+            .map_err(|_| io::Error::new(io::ErrorKind::InvalidInput, "path is not UTF-8"))
+    }
+
     /// Resolves an existing path to a root-relative name usable with
     /// [`Workspace::root_fs`].
     pub(crate) fn existing_relative(&self, path: &Path) -> io::Result<PathBuf> {

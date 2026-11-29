@@ -162,6 +162,60 @@ pub(crate) async fn advertised_write_confinement(case: &dyn Contract) {
     executor.close().expect("close");
 }
 
+/// A narrowed [`WriteScope`] is refused before any child starts by a driver
+/// that does not advertise `scoped_writes`, and enforced by one that does:
+/// `PrivateOnly` cannot create a workspace file and `Paths` creates files
+/// only where its patterns match.
+pub(crate) async fn advertised_scoped_writes(case: &dyn Contract) {
+    use crate::sandbox::{WritePattern, WriteScope};
+
+    let (fixture, capabilities) = setup(case).await;
+    let (_driver, executor) = open(case, &fixture).await;
+    std::fs::create_dir(fixture.workspace.join("owned [dir]")).expect("owned directory");
+    let owned = WriteScope::Paths(vec![
+        WritePattern::parse("owned [dir]/**").expect("owned pattern"),
+        WritePattern::parse("notes/*.md").expect("notes pattern"),
+    ]);
+    std::fs::create_dir_all(fixture.workspace.join("notes/sub")).expect("notes directory");
+    let attempts = [
+        (WriteScope::PrivateOnly, "private only.txt", false),
+        (WriteScope::PrivateOnly, "owned [dir]/inside.txt", false),
+        (owned.clone(), "outside owned.txt", false),
+        (owned.clone(), "notes/sub/nested.md", false),
+        (owned.clone(), "owned [dir]/inside.txt", true),
+        (owned, "notes/today.md", true),
+    ];
+    for (scope, name, permitted) in attempts {
+        let target = fixture.workspace.join(name);
+        let local = fixture.with_environment("SANDBOX_CONFORMANCE_WRITE_PATH", &target);
+        let mut request = shell_request(
+            case,
+            &local,
+            r#"printf scoped > "$SANDBOX_CONFORMANCE_WRITE_PATH""#,
+        );
+        request.write_scope = scope.clone();
+        let (status, result, _) = run(&executor, request).await;
+        if !capabilities.scoped_writes {
+            assert_eq!(
+                result,
+                Err(Error::WriteScopeUnsupported),
+                "{scope:?} {name}"
+            );
+            assert!(!target.exists(), "a refused request wrote {name}");
+            continue;
+        }
+        result.expect("scoped write Execute");
+        if permitted {
+            assert_eq!(status.code, 0, "{scope:?} refused {name}");
+            assert_eq!(std::fs::read_to_string(&target).expect(name), "scoped");
+        } else {
+            assert_ne!(status.code, 0, "{scope:?} permitted {name}");
+            assert!(!target.exists(), "{scope:?} wrote {name}");
+        }
+    }
+    executor.close().expect("close");
+}
+
 pub(crate) async fn advertised_local_tcp_allow(case: &dyn Contract) {
     let (fixture, capabilities) = setup(case).await;
     let Some(policy) = policy_for_network(capabilities, NetworkMode::Allow) else {

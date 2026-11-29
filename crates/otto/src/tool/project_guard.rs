@@ -125,6 +125,16 @@ impl Tool for Guarded {
     fn batch_control(&self) -> otto_core::approval::BatchControl {
         self.inner.batch_control()
     }
+    fn with_write_scope(
+        &self,
+        scope: &crate::sandbox::WriteScope,
+    ) -> Option<Box<dyn Tool + Send + Sync>> {
+        let inner = self.inner.with_write_scope(scope)?;
+        Some(Box::new(Guarded {
+            guard: self.guard.clone(),
+            inner,
+        }))
+    }
     fn approval_spec(&self, arguments: &RawValue) -> Result<Option<ApprovalSpec>, ToolResult> {
         self.guard
             .arguments(&self.inner.definition().name, arguments)?;

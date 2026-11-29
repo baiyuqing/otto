@@ -75,8 +75,9 @@ process) is restarted; a run that already started keeps its stored snapshot.
 The current sandbox remains authoritative and a tool that no longer exists
 fails closed.
 
-Agent definitions may declare a workflow write policy in `AGENT.md`
-frontmatter:
+### Write policies limit edit, write and Bash
+
+Agent definitions may declare a write policy in `AGENT.md` frontmatter:
 
 ```markdown
 ---
@@ -98,15 +99,47 @@ write_paths: crates/otto/**, docs/**
 ```
 
 Supported policies are `read_only`, `propose_only`, `single_writer` (the
-default), and `owned_paths`. `read_only` and `propose_only` deny workspace
-mutation tools even if `tools` lists `edit` or `write`; `owned_paths` allows
-`edit` and `write` only for paths matching its comma-separated ownership globs
-such as `crates/otto/**` or `docs/*.md`. Workflow validation rejects agent steps
-that may run concurrently when their write scopes overlap, unless they are
-ordered with `needs` or use disjoint `owned_paths`. This makes the recommended
-shape explicit: concurrent planner/reviewer steps produce proposals, an
-approval gate records the human decision, and one executor step applies the
-approved plan.
+default), and `owned_paths`. Otto applies the policy wherever it runs the
+agent: in a workflow step and as an `agent` tool child.
+
+- `single_writer`: `edit`, `write` and Bash write the whole workspace, as in
+  the session.
+- `read_only` and `propose_only`: `edit` and `write` are refused even if
+  `tools` lists them. Bash can write only its private temporary directory
+  (`TMPDIR`) and private cache directory; every workspace write fails.
+- `owned_paths`: `edit` and `write` are allowed only when the path they
+  resolve to matches a `write_paths` pattern. Otto resolves `..`, absolute
+  paths inside the workspace and symbolic links the way the file tools do
+  before matching, so `docs/../src/lib.rs` is checked as `src/lib.rs`, and a
+  path that resolves outside the workspace or does not resolve is refused.
+  Bash can write only the workspace paths that match a pattern and its private
+  directories, so a command that writes elsewhere, such as `git commit`
+  writing `.git`, fails.
+
+`write_paths` is a comma-separated list of workspace-relative patterns. A
+segment `**` matches any number of whole path segments, including none; `*`
+matches any characters within one segment; every other character is literal.
+`docs/**` matches `docs` and every path below it, and `docs/*.md` matches
+`docs/a.md` but not `docs/a/b.md`. A pattern that is empty or absolute, that
+has an empty, `.` or `..` segment, or that uses `**` inside a segment is
+rejected when the definition loads; a leading `./` is removed.
+
+Only the macOS Seatbelt sandbox can limit Bash writes. Without it, with
+`--sandbox off` or on Linux, a Bash call of a `read_only`, `propose_only` or
+`owned_paths` agent does not run and returns `bash is unavailable for this
+agent`. On every platform these agents cannot use unsandboxed execution
+(`require_escalated`) or `[sandbox] excluded_commands`. The policy covers
+`edit`, `write` and `bash`; plugin command tools and MCP tools are not limited
+by it.
+
+Workflow validation rejects agent and handoff steps that may run concurrently
+when both can write and their write scopes overlap, unless they are ordered
+with `needs`. An agent can write when its `tools` list includes `edit`, `write`
+or `bash`, or when it has no `tools` list. A `read_only` or `propose_only`
+agent is never a writer, and two `owned_paths` agents conflict only when some
+path matches a pattern of each. This makes the recommended shape explicit:
+concurrent planner/reviewer steps produce proposals, an approval gate records
+the human decision, and one executor step applies the approved plan.
 
 State is stored in `~/.otto/workflows.db` with mode `0600`; attempt transcripts
 are append-only Pi v3 files under `~/.otto/workflow-sessions`. Only one Otto

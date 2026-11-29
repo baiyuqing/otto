@@ -39,6 +39,9 @@ pub mod read_denylist;
 #[cfg(target_os = "macos")]
 pub mod seatbelt;
 pub mod worktrees;
+pub mod write_scope;
+
+pub use write_scope::{WritePattern, WriteScope};
 
 #[cfg(test)]
 pub(crate) mod conformance_tests;
@@ -137,6 +140,9 @@ pub struct Capabilities {
     pub network_deny: bool,
     pub network_allow: bool,
     pub unix_socket_deny: bool,
+    /// Whether the driver can narrow writes to a [`WriteScope`] other than
+    /// [`WriteScope::Workspace`].
+    pub scoped_writes: bool,
 }
 
 /// One command to run.
@@ -154,6 +160,9 @@ pub struct Request {
     /// Asks the driver to report what the sandbox denied when the command
     /// fails. Drivers that cannot report ignore it.
     pub report_denials: bool,
+    /// The workspace paths the command may write. A driver that cannot narrow
+    /// writes refuses every scope except [`WriteScope::Workspace`].
+    pub write_scope: WriteScope,
 }
 
 /// Where the child's output goes.
@@ -264,6 +273,9 @@ pub enum Error {
     InvalidRequest,
     #[error("sandbox policy is unsupported")]
     UnsupportedPolicy,
+    /// The request narrows writes and the driver cannot enforce that.
+    #[error("sandbox driver cannot limit writes to the requested scope")]
+    WriteScopeUnsupported,
     #[error("sandbox driver is unavailable: {0}")]
     Unavailable(UnavailableReason),
     #[error("sandbox environment is unsafe")]
@@ -436,6 +448,9 @@ impl Executor {
         }
         if !self.valid_directory(&request.dir) || !valid_environment(&request.env) {
             return Err(Error::InvalidRequest);
+        }
+        if request.write_scope != WriteScope::Workspace && !self.capabilities.scoped_writes {
+            return Err(Error::WriteScopeUnsupported);
         }
         Ok(request)
     }

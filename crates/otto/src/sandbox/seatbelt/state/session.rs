@@ -12,10 +12,119 @@ impl State {
     /// rejected before any byte is written.
     pub(crate) fn write_profile(&self, profile: &[u8]) -> Result<(), Error> {
         let inner = self.inner.lock().expect("state mutex");
+        let (profiles_file, uid) = self.verified_profiles_directory(&inner)?;
+        let (parent_file, _) = self.descriptors(&inner)?;
+
+        let profile_fd = nix::fcntl::openat(
+            &profiles_file,
+            PROFILE_LEAF,
+            OFlag::O_WRONLY | OFlag::O_CLOEXEC | OFlag::O_NOFOLLOW,
+            Mode::empty(),
+        )
+        .map_err(|_| Error::Create)?;
+        let profile_stat = descriptor_stat(&profile_fd)?;
+        if !secure_state_stat(&profile_stat, false, PROFILE_FILE_MODE, uid)
+            || profile_stat.st_nlink != 1
+            || !same_identity(identity_from(&profile_stat), self.profile_identity)
+            || !edge_matches(
+                profiles_file.as_fd(),
+                PROFILE_LEAF,
+                self.profile_identity,
+                false,
+                PROFILE_FILE_MODE,
+                uid,
+            )
+            || !edge_matches(
+                parent_file.as_fd(),
+                &self.root_name,
+                self.root_identity,
+                true,
+                DIRECTORY_MODE,
+                uid,
+            )
+        {
+            return Err(Error::Create);
+        }
+        nix::unistd::ftruncate(&profile_fd, 0).map_err(|_| Error::Create)?;
+        write_all_fd(&profile_fd, profile)?;
+        (self.close_fd)(profile_fd).map_err(|_| Error::Create)
+    }
+
+    /// Creates the profile `leaf` beside the generated profile, holding
+    /// `profile`, and returns its path.
+    ///
+    /// `leaf` must be a `scope-<n>.sb` name that does not exist yet: the file
+    /// is created with `O_EXCL` and `O_NOFOLLOW` at mode 0600 through the same
+    /// revalidated descriptor chain [`State::write_profile`] uses, so an
+    /// existing name or a planted symlink is refused, never followed or
+    /// overwritten. Cleanup removes it with the rest of the tree.
+    pub(crate) fn create_scoped_profile(
+        &self,
+        leaf: &str,
+        profile: &[u8],
+    ) -> Result<String, Error> {
+        if !valid_scoped_profile_leaf(leaf) {
+            return Err(Error::Create);
+        }
+        let inner = self.inner.lock().expect("state mutex");
+        let (profiles_file, uid) = self.verified_profiles_directory(&inner)?;
+        let fd = nix::fcntl::openat(
+            &profiles_file,
+            leaf,
+            OFlag::O_WRONLY | OFlag::O_CREAT | OFlag::O_EXCL | OFlag::O_CLOEXEC | OFlag::O_NOFOLLOW,
+            Mode::from_bits_truncate(PROFILE_FILE_MODE as _),
+        )
+        .map_err(|_| Error::Create)?;
+        let written = descriptor_stat(&fd).and_then(|stat| {
+            let identity = identity_from(&stat);
+            if !secure_state_stat(&stat, false, PROFILE_FILE_MODE, uid)
+                || stat.st_nlink != 1
+                || !edge_matches(
+                    profiles_file.as_fd(),
+                    leaf,
+                    identity,
+                    false,
+                    PROFILE_FILE_MODE,
+                    uid,
+                )
+            {
+                return Err(Error::Create);
+            }
+            write_all_fd(&fd, profile)
+        });
+        let closed = (self.close_fd)(fd).map_err(|_| Error::Create);
+        if written.and(closed).is_err() {
+            let _ = nix::unistd::unlinkat(&profiles_file, leaf, UnlinkatFlags::NoRemoveDir);
+            return Err(Error::Create);
+        }
+        Ok(profile::join(&self.profiles, leaf))
+    }
+
+    /// Removes a profile [`State::create_scoped_profile`] created. A missing
+    /// file is not an error.
+    pub(crate) fn remove_scoped_profile(&self, leaf: &str) -> Result<(), Error> {
+        if !valid_scoped_profile_leaf(leaf) {
+            return Err(Error::Cleanup);
+        }
+        let inner = self.inner.lock().expect("state mutex");
+        let (profiles_file, _) = self
+            .verified_profiles_directory(&inner)
+            .map_err(|_| Error::Cleanup)?;
+        match nix::unistd::unlinkat(&profiles_file, leaf, UnlinkatFlags::NoRemoveDir) {
+            Ok(()) | Err(Errno::ENOENT) => Ok(()),
+            Err(_) => Err(Error::Cleanup),
+        }
+    }
+
+    /// Opens the `profiles` directory after revalidating the chain from the
+    /// cache base: the retained root and parent descriptors, the root edge,
+    /// and every fixed child against the identities recorded at creation.
+    /// Returns the open directory and the effective uid.
+    fn verified_profiles_directory(&self, inner: &Inner) -> Result<(OwnedFd, u32), Error> {
         if inner.closed {
             return Err(Error::Create);
         }
-        let (parent_file, root_file) = self.descriptors(&inner)?;
+        let (parent_file, root_file) = self.descriptors(inner)?;
         if !self.valid_shape() || !self.valid_retained_root(root_file) {
             return Err(Error::Create);
         }
@@ -55,48 +164,7 @@ impl State {
             }
             nix::unistd::close(child_file).map_err(|_| Error::Create)?;
         }
-        let profiles_file = profiles_file.ok_or(Error::Create)?;
-
-        let profile_fd = nix::fcntl::openat(
-            &profiles_file,
-            PROFILE_LEAF,
-            OFlag::O_WRONLY | OFlag::O_CLOEXEC | OFlag::O_NOFOLLOW,
-            Mode::empty(),
-        )
-        .map_err(|_| Error::Create)?;
-        let profile_stat = descriptor_stat(&profile_fd)?;
-        if !secure_state_stat(&profile_stat, false, PROFILE_FILE_MODE, uid)
-            || profile_stat.st_nlink != 1
-            || !same_identity(identity_from(&profile_stat), self.profile_identity)
-            || !edge_matches(
-                profiles_file.as_fd(),
-                PROFILE_LEAF,
-                self.profile_identity,
-                false,
-                PROFILE_FILE_MODE,
-                uid,
-            )
-            || !edge_matches(
-                parent_file.as_fd(),
-                &self.root_name,
-                self.root_identity,
-                true,
-                DIRECTORY_MODE,
-                uid,
-            )
-        {
-            return Err(Error::Create);
-        }
-        nix::unistd::ftruncate(&profile_fd, 0).map_err(|_| Error::Create)?;
-        let mut remaining = profile;
-        while !remaining.is_empty() {
-            match nix::unistd::write(&profile_fd, remaining) {
-                Err(Errno::EINTR) => continue,
-                Ok(written) if written > 0 => remaining = &remaining[written..],
-                _ => return Err(Error::Create),
-            }
-        }
-        (self.close_fd)(profile_fd).map_err(|_| Error::Create)
+        Ok((profiles_file.ok_or(Error::Create)?, uid))
     }
 
     /// Removes the tree and closes both descriptors.
@@ -206,4 +274,24 @@ impl State {
             nix::unistd::Uid::effective().as_raw(),
         )
     }
+}
+
+/// Whether `leaf` is `scope-<decimal>.sb`, the only shape of an additional
+/// profile name.
+fn valid_scoped_profile_leaf(leaf: &str) -> bool {
+    leaf.strip_prefix("scope-")
+        .and_then(|rest| rest.strip_suffix(".sb"))
+        .is_some_and(|number| !number.is_empty() && number.bytes().all(|b| b.is_ascii_digit()))
+}
+
+fn write_all_fd(fd: &OwnedFd, bytes: &[u8]) -> Result<(), Error> {
+    let mut remaining = bytes;
+    while !remaining.is_empty() {
+        match nix::unistd::write(fd, remaining) {
+            Err(Errno::EINTR) => continue,
+            Ok(written) if written > 0 => remaining = &remaining[written..],
+            _ => return Err(Error::Create),
+        }
+    }
+    Ok(())
 }

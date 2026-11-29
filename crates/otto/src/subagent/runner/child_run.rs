@@ -245,20 +245,18 @@ impl Runner {
             return Ok(task);
         }
 
+        let write_access =
+            WriteAccess::for_definition(definition.as_ref()).map_err(StartError::WritePolicy)?;
         let tools = ChildTools {
             session_id,
-            registry: Arc::clone(&self.child_registry),
+            registry: write_access
+                .registry(&self.child_registry)
+                .map_err(StartError::WritePolicy)?,
             allowed: definition
                 .as_ref()
                 .and_then(|definition| self.allowed_tools(definition)),
-            write_policy: definition
-                .as_ref()
-                .map_or(WritePolicy::SingleWriter, |definition| {
-                    definition.write_policy
-                }),
-            write_paths: definition
-                .as_ref()
-                .map_or_else(Vec::new, |definition| definition.write_paths.clone()),
+            write_access,
+            workspace: self.config.workspace.clone(),
             parent_inbox: Arc::clone(self.config.tasks.notifications()),
             task_id: task.id.clone(),
             max_output_bytes: self.config.max_output_bytes,
@@ -273,7 +271,13 @@ impl Runner {
         let scratch = self
             .scratch_root
             .get()
-            .filter(|_| tools.permits("bash") && self.child_registry.lookup("bash").is_some())
+            .filter(|_| {
+                // The research directory is in the workspace, which a narrowed
+                // Bash cannot write.
+                tools.permits("bash")
+                    && self.child_registry.lookup("bash").is_some()
+                    && tools.write_access == WriteAccess::Workspace
+            })
             .map(|root| super::super::scratch::Scratch::new(root, scratch_session_id))
             .transpose()
             .map_err(|_| StartError::ScratchUnavailable)?;

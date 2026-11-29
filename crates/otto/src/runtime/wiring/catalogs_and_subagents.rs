@@ -227,6 +227,7 @@ impl Builder {
             checker: self.skill_checker.clone(),
             lease: Some(Arc::new(move || session_for_lease.lease())),
             workspace_path: PathBuf::from(&self.workspace_path),
+            workspace: Some(Arc::clone(&self.workspace)),
             children_dir: Some(Arc::new(move || {
                 let path = session_for_resume.path();
                 if path.is_empty() {

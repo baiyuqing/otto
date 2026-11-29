@@ -32,7 +32,7 @@ use tokio_util::sync::CancellationToken;
 
 #[cfg(test)]
 use crate::sandbox::DEFAULT_CANCELLATION_GRACE;
-use crate::sandbox::{CommandExecutor, Error, ExitStatus, Request, Streams};
+use crate::sandbox::{CommandExecutor, Error, ExitStatus, Request, Streams, WriteScope};
 use otto_core::safetext::{dynamic_redaction_marker, secret_forms};
 
 use super::bash_output::{FinishedOutput, Logs, Output, PREVIEW_BYTES};
@@ -192,6 +192,11 @@ impl ExcludedCommands {
 pub(crate) struct InvalidConfiguration;
 
 /// Executes a shell command in the sandbox.
+///
+/// `write_scope` is [`WriteScope::Workspace`] for every tool the runtime
+/// builds; [`Tool::with_write_scope`] returns a copy with a narrower scope for
+/// a sub-agent whose write policy limits its writes.
+#[derive(Clone)]
 pub(crate) struct BashTool {
     grant_control: Option<(PathBuf, Arc<dyn crate::sandbox::control::SandboxControl>)>,
     workspace_root: PathBuf,
@@ -208,6 +213,7 @@ pub(crate) struct BashTool {
     dynamic_content: bool,
     approvals: Option<(String, Arc<BashApprovals>)>,
     excluded: Option<Arc<ExcludedCommands>>,
+    write_scope: WriteScope,
 }
 
 /// How the shell is invoked.
@@ -330,6 +336,7 @@ impl BashTool {
             dynamic_content,
             approvals: None,
             excluded: None,
+            write_scope: WriteScope::Workspace,
         })
     }
 
@@ -369,11 +376,58 @@ impl BashTool {
             env: environment.to_vec(),
             report_denials: true,
             stdin: None,
+            write_scope: self.write_scope.clone(),
+        }
+    }
+
+    /// Whether this tool's writes are narrower than the workspace.
+    fn narrowed(&self) -> bool {
+        self.write_scope != WriteScope::Workspace
+    }
+}
+
+/// The result when the sandbox driver cannot enforce a narrowed write scope.
+const WRITE_SCOPE_UNENFORCEABLE: &str = "bash is unavailable for this agent: its write_policy \
+    (read_only, propose_only or owned_paths) limits Bash writes, and only the Seatbelt sandbox can \
+    enforce that limit";
+
+/// The refusal for runs outside the sandbox under a narrowed write scope.
+const UNSANDBOXED_UNAVAILABLE: &str = "this agent's write_policy limits Bash writes; unsandboxed \
+    execution (require_escalated) and [sandbox] excluded_commands are unavailable";
+
+/// The sentence a narrowed tool's description adds about what commands may
+/// write; `None` for [`WriteScope::Workspace`].
+fn write_scope_note(scope: &WriteScope) -> Option<String> {
+    let unsandboxed = "Unsandboxed execution (require_escalated) and [sandbox] excluded_commands \
+        are unavailable; without the Seatbelt sandbox bash is unavailable.";
+    match scope {
+        WriteScope::Workspace => None,
+        WriteScope::PrivateOnly => Some(format!(
+            "This agent's write policy denies workspace writes: commands may write only the \
+            private temporary directory (TMPDIR) and the private cache directories \
+            (XDG_CACHE_HOME and the tool caches). {unsandboxed}"
+        )),
+        WriteScope::Paths(patterns) => {
+            let patterns: Vec<&str> = patterns.iter().map(|pattern| pattern.as_str()).collect();
+            Some(format!(
+                "This agent's write policy limits workspace writes to paths matching {} (`**` \
+                any depth, `*` within one path segment); commands may also write the private \
+                temporary directory (TMPDIR) and the private cache directories. {unsandboxed}",
+                patterns.join(", ")
+            ))
         }
     }
 }
 
 fn infrastructure_result(error: &Error) -> ToolResult {
+    if *error == Error::WriteScopeUnsupported {
+        return ToolResult {
+            content: WRITE_SCOPE_UNENFORCEABLE.to_owned(),
+            is_error: true,
+            ..ToolResult::default()
+        }
+        .not_started();
+    }
     let result = ToolResult {
         content: SANDBOX_EXECUTION_UNAVAILABLE.to_owned(),
         is_error: true,
@@ -383,6 +437,7 @@ fn infrastructure_result(error: &Error) -> ToolResult {
         Error::Closed
         | Error::InvalidRequest
         | Error::UnsupportedPolicy
+        | Error::WriteScopeUnsupported
         | Error::Unavailable(_)
         | Error::EnvironmentUnsafe
         | Error::ChildLaunch => result.not_started(),

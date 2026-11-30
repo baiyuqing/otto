@@ -9,6 +9,20 @@ impl App {
         backend: &Backend<'_>,
         cancel: &CancellationToken,
     ) -> Option<Action> {
+        if self.workflow_page().is_some() && !self.has_surface() {
+            // Existing observer entry keys and cancellation retain their meaning
+            // even while the workflow page is open.
+            if self.observer.bindings.toggle(key) || self.observer.bindings.open(key) {
+                self.workflow_close();
+            } else if !super::super::input::is_ctrl_c(key) {
+                if self.observer.bindings.workflow(key) {
+                    self.workflow_close();
+                } else {
+                    self.workflow_key(key.code);
+                }
+                return None;
+            }
+        }
         self.selection = None;
         self.transcript_selection.reset();
         if super::super::input::is_ctrl_c(key) {
@@ -101,6 +115,12 @@ impl App {
                 }
             }
             return self.actions.pop();
+        }
+        if self.observer.bindings.workflow(key) {
+            if !self.has_surface() {
+                self.workflow_open();
+            }
+            return None;
         }
         let was_observing = self.observer.active;
         if self.observer.key(key) {

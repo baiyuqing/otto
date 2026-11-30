@@ -53,6 +53,7 @@ mod session_operations;
 mod sessions;
 mod tasks;
 mod timers;
+mod workflow_observer;
 mod workflows;
 pub use workflows::{WorkflowDefinitionSummary, WorkflowDefinitions};
 

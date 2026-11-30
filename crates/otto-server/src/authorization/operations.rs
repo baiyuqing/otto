@@ -91,6 +91,8 @@ operations! {
     SessionWakeReplies => GET "/v1/sessions/{id}/wake-replies",
     SessionTaskList => GET "/v1/sessions/{id}/tasks",
     SessionTaskObserver => GET "/v1/sessions/{id}/tasks/observer",
+    SessionWorkflowObserver => GET "/v1/sessions/{id}/workflows/observer",
+    SessionWorkflowActivity => GET "/v1/sessions/{id}/workflows/activity",
     SessionDeliveryGet => GET "/v1/sessions/{id}/deliveries/{approval_id}",
     SessionTaskGet => GET "/v1/sessions/{id}/tasks/{task_id}",
     SessionTaskCancel => POST "/v1/sessions/{id}/tasks/{task_id}/cancel",

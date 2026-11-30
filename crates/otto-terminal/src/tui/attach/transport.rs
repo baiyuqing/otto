@@ -24,6 +24,7 @@ impl<'a> Ui<'a> {
         self.app.end_turn();
         self.app.program_status.abandon();
         self.app.connected = false;
+        self.app.workflow_invalidate_reads();
         self.app.push_system(DISCONNECTED);
         self.transcript = self.transcript.wrapping_add(1);
     }

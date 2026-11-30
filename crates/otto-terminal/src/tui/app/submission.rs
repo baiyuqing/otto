@@ -31,6 +31,11 @@ impl App {
                         ),
                         self.observer.bindings.label
                     ));
+                    if self.observer.bindings.workflow_available() {
+                        text.push_str(
+                            "\n\nWorkflow observer (read-only): F7 to open; Esc to return.",
+                        );
+                    }
                     if !self.attached && cfg!(target_os = "macos") {
                         text.push_str(concat!(
                             "\n\nImage attachments (local macOS TUI)\n",

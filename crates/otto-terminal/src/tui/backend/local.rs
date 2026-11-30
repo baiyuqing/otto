@@ -143,6 +143,28 @@ pub(super) async fn local(
                     check_scope(&c.info(), &observer_scope)?;
                     c.observer_snapshot().map(Reply::ObserverSnapshot)
                 }
+                Request::WorkflowObserver(selected) => {
+                    check_scope(&c.info(), &observer_scope)?;
+                    let builder = c.builder();
+                    let db = std::path::Path::new(&builder.home).join(".otto/workflows.db");
+                    otto::workflow::observer::snapshot(
+                        &db,
+                        &builder.workspace_path,
+                        selected.as_deref(),
+                    )
+                    .map(Reply::WorkflowObserver)
+                }
+                Request::WorkflowActivity => {
+                    check_scope(&c.info(), &observer_scope)?;
+                    let builder = c.builder();
+                    let db = std::path::Path::new(&builder.home).join(".otto/workflows.db");
+                    let activity =
+                        otto::workflow::observer::activity(&db, &builder.workspace_path)?;
+                    Ok(Reply::WorkflowActivity {
+                        running: activity.running,
+                        waiting: activity.waiting,
+                    })
+                }
                 Request::Reviews => {
                     let snapshot = c.approval_snapshot().map_err(|error| error.to_string())?;
                     let otto::app::management::Reply::MemoryCandidates(rows) =

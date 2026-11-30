@@ -105,6 +105,15 @@ impl Bindings {
         })
     }
 
+    pub fn workflow_available(&self) -> bool {
+        let f7 = KeyEvent::new(KeyCode::F(7), KeyModifiers::NONE);
+        !self.toggle(f7) && !self.open(f7) && !self.back(f7)
+    }
+
+    pub fn workflow(&self, key: KeyEvent) -> bool {
+        key.code == KeyCode::F(7) && key.modifiers.is_empty() && self.workflow_available()
+    }
+
     pub fn toggle(&self, key: KeyEvent) -> bool {
         matches_key(self.toggle, key)
     }
@@ -208,6 +217,23 @@ fn parse_key(value: &str) -> Result<Option<KeyEvent>, String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn fixed_workflow_key_yields_to_existing_observer_bindings() {
+        let f7 = KeyEvent::new(KeyCode::F(7), KeyModifiers::NONE);
+        assert!(Bindings::default().workflow(f7));
+        for action in ["toggle", "open", "back"] {
+            let mut config = ObserverBindings::default();
+            match action {
+                "toggle" => config.toggle = "F7".into(),
+                "open" => config.open = "F7".into(),
+                _ => config.back = "F7".into(),
+            }
+            let keys = Bindings::parse(&config).unwrap();
+            assert!(!keys.workflow(f7));
+            assert!(keys.toggle(f7) || keys.open(f7) || keys.back(f7));
+        }
+    }
 
     #[test]
     fn defaults_do_not_capture_control_arrows() {

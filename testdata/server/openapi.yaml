@@ -23,6 +23,71 @@ components:
         except GET /healthz needs the token, /metrics included. The
         Unix-socket listener has no token.
   schemas:
+    ConfigChangeRequest:
+      description: Typed provider or model change; raw TOML and credentials are not accepted.
+      oneOf:
+        - type: object
+          additionalProperties: false
+          required: [kind, model]
+          properties:
+            kind: { const: set_default_model }
+            model: { type: string, description: 'Provider/model selector.' }
+        - type: object
+          additionalProperties: false
+          required: [kind, provider, type]
+          properties:
+            kind: { const: set_provider }
+            provider: { type: string }
+            type: { type: string, enum: [openai-compatible, claude, chatgpt] }
+            base_url: { type: [string, 'null'] }
+            api_key_env: { type: [string, 'null'] }
+            api_version: { type: [string, 'null'] }
+            workspace_id_env: { type: [string, 'null'] }
+        - type: object
+          additionalProperties: false
+          required: [kind, provider, field, value]
+          properties:
+            kind: { const: set_provider_field }
+            provider: { type: string }
+            field: { type: string, enum: [base_url, api_key_env, api_version, workspace_id_env] }
+            value: { type: string }
+        - type: object
+          additionalProperties: false
+          required: [kind, provider]
+          properties:
+            kind: { const: remove_provider }
+            provider: { type: string }
+        - type: object
+          additionalProperties: false
+          required: [kind, model]
+          properties:
+            kind: { const: set_model }
+            model: { type: string }
+            thinking: { type: [string, 'null'] }
+        - type: object
+          additionalProperties: false
+          required: [kind, model, field, value]
+          properties:
+            kind: { const: set_model_field }
+            model: { type: string }
+            field: { const: thinking }
+            value: { type: string }
+        - type: object
+          additionalProperties: false
+          required: [kind, model]
+          properties:
+            kind: { const: remove_model }
+            model: { type: string }
+    ConfigChangePreview:
+      type: object
+      required: [id, expires_in_seconds, operation, target, field, diff]
+      properties:
+        id: { type: string, description: One-time confirmation token. }
+        expires_in_seconds: { type: integer, minimum: 0 }
+        operation: { type: string }
+        target: { type: string }
+        field: { type: [string, 'null'] }
+        diff: { type: string, description: Redacted configuration diff. }
     WorkflowDefinitionSummary:
       type: object
       description: >
@@ -2257,17 +2322,14 @@ paths:
         content:
           application/json:
             schema:
-              type: object
-              description: >-
-                `kind` is one of set_default_model {model}, set_provider
-                {provider, type, base_url?, api_key_env?, api_version?,
-                workspace_id_env?}, set_provider_field {provider, field,
-                value}, remove_provider {provider}, set_model {model,
-                thinking?}, set_model_field {model, field, value} or
-                remove_model {model}. `model` is `<provider>/<model_id>`.
-                Raw TOML and credential values are not accepted.
+              $ref: '#/components/schemas/ConfigChangeRequest'
       responses:
-        "200": { description: "{id, expires_in_seconds, operation, target, field, diff} with a redacted diff and a one-time confirmation token" }
+        "200":
+          description: Redacted preview and one-time confirmation token.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ConfigChangePreview'
         "400": { description: "invalid_provider, invalid_field or invalid_change" }
         "403":
           $ref: "#/components/responses/Forbidden"

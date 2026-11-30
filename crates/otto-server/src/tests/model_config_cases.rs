@@ -298,6 +298,76 @@ async fn config_change_confirmation_is_one_time_and_requires_restart() {
 }
 
 #[tokio::test]
+async fn openapi_config_change_shapes_match_handler() {
+    let document = std::str::from_utf8(crate::OPENAPI_YAML).unwrap();
+    let path = document
+        .split("  /v1/config/changes:\n")
+        .nth(1)
+        .unwrap()
+        .split("  /v1/config/changes/{id}:\n")
+        .next()
+        .unwrap();
+    for expected in [
+        "$ref: '#/components/schemas/ConfigChangeRequest'",
+        "$ref: '#/components/schemas/ConfigChangePreview'",
+    ] {
+        assert!(
+            path.contains(expected),
+            "missing endpoint schema reference: {expected}"
+        );
+    }
+    let schemas = document.split("    ConfigChangeRequest:\n").nth(1).unwrap();
+    let harness = Harness::with(HarnessOptions {
+        config_text: Some(format!(
+            "{PROVIDER_CONFIG}\n[providers.extra]\ntype = \"claude\"\n"
+        )),
+        ..Default::default()
+    });
+    for (body, kind) in [
+        (
+            r#"{"kind":"set_default_model","model":"work/large"}"#,
+            "set_default_model",
+        ),
+        (
+            r#"{"kind":"set_provider","provider":"extra","type":"openai-compatible","base_url":"https://extra.test/v1","api_key_env":"EXTRA_KEY"}"#,
+            "set_provider",
+        ),
+        (
+            r#"{"kind":"set_provider_field","provider":"work","field":"base_url","value":"https://moved.test/v1"}"#,
+            "set_provider_field",
+        ),
+        (
+            r#"{"kind":"remove_provider","provider":"extra"}"#,
+            "remove_provider",
+        ),
+        (r#"{"kind":"set_model","model":"work/new"}"#, "set_model"),
+        (
+            r#"{"kind":"set_model_field","model":"work/large","field":"thinking","value":"high"}"#,
+            "set_model_field",
+        ),
+        (
+            r#"{"kind":"remove_model","model":"work/large"}"#,
+            "remove_model",
+        ),
+    ] {
+        assert!(
+            schemas.contains(&format!("const: {kind}")),
+            "schema missing {kind}"
+        );
+        let reply = post_change(&harness, body).await;
+        assert_eq!(reply.status, StatusCode::OK, "{body}: {}", reply.body);
+        let json = reply.json();
+        assert!(json["id"].is_string() && json["expires_in_seconds"].is_u64());
+        assert!(
+            json["operation"].is_string() && json["target"].is_string() && json["diff"].is_string()
+        );
+        assert!(json.get("field").unwrap().is_null() || json["field"].is_string());
+    }
+    assert!(schemas.contains("required: [id, expires_in_seconds, operation, target, field, diff]"));
+    assert!(schemas.contains("type: [string, 'null']"));
+}
+
+#[tokio::test]
 async fn every_change_kind_previews_and_invalid_input_is_rejected() {
     let harness = config_harness();
     for (body, operation) in [

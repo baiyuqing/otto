@@ -7,7 +7,7 @@ impl App {
     pub(crate) fn apply_completion(&mut self, completion: Completion) -> bool {
         if matches!(
             completion.ticket.surface,
-            workflow::PAGE_SURFACE | workflow::ACTIVITY_SURFACE
+            workflow::RUN_SURFACE | workflow::LIST_SURFACE
         ) {
             return self.complete_workflow(completion);
         }

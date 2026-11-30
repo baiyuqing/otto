@@ -1,11 +1,15 @@
-//! Workflow reads use dedicated ticket lanes: a lightweight activity hint on
-//! chat and a full snapshot only while the read-only workflow page is visible.
+//! Workflow reads use two ticket lanes. The list lane runs while the chat view
+//! shows the activity hint (counts only) and while the workflow page is open
+//! (up to `PAGE_RUN_LIMIT` runs). The run lane reads the selected run's detail
+//! and runs only while the page is open with a selected run.
 use super::*;
 
-pub(super) const PAGE_SURFACE: u64 = u64::MAX - 2;
-pub(super) const ACTIVITY_SURFACE: u64 = u64::MAX - 3;
-const PAGE_REFRESH: Duration = Duration::from_millis(500);
-const ACTIVITY_REFRESH: Duration = Duration::from_secs(2);
+pub(super) const RUN_SURFACE: u64 = u64::MAX - 2;
+pub(super) const LIST_SURFACE: u64 = u64::MAX - 3;
+const RUN_REFRESH: Duration = Duration::from_millis(500);
+const LIST_REFRESH: Duration = Duration::from_secs(2);
+/// Largest list size the server accepts; the page asks for all of it.
+const PAGE_RUN_LIMIT: usize = 100;
 
 #[derive(Default)]
 pub(crate) enum Route {
@@ -24,14 +28,22 @@ pub(crate) enum Activity {
     },
 }
 
+/// The run whose detail the run lane last requested.
+#[derive(Default, Clone, Debug, PartialEq, Eq)]
+pub(super) enum RunRead {
+    #[default]
+    NotRequested,
+    Requested(String),
+}
+
 #[derive(Default)]
 pub(crate) struct Workflow {
     pub route: Route,
     pub activity: Activity,
-    pub(super) page_refreshed: Option<Instant>,
-    pub(super) activity_refreshed: Option<Instant>,
+    pub(super) run_refreshed: Option<Instant>,
+    pub(super) list_refreshed: Option<Instant>,
     scope: (String, String),
-    requested_run: Option<String>,
+    run_read: RunRead,
 }
 
 impl App {
@@ -52,15 +64,15 @@ impl App {
 
     pub(crate) fn workflow_invalidate_reads(&mut self) {
         self.workflow.activity = Activity::Unknown;
-        self.workflow.activity_refreshed = None;
-        self.workflow.page_refreshed = None;
-        self.workflow.requested_run = None;
+        self.workflow.list_refreshed = None;
+        self.workflow.run_refreshed = None;
+        self.workflow.run_read = RunRead::NotRequested;
         if matches!(self.workflow.route, Route::Page(_)) {
             self.workflow.route = Route::Page(Box::default());
             self.workflow_connection_error();
         }
-        self.invalidate_workflow(PAGE_SURFACE);
-        self.invalidate_workflow(ACTIVITY_SURFACE);
+        self.invalidate_workflow(RUN_SURFACE);
+        self.invalidate_workflow(LIST_SURFACE);
     }
 
     fn workflow_connection_error(&mut self) {
@@ -85,15 +97,23 @@ impl App {
         self.workflow.route = Route::Page(Box::default());
         self.workflow_connection_error();
         self.observer.active = false;
-        self.invalidate_workflow(PAGE_SURFACE);
-        self.workflow.page_refreshed = None;
+        // A list read issued for the chat view carries limit 0; replace it.
+        self.invalidate_workflow(LIST_SURFACE);
+        self.invalidate_workflow(RUN_SURFACE);
+        self.workflow.list_refreshed = None;
+        self.workflow.run_refreshed = None;
+        self.workflow.run_read = RunRead::NotRequested;
         self.poll_workflow();
     }
 
     pub(crate) fn workflow_close(&mut self) {
         self.workflow.route = Route::Chat;
-        self.workflow.page_refreshed = None;
-        self.invalidate_workflow(PAGE_SURFACE);
+        self.workflow.run_refreshed = None;
+        self.workflow.run_read = RunRead::NotRequested;
+        self.invalidate_workflow(RUN_SURFACE);
+        // A list read issued for the page carries limit 100; replace it.
+        self.invalidate_workflow(LIST_SURFACE);
+        self.workflow.list_refreshed = None;
     }
 
     pub(crate) fn workflow_key(&mut self, key: KeyCode) {
@@ -105,7 +125,8 @@ impl App {
             super::super::workflow_observer::Action::Close => self.workflow_close(),
             super::super::workflow_observer::Action::Refresh => {
                 // Coalesce repeated refresh/selection keys behind an in-flight read.
-                self.workflow.page_refreshed = None;
+                self.workflow.run_refreshed = None;
+                self.workflow.list_refreshed = None;
                 self.poll_workflow();
             }
         }
@@ -116,28 +137,44 @@ impl App {
         if !self.connected || !self.session_changes.is_empty() {
             return;
         }
+        self.poll_workflow_list();
+        self.poll_workflow_run();
+    }
+
+    fn poll_workflow_list(&mut self) {
         let now = Instant::now();
-        if matches!(self.workflow.route, Route::Page(_))
-            && !self.pending.iter().any(|(id, _)| *id == PAGE_SURFACE)
-            && self
+        if self.pending.iter().any(|(id, _)| *id == LIST_SURFACE)
+            || !self
                 .workflow
-                .page_refreshed
-                .is_none_or(|at| now.duration_since(at) >= PAGE_REFRESH)
+                .list_refreshed
+                .is_none_or(|at| now.duration_since(at) >= LIST_REFRESH)
         {
-            self.workflow.page_refreshed = Some(now);
-            let selected = self.workflow_page().and_then(|page| page.selected_run());
-            self.workflow.requested_run = selected.clone();
-            self.enqueue(PAGE_SURFACE, Request::WorkflowObserver(selected));
+            return;
         }
-        if !self.pending.iter().any(|(id, _)| *id == ACTIVITY_SURFACE)
-            && self
+        self.workflow.list_refreshed = Some(now);
+        let limit = match self.workflow.route {
+            Route::Chat => 0,
+            Route::Page(_) => PAGE_RUN_LIMIT,
+        };
+        self.enqueue(LIST_SURFACE, Request::WorkflowRuns { limit });
+    }
+
+    fn poll_workflow_run(&mut self) {
+        let Some(run) = self.workflow_page().and_then(|page| page.selected_run()) else {
+            return;
+        };
+        let now = Instant::now();
+        if self.pending.iter().any(|(id, _)| *id == RUN_SURFACE)
+            || !self
                 .workflow
-                .activity_refreshed
-                .is_none_or(|at| now.duration_since(at) >= ACTIVITY_REFRESH)
+                .run_refreshed
+                .is_none_or(|at| now.duration_since(at) >= RUN_REFRESH)
         {
-            self.workflow.activity_refreshed = Some(now);
-            self.enqueue(ACTIVITY_SURFACE, Request::WorkflowActivity);
+            return;
         }
+        self.workflow.run_refreshed = Some(now);
+        self.workflow.run_read = RunRead::Requested(run.clone());
+        self.enqueue(RUN_SURFACE, Request::WorkflowRun(run));
     }
 
     pub(super) fn complete_workflow(&mut self, completion: Completion) -> bool {
@@ -151,26 +188,56 @@ impl App {
         {
             return false;
         }
-        if ticket.surface == ACTIVITY_SURFACE {
-            let next = match completion.result {
-                Ok(Reply::WorkflowActivity { running, waiting }) => {
-                    Activity::Known { running, waiting }
-                }
-                _ => Activity::Unknown,
-            };
-            let changed = self.workflow.activity != next;
-            self.workflow.activity = next;
-            return changed;
+        if ticket.surface == LIST_SURFACE {
+            return self.complete_workflow_list(completion.result);
         }
+        self.complete_workflow_run(completion.result)
+    }
+
+    fn complete_workflow_list(&mut self, result: Result<Reply, String>) -> bool {
+        let list = match result {
+            Ok(Reply::WorkflowRuns(list)) => Ok(list),
+            Ok(_) => Err("Invalid workflow response; retry or reconnect".to_string()),
+            Err(error) => Err(error),
+        };
+        let next = match &list {
+            Ok(list) => Activity::Known {
+                running: list.running,
+                waiting: list.waiting,
+            },
+            Err(_) => Activity::Unknown,
+        };
+        // On the chat view only a changed hint needs a redraw.
+        let changed = self.workflow.activity != next;
+        self.workflow.activity = next;
+        let Route::Page(page) = &mut self.workflow.route else {
+            return changed;
+        };
+        match list {
+            Ok(list) => page.apply_runs(list),
+            Err(error) => page.set_error(error),
+        }
+        // A newly selected run needs its detail without waiting for the interval.
+        if let Some(run) = page.selected_run()
+            && self.workflow.run_read != RunRead::Requested(run)
+        {
+            self.workflow.run_refreshed = None;
+        }
+        self.poll_workflow_run();
+        true
+    }
+
+    fn complete_workflow_run(&mut self, result: Result<Reply, String>) -> bool {
         let Route::Page(page) = &mut self.workflow.route else {
             return false;
         };
-        if page.selected_run() != self.workflow.requested_run {
-            self.workflow.page_refreshed = None;
+        let current = page.selected_run().map(RunRead::Requested);
+        if current.as_ref() != Some(&self.workflow.run_read) {
+            self.workflow.run_refreshed = None;
             return false;
         }
-        match completion.result {
-            Ok(Reply::WorkflowObserver(snapshot)) => page.apply(snapshot),
+        match result {
+            Ok(Reply::WorkflowRun { run, detail }) => page.apply_detail(&run, detail),
             Err(error) => page.set_error(error),
             _ => page.set_error("Invalid workflow response; retry or reconnect".into()),
         }

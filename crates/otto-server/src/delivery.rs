@@ -117,6 +117,10 @@ mod tests {
         async fn workflow_controllers(&self) -> Vec<Arc<otto::workflow::Controller>> {
             Vec::new()
         }
+
+        fn workflow_database(&self) -> std::path::PathBuf {
+            std::path::PathBuf::from("/nonexistent/.otto/workflows.db")
+        }
     }
 
     fn server() -> Arc<Server> {

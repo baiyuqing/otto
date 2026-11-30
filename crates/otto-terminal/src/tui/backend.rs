@@ -61,8 +61,11 @@ pub(crate) enum Request {
     SandboxPath(String),
     Agents(ListQuery),
     ObserverSnapshot,
-    WorkflowObserver(Option<String>),
-    WorkflowActivity,
+    /// The workspace's workflow runs, newest first; `limit` 0 reads counts only.
+    WorkflowRuns {
+        limit: usize,
+    },
+    WorkflowRun(String),
     AgentDetail {
         parent: String,
         id: String,
@@ -153,10 +156,10 @@ pub(crate) enum Reply {
     SandboxPath(String),
     Agents(ListResult),
     ObserverSnapshot(otto::subagent::tasks::observed::ObserverSnapshot),
-    WorkflowObserver(otto::workflow::observer::Snapshot),
-    WorkflowActivity {
-        running: usize,
-        waiting: usize,
+    WorkflowRuns(otto::workflow::observer::RunList),
+    WorkflowRun {
+        run: String,
+        detail: Option<otto::workflow::observer::RunDetail>,
     },
     AgentDetail {
         row: TaskRow,

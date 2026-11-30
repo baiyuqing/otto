@@ -314,12 +314,39 @@ workflow activity hint omits the shortcut.
 Read the graph from left to right. Each node is a **step**, not a distinct
 agent: two steps may call the same agent, and an approval step calls none.
 Branches show dependencies; a step does not have to wait for unrelated work
-in the same column. Icons reflect recorded step status: a step with all its
-prerequisites satisfied is not shown as running until it actually starts.
-Select a step to inspect its dependencies and agent; press `r` to choose another run.
+in the same column. Icons and colors reflect recorded step status: green ✓
+succeeded, cyan ▶ running, yellow ◇ waiting, red ✕ failed, magenta !
+interrupted, gray ⊘ canceled, ○ pending and ◌ ready. A step with all its
+prerequisites satisfied is not shown as running until it actually starts. The
+second line of a node shows its agent and the duration of its current attempt,
+`×N` from the second attempt on, and `reused` when the result came from the run
+this run was forked from; an approval step shows how long it has waited.
+
+The first header line shows the workflow, run id, run status, start time,
+duration and model. The second line counts steps per status. When a run is
+opened, the first failed step is selected, otherwise the first waiting, then
+the first running step, otherwise the first step; later refreshes keep your
+selection.
+
+| Key | Effect |
+| --- | --- |
+| `←`/`→` | Select a prerequisite or a dependent step |
+| `↑`/`↓` | Select another step in the same column |
+| `Enter` | Show the selected step's details on the whole page |
+| `PgUp`/`PgDn` | Scroll the details |
+| `i` | Show the run's model, times, fork source and input (first 512 characters) |
+| `r` | Choose another run |
+| `Esc` | Return to the graph, or from the graph to the conversation |
+
+At 120 columns or more, the details of the selected step stay beside the graph
+and follow the selection. They list the step's kind, agent, attempt, start and
+end times, duration, the status of each prerequisite and dependent step, and
+the error with its own line breaks. Times use the terminal's time zone.
 The observer is read-only: opening a gate's details does not decide it.
 An attached terminal reads the server session's workspace, not the local
-terminal's files. Update both `otto` and `otto serve` when upgrading.
+terminal's files. Update both `otto` and `otto serve` when upgrading. Other
+programs can read the same data over HTTP; see
+[workflow observer routes](servers-and-connectors.md#workflow-observer-routes).
 
 ### Sub-agent observer
 

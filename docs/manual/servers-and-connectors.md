@@ -559,9 +559,9 @@ are served at the root. Request and error bodies are JSON.
 | `POST /v1/schedule/claim` | Body `{}`. Claims up to 10 due [`schedule`](safety-and-tools.md#schedule) items with origin `web` for 120 s and returns `{"items":[{"id":"s7","due_at":<unix ms>,"text":"..."}]}`; a claimed item is not returned again until the claim expires. `503 schedule_unavailable` when `~/.otto/schedule.db` could not be opened. |
 | `POST /v1/schedule/{id}/delivered` | Body `{"due_at":<unix ms>}` from the claim. Records the delivery and returns `{}`, also when it was already recorded. `404` for an id that is not `s<n>`, `400` for a bad body, `503` as above. |
 | `GET /v1/sessions/{id}/mcp` | List the session's MCP servers and their connection state, in configuration order. |
-| `GET /v1/sessions/{id}/workflows/activity` | Read the session workspace's running and waiting counts without opening a workflow controller. |
+| `GET /v1/observer/workflows?workspace=<path>&limit=<n>` | Read-only run headers of one workspace for polling by other systems; see [Workflow observer routes](#workflow-observer-routes). |
+| `GET /v1/observer/workflows/{run}?workspace=<path>` | Read-only detail of one run with its steps; see [Workflow observer routes](#workflow-observer-routes). |
 | `GET /v1/sessions/{id}/workflow-definitions` | List the workflow definitions of the session workspace as `{"definitions":[{"name":"...","description":"..."}],"diagnostic_count":N}` without starting a run. Each name and description has control characters replaced by spaces and is cut to 256 characters; `diagnostic_count` is capped at 100. `500` `workflow_discovery_failed` when the definitions cannot be read. |
-| `GET /v1/sessions/{id}/workflows/observer?selected=<run>` | Read recent runs and the selected run's persisted step graph in the session workspace. Omit `selected` to open the default run. |
 | `GET/POST /v1/workflows?workspace=<path>` | List that workspace's workflow runs newest first (default the startup workspace), or start one there with `{"name":"...","input":"..."}`. The list takes `limit` (default 50, at most 200) and `before` (the `next_before` cursor of the previous page, empty when there are no older runs) and returns `{"runs":[...],"next_before":...}`. Each listed run omits its `input` and each step's `prompt`, `result` and `error` (each up to 64 KiB); `GET /v1/workflows/{id}` returns them. |
 | `GET /v1/workflows/{id}` | Return a run, its steps, and its approval requests. Searches every loaded workspace for the run id. |
 | `GET /v1/workflows/{id}/events?after=N` | Replay durable workflow SSE events after sequence `N`; unlike turn events, replay survives process restart. |
@@ -603,6 +603,53 @@ command type and is separate from the `X-Request-Id` logging header. A retried
 creation returns the original result while that session still exists. An
 idempotent creation writes its session file before acknowledging the request;
 ordinary creation still writes the file on first use.
+
+### Workflow observer routes
+
+Two read-only routes let other systems poll workflow state. They read the
+shared workflow database (`~/.otto/workflows.db`) directly. They start no
+workflow runtime, take no workflow lock and write nothing, so they answer while
+another Otto process owns the workspace's workflow lock. An absent database is
+an empty result; an unreadable, invalid or oversized database returns
+`503 workflow_observer_unavailable`. They need the server token
+(`OTTO_SERVER_TOKEN` or the per-process token) on a TCP listener, or the Unix
+socket. Status and kind strings are the stored values and are not inferred.
+
+`GET /v1/observer/workflows` takes `workspace` (default the startup
+workspace; admitted as in `GET /v1/workflows`, so an unadmitted path returns
+`403`) and `limit` (0 to 100, default 100; above 100 returns
+`400 invalid_limit`). It returns
+`{"runs":[...],"running":N,"waiting":N,"truncated":bool}`:
+
+- `runs`: newest first by creation time, at most `limit` entries. Each entry has
+  `id`, `workflow`, `status` (`running`, `waiting`, `paused`, `canceling`,
+  `succeeded`, `failed` or `canceled`), `created_at` (RFC 3339) and
+  `elapsed_secs`. For `succeeded`, `failed` and `canceled` runs `elapsed_secs`
+  is stored `updated_at` minus `created_at`; for other statuses it is the time
+  of the read minus `created_at`. It is whole seconds and never negative.
+- `running` and `waiting`: counts of runs with that status in the whole
+  workspace, not only in `runs`. `limit=0` returns only these counts.
+- `truncated`: `true` when the workspace has more runs than `runs` holds.
+
+`GET /v1/observer/workflows/{run}` takes `workspace` and returns one run:
+`summary` (the fields above), `model`, `forked_from_run_id` (or `null`),
+`input` (the first 512 characters) with `input_truncated`, and `steps`. Each
+step has `id`, `kind` (`agent`, `approval` or `handoff`), `needs`, `agent`,
+`status` (`pending`, `ready`, `running`, `waiting`, `succeeded`, `failed`,
+`canceled` or `interrupted`), `attempt`, `error` (at most 2,048 characters),
+`started_at`, `finished_at`, `elapsed_secs` and `reused` (the result came from
+another run). For an approval step `started_at` and `finished_at` are the
+creation and response times of its approval request; for other steps they are
+the start and end of the current attempt. `elapsed_secs` is whole seconds:
+`finished_at - started_at` when both exist, the time of the read minus
+`started_at` while the step is `running` or `waiting`, otherwise `null`. A
+run that is absent, belongs to another workspace, or has an id longer than 256
+characters returns `404 workflow_run_not_found`. Detail is limited to 256 steps.
+
+To detect failed or waiting runs, poll the list: a run whose `status` is
+`failed`, or a `waiting` count above zero, needs attention; fetch the run for
+the step that failed (`status: "failed"`, with `error`) or the approval step
+that waits.
 
 ### Memory management
 

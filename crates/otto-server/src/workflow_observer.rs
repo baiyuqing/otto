@@ -1,4 +1,8 @@
-//! Session-authorized, read-only workflow projections. Never composes a runtime.
+//! Workspace-scoped, read-only workflow projections for polling observers.
+//!
+//! The routes read the shared workflow database directly. They never compose a
+//! workflow runtime or controller and never take the workflow lock, so they
+//! answer while another process owns the workspace's workflow lock.
 use std::sync::Arc;
 
 use axum::extract::{Path, Query, State};
@@ -6,48 +10,85 @@ use axum::http::StatusCode;
 use axum::response::Response;
 use serde::Deserialize;
 
-use super::{Server, error_response, json_response, not_found};
+use super::workflows::admit;
+use super::{Server, error_response, json_response};
+
+/// Runs per list response when `limit` is absent, and the largest `limit`.
+const MAX_LIST_LIMIT: usize = 100;
+/// Longest run id looked up; the stored id bound is 256 characters.
+const MAX_RUN_ID_CHARS: usize = 256;
 
 #[derive(Default, Deserialize)]
-pub(crate) struct Selection {
-    selected: Option<String>,
+#[serde(deny_unknown_fields)]
+pub(crate) struct ListQuery {
+    workspace: Option<String>,
+    limit: Option<usize>,
 }
 
-pub(crate) async fn snapshot(
+#[derive(Default, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct GetQuery {
+    workspace: Option<String>,
+}
+
+pub(crate) async fn list(
     State(server): State<Arc<Server>>,
-    Path(id): Path<String>,
-    Query(selection): Query<Selection>,
+    Query(query): Query<ListQuery>,
 ) -> Response {
-    let Some(session) = server.lookup(&id) else {
-        return not_found("session not found");
+    let limit = query.limit.unwrap_or(MAX_LIST_LIMIT);
+    if limit > MAX_LIST_LIMIT {
+        return error_response(
+            StatusCode::BAD_REQUEST,
+            "invalid_limit",
+            "limit must be at most 100",
+        );
+    }
+    let (db, workspace) = match target(&server, &query.workspace).await {
+        Ok(target) => target,
+        Err(response) => return response,
     };
-    let builder = Arc::clone(session.ctrl.builder());
-    let result = tokio::task::spawn_blocking(move || {
-        let db = std::path::Path::new(&builder.home).join(".otto/workflows.db");
-        otto::workflow::observer::snapshot(
-            &db,
-            &builder.workspace_path,
-            selection.selected.as_deref(),
-        )
-    })
-    .await;
+    let result =
+        tokio::task::spawn_blocking(move || otto::workflow::observer::runs(&db, &workspace, limit))
+            .await;
     respond(result)
 }
 
-pub(crate) async fn activity(
+pub(crate) async fn get(
     State(server): State<Arc<Server>>,
-    Path(id): Path<String>,
+    Path(run): Path<String>,
+    Query(query): Query<GetQuery>,
 ) -> Response {
-    let Some(session) = server.lookup(&id) else {
-        return not_found("session not found");
+    if run.chars().count() > MAX_RUN_ID_CHARS {
+        return run_not_found();
+    }
+    let (db, workspace) = match target(&server, &query.workspace).await {
+        Ok(target) => target,
+        Err(response) => return response,
     };
-    let builder = Arc::clone(session.ctrl.builder());
-    let result = tokio::task::spawn_blocking(move || {
-        let db = std::path::Path::new(&builder.home).join(".otto/workflows.db");
-        otto::workflow::observer::activity(&db, &builder.workspace_path)
-    })
-    .await;
-    respond(result)
+    let result =
+        tokio::task::spawn_blocking(move || otto::workflow::observer::run(&db, &workspace, &run))
+            .await;
+    match result {
+        Ok(Ok(None)) => run_not_found(),
+        Ok(Ok(Some(detail))) => json_response(StatusCode::OK, &detail),
+        Ok(Err(_)) | Err(_) => unavailable(),
+    }
+}
+
+/// The workflow database and the workspace string that `workflow_runs.workspace`
+/// stores for runs of the requested workspace. An absent `workspace` is the
+/// startup workspace; otherwise the path is admitted as `GET /v1/workflows`
+/// admits it, and the canonical path of the loaded workspace is used.
+#[allow(clippy::result_large_err)]
+async fn target(
+    server: &Server,
+    requested: &Option<String>,
+) -> Result<(std::path::PathBuf, String), Response> {
+    let workspace = match admit(server, requested).await? {
+        Some(path) => path,
+        None => server.factory.workspaces().await.startup,
+    };
+    Ok((server.factory.workflow_database(), workspace))
 }
 
 fn respond<T: serde::Serialize>(
@@ -55,10 +96,22 @@ fn respond<T: serde::Serialize>(
 ) -> Response {
     match result {
         Ok(Ok(value)) => json_response(StatusCode::OK, &value),
-        Ok(Err(_)) | Err(_) => error_response(
-            StatusCode::SERVICE_UNAVAILABLE,
-            "workflow_observer_unavailable",
-            "Workflow observer unavailable; check workflow storage and retry.",
-        ),
+        Ok(Err(_)) | Err(_) => unavailable(),
     }
+}
+
+fn unavailable() -> Response {
+    error_response(
+        StatusCode::SERVICE_UNAVAILABLE,
+        "workflow_observer_unavailable",
+        "Workflow observer unavailable; check workflow storage and retry.",
+    )
+}
+
+fn run_not_found() -> Response {
+    error_response(
+        StatusCode::NOT_FOUND,
+        "workflow_run_not_found",
+        "Workflow run not found in this workspace.",
+    )
 }

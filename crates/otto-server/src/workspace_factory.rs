@@ -151,6 +151,11 @@ pub trait Factory: Send + Sync {
     /// Every loaded workspace's workflow controller, startup first then by
     /// path. A workspace with workflows disabled is left out.
     async fn workflow_controllers(&self) -> Vec<Arc<otto::workflow::Controller>>;
+    /// The path of the workflow database shared by every workspace of this
+    /// process (`<home>/.otto/workflows.db`), for the read-only observer
+    /// routes. They open it without composing a controller or taking a
+    /// workflow lock.
+    fn workflow_database(&self) -> std::path::PathBuf;
 }
 
 /// One workspace's registration state, independent of any open session.

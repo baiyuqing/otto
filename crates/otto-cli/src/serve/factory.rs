@@ -362,6 +362,10 @@ impl Factory for ServeFactory {
         host.workflows_or_compose().await
     }
 
+    fn workflow_database(&self) -> PathBuf {
+        Path::new(&self.builder().shared.home).join(".otto/workflows.db")
+    }
+
     async fn workflow_controllers(&self) -> Vec<Arc<otto::workflow::Controller>> {
         self.workspaces
             .list()

@@ -39,14 +39,20 @@ fn task_record() -> serde_json::Value {
 fn route(method: &str, path: &str) -> (StatusCode, serde_json::Value) {
     let ok = StatusCode::OK;
     match (method, path) {
-        ("GET", "/v1/sessions/s1/workflows/observer") => (
+        ("GET", "/v1/observer/workflows") => (
             ok,
             json!({
-                "runs": [{"id": "run", "workflow": "review", "status": "canceling"}],
-                "selected": null
+                "runs": [{
+                    "id": "run", "workflow": "review", "status": "canceling",
+                    "created_at": "2026-11-30T00:00:00Z", "elapsed_secs": 7
+                }],
+                "running": 2, "waiting": 1, "truncated": false
             }),
         ),
-        ("GET", "/v1/sessions/s1/workflows/activity") => (ok, json!({"running": 2, "waiting": 1})),
+        ("GET", "/v1/observer/workflows/gone") => (
+            StatusCode::NOT_FOUND,
+            json!({ "error": { "code": "workflow_run_not_found", "message": "no such run" } }),
+        ),
         ("GET", "/v1/sessions/s1/tasks") => (ok, json!({ "tasks": [task_record()] })),
         ("GET", "/v1/sessions/s1/tasks/a1") => {
             let mut detail = task_record();
@@ -111,9 +117,16 @@ fn serve_stand_in() -> (Arc<Remote>, RequestLog, tempfile::TempDir) {
         let seen = seen.clone();
         async move {
             let sent = serde_json::from_slice(&body).unwrap_or_default();
+            // Observer routes are workspace-scoped by query, so record it.
+            let target = if uri.path().starts_with("/v1/observer") {
+                uri.path_and_query()
+                    .map_or_else(String::new, |p| p.to_string())
+            } else {
+                uri.path().to_string()
+            };
             seen.lock()
                 .unwrap()
-                .push((format!("{method} {}", uri.path()), sent));
+                .push((format!("{method} {target}"), sent));
             let (status, body) = route(method.as_str(), uri.path());
             reply(status, body)
         }
@@ -141,25 +154,34 @@ fn management(request: otto::app::management::Request) -> Request {
 }
 
 #[tokio::test]
-async fn attached_workflow_observer_and_activity_preserve_wire_values() {
+async fn attached_workflow_reads_send_the_session_workspace_and_preserve_wire_values() {
     let (remote, log, _dir) = serve_stand_in();
-    let snapshot = run(&remote, Request::WorkflowObserver(Some("run".into())))
+    let Reply::WorkflowRuns(list) = run(&remote, Request::WorkflowRuns { limit: 100 })
+        .await
+        .unwrap()
+    else {
+        panic!("runs reply")
+    };
+    assert_eq!(list.runs[0].status, "canceling");
+    assert_eq!(
+        (list.runs[0].created_at.as_str(), list.runs[0].elapsed_secs),
+        ("2026-11-30T00:00:00Z", 7)
+    );
+    assert_eq!((list.running, list.waiting, list.truncated), (2, 1, false));
+    let missing = run(&remote, Request::WorkflowRun("gone".into()))
         .await
         .unwrap();
-    assert!(
-        matches!(snapshot, Reply::WorkflowObserver(value) if value.runs[0].status == "canceling")
-    );
-    let activity = run(&remote, Request::WorkflowActivity).await.unwrap();
-    assert!(matches!(
-        activity,
-        Reply::WorkflowActivity {
-            running: 2,
-            waiting: 1
-        }
-    ));
+    assert!(matches!(missing, Reply::WorkflowRun { run, detail: None } if run == "gone"));
     let seen = log.lock().unwrap();
-    assert_eq!(seen[0].0, "GET /v1/sessions/s1/workflows/observer");
-    assert_eq!(seen[1].0, "GET /v1/sessions/s1/workflows/activity");
+    // The ticket's workspace is the server session's workspace ("/work").
+    assert_eq!(
+        seen[0].0,
+        "GET /v1/observer/workflows?workspace=%2Fwork&limit=100"
+    );
+    assert_eq!(
+        seen[1].0,
+        "GET /v1/observer/workflows/gone?workspace=%2Fwork"
+    );
 }
 
 #[tokio::test]

@@ -217,8 +217,12 @@ fn local_busy_same_text_input_is_not_an_optimistic_idle_echo() {
     app.start_turn();
     app.composer.set_input("same local words");
     app.submit_input(&Backend::Attach(&remote), &CancellationToken::new());
-    app.apply_steering(vec![steer(1, "same local words", Status::Queued)]);
-    app.apply_steering(vec![steer(1, "same local words", Status::Delivered)]);
+    assert_eq!(app.queued_input.text(), Some("same local words"));
+    app.end_turn();
+    assert_eq!(
+        app.submit_queued_input(&Backend::Attach(&remote), &CancellationToken::new()),
+        Some(Action::QueuedPrompt("same local words".into()))
+    );
     deliver(&mut app, "same local words");
     assert_eq!(
         app.entries

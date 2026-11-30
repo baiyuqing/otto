@@ -224,10 +224,6 @@ fn draw_transcript(frame: &mut Frame, app: &App, area: Rect) {
         Vec::new()
     };
     let head_rows = logo.len().max(cache.row_count());
-    // Rows after the transcript, rendered fresh each frame because they come
-    // from transient state. Pending input is a projection, never a persisted
-    // transcript entry. Keep every accepted item visible rather than only the
-    // newest recall target.
     let mut trailing: Vec<Line<'static>> = Vec::new();
     let pending = app
         .pending_steers
@@ -243,6 +239,7 @@ fn draw_transcript(frame: &mut Frame, app: &App, area: Rect) {
         .chain(
             app.queued_input
                 .text()
+                .filter(|_| app.queued_input.local_input_id().is_none())
                 .map(|text| format!("[Queued next input] {text}")),
         );
     for text in pending {
@@ -382,6 +379,7 @@ fn composer_banner_lines(app: &App) -> Vec<Line<'static>> {
         .chain(
             app.queued_input
                 .text()
+                .filter(|_| app.queued_input.local_input_id().is_none())
                 .map(|text| ("◆ QUEUED NEXT INPUT  ", text)),
         )
         .chain(
@@ -397,6 +395,15 @@ fn composer_banner_lines(app: &App) -> Vec<Line<'static>> {
             .style(style)
         })
         .collect();
+    if let Some(id) = app.queued_input.local_input_id() {
+        lines.insert(
+            0,
+            Line::styled(
+                format!("◆ NEXT [{id}] · Ctrl+U withdraw this input · draft kept"),
+                style,
+            ),
+        );
+    }
     if !app.draft_images.is_empty() {
         let labels = (1..=app.draft_images.len())
             .map(|index| format!("[Image #{index}]"))
@@ -413,9 +420,6 @@ fn composer_banner_lines(app: &App) -> Vec<Line<'static>> {
     lines
 }
 
-/// Draws operation feedback and queued text in a fixed, high-contrast band
-/// immediately above the composer. Unlike transcript entries, these rows cannot
-/// scroll out of view.
 fn draw_composer_banner(frame: &mut Frame, app: &App, area: Rect) {
     if area.height == 0 {
         return;
@@ -488,11 +492,10 @@ fn draw_composer(frame: &mut Frame, app: &App, area: Rect) {
             Style::default().fg(Color::Cyan),
         )
     } else if app.busy() {
-        // Attached, typed text is posted as the next turn.
         let title = if app.attached {
             "Working — Enter queues the next turn · Esc cancels turn"
         } else {
-            "Working — Enter queues for this turn · Esc cancels turn"
+            "Working — Enter queues next turn · Ctrl+Enter interrupts first"
         };
         (title, Style::default().fg(Color::Magenta))
     } else {
@@ -506,9 +509,6 @@ fn draw_composer(frame: &mut Frame, app: &App, area: Rect) {
     frame.render_widget(block, area);
 
     let (lines, caret_row, caret_column) = composer_lines(&app.input, app.cursor, inner.width);
-    // Once the value is taller than the box stopped growing at
-    // (`INPUT_BOX_THRESHOLD`), the box scrolls to keep the caret's row on
-    // screen instead of pinning the first rows and losing what is being typed.
     let scroll = caret_row.saturating_sub(inner.height.saturating_sub(1));
     frame.render_widget(
         Paragraph::new(lines.into_iter().map(Line::raw).collect::<Vec<_>>()).scroll((scroll, 0)),

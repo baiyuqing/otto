@@ -9,7 +9,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 static TERMINAL_INPUT_MODES_ENABLED: AtomicBool = AtomicBool::new(false);
 
 /// Sequences that disable bracketed paste and mouse reporting.
-const TERMINAL_INPUT_MODES_RESET: &[u8] = b"\x1b[?2004l\x1b[?1006l\x1b[?1002l\x1b[?1000l";
+const TERMINAL_INPUT_MODES_RESET: &[u8] = b"\x1b[<u\x1b[?2004l\x1b[?1006l\x1b[?1002l\x1b[?1000l";
 
 #[derive(Default)]
 pub(super) struct TerminalInput {
@@ -104,7 +104,15 @@ impl TerminalInput {
         if self.paste_active {
             return Ok(());
         }
-        crossterm::execute!(writer, EnableBracketedPaste)?;
+        // Kitty-compatible terminals can distinguish Ctrl+Enter from Enter.
+        // Legacy terminals ignore this request and still submit ordinary Enter.
+        crossterm::execute!(
+            writer,
+            EnableBracketedPaste,
+            crossterm::event::PushKeyboardEnhancementFlags(
+                crossterm::event::KeyboardEnhancementFlags::DISAMBIGUATE_ESCAPE_CODES
+            )
+        )?;
         self.paste_active = true;
         Ok(())
     }
@@ -113,7 +121,11 @@ impl TerminalInput {
         if !self.paste_active {
             return Ok(());
         }
-        crossterm::execute!(writer, DisableBracketedPaste)?;
+        crossterm::execute!(
+            writer,
+            crossterm::event::PopKeyboardEnhancementFlags,
+            DisableBracketedPaste
+        )?;
         self.paste_active = false;
         Ok(())
     }

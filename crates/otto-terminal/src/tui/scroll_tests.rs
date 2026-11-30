@@ -5,6 +5,60 @@ use ratatui::backend::TestBackend;
 use std::time::Duration;
 
 #[tokio::test]
+async fn interrupt_submit_waits_for_orderly_driver_cleanup_before_next_prompt() {
+    use crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
+    let workspace = tempfile::tempdir().unwrap();
+    let sessions = tempfile::tempdir().unwrap();
+    let controller = Arc::new(otto::fixtures::controller(workspace.path(), sessions.path()).await);
+    let backend = app::Backend::Local(&controller);
+    let mut app = App::new(&backend);
+    app.start_turn();
+    app.queued_input.queue("ordinary next".into(), None);
+    app.composer.set_input("priority next");
+    let mut terminal = Terminal::new(TestBackend::new(120, 24)).unwrap();
+    let (sender, mut keys) = mpsc::channel(1);
+    sender
+        .send(TuiEvent::Key(KeyEvent::new(
+            KeyCode::Enter,
+            KeyModifiers::CONTROL,
+        )))
+        .await
+        .unwrap();
+    let (_sender, mut events) = mpsc::unbounded_channel();
+    let parent = CancellationToken::new();
+    let active = parent.child_token();
+    let cleaned_up = Arc::new(std::sync::atomic::AtomicBool::new(false));
+    let cleanup = cleaned_up.clone();
+    drive_turn(
+        &mut app,
+        &mut terminal,
+        &mut keys,
+        &mut events,
+        &active,
+        &backend,
+        async {
+            active.cancelled().await;
+            // This is the active turn's orderly cancellation/cleanup boundary.
+            tokio::task::yield_now().await;
+            cleanup.store(true, std::sync::atomic::Ordering::SeqCst);
+            Ok::<_, ()>(())
+        },
+        |_, _| {},
+    )
+    .await
+    .unwrap();
+    assert!(cleaned_up.load(std::sync::atomic::Ordering::SeqCst));
+    assert!(!parent.is_cancelled());
+    assert!(app.outgoing.is_empty());
+    assert!(app.submit_queued_input(&backend, &parent).is_none());
+    app.end_turn();
+    assert!(matches!(app.submit_queued_input(&backend, &parent),
+        Some(Action::LocalPrompt { text, .. }) if text == "priority next"));
+    assert_eq!(app.queued_input.text(), Some("ordinary next"));
+    assert!(!controller.has_input(&controller.input_submissions().unwrap()[0].id));
+}
+
+#[tokio::test]
 async fn idle_draw_and_active_wheel_do_not_wait_for_session_storage() {
     let workspace = tempfile::tempdir().unwrap();
     let sessions = tempfile::tempdir().unwrap();

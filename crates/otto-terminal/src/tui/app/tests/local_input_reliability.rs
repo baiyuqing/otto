@@ -80,7 +80,7 @@ async fn enter_persists_before_clear_and_identical_inputs_have_distinct_ids() {
         assert!(
             app.entries
                 .iter()
-                .any(|entry| entry.raw.contains(&input_id))
+                .any(|entry| entry.input_id == input_id && entry.raw == text)
         );
         ids.push(input_id);
     }
@@ -112,7 +112,7 @@ async fn failed_save_retains_original_editor_and_does_not_dispatch() {
 }
 
 #[tokio::test]
-async fn delayed_write_queue_carries_id_through_busy_to_idle_and_blocks_overwrite() {
+async fn delayed_write_queue_carries_ids_through_busy_to_idle_without_overwrite() {
     let (_workspace, _sessions, controller, mut app) = local().await;
     app.enqueue(
         0,
@@ -124,11 +124,8 @@ async fn delayed_write_queue_carries_id_through_busy_to_idle_and_blocks_overwrit
     assert_eq!(record.provenance.delivery, InputDelivery::Queued);
     app.composer.set_input("second input remains draft");
     assert_eq!(local_enter(&mut app, &controller), None);
-    assert_eq!(
-        app.composer.input.iter().collect::<String>(),
-        "second input remains draft"
-    );
-    assert_eq!(controller.input_submissions().unwrap().len(), 1);
+    assert!(app.composer.input.is_empty());
+    assert_eq!(controller.input_submissions().unwrap().len(), 2);
     let (ticket, _) = app.requests[0].clone();
     app.apply_completion(Completion {
         mutation: true,
@@ -147,25 +144,27 @@ async fn delayed_write_queue_carries_id_through_busy_to_idle_and_blocks_overwrit
 }
 
 #[tokio::test]
-async fn busy_enter_admission_race_to_idle_preserves_id_in_completion() {
+async fn busy_enter_race_to_idle_keeps_id_queued_without_admission() {
     let (_workspace, _sessions, controller, mut app) = local().await;
-    app.start_turn(); // controller is already idle: exercise the actual admission race.
+    app.start_turn(); // Actual controller is idle; stale UI must not steer or start early.
     app.composer.set_input("race input");
     assert_eq!(local_enter(&mut app, &controller), None);
     let record = controller.input_submissions().unwrap().pop().unwrap();
-    assert_eq!(record.provenance.delivery, InputDelivery::Steering);
-    let (ticket, request) = app.requests[0].clone();
-    let mut driver = Driver::new(backend::Connection::Local(controller.clone()));
-    driver.submit(ticket, request);
-    app.apply_completion(driver.next().await);
+    assert_eq!(record.provenance.delivery, InputDelivery::Queued);
+    assert!(app.requests.is_empty());
+    assert!(app.drain_actions().is_empty());
     assert!(
-        matches!(app.drain_actions().as_slice(), [Action::LocalPrompt { input_id, delivery: InputDelivery::Direct, .. }] if input_id == &record.id)
+        app.submit_queued_input(&Backend::Local(&controller), &CancellationToken::new())
+            .is_none()
     );
-    assert_eq!(
-        controller.input_submissions().unwrap()[0]
-            .provenance
-            .delivery,
-        InputDelivery::Direct
+    app.end_turn();
+    assert!(
+        matches!(app.submit_queued_input(&Backend::Local(&controller), &CancellationToken::new()),
+        Some(Action::LocalPrompt { input_id, delivery: InputDelivery::Queued, .. }) if input_id == record.id)
+    );
+    assert!(
+        app.submit_queued_input(&Backend::Local(&controller), &CancellationToken::new())
+            .is_none()
     );
 }
 
@@ -287,7 +286,7 @@ fn no_session_input_events_live_only_in_the_handle() {
 }
 
 #[tokio::test]
-async fn active_enter_reaches_admission_and_delivers_original_id_and_source() {
+async fn active_enter_waits_then_delivers_original_id_and_source() {
     use otto::fixtures::subagent_doubles::{FakeProvider, assistant_text, match_any};
     let workspace = tempfile::tempdir().unwrap();
     let sessions = tempfile::tempdir().unwrap();
@@ -333,23 +332,36 @@ async fn active_enter_reaches_admission_and_delivers_original_id_and_source() {
     app.composer.set_input("active guidance");
     local_enter(&mut app, &controller);
     let record = controller.input_submissions().unwrap().pop().unwrap();
-    let (ticket, request) = app.requests[0].clone();
-    let mut driver = Driver::new(backend::Connection::Local(controller.clone()));
-    driver.submit(ticket, request);
-    app.apply_completion(driver.next().await);
-    let guidance = controller.steering_messages().unwrap();
-    assert_eq!(guidance[0].input_id, record.id);
-    assert_eq!(
-        guidance[0].input_provenance.unwrap().delivery,
-        InputDelivery::Steering
-    );
-    assert_eq!(controller.input_submissions().unwrap()[0].state, "accepted");
+    assert!(app.requests.is_empty());
+    assert!(controller.steering_messages().unwrap().is_empty());
+    assert!(!controller.has_input(&record.id));
+    assert_eq!(calls.load(Ordering::SeqCst), 1);
     release.notify_one();
     tokio::time::timeout(Duration::from_secs(5), running)
         .await
         .unwrap()
         .unwrap()
         .unwrap();
+    app.end_turn();
+    let Some(Action::LocalPrompt {
+        text,
+        input_id,
+        delivery,
+    }) = app.submit_queued_input(&Backend::Local(&controller), &CancellationToken::new())
+    else {
+        panic!("queued turn")
+    };
+    assert_eq!(input_id, record.id);
+    assert_eq!(delivery, InputDelivery::Queued);
+    controller.set_next_input_id(Some(input_id));
+    let mut provenance = otto_core::model::InputProvenance::local(InputSource::Tui);
+    provenance.delivery = delivery;
+    controller.set_next_input_provenance(Some(provenance));
+    controller
+        .prompt(&text, &mut |_| {}, &CancellationToken::new())
+        .await
+        .unwrap();
+    assert_eq!(calls.load(Ordering::SeqCst), 2);
     assert!(controller.has_input(&record.id));
     let mut resumed = App::new(&Backend::Local(&controller));
     resumed.refresh_tasks(&Backend::Local(&controller));
@@ -375,7 +387,7 @@ async fn active_enter_reaches_admission_and_delivers_original_id_and_source() {
     assert_eq!(delivered.input_provenance.unwrap().source, InputSource::Tui);
     assert_eq!(
         delivered.input_provenance.unwrap().delivery,
-        InputDelivery::Steering
+        InputDelivery::Queued
     );
 }
 
@@ -422,28 +434,22 @@ fn identical_text_events_are_deduplicated_by_id_not_content() {
 }
 
 #[tokio::test]
-async fn admission_rejection_keeps_id_and_recoverable_text() {
+async fn long_busy_input_is_not_subjected_to_steering_admission_limits() {
     let (_workspace, _sessions, controller, mut app) = local().await;
     app.start_turn();
     let text = "x".repeat(32_001);
     app.composer.set_input(&text);
     local_enter(&mut app, &controller);
     let record = controller.input_submissions().unwrap().pop().unwrap();
-    let (ticket, request) = app.requests[0].clone();
-    let mut driver = Driver::new(backend::Connection::Local(controller.clone()));
-    driver.submit(ticket, request);
-    app.apply_completion(driver.next().await);
-    assert_eq!(
-        controller.input_submissions().unwrap()[0].state,
-        "failed admission"
-    );
+    assert!(app.requests.is_empty());
+    assert_eq!(record.state, "pending");
+    assert!(!controller.has_input(&record.id));
+    assert_eq!(record.text, text);
     assert!(
         app.entries
             .iter()
-            .any(|entry| entry.raw.contains(&record.id) && entry.raw.contains("admission failed"))
+            .any(|entry| entry.raw == text && entry.input_id == record.id)
     );
-    assert!(!controller.has_input(&record.id));
-    assert_eq!(controller.input_submissions().unwrap()[0].text, text);
 }
 
 #[tokio::test]
@@ -466,4 +472,111 @@ async fn session_change_in_refresh_drops_the_queued_prompt_and_its_input_id() {
     app.queued_input.queue("/help".into(), None);
     let action = app.submit_queued_input(&Backend::Local(&controller), &CancellationToken::new());
     assert!(!matches!(action, Some(Action::LocalPrompt { .. })));
+}
+
+#[tokio::test]
+async fn interrupt_enter_prioritizes_without_steering_and_withdraw_keeps_draft() {
+    let (_workspace, _sessions, controller, mut app) = local().await;
+    app.start_turn();
+    for text in ["first", "second"] {
+        app.composer.set_input(text);
+        assert_eq!(local_enter(&mut app, &controller), None);
+    }
+    app.composer.set_input("interrupt next");
+    let action = app.handle_key(
+        KeyEvent::new(KeyCode::Enter, crossterm::event::KeyModifiers::CONTROL),
+        &Backend::Local(&controller),
+        &CancellationToken::new(),
+    );
+    assert_eq!(action, Some(Action::CancelTurn));
+    assert!(app.requests.is_empty());
+    assert!(app.queued_steer.is_none());
+    assert_eq!(app.queued_input.text(), Some("interrupt next"));
+    assert!(
+        app.submit_queued_input(&Backend::Local(&controller), &CancellationToken::new())
+            .is_none()
+    );
+    app.composer.set_input("preserve draft");
+    app.handle_key(
+        control_u(),
+        &Backend::Local(&controller),
+        &CancellationToken::new(),
+    );
+    assert_eq!(
+        app.composer.input.iter().collect::<String>(),
+        "preserve draft"
+    );
+    assert_eq!(app.queued_input.text(), Some("first"));
+    assert!(
+        app.entries
+            .iter()
+            .any(|entry| entry.raw == "interrupt next" && entry.input_label.contains("withdrawn"))
+    );
+    app.end_turn();
+    for expected in ["first", "second"] {
+        assert!(
+            matches!(app.submit_queued_input(&Backend::Local(&controller), &CancellationToken::new()),
+            Some(Action::LocalPrompt { text, .. }) if text == expected)
+        );
+    }
+    assert!(!app.queued_input.is_queued());
+}
+
+#[tokio::test]
+async fn queued_body_is_visible_immediately_and_delivery_updates_only_its_id() {
+    let (_workspace, _sessions, controller, mut app) = local().await;
+    app.start_turn();
+    for _ in 0..2 {
+        app.composer.set_input("same body\nsecond line");
+        local_enter(&mut app, &controller);
+    }
+    let records = controller.input_submissions().unwrap();
+    assert_eq!(records.len(), 2);
+    app.refresh(&Backend::Local(&controller));
+    let mut terminal = ratatui::Terminal::new(ratatui::backend::TestBackend::new(120, 32)).unwrap();
+    terminal
+        .draw(|frame| crate::tui::render::draw(frame, &app))
+        .unwrap();
+    let rendered = format!("{}", terminal.backend());
+    assert_eq!(rendered.matches("same body").count(), 2);
+    assert_eq!(rendered.matches("second line").count(), 2);
+    assert!(rendered.contains("Ctrl+U"));
+    for record in &records {
+        let entry = app
+            .entries
+            .iter()
+            .find(|entry| entry.input_id == record.id)
+            .unwrap();
+        assert_eq!(entry.raw, record.text);
+        assert!(entry.input_label.contains("queued"));
+    }
+    app.apply_event(&WireEvent {
+        event_type: USER_MESSAGE.into(),
+        text: records[0].text.clone(),
+        input_id: records[0].id.clone(),
+        ..Default::default()
+    });
+    assert_eq!(
+        app.entries
+            .iter()
+            .filter(|entry| entry.kind == Some(EntryKind::User))
+            .count(),
+        2
+    );
+    assert!(
+        app.entries
+            .iter()
+            .find(|entry| entry.input_id == records[0].id)
+            .unwrap()
+            .input_label
+            .contains("delivered")
+    );
+    assert!(
+        app.entries
+            .iter()
+            .find(|entry| entry.input_id == records[1].id)
+            .unwrap()
+            .input_label
+            .contains("queued")
+    );
 }

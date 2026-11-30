@@ -342,7 +342,12 @@ selection.
 At 120 columns or more, the details of the selected step stay beside the graph
 and follow the selection. They list the step's kind, agent, attempt, start and
 end times, duration, the status of each prerequisite and dependent step, and
-the error with its own line breaks. Below that they show each attempt with its
+the error with its own line breaks. For a step that has started, **Activity**
+shows the last 20 entries of its current attempt's transcript: assistant text
+(up to 6 lines each) and tool calls with the first line of their result
+(✓ succeeded, ✕ failed, … still running). It is refreshed every 2 seconds
+while the step runs; reasoning and prompts are not shown, and tool output was
+already redacted when it was saved. Below that they show each attempt with its
 status, start time, duration and the first line of its error; for an approval
 step the request's status, times and prompt; the step's prompt and result (the
 first 2,048 characters of each); and the step's events. These are read when

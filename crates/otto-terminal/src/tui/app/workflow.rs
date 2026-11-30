@@ -201,6 +201,9 @@ impl App {
             super::workflow_detail::STEP_SURFACE => {
                 return self.complete_workflow_step(completion.result);
             }
+            super::workflow_detail::TRANSCRIPT_SURFACE => {
+                return self.complete_workflow_transcript(completion.result);
+            }
             super::workflow_detail::TIMELINE_SURFACE => {
                 return self.complete_workflow_timeline(completion.result);
             }

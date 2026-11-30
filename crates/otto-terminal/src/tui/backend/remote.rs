@@ -97,6 +97,15 @@ async fn remote_call(remote: &Remote, ticket: &Ticket, request: Request) -> Resu
             .await
             .map(|detail| Reply::WorkflowStep { run, step, detail })
             .map_err(|error| error.to_string()),
+        Request::WorkflowTranscript { run, step } => client
+            .workflow_observer_transcript(Some(&ticket.workspace), &run, &step, None)
+            .await
+            .map(|transcript| Reply::WorkflowTranscript {
+                run,
+                step,
+                transcript,
+            })
+            .map_err(|error| error.to_string()),
         Request::WorkflowEvents { run, after } => client
             .workflow_observer_events(
                 Some(&ticket.workspace),

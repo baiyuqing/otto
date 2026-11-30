@@ -540,6 +540,10 @@ pub(crate) fn api_routes() -> OperationRoutes {
         .add(Op::ObserverWorkflowList, workflow_observer::list)
         .add(Op::ObserverWorkflowGet, workflow_observer::get)
         .add(Op::ObserverWorkflowStep, workflow_observer::step)
+        .add(
+            Op::ObserverWorkflowTranscript,
+            workflow_observer::transcript,
+        )
         .add(Op::ObserverWorkflowEvents, workflow_observer::events)
         .add(Op::SessionDeliveryGet, delivery::get)
         .add(Op::SessionTaskGet, tasks::get)

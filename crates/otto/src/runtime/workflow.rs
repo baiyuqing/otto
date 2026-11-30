@@ -282,7 +282,9 @@ fn finish_controller(
             },
         }),
         builder.workspace_path.clone(),
-        Path::new(&builder.home).join(".otto/workflow-sessions"),
+        Path::new(&builder.home)
+            .join(".otto")
+            .join(crate::workflow::observer::SESSIONS_DIR),
         RuntimeIdentity {
             profile: runtime.model_selector.to_string(),
             provider: runtime.provider_name.clone(),

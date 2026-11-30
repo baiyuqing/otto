@@ -198,6 +198,36 @@ components:
           description: The last returned `seq`, or the requested `after` when `events` is empty.
         more: {type: boolean, description: True when more events exist after `next_after`.}
       required: [events, next_after, more]
+    WorkflowObserverTranscriptEntry:
+      type: object
+      description: One bounded entry of the transcript projection. No reasoning and no prompts.
+      properties:
+        kind: {type: string, enum: [assistant, tool, error, system]}
+        text: {type: string, description: Assistant text, or the notice that earlier output was truncated.}
+        tool_name: {type: string}
+        tool_args: {type: string}
+        tool_output: {type: string}
+        tool_done: {type: boolean}
+        tool_error: {type: boolean}
+      required: [kind, text, tool_name, tool_args, tool_output, tool_done, tool_error]
+    WorkflowObserverStepTranscript:
+      type: object
+      properties:
+        run: {type: string, maxLength: 256}
+        step: {type: string, maxLength: 256}
+        attempt: {type: integer, minimum: 1}
+        state:
+          type: string
+          enum: [available, missing]
+          description: >
+            `missing` when the file is absent, unreadable, over 16 MiB, failed
+            a path check or could not be decoded; `entries` is then empty.
+        entries:
+          type: array
+          maxItems: 33
+          items: {$ref: '#/components/schemas/WorkflowObserverTranscriptEntry'}
+        truncated: {type: boolean, description: True when the projection dropped earlier output or cut fields.}
+      required: [run, step, attempt, state, entries, truncated]
     WorkflowObserverStepDetail:
       type: object
       properties:
@@ -1939,6 +1969,45 @@ paths:
         '401': {description: Bearer authentication required}
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {description: "Run or step absent, or run owned by another workspace (code workflow_step_not_found)"}
+        '503': {description: "Workflow storage unavailable (code workflow_observer_unavailable)"}
+  /v1/observer/workflows/{run}/steps/{step}/transcript:
+    get:
+      summary: Read the bounded transcript of one attempt of a persisted workflow step
+      description: >
+        Read-only. Reads the shared workflow database and the attempt's session
+        file without composing a workflow runtime or taking the workflow lock.
+        Serves the step's current attempt, or `attempt` when given. Entries
+        are the assistant text, tool calls and tool results of the session,
+        bounded to the newest 32 entries and 4,096 bytes per field; reasoning,
+        prompts and file paths are never returned. The session file is located
+        from the run, step, attempt and workspace, never from the stored path
+        alone; a file that is absent, over 16 MiB, reached through a symbolic
+        link, undecodable or at an unexpected location gives `state: missing`.
+        Only complete lines are read while the file is being appended.
+        Requires the server token (or the Unix socket).
+      parameters:
+        - {name: run, in: path, required: true, schema: {type: string, maxLength: 256}}
+        - {name: step, in: path, required: true, schema: {type: string, maxLength: 256}}
+        - name: workspace
+          in: query
+          required: false
+          description: Workspace to read; defaults to the startup workspace. Admitted as in GET /v1/workflows.
+          schema: {type: string}
+        - name: attempt
+          in: query
+          required: false
+          description: Attempt number, at least 1. Defaults to the step's current attempt.
+          schema: {type: integer, minimum: 1}
+      responses:
+        '200':
+          description: The attempt transcript
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/WorkflowObserverStepTranscript'}
+        '400': {description: "attempt below 1 (code invalid_attempt) or not an integer"}
+        '401': {description: Bearer authentication required}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {description: "Run or step absent, or run owned by another workspace (code workflow_step_not_found); no such attempt, an approval step, or a step with no attempt yet (code workflow_attempt_not_found)"}
         '503': {description: "Workflow storage unavailable (code workflow_observer_unavailable)"}
   /v1/observer/workflows/{run}/events:
     get:

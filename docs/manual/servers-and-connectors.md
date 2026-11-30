@@ -562,6 +562,7 @@ are served at the root. Request and error bodies are JSON.
 | `GET /v1/observer/workflows?workspace=<path>&limit=<n>` | Read-only run headers of one workspace for polling by other systems; see [Workflow observer routes](#workflow-observer-routes). |
 | `GET /v1/observer/workflows/{run}?workspace=<path>` | Read-only detail of one run with its steps; see [Workflow observer routes](#workflow-observer-routes). |
 | `GET /v1/observer/workflows/{run}/steps/{step}?workspace=<path>` | Read-only prompt, result, attempts, approval request and events of one step; see [Workflow observer routes](#workflow-observer-routes). |
+| `GET /v1/observer/workflows/{run}/steps/{step}/transcript?workspace=<path>&attempt=<n>` | Read-only bounded transcript of one step attempt; see [Workflow observer routes](#workflow-observer-routes). |
 | `GET /v1/observer/workflows/{run}/events?workspace=<path>&after=<seq>&limit=<n>` | Read-only page of a run's events; see [Workflow observer routes](#workflow-observer-routes). |
 | `GET /v1/sessions/{id}/workflow-definitions` | List the workflow definitions of the session workspace as `{"definitions":[{"name":"...","description":"..."}],"diagnostic_count":N}` without starting a run. Each name and description has control characters replaced by spaces and is cut to 256 characters; `diagnostic_count` is capped at 100. `500` `workflow_discovery_failed` when the definitions cannot be read. |
 | `GET/POST /v1/workflows?workspace=<path>` | List that workspace's workflow runs newest first (default the startup workspace), or start one there with `{"name":"...","input":"..."}`. The list takes `limit` (default 50, at most 200) and `before` (the `next_before` cursor of the previous page, empty when there are no older runs) and returns `{"runs":[...],"next_before":...}`. Each listed run omits its `input` and each step's `prompt`, `result` and `error` (each up to 64 KiB); `GET /v1/workflows/{id}` returns them. |
@@ -675,6 +676,28 @@ one step: `run`, `step`, `kind`, `status` and `attempt` (the stored values;
 
 A run or step that is absent, belongs to another workspace, or has an id longer
 than 256 characters returns `404 workflow_step_not_found`.
+
+`GET /v1/observer/workflows/{run}/steps/{step}/transcript` takes `workspace` and
+`attempt` (at least 1; default the step's current attempt; a lower value
+returns `400 invalid_attempt`). It returns `run`, `step`, `attempt`, `state`,
+`entries` and `truncated`. `entries` is the projection used by the terminal
+child-task observer: assistant text, tool calls with their arguments and tool
+results, in order. Each has `kind` (`assistant`, `tool`, `error` or `system`),
+`text`, `tool_name`, `tool_args`, `tool_output`, `tool_done` and `tool_error`.
+Reasoning, prompts and file paths are not returned. At most the newest 32
+entries are kept, each field at most 4,096 bytes and the entries together at
+most 64 KiB; when output is dropped, `truncated` is `true` and the first entry
+is a `system` notice.
+
+`state` is `available` or `missing`. `missing` (with empty `entries`) means the
+session file is absent, unreadable, larger than 16 MiB, could not be decoded,
+or failed a location check: the file is looked up from the run, step, attempt
+and workspace, must have a plain `<id>.jsonl` name, must match the stored
+path, and no component of its path may be a symbolic link. While the attempt
+is running, the response reflects the complete lines written so far. A run,
+step or attempt that does not exist returns `404 workflow_step_not_found` or
+`404 workflow_attempt_not_found`; an approval step and a step that has not
+started an attempt have no attempts and return the second code.
 
 `GET /v1/observer/workflows/{run}/events` takes `workspace`, `after` (default
 0; a negative value returns `400 invalid_after`) and `limit` (1 to 200, default

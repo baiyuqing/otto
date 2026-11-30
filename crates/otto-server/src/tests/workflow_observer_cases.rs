@@ -628,3 +628,92 @@ async fn step_and_event_routes_require_bearer_authentication() {
         assert_eq!(authorized.status, StatusCode::NOT_FOUND);
     }
 }
+
+#[tokio::test]
+async fn transcript_route_returns_documented_keys_and_distinguishes_404_codes() {
+    let (harness, other) = harness_with_other();
+    let store = failed_run(&harness, "the prompt");
+    store
+        .create_run("theirs", &definition(), &other, "", "", "m", "input text")
+        .unwrap();
+    // The recorded path is not under the sessions root, so the state is `missing`.
+    let path = format!("{LIST}/own/steps/review/transcript");
+    let reply = harness.send("GET", &path, None).await;
+    assert_eq!(reply.status, StatusCode::OK, "{}", reply.body);
+    let json = reply.json();
+    assert_eq!(
+        keys(&json),
+        ["attempt", "entries", "run", "state", "step", "truncated"]
+    );
+    assert_eq!(
+        (json["state"].as_str(), json["attempt"].as_u64()),
+        (Some("missing"), Some(1))
+    );
+    assert!(!reply.body.contains("/transcript\""), "{}", reply.body);
+    let explicit = harness
+        .send("GET", &format!("{path}?attempt=1"), None)
+        .await;
+    assert_eq!(explicit.status, StatusCode::OK, "{}", explicit.body);
+
+    for bad in ["attempt=0", "attempt=-1", "attempt=4294967296"] {
+        let reply = harness.send("GET", &format!("{path}?{bad}"), None).await;
+        assert_eq!(
+            reply.status,
+            StatusCode::BAD_REQUEST,
+            "{bad}: {}",
+            reply.body
+        );
+        assert_eq!(reply.json()["error"]["code"], "invalid_attempt");
+    }
+    let long = "x".repeat(257);
+    for (target, code) in [
+        (format!("{path}?attempt=2"), "workflow_attempt_not_found"),
+        (
+            format!("{LIST}/own/steps/none/transcript"),
+            "workflow_step_not_found",
+        ),
+        (
+            format!("{LIST}/unknown/steps/review/transcript"),
+            "workflow_step_not_found",
+        ),
+        (
+            format!("{LIST}/theirs/steps/review/transcript"),
+            "workflow_step_not_found",
+        ),
+        (
+            format!("{LIST}/{long}/steps/review/transcript"),
+            "workflow_step_not_found",
+        ),
+    ] {
+        let reply = harness.send("GET", &target, None).await;
+        assert_eq!(
+            reply.status,
+            StatusCode::NOT_FOUND,
+            "{target}: {}",
+            reply.body
+        );
+        assert_eq!(reply.json()["error"]["code"], code, "{target}");
+    }
+
+    let lock = otto::runtime::workflow::lock_workspace(
+        &harness.factory.builder.home,
+        &harness.factory.builder.workspace_path,
+    )
+    .expect("workflow lock");
+    let locked = harness.send("GET", &path, None).await;
+    assert_eq!(locked.status, StatusCode::OK, "{}", locked.body);
+    drop(lock);
+    drop(store);
+    std::fs::write(database(&harness), b"invalid workflow database").unwrap();
+    let broken = harness.send("GET", &path, None).await;
+    assert_eq!(
+        broken.status,
+        StatusCode::SERVICE_UNAVAILABLE,
+        "{}",
+        broken.body
+    );
+    assert_eq!(
+        broken.json()["error"]["code"],
+        "workflow_observer_unavailable"
+    );
+}

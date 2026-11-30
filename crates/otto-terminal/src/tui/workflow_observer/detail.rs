@@ -10,6 +10,7 @@ use ratatui::{
 
 use super::{
     Page,
+    activity::{ActivityView, push_activity},
     step::{StepView, push_step_sections},
     text::{
         Clock, fit, format_duration, item_segments, push_wrapped, status_color, status_glyph,
@@ -37,7 +38,14 @@ impl Page {
         let Some(node) = self.selected_node(detail) else {
             return;
         };
-        let lines = step_lines(detail, node, self.step_view(), clock, area.width as usize);
+        let lines = step_lines(
+            detail,
+            node,
+            self.step_view(),
+            self.activity_view(node),
+            clock,
+            area.width as usize,
+        );
         self.render_scrolled(frame, area, lines);
     }
 
@@ -82,6 +90,7 @@ fn step_lines(
     detail: &RunDetail,
     node: &Node,
     step: StepView<'_>,
+    activity: Option<ActivityView<'_>>,
     clock: &Clock,
     width: usize,
 ) -> Vec<Line<'static>> {
@@ -164,6 +173,7 @@ fn step_lines(
             }
         }
     }
+    push_activity(&mut out, activity, width);
     push_step_sections(&mut out, step, clock, width);
     out.truncate(MAX_DETAIL_LINES);
     out

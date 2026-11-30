@@ -74,7 +74,7 @@ impl StepRead {
 
 impl Page {
     /// The selected (run, step) once the run detail is loaded.
-    fn selected_step_key(&self) -> Option<(&str, &str)> {
+    pub(super) fn selected_step_key(&self) -> Option<(&str, &str)> {
         self.detail.as_ref()?;
         Some((self.run.as_deref()?, self.node.as_deref()?))
     }

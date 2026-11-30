@@ -74,6 +74,11 @@ pub(crate) enum Request {
         run: String,
         step: String,
     },
+    /// The current attempt's activity of one step.
+    WorkflowTranscript {
+        run: String,
+        step: String,
+    },
     /// Run events with a sequence number greater than `after` (one page).
     WorkflowEvents {
         run: String,
@@ -178,6 +183,11 @@ pub(crate) enum Reply {
         run: String,
         step: String,
         detail: Option<otto::workflow::observer::StepDetail>,
+    },
+    WorkflowTranscript {
+        run: String,
+        step: String,
+        transcript: Option<otto::workflow::observer::StepTranscript>,
     },
     WorkflowEvents {
         run: String,

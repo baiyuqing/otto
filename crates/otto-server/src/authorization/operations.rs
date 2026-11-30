@@ -131,6 +131,7 @@ operations! {
     ObserverWorkflowList => GET "/v1/observer/workflows",
     ObserverWorkflowGet => GET "/v1/observer/workflows/{run}",
     ObserverWorkflowStep => GET "/v1/observer/workflows/{run}/steps/{step}",
+    ObserverWorkflowTranscript => GET "/v1/observer/workflows/{run}/steps/{step}/transcript",
     ObserverWorkflowEvents => GET "/v1/observer/workflows/{run}/events",
     WorkflowList => GET "/v1/workflows",
     WorkflowStart => POST "/v1/workflows",

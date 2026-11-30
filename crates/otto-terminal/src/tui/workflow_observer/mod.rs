@@ -11,6 +11,7 @@ use ratatui::{
     widgets::Clear,
 };
 
+mod activity;
 mod detail;
 mod graph;
 mod picker;
@@ -80,6 +81,7 @@ pub(crate) struct Page {
     max_scroll: Cell<u16>,
     page_rows: Cell<u16>,
     step_read: step::StepRead,
+    transcript_read: activity::TranscriptRead,
     timeline: timeline::Timeline,
 }
 

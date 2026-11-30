@@ -59,6 +59,17 @@ async fn workflow_reads_do_not_initialize_storage_and_report_corruption() {
     assert!(
         matches!(reply, Reply::WorkflowStep { run, step, detail: None } if (run.as_str(), step.as_str()) == ("none", "s"))
     );
+    let transcript = Request::WorkflowTranscript {
+        run: "none".into(),
+        step: "s".into(),
+    };
+    let reply = local(controller.clone(), &ticket, transcript)
+        .await
+        .unwrap();
+    assert!(matches!(
+        reply,
+        Reply::WorkflowTranscript { run, step, transcript: None } if (run.as_str(), step.as_str()) == ("none", "s")
+    ));
     let events = Request::WorkflowEvents {
         run: "none".into(),
         after: 0,
@@ -73,6 +84,10 @@ async fn workflow_reads_do_not_initialize_storage_and_report_corruption() {
             Request::WorkflowRuns { limit: 0 },
             Request::WorkflowRun("none".into()),
             Request::WorkflowStep {
+                run: "none".into(),
+                step: "s".into(),
+            },
+            Request::WorkflowTranscript {
                 run: "none".into(),
                 step: "s".into(),
             },

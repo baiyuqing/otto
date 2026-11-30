@@ -195,3 +195,45 @@ pub fn events(
 ) -> Result<Option<EventPage>, String> {
     super::observer_step_projection::events(db, workspace, run, after, limit)
 }
+
+/// Directory name of the per-attempt session files, under `<home>/.otto`.
+/// The attempt writer and the transcript reader use this one constant.
+pub(crate) const SESSIONS_DIR: &str = "workflow-sessions";
+
+/// Whether an attempt transcript could be read.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum TranscriptState {
+    Available,
+    /// The file is absent, unreadable, over 16 MiB, failed a path check, or
+    /// could not be decoded.
+    Missing,
+}
+
+/// The F6 projection of one attempt's session file: assistant text, tool
+/// calls and tool results. No reasoning and no prompts. Never carries a path.
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct StepTranscript {
+    pub run: String,
+    pub step: String,
+    pub attempt: u32,
+    pub state: TranscriptState,
+    /// Empty when `state` is `missing`.
+    pub entries: Vec<crate::subagent::tasks::observed::ObserverEntry>,
+    /// True when the projection dropped earlier output or cut fields.
+    pub truncated: bool,
+}
+
+/// Return the transcript of one attempt of a step of `workspace`. `attempt`
+/// `None` selects the step's current attempt. `Ok(None)` when the run is
+/// absent or foreign, the step is absent or an approval step, or the attempt
+/// is 0 or has no row. A missing or unsafe file is `Missing`, not an error.
+pub fn transcript(
+    db: &Path,
+    workspace: &str,
+    run: &str,
+    step: &str,
+    attempt: Option<u32>,
+) -> Result<Option<StepTranscript>, String> {
+    super::observer_transcript_projection::transcript(db, workspace, run, step, attempt)
+}

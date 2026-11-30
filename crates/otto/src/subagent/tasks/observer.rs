@@ -177,6 +177,11 @@ impl Projection {
         }
     }
 
+    /// True when earlier output or oversized fields were dropped.
+    pub(crate) fn truncated(&self) -> bool {
+        self.truncated
+    }
+
     pub(crate) fn snapshot(&self) -> Vec<ObserverEntry> {
         let mut entries = Vec::with_capacity(self.entries.len() + 1);
         if self.truncated {

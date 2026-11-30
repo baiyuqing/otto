@@ -270,3 +270,75 @@ async fn events_encode_query_decode_the_page_and_map_run_not_found_to_none() {
         Err(Error::Http { status: 400, .. })
     ));
 }
+
+const TRANSCRIPT: &str = r#"{"run":"run","step":"s","attempt":2,"state":"available",
+    "entries":[{"kind":"tool","text":"","tool_name":"read","tool_args":"{}",
+    "tool_output":"ok","tool_done":true,"tool_error":false}],"truncated":true}"#;
+
+#[tokio::test]
+async fn transcript_encodes_ids_and_attempt_and_maps_both_404_codes_to_none() {
+    let (client, seen, _dir) = stub(|_, path| {
+        for (needle, code) in [
+            ("/no-step/", "workflow_step_not_found"),
+            ("/no-attempt/", "workflow_attempt_not_found"),
+            ("/other-404/", "not_found"),
+        ] {
+            if path.contains(needle) {
+                return json_body(
+                    StatusCode::NOT_FOUND,
+                    &format!(r#"{{"error":{{"code":"{code}","message":"no"}}}}"#),
+                );
+            }
+        }
+        json_body(StatusCode::OK, TRANSCRIPT)
+    });
+    let found = client
+        .workflow_observer_transcript(Some("/work"), "a/../b", "x/../y", Some(2))
+        .await
+        .unwrap()
+        .unwrap();
+    assert_eq!(found.attempt, 2);
+    assert!(found.truncated);
+    assert_eq!(found.entries[0].tool_output, "ok");
+    assert_eq!(
+        request(&seen, 0).0,
+        "GET /v1/observer/workflows/a%2F..%2Fb/steps/x%2F..%2Fy/transcript?workspace=%2Fwork&attempt=2"
+    );
+    client
+        .workflow_observer_transcript(None, "run", "s", None)
+        .await
+        .unwrap();
+    assert_eq!(
+        request(&seen, 1).0,
+        "GET /v1/observer/workflows/run/steps/s/transcript"
+    );
+    for step in ["no-step", "no-attempt"] {
+        assert!(
+            client
+                .workflow_observer_transcript(None, step, "s", None)
+                .await
+                .unwrap()
+                .is_none()
+        );
+    }
+    assert!(matches!(
+        client
+            .workflow_observer_transcript(None, "other-404", "s", None)
+            .await,
+        Err(Error::Http { status: 404, .. })
+    ));
+    for id in ["", ".", ".."] {
+        assert!(
+            client
+                .workflow_observer_transcript(None, id, "s", None)
+                .await
+                .unwrap()
+                .is_none()
+        );
+    }
+    assert_eq!(
+        seen.lock().unwrap().len(),
+        5,
+        "unaddressable ids send nothing"
+    );
+}

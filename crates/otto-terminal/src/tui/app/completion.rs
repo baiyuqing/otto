@@ -10,6 +10,7 @@ impl App {
             workflow::RUN_SURFACE
                 | workflow::LIST_SURFACE
                 | workflow_detail::STEP_SURFACE
+                | workflow_detail::TRANSCRIPT_SURFACE
                 | workflow_detail::TIMELINE_SURFACE
         ) {
             return self.complete_workflow(completion);

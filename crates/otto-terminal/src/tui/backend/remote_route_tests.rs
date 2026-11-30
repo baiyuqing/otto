@@ -71,6 +71,20 @@ fn route(method: &str, path: &str) -> (StatusCode, serde_json::Value) {
             StatusCode::NOT_FOUND,
             json!({ "error": { "code": "workflow_step_not_found", "message": "no such step" } }),
         ),
+        ("GET", "/v1/observer/workflows/r%201/steps/s%2F1/transcript") => (
+            ok,
+            json!({
+                "run": "r 1", "step": "s/1", "attempt": 2, "state": "available", "truncated": true,
+                "entries": [{
+                    "kind": "tool", "text": "", "tool_name": "bash", "tool_args": "ls",
+                    "tool_output": "a", "tool_done": true, "tool_error": false
+                }]
+            }),
+        ),
+        ("GET", "/v1/observer/workflows/r%201/steps/nope/transcript") => (
+            StatusCode::NOT_FOUND,
+            json!({ "error": { "code": "workflow_attempt_not_found", "message": "no attempt" } }),
+        ),
         ("GET", "/v1/observer/workflows/r%201/events") => (
             ok,
             json!({
@@ -281,6 +295,44 @@ async fn attached_workflow_step_and_events_send_encoded_paths_and_the_session_wo
         seen[3]
             .0
             .starts_with("GET /v1/observer/workflows/gone/events?")
+    );
+}
+
+#[tokio::test]
+async fn attached_workflow_transcript_sends_encoded_paths_and_maps_missing_attempts_to_none() {
+    let (remote, log, _dir) = serve_stand_in();
+    let request = Request::WorkflowTranscript {
+        run: "r 1".into(),
+        step: "s/1".into(),
+    };
+    let Reply::WorkflowTranscript {
+        run: r,
+        step: s,
+        transcript,
+    } = run(&remote, request).await.unwrap()
+    else {
+        panic!("transcript reply")
+    };
+    let transcript = transcript.unwrap();
+    assert_eq!((r.as_str(), s.as_str()), ("r 1", "s/1"));
+    assert_eq!((transcript.attempt, transcript.truncated), (2, true));
+    assert_eq!(transcript.entries[0].tool_name, "bash");
+    let missing = Request::WorkflowTranscript {
+        run: "r 1".into(),
+        step: "nope".into(),
+    };
+    assert!(matches!(
+        run(&remote, missing).await.unwrap(),
+        Reply::WorkflowTranscript { step, transcript: None, .. } if step == "nope"
+    ));
+    let seen = log.lock().unwrap();
+    assert_eq!(
+        seen[0].0,
+        "GET /v1/observer/workflows/r%201/steps/s%2F1/transcript?workspace=%2Fwork"
+    );
+    assert_eq!(
+        seen[1].0,
+        "GET /v1/observer/workflows/r%201/steps/nope/transcript?workspace=%2Fwork"
     );
 }
 

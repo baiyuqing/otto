@@ -17,6 +17,7 @@ mod approvals;
 mod attempts;
 pub(crate) mod observer;
 pub(crate) mod observer_step;
+pub(crate) mod observer_transcript;
 mod progress;
 mod runs;
 mod schema;

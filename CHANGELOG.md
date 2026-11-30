@@ -27,14 +27,16 @@ commit ledger; Git and release tags retain the full history. See the
   workspace on the server. The page colors steps by status, shows each step's
   duration and attempt count, selects the first failed step when a run opens,
   and at 120 columns or more keeps the selected step's details, including its
-  full error, beside the graph, together with its attempts, approval request,
-  prompt, result and events. `i` shows the run's model, times and input, and
+  full error, beside the graph, together with the recent assistant text and
+  tool calls of its current attempt, its attempts, approval request, prompt,
+  result and events. `i` shows the run's model, times and input, and
   `t` the run's events.
 
 - `GET /v1/observer/workflows`, `GET /v1/observer/workflows/{run}`,
-  `.../{run}/steps/{step}` and `.../{run}/events` let other programs poll a
-  workspace's workflow runs, step graphs, step attempts, approval requests,
-  prompt and result excerpts and run events. They read the workflow database without taking the
+  `.../{run}/steps/{step}`, `.../{run}/steps/{step}/transcript` and
+  `.../{run}/events` let other programs poll a workspace's workflow runs, step
+  graphs, step attempts, approval requests, prompt and result excerpts, the
+  assistant text and tool calls of an attempt, and run events. They read the workflow database without taking the
   workflow lock, so they answer while another Otto process runs the workflows.
 
 - In the terminal UI, `/workflows` lists the current workspace's workflow

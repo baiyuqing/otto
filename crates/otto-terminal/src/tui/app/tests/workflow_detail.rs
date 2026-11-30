@@ -8,7 +8,7 @@ use otto::workflow::observer::{
     AttemptSummary, Event, EventPage, Node, RunDetail, RunSummary, StepDetail,
 };
 
-fn node(id: &str, needs: &[&str], status: &str) -> Node {
+pub(super) fn node(id: &str, needs: &[&str], status: &str) -> Node {
     Node {
         id: id.into(),
         kind: "agent".into(),
@@ -24,7 +24,7 @@ fn node(id: &str, needs: &[&str], status: &str) -> Node {
     }
 }
 
-fn run_detail(run: &str, steps: Vec<Node>) -> Reply {
+pub(super) fn run_detail(run: &str, steps: Vec<Node>) -> Reply {
     Reply::WorkflowRun {
         run: run.into(),
         detail: Some(RunDetail {
@@ -96,7 +96,7 @@ fn events_reply(run: &str, seqs: &[i64], more: bool) -> Reply {
 }
 
 /// Opens the page and applies a list and a run detail through the reply path.
-fn open_page(steps: Vec<Node>) -> (App, Remote) {
+pub(super) fn open_page(steps: Vec<Node>) -> (App, Remote) {
     let (mut app, remote) = app();
     press(&mut app, &remote, KeyCode::F(7));
     let list = request(&mut app, LIST_SURFACE);

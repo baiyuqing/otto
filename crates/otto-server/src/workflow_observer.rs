@@ -35,6 +35,13 @@ pub(crate) struct GetQuery {
 
 #[derive(Default, Deserialize)]
 #[serde(deny_unknown_fields)]
+pub(crate) struct TranscriptQuery {
+    workspace: Option<String>,
+    attempt: Option<i64>,
+}
+
+#[derive(Default, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub(crate) struct EventsQuery {
     workspace: Option<String>,
     after: Option<i64>,
@@ -104,6 +111,47 @@ pub(crate) async fn step(
     match result {
         Ok(Ok(None)) => step_not_found(),
         Ok(Ok(Some(detail))) => json_response(StatusCode::OK, &detail),
+        Ok(Err(_)) | Err(_) => unavailable(),
+    }
+}
+
+pub(crate) async fn transcript(
+    State(server): State<Arc<Server>>,
+    Path((run, step)): Path<(String, String)>,
+    Query(query): Query<TranscriptQuery>,
+) -> Response {
+    let attempt = match query.attempt.map(u32::try_from) {
+        None => None,
+        Some(Ok(attempt)) if attempt >= 1 => Some(attempt),
+        Some(_) => {
+            return error_response(
+                StatusCode::BAD_REQUEST,
+                "invalid_attempt",
+                "attempt must be at least 1",
+            );
+        }
+    };
+    if run.chars().count() > MAX_RUN_ID_CHARS || step.chars().count() > MAX_RUN_ID_CHARS {
+        return step_not_found();
+    }
+    let (db, workspace) = match target(&server, &query.workspace).await {
+        Ok(target) => target,
+        Err(response) => return response,
+    };
+    // `None` means an absent step or an absent attempt; a second read tells
+    // them apart so each gets its own error code.
+    let result = tokio::task::spawn_blocking(move || {
+        match otto::workflow::observer::transcript(&db, &workspace, &run, &step, attempt)? {
+            Some(found) => Ok(Ok(found)),
+            None => otto::workflow::observer::step(&db, &workspace, &run, &step)
+                .map(|detail| Err(detail.is_some())),
+        }
+    })
+    .await;
+    match result {
+        Ok(Ok(Ok(found))) => json_response(StatusCode::OK, &found),
+        Ok(Ok(Err(true))) => attempt_not_found(),
+        Ok(Ok(Err(false))) => step_not_found(),
         Ok(Err(_)) | Err(_) => unavailable(),
     }
 }
@@ -193,5 +241,13 @@ fn step_not_found() -> Response {
         StatusCode::NOT_FOUND,
         "workflow_step_not_found",
         "Workflow step not found in this workspace.",
+    )
+}
+
+fn attempt_not_found() -> Response {
+    error_response(
+        StatusCode::NOT_FOUND,
+        "workflow_attempt_not_found",
+        "Workflow attempt not found for this step.",
     )
 }

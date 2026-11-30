@@ -76,6 +76,42 @@ impl Client {
         }
     }
 
+    /// The bounded transcript of one attempt of a step (`attempt` `None`: the
+    /// current attempt); `Ok(None)` when the server answers 404
+    /// `workflow_step_not_found` or `workflow_attempt_not_found`. Both ids are
+    /// untrusted and each is sent as one percent-encoded path segment.
+    pub async fn workflow_observer_transcript(
+        &self,
+        workspace: Option<&str>,
+        run: &str,
+        step: &str,
+        attempt: Option<u32>,
+    ) -> Result<Option<otto::workflow::observer::StepTranscript>, Error> {
+        if is_unaddressable(run) || is_unaddressable(step) {
+            return Ok(None);
+        }
+        let mut request = self.http.get(format!(
+            "{BASE}/v1/observer/workflows/{}/steps/{}/transcript",
+            percent_encode_segment(run),
+            percent_encode_segment(step)
+        ));
+        if let Some(workspace) = workspace {
+            request = request.query(&[("workspace", workspace)]);
+        }
+        if let Some(attempt) = attempt {
+            request = request.query(&[("attempt", attempt)]);
+        }
+        match self.send(request).await {
+            Ok(response) => Ok(Some(decode(response).await?)),
+            Err(Error::Http {
+                status: 404, code, ..
+            }) if code == "workflow_step_not_found" || code == "workflow_attempt_not_found" => {
+                Ok(None)
+            }
+            Err(error) => Err(error),
+        }
+    }
+
     /// Run events with `seq > after`, ascending; `limit` defaults to 200 on the
     /// server and may not exceed it. `Ok(None)` when the server answers 404
     /// `workflow_run_not_found`.

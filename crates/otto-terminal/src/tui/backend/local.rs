@@ -164,6 +164,23 @@ pub(super) async fn local(
                     otto::workflow::observer::step(&db, &builder.workspace_path, &run, &step)
                         .map(|detail| Reply::WorkflowStep { run, step, detail })
                 }
+                Request::WorkflowTranscript { run, step } => {
+                    check_scope(&c.info(), &observer_scope)?;
+                    let builder = c.builder();
+                    let db = std::path::Path::new(&builder.home).join(".otto/workflows.db");
+                    otto::workflow::observer::transcript(
+                        &db,
+                        &builder.workspace_path,
+                        &run,
+                        &step,
+                        None,
+                    )
+                    .map(|transcript| Reply::WorkflowTranscript {
+                        run,
+                        step,
+                        transcript,
+                    })
+                }
                 Request::WorkflowEvents { run, after } => {
                     check_scope(&c.info(), &observer_scope)?;
                     let builder = c.builder();

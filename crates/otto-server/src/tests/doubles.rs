@@ -675,6 +675,10 @@ impl Factory for TestFactory {
         all
     }
 
+    fn workflow_database(&self) -> std::path::PathBuf {
+        std::path::Path::new(&self.builder.home).join(".otto/workflows.db")
+    }
+
     fn sandbox_reload_available(&self) -> bool {
         self.sandbox_reload.is_some()
     }

@@ -1,45 +1,74 @@
 use super::*;
-use crate::tui::app::workflow::{ACTIVITY_SURFACE, Activity, PAGE_SURFACE};
+use crate::tui::app::workflow::{Activity, LIST_SURFACE, RUN_SURFACE};
 use crossterm::event::KeyModifiers;
-use otto::workflow::observer::Snapshot;
+use otto::workflow::observer::{RunList, RunSummary};
 
-fn request(app: &mut App, surface: u64) -> Ticket {
+fn take(app: &mut App, surface: u64) -> (Ticket, Request) {
     let index = app
         .requests
         .iter()
         .position(|(ticket, _)| ticket.surface == surface)
         .unwrap();
-    app.requests.remove(index).0
+    app.requests.remove(index)
+}
+
+fn request(app: &mut App, surface: u64) -> Ticket {
+    take(app, surface).0
+}
+
+fn has(app: &App, surface: u64) -> bool {
+    app.requests.iter().any(|(t, _)| t.surface == surface)
+}
+
+fn count(app: &App, surface: u64) -> usize {
+    app.requests
+        .iter()
+        .filter(|(t, _)| t.surface == surface)
+        .count()
+}
+
+fn runs(ids: &[&str], running: usize, waiting: usize) -> Reply {
+    Reply::WorkflowRuns(RunList {
+        runs: ids
+            .iter()
+            .map(|id| RunSummary {
+                id: (*id).into(),
+                workflow: "pipeline".into(),
+                status: "running".into(),
+                created_at: "2026-11-30T00:00:00Z".into(),
+                elapsed_secs: 0,
+            })
+            .collect(),
+        running,
+        waiting,
+        truncated: false,
+    })
+}
+
+fn complete(app: &mut App, ticket: Ticket, result: Result<Reply, String>) -> bool {
+    app.apply_completion(Completion {
+        ticket,
+        mutation: false,
+        result,
+    })
 }
 
 #[test]
-fn workflow_key_dispatch_and_snapshot_lane_are_visible_only() {
+fn workflow_list_limit_is_zero_on_chat_and_100_while_the_page_is_open() {
     let (mut app, remote) = app();
     app.poll_workflow();
-    assert!(
-        app.requests
-            .iter()
-            .all(|(_, r)| !matches!(r, Request::WorkflowObserver(_)))
-    );
-    let activity = request(&mut app, ACTIVITY_SURFACE);
+    let (chat, chat_request) = take(&mut app, LIST_SURFACE);
+    assert!(matches!(chat_request, Request::WorkflowRuns { limit: 0 }));
+    // No run is selected on chat, so no detail is read.
+    assert!(!has(&app, RUN_SURFACE));
     press(&mut app, &remote, KeyCode::F(7));
-    assert!(app.workflow_page().is_some());
-    let first = request(&mut app, PAGE_SURFACE);
+    // The chat read is replaced by a page read.
+    assert!(!complete(&mut app, chat, Ok(runs(&[], 0, 0))));
+    let (page, page_request) = take(&mut app, LIST_SURFACE);
+    assert!(matches!(page_request, Request::WorkflowRuns { limit: 100 }));
+    assert!(!has(&app, RUN_SURFACE));
     let original = app.composer.input.clone();
-    app.apply_completion(Completion {
-        ticket: first,
-        mutation: false,
-        result: Ok(Reply::WorkflowObserver(Snapshot::default())),
-    });
-    assert!(app.workflow_page().is_some());
-    app.apply_completion(Completion {
-        ticket: activity,
-        mutation: false,
-        result: Ok(Reply::WorkflowActivity {
-            running: 1,
-            waiting: 0,
-        }),
-    });
+    assert!(complete(&mut app, page, Ok(runs(&["a"], 1, 0))));
     assert_eq!(
         app.workflow.activity,
         Activity::Known {
@@ -47,128 +76,95 @@ fn workflow_key_dispatch_and_snapshot_lane_are_visible_only() {
             waiting: 0
         }
     );
+    // The selected run is read immediately after the list arrives.
+    let (_, run_request) = take(&mut app, RUN_SURFACE);
+    assert!(matches!(run_request, Request::WorkflowRun(id) if id == "a"));
     press(&mut app, &remote, KeyCode::Esc);
     assert!(app.workflow_page().is_none());
     assert_eq!(app.composer.input, original);
+    assert!(!has(&app, RUN_SURFACE));
     app.poll_workflow();
-    assert!(
-        app.requests
-            .iter()
-            .all(|(_, r)| !matches!(r, Request::WorkflowObserver(_)))
-    );
+    let (_, closed_request) = take(&mut app, LIST_SURFACE);
+    assert!(matches!(closed_request, Request::WorkflowRuns { limit: 0 }));
+    assert!(!has(&app, RUN_SURFACE));
 }
 
 #[test]
 fn workflow_close_reopen_and_scope_change_discard_stale_reads() {
     let (mut app, remote) = app();
     press(&mut app, &remote, KeyCode::F(7));
-    let stale = request(&mut app, PAGE_SURFACE);
+    let stale = request(&mut app, LIST_SURFACE);
     press(&mut app, &remote, KeyCode::F(7));
     press(&mut app, &remote, KeyCode::F(7));
-    let fresh = request(&mut app, PAGE_SURFACE);
-    assert!(!app.apply_completion(Completion {
-        ticket: stale,
-        mutation: false,
-        result: Err("stale".into())
-    }));
-    assert!(app.apply_completion(Completion {
-        ticket: fresh,
-        mutation: false,
-        result: Err("fresh".into())
-    }));
+    let fresh = request(&mut app, LIST_SURFACE);
+    assert!(!complete(&mut app, stale, Err("stale".into())));
+    assert!(complete(&mut app, fresh, Err("fresh".into())));
+    assert_eq!(app.workflow.activity, Activity::Unknown);
     app.info.workspace = "/another-workspace".into();
     app.poll_workflow();
     assert_eq!(app.workflow.activity, Activity::Unknown);
-    let new_scope = request(&mut app, PAGE_SURFACE);
+    let new_scope = request(&mut app, LIST_SURFACE);
     assert_eq!(new_scope.workspace, app.info.workspace);
-    assert!(app.apply_completion(Completion {
-        ticket: new_scope,
-        mutation: false,
-        result: Ok(Reply::WorkflowObserver(Snapshot::default()))
-    }));
+    assert!(complete(&mut app, new_scope, Ok(runs(&[], 0, 0))));
 }
 
 #[test]
 fn workflow_activity_transitions_and_failed_reads_hide_hint() {
     let (mut app, remote) = app();
     app.poll_workflow();
-    let first = request(&mut app, ACTIVITY_SURFACE);
-    assert!(app.apply_completion(Completion {
-        ticket: first,
-        mutation: false,
-        result: Ok(Reply::WorkflowActivity {
-            running: 1,
-            waiting: 1
-        })
-    }));
+    let first = request(&mut app, LIST_SURFACE);
+    assert!(complete(&mut app, first, Ok(runs(&[], 1, 1))));
     assert!(crate::tui::render::footer_text(&app).contains("workflow waiting · F7 to view"));
-    app.workflow.activity_refreshed = None;
+    app.workflow.list_refreshed = None;
     app.poll_workflow();
-    let second = request(&mut app, ACTIVITY_SURFACE);
-    assert!(app.apply_completion(Completion {
-        ticket: second,
-        mutation: false,
-        result: Ok(Reply::WorkflowActivity {
-            running: 0,
-            waiting: 0
-        })
-    }));
+    let second = request(&mut app, LIST_SURFACE);
+    assert!(complete(&mut app, second, Ok(runs(&[], 0, 0))));
     assert!(!crate::tui::render::footer_text(&app).contains("workflow waiting"));
-    app.workflow.activity_refreshed = None;
+    app.workflow.list_refreshed = None;
     app.poll_workflow();
-    let third = request(&mut app, ACTIVITY_SURFACE);
-    assert!(app.apply_completion(Completion {
-        ticket: third,
-        mutation: false,
-        result: Err("unavailable".into())
-    }));
+    let third = request(&mut app, LIST_SURFACE);
+    assert!(complete(&mut app, third, Err("unavailable".into())));
     assert_eq!(app.workflow.activity, Activity::Unknown);
     press(&mut app, &remote, KeyCode::F(7));
     assert!(app.workflow_page().is_some());
 }
 
 #[test]
+fn workflow_page_list_error_is_shown_and_polls_no_detail() {
+    let (mut app, remote) = app();
+    press(&mut app, &remote, KeyCode::F(7));
+    let list = request(&mut app, LIST_SURFACE);
+    assert!(complete(&mut app, list, Err("db unavailable".into())));
+    assert!(app.workflow_page().is_some());
+    assert!(!has(&app, RUN_SURFACE));
+}
+
+#[test]
 fn workflow_reads_coalesce_and_session_operations_invalidate_queued_reads() {
     let (mut app, remote) = app();
     press(&mut app, &remote, KeyCode::F(7));
+    let list = request(&mut app, LIST_SURFACE);
+    assert!(complete(&mut app, list, Ok(runs(&["a"], 1, 0))));
     for _ in 0..20 {
         app.poll_workflow();
     }
-    assert_eq!(
-        app.requests
-            .iter()
-            .filter(|(t, _)| t.surface == PAGE_SURFACE)
-            .count(),
-        1
-    );
-    assert_eq!(
-        app.requests
-            .iter()
-            .filter(|(t, _)| t.surface == ACTIVITY_SURFACE)
-            .count(),
-        1
-    );
-    let stale = request(&mut app, PAGE_SURFACE);
+    assert_eq!(count(&app, RUN_SURFACE), 1);
+    assert_eq!(count(&app, LIST_SURFACE), 0);
+    app.workflow.list_refreshed = None;
+    for _ in 0..20 {
+        app.poll_workflow();
+    }
+    assert_eq!(count(&app, LIST_SURFACE), 1);
+    let stale_run = request(&mut app, RUN_SURFACE);
     app.enqueue(0, Request::Command(backend::Command::NewSession));
-    assert!(
-        app.requests
-            .iter()
-            .all(|(t, _)| t.surface != ACTIVITY_SURFACE)
-    );
-    assert!(!app.apply_completion(Completion {
-        ticket: stale,
-        mutation: false,
-        result: Err("old session".into())
-    }));
+    // Both surfaces are invalidated by the session operation.
+    assert!(!has(&app, LIST_SURFACE) && !has(&app, RUN_SURFACE));
+    assert!(!complete(&mut app, stale_run, Err("old session".into())));
     app.session_changes.clear();
     app.poll_workflow();
-    assert_eq!(
-        app.requests
-            .iter()
-            .filter(|(t, _)| t.surface == PAGE_SURFACE)
-            .count(),
-        1
-    );
+    assert_eq!(count(&app, LIST_SURFACE), 1);
+    // The new page has no selected run until its list arrives.
+    assert!(!has(&app, RUN_SURFACE));
     assert_eq!(app.workflow.activity, Activity::Unknown);
 }
 
@@ -192,30 +188,12 @@ fn workflow_f6_returns_to_existing_observer_and_legacy_f7_still_toggles_it() {
 
 #[test]
 fn workflow_run_switch_coalesces_and_rejects_old_selection_response() {
-    use otto::workflow::observer::RunSummary;
     let (mut app, remote) = app();
     press(&mut app, &remote, KeyCode::F(7));
-    let first = request(&mut app, PAGE_SURFACE);
-    let snapshot = Snapshot {
-        runs: ["a", "b"]
-            .into_iter()
-            .map(|id| RunSummary {
-                id: id.into(),
-                workflow: "pipeline".into(),
-                status: "running".into(),
-            })
-            .collect(),
-        selected: None,
-    };
-    assert!(app.apply_completion(Completion {
-        ticket: first,
-        mutation: false,
-        result: Ok(Reply::WorkflowObserver(snapshot)),
-    }));
-    // A refresh for a is already in flight when the picker chooses b.
-    app.workflow.page_refreshed = None;
-    app.poll_workflow();
-    let old = request(&mut app, PAGE_SURFACE);
+    let list = request(&mut app, LIST_SURFACE);
+    assert!(complete(&mut app, list, Ok(runs(&["a", "b"], 2, 0))));
+    // A detail read for a is already in flight when the picker chooses b.
+    let old = request(&mut app, RUN_SURFACE);
     press(&mut app, &remote, KeyCode::Char('r'));
     press(&mut app, &remote, KeyCode::Down);
     press(&mut app, &remote, KeyCode::Enter);
@@ -223,17 +201,38 @@ fn workflow_run_switch_coalesces_and_rejects_old_selection_response() {
         app.workflow_page().unwrap().selected_run().as_deref(),
         Some("b")
     );
-    assert!(app.requests.iter().all(|(t, _)| t.surface != PAGE_SURFACE));
-    assert!(!app.apply_completion(Completion {
-        ticket: old,
-        mutation: false,
-        result: Err("old a".into())
-    }));
+    assert!(!complete(
+        &mut app,
+        old,
+        Ok(Reply::WorkflowRun {
+            run: "a".into(),
+            detail: None
+        })
+    ));
     app.poll_workflow();
     assert!(
         app.requests
             .iter()
-            .any(|(_, r)| matches!(r, Request::WorkflowObserver(Some(id)) if id == "b"))
+            .any(|(_, r)| matches!(r, Request::WorkflowRun(id) if id == "b"))
+    );
+}
+
+#[test]
+fn workflow_detail_reply_for_another_run_is_not_applied() {
+    let (mut app, remote) = app();
+    press(&mut app, &remote, KeyCode::F(7));
+    let list = request(&mut app, LIST_SURFACE);
+    assert!(complete(&mut app, list, Ok(runs(&["a"], 1, 0))));
+    let (ticket, _) = take(&mut app, RUN_SURFACE);
+    // The reply names a run other than the selected one; the page ignores it.
+    let reply = Reply::WorkflowRun {
+        run: "other".into(),
+        detail: None,
+    };
+    assert!(complete(&mut app, ticket, Ok(reply)));
+    assert_eq!(
+        app.workflow_page().unwrap().selected_run().as_deref(),
+        Some("a")
     );
 }
 

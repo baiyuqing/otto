@@ -27,6 +27,7 @@ fn concrete_path(operation: OperationId, session: &str) -> String {
         "{record_id}",
         "{candidate_id}",
         "{parent_session}",
+        "{run}",
     ] {
         path = path.replace(parameter, "nope");
     }

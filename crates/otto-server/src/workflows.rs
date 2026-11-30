@@ -195,7 +195,10 @@ fn unavailable() -> Response {
 /// Admits and loads `workspace` (a caller-named `?workspace=`), or leaves it
 /// as the startup workspace when absent. Shared by `list` and `start`.
 #[allow(clippy::result_large_err)]
-async fn admit(server: &Server, workspace: &Option<String>) -> Result<Option<String>, Response> {
+pub(crate) async fn admit(
+    server: &Server,
+    workspace: &Option<String>,
+) -> Result<Option<String>, Response> {
     match workspace {
         Some(path) => match server.factory.load_workspace(path).await {
             Ok((info, _newly_loaded)) => Ok(Some(info.path)),

@@ -1,34 +1,51 @@
-//! Session-scoped, read-only persisted workflow projections.
+//! Workspace-scoped, read-only persisted workflow projections.
 use super::*;
 
 impl Client {
-    /// Bounded read-only workflow history for the session's admitted workspace.
-    /// `selected` is a run id, encoded as a query parameter, never a route path.
-    pub async fn workflow_observer(
+    /// Newest-first run headers of the workspace (`None`: the startup
+    /// workspace) with workspace-wide `running` and `waiting` counts. `limit`
+    /// defaults to 100 on the server and may not exceed it; 0 returns counts only.
+    pub async fn workflow_observer_runs(
         &self,
-        session: &str,
-        selected: Option<&str>,
-    ) -> Result<otto::workflow::observer::Snapshot, Error> {
-        let mut request = self
-            .http
-            .get(format!("{BASE}/v1/sessions/{session}/workflows/observer"));
-        if let Some(selected) = selected {
-            request = request.query(&[("selected", selected)]);
+        workspace: Option<&str>,
+        limit: Option<usize>,
+    ) -> Result<otto::workflow::observer::RunList, Error> {
+        let mut request = self.http.get(format!("{BASE}/v1/observer/workflows"));
+        if let Some(workspace) = workspace {
+            request = request.query(&[("workspace", workspace)]);
+        }
+        if let Some(limit) = limit {
+            request = request.query(&[("limit", limit)]);
         }
         decode(self.send(request).await?).await
     }
 
-    /// Counts running and approval-waiting workflows without loading details.
-    pub async fn workflow_activity(
+    /// One run with its steps; `Ok(None)` when the server answers 404
+    /// `workflow_run_not_found`. The run id is untrusted: it is sent as one
+    /// percent-encoded path segment, never as part of the route.
+    pub async fn workflow_observer_run(
         &self,
-        session: &str,
-    ) -> Result<otto::workflow::observer::Activity, Error> {
-        let response = self
-            .send(
-                self.http
-                    .get(format!("{BASE}/v1/sessions/{session}/workflows/activity")),
-            )
-            .await?;
-        decode(response).await
+        workspace: Option<&str>,
+        run: &str,
+    ) -> Result<Option<otto::workflow::observer::RunDetail>, Error> {
+        // URL parsing resolves `.` and `..` segments even when percent-encoded,
+        // and an empty segment names the list route. No stored run id is one.
+        if matches!(run, "" | "." | "..") {
+            return Ok(None);
+        }
+        let mut request = self.http.get(format!(
+            "{BASE}/v1/observer/workflows/{}",
+            percent_encode_segment(run)
+        ));
+        if let Some(workspace) = workspace {
+            request = request.query(&[("workspace", workspace)]);
+        }
+        match self.send(request).await {
+            Ok(response) => Ok(Some(decode(response).await?)),
+            Err(Error::Http {
+                status: 404, code, ..
+            }) if code == "workflow_run_not_found" => Ok(None),
+            Err(error) => Err(error),
+        }
     }
 }

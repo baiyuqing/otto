@@ -80,21 +80,18 @@ async fn remote_call(remote: &Remote, ticket: &Ticket, request: Request) -> Resu
             .await
             .map(Reply::ObserverSnapshot)
             .map_err(|error| error.to_string()),
-        Request::WorkflowObserver(selected) => client
-            .workflow_observer(session, selected.as_deref())
+        // The server resolves runs by its own workspace path, taken from the
+        // session's info (the ticket), not from local files.
+        Request::WorkflowRuns { limit } => client
+            .workflow_observer_runs(Some(&ticket.workspace), Some(limit))
             .await
-            .map(Reply::WorkflowObserver)
+            .map(Reply::WorkflowRuns)
             .map_err(|error| error.to_string()),
-        Request::WorkflowActivity => {
-            let activity = client
-                .workflow_activity(session)
-                .await
-                .map_err(|error| error.to_string())?;
-            Ok(Reply::WorkflowActivity {
-                running: activity.running,
-                waiting: activity.waiting,
-            })
-        }
+        Request::WorkflowRun(run) => client
+            .workflow_observer_run(Some(&ticket.workspace), &run)
+            .await
+            .map(|detail| Reply::WorkflowRun { run, detail })
+            .map_err(|error| error.to_string()),
         Request::Agents(query) => client
             .tasks(&query)
             .await

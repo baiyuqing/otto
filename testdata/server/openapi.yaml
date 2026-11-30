@@ -23,12 +23,6 @@ components:
         except GET /healthz needs the token, /metrics included. The
         Unix-socket listener has no token.
   schemas:
-    WorkflowObserverActivity:
-      type: object
-      properties:
-        running: {type: integer, minimum: 0}
-        waiting: {type: integer, minimum: 0}
-      required: [running, waiting]
     WorkflowDefinitionSummary:
       type: object
       description: >
@@ -52,41 +46,98 @@ components:
       required: [definitions, diagnostic_count]
     WorkflowObserverRun:
       type: object
+      description: One persisted run header. `status` is the stored value, never inferred.
       properties:
-        id: {type: string}
-        workflow: {type: string}
-        status: {type: string, description: Persisted status without inference.}
-      required: [id, workflow, status]
-    WorkflowObserverNode:
-      type: object
-      properties:
-        id: {type: string}
-        needs: {type: array, items: {type: string}}
-        agent: {type: string}
-        status: {type: string}
-        attempt: {type: integer, minimum: 0}
-        error: {type: string, maxLength: 2048}
-        elapsed_secs: {type: [integer, "null"], minimum: 0}
-      required: [id, needs, agent, status, attempt, error, elapsed_secs]
-    WorkflowObserverSnapshot:
+        id: {type: string, maxLength: 256}
+        workflow: {type: string, maxLength: 256}
+        status:
+          type: string
+          description: Stored run status; copied without inference.
+          enum: [running, waiting, paused, canceling, succeeded, failed, canceled]
+        created_at: {type: string, format: date-time, description: RFC 3339 timestamp as stored.}
+        elapsed_secs:
+          type: integer
+          minimum: 0
+          description: >
+            Whole seconds. For succeeded, failed and canceled runs the stored
+            `updated_at` minus `created_at`; for any other status the time of
+            the read minus `created_at`. Never negative.
+      required: [id, workflow, status, created_at, elapsed_secs]
+    WorkflowObserverRunList:
       type: object
       properties:
         runs:
           type: array
           maxItems: 100
+          description: Newest first by creation time, at most `limit` entries.
           items: {$ref: '#/components/schemas/WorkflowObserverRun'}
-        selected:
-          anyOf:
-            - type: "null"
-            - type: object
-              properties:
-                summary: {$ref: '#/components/schemas/WorkflowObserverRun'}
-                steps:
-                  type: array
-                  maxItems: 256
-                  items: {$ref: '#/components/schemas/WorkflowObserverNode'}
-              required: [summary, steps]
-      required: [runs, selected]
+        running:
+          type: integer
+          minimum: 0
+          description: Runs with status `running` in the whole workspace, not only in `runs`.
+        waiting:
+          type: integer
+          minimum: 0
+          description: Runs with status `waiting` in the whole workspace, not only in `runs`.
+        truncated:
+          type: boolean
+          description: True when the workspace has more runs than `runs` holds.
+      required: [runs, running, waiting, truncated]
+    WorkflowObserverNode:
+      type: object
+      properties:
+        id: {type: string, maxLength: 256}
+        kind: {type: string, enum: [agent, approval, handoff], description: Stored step kind.}
+        needs: {type: array, items: {type: string, maxLength: 256}, maxItems: 256}
+        agent: {type: string, maxLength: 256}
+        status:
+          type: string
+          description: Stored step status; copied without inference.
+          enum: [pending, ready, running, waiting, succeeded, failed, canceled, interrupted]
+        attempt: {type: integer, minimum: 0}
+        error: {type: string, maxLength: 2048}
+        started_at:
+          type: [string, "null"]
+          format: date-time
+          description: >
+            Start of the current attempt; for an approval step, creation of
+            its approval request. Null when there is none.
+        finished_at:
+          type: [string, "null"]
+          format: date-time
+          description: >
+            End of the current attempt; for an approval step, the response to
+            its approval request. Null while unfinished or when interrupted
+            without an end.
+        elapsed_secs:
+          type: [integer, "null"]
+          minimum: 0
+          description: >
+            Whole seconds. `finished_at - started_at` when both exist; the time
+            of the read minus `started_at` when only the start exists and the
+            status is `running` or `waiting`; otherwise null. Never negative.
+        reused:
+          type: boolean
+          description: True when the step result was reused from another run.
+      required: [id, kind, needs, agent, status, attempt, error, started_at, finished_at, elapsed_secs, reused]
+    WorkflowObserverRunDetail:
+      type: object
+      properties:
+        summary: {$ref: '#/components/schemas/WorkflowObserverRun'}
+        model: {type: string, maxLength: 256}
+        forked_from_run_id: {type: [string, "null"], maxLength: 256}
+        input:
+          type: string
+          maxLength: 512
+          description: The first 512 characters of the run input.
+        input_truncated:
+          type: boolean
+          description: True when the stored input is longer than 512 characters.
+        steps:
+          type: array
+          maxItems: 256
+          items: {$ref: '#/components/schemas/WorkflowObserverNode'}
+      required: [summary, model, forked_from_run_id, input, input_truncated, steps]
     InputId:
       type: string
       minLength: 1
@@ -1700,51 +1751,68 @@ components:
       schema:
         type: string
 paths:
-  /v1/sessions/{id}/workflows/observer:
+  /v1/observer/workflows:
     get:
-      summary: Read bounded persisted workflows in the admitted session workspace
+      summary: List persisted workflow runs of a workspace for polling observers
       description: >
-        Read-only; uses the configured home workflow database without composing a
-        runtime or creating storage. Absent storage returns an empty snapshot;
-        unreadable, invalid or incompatible storage returns 503. Lists at most
-        100 newest run headers and 256 selected steps. Statuses are persisted
-        values, never inferred. The optional selected run must belong to this
-        workspace; unknown or foreign ids return null detail. Without selected,
-        selection follows the persisted observer's active-run-first ordering.
-        Uses existing session inspect authorization.
+        Read-only. Reads the shared workflow database directly: no workflow
+        runtime or controller is composed and the workflow lock is not taken,
+        so the route answers while another process owns the workspace's
+        workflow lock. Absent storage is an empty result; unreadable, invalid
+        or oversized storage returns 503. Statuses are stored values. Requires
+        the server token (or the Unix socket).
+        Runs are newest first. `running` and `waiting` count the whole
+        workspace, independent of `limit`; `limit=0` returns only the counts.
       parameters:
-        - {name: id, in: path, required: true, schema: {type: string}}
-        - {name: selected, in: query, schema: {type: string}}
+        - name: workspace
+          in: query
+          required: false
+          description: Workspace to read; defaults to the startup workspace. Admitted as in GET /v1/workflows.
+          schema: {type: string}
+        - name: limit
+          in: query
+          required: false
+          description: Maximum runs returned, 0 to 100. Defaults to 100.
+          schema: {type: integer, minimum: 0, maximum: 100, default: 100}
       responses:
         '200':
-          description: Workspace-scoped workflow snapshot
+          description: Run headers and counts
           content:
             application/json:
-              schema: {$ref: '#/components/schemas/WorkflowObserverSnapshot'}
+              schema: {$ref: '#/components/schemas/WorkflowObserverRunList'}
+        '400': {description: "limit above 100 (code invalid_limit) or not an integer"}
         '401': {description: Bearer authentication required}
-        '403': {description: Session inspect access denied}
-        '404': {description: Session not found}
-        '503': {description: Workflow observer storage unavailable}
-  /v1/sessions/{id}/workflows/activity:
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '503': {description: "Workflow storage unavailable (code workflow_observer_unavailable)"}
+  /v1/observer/workflows/{run}:
     get:
-      summary: Count persisted running and waiting workflows in the session workspace
+      summary: Read one persisted workflow run with its steps
       description: >
-        Lightweight read-only header counts across the admitted workspace,
-        independent of the observer list limit. No runtime or database is
-        initialized. Absent storage returns zero counts; storage read failures
-        return 503. Other statuses do not contribute to these counts.
+        Read-only. Reads the shared workflow database directly: no workflow
+        runtime or controller is composed and the workflow lock is not taken,
+        so the route answers while another process owns the workspace's
+        workflow lock. Absent storage is an empty result; unreadable, invalid
+        or oversized storage returns 503. Statuses are stored values. Requires
+        the server token (or the Unix socket).
+        At most 256 steps, 2,048 error characters per step and 512 input
+        characters. A run id longer than 256 characters is not looked up.
       parameters:
-        - {name: id, in: path, required: true, schema: {type: string}}
+        - {name: run, in: path, required: true, schema: {type: string, maxLength: 256}}
+        - name: workspace
+          in: query
+          required: false
+          description: Workspace to read; defaults to the startup workspace. Admitted as in GET /v1/workflows.
+          schema: {type: string}
       responses:
         '200':
-          description: Workspace-scoped workflow activity
+          description: Run detail
           content:
             application/json:
-              schema: {$ref: '#/components/schemas/WorkflowObserverActivity'}
+              schema: {$ref: '#/components/schemas/WorkflowObserverRunDetail'}
         '401': {description: Bearer authentication required}
-        '403': {description: Session inspect access denied}
-        '404': {description: Session not found}
-        '503': {description: Workflow observer storage unavailable}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {description: "Run absent or owned by another workspace (code workflow_run_not_found)"}
+        '503': {description: "Workflow storage unavailable (code workflow_observer_unavailable)"}
   /v1/sessions/{id}/workflow-definitions:
     get:
       summary: List workflow definition names and descriptions in the session workspace

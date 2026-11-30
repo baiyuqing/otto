@@ -143,27 +143,19 @@ pub(super) async fn local(
                     check_scope(&c.info(), &observer_scope)?;
                     c.observer_snapshot().map(Reply::ObserverSnapshot)
                 }
-                Request::WorkflowObserver(selected) => {
+                Request::WorkflowRuns { limit } => {
                     check_scope(&c.info(), &observer_scope)?;
                     let builder = c.builder();
                     let db = std::path::Path::new(&builder.home).join(".otto/workflows.db");
-                    otto::workflow::observer::snapshot(
-                        &db,
-                        &builder.workspace_path,
-                        selected.as_deref(),
-                    )
-                    .map(Reply::WorkflowObserver)
+                    otto::workflow::observer::runs(&db, &builder.workspace_path, limit)
+                        .map(Reply::WorkflowRuns)
                 }
-                Request::WorkflowActivity => {
+                Request::WorkflowRun(run) => {
                     check_scope(&c.info(), &observer_scope)?;
                     let builder = c.builder();
                     let db = std::path::Path::new(&builder.home).join(".otto/workflows.db");
-                    let activity =
-                        otto::workflow::observer::activity(&db, &builder.workspace_path)?;
-                    Ok(Reply::WorkflowActivity {
-                        running: activity.running,
-                        waiting: activity.waiting,
-                    })
+                    otto::workflow::observer::run(&db, &builder.workspace_path, &run)
+                        .map(|detail| Reply::WorkflowRun { run, detail })
                 }
                 Request::Reviews => {
                     let snapshot = c.approval_snapshot().map_err(|error| error.to_string())?;

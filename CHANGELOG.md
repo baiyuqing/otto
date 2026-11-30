@@ -24,7 +24,15 @@ commit ledger; Git and release tags retain the full history. See the
 - The terminal UI shows a workflow activity hint on the main page. Press `F7`
   to follow a run's dependency graph and step status, or choose a past run,
   without interrupting the conversation. Attached terminals observe the
-  workspace on the server.
+  workspace on the server. The page colors steps by status, shows each step's
+  duration and attempt count, selects the first failed step when a run opens,
+  and at 120 columns or more keeps the selected step's details, including its
+  full error, beside the graph. `i` shows the run's model, times and input.
+
+- `GET /v1/observer/workflows` and `GET /v1/observer/workflows/{run}` let
+  other programs poll a workspace's workflow runs and step graphs with
+  status, times and errors. They read the workflow database without taking the
+  workflow lock, so they answer while another Otto process runs the workflows.
 
 - In the terminal UI, `/workflows` lists the current workspace's workflow
   definitions by name and description without starting a run, calling the

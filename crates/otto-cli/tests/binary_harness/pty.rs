@@ -91,7 +91,8 @@ impl Screen {
                 }
                 let mut end = 2;
                 while end < self.pending.len()
-                    && matches!(self.pending[end], b'0'..=b'9' | b';' | b'?')
+                    && (matches!(self.pending[end], b'0'..=b'9' | b';' | b'?')
+                        || (end == 2 && matches!(self.pending[end], b'>' | b'<')))
                 {
                     end += 1;
                 }
@@ -150,6 +151,16 @@ impl Screen {
     fn apply_csi(&mut self, params: &[u8], final_byte: u8) -> Result<(), String> {
         let params_str =
             std::str::from_utf8(params).map_err(|_| "non-ascii CSI params".to_string())?;
+        // Kitty keyboard flags push (`CSI > <digits> u`) and pop
+        // (`CSI < <digits> u`) are content-inert input modes; raw output
+        // assertions verify that the TUI pushes and pops them.
+        if let Some(flags) = params_str.strip_prefix(['>', '<'])
+            && final_byte == b'u'
+            && !flags.is_empty()
+            && flags.bytes().all(|byte| byte.is_ascii_digit())
+        {
+            return Ok(());
+        }
         let (private, digits) = match params_str.strip_prefix('?') {
             Some(rest) => (true, rest),
             None => (false, params_str),
@@ -393,6 +404,9 @@ pub fn spawn(
         use std::io::Write as _;
         let mut query_tail = Vec::new();
         let mut buffer = [0u8; 4096];
+        // After a parse error the screen is no longer fed, but the master is
+        // still drained: an unread PTY blocks the child's writes and `wait`.
+        let mut parse_failed = false;
         loop {
             match reader_master.read(&mut buffer) {
                 Ok(0) | Err(_) => return,
@@ -412,9 +426,12 @@ pub fn spawn(
                         .lock()
                         .unwrap()
                         .extend_from_slice(&buffer[..read]);
+                    if parse_failed {
+                        continue;
+                    }
                     if let Err(message) = reader.screen.lock().unwrap().feed(&buffer[..read]) {
                         *reader.parse_error.lock().unwrap() = Some(message);
-                        return;
+                        parse_failed = true;
                     }
                 }
             }
@@ -446,12 +463,69 @@ mod tests {
     }
 
     #[test]
+    fn screen_consumes_kitty_keyboard_flag_sequences_without_drawing_them() {
+        let mut screen = Screen::new(20, 1);
+        screen
+            .feed(b"ab\x1b[>1ucd\x1b[<1uef")
+            .expect("push and pop");
+        assert!(screen.contains("abcdef"), "{}", screen.dump());
+        assert!(!screen.contains("1u"), "{}", screen.dump());
+
+        screen.feed(b"\x1b[>").expect("fragmented push prefix");
+        screen
+            .feed(b"1ugh\x1b[<1")
+            .expect("fragmented push and pop");
+        screen.feed(b"uij").expect("pop terminator and text");
+        assert!(screen.contains("abcdefghij"), "{}", screen.dump());
+        assert!(!screen.contains("1u"), "{}", screen.dump());
+
+        let mut screen = Screen::new(20, 1);
+        assert!(matches!(
+            screen.feed(b"\x1b[>1q"),
+            Err(error) if error.starts_with("unsupported CSI")
+        ));
+        let mut screen = Screen::new(20, 1);
+        assert!(matches!(
+            screen.feed(b"\x1b[1>u"),
+            Err(error) if error.starts_with("unsupported CSI")
+        ));
+    }
+
+    #[test]
     fn screen_still_rejects_unknown_osc_sequences() {
         let mut screen = Screen::new(8, 1);
         assert_eq!(
             screen.feed(b"\x1b]9;notification\x07"),
             Err("unsupported OSC sequence".to_string())
         );
+    }
+
+    #[test]
+    fn reader_keeps_draining_the_pty_after_a_parse_error() {
+        let mut command = std::process::Command::new("/bin/sh");
+        command.args([
+            "-c",
+            "printf '\\033]9;x\\007'; head -c 262144 /dev/zero | tr '\\0' x",
+        ]);
+        let (master, mut child, shared) = super::spawn(command);
+        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(10);
+        let status = loop {
+            if let Some(status) = child.try_wait().expect("poll the child") {
+                break status;
+            }
+            if std::time::Instant::now() >= deadline {
+                let _ = child.kill();
+                drop(master);
+                panic!("the child blocked on an undrained PTY after a parse error");
+            }
+            std::thread::sleep(std::time::Duration::from_millis(20));
+        };
+        assert!(status.success());
+        assert_eq!(
+            shared.parse_error.lock().unwrap().as_deref(),
+            Some("unsupported OSC sequence")
+        );
+        drop(master);
     }
 
     #[test]

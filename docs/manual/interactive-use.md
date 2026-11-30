@@ -78,7 +78,8 @@ Every submission gets a distinct stable input ID, even when its text is identica
 to an earlier input. Status notices show `[ID] source / delivery / status`; use
 `/inputs` when you need to look up an input by ID. The composer banner identifies
 the next queued input. Press Ctrl+U to withdraw that input without changing the
-current draft. Once an input leaves the queue, Ctrl+U cannot recall it:
+current draft. With nothing queued, Ctrl+U clears the draft. Once an input
+leaves the queue, Ctrl+U cannot recall it:
 
 - `pending`: a recoverable intent was saved, not proof of admission or execution.
 - `accepted`: handed to the current task or a prompt action, not proof of effects.

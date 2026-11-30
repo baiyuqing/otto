@@ -11,7 +11,7 @@ const ACTIVITY_REFRESH: Duration = Duration::from_secs(2);
 pub(crate) enum Route {
     #[default]
     Chat,
-    Page(super::super::workflow_observer::Page),
+    Page(Box<super::super::workflow_observer::Page>),
 }
 
 #[derive(Default, Clone, Copy, Debug, PartialEq, Eq)]
@@ -38,7 +38,7 @@ impl App {
     pub(crate) fn workflow_page(&self) -> Option<&super::super::workflow_observer::Page> {
         match &self.workflow.route {
             Route::Chat => None,
-            Route::Page(page) => Some(page),
+            Route::Page(page) => Some(page.as_ref()),
         }
     }
 
@@ -56,7 +56,7 @@ impl App {
         self.workflow.page_refreshed = None;
         self.workflow.requested_run = None;
         if matches!(self.workflow.route, Route::Page(_)) {
-            self.workflow.route = Route::Page(Default::default());
+            self.workflow.route = Route::Page(Box::default());
             self.workflow_connection_error();
         }
         self.invalidate_workflow(PAGE_SURFACE);
@@ -82,7 +82,7 @@ impl App {
 
     pub(crate) fn workflow_open(&mut self) {
         self.workflow_reset_scope();
-        self.workflow.route = Route::Page(Default::default());
+        self.workflow.route = Route::Page(Box::default());
         self.workflow_connection_error();
         self.observer.active = false;
         self.invalidate_workflow(PAGE_SURFACE);

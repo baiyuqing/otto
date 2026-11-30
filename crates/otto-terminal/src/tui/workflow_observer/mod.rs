@@ -76,20 +76,20 @@ impl Page {
                 .map(|detail| detail.summary.id.clone())
                 .or_else(|| self.runs.first().map(|run| run.id.clone()));
         }
-        if let Some(mut detail) = snapshot.selected {
-            if self.run.as_deref() == Some(detail.summary.id.as_str()) {
-                self.omitted_nodes = detail.steps.len().saturating_sub(MAX_NODES);
-                detail.steps.truncate(MAX_NODES);
-                if self
-                    .node
-                    .as_ref()
-                    .is_none_or(|id| !detail.steps.iter().any(|n| &n.id == id))
-                {
-                    self.node = detail.steps.first().map(|n| n.id.clone());
-                    self.view = View::Graph;
-                }
-                self.detail = Some(detail);
+        if let Some(mut detail) = snapshot.selected
+            && self.run.as_deref() == Some(detail.summary.id.as_str())
+        {
+            self.omitted_nodes = detail.steps.len().saturating_sub(MAX_NODES);
+            detail.steps.truncate(MAX_NODES);
+            if self
+                .node
+                .as_ref()
+                .is_none_or(|id| !detail.steps.iter().any(|n| &n.id == id))
+            {
+                self.node = detail.steps.first().map(|n| n.id.clone());
+                self.view = View::Graph;
             }
+            self.detail = Some(detail);
         }
         if self.run.is_some() && self.detail.is_none() {
             self.read = ReadState::Loading;
@@ -127,15 +127,15 @@ impl Page {
                 }
                 KeyCode::Enter => {
                     self.view = View::Graph;
-                    if let Some(run) = self.runs.get(self.picker_index) {
-                        if self.run.as_deref() != Some(&run.id) {
-                            self.run = Some(run.id.clone());
-                            self.detail = None;
-                            self.node = None;
-                            self.omitted_nodes = 0;
-                            self.read = ReadState::Loading;
-                            return Action::Refresh;
-                        }
+                    if let Some(run) = self.runs.get(self.picker_index)
+                        && self.run.as_deref() != Some(&run.id)
+                    {
+                        self.run = Some(run.id.clone());
+                        self.detail = None;
+                        self.node = None;
+                        self.omitted_nodes = 0;
+                        self.read = ReadState::Loading;
+                        return Action::Refresh;
                     }
                     Action::None
                 }
@@ -438,10 +438,11 @@ impl Page {
         // destination column's gutter, leaving intermediate labels intact.
         let mut mask = vec![0u8; width.saturating_mul(height)];
         let mut edge = |x: usize, y: usize, bit: u8| {
-            if let (Some(col), Some(row)) = (x.checked_sub(x_scroll), y.checked_sub(y_scroll)) {
-                if col < width && row < height {
-                    mask[row * width + col] |= bit;
-                }
+            if let (Some(col), Some(row)) = (x.checked_sub(x_scroll), y.checked_sub(y_scroll))
+                && col < width
+                && row < height
+            {
+                mask[row * width + col] |= bit;
             }
         };
         for (dst, parents) in graph.parents.iter().enumerate() {
@@ -487,32 +488,33 @@ impl Page {
         for (i, node) in detail.steps.iter().enumerate() {
             let x = graph.levels[i] * COLUMN_WIDTH;
             let y = graph.rows[i];
-            if let (Some(x), Some(y)) = (x.checked_sub(x_scroll), y.checked_sub(y_scroll)) {
-                if x < width && y < height {
-                    let label = format!(
-                        "{} {}",
-                        status_glyph(&node.status),
-                        safe(&node.id, NODE_WIDTH - 3)
-                    );
-                    put(
-                        frame,
-                        area,
-                        x as u16,
-                        top + y as u16,
-                        &label,
-                        if i == selected { ACCENT } else { Color::White },
-                        i == selected,
-                    );
-                    put(
-                        frame,
-                        area,
-                        x as u16 + 2,
-                        top + y as u16 + 1,
-                        &format!("{} · {}", safe(&node.agent, 11), safe(&node.status, 10)),
-                        Color::DarkGray,
-                        false,
-                    );
-                }
+            if let (Some(x), Some(y)) = (x.checked_sub(x_scroll), y.checked_sub(y_scroll))
+                && x < width
+                && y < height
+            {
+                let label = format!(
+                    "{} {}",
+                    status_glyph(&node.status),
+                    safe(&node.id, NODE_WIDTH - 3)
+                );
+                put(
+                    frame,
+                    area,
+                    x as u16,
+                    top + y as u16,
+                    &label,
+                    if i == selected { ACCENT } else { Color::White },
+                    i == selected,
+                );
+                put(
+                    frame,
+                    area,
+                    x as u16 + 2,
+                    top + y as u16 + 1,
+                    &format!("{} · {}", safe(&node.agent, 11), safe(&node.status, 10)),
+                    Color::DarkGray,
+                    false,
+                );
             }
         }
         if self.omitted_nodes > 0 {
@@ -614,11 +616,12 @@ impl Graph {
         for (i, node) in nodes.iter().enumerate() {
             let mut seen = HashSet::new();
             for need in &node.needs {
-                if let Some(&p) = index.get(need) {
-                    if p != i && seen.insert(p) {
-                        parents[i].push(p);
-                        children[p].push(i);
-                    }
+                if let Some(&p) = index.get(need)
+                    && p != i
+                    && seen.insert(p)
+                {
+                    parents[i].push(p);
+                    children[p].push(i);
                 }
             }
         }

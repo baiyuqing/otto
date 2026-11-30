@@ -523,6 +523,29 @@ async fn interrupt_enter_prioritizes_without_steering_and_withdraw_keeps_draft()
 }
 
 #[tokio::test]
+async fn ctrl_u_with_nothing_queued_clears_the_draft_of_a_busy_local_app() {
+    let (_workspace, _sessions, controller, mut app) = local().await;
+    app.start_turn();
+    app.composer.set_input("draft to clear");
+    let action = app.handle_key(
+        control_u(),
+        &Backend::Local(&controller),
+        &CancellationToken::new(),
+    );
+    assert_eq!(action, None);
+    assert!(app.composer.input.is_empty());
+    assert!(!app.queued_input.is_queued());
+    assert!(app.queued_steer.is_none());
+    assert!(app.requests.is_empty());
+    assert!(
+        app.entries
+            .iter()
+            .all(|entry| !entry.raw.contains("withdrawn"))
+    );
+    assert!(app.busy());
+}
+
+#[tokio::test]
 async fn queued_body_is_visible_immediately_and_delivery_updates_only_its_id() {
     let (_workspace, _sessions, controller, mut app) = local().await;
     app.start_turn();

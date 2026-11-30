@@ -29,6 +29,27 @@ components:
         running: {type: integer, minimum: 0}
         waiting: {type: integer, minimum: 0}
       required: [running, waiting]
+    WorkflowDefinitionSummary:
+      type: object
+      description: >
+        Display text from untrusted workflow configuration: control characters
+        are replaced by spaces, the value is cut to 256 characters and trimmed.
+      properties:
+        name: {type: string}
+        description: {type: string}
+      required: [name, description]
+    WorkflowDefinitions:
+      type: object
+      properties:
+        definitions:
+          type: array
+          items: {$ref: '#/components/schemas/WorkflowDefinitionSummary'}
+        diagnostic_count:
+          type: integer
+          minimum: 0
+          maximum: 100
+          description: Number of discovery diagnostics, capped at 100; the diagnostics themselves are not returned.
+      required: [definitions, diagnostic_count]
     WorkflowObserverRun:
       type: object
       properties:
@@ -1724,6 +1745,29 @@ paths:
         '403': {description: Session inspect access denied}
         '404': {description: Session not found}
         '503': {description: Workflow observer storage unavailable}
+  /v1/sessions/{id}/workflow-definitions:
+    get:
+      summary: List workflow definition names and descriptions in the session workspace
+      description: >
+        Read-only discovery of the workflow definitions visible to the session's
+        workspace. Starts no run, calls no model and does not take the workflow
+        runtime lock. Only each definition's name and description are returned.
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string}}
+      responses:
+        '200':
+          description: Workspace-scoped workflow definitions
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/WorkflowDefinitions'}
+        '401': {description: Bearer authentication required}
+        '403': {description: Operation not permitted for this client}
+        '404': {description: Session not found}
+        '500':
+          description: workflow_discovery_failed when the definitions cannot be read
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Error'}
   /v1/approvals:
     get:
       summary: List scoped approvals

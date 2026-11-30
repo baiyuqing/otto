@@ -19,6 +19,10 @@ pub(crate) fn is_submit(key: KeyEvent) -> bool {
     key.code == KeyCode::Enter && !is_newline(key)
 }
 
+pub(crate) fn is_interrupt_submit(key: KeyEvent) -> bool {
+    is_submit(key) && key.modifiers.contains(KeyModifiers::CONTROL)
+}
+
 pub(crate) fn is_newline(key: KeyEvent) -> bool {
     key.code == KeyCode::Enter
         && key

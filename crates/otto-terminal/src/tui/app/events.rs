@@ -163,6 +163,19 @@ impl App {
                         });
                         self.composer.remember(&event.text);
                     }
+                    if let Some(entry) = self
+                        .entries
+                        .iter_mut()
+                        .find(|entry| entry.input_id == event.input_id)
+                    {
+                        let origin = event
+                            .input_provenance
+                            .map(|origin| origin.label())
+                            .unwrap_or_else(|| {
+                                "source=unknown transport=unknown delivery=unknown".into()
+                            });
+                        entry.input_label = format!("[{}] {origin} / delivered", event.input_id);
+                    }
                     // Identity-bearing events never use text-only optimistic dedup.
                     self.awaiting_user_echo = None;
                     self.optimistic_user_echo = None;

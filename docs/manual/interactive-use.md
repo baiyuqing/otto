@@ -57,14 +57,28 @@ the updated popup.
 
 ## Local input IDs and recovery
 
-The default local TUI records natural-language Enter submissions **before clearing
-its composer**. No flag or new permission is required: rebuild/reinstall with
-`make install`, stop the old process, and restart `otto` normally. A failed session
-write leaves the original draft in the editor, sends nothing, and reports the
-storage/permission error; fix the reported storage problem and press Enter again.
+When the local TUI accepts a natural-language submission, it saves it before
+clearing the composer. **After the local save succeeds, the submitted body
+appears in the transcript immediately**, with its stable input ID and current
+status; no slash command is needed to see it. If the session write fails, the
+draft remains in the editor and the TUI reports the error; nothing is sent. Fix
+the reported storage or permission problem and submit again.
+
+Press Enter to submit directly when idle. While a turn is busy, Enter queues the
+submission as the next turn; it does not steer the active turn. Ctrl+Enter
+requests interruption and prioritizes that prompt next, but works only when the
+terminal reports Ctrl+Enter distinctly. If it sends plain Enter instead, the
+ordinary Enter behavior applies. Interruption does not roll back work already
+performed. Ordinary queued messages run in submission order; sending another
+message does not replace an earlier one.
+No flag or new permission is required: rebuild/reinstall with `make install`,
+stop the old process, and restart `otto` normally.
 
 Every submission gets a distinct stable input ID, even when its text is identical
-to an earlier input. Status notices show `[ID] source / delivery / status`:
+to an earlier input. Status notices show `[ID] source / delivery / status`; use
+`/inputs` when you need to look up an input by ID. The composer banner identifies
+the next queued input. Press Ctrl+U to withdraw that input without changing the
+current draft. Once an input leaves the queue, Ctrl+U cannot recall it:
 
 - `pending`: a recoverable intent was saved, not proof of admission or execution.
 - `accepted`: handed to the current task or a prompt action, not proof of effects.
@@ -73,14 +87,14 @@ to an earlier input. Status notices show `[ID] source / delivery / status`:
 - `rejected`, `failed`, `withdrawn`, or `uncertain`: inspect the ID and any effects
   before retrying. A crash can leave `pending` or `accepted` even if work began.
 
-Delivery metadata uses the existing `direct`, `queued`, and `steering` values.
-`direct` is a new immediate prompt; `queued` waits behind a pending backend write;
-`steering` is guidance for the exact active turn at its next safe boundary. These
-are separate from source and lifecycle status. The runtime resolves busy-to-idle
-admission races explicitly; it never silently turns guidance into another task.
-If a local next input is already waiting, another Enter leaves the new text in
-the editor rather than replacing the waiting submission. Ctrl+U withdraws a
-waiting input; its recoverable record remains available by ID.
+Delivery metadata uses `direct`, `queued`, and `steering` values. In the local
+TUI, an idle Enter submission is direct (`direct`); an Enter submission during a
+busy turn waits as the next turn (`queued`). These values describe delivery,
+separately from source and lifecycle status. Ctrl+Enter interruption is subject
+to terminal modified-key support, and does not undo completed work. Withdrawal
+is available only through the inline affordance while the input can actually be
+withdrawn; there is no withdrawal slash command.
+
 
 After a crash or restart:
 
@@ -455,13 +469,8 @@ Turns:
   serve's [turn queue](servers-and-connectors.md#turn-queue) while another client's turn runs. The
   prompt appears in the transcript when serve's `user_message` frame for the
   turn arrives. Terminal prompts contain text only.
-- Ordinary text submitted while a turn runs steers that active task. Otto
-  accepts it for the next safe provider boundary without interrupting a tool or
-  silently creating a later turn. The pinned banner above the composer then
-  shows `◆ QUEUED FOR CURRENT TURN …`. `Esc` then delivers the guidance now
-  through `POST /v1/sessions/{id}/tasks/steer/interrupt`: serve stops the
-  running provider or tool call and continues the same turn with the guidance
-  appended. `Ctrl+U` recalls undelivered guidance
+- Ordinary text submitted while a turn runs is queued as the next turn. Ctrl+Enter requests an interruption and prioritizes that prompt next when the terminal supports modified keys; otherwise it has no effect. Interruption does not roll back work already done. See [Local input IDs and recovery](#local-input-ids-and-recovery) for status and withdrawal details.
+
   into an empty composer for editing after the runtime confirms withdrawal.
   Guidance that wins the race and is
   delivered is not restored, and a new draft is never overwritten. Delivered

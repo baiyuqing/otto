@@ -1,75 +1,72 @@
-//! The input the composer submitted while a turn or a write was in progress
-//! and that is delivered when the session is idle again.
+//! Session-local inputs waiting for an idle turn. Never restored automatically.
 
-/// At most one input waits. Each variant carries only the data that kind of
-/// input has.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
-pub(crate) enum QueuedInput {
+pub(crate) enum QueuedItem {
     #[default]
     None,
-    /// A slash command, dispatched like a typed line when delivered.
     Command(String),
-    /// A prompt without a local input record.
     Prompt(String),
-    /// A prompt with a local input record (`prepare_input`); the record is
-    /// updated when the prompt starts or is withdrawn.
-    LocalPrompt { text: String, input_id: String },
+    LocalPrompt {
+        text: String,
+        input_id: String,
+    },
 }
 
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub(crate) struct QueuedInput(std::collections::VecDeque<QueuedItem>);
+
 impl QueuedInput {
-    /// The queued value for `text`: a slash command, or a prompt that has a
-    /// local input record when `input_id` is given.
-    pub(crate) fn new(text: String, input_id: Option<String>) -> Self {
+    fn item(text: String, input_id: Option<String>) -> QueuedItem {
         match input_id {
-            Some(input_id) => Self::LocalPrompt { text, input_id },
-            None if text.starts_with('/') => Self::Command(text),
-            None => Self::Prompt(text),
+            Some(input_id) => QueuedItem::LocalPrompt { text, input_id },
+            None if text.starts_with('/') => QueuedItem::Command(text),
+            None => QueuedItem::Prompt(text),
         }
     }
-
     pub(crate) fn is_queued(&self) -> bool {
-        !matches!(self, Self::None)
+        !self.0.is_empty()
     }
-
-    /// Whether delivering the value starts a model turn (not a slash command).
     pub(crate) fn is_prompt(&self) -> bool {
-        matches!(self, Self::Prompt(_) | Self::LocalPrompt { .. })
+        matches!(
+            self.0.front(),
+            Some(QueuedItem::Prompt(_) | QueuedItem::LocalPrompt { .. })
+        )
     }
-
     pub(crate) fn text(&self) -> Option<&str> {
-        match self {
-            Self::None => None,
-            Self::Command(text) | Self::Prompt(text) | Self::LocalPrompt { text, .. } => Some(text),
+        match self.0.front()? {
+            QueuedItem::None => None,
+            QueuedItem::Command(text)
+            | QueuedItem::Prompt(text)
+            | QueuedItem::LocalPrompt { text, .. } => Some(text),
         }
     }
-
     pub(crate) fn local_input_id(&self) -> Option<&str> {
-        match self {
-            Self::LocalPrompt { input_id, .. } => Some(input_id),
+        match self.0.front()? {
+            QueuedItem::LocalPrompt { input_id, .. } => Some(input_id),
             _ => None,
         }
     }
-
-    /// Queues `text`, replacing any value.
+    pub(crate) fn contains_id(&self, id: &str) -> bool {
+        self.0
+            .iter()
+            .any(|item| matches!(item, QueuedItem::LocalPrompt { input_id, .. } if input_id == id))
+    }
     pub(crate) fn queue(&mut self, text: String, input_id: Option<String>) {
-        *self = Self::new(text, input_id);
+        self.0.push_back(Self::item(text, input_id));
     }
-
-    /// Removes and returns the value for delivery.
-    pub(crate) fn take(&mut self) -> Self {
-        std::mem::take(self)
+    pub(crate) fn queue_first(&mut self, text: String, input_id: Option<String>) {
+        self.0.push_front(Self::item(text, input_id));
     }
-
-    /// Drops the value and returns its local input id, if it had one.
+    pub(crate) fn take(&mut self) -> QueuedItem {
+        self.0.pop_front().unwrap_or_default()
+    }
     pub(crate) fn withdraw(&mut self) -> Option<String> {
         match self.take() {
-            Self::LocalPrompt { input_id, .. } => Some(input_id),
+            QueuedItem::LocalPrompt { input_id, .. } => Some(input_id),
             _ => None,
         }
     }
-
-    /// Drops the value when the session changes.
     pub(crate) fn clear(&mut self) {
-        *self = Self::None;
+        self.0.clear();
     }
 }

@@ -39,7 +39,7 @@ impl App {
         if !self.busy() {
             let mut new_count = 0;
             for id in status.unresolved_input_ids {
-                if self.queued_input.local_input_id() != Some(id.as_str())
+                if !self.queued_input.contains_id(&id)
                     && self.noticed_unresolved_inputs.insert((
                         self.info.workspace.clone(),
                         self.info.session_id.clone(),
@@ -219,6 +219,17 @@ impl App {
         }
         if same_session {
             crate::tui::approval_display::retain(&mut entries, &self.entries);
+            // Recovery records are not canonical history, but their complete
+            // bodies must remain visible until the scope changes. Reconcile by
+            // identity, never by text (identical submissions are distinct).
+            for entry in &self.entries {
+                if !entry.input_id.is_empty()
+                    && entry.id == format!("input-{}", entry.input_id)
+                    && !entries.iter().any(|saved| saved.input_id == entry.input_id)
+                {
+                    entries.push(entry.clone());
+                }
+            }
         }
         self.entries = entries;
         self.usage = usage;

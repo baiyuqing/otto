@@ -3,6 +3,27 @@ use crossterm::event::{KeyCode, KeyModifiers};
 use std::time::Duration;
 
 #[test]
+fn enter_modifiers_distinguish_interrupt_from_newline_and_plain_submit() {
+    let key = |modifiers| KeyEvent::new(KeyCode::Enter, modifiers);
+    assert!(input::is_submit(key(KeyModifiers::NONE)));
+    assert!(!input::is_interrupt_submit(key(KeyModifiers::NONE)));
+    assert!(input::is_interrupt_submit(key(KeyModifiers::CONTROL)));
+    for modifier in [KeyModifiers::SHIFT, KeyModifiers::ALT] {
+        assert!(input::is_newline(key(modifier)));
+        assert!(!input::is_interrupt_submit(key(
+            modifier | KeyModifiers::CONTROL
+        )));
+    }
+    let mut modes = TerminalInput::new();
+    let mut bytes = Vec::new();
+    modes.enable(&mut bytes).unwrap();
+    modes.restore(&mut bytes).unwrap();
+    let output = String::from_utf8(bytes).unwrap();
+    assert_eq!(output.matches("\u{1b}[>1u").count(), 1);
+    assert_eq!(output.matches("\u{1b}[<1u").count(), 1);
+}
+
+#[test]
 fn wheel_batches_preserve_direction_changes_keys_and_step_counts() {
     let wheel = |up| TuiEvent::Wheel { up, steps: 1 };
     let mut events = [

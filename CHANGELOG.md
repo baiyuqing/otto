@@ -7,6 +7,14 @@ commit ledger; Git and release tags retain the full history. See the
 
 ## Unreleased
 
+- The local TUI now shows each submitted body in the transcript as soon as its
+  local save succeeds, with status available by stable input ID and an inline
+  withdraw affordance only while withdrawal is possible. No slash command is
+  needed to see a submission. Enter submits directly while idle and queues the
+  next turn while busy. Ctrl+Enter requests interruption and prioritizes the
+  next prompt when the terminal supports modified keys; otherwise it has no
+  effect. The next prompt is not a rollback of work already done.
+
 - In the terminal UI, `/workflows` lists the current workspace's workflow
   definitions by name and description without starting a run, calling the
   model, or acquiring the workflow runtime lock.

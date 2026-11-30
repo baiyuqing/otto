@@ -1,6 +1,6 @@
 //! Input submission, skill completions and suggestions.
 
-use super::queued_input::QueuedInput;
+use super::queued_input::QueuedItem;
 use super::*;
 
 impl App {
@@ -89,7 +89,7 @@ impl App {
         backend: &Backend<'_>,
         cancel: &CancellationToken,
     ) -> Option<Action> {
-        if self.has_writes() || (self.queued_input.local_input_id().is_some() && self.busy()) {
+        if self.has_writes() || self.busy() {
             return None;
         }
         if self.queued_input.is_prompt()
@@ -99,13 +99,17 @@ impl App {
             return None;
         }
         match self.queued_input.take() {
-            QueuedInput::None => None,
-            QueuedInput::LocalPrompt { text, input_id } => Some(Action::LocalPrompt {
-                text,
-                input_id,
-                delivery: otto_core::model::InputDelivery::Queued,
-            }),
-            QueuedInput::Command(line) | QueuedInput::Prompt(line) => {
+            QueuedItem::None => None,
+            QueuedItem::LocalPrompt { text, input_id } => {
+                self.optimistic_user_echo = Some(text.clone());
+                self.awaiting_user_echo = Some(text.clone());
+                Some(Action::LocalPrompt {
+                    text,
+                    input_id,
+                    delivery: otto_core::model::InputDelivery::Queued,
+                })
+            }
+            QueuedItem::Command(line) | QueuedItem::Prompt(line) => {
                 match self.dispatch_line(&line, backend, cancel) {
                     Some(Action::Prompt(line)) if !self.attached => {
                         Some(Action::QueuedPrompt(line))
@@ -170,7 +174,7 @@ impl App {
                 return None;
             }
         }
-        if self.queued_input.is_queued() && !current.starts_with('/') {
+        if self.attached && self.queued_input.is_queued() && !current.starts_with('/') {
             if let Some(id) = self.queued_input.local_input_id() {
                 self.push_system(format!("[{id}] still queued; new text retained in the editor. Ctrl+U withdraws the queued input; /inputs shows status."));
             }
@@ -181,16 +185,30 @@ impl App {
             && !current.starts_with('/')
             && let Backend::Local(controller) = backend
         {
-            let delivery = if self.has_writes() {
+            let delivery = if self.has_writes() || self.busy() || self.queued_input.is_queued() {
                 otto_core::model::InputDelivery::Queued
-            } else if self.busy() {
-                otto_core::model::InputDelivery::Steering
             } else {
                 otto_core::model::InputDelivery::Direct
             };
             match controller.prepare_input(&current, delivery) {
                 Ok(record) => {
-                    self.push_system(format!("[{}] Tui / {:?} / pending", record.id, delivery));
+                    self.entries.push(Entry {
+                        id: format!("input-{}", record.id),
+                        input_id: record.id.clone(),
+                        kind: Some(EntryKind::User),
+                        raw: current.clone(),
+                        input_label: format!(
+                            "[{}] Tui / {:?} / {}",
+                            record.id,
+                            delivery,
+                            if delivery == otto_core::model::InputDelivery::Queued {
+                                "queued · Ctrl+U withdraw next"
+                            } else {
+                                "pending"
+                            }
+                        ),
+                        ..Default::default()
+                    });
                     local_id = Some(record.id);
                 }
                 Err(error) => {
@@ -205,7 +223,10 @@ impl App {
             self.new_messages = false;
             self.awaiting_user_echo = Some(line.clone());
         }
-        if self.has_writes() && !line.starts_with('/') {
+        if !self.attached
+            && (self.busy() || self.has_writes() || self.queued_input.is_queued())
+            && !line.starts_with('/')
+        {
             self.queued_input.queue(line, local_id);
             return None;
         }
@@ -225,6 +246,7 @@ impl App {
             return None;
         }
         if let Some(input_id) = local_id {
+            self.optimistic_user_echo = Some(line.clone());
             return Some(Action::LocalPrompt {
                 text: line,
                 input_id,

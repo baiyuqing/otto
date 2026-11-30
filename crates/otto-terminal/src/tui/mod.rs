@@ -391,13 +391,22 @@ async fn run_app<B: Backend>(
                                 app.push_system(format!(
                                     "[{id}] NOT started: {error}; /recover {id}"
                                 ));
+                                if let Some(entry) =
+                                    app.entries.iter_mut().find(|entry| entry.input_id == *id)
+                                {
+                                    entry.input_label = format!(
+                                        "[{id}] failed before start · /recover {id} to inspect draft"
+                                    );
+                                }
                                 controller.set_next_input_id(None);
                                 controller.set_next_input_provenance(None);
                                 continue;
                             }
                         }
                     }
-                    if let Some(id) = &input_id {
+                    if let Some(id) = &input_id
+                        && !app.entries.iter().any(|entry| entry.input_id == *id)
+                    {
                         app.entries.push(entries::Entry {
                             id: format!("input-{id}"),
                             input_id: id.clone(),
@@ -409,6 +418,15 @@ async fn run_app<B: Backend>(
                             ),
                             ..Default::default()
                         });
+                    }
+                    if let Some(id) = &input_id
+                        && let Some(entry) =
+                            app.entries.iter_mut().find(|entry| entry.input_id == *id)
+                    {
+                        entry.input_label = format!(
+                            "[{id}] {} / accepted (not yet delivery evidence)",
+                            provenance.label()
+                        );
                     }
                     let result = run_turn(
                         &mut app,
@@ -425,6 +443,8 @@ async fn run_app<B: Backend>(
                     if let Some(id) = &input_id {
                         let status = if controller.has_input(id) {
                             "delivered"
+                        } else if app.queued_input.contains_id(id) {
+                            "queued"
                         } else {
                             "uncertain: turn ended without delivery evidence"
                         };

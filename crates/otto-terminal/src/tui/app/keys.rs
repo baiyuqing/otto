@@ -157,6 +157,32 @@ impl App {
             }
         }
         if super::super::input::is_submit(key) {
+            if !self.attached
+                && super::super::input::is_interrupt_submit(key)
+                && !self.composer.input.is_empty()
+                && self.draft_images.is_empty()
+                && !self
+                    .composer
+                    .input
+                    .iter()
+                    .collect::<String>()
+                    .starts_with('/')
+                && (self.busy() || self.has_writes() || self.queued_input.is_queued())
+            {
+                let waiting = std::mem::take(&mut self.queued_input);
+                let action = self.submit_input(backend, cancel);
+                let priority = self.queued_input.take();
+                self.queued_input = waiting;
+                if let super::queued_input::QueuedItem::LocalPrompt { text, input_id } = priority {
+                    self.queued_input.queue_first(text, Some(input_id));
+                    return self.busy().then_some(Action::CancelTurn);
+                }
+                if let Some(Action::LocalPrompt { text, input_id, .. }) = action {
+                    self.queued_input.queue_first(text, Some(input_id));
+                    return None;
+                }
+                return action;
+            }
             return self.submit_input(backend, cancel);
         }
         if super::super::input::is_newline(key) {
@@ -201,13 +227,18 @@ impl App {
                                 "[{id}] withdrawal status save failed: {error}; /inputs"
                             ));
                         }
-                        self.push_system(format!(
-                            "[{id}] withdrawn; /recover {id} restores a draft"
-                        ));
+                        if let Some(entry) =
+                            self.entries.iter_mut().find(|entry| entry.input_id == id)
+                        {
+                            entry.input_label = format!("[{id}] Tui / Queued / withdrawn");
+                        }
+                        self.push_system(format!("[{id}] withdrawn; no turn started"));
                     }
                     self.awaiting_user_echo = None;
                 }
-                self.composer.edit(Edit::Clear);
+                if self.attached {
+                    self.composer.edit(Edit::Clear);
+                }
                 return None;
             }
         }

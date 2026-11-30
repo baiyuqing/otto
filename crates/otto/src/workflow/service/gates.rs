@@ -21,6 +21,7 @@ impl Controller {
     /// recorded there and applied through the workflow domain, and an error
     /// is returned when the gate did not record the answer afterwards.
     pub async fn respond(self: &Arc<Self>, request_id: &str, approved: bool) -> Result<Run, Error> {
+        let _operation = self.operation()?;
         let Some(service) = self.attached_approvals()? else {
             return self.respond_authorized(request_id, approved);
         };
@@ -76,6 +77,7 @@ impl Controller {
         request_id: &str,
         approved: bool,
     ) -> Result<Run, Error> {
+        let _operation = self.operation()?;
         let request = self
             .store
             .request(request_id)?

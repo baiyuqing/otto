@@ -18,6 +18,7 @@ mod session_resources_sharing;
 mod session_shutdown;
 mod tool_sets;
 mod turn_limits;
+mod workflow_ownership_tests;
 mod workflows;
 
 fn shared(root: &Path) -> Arc<Shared> {

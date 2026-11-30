@@ -148,7 +148,11 @@ the human decision, and one executor step applies the approved plan.
 
 State is stored in `~/.otto/workflows.db` with mode `0600`; attempt transcripts
 are append-only Pi v3 files under `~/.otto/workflow-sessions`. Only one Otto
-process may mutate workflows for one workspace at a time. `otto serve` exposes
+process may mutate workflows for one workspace at a time. An idle local
+session does not reserve the workspace: you can leave it open and start a
+workflow from another local session, including after the first session's run
+finishes. A running step or pending human gate still needs its owner. Do not
+delete the lock file to take over an active run. `otto serve` exposes
 the same controller through the Web UI and `/v1/workflows` routes. While the
 server owns the workspace lock, use those surfaces rather than a second
 `otto workflow` CLI process. `otto workflow --help` lists the commands. The

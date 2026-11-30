@@ -16,6 +16,7 @@ use std::time::Duration;
 mod approvals;
 mod attempts;
 pub(crate) mod observer;
+pub(crate) mod observer_step;
 mod progress;
 mod runs;
 mod schema;

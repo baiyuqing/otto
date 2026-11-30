@@ -1,7 +1,8 @@
 //! Workflow reads use two ticket lanes. The list lane runs while the chat view
 //! shows the activity hint (counts only) and while the workflow page is open
 //! (up to `PAGE_RUN_LIMIT` runs). The run lane reads the selected run's detail
-//! and runs only while the page is open with a selected run.
+//! and runs only while the page is open with a selected run. The step and
+//! timeline lanes are in `workflow_detail.rs`.
 use super::*;
 
 pub(super) const RUN_SURFACE: u64 = u64::MAX - 2;
@@ -44,6 +45,7 @@ pub(crate) struct Workflow {
     pub(super) list_refreshed: Option<Instant>,
     scope: (String, String),
     run_read: RunRead,
+    pub(super) detail_lanes: super::workflow_detail::DetailLanes,
 }
 
 impl App {
@@ -73,6 +75,7 @@ impl App {
         }
         self.invalidate_workflow(RUN_SURFACE);
         self.invalidate_workflow(LIST_SURFACE);
+        self.workflow_detail_reset();
     }
 
     fn workflow_connection_error(&mut self) {
@@ -83,7 +86,7 @@ impl App {
         }
     }
 
-    fn invalidate_workflow(&mut self, surface: u64) {
+    pub(super) fn invalidate_workflow(&mut self, surface: u64) {
         if let Some(generation) = self.generations.get_mut(&surface) {
             *generation = generation.wrapping_add(1);
         }
@@ -103,6 +106,7 @@ impl App {
         self.workflow.list_refreshed = None;
         self.workflow.run_refreshed = None;
         self.workflow.run_read = RunRead::NotRequested;
+        self.workflow_detail_reset();
         self.poll_workflow();
     }
 
@@ -114,6 +118,7 @@ impl App {
         // A list read issued for the page carries limit 100; replace it.
         self.invalidate_workflow(LIST_SURFACE);
         self.workflow.list_refreshed = None;
+        self.workflow_detail_reset();
     }
 
     pub(crate) fn workflow_key(&mut self, key: KeyCode) {
@@ -130,6 +135,8 @@ impl App {
                 self.poll_workflow();
             }
         }
+        // Any key can change the selected step or open the timeline.
+        self.poll_workflow_detail();
     }
 
     pub(crate) fn poll_workflow(&mut self) {
@@ -139,6 +146,7 @@ impl App {
         }
         self.poll_workflow_list();
         self.poll_workflow_run();
+        self.poll_workflow_detail();
     }
 
     fn poll_workflow_list(&mut self) {
@@ -188,8 +196,15 @@ impl App {
         {
             return false;
         }
-        if ticket.surface == LIST_SURFACE {
-            return self.complete_workflow_list(completion.result);
+        match ticket.surface {
+            LIST_SURFACE => return self.complete_workflow_list(completion.result),
+            super::workflow_detail::STEP_SURFACE => {
+                return self.complete_workflow_step(completion.result);
+            }
+            super::workflow_detail::TIMELINE_SURFACE => {
+                return self.complete_workflow_timeline(completion.result);
+            }
+            _ => {}
         }
         self.complete_workflow_run(completion.result)
     }
@@ -241,6 +256,8 @@ impl App {
             Err(error) => page.set_error(error),
             _ => page.set_error("Invalid workflow response; retry or reconnect".into()),
         }
+        // A new detail can name a different selected step.
+        self.poll_workflow_detail();
         true
     }
 }

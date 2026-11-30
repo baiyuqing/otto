@@ -130,6 +130,8 @@ operations! {
     TaskGet => GET "/v1/tasks/{parent_session}/{task_id}",
     ObserverWorkflowList => GET "/v1/observer/workflows",
     ObserverWorkflowGet => GET "/v1/observer/workflows/{run}",
+    ObserverWorkflowStep => GET "/v1/observer/workflows/{run}/steps/{step}",
+    ObserverWorkflowEvents => GET "/v1/observer/workflows/{run}/events",
     WorkflowList => GET "/v1/workflows",
     WorkflowStart => POST "/v1/workflows",
     WorkflowGet => GET "/v1/workflows/{id}",

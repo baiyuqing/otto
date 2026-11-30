@@ -5,14 +5,15 @@ use otto_storage::{Connection, OptionalExtension, Row, params};
 use std::path::Path;
 
 const STEP_LIMIT: usize = 256;
-const TEXT_LIMIT: usize = 256;
+pub(super) const TEXT_LIMIT: usize = 256;
 const NEEDS_LIMIT: usize = 65_536;
-const DIAGNOSTIC_LIMIT: usize = 2_048;
+pub(super) const DIAGNOSTIC_LIMIT: usize = 2_048;
 const INPUT_LIMIT: usize = 512;
-const FAILURE: &str = "workflow observer could not read persisted state";
-const INVALID: &str = "workflow observer encountered invalid or oversized persisted state";
+pub(super) const FAILURE: &str = "workflow observer could not read persisted state";
+pub(super) const INVALID: &str =
+    "workflow observer encountered invalid or oversized persisted state";
 
-fn open(db: &Path) -> Result<Option<Connection>, String> {
+pub(super) fn open(db: &Path) -> Result<Option<Connection>, String> {
     match std::fs::symlink_metadata(db) {
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(None),
         Err(_) => Err(FAILURE.into()),
@@ -23,11 +24,11 @@ fn open(db: &Path) -> Result<Option<Connection>, String> {
     }
 }
 
-fn read_error(_: otto_storage::Error) -> String {
+pub(super) fn read_error(_: otto_storage::Error) -> String {
     FAILURE.into()
 }
 
-fn bounded(text: String, limit: usize) -> Result<String, String> {
+pub(super) fn bounded(text: String, limit: usize) -> Result<String, String> {
     if text.chars().count() > limit {
         Err(INVALID.into())
     } else {
@@ -35,11 +36,11 @@ fn bounded(text: String, limit: usize) -> Result<String, String> {
     }
 }
 
-fn timestamp(text: &str) -> Result<DateTime<FixedOffset>, String> {
+pub(super) fn timestamp(text: &str) -> Result<DateTime<FixedOffset>, String> {
     DateTime::parse_from_rfc3339(text).map_err(|_| INVALID.to_owned())
 }
 
-fn seconds_between(start: DateTime<FixedOffset>, end: DateTime<FixedOffset>) -> u64 {
+pub(super) fn seconds_between(start: DateTime<FixedOffset>, end: DateTime<FixedOffset>) -> u64 {
     u64::try_from(end.signed_duration_since(start).num_seconds()).unwrap_or(0)
 }
 

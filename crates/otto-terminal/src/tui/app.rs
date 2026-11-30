@@ -43,6 +43,7 @@ mod queued_input;
 mod requests;
 mod submission;
 pub(super) mod workflow;
+mod workflow_detail;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct TurnStatus {

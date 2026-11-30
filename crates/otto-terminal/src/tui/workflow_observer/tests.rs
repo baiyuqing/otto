@@ -3,6 +3,9 @@ use super::text::{Clock, clean_char, fit, format_duration, text_lines};
 use super::*;
 use chrono::{FixedOffset, TimeZone, Utc};
 use otto::workflow::observer::{Node, RunDetail, RunList, RunSummary};
+mod step;
+mod timeline;
+
 use ratatui::{Terminal, backend::TestBackend, buffer::Buffer};
 
 fn clock() -> Clock {

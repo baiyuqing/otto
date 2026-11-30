@@ -15,8 +15,10 @@ use super::{Server, error_response, json_response};
 
 /// Runs per list response when `limit` is absent, and the largest `limit`.
 const MAX_LIST_LIMIT: usize = 100;
-/// Longest run id looked up; the stored id bound is 256 characters.
+/// Longest run or step id looked up; the stored id bound is 256 characters.
 const MAX_RUN_ID_CHARS: usize = 256;
+/// Events per page when `limit` is absent, and the largest `limit`.
+const MAX_EVENT_LIMIT: usize = 200;
 
 #[derive(Default, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -29,6 +31,14 @@ pub(crate) struct ListQuery {
 #[serde(deny_unknown_fields)]
 pub(crate) struct GetQuery {
     workspace: Option<String>,
+}
+
+#[derive(Default, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct EventsQuery {
+    workspace: Option<String>,
+    after: Option<i64>,
+    limit: Option<usize>,
 }
 
 pub(crate) async fn list(
@@ -75,6 +85,68 @@ pub(crate) async fn get(
     }
 }
 
+pub(crate) async fn step(
+    State(server): State<Arc<Server>>,
+    Path((run, step)): Path<(String, String)>,
+    Query(query): Query<GetQuery>,
+) -> Response {
+    if run.chars().count() > MAX_RUN_ID_CHARS || step.chars().count() > MAX_RUN_ID_CHARS {
+        return step_not_found();
+    }
+    let (db, workspace) = match target(&server, &query.workspace).await {
+        Ok(target) => target,
+        Err(response) => return response,
+    };
+    let result = tokio::task::spawn_blocking(move || {
+        otto::workflow::observer::step(&db, &workspace, &run, &step)
+    })
+    .await;
+    match result {
+        Ok(Ok(None)) => step_not_found(),
+        Ok(Ok(Some(detail))) => json_response(StatusCode::OK, &detail),
+        Ok(Err(_)) | Err(_) => unavailable(),
+    }
+}
+
+pub(crate) async fn events(
+    State(server): State<Arc<Server>>,
+    Path(run): Path<String>,
+    Query(query): Query<EventsQuery>,
+) -> Response {
+    let after = query.after.unwrap_or(0);
+    if after < 0 {
+        return error_response(
+            StatusCode::BAD_REQUEST,
+            "invalid_after",
+            "after must not be negative",
+        );
+    }
+    let limit = query.limit.unwrap_or(MAX_EVENT_LIMIT);
+    if limit == 0 || limit > MAX_EVENT_LIMIT {
+        return error_response(
+            StatusCode::BAD_REQUEST,
+            "invalid_limit",
+            "limit must be between 1 and 200",
+        );
+    }
+    if run.chars().count() > MAX_RUN_ID_CHARS {
+        return run_not_found();
+    }
+    let (db, workspace) = match target(&server, &query.workspace).await {
+        Ok(target) => target,
+        Err(response) => return response,
+    };
+    let result = tokio::task::spawn_blocking(move || {
+        otto::workflow::observer::events(&db, &workspace, &run, after, limit)
+    })
+    .await;
+    match result {
+        Ok(Ok(None)) => run_not_found(),
+        Ok(Ok(Some(page))) => json_response(StatusCode::OK, &page),
+        Ok(Err(_)) | Err(_) => unavailable(),
+    }
+}
+
 /// The workflow database and the workspace string that `workflow_runs.workspace`
 /// stores for runs of the requested workspace. An absent `workspace` is the
 /// startup workspace; otherwise the path is admitted as `GET /v1/workflows`
@@ -113,5 +185,13 @@ fn run_not_found() -> Response {
         StatusCode::NOT_FOUND,
         "workflow_run_not_found",
         "Workflow run not found in this workspace.",
+    )
+}
+
+fn step_not_found() -> Response {
+    error_response(
+        StatusCode::NOT_FOUND,
+        "workflow_step_not_found",
+        "Workflow step not found in this workspace.",
     )
 }

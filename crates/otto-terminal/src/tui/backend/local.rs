@@ -157,6 +157,27 @@ pub(super) async fn local(
                     otto::workflow::observer::run(&db, &builder.workspace_path, &run)
                         .map(|detail| Reply::WorkflowRun { run, detail })
                 }
+                Request::WorkflowStep { run, step } => {
+                    check_scope(&c.info(), &observer_scope)?;
+                    let builder = c.builder();
+                    let db = std::path::Path::new(&builder.home).join(".otto/workflows.db");
+                    otto::workflow::observer::step(&db, &builder.workspace_path, &run, &step)
+                        .map(|detail| Reply::WorkflowStep { run, step, detail })
+                }
+                Request::WorkflowEvents { run, after } => {
+                    check_scope(&c.info(), &observer_scope)?;
+                    let builder = c.builder();
+                    let db = std::path::Path::new(&builder.home).join(".otto/workflows.db");
+                    let limit = super::WORKFLOW_EVENTS_LIMIT;
+                    otto::workflow::observer::events(
+                        &db,
+                        &builder.workspace_path,
+                        &run,
+                        after,
+                        limit,
+                    )
+                    .map(|page| Reply::WorkflowEvents { run, page })
+                }
                 Request::Reviews => {
                     let snapshot = c.approval_snapshot().map_err(|error| error.to_string())?;
                     let otto::app::management::Reply::MemoryCandidates(rows) =

@@ -83,3 +83,115 @@ pub fn runs(db: &Path, workspace: &str, limit: usize) -> Result<RunList, String>
 pub fn run(db: &Path, workspace: &str, id: &str) -> Result<Option<RunDetail>, String> {
     super::observer_projection::run(db, workspace, id)
 }
+
+/// One step's on-demand detail. Text excerpts are the first 2,048 characters.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct StepDetail {
+    pub run: String,
+    pub step: String,
+    /// The stored step kind (`agent`, `approval` or `handoff`).
+    pub kind: String,
+    /// The stored step status.
+    pub status: String,
+    /// The stored current attempt number; 0 before the first attempt.
+    pub attempt: u32,
+    pub prompt: String,
+    pub prompt_truncated: bool,
+    pub result: String,
+    pub result_truncated: bool,
+    /// Set when the step result was reused from another run.
+    pub source: Option<StepSource>,
+    /// Ascending by attempt number; the newest 64 when there are more.
+    pub attempts: Vec<AttemptSummary>,
+    pub attempts_truncated: bool,
+    /// The step's approval request, if it has one.
+    pub approval: Option<ApprovalRequest>,
+    /// This step's events, ascending by `seq`; the newest 64 when there are more.
+    pub events: Vec<Event>,
+    pub events_truncated: bool,
+}
+
+/// The run, step and attempt a step's result was reused from.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct StepSource {
+    pub run_id: String,
+    pub step_id: String,
+    pub attempt: Option<u32>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct AttemptSummary {
+    pub attempt: u32,
+    /// The stored attempt status.
+    pub status: String,
+    /// RFC 3339 timestamp as stored.
+    pub started_at: String,
+    pub finished_at: Option<String>,
+    /// `finished_at - started_at` when both exist; now minus `started_at`
+    /// only while the attempt status is `running`; otherwise `None`. Never
+    /// negative.
+    pub elapsed_secs: Option<u64>,
+    /// The first 2,048 characters of the stored error.
+    pub error: String,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ApprovalRequest {
+    pub id: String,
+    /// `pending`, `approved`, `rejected` or `canceled`.
+    pub status: String,
+    /// The first 2,048 characters of the request prompt.
+    pub prompt: String,
+    pub prompt_truncated: bool,
+    pub created_at: String,
+    pub responded_at: Option<String>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Event {
+    pub seq: i64,
+    /// RFC 3339 timestamp as stored.
+    pub occurred_at: String,
+    /// The stored event kind, for example `step_started` or `run_failed`.
+    pub kind: String,
+    /// Empty for run-level events.
+    pub step_id: String,
+    pub status: String,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct EventPage {
+    /// Ascending by `seq`; every `seq` is greater than the requested `after`.
+    pub events: Vec<Event>,
+    /// The last returned `seq`, or the requested `after` when `events` is empty.
+    pub next_after: i64,
+    /// True when more events exist after `next_after`.
+    pub more: bool,
+}
+
+/// Return one step of a run of `workspace` with its prompt, result, attempts,
+/// approval request and events, or `Ok(None)` when the run is absent, owned by
+/// another workspace, or has no such step. Text is limited to 2,048 characters
+/// per field, attempts and step events to the newest 64 each. Oversized
+/// identifiers fail the read.
+pub fn step(
+    db: &Path,
+    workspace: &str,
+    run: &str,
+    step: &str,
+) -> Result<Option<StepDetail>, String> {
+    super::observer_step_projection::step(db, workspace, run, step)
+}
+
+/// Return events of a run of `workspace` with `seq > after`, at most `limit`
+/// (the caller guarantees `1..=200`), or `Ok(None)` when the run is absent or
+/// owned by another workspace.
+pub fn events(
+    db: &Path,
+    workspace: &str,
+    run: &str,
+    after: i64,
+    limit: usize,
+) -> Result<Option<EventPage>, String> {
+    super::observer_step_projection::events(db, workspace, run, after, limit)
+}

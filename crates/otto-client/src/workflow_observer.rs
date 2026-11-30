@@ -28,9 +28,7 @@ impl Client {
         workspace: Option<&str>,
         run: &str,
     ) -> Result<Option<otto::workflow::observer::RunDetail>, Error> {
-        // URL parsing resolves `.` and `..` segments even when percent-encoded,
-        // and an empty segment names the list route. No stored run id is one.
-        if matches!(run, "" | "." | "..") {
+        if is_unaddressable(run) {
             return Ok(None);
         }
         let mut request = self.http.get(format!(
@@ -48,4 +46,74 @@ impl Client {
             Err(error) => Err(error),
         }
     }
+
+    /// One step of a run with its prompt, attempts and events; `Ok(None)` when
+    /// the server answers 404 `workflow_step_not_found`. Both ids are
+    /// untrusted and each is sent as one percent-encoded path segment.
+    pub async fn workflow_observer_step(
+        &self,
+        workspace: Option<&str>,
+        run: &str,
+        step: &str,
+    ) -> Result<Option<otto::workflow::observer::StepDetail>, Error> {
+        if is_unaddressable(run) || is_unaddressable(step) {
+            return Ok(None);
+        }
+        let mut request = self.http.get(format!(
+            "{BASE}/v1/observer/workflows/{}/steps/{}",
+            percent_encode_segment(run),
+            percent_encode_segment(step)
+        ));
+        if let Some(workspace) = workspace {
+            request = request.query(&[("workspace", workspace)]);
+        }
+        match self.send(request).await {
+            Ok(response) => Ok(Some(decode(response).await?)),
+            Err(Error::Http {
+                status: 404, code, ..
+            }) if code == "workflow_step_not_found" => Ok(None),
+            Err(error) => Err(error),
+        }
+    }
+
+    /// Run events with `seq > after`, ascending; `limit` defaults to 200 on the
+    /// server and may not exceed it. `Ok(None)` when the server answers 404
+    /// `workflow_run_not_found`.
+    pub async fn workflow_observer_events(
+        &self,
+        workspace: Option<&str>,
+        run: &str,
+        after: i64,
+        limit: Option<usize>,
+    ) -> Result<Option<otto::workflow::observer::EventPage>, Error> {
+        if is_unaddressable(run) {
+            return Ok(None);
+        }
+        let mut request = self
+            .http
+            .get(format!(
+                "{BASE}/v1/observer/workflows/{}/events",
+                percent_encode_segment(run)
+            ))
+            .query(&[("after", after)]);
+        if let Some(workspace) = workspace {
+            request = request.query(&[("workspace", workspace)]);
+        }
+        if let Some(limit) = limit {
+            request = request.query(&[("limit", limit)]);
+        }
+        match self.send(request).await {
+            Ok(response) => Ok(Some(decode(response).await?)),
+            Err(Error::Http {
+                status: 404, code, ..
+            }) if code == "workflow_run_not_found" => Ok(None),
+            Err(error) => Err(error),
+        }
+    }
+}
+
+/// URL parsing resolves `.` and `..` segments even when percent-encoded, and
+/// an empty segment names another route. No stored id is one of them.
+fn is_unaddressable(id: &str) -> bool {
+    matches!(id, "" | "." | "..")
 }

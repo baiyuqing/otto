@@ -17,7 +17,9 @@ commit ledger; Git and release tags retain the full history. See the
   needed to see a submission. Enter submits directly while idle and queues the
   next turn while busy. Ctrl+Enter requests interruption and prioritizes the
   next prompt when the terminal supports modified keys; otherwise it has no
-  effect. The next prompt is not a rollback of work already done.
+  effect. The next prompt is not a rollback of work already done. Ctrl+U
+  withdraws the queued next input and keeps the draft; with nothing queued it
+  clears the draft.
 
 - The terminal UI shows a workflow activity hint on the main page. Press `F7`
   to follow a run's dependency graph and step status, or choose a past run,

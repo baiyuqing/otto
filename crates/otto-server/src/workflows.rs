@@ -144,17 +144,6 @@ struct DefinitionsResponse {
     diagnostic_count: usize,
 }
 
-#[cfg(test)]
-mod definition_tests {
-    use super::display_text;
-
-    #[test]
-    fn display_text_bounds_and_flattens_untrusted_configuration() {
-        assert_eq!(display_text("a\n\x1b[31m"), "a  [31m");
-        assert_eq!(display_text(&"x".repeat(300)).chars().count(), 256);
-    }
-}
-
 /// Single-line, bounded display text: workflow configuration is untrusted input.
 fn display_text(value: &str) -> String {
     value
@@ -468,4 +457,15 @@ pub async fn events(
         .header(header::CACHE_CONTROL, "no-cache")
         .body(Body::from(body))
         .unwrap_or_else(|_| Response::new(Body::empty()))
+}
+
+#[cfg(test)]
+mod definition_tests {
+    use super::display_text;
+
+    #[test]
+    fn display_text_bounds_and_flattens_untrusted_configuration() {
+        assert_eq!(display_text("a\n\x1b[31m"), "a  [31m");
+        assert_eq!(display_text(&"x".repeat(300)).chars().count(), 256);
+    }
 }

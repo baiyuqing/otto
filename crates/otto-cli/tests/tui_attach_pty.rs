@@ -155,6 +155,7 @@ fn attach_renders_a_served_turn_rejects_local_commands_and_restores_the_terminal
 
     wait_for_screen_text(&shared, "└");
     wait_for_raw_bytes(&shared, b"\x1b[?1049h");
+    wait_for_raw_bytes(&shared, b"\x1b[>1u");
 
     master
         .write_all(b"attach-draft")
@@ -296,5 +297,6 @@ fn attach_renders_a_served_turn_rejects_local_commands_and_restores_the_terminal
         );
     }
     assert!(raw_contains(&shared, b"\x1b[?2004l"));
+    assert!(raw_contains(&shared, b"\x1b[<1u"));
     drop(server);
 }

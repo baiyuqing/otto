@@ -17,6 +17,7 @@
 //! output can contain: `CSI r;cH`/`f` (cursor position), `CSI ?25h`/`l`
 //! (cursor visibility, no grid effect), `CSI ?1000`/`1002`/`1003`/`1015`/`1006h`/`l`
 //! (mouse capture, no grid effect), `CSI ?2004h`/`l` (bracketed paste, no grid
+//! effect), `CSI >1u`/`CSI <1u` (kitty keyboard flags push/pop, no grid
 //! effect), `CSI ?1049h`/`l` (alt screen; enter resets the grid), `CSI ...m`
 //! (SGR, content-inert), CR/LF, and raw UTF-8 text. Any other control sequence
 //! is a bug (either in this scraper's assumptions or in the TUI emitting
@@ -37,11 +38,11 @@ use binary_harness::pty::{
 };
 use otto::fixtures::scripted_provider;
 
-/// The text both busy composer titles end with (`draw_composer` in
-/// `src/tui/render.rs`): "Working — type, then Enter to queue next input ·
-/// Esc cancels turn" and "Queued next input · Ctrl+U withdraw · Esc cancels
-/// turn".
-const BUSY_TITLE: &str = "Esc cancels turn";
+/// The end of the local busy composer title (`draw_composer` in
+/// `crates/otto-terminal/src/tui/render.rs`): "Working — Enter queues next
+/// turn · Ctrl+Enter interrupts first". This test never queues an input, so
+/// the queued-input and attached titles do not occur here.
+const BUSY_TITLE: &str = "Ctrl+Enter interrupts first";
 
 /// Returns the usual complete reply first, then holds the second provider
 /// stream after its first text delta until the test releases it.
@@ -198,6 +199,7 @@ fn the_tui_renders_a_prompt_reply_and_restores_the_terminal_on_exit() {
     wait_for_raw_bytes(&shared, b"\x1b[?1000h");
     wait_for_raw_bytes(&shared, b"\x1b[?1002h");
     wait_for_raw_bytes(&shared, b"\x1b[?2004h");
+    wait_for_raw_bytes(&shared, b"\x1b[>1u");
     wait_for_raw_bytes(&shared, b"\x1b]7501;state=idle:app=otto\x1b\\");
     assert!(
         !raw_contains(&shared, b"\x1b[?1003h"),
@@ -338,6 +340,7 @@ fn the_tui_renders_a_prompt_reply_and_restores_the_terminal_on_exit() {
     }
     wait_for_raw_bytes(&shared, b"\x1b[?1000l");
     wait_for_raw_bytes(&shared, b"\x1b[?2004l");
+    wait_for_raw_bytes(&shared, b"\x1b[<1u");
     eprintln!("[tui_pty] saw alt-screen exit sequence");
 }
 

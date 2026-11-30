@@ -545,35 +545,6 @@ fn management(name: &str, args: &str) -> Result<Transition, String> {
     )
 }
 
-#[cfg(test)]
-mod workflow_tests {
-    use super::*;
-    use otto_client::{WorkflowDefinitionSummary, WorkflowDefinitions};
-
-    #[test]
-    fn lists_names_and_descriptions_without_control_characters() {
-        let text = format_workflows(&WorkflowDefinitions {
-            definitions: vec![WorkflowDefinitionSummary {
-                name: "review\nnow".into(),
-                description: "Check\x1b[31m changes".into(),
-            }],
-            diagnostic_count: 1,
-        });
-        assert!(text.contains("review now — Check [31m changes"));
-        assert!(text.contains("Warning: 1 invalid workflow definition"));
-        assert!(!text.contains('\x1b'));
-    }
-
-    #[test]
-    fn empty_catalog_is_actionable() {
-        let text = format_workflows(&WorkflowDefinitions {
-            definitions: vec![],
-            diagnostic_count: 0,
-        });
-        assert_eq!(text, "No workflow definitions found in this workspace.");
-    }
-}
-
 fn format_workflows(result: &otto_client::WorkflowDefinitions) -> String {
     let mut text = if result.definitions.is_empty() {
         "No workflow definitions found in this workspace.".to_owned()
@@ -694,5 +665,34 @@ impl Presenter for Rename {
     }
     fn receive(&mut self, _: Reply) -> Transition {
         Transition::Close
+    }
+}
+
+#[cfg(test)]
+mod workflow_tests {
+    use super::*;
+    use otto_client::{WorkflowDefinitionSummary, WorkflowDefinitions};
+
+    #[test]
+    fn lists_names_and_descriptions_without_control_characters() {
+        let text = format_workflows(&WorkflowDefinitions {
+            definitions: vec![WorkflowDefinitionSummary {
+                name: "review\nnow".into(),
+                description: "Check\x1b[31m changes".into(),
+            }],
+            diagnostic_count: 1,
+        });
+        assert!(text.contains("review now — Check [31m changes"));
+        assert!(text.contains("Warning: 1 invalid workflow definition"));
+        assert!(!text.contains('\x1b'));
+    }
+
+    #[test]
+    fn empty_catalog_is_actionable() {
+        let text = format_workflows(&WorkflowDefinitions {
+            definitions: vec![],
+            diagnostic_count: 0,
+        });
+        assert_eq!(text, "No workflow definitions found in this workspace.");
     }
 }

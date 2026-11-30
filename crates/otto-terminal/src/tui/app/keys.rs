@@ -231,33 +231,25 @@ impl App {
                 // The run owns the guidance's state, so the withdrawal goes to
                 // it and the read that follows repaints the display: dropping
                 // it locally could hide a message that is still waiting.
-                if let Some(steer) = self.queued_steer.clone() {
-                    self.recalling_steer = Some(steer.clone());
-                    self.enqueue(
-                        0,
-                        Request::Command(backend::Command::WithdrawSteer(steer.id)),
-                    );
-                } else if self.queued_input.is_queued() {
-                    if let Some(id) = self.queued_input.withdraw() {
-                        if let Backend::Local(controller) = backend
-                            && let Err(error) =
-                                controller.update_input_submission(&id, "withdrawn", None)
-                        {
-                            self.push_system(format!(
-                                "[{id}] withdrawal status save failed: {error}; /inputs"
-                            ));
+                match (self.queued_steer.clone(), self.queued_input.is_queued()) {
+                    (Some(steer), _) => {
+                        self.recalling_steer = Some(steer.clone());
+                        self.enqueue(
+                            0,
+                            Request::Command(backend::Command::WithdrawSteer(steer.id)),
+                        );
+                        if self.attached {
+                            self.composer.edit(Edit::Clear);
                         }
-                        if let Some(entry) =
-                            self.entries.iter_mut().find(|entry| entry.input_id == id)
-                        {
-                            entry.input_label = format!("[{id}] Tui / Queued / withdrawn");
-                        }
-                        self.push_system(format!("[{id}] withdrawn; no turn started"));
                     }
-                    self.awaiting_user_echo = None;
-                }
-                if self.attached {
-                    self.composer.edit(Edit::Clear);
+                    (None, true) => {
+                        self.withdraw_queued_input(backend);
+                        if self.attached {
+                            self.composer.edit(Edit::Clear);
+                        }
+                    }
+                    // Nothing is queued: Ctrl+U clears the draft, as when idle.
+                    (None, false) => self.composer.edit(Edit::Clear),
                 }
                 return None;
             }
@@ -266,6 +258,22 @@ impl App {
             self.composer.edit(edit)
         }
         self.actions.pop()
+    }
+    fn withdraw_queued_input(&mut self, backend: &Backend<'_>) {
+        if let Some(id) = self.queued_input.withdraw() {
+            if let Backend::Local(controller) = backend
+                && let Err(error) = controller.update_input_submission(&id, "withdrawn", None)
+            {
+                self.push_system(format!(
+                    "[{id}] withdrawal status save failed: {error}; /inputs"
+                ));
+            }
+            if let Some(entry) = self.entries.iter_mut().find(|entry| entry.input_id == id) {
+                entry.input_label = format!("[{id}] Tui / Queued / withdrawn");
+            }
+            self.push_system(format!("[{id}] withdrawn; no turn started"));
+        }
+        self.awaiting_user_echo = None;
     }
     pub(crate) fn drain_actions(&mut self) -> Vec<Action> {
         std::mem::take(&mut self.actions)

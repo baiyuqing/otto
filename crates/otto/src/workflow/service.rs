@@ -1,4 +1,5 @@
 //! Workflow definitions and durable run orchestration.
+mod ownership;
 #[cfg(test)]
 use super::Store;
 use super::contracts::*;
@@ -84,7 +85,7 @@ pub struct Controller {
     deadlines: DeadlinePolicy,
     logger: Arc<Logger>,
     active: Mutex<HashMap<String, ActiveRun>>,
-    guard: Mutex<Option<Box<dyn Send>>>,
+    guard: Mutex<ownership::Ownership>,
     /// The policy of a root this controller starts for a run that no parent
     /// turn started.
     budget_policy: otto_core::agent::budget::BudgetPolicy,
@@ -150,7 +151,7 @@ impl Controller {
             deadlines,
             logger,
             active: Mutex::new(HashMap::new()),
-            guard: Mutex::new(None),
+            guard: Mutex::new(ownership::Ownership::default()),
             budget_policy,
             budgets: Mutex::new(HashMap::new()),
             #[cfg(test)]
@@ -184,14 +185,8 @@ impl Controller {
         catalog
     }
 
-    pub(crate) fn set_guard(&self, guard: Box<dyn Send>) {
-        *self
-            .guard
-            .lock()
-            .unwrap_or_else(|poison| poison.into_inner()) = Some(guard);
-    }
-
     pub async fn start(self: &Arc<Self>, workflow: &str, input: &str) -> Result<Run, Error> {
+        let _operation = self.operation()?;
         super::provenance::admit_start()?;
         let catalog = self.start_catalog();
         let definition = catalog
@@ -226,6 +221,7 @@ impl Controller {
         admission: StartAdmission<'_>,
     ) -> Result<Run, Error> {
         super::provenance::admit_start()?;
+        let _ownership = self.operation()?;
         if let Some(run) = self.store.origin_run(&self.workspace, session, operation)? {
             if run.workflow != workflow || run.input != input {
                 return Err(Error::conflict(
@@ -363,6 +359,7 @@ impl Controller {
         retry_step: Option<&str>,
     ) -> Result<Run, Error> {
         super::provenance::admit_start()?;
+        let _operation = self.operation()?;
         let run = self.get(run_id)?;
         if run.profile != self.runtime.profile
             || run.provider != self.runtime.provider
@@ -389,6 +386,7 @@ impl Controller {
 
     pub async fn fork(self: &Arc<Self>, run_id: &str, after_step: &str) -> Result<Run, Error> {
         super::provenance::admit_start()?;
+        let _operation = self.operation()?;
         let source = self.get(run_id)?;
         if source.profile != self.runtime.profile
             || source.provider != self.runtime.provider
@@ -413,6 +411,7 @@ impl Controller {
     /// stopped attempt as canceled, which makes a canceling run `canceled`.
     /// Returns after the driver finished.
     pub async fn cancel(&self, run_id: &str) -> Result<Run, Error> {
+        let _operation = self.operation()?;
         self.get(run_id)?;
         let transition = self.store.cancel_run(run_id)?;
         self.retire_stale_gates(run_id);
@@ -531,6 +530,8 @@ impl Controller {
         }
     }
     pub async fn close(&self) {
+        let _operation = self.operation().ok();
+        self.finish_close();
         let deliveries = self
             .deliveries
             .lock()
@@ -587,8 +588,14 @@ impl Controller {
                 },
             );
         }
+        // Pin ownership before the task can be first polled.
+        self.guard
+            .lock()
+            .map_err(|_| runtime_unavailable())?
+            .operations += 1;
         let controller = Arc::clone(self);
         tokio::spawn(async move {
+            let _operation = ownership::Operation(&controller);
             if let Err(error) = controller.drive(&run_id, &cancel).await {
                 // The cause goes to the log and onto the attempts the pause
                 // interrupts. The pause settles the run with no owner, so the
@@ -633,6 +640,7 @@ impl Controller {
             {
                 controller.forget_budget(&run_id);
             }
+            drop(_operation);
             finished.send_replace(DriverPhase::Finished);
         });
         Ok(())

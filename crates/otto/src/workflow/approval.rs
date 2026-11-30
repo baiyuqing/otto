@@ -86,6 +86,13 @@ impl Controller {
                 }),
             )
             .map_err(|e| e.to_string())?;
+        self.reconcile_approvals(service)
+    }
+
+    pub(crate) fn reconcile_approvals(
+        &self,
+        service: &Arc<Service>,
+    ) -> std::result::Result<(), String> {
         let mut pending = Vec::new();
         for run in self
             .list()

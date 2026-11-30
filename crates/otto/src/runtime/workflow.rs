@@ -109,7 +109,9 @@ pub async fn build_controller(
     runtime: &Runtime,
     stderr: &mut (dyn Write + Send),
 ) -> Result<Arc<Controller>, String> {
-    shared_controller(&builder, runtime, stderr).await
+    let controller = shared_controller(&builder, runtime, stderr).await?;
+    controller.reserve().map_err(|error| error.to_string())?;
+    Ok(controller)
 }
 
 /// The workspace's workflow controller when one has been composed. Every
@@ -236,7 +238,11 @@ async fn compose_controller(
         owner.session().close_resources().await;
     }
     let controller = controller?;
-    controller.set_guard(Box::new(lock));
+    let home = builder.home.clone();
+    let workspace = builder.workspace_path.clone();
+    controller.set_ownership(Box::new(lock), move || {
+        lock_workspace(&home, &workspace).map(|lock| Box::new(lock) as Box<dyn Send>)
+    });
     Ok(controller)
 }
 

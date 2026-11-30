@@ -7,6 +7,10 @@ commit ledger; Git and release tags retain the full history. See the
 
 ## Unreleased
 
+- An idle local Otto session no longer prevents another local session from
+  starting a workflow in the same workspace. Active runs and pending human
+  approvals remain protected by a single owner.
+  
 - The local TUI now shows each submitted body in the transcript as soon as its
   local save succeeds, with status available by stable input ID and an inline
   withdraw affordance only while withdrawal is possible. No slash command is

@@ -53,6 +53,38 @@ fn route(method: &str, path: &str) -> (StatusCode, serde_json::Value) {
             StatusCode::NOT_FOUND,
             json!({ "error": { "code": "workflow_run_not_found", "message": "no such run" } }),
         ),
+        ("GET", "/v1/observer/workflows/r%201/steps/s%2F1") => (
+            ok,
+            json!({
+                "run": "r 1", "step": "s/1", "kind": "agent", "status": "running", "attempt": 2,
+                "prompt": "p", "prompt_truncated": false, "result": "", "result_truncated": false,
+                "source": null,
+                "attempts": [{
+                    "attempt": 2, "status": "running", "started_at": "2026-11-30T00:00:00Z",
+                    "finished_at": null, "elapsed_secs": null, "error": ""
+                }],
+                "attempts_truncated": false, "approval": null,
+                "events": [], "events_truncated": false
+            }),
+        ),
+        ("GET", "/v1/observer/workflows/r%201/steps/nope") => (
+            StatusCode::NOT_FOUND,
+            json!({ "error": { "code": "workflow_step_not_found", "message": "no such step" } }),
+        ),
+        ("GET", "/v1/observer/workflows/r%201/events") => (
+            ok,
+            json!({
+                "events": [{
+                    "seq": 7, "occurred_at": "2026-11-30T00:00:00Z", "kind": "step_started",
+                    "step_id": "s/1", "status": "running"
+                }],
+                "next_after": 7, "more": true
+            }),
+        ),
+        ("GET", "/v1/observer/workflows/gone/events") => (
+            StatusCode::NOT_FOUND,
+            json!({ "error": { "code": "workflow_run_not_found", "message": "no such run" } }),
+        ),
         ("GET", "/v1/sessions/s1/tasks") => (ok, json!({ "tasks": [task_record()] })),
         ("GET", "/v1/sessions/s1/tasks/a1") => {
             let mut detail = task_record();
@@ -181,6 +213,74 @@ async fn attached_workflow_reads_send_the_session_workspace_and_preserve_wire_va
     assert_eq!(
         seen[1].0,
         "GET /v1/observer/workflows/gone?workspace=%2Fwork"
+    );
+}
+
+#[tokio::test]
+async fn attached_workflow_step_and_events_send_encoded_paths_and_the_session_workspace() {
+    let (remote, log, _dir) = serve_stand_in();
+    let step = Request::WorkflowStep {
+        run: "r 1".into(),
+        step: "s/1".into(),
+    };
+    let Reply::WorkflowStep {
+        run: r,
+        step: s,
+        detail,
+    } = run(&remote, step).await.unwrap()
+    else {
+        panic!("step reply")
+    };
+    let detail = detail.unwrap();
+    assert_eq!((r.as_str(), s.as_str()), ("r 1", "s/1"));
+    assert_eq!((detail.status.as_str(), detail.attempt), ("running", 2));
+    let missing = Request::WorkflowStep {
+        run: "r 1".into(),
+        step: "nope".into(),
+    };
+    assert!(matches!(
+        run(&remote, missing).await.unwrap(),
+        Reply::WorkflowStep { step, detail: None, .. } if step == "nope"
+    ));
+    let events = Request::WorkflowEvents {
+        run: "r 1".into(),
+        after: 3,
+    };
+    let Reply::WorkflowEvents { run: r, page } = run(&remote, events).await.unwrap() else {
+        panic!("events reply")
+    };
+    let page = page.unwrap();
+    assert_eq!(r, "r 1");
+    assert_eq!(
+        (page.events[0].seq, page.next_after, page.more),
+        (7, 7, true)
+    );
+    let gone = Request::WorkflowEvents {
+        run: "gone".into(),
+        after: 0,
+    };
+    assert!(matches!(
+        run(&remote, gone).await.unwrap(),
+        Reply::WorkflowEvents { page: None, .. }
+    ));
+    let seen = log.lock().unwrap();
+    assert_eq!(
+        seen[0].0,
+        "GET /v1/observer/workflows/r%201/steps/s%2F1?workspace=%2Fwork"
+    );
+    assert_eq!(
+        seen[1].0,
+        "GET /v1/observer/workflows/r%201/steps/nope?workspace=%2Fwork"
+    );
+    let events_target = &seen[2].0;
+    assert!(events_target.starts_with("GET /v1/observer/workflows/r%201/events?"));
+    for part in ["workspace=%2Fwork", "after=3", "limit=200"] {
+        assert!(events_target.contains(part), "{events_target}");
+    }
+    assert!(
+        seen[3]
+            .0
+            .starts_with("GET /v1/observer/workflows/gone/events?")
     );
 }
 

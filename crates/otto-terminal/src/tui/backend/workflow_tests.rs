@@ -51,6 +51,20 @@ async fn workflow_reads_do_not_initialize_storage_and_report_corruption() {
     .await
     .unwrap();
     assert!(matches!(reply, Reply::WorkflowRun { run, detail: None } if run == "none"));
+    let step = Request::WorkflowStep {
+        run: "none".into(),
+        step: "s".into(),
+    };
+    let reply = local(controller.clone(), &ticket, step).await.unwrap();
+    assert!(
+        matches!(reply, Reply::WorkflowStep { run, step, detail: None } if (run.as_str(), step.as_str()) == ("none", "s"))
+    );
+    let events = Request::WorkflowEvents {
+        run: "none".into(),
+        after: 0,
+    };
+    let reply = local(controller.clone(), &ticket, events).await.unwrap();
+    assert!(matches!(reply, Reply::WorkflowEvents { run, page: None } if run == "none"));
     assert!(!db.exists());
     let mut stale = ticket.clone();
     stale.session = "stale-session".into();
@@ -58,6 +72,14 @@ async fn workflow_reads_do_not_initialize_storage_and_report_corruption() {
         [
             Request::WorkflowRuns { limit: 0 },
             Request::WorkflowRun("none".into()),
+            Request::WorkflowStep {
+                run: "none".into(),
+                step: "s".into(),
+            },
+            Request::WorkflowEvents {
+                run: "none".into(),
+                after: 0,
+            },
         ]
     };
     for request in reads() {

@@ -92,6 +92,21 @@ async fn remote_call(remote: &Remote, ticket: &Ticket, request: Request) -> Resu
             .await
             .map(|detail| Reply::WorkflowRun { run, detail })
             .map_err(|error| error.to_string()),
+        Request::WorkflowStep { run, step } => client
+            .workflow_observer_step(Some(&ticket.workspace), &run, &step)
+            .await
+            .map(|detail| Reply::WorkflowStep { run, step, detail })
+            .map_err(|error| error.to_string()),
+        Request::WorkflowEvents { run, after } => client
+            .workflow_observer_events(
+                Some(&ticket.workspace),
+                &run,
+                after,
+                Some(super::WORKFLOW_EVENTS_LIMIT),
+            )
+            .await
+            .map(|page| Reply::WorkflowEvents { run, page })
+            .map_err(|error| error.to_string()),
         Request::Agents(query) => client
             .tasks(&query)
             .await

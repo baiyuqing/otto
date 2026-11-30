@@ -106,3 +106,167 @@ async fn run_id_reaches_the_server_as_one_path_segment() {
     }
     assert_eq!(seen.lock().unwrap().len(), 4);
 }
+
+const STEP: &str = r#"{"run":"run","step":"s","kind":"agent","status":"failed","attempt":2,
+    "prompt":"p","prompt_truncated":false,"result":"","result_truncated":true,
+    "source":{"run_id":"old","step_id":"s","attempt":null},
+    "attempts":[{"attempt":2,"status":"failed","started_at":"2026-01-01T00:00:00Z",
+    "finished_at":null,"elapsed_secs":null,"error":"boom"}],"attempts_truncated":false,
+    "approval":{"id":"r","status":"pending","prompt":"ok?","prompt_truncated":false,
+    "created_at":"2026-01-01T00:00:00Z","responded_at":null},
+    "events":[{"seq":3,"occurred_at":"2026-01-01T00:00:00Z","kind":"step_failed",
+    "step_id":"s","status":"failed"}],"events_truncated":false}"#;
+
+const EVENTS: &str = r#"{"events":[{"seq":3,"occurred_at":"2026-01-01T00:00:00Z",
+    "kind":"run_failed","step_id":"","status":"failed"}],"next_after":3,"more":true}"#;
+
+#[tokio::test]
+async fn step_decodes_detail_and_maps_only_step_not_found_to_none() {
+    let (client, seen, _dir) = stub(|_, path| {
+        if path.contains("/gone") {
+            json_body(
+                StatusCode::NOT_FOUND,
+                r#"{"error":{"code":"workflow_step_not_found","message":"no"}}"#,
+            )
+        } else if path.contains("/other-404") {
+            json_body(
+                StatusCode::NOT_FOUND,
+                r#"{"error":{"code":"workflow_run_not_found","message":"no"}}"#,
+            )
+        } else if path.contains("/broken") {
+            json_body(
+                StatusCode::SERVICE_UNAVAILABLE,
+                r#"{"error":{"code":"workflow_observer_unavailable","message":"retry"}}"#,
+            )
+        } else {
+            json_body(StatusCode::OK, STEP)
+        }
+    });
+    let detail = client
+        .workflow_observer_step(Some("/work"), "run", "s")
+        .await
+        .unwrap()
+        .unwrap();
+    assert_eq!(detail.attempt, 2);
+    assert!(detail.result_truncated);
+    assert_eq!(detail.source.unwrap().run_id, "old");
+    assert_eq!(detail.attempts[0].error, "boom");
+    assert_eq!(detail.approval.unwrap().status, "pending");
+    assert_eq!(detail.events[0].seq, 3);
+    assert_eq!(
+        request(&seen, 0).0,
+        "GET /v1/observer/workflows/run/steps/s?workspace=%2Fwork"
+    );
+    assert!(
+        client
+            .workflow_observer_step(None, "run", "gone")
+            .await
+            .unwrap()
+            .is_none()
+    );
+    assert!(matches!(
+        client
+            .workflow_observer_step(None, "run", "other-404")
+            .await,
+        Err(Error::Http { status: 404, .. })
+    ));
+    assert!(matches!(
+        client.workflow_observer_step(None, "run", "broken").await,
+        Err(Error::Http { status: 503, .. })
+    ));
+}
+
+#[tokio::test]
+async fn step_and_event_ids_reach_the_server_as_single_path_segments() {
+    let (client, seen, _dir) = stub(|_, path| {
+        if path.contains("/events") {
+            json_body(StatusCode::OK, EVENTS)
+        } else {
+            json_body(StatusCode::OK, STEP)
+        }
+    });
+    client
+        .workflow_observer_step(None, "a/../b", "x/../y")
+        .await
+        .unwrap();
+    assert_eq!(
+        request(&seen, 0).0,
+        "GET /v1/observer/workflows/a%2F..%2Fb/steps/x%2F..%2Fy"
+    );
+    client
+        .workflow_observer_events(None, "a/../b", 0, None)
+        .await
+        .unwrap();
+    assert_eq!(
+        request(&seen, 1).0,
+        "GET /v1/observer/workflows/a%2F..%2Fb/events?after=0"
+    );
+    // Segments that URL parsing would resolve never leave the client.
+    for id in ["", ".", ".."] {
+        assert!(
+            client
+                .workflow_observer_step(None, id, "s")
+                .await
+                .unwrap()
+                .is_none()
+        );
+        assert!(
+            client
+                .workflow_observer_step(None, "run", id)
+                .await
+                .unwrap()
+                .is_none()
+        );
+        assert!(
+            client
+                .workflow_observer_events(None, id, 0, None)
+                .await
+                .unwrap()
+                .is_none()
+        );
+    }
+    assert_eq!(seen.lock().unwrap().len(), 2);
+}
+
+#[tokio::test]
+async fn events_encode_query_decode_the_page_and_map_run_not_found_to_none() {
+    let (client, seen, _dir) = stub(|_, path| {
+        if path.contains("/gone/") {
+            json_body(
+                StatusCode::NOT_FOUND,
+                r#"{"error":{"code":"workflow_run_not_found","message":"no"}}"#,
+            )
+        } else if path.contains("/bad/") {
+            json_body(
+                StatusCode::BAD_REQUEST,
+                r#"{"error":{"code":"invalid_limit","message":"no"}}"#,
+            )
+        } else {
+            json_body(StatusCode::OK, EVENTS)
+        }
+    });
+    let page = client
+        .workflow_observer_events(Some("/work"), "run", 2, Some(5))
+        .await
+        .unwrap()
+        .unwrap();
+    assert_eq!((page.next_after, page.more), (3, true));
+    assert_eq!(page.events[0].kind, "run_failed");
+    assert_eq!(
+        request(&seen, 0).0,
+        "GET /v1/observer/workflows/run/events?after=2&workspace=%2Fwork&limit=5"
+    );
+    assert!(
+        client
+            .workflow_observer_events(None, "gone", 0, None)
+            .await
+            .unwrap()
+            .is_none()
+    );
+    assert!(matches!(
+        client
+            .workflow_observer_events(None, "bad", 0, Some(0))
+            .await,
+        Err(Error::Http { status: 400, .. })
+    ));
+}

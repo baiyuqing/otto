@@ -3,7 +3,7 @@ use crate::tui::app::workflow::{Activity, LIST_SURFACE, RUN_SURFACE};
 use crossterm::event::KeyModifiers;
 use otto::workflow::observer::{RunList, RunSummary};
 
-fn take(app: &mut App, surface: u64) -> (Ticket, Request) {
+pub(super) fn take(app: &mut App, surface: u64) -> (Ticket, Request) {
     let index = app
         .requests
         .iter()
@@ -12,22 +12,22 @@ fn take(app: &mut App, surface: u64) -> (Ticket, Request) {
     app.requests.remove(index)
 }
 
-fn request(app: &mut App, surface: u64) -> Ticket {
+pub(super) fn request(app: &mut App, surface: u64) -> Ticket {
     take(app, surface).0
 }
 
-fn has(app: &App, surface: u64) -> bool {
+pub(super) fn has(app: &App, surface: u64) -> bool {
     app.requests.iter().any(|(t, _)| t.surface == surface)
 }
 
-fn count(app: &App, surface: u64) -> usize {
+pub(super) fn count(app: &App, surface: u64) -> usize {
     app.requests
         .iter()
         .filter(|(t, _)| t.surface == surface)
         .count()
 }
 
-fn runs(ids: &[&str], running: usize, waiting: usize) -> Reply {
+pub(super) fn runs(ids: &[&str], running: usize, waiting: usize) -> Reply {
     Reply::WorkflowRuns(RunList {
         runs: ids
             .iter()
@@ -45,7 +45,7 @@ fn runs(ids: &[&str], running: usize, waiting: usize) -> Reply {
     })
 }
 
-fn complete(app: &mut App, ticket: Ticket, result: Result<Reply, String>) -> bool {
+pub(super) fn complete(app: &mut App, ticket: Ticket, result: Result<Reply, String>) -> bool {
     app.apply_completion(Completion {
         ticket,
         mutation: false,

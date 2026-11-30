@@ -9,6 +9,7 @@ pub mod service;
 pub(crate) mod settlement;
 pub mod sqlite;
 pub(crate) use sqlite::observer as observer_projection;
+pub(crate) use sqlite::observer_step as observer_step_projection;
 pub(crate) mod tool;
 pub use crate::workflow::sqlite::SqliteWorkflowStore as Store;
 pub use contracts::*;

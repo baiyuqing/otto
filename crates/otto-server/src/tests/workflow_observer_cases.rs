@@ -313,3 +313,318 @@ async fn observer_routes_require_existing_bearer_authentication() {
         assert_ne!(authorized.status, StatusCode::UNAUTHORIZED);
     }
 }
+
+fn keys(value: &serde_json::Value) -> Vec<String> {
+    let mut keys: Vec<_> = value.as_object().unwrap().keys().cloned().collect();
+    keys.sort();
+    keys
+}
+
+/// A run `own` whose only step `review` failed on attempt 1 with "boom".
+fn failed_run(harness: &Harness, prompt: &str) -> Store {
+    let own = harness.factory.builder.workspace_path.clone();
+    let store = Store::open(&database(harness)).unwrap();
+    let mut definition = definition();
+    definition.steps[0].prompt = prompt.into();
+    store
+        .create_run("own", &definition, &own, "", "", "m", "input text")
+        .unwrap();
+    let attempt = store.claim_ready("own", "review", "/transcript").unwrap();
+    store
+        .finish_attempt("own", "review", attempt, Err("boom"))
+        .unwrap();
+    store
+}
+
+#[tokio::test]
+async fn step_returns_prompt_attempts_and_events_with_documented_fields() {
+    let harness = Harness::new();
+    let store = failed_run(&harness, "the prompt");
+    let reply = harness
+        .send("GET", &format!("{LIST}/own/steps/review"), None)
+        .await;
+    assert_eq!(reply.status, StatusCode::OK, "{}", reply.body);
+    let body = reply.json();
+    assert_eq!(
+        keys(&body),
+        [
+            "approval",
+            "attempt",
+            "attempts",
+            "attempts_truncated",
+            "events",
+            "events_truncated",
+            "kind",
+            "prompt",
+            "prompt_truncated",
+            "result",
+            "result_truncated",
+            "run",
+            "source",
+            "status",
+            "step"
+        ]
+    );
+    assert_eq!(
+        (body["run"].as_str(), body["step"].as_str()),
+        (Some("own"), Some("review"))
+    );
+    assert_eq!(body["kind"], "agent");
+    assert_eq!(body["status"], "failed");
+    assert_eq!(body["attempt"], 1);
+    assert_eq!(body["prompt"], "the prompt");
+    assert_eq!(body["prompt_truncated"], false);
+    assert_eq!(body["result_truncated"], false);
+    assert!(body["source"].is_null());
+    assert!(body["approval"].is_null());
+    assert_eq!(body["attempts_truncated"], false);
+    assert_eq!(body["events_truncated"], false);
+    let attempts = body["attempts"].as_array().unwrap();
+    assert_eq!(attempts.len(), 1);
+    assert_eq!(
+        keys(&attempts[0]),
+        [
+            "attempt",
+            "elapsed_secs",
+            "error",
+            "finished_at",
+            "started_at",
+            "status"
+        ]
+    );
+    assert_eq!(attempts[0]["status"], "failed");
+    assert_eq!(attempts[0]["error"], "boom");
+    assert!(attempts[0]["elapsed_secs"].is_u64());
+    assert!(attempts[0]["finished_at"].is_string());
+    let events = body["events"].as_array().unwrap();
+    assert!(!events.is_empty(), "{}", reply.body);
+    assert_eq!(
+        keys(&events[0]),
+        ["kind", "occurred_at", "seq", "status", "step_id"]
+    );
+    assert!(events.iter().all(|event| event["step_id"] == "review"));
+    let stored = store.events("own", 0).unwrap();
+    assert!(events.len() <= stored.len());
+    assert_eq!(*harness.provider.started.borrow(), 0);
+}
+
+#[tokio::test]
+async fn step_excerpts_are_cut_at_2048_characters() {
+    let harness = Harness::new();
+    failed_run(&harness, &"p".repeat(2049));
+    let reply = harness
+        .send("GET", &format!("{LIST}/own/steps/review"), None)
+        .await;
+    let body = reply.json();
+    assert_eq!(body["prompt"].as_str().unwrap().len(), 2048);
+    assert_eq!(body["prompt_truncated"], true);
+}
+
+#[tokio::test]
+async fn step_not_found_for_unknown_foreign_and_oversized_ids() {
+    let (harness, other) = harness_with_other();
+    let own = harness.factory.builder.workspace_path.clone();
+    add_runs(&harness, &[("own", &own), ("theirs", &other)]);
+    let long = "x".repeat(257);
+    for path in [
+        format!("{LIST}/own/steps/missing"),
+        format!("{LIST}/unknown/steps/review"),
+        format!("{LIST}/theirs/steps/review"),
+        format!("{LIST}/{long}/steps/review"),
+        format!("{LIST}/own/steps/{long}"),
+    ] {
+        let reply = harness.send("GET", &path, None).await;
+        assert_eq!(
+            reply.status,
+            StatusCode::NOT_FOUND,
+            "{path}: {}",
+            reply.body
+        );
+        assert_eq!(reply.json()["error"]["code"], "workflow_step_not_found");
+    }
+    let scoped = harness
+        .send(
+            "GET",
+            &format!("{LIST}/theirs/steps/review?workspace={other}"),
+            None,
+        )
+        .await;
+    assert_eq!(scoped.status, StatusCode::OK, "{}", scoped.body);
+    let forbidden = harness
+        .send(
+            "GET",
+            &format!("{LIST}/theirs/steps/review?workspace=/not-admitted"),
+            None,
+        )
+        .await;
+    assert_eq!(forbidden.status, StatusCode::FORBIDDEN);
+}
+
+#[tokio::test]
+async fn events_page_with_after_and_next_after_across_two_calls() {
+    let harness = Harness::new();
+    let store = failed_run(&harness, "p");
+    let all = store.events("own", 0).unwrap();
+    assert!(all.len() >= 2, "{all:?}");
+    let first = harness
+        .send("GET", &format!("{LIST}/own/events?limit=1"), None)
+        .await;
+    assert_eq!(first.status, StatusCode::OK, "{}", first.body);
+    let body = first.json();
+    assert_eq!(keys(&body), ["events", "more", "next_after"]);
+    assert_eq!(body["events"].as_array().unwrap().len(), 1);
+    assert_eq!(body["events"][0]["seq"], all[0].seq);
+    assert_eq!(body["next_after"], all[0].seq);
+    assert_eq!(body["more"], true);
+    let second = harness
+        .send(
+            "GET",
+            &format!("{LIST}/own/events?after={}&limit=200", all[0].seq),
+            None,
+        )
+        .await
+        .json();
+    let seqs: Vec<_> = second["events"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|event| event["seq"].as_i64().unwrap())
+        .collect();
+    assert_eq!(
+        seqs,
+        all[1..].iter().map(|event| event.seq).collect::<Vec<_>>()
+    );
+    assert_eq!(second["more"], false);
+    assert_eq!(second["next_after"], all.last().unwrap().seq);
+    let last = all.last().unwrap().seq;
+    let empty = harness
+        .send("GET", &format!("{LIST}/own/events?after={last}"), None)
+        .await
+        .json();
+    assert_eq!(
+        empty,
+        serde_json::json!({"events": [], "next_after": last, "more": false})
+    );
+}
+
+#[tokio::test]
+async fn events_validate_parameters_and_hide_unknown_and_foreign_runs() {
+    let (harness, other) = harness_with_other();
+    let own = harness.factory.builder.workspace_path.clone();
+    add_runs(&harness, &[("own", &own), ("theirs", &other)]);
+    for (query, code) in [
+        ("after=-1", "invalid_after"),
+        ("limit=0", "invalid_limit"),
+        ("limit=201", "invalid_limit"),
+    ] {
+        let reply = harness
+            .send("GET", &format!("{LIST}/own/events?{query}"), None)
+            .await;
+        assert_eq!(
+            reply.status,
+            StatusCode::BAD_REQUEST,
+            "{query}: {}",
+            reply.body
+        );
+        assert_eq!(reply.json()["error"]["code"], code);
+    }
+    for query in ["after=abc", "limit=abc", "limit=-1", "unknown=1"] {
+        let reply = harness
+            .send("GET", &format!("{LIST}/own/events?{query}"), None)
+            .await;
+        assert_eq!(
+            reply.status,
+            StatusCode::BAD_REQUEST,
+            "{query}: {}",
+            reply.body
+        );
+    }
+    let reply = harness
+        .send("GET", &format!("{LIST}/own/events?limit=200"), None)
+        .await;
+    assert_eq!(reply.status, StatusCode::OK, "{}", reply.body);
+    let long = "x".repeat(257);
+    for path in [
+        format!("{LIST}/unknown/events"),
+        format!("{LIST}/theirs/events"),
+        format!("{LIST}/{long}/events"),
+    ] {
+        let reply = harness.send("GET", &path, None).await;
+        assert_eq!(
+            reply.status,
+            StatusCode::NOT_FOUND,
+            "{path}: {}",
+            reply.body
+        );
+        assert_eq!(reply.json()["error"]["code"], "workflow_run_not_found");
+    }
+}
+
+#[tokio::test]
+async fn step_and_event_routes_follow_the_storage_and_lock_rules() {
+    let harness = Harness::new();
+    let db = database(&harness);
+    let step = format!("{LIST}/own/steps/review");
+    let events = format!("{LIST}/own/events");
+    let reply = harness.send("GET", &step, None).await;
+    assert_eq!(reply.status, StatusCode::NOT_FOUND);
+    assert_eq!(
+        harness.send("GET", &events, None).await.status,
+        StatusCode::NOT_FOUND
+    );
+    assert!(!db.exists(), "inspection must not initialize a database");
+
+    let store = failed_run(&harness, "p");
+    let lock = otto::runtime::workflow::lock_workspace(
+        &harness.factory.builder.home,
+        &harness.factory.builder.workspace_path,
+    )
+    .expect("workflow lock");
+    for path in [&step, &events] {
+        let reply = harness.send("GET", path, None).await;
+        assert_eq!(reply.status, StatusCode::OK, "{path}: {}", reply.body);
+    }
+    drop(lock);
+    drop(store);
+
+    std::fs::write(&db, b"invalid workflow database").unwrap();
+    for path in [&step, &events] {
+        let reply = harness.send("GET", path, None).await;
+        assert_eq!(
+            reply.status,
+            StatusCode::SERVICE_UNAVAILABLE,
+            "{}",
+            reply.body
+        );
+        assert_eq!(
+            reply.json()["error"]["code"],
+            "workflow_observer_unavailable"
+        );
+    }
+}
+
+#[tokio::test]
+async fn step_and_event_routes_require_bearer_authentication() {
+    let harness = Harness::with(HarnessOptions {
+        token: "fixture-token".into(),
+        ..Default::default()
+    });
+    for path in [
+        format!("{LIST}/missing/steps/review"),
+        format!("{LIST}/missing/events"),
+    ] {
+        assert_eq!(
+            harness.send("GET", &path, None).await.status,
+            StatusCode::UNAUTHORIZED
+        );
+        let authorized = harness
+            .send_with(
+                "GET",
+                &path,
+                None,
+                &[("authorization", b"Bearer fixture-token")],
+            )
+            .await;
+        assert_eq!(authorized.status, StatusCode::NOT_FOUND);
+    }
+}

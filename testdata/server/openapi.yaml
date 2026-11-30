@@ -138,6 +138,102 @@ components:
           maxItems: 256
           items: {$ref: '#/components/schemas/WorkflowObserverNode'}
       required: [summary, model, forked_from_run_id, input, input_truncated, steps]
+    WorkflowObserverStepSource:
+      type: object
+      description: The run, step and attempt a reused step result came from.
+      properties:
+        run_id: {type: string, maxLength: 256}
+        step_id: {type: string, maxLength: 256}
+        attempt: {type: [integer, "null"], minimum: 0}
+      required: [run_id, step_id, attempt]
+    WorkflowObserverAttempt:
+      type: object
+      properties:
+        attempt: {type: integer, minimum: 1}
+        status:
+          type: string
+          description: Stored attempt status.
+          enum: [running, succeeded, failed, canceled, interrupted]
+        started_at: {type: string, format: date-time}
+        finished_at: {type: [string, "null"], format: date-time}
+        elapsed_secs:
+          type: [integer, "null"]
+          minimum: 0
+          description: >
+            Whole seconds. `finished_at - started_at` when both exist; the time
+            of the read minus `started_at` only while the attempt status is
+            `running`; otherwise null. Never negative.
+        error: {type: string, maxLength: 2048, description: The first 2,048 characters of the stored error.}
+      required: [attempt, status, started_at, finished_at, elapsed_secs, error]
+    WorkflowObserverApprovalRequest:
+      type: object
+      properties:
+        id: {type: string, maxLength: 256}
+        status: {type: string, enum: [pending, approved, rejected, canceled]}
+        prompt: {type: string, maxLength: 2048, description: The first 2,048 characters of the request prompt.}
+        prompt_truncated: {type: boolean}
+        created_at: {type: string, format: date-time}
+        responded_at: {type: [string, "null"], format: date-time}
+      required: [id, status, prompt, prompt_truncated, created_at, responded_at]
+    WorkflowObserverEvent:
+      type: object
+      properties:
+        seq: {type: integer, format: int64}
+        occurred_at: {type: string, format: date-time}
+        kind: {type: string, maxLength: 256, description: "Stored event kind, for example step_started or run_failed."}
+        step_id: {type: string, maxLength: 256, description: Empty for run-level events.}
+        status: {type: string, maxLength: 256}
+      required: [seq, occurred_at, kind, step_id, status]
+    WorkflowObserverEventPage:
+      type: object
+      properties:
+        events:
+          type: array
+          maxItems: 200
+          description: Ascending by `seq`; every `seq` is greater than the requested `after`.
+          items: {$ref: '#/components/schemas/WorkflowObserverEvent'}
+        next_after:
+          type: integer
+          format: int64
+          description: The last returned `seq`, or the requested `after` when `events` is empty.
+        more: {type: boolean, description: True when more events exist after `next_after`.}
+      required: [events, next_after, more]
+    WorkflowObserverStepDetail:
+      type: object
+      properties:
+        run: {type: string, maxLength: 256}
+        step: {type: string, maxLength: 256}
+        kind: {type: string, enum: [agent, approval, handoff]}
+        status:
+          type: string
+          enum: [pending, ready, running, waiting, succeeded, failed, canceled, interrupted]
+        attempt: {type: integer, minimum: 0, description: Stored current attempt number; 0 before the first attempt.}
+        prompt: {type: string, maxLength: 2048}
+        prompt_truncated: {type: boolean}
+        result: {type: string, maxLength: 2048}
+        result_truncated: {type: boolean}
+        source:
+          oneOf:
+            - {$ref: '#/components/schemas/WorkflowObserverStepSource'}
+            - {type: "null"}
+          description: Set when the step result was reused from another run.
+        attempts:
+          type: array
+          maxItems: 64
+          description: Ascending by attempt number; the newest 64 when there are more.
+          items: {$ref: '#/components/schemas/WorkflowObserverAttempt'}
+        attempts_truncated: {type: boolean}
+        approval:
+          oneOf:
+            - {$ref: '#/components/schemas/WorkflowObserverApprovalRequest'}
+            - {type: "null"}
+        events:
+          type: array
+          maxItems: 64
+          description: Events of this step, ascending by `seq`; the newest 64 when there are more.
+          items: {$ref: '#/components/schemas/WorkflowObserverEvent'}
+        events_truncated: {type: boolean}
+      required: [run, step, kind, status, attempt, prompt, prompt_truncated, result, result_truncated, source, attempts, attempts_truncated, approval, events, events_truncated]
     InputId:
       type: string
       minLength: 1
@@ -1809,6 +1905,78 @@ paths:
           content:
             application/json:
               schema: {$ref: '#/components/schemas/WorkflowObserverRunDetail'}
+        '401': {description: Bearer authentication required}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {description: "Run absent or owned by another workspace (code workflow_run_not_found)"}
+        '503': {description: "Workflow storage unavailable (code workflow_observer_unavailable)"}
+  /v1/observer/workflows/{run}/steps/{step}:
+    get:
+      summary: Read one step of a persisted workflow run with prompt, attempts and events
+      description: >
+        Read-only. Reads the shared workflow database directly: no workflow
+        runtime or controller is composed and the workflow lock is not taken,
+        so the route answers while another process owns the workspace's
+        workflow lock. Absent storage is an empty result; unreadable, invalid
+        or oversized storage returns 503. Statuses are stored values. Requires
+        the server token (or the Unix socket).
+        Text fields are cut at 2,048 characters with a `*_truncated` flag;
+        at most the newest 64 attempts and 64 step events are returned. A run
+        or step id longer than 256 characters is not looked up.
+      parameters:
+        - {name: run, in: path, required: true, schema: {type: string, maxLength: 256}}
+        - {name: step, in: path, required: true, schema: {type: string, maxLength: 256}}
+        - name: workspace
+          in: query
+          required: false
+          description: Workspace to read; defaults to the startup workspace. Admitted as in GET /v1/workflows.
+          schema: {type: string}
+      responses:
+        '200':
+          description: Step detail
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/WorkflowObserverStepDetail'}
+        '401': {description: Bearer authentication required}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {description: "Run or step absent, or run owned by another workspace (code workflow_step_not_found)"}
+        '503': {description: "Workflow storage unavailable (code workflow_observer_unavailable)"}
+  /v1/observer/workflows/{run}/events:
+    get:
+      summary: Page through the events of one persisted workflow run
+      description: >
+        Read-only. Reads the shared workflow database directly: no workflow
+        runtime or controller is composed and the workflow lock is not taken,
+        so the route answers while another process owns the workspace's
+        workflow lock. Absent storage is an empty result; unreadable, invalid
+        or oversized storage returns 503. Statuses are stored values. Requires
+        the server token (or the Unix socket).
+        Events are ascending by `seq`. Pass the returned `next_after` as
+        `after` to continue while `more` is true. A run id longer than 256
+        characters is not looked up.
+      parameters:
+        - {name: run, in: path, required: true, schema: {type: string, maxLength: 256}}
+        - name: workspace
+          in: query
+          required: false
+          description: Workspace to read; defaults to the startup workspace. Admitted as in GET /v1/workflows.
+          schema: {type: string}
+        - name: after
+          in: query
+          required: false
+          description: Return events with `seq` greater than this value. Defaults to 0.
+          schema: {type: integer, format: int64, minimum: 0, default: 0}
+        - name: limit
+          in: query
+          required: false
+          description: Maximum events returned, 1 to 200. Defaults to 200.
+          schema: {type: integer, minimum: 1, maximum: 200, default: 200}
+      responses:
+        '200':
+          description: One page of events
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/WorkflowObserverEventPage'}
+        '400': {description: "after negative (code invalid_after), limit 0 or above 200 (code invalid_limit), or a value that is not an integer"}
         '401': {description: Bearer authentication required}
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {description: "Run absent or owned by another workspace (code workflow_run_not_found)"}

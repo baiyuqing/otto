@@ -10,6 +10,7 @@ use ratatui::{
 
 use super::{
     Page,
+    step::{StepView, push_step_sections},
     text::{
         Clock, fit, format_duration, item_segments, push_wrapped, status_color, status_glyph,
         status_style, text_lines,
@@ -17,7 +18,7 @@ use super::{
 };
 
 /// Rendered content lines per view; further lines are dropped.
-const MAX_DETAIL_LINES: usize = 400;
+pub(super) const MAX_DETAIL_LINES: usize = 1_000;
 
 impl Page {
     pub(super) fn selected_node<'a>(&self, detail: &'a RunDetail) -> Option<&'a Node> {
@@ -36,7 +37,7 @@ impl Page {
         let Some(node) = self.selected_node(detail) else {
             return;
         };
-        let lines = step_lines(detail, node, clock, area.width as usize);
+        let lines = step_lines(detail, node, self.step_view(), clock, area.width as usize);
         self.render_scrolled(frame, area, lines);
     }
 
@@ -77,7 +78,13 @@ fn dim() -> Style {
     Style::default().fg(Color::DarkGray)
 }
 
-fn step_lines(detail: &RunDetail, node: &Node, clock: &Clock, width: usize) -> Vec<Line<'static>> {
+fn step_lines(
+    detail: &RunDetail,
+    node: &Node,
+    step: StepView<'_>,
+    clock: &Clock,
+    width: usize,
+) -> Vec<Line<'static>> {
     let mut out: Vec<Line<'static>> = Vec::new();
     let color = status_style(&node.status);
     push_wrapped(
@@ -157,6 +164,7 @@ fn step_lines(detail: &RunDetail, node: &Node, clock: &Clock, width: usize) -> V
             }
         }
     }
+    push_step_sections(&mut out, step, clock, width);
     out.truncate(MAX_DETAIL_LINES);
     out
 }

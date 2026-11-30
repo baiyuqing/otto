@@ -15,6 +15,9 @@ use otto::memory::{Candidate, ReviewDecision};
 use otto::sandbox::config_edit::SandboxChange;
 use otto::subagent::record::{ListQuery, ListResult, TaskRow};
 
+/// Events read per request; the server default and maximum.
+pub(super) const WORKFLOW_EVENTS_LIMIT: usize = 200;
+
 /// Bounded single-line rendering of untrusted workflow configuration.
 pub(super) fn workflow_display_text(value: &str) -> String {
     value
@@ -66,6 +69,16 @@ pub(crate) enum Request {
         limit: usize,
     },
     WorkflowRun(String),
+    /// One step's on-demand detail.
+    WorkflowStep {
+        run: String,
+        step: String,
+    },
+    /// Run events with a sequence number greater than `after` (one page).
+    WorkflowEvents {
+        run: String,
+        after: i64,
+    },
     AgentDetail {
         parent: String,
         id: String,
@@ -160,6 +173,15 @@ pub(crate) enum Reply {
     WorkflowRun {
         run: String,
         detail: Option<otto::workflow::observer::RunDetail>,
+    },
+    WorkflowStep {
+        run: String,
+        step: String,
+        detail: Option<otto::workflow::observer::StepDetail>,
+    },
+    WorkflowEvents {
+        run: String,
+        page: Option<otto::workflow::observer::EventPage>,
     },
     AgentDetail {
         row: TaskRow,

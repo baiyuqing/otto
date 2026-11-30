@@ -14,12 +14,16 @@ use ratatui::{
 mod detail;
 mod graph;
 mod picker;
+mod step;
 mod text;
+mod timeline;
 
 #[cfg(test)]
 mod tests;
 
+pub(crate) use step::StepFetch;
 use text::{Clock, fit, format_duration, put, put_line, status_color, status_glyph};
+pub(crate) use timeline::TimelineFetch;
 
 const ACCENT: Color = Color::Cyan;
 const MAX_RUNS: usize = 256;
@@ -44,6 +48,8 @@ enum View {
     Details,
     Picker,
     RunInfo,
+    /// Event timeline of the selected run.
+    Timeline,
 }
 
 #[derive(Default, Debug, Clone, PartialEq, Eq)]
@@ -73,6 +79,8 @@ pub(crate) struct Page {
     scroll: u16,
     max_scroll: Cell<u16>,
     page_rows: Cell<u16>,
+    step_read: step::StepRead,
+    timeline: timeline::Timeline,
 }
 
 impl Page {
@@ -179,6 +187,13 @@ impl Page {
             KeyCode::Char('i') if self.detail.is_some() && self.view != View::RunInfo => {
                 self.set_view(View::RunInfo);
             }
+            KeyCode::Char('t')
+                if self.run.is_some()
+                    && matches!(self.view, View::Graph | View::Details | View::RunInfo) =>
+            {
+                self.set_view(View::Timeline);
+                self.open_timeline();
+            }
             KeyCode::Enter if self.view == View::Graph => {
                 if self.node.is_some() && self.detail.is_some() {
                     self.set_view(View::Details);
@@ -189,6 +204,8 @@ impl Page {
             {
                 self.navigate(key);
             }
+            KeyCode::PageUp if self.view == View::Timeline => self.scroll_timeline(false),
+            KeyCode::PageDown if self.view == View::Timeline => self.scroll_timeline(true),
             KeyCode::PageUp => self.scroll_page(false),
             KeyCode::PageDown => self.scroll_page(true),
             _ => {}
@@ -274,6 +291,10 @@ impl Page {
             self.render_picker(frame, body, clock);
             return;
         }
+        if self.view == View::Timeline {
+            self.render_timeline(frame, body, clock);
+            return;
+        }
         let Some(detail) = &self.detail else {
             if self.run.is_none() && matches!(self.read, ReadState::Ready | ReadState::Failed(_)) {
                 put(
@@ -343,11 +364,12 @@ impl Page {
     fn hints(&self, wide: bool) -> &'static str {
         match self.view {
             View::Graph if wide => {
-                "←/→ deps  ↑/↓ peers  Enter detail  PgUp/PgDn scroll  i run  r runs  Esc back"
+                "←/→ deps  ↑/↓ peers  Enter detail  PgUp/PgDn scroll  t events  i run  r runs  Esc back"
             }
-            View::Graph => "←/→ deps  ↑/↓ peers  Enter detail  i run  r runs  Esc back",
-            View::Details => "PgUp/PgDn scroll  i run  r runs  Esc back",
-            View::RunInfo => "PgUp/PgDn scroll  r runs  Esc back",
+            View::Graph => "←/→ deps  ↑/↓ peers  Enter detail  t events  i run  r runs  Esc back",
+            View::Details => "PgUp/PgDn scroll  t events  i run  r runs  Esc back",
+            View::RunInfo => "PgUp/PgDn scroll  t events  r runs  Esc back",
+            View::Timeline => "PgUp/PgDn scroll  Esc back",
             View::Picker => "↑/↓ select  Enter open  Esc cancel",
         }
     }

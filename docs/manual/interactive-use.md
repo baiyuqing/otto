@@ -335,13 +335,20 @@ selection.
 | `Enter` | Show the selected step's details on the whole page |
 | `PgUp`/`PgDn` | Scroll the details |
 | `i` | Show the run's model, times, fork source and input (first 512 characters) |
+| `t` | Show the run's events, newest at the bottom |
 | `r` | Choose another run |
 | `Esc` | Return to the graph, or from the graph to the conversation |
 
 At 120 columns or more, the details of the selected step stay beside the graph
 and follow the selection. They list the step's kind, agent, attempt, start and
 end times, duration, the status of each prerequisite and dependent step, and
-the error with its own line breaks. Times use the terminal's time zone.
+the error with its own line breaks. Below that they show each attempt with its
+status, start time, duration and the first line of its error; for an approval
+step the request's status, times and prompt; the step's prompt and result (the
+first 2,048 characters of each); and the step's events. These are read when
+you select the step and refreshed every 2 seconds until the step has finished.
+The event list (`t`) follows the newest events until you scroll up with
+`PgUp`. Times use the terminal's time zone.
 The observer is read-only: opening a gate's details does not decide it.
 An attached terminal reads the server session's workspace, not the local
 terminal's files. Update both `otto` and `otto serve` when upgrading. Other

@@ -1,5 +1,6 @@
 use super::*;
 mod workflow;
+mod workflow_detail;
 use crate::tui::interaction::{Action as SurfaceAction, Field, Row};
 use otto_core::agent::steering::{Message as SteerMessage, Status};
 use std::sync::{

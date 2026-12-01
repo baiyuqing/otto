@@ -70,10 +70,129 @@ fn arbitrary_paths_and_unknown_arguments_are_rejected() {
 }
 
 #[tokio::test]
+async fn memory_trend_sampling_belongs_to_execution_not_ui_state() {
+    use super::super::{
+        app::{App, Backend},
+        turns::{drive_local_turn, drive_turn},
+    };
+    use ratatui::{Terminal, backend::TestBackend};
+    use tokio::sync::mpsc;
+    use tokio_util::sync::CancellationToken;
+
+    let workspace = tempfile::tempdir().unwrap();
+    let sessions = tempfile::tempdir().unwrap();
+    let controller = otto::fixtures::controller(workspace.path(), sessions.path()).await;
+    let backend = Backend::Local(&controller);
+    let mut app = App::new(&backend);
+    let mut terminal = Terminal::new(TestBackend::new(120, 24)).unwrap();
+    let (_keys, mut keys) = mpsc::channel(1);
+    let cancel = CancellationToken::new();
+
+    // A stale presentation state must not turn an authentication operation into
+    // an agent execution, even if its future fails before emitting any events.
+    app.start_turn();
+    let (_sender, mut events) = mpsc::unbounded_channel();
+    let result = drive_turn(
+        &mut app,
+        &mut terminal,
+        &mut keys,
+        &mut events,
+        &cancel,
+        &backend,
+        async { Err::<(), _>("startup") },
+        |_, _| {},
+    )
+    .await;
+    assert_eq!(result, Err("startup"));
+    assert_eq!(app.memory_trend.completed, 0);
+
+    for (index, outcome) in [Ok(()), Err("startup"), Err("cancelled")]
+        .into_iter()
+        .enumerate()
+    {
+        let turn = cancel.child_token();
+        if outcome == Err("cancelled") {
+            turn.cancel();
+        }
+        let (sender, mut events) = mpsc::unbounded_channel();
+        sender
+            .send(super::super::WireEvent {
+                event_type: "frontend_notice".into(),
+                text: "last event".into(),
+                ..Default::default()
+            })
+            .unwrap();
+        // No start_turn prerequisite: eligibility is owned by this execution.
+        // A presentation transition while draining cannot revoke that ownership.
+        let result = drive_local_turn(
+            &mut app,
+            &mut terminal,
+            &mut keys,
+            &mut events,
+            &turn,
+            &controller,
+            async { outcome },
+            |app, event| {
+                app.start_operation("authentication");
+                app.push_system(event.text.clone());
+            },
+        )
+        .await;
+        assert_eq!(result, outcome);
+        assert_eq!(app.memory_trend.completed, index as u64 + 1);
+        let json: serde_json::Value =
+            serde_json::from_str(&app.memory_trend.json().unwrap()).unwrap();
+        assert_eq!(json["samples"][index]["history_entries"], app.entries.len());
+
+        // Duplicate/trailing wire events in another operation do not resample.
+        drive_turn(
+            &mut app,
+            &mut terminal,
+            &mut keys,
+            &mut events,
+            &cancel,
+            &backend,
+            async { Ok::<(), ()>(()) },
+            |_, _| {},
+        )
+        .await
+        .unwrap();
+        app.end_turn();
+        app.end_turn();
+        assert_eq!(app.memory_trend.completed, index as u64 + 1);
+    }
+}
+
+#[tokio::test]
+async fn memory_trend_empty_wake_does_not_start_an_execution() {
+    use super::super::{
+        app::{App, Backend},
+        operations::run_wake,
+    };
+    use ratatui::{Terminal, backend::TestBackend};
+    let workspace = tempfile::tempdir().unwrap();
+    let sessions = tempfile::tempdir().unwrap();
+    let controller = otto::fixtures::controller(workspace.path(), sessions.path()).await;
+    let mut app = App::new(&Backend::Local(&controller));
+    let mut terminal = Terminal::new(TestBackend::new(120, 24)).unwrap();
+    let (_keys, mut keys) = tokio::sync::mpsc::channel(1);
+    run_wake(
+        &mut app,
+        &mut terminal,
+        &mut keys,
+        &controller,
+        &tokio_util::sync::CancellationToken::new(),
+    )
+    .await
+    .unwrap();
+    assert_eq!(app.memory_trend.completed, 0);
+}
+
+#[tokio::test]
 async fn memory_trend_local_turn_and_command_export_smoke() {
     use super::super::{
         app::{App, Backend},
-        turns::drive_turn,
+        turns::{drive_local_turn, drive_turn},
     };
     use ratatui::{Terminal, backend::TestBackend};
     use tokio_util::sync::CancellationToken;
@@ -87,13 +206,13 @@ async fn memory_trend_local_turn_and_command_export_smoke() {
     let (_keys, mut keys) = tokio::sync::mpsc::channel(1);
     let (_events, mut events) = tokio::sync::mpsc::unbounded_channel();
     let cancel = CancellationToken::new();
-    drive_turn(
+    drive_local_turn(
         &mut app,
         &mut terminal,
         &mut keys,
         &mut events,
         &cancel,
-        &backend,
+        &controller,
         async { Ok::<_, ()>(()) },
         |_, _| {},
     )

@@ -36,13 +36,13 @@ pub(super) async fn run_wake<B: Backend>(
         let mut sink = |event: Event| {
             let _ = events.send(wire_frame(&event));
         };
-        drive_turn(
+        drive_local_turn(
             app,
             terminal,
             keys,
             &mut received,
             &turn,
-            &app::Backend::Local(controller),
+            controller,
             wake.run(&mut sink, &turn),
             |app, event| {
                 if app.apply_event(event) {
@@ -97,13 +97,13 @@ pub(super) async fn run_compact<B: Backend>(
         let mut sink = |event: Event| {
             let _ = events.send(wire_frame(&event));
         };
-        drive_turn(
+        drive_local_turn(
             app,
             terminal,
             keys,
             &mut received,
             &turn,
-            &app::Backend::Local(controller),
+            controller,
             controller.compact(&focus, &mut sink, &turn),
             |app, event| {
                 if let Some(compaction) = event

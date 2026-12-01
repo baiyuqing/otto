@@ -112,7 +112,6 @@ pub(crate) struct App {
     /// single-line item per banner row instead of appended to the transcript.
     composer_notice: Option<ComposerNotice>,
     pub(super) memory_trend: super::memory_trend::MemoryTrend,
-    pub(super) sample_memory_on_completion: bool,
     /// The newest guidance the active run has queued, painted only from a
     /// back-end read: the TUI never guesses what the run accepted.
     pub queued_steer: Option<otto_core::agent::steering::Message>,
@@ -235,7 +234,6 @@ impl App {
             noticed_unresolved_inputs: Default::default(),
             composer_notice: None,
             memory_trend: Default::default(),
-            sample_memory_on_completion: false,
             queued_steer: None,
             pending_steers: Vec::new(),
             steering_generation: None,

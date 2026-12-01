@@ -12,6 +12,7 @@
 //! canceled` text before any store call.
 
 use std::fmt::Write as _;
+pub(crate) mod project_learning;
 use std::sync::Arc;
 
 use chrono::Utc;
@@ -32,12 +33,15 @@ use crate::memory::{
 
 const MEMORY_SEARCH_LIMIT: usize = 20;
 const MEMORY_SEARCH_TOKEN_BUDGET: usize = 4000;
+type SourceSessionStatus = dyn Fn(&str) -> &'static str + Send + Sync;
 
 /// Reads the records this session is bound to.
 pub(crate) struct MemorySearchTool {
     service: Arc<Service>,
     scopes: Vec<Scope>,
     max_output_bytes: usize,
+    pub(crate) session: Option<Arc<dyn otto_session::SessionHandle>>,
+    pub(crate) source_status: Option<Box<SourceSessionStatus>>,
 }
 
 impl MemorySearchTool {
@@ -46,6 +50,8 @@ impl MemorySearchTool {
             service,
             scopes,
             max_output_bytes,
+            session: None,
+            source_status: None,
         }
     }
 }
@@ -56,6 +62,10 @@ struct MemorySearchArgs {
     #[serde(default)]
     query: String,
     id: Option<String>,
+    #[serde(default)]
+    workspace_inventory: bool,
+    #[serde(default)]
+    cursor: String,
 }
 
 /// The schema advertised for `memory_search`.
@@ -68,7 +78,8 @@ pub fn memory_search_definition() -> ToolDefinition {
             records. A search returns active records only. An id lookup returns the \
             record in any state and shows state, and superseded_by when set. \
             Previous turns retain only record IDs; use id to read the \
-            current scope and revision before proposing an update or forget.",
+             current scope and revision before proposing an update or forget. For a project's \
+             inventory and Markdown locations use workspace_inventory and follow next_cursor.",
         json!({
             "type": "object",
             "additionalProperties": false,
@@ -77,6 +88,8 @@ pub fn memory_search_definition() -> ToolDefinition {
                     "type": "string",
                     "description": "Space-separated terms matched as case-insensitive substrings of text, kind, key and labels; empty lists recently updated active records"
                 },
+                "workspace_inventory": {"type":"boolean","description":"Page this project's records with file locations, independently of recall"},
+                "cursor": {"type":"string","description":"Continuation from a workspace inventory page"},
                 "id": {
                     "type": "string",
                     "description": "Exact record ID to look up in this session's scopes in any state; the output shows the record state; omit query when using id"
@@ -107,7 +120,77 @@ impl Tool for MemorySearchTool {
         if cancel.is_cancelled() {
             return error_result(CONTEXT_CANCELED);
         }
-        let records = if let Some(id) = args.id {
+        let mut content = String::new();
+        let exact_lookup = args.id.is_some();
+        let root = self
+            .session
+            .as_ref()
+            .and_then(|s| {
+                s.messages()
+                    .into_iter()
+                    .rev()
+                    .find(|m| m.role == otto_core::model::Role::User)
+            })
+            .and_then(|m| m.input_provenance)
+            .filter(|facts| facts.transport == otto_core::model::InputTransport::Local)
+            .and_then(|_| self.service.directory())
+            .unwrap_or_else(|| std::path::Path::new("~/.otto/memory"));
+        let records = if args.workspace_inventory {
+            if args.id.is_some() || !args.query.is_empty() {
+                return error_result("use workspace_inventory separately from id or query");
+            }
+            let Some(scope) = self
+                .scopes
+                .iter()
+                .find(|s| s.namespace == crate::memory::NAMESPACE_WORKSPACE)
+            else {
+                return error_result("no bound workspace");
+            };
+            let (now, cursor) = if args.cursor.is_empty() {
+                if let Err(error) = self.service.refresh_indexes() {
+                    return error_result(error);
+                }
+                (Utc::now(), String::new())
+            } else if let Some((stamp, position)) = args.cursor.split_once('|')
+                && let Ok(time) = stamp.parse::<chrono::DateTime<Utc>>()
+                && !position.is_empty()
+            {
+                (time, position.to_owned())
+            } else {
+                return error_result("invalid workspace inventory cursor");
+            };
+            let page = match self.service.list(&crate::memory::ListRequest {
+                scopes: vec![scope.clone()],
+                limit: MEMORY_SEARCH_LIMIT,
+                cursor,
+                now,
+                ..Default::default()
+            }) {
+                Ok(page) => page,
+                Err(error) => return error_result(error),
+            };
+            let continuation = if page.next_cursor.is_empty() {
+                String::new()
+            } else {
+                format!("{}|{}", now.to_rfc3339(), page.next_cursor)
+            };
+            if page.records.is_empty() && continuation.is_empty() && args.cursor.is_empty() {
+                return text_result("No active records in this workspace.");
+            }
+            let _ = writeln!(
+                content,
+                "Store host: {}/workspaces/{}/MEMORY.md\nnext_cursor={}",
+                root.display(),
+                crate::memory::files::scope_directory(&scope.id),
+                continuation
+            );
+            page.records
+                .into_iter()
+                .filter(|r| r.effective(now))
+                .collect()
+        } else if !args.cursor.is_empty() {
+            return error_result("cursor requires workspace_inventory");
+        } else if let Some(id) = args.id {
             if !args.query.is_empty() {
                 return error_result("use either id or query, not both");
             }
@@ -139,7 +222,7 @@ impl Tool for MemorySearchTool {
                 Err(error) => return error_result(error),
             }
         };
-        if records.is_empty() {
+        if records.is_empty() && content.is_empty() {
             return ToolResult {
                 content: "no matching records".into(),
                 persisted: Some(PersistedOverride::turn("0 records")),
@@ -148,9 +231,49 @@ impl Tool for MemorySearchTool {
             };
         }
 
-        let mut content = String::new();
         let mut ids = Vec::with_capacity(records.len());
         for record in &records {
+            let _ = writeln!(
+                content,
+                "Store host: {}/records/{}.md",
+                root.display(),
+                record.id
+            );
+            if !record.source.session_id.is_empty() {
+                let _ = writeln!(
+                    content,
+                    "Source: session={} messages={}",
+                    record.source.session_id,
+                    record.source.message_ids.join(",")
+                );
+                if exact_lookup && let Some(status) = &self.source_status {
+                    let _ = writeln!(
+                        content,
+                        "Source session status: {}",
+                        status(&record.source.session_id)
+                    );
+                }
+            }
+            if exact_lookup && let Some(session) = &self.session {
+                let turns: Vec<String> = session
+                    .memory_references()
+                    .into_iter()
+                    .filter(|turn| turn.records.iter().any(|r| r.id == record.id))
+                    .map(|turn| turn.user_message_id)
+                    .collect();
+                let _ = writeln!(
+                    content,
+                    "Recorded recall in this session (user message IDs): {:?}",
+                    turns
+                );
+            }
+            if args.workspace_inventory {
+                let _ = writeln!(
+                    content,
+                    "Topic: {}",
+                    record.labels.first().unwrap_or(&record.kind)
+                );
+            }
             let _ = writeln!(
                 content,
                 "applicability={} evidence={}",
@@ -195,6 +318,7 @@ impl Tool for MemorySearchTool {
 
 /// Proposes a record for human review.
 pub(crate) struct RememberTool {
+    pub(crate) project_learning: Option<project_learning::ProjectLearning>,
     service: Arc<Service>,
     user_scope: Scope,
     workspace_scope: Scope,
@@ -210,6 +334,7 @@ impl RememberTool {
             user_scope,
             workspace_scope,
             advisor: None,
+            project_learning: None,
             session_id: String::new(),
             turn_origin: None,
         }
@@ -235,6 +360,8 @@ impl RememberTool {
 #[derive(Debug, Default, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct RememberArgs {
+    #[serde(default)]
+    project_correction: bool,
     #[serde(default)]
     kind: String,
     #[serde(default)]
@@ -277,6 +404,7 @@ pub fn remember_definition() -> ToolDefinition {
             "type": "object",
             "additionalProperties": false,
             "properties": {
+                "project_correction": {"type":"boolean","description":"Capture an explicit lasting project convention; text must quote the current user message exactly; supply a stable key"},
                 "kind": {"type": "string", "description": "Record category, e.g. preference, instruction, fact"},
                 "key": {"type": "string", "description": "Stable key for updating this record later"},
                 "text": {"type": "string", "description": "Text to remember"},
@@ -399,6 +527,24 @@ impl Tool for RememberTool {
             },
             ..ProposeRequest::default()
         };
+        if args.project_correction {
+            let Some(learning) = &self.project_learning else {
+                return error_result("automatic project learning is unavailable");
+            };
+            if request.scope != self.workspace_scope
+                || args.condition_changed
+                || args.evidence.is_some()
+            {
+                return error_result(
+                    "automatic project learning requires a plain workspace correction",
+                );
+            }
+            let local = self.turn_origin.as_ref().and_then(|origin| origin.get())
+                == Some(otto_session::origin::Origin::terminal());
+            return learning
+                .capture(&self.service, &self.user_scope, request, cancel, local)
+                .await;
+        }
         if args.condition_changed {
             // Lifecycle candidates carry only routing/provenance and a reason.
             // Review applies NeedsReview to the existing target and retains its anchors.
@@ -430,6 +576,7 @@ impl Tool for RememberTool {
 
 /// Proposes forgetting a record for human review.
 pub(crate) struct ForgetTool {
+    pub(crate) project_learning: Option<project_learning::ProjectLearning>,
     service: Arc<Service>,
     scopes: Vec<Scope>,
     session_id: String,
@@ -439,6 +586,7 @@ pub(crate) struct ForgetTool {
 impl ForgetTool {
     pub fn new(service: Arc<Service>, scopes: Vec<Scope>) -> Self {
         Self {
+            project_learning: None,
             service,
             scopes,
             session_id: String::new(),
@@ -531,7 +679,7 @@ impl Tool for ForgetTool {
                 origin.as_str().to_owned(),
             );
         }
-        proposal_result(self.service.propose(&ProposeRequest {
+        let mut proposal = ProposeRequest {
             action: CandidateAction::Forget,
             scope,
             metadata,
@@ -544,7 +692,57 @@ impl Tool for ForgetTool {
                 ..Provenance::default()
             },
             ..ProposeRequest::default()
-        }))
+        };
+        if proposal.scope.namespace == crate::memory::NAMESPACE_WORKSPACE
+            && let Some(learning) = &self.project_learning
+            && let Ok((source, _)) =
+                project_learning::source(&learning.input, learning.session.as_ref(), "")
+        {
+            let reference = RecordRef {
+                scope: proposal.scope.clone(),
+                id: proposal.target_id.clone(),
+            };
+            let current = match self.service.get(&reference) {
+                Ok(record) => record,
+                Err(error) => return error_result(error),
+            };
+            if current.revision != proposal.base_revision {
+                return error_result("record revision has changed");
+            }
+            if current
+                .metadata
+                .get(crate::memory::PROJECT_CORRECTION)
+                .is_some_and(|v| v == "1")
+            {
+                proposal.source = source;
+                let candidate = match self.service.propose_project_correction(&proposal) {
+                    Ok(candidate) => candidate,
+                    Err(error) => return error_result(error),
+                };
+                if let Err(error) = crate::memory::approval::await_project_review(
+                    &learning.approvals,
+                    &learning.workspace,
+                    &self.scopes,
+                    &candidate,
+                    cancel,
+                )
+                .await
+                {
+                    return error_result(error);
+                }
+                if self.service.get_tombstone(&reference).is_ok() {
+                    return text_result(format!(
+                        "Forgot project memory {}. The original conversation is unchanged.",
+                        reference.id
+                    ));
+                }
+                return text_result(format!(
+                    "No confirmed deletion. Review candidate {}.",
+                    candidate.id
+                ));
+            }
+        }
+        proposal_result(self.service.propose(&proposal))
     }
 }
 

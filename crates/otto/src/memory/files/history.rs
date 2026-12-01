@@ -236,6 +236,7 @@ impl FileStore {
         snapshot: &Snapshot,
         tombstone: &Tombstone,
         forgotten_at: DateTime<Utc>,
+        deciding_candidate: Option<&str>,
     ) -> Result<Vec<ForgetCleanupEntry>> {
         let mut cleanup = vec![ForgetCleanupEntry {
             copy: format!("records/{}.md", tombstone.id),
@@ -253,7 +254,8 @@ impl FileStore {
             },
         });
         for candidate in &snapshot.candidates {
-            if candidate.state != CandidateState::Pending
+            if deciding_candidate == Some(&candidate.id)
+                || candidate.state != CandidateState::Pending
                 || candidate.target_id != tombstone.id
                 || candidate.proposed.scope != tombstone.scope
             {
@@ -261,7 +263,7 @@ impl FileStore {
             }
             let rejected = super::candidates::reject_pending_candidate(
                 candidate,
-                forgotten_at,
+                forgotten_at.max(candidate.created_at),
                 Some(Origin::Human),
             );
             validate_candidate(&rejected).map_err(|_| Error::new(ErrorKind::Corrupt))?;
@@ -299,7 +301,7 @@ impl FileStore {
     /// the deleted live revision was one above the highest history revision.
     pub(super) fn recover_history(&self, snapshot: &Snapshot) -> Result<()> {
         for tombstone in &snapshot.tombstones {
-            self.remove_history_directory(&tombstone.id)?;
+            self.forget_cleanup(snapshot, tombstone, tombstone.forgotten_at, None)?;
         }
         let listing = std::fs::read_dir(self.root.join("history"))
             .map_err(|_| Error::new(ErrorKind::Unavailable))?;

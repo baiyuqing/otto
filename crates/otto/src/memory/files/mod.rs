@@ -28,6 +28,8 @@ mod history;
 mod lifecycle;
 mod records;
 mod retrieve;
+mod workspace_index;
+pub(crate) use workspace_index::scope_directory;
 #[cfg(test)]
 mod tests;
 
@@ -277,6 +279,9 @@ impl FileStore {
         }
         store.recover_history(&snapshot)?;
         store.archive_decided_candidates(&snapshot)?;
+        let mut recovered = store.snapshot_raw()?;
+        store.reconcile_evidence(&mut recovered)?;
+        store.refresh_workspace_indexes(&recovered)?;
         drop(lock);
         Ok(store)
     }
@@ -327,12 +332,17 @@ impl FileStore {
         let mut snapshot = self.snapshot_raw()?;
         self.reconcile_evidence(&mut snapshot)?;
         let result = body(&snapshot)?;
-        let mut after = self.snapshot_raw()?;
-        self.reconcile_evidence(&mut after)?;
+        self.snapshot_raw()
+            .and_then(|mut after| {
+                self.reconcile_evidence(&mut after)?;
+                self.refresh_workspace_indexes(&after)
+            })
+            .map_err(|_| Error::new(ErrorKind::CommitUnknown))?;
         Ok(result)
     }
 
     fn put_record(&self, record: &Record) -> Result<()> {
+        self.invalidate_workspace_index(&record.scope)?;
         publish_at(
             &self.root,
             "records",
@@ -343,6 +353,7 @@ impl FileStore {
     }
 
     fn put_tombstone(&self, tombstone: &Tombstone) -> Result<()> {
+        self.invalidate_workspace_index(&tombstone.scope)?;
         publish_at(
             &self.root,
             "tombstones",
@@ -375,6 +386,7 @@ impl FileStore {
         let _lock = acquire(&self.root, self.busy_timeout)?;
         let mut snapshot = self.snapshot_raw()?;
         self.reconcile_evidence(&mut snapshot)?;
+        self.refresh_workspace_indexes(&snapshot)?;
         Ok(snapshot)
     }
 
@@ -535,6 +547,16 @@ impl FileStore {
 }
 
 impl crate::memory::MemoryStore for FileStore {
+    fn refresh_indexes(&self) -> Result<()> {
+        let _lock = acquire(&self.root, self.busy_timeout)?;
+        let mut snapshot = self.snapshot_raw()?;
+        self.reconcile_evidence(&mut snapshot)?;
+        self.refresh_workspace_indexes(&snapshot)
+    }
+    fn directory(&self) -> Option<&Path> {
+        Some(self.root())
+    }
+
     fn identity(&self) -> Result<StoreIdentity> {
         FileStore::identity(self)
     }

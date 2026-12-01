@@ -13,6 +13,19 @@ use crate::schedule::remind::{NO_TIMERS, timer_line};
 use crate::skill;
 use crate::subagent::format::{first_runes, one_line};
 
+fn memory_files(record: &crate::memory::Record) -> String {
+    let mut paths = format!("Store host: ~/.otto/memory/records/{}.md", record.id);
+    if record.scope.namespace == crate::memory::NAMESPACE_WORKSPACE && record.effective(Utc::now())
+    {
+        let _ = write!(
+            paths,
+            "\nProject index: ~/.otto/memory/workspaces/{}/MEMORY.md",
+            crate::memory::files::scope_directory(&record.scope.id)
+        );
+    }
+    paths
+}
+
 /// Content-only rendering shared by the REPL and TUI management presenters.
 pub fn format_management_reply(reply: &crate::app::management::Reply) -> String {
     use crate::app::management::Reply;
@@ -120,15 +133,24 @@ pub fn format_management_reply(reply: &crate::app::management::Reply) -> String 
             match (decision, &result.record, &result.tombstone) {
                 (ReviewDecision::Reject, _, _) => format!("rejected {id}"),
                 (_, Some(r), _) => {
-                    format!("accepted {id} as record {} (revision {})", r.id, r.revision)
+                    format!(
+                        "accepted {id} as record {} (revision {})\n{}",
+                        r.id,
+                        r.revision,
+                        memory_files(r)
+                    )
                 }
                 (_, None, Some(t)) => format!("accepted {id}: forgot {}", t.id),
                 _ => format!("accepted {id}"),
             }
         }
         Reply::Remembered(record) => format!(
-            "remembered {} (scope={}/{} kind={})",
-            record.id, record.scope.namespace, record.scope.id, record.kind
+            "remembered {} (scope={}/{} kind={})\n{}",
+            record.id,
+            record.scope.namespace,
+            record.scope.id,
+            record.kind,
+            memory_files(record)
         ),
         Reply::SkillManager(inventory) => {
             let rows = inventory

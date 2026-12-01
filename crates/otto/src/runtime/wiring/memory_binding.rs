@@ -44,7 +44,11 @@ impl Builder {
         &self,
         max_output: usize,
         advisor: Option<Arc<crate::memory::advice::Advisor>>,
-        turn: Option<(&str, Arc<otto_session::origin::TurnOrigin>)>,
+        turn: Option<(
+            Arc<dyn otto_session::SessionHandle>,
+            Arc<otto_session::origin::TurnOrigin>,
+        )>,
+        learning: Option<crate::tool::memory::project_learning::ProjectLearning>,
     ) -> Vec<Box<dyn Tool + Send + Sync>> {
         if self.memory.external() {
             return self
@@ -67,16 +71,33 @@ impl Builder {
             self.workspace_scope.clone(),
         );
         let mut forget = ForgetTool::new(Arc::clone(&self.memory.service), scopes.clone());
-        if let Some((session_id, origin)) = turn {
-            remember = remember.with_turn_context(session_id, Arc::clone(&origin));
+        let mut search =
+            MemorySearchTool::new(Arc::clone(&self.memory.service), scopes, max_output);
+        forget.project_learning = learning.clone();
+        remember.project_learning = learning;
+        if let Some((session, origin)) = turn {
+            let session_id = session.header().id;
+            remember = remember.with_turn_context(&session_id, Arc::clone(&origin));
             forget = forget.with_turn_context(session_id, origin);
+            search.session = Some(session);
+            let storage = self.storage.clone();
+            let root = self.session_root.clone();
+            let workspace = self.workspace_path.clone();
+            search.source_status = Some(Box::new(move |id| {
+                let Ok(rows) = storage.sessions().list_for_delete(&root, &workspace) else {
+                    return "unavailable";
+                };
+                let mut found = rows.iter().filter(|s| s.id == id);
+                match (found.next(), found.next()) {
+                    (None, _) => "missing",
+                    (Some(_), Some(_)) => "ambiguous",
+                    (Some(row), None) if row.archived => "archived",
+                    _ => "available",
+                }
+            }));
         }
         vec![
-            Box::new(MemorySearchTool::new(
-                Arc::clone(&self.memory.service),
-                scopes,
-                max_output,
-            )),
+            Box::new(search),
             Box::new(remember.with_advisor(advisor)),
             Box::new(forget),
         ]
@@ -208,7 +229,7 @@ impl Builder {
                 .map(crate::tool::memory_service::service_definition)
                 .collect();
         }
-        self.memory_tools(max_output, None, None)
+        self.memory_tools(max_output, None, None, None)
             .iter()
             .map(|tool| tool.definition())
             .collect()

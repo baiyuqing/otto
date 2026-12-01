@@ -7,6 +7,10 @@ commit ledger; Git and release tags retain the full history. See the
 
 ## Unreleased
 
+- With the built-in files backend, Otto can save a project convention from
+  an ordinary user turn and recall it in a new session in the same workspace.
+  Save receipts show the record and the project's generated Markdown index.
+
 - Context compaction now budgets the fixed system-prompt and tool overhead,
   preserves request-local full tool results in automatic checkpoints, and
   refuses provider-hook expansions that exceed a known hard input limit before

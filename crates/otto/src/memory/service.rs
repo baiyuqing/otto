@@ -178,6 +178,10 @@ impl Service {
         self.store.is_none()
     }
 
+    pub(crate) fn directory(&self) -> Option<&std::path::Path> {
+        self.store.as_ref()?.directory()
+    }
+
     /// The operation error and the store lookup in one: the closed check wins
     /// over the category.
     fn ready(&self) -> Result<&dyn MemoryStore> {
@@ -295,6 +299,9 @@ impl Service {
     /// request updates the record that key already names, or creates one; with
     /// an expected revision the write is conditional on it.
     pub fn remember(&self, request: &RememberRequest) -> Result<Record> {
+        if request.metadata.contains_key(super::PROJECT_CORRECTION) {
+            return Err(super::invalid_request("reserved project memory metadata"));
+        }
         let store = self.ready()?;
         validate_remember_request(request)?;
         let mut source = request.source.clone();
@@ -454,10 +461,26 @@ impl Service {
     /// Deciding one pending candidate. A review is always a human decision, so
     /// an accepted create mints the record ID here rather than in the store.
     pub fn review(&self, request: &ReviewRequest) -> Result<ReviewResult> {
+        self.review_as(request, Origin::Human)
+    }
+
+    pub(crate) fn review_as(
+        &self,
+        request: &ReviewRequest,
+        origin: Origin,
+    ) -> Result<ReviewResult> {
         let store = self.ready()?;
+        if request
+            .edited
+            .as_ref()
+            .is_some_and(|r| r.metadata.contains_key(super::PROJECT_CORRECTION))
+        {
+            return Err(super::invalid_request("reserved project memory metadata"));
+        }
         let candidate = store.get_candidate(&request.reference)?;
         let mut edited = request.edited.clone();
         if request.decision == ReviewDecision::Accept
+            && candidate.action.carries_content()
             && candidate
                 .proposed
                 .metadata
@@ -472,7 +495,7 @@ impl Service {
             decision: request.decision,
             edited,
             target_revision: request.target_revision,
-            decision_source: Some(Origin::Human),
+            decision_source: Some(origin),
             decided_at: now_utc(),
         };
         if request.decision == ReviewDecision::Accept && action_writes_new_record(candidate.action)
@@ -480,30 +503,6 @@ impl Service {
             store_request.result_record_id = new_id()?;
         }
         store.review_within_standing_budget(&store_request)
-    }
-
-    /// The non-human write. It only ever queues a pending candidate, so a
-    /// policy that accepts or rejects outright is an error rather than a
-    /// silently empty batch.
-    pub fn propose(&self, request: &ProposeRequest) -> Result<Vec<Candidate>> {
-        let store = self.ready()?;
-        let candidate = self.checked_candidate(request)?;
-        let candidates = store.propose(std::slice::from_ref(&candidate))?;
-        if !candidates.is_empty() {
-            self.review_available
-                .send_modify(|generation| *generation += 1);
-        }
-        let publishers: Vec<_> = self
-            .publishers
-            .lock()
-            .expect("memory publishers")
-            .values()
-            .cloned()
-            .collect();
-        for publish in publishers {
-            publish(&candidates)?;
-        }
-        Ok(candidates)
     }
 
     /// Runs the validation, policy and content-guard checks [`Service::propose`]
@@ -796,3 +795,5 @@ mod binding_lifecycle;
 
 #[cfg(test)]
 mod tests;
+
+mod publication;

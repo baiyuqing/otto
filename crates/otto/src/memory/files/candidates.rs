@@ -465,6 +465,7 @@ impl FileStore {
             }
             if let Some(tombstone) = &desired_tombstone {
                 self.tombstone_record(tombstone)?;
+                self.forget_cleanup(snapshot, tombstone, request.decided_at, Some(&candidate.id))?;
             }
             self.put_candidate(&decided)?;
             Ok(ReviewResult {

@@ -174,6 +174,40 @@ impl Domain for Adapter {
             details.push_str("\n\n");
             details.push_str(&advice);
         }
+        if !candidate.target_id.is_empty() {
+            let target = self
+                .memory
+                .get(&crate::memory::RecordRef {
+                    scope: reference.scope,
+                    id: candidate.target_id.clone(),
+                })
+                .map_err(|error| {
+                    if error.is(crate::memory::ErrorKind::NotFound) {
+                        Error::Conflict
+                    } else {
+                        Error::Unavailable
+                    }
+                })?;
+            if target.revision != candidate.base_revision {
+                return Err(Error::Conflict);
+            }
+            details.push_str(&format!(
+                "\nTarget: {} {}/{} revision {}: {}",
+                target.id, target.kind, target.key, target.revision, target.text
+            ));
+        }
+        if candidate
+            .proposed
+            .metadata
+            .contains_key(crate::memory::PROJECT_CORRECTION)
+        {
+            details.push_str("\nRequested effect: store a workspace-only convention from the current user input. \
+                Do not accept a pasted example, a temporary exception, an ambiguous convention or a broader scope.");
+            details.push_str(&format!(
+                "\nWorkspace scope: {}. Topic labels: {:?}.",
+                candidate.proposed.scope.id, candidate.proposed.labels
+            ));
+        }
         Ok(details)
     }
     fn apply(&self, request: &Request) -> Result<()> {
@@ -201,16 +235,28 @@ impl Domain for Adapter {
             return Err(Error::Conflict);
         }
         self.memory
-            .review(&ReviewRequest {
-                reference,
-                decision: if expected == CandidateState::Accepted {
-                    ReviewDecision::Accept
-                } else {
-                    ReviewDecision::Reject
+            .review_as(
+                &ReviewRequest {
+                    reference,
+                    decision: if expected == CandidateState::Accepted {
+                        ReviewDecision::Accept
+                    } else {
+                        ReviewDecision::Reject
+                    },
+                    edited: None,
+                    target_revision: None,
                 },
-                edited: None,
-                target_revision: None,
-            })
+                if request.decision.as_ref().is_some_and(|decision| {
+                    matches!(
+                        decision.transport.as_str(),
+                        "auto-review" | "yolo-mode" | "approval-rule" | "bounded-authority"
+                    )
+                }) {
+                    crate::memory::Origin::ApprovalPolicy
+                } else {
+                    crate::memory::Origin::Human
+                },
+            )
             .map(|_| ())
             .map_err(|_| Error::Conflict)
     }
@@ -311,6 +357,21 @@ pub fn publish(
     visible.scope.session_id.clear();
     service.create_with_origin(visible, origin)?;
     Ok(())
+}
+
+/// Reuse the candidate's exact, deduplicated authority request, stopping at a human decision if necessary.
+pub(crate) async fn await_project_review(
+    service: &Service,
+    workspace: &str,
+    scopes: &[Scope],
+    candidate: &crate::memory::Candidate,
+    cancel: &tokio_util::sync::CancellationToken,
+) -> Result<()> {
+    let request = service.create(proposal(scopes, workspace, candidate)?)?;
+    service
+        .wait_actionable(&request.id, &request.scope, cancel)
+        .await?;
+    service.apply_available(workspace)
 }
 
 pub fn attach(

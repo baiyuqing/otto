@@ -376,7 +376,13 @@ impl FileStore {
                 continue;
             }
             let hits = matching_terms(record, terms);
-            if terms.is_empty() {
+            let project_convention = request.include_baseline
+                && record.scope.namespace == NAMESPACE_WORKSPACE
+                && record
+                    .metadata
+                    .get(crate::memory::PROJECT_CORRECTION)
+                    .is_some_and(|mark| mark == "1");
+            if terms.is_empty() || (hits == 0 && project_convention) {
                 matched.push(make_candidate(record.clone(), false, usize::MAX));
             } else if hits > 0 {
                 matched.push(make_candidate(record.clone(), false, usize::MAX - hits));

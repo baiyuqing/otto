@@ -261,6 +261,7 @@ pub struct Runner {
     /// Exact passive-presentation origin for the current logical user turn.
     /// Unlike scheduling, a wake turn clears this instead of inheriting it.
     pub(crate) presentation_origin: Arc<otto_session::origin::TurnOrigin>,
+    pub(crate) project_input: Option<Arc<crate::tool::memory::project_learning::ProjectInput>>,
     /// The session's most recent root turn budget, shared with every runner of
     /// the session (see `session_resources`).
     pub(crate) budget: Arc<otto_core::agent::budget::SessionBudgetCell>,

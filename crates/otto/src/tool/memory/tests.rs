@@ -1,4 +1,5 @@
 mod evidence_tests;
+mod project_learning;
 
 use super::*;
 use crate::memory::files::testsupport::open_temp;
@@ -28,6 +29,34 @@ fn remember_tool(service: &Arc<Service>) -> RememberTool {
     RememberTool::new(Arc::clone(service), scope(), workspace_scope())
 }
 
+#[tokio::test]
+async fn workspace_inventory_returns_record_and_index_locations_without_user_records() {
+    let (_directory, service) = service();
+    let record = service
+        .remember(&RememberRequest {
+            scope: workspace_scope(),
+            kind: "instruction".into(),
+            text: "Edit the template".into(),
+            ..Default::default()
+        })
+        .unwrap();
+    remember_record(&service, "private", "unrelated preference");
+    let tool = MemorySearchTool::new(service, vec![scope(), workspace_scope()], MAX_OUTPUT_BYTES);
+    let response = run(&tool, r#"{"workspace_inventory":true}"#).await;
+    assert!(!response.is_error, "{}", response.content);
+    assert!(
+        response
+            .content
+            .contains("~/.otto/memory/workspaces/ws-1/MEMORY.md")
+    );
+    assert!(
+        response
+            .content
+            .contains(&format!("~/.otto/memory/records/{}.md", record.id))
+    );
+    assert!(!response.content.contains("unrelated preference"));
+}
+
 fn remember_record(service: &Service, key: &str, text: &str) -> String {
     service
         .remember(&RememberRequest {
@@ -39,6 +68,36 @@ fn remember_record(service: &Service, key: &str, text: &str) -> String {
         })
         .expect("the record is writable")
         .id
+}
+
+#[tokio::test]
+async fn workspace_inventory_continues_with_the_first_pages_expiration_time() {
+    let (_dir, service) = service();
+    for i in 0..=MEMORY_SEARCH_LIMIT {
+        service
+            .remember(&RememberRequest {
+                scope: workspace_scope(),
+                kind: "fact".into(),
+                text: format!("number {i}"),
+                ..Default::default()
+            })
+            .unwrap();
+    }
+    let tool = MemorySearchTool::new(service, vec![workspace_scope()], MAX_OUTPUT_BYTES);
+    let first = run(&tool, r#"{"workspace_inventory":true}"#).await;
+    let cursor = first
+        .content
+        .lines()
+        .find_map(|line| line.strip_prefix("next_cursor="))
+        .unwrap();
+    assert!(!cursor.is_empty());
+    let next = run(
+        &tool,
+        &json!({"workspace_inventory":true, "cursor":cursor}).to_string(),
+    )
+    .await;
+    assert!(!next.is_error, "{next:?}");
+    assert!(next.content.contains("text=number 0"));
 }
 
 /// The candidate ID out of `candidate %s queued for human review (...)`.

@@ -3,6 +3,7 @@ mod evidence;
 mod history;
 mod lifecycle;
 mod lifecycle_candidates;
+mod workspace_index;
 
 use std::fs;
 use std::time::Duration;

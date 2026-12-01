@@ -185,6 +185,7 @@ pub fn sensitive(category: &str) -> Error {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Origin {
+    ApprovalPolicy,
     Human,
     Model,
     Extractor,
@@ -195,6 +196,7 @@ pub enum Origin {
 impl Origin {
     pub fn as_str(self) -> &'static str {
         match self {
+            Origin::ApprovalPolicy => "approval_policy",
             Origin::Human => "human",
             Origin::Model => "model",
             Origin::Extractor => "extractor",
@@ -205,6 +207,7 @@ impl Origin {
 
     pub fn parse(value: &str) -> Option<Self> {
         match value {
+            "approval_policy" => Some(Origin::ApprovalPolicy),
             "human" => Some(Origin::Human),
             "model" => Some(Origin::Model),
             "extractor" => Some(Origin::Extractor),
@@ -431,6 +434,7 @@ impl Scope {
 }
 
 pub(crate) const PRESENTATION_ORIGIN_METADATA: &str = "otto.presentation_origin";
+pub(crate) const PROJECT_CORRECTION: &str = "otto.project_correction";
 
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Provenance {
@@ -645,7 +649,7 @@ pub fn decide_default_policy(request: &PolicyRequest) -> PolicyDecision {
         Some(Origin::Model) | Some(Origin::Extractor) | Some(Origin::Import) => {
             PolicyDecision::Pending
         }
-        None => PolicyDecision::Reject,
+        Some(Origin::ApprovalPolicy) | None => PolicyDecision::Reject,
     }
 }
 

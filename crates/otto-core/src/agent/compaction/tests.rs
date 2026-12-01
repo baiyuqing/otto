@@ -1,21 +1,49 @@
 use super::*;
+use crate::agent::CompactionSettings;
 use crate::model::Block;
 
 #[test]
-fn the_retained_budget_leaves_one_token_when_the_reserve_swallows_the_window() {
-    let budget = |hard, reserve| {
-        compaction_retained_budget(&CompactionSettings {
-            hard_input_window: hard,
-            reserve_tokens: reserve,
-            ..CompactionSettings::default()
-        })
+fn the_retained_budget_deducts_fixed_request_overhead() {
+    let budget = |hard, reserve, prompt: &str| {
+        compaction_retained_budget(
+            &Options {
+                system_prompt: prompt.into(),
+                compaction: CompactionSettings {
+                    hard_input_window: hard,
+                    reserve_tokens: reserve,
+                    ..CompactionSettings::default()
+                },
+                ..Options::default()
+            },
+            &[],
+        )
     };
-    assert_eq!(budget(0, 100), 0);
-    assert_eq!(budget(-1, 100), 0);
-    assert_eq!(budget(100, 100), 1);
-    assert_eq!(budget(100, 200), 1);
-    assert_eq!(budget(100, 40), 60);
-    assert_eq!(budget(100, -40), 100);
+    assert_eq!(budget(0, 100, ""), 0);
+    assert_eq!(budget(-1, 100, ""), 0);
+    assert_eq!(budget(100, 100, ""), 1);
+    assert_eq!(budget(100, 200, ""), 1);
+
+    let empty_overhead = estimate_compacted_context(&Options::default(), &[], "", &[]);
+    assert_eq!(budget(100, 40, ""), 60 - empty_overhead);
+    assert_eq!(budget(100, -40, ""), 100 - empty_overhead);
+    assert!(budget(100, 40, &"p".repeat(300)) < budget(100, 40, ""));
+
+    let options = Options {
+        compaction: CompactionSettings {
+            hard_input_window: 100,
+            reserve_tokens: 40,
+            ..CompactionSettings::default()
+        },
+        ..Options::default()
+    };
+    let tool = ToolDefinition {
+        name: "echo".into(),
+        description: "a detailed tool description".into(),
+        parameters: None,
+    };
+    assert!(
+        compaction_retained_budget(&options, &[tool]) < compaction_retained_budget(&options, &[])
+    );
 }
 
 #[test]

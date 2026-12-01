@@ -7,6 +7,7 @@ impl<P: Provider, T: ToolExecutor, S: Session> Agent<P, T, S> {
         &self,
         reason: CompactionReason,
         automatic: bool,
+        request_state: Option<&super::super::overflow::RunDispatchState>,
         emit: EventSink<'_>,
         control: &dyn OperationControl,
     ) -> Result<CompactionResult, AgentError> {
@@ -21,6 +22,10 @@ impl<P: Provider, T: ToolExecutor, S: Session> Agent<P, T, S> {
             self.session.model_messages()
         };
         bash_history::summarize(&mut messages);
+        if let Some(state) = request_state {
+            super::super::apply_tool_result_overlay(&mut messages, &state.tool_result_overlay);
+            state.apply_next_step_results(&mut messages);
+        }
         if messages.is_empty() && remote_compaction.is_none() {
             return Err(AgentError::NothingToCompact);
         }

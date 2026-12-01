@@ -356,6 +356,131 @@ async fn summarized_user_messages_are_carried_verbatim_across_compactions() {
     );
 }
 
+async fn session_with_preview_tool_result() -> MemorySession {
+    let session = MemorySession::new();
+    for message in [
+        Message {
+            id: "u0".into(),
+            role: Role::User,
+            blocks: vec![Block::text("inspect")],
+            ..Message::default()
+        },
+        Message {
+            id: "a0".into(),
+            role: Role::Assistant,
+            blocks: vec![Block {
+                block_type: BlockType::ToolCall,
+                tool_call_id: "call-0".into(),
+                tool_name: "echo".into(),
+                arguments: Some(raw(r#"{"value":1}"#)),
+                ..Block::default()
+            }],
+            ..Message::default()
+        },
+        Message {
+            id: "t0".into(),
+            role: Role::Tool,
+            blocks: vec![Block {
+                block_type: BlockType::ToolResult,
+                tool_call_id: "call-0".into(),
+                tool_name: "echo".into(),
+                text: "stored preview".into(),
+                ..Block::default()
+            }],
+            ..Message::default()
+        },
+        Message {
+            id: "a1".into(),
+            role: Role::Assistant,
+            blocks: vec![Block::text("noted")],
+            ..Message::default()
+        },
+        Message {
+            id: "u1".into(),
+            role: Role::User,
+            blocks: vec![Block::text("continue")],
+            ..Message::default()
+        },
+        Message {
+            id: "a2".into(),
+            role: Role::Assistant,
+            blocks: vec![Block::text("continuing")],
+            ..Message::default()
+        },
+    ] {
+        session.append(message).await.expect("append");
+    }
+    session
+}
+
+fn tool_result_overlay() -> crate::agent::overflow::RunDispatchState {
+    let mut state = crate::agent::overflow::RunDispatchState::default();
+    state
+        .tool_result_overlay
+        .insert("call-0".into(), "complete turn-scoped result".into());
+    state
+}
+
+#[tokio::test]
+async fn automatic_local_compaction_summarizes_turn_scoped_full_tool_results() {
+    let agent = Agent::new(
+        FakeProvider::new(vec![Turn::summary(&structured_summary())]),
+        EchoExecutor::default(),
+        session_with_preview_tool_result().await,
+        options(),
+    );
+    let state = tool_result_overlay();
+
+    agent
+        .compact_locked(
+            crate::agent::CompactionReason::Threshold,
+            "",
+            Some(&state),
+            &mut |_| {},
+            &CancellationToken::new(),
+        )
+        .await
+        .expect("automatic compaction");
+
+    let input = agent.provider().summary_requests()[0].messages[0].text();
+    assert!(input.contains("complete turn-scoped result"), "{input}");
+    assert!(!input.contains("stored preview"), "{input}");
+}
+
+#[tokio::test]
+async fn automatic_remote_compaction_sends_turn_scoped_full_tool_results() {
+    let agent = Agent::new(
+        FakeProvider::new(vec![Turn::remote_compaction("compact-1", "opaque")])
+            .with_remote_compaction(),
+        EchoExecutor::default(),
+        session_with_preview_tool_result().await,
+        options(),
+    );
+    let state = tool_result_overlay();
+
+    agent
+        .compact_locked(
+            crate::agent::CompactionReason::Threshold,
+            "",
+            Some(&state),
+            &mut |_| {},
+            &CancellationToken::new(),
+        )
+        .await
+        .expect("automatic compaction");
+
+    let request = &agent.provider().requests()[0];
+    assert!(request.request_remote_compaction);
+    let input = request
+        .messages
+        .iter()
+        .flat_map(|message| message.blocks.iter())
+        .map(|block| block.text.as_str())
+        .collect::<String>();
+    assert!(input.contains("complete turn-scoped result"), "{input}");
+    assert!(!input.contains("stored preview"), "{input}");
+}
+
 #[tokio::test]
 async fn cancellation_before_the_append_commits_nothing() {
     let provider = FakeProvider::new(vec![Turn::summary(&structured_summary())]);
@@ -400,9 +525,9 @@ async fn a_compaction_with_no_request_sizer_is_rejected() {
 }
 
 #[tokio::test]
-async fn a_compacted_context_still_over_the_hard_trigger_stops_the_dispatch() {
+async fn fixed_request_overhead_that_leaves_no_retained_budget_stops_before_summarizing() {
     // The system prompt alone is over the hard trigger, and compaction never
-    // touches it, so the retry cannot bring the request back under.
+    // touches it, so no summary request can make the ordinary request fit.
     let provider = FakeProvider::new(vec![Turn::summary(&structured_summary())]);
     let agent = Agent::new(
         provider,
@@ -426,10 +551,10 @@ async fn a_compacted_context_still_over_the_hard_trigger_stops_the_dispatch() {
         .expect_err("the dispatch stops");
     assert_eq!(
         error.to_string(),
-        crate::agent::overflow::AUTOMATIC_COMPACTION_STILL_TOO_LARGE_MESSAGE,
+        crate::agent::overflow::AUTOMATIC_COMPACTION_HARD_FAILURE_MESSAGE,
         "{error:?}"
     );
-    assert_eq!(agent.provider().summary_requests().len(), 1);
+    assert!(agent.provider().summary_requests().is_empty());
     assert!(agent.provider().normal_requests().is_empty());
 }
 

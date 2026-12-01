@@ -7,6 +7,9 @@ commit ledger; Git and release tags retain the full history. See the
 
 ## Unreleased
 
+- Contributor documentation now includes a 10-minute quickstart for routing a
+  change, tracing its contracts and selecting focused verification.
+
 - The terminal input now uses a dim divider and `❯` instead of a titled box,
   freeing one row while keeping queued-input hints and drag-to-copy.
 

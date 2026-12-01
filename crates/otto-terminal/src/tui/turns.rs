@@ -50,6 +50,11 @@ pub(super) fn drive_turn<B: Backend, T, E>(
             let redraw = tokio::select! {
                 result=&mut future=>{
                     while let Ok(event)=events.try_recv(){apply(app,&event);}
+                    if std::mem::take(&mut app.sample_memory_on_completion)
+                        && let app::Backend::Local(controller) = backend
+                    {
+                        app.memory_trend.record(controller, app.entries.len());
+                    }
                     let _ = super::redraw(terminal, app);
                     return result;
                 }

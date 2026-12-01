@@ -21,6 +21,7 @@ fn catalog_lists_commands_by_workflow_group() {
             "/logout",
             "/mcp",
             "/skill",
+            "/memory-trend",
             "/model",
             "/thinking",
             "/context",

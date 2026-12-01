@@ -91,11 +91,13 @@ impl App {
         self.invalidate_local_status();
         self.report_program_status(otto_platform::program_status::State::Working);
         self.start_operation("waiting for model");
+        self.sample_memory_on_completion = true;
     }
     pub(crate) fn report_program_status(&mut self, state: otto_platform::program_status::State) {
         self.program_status.set(state);
     }
     pub(crate) fn start_operation(&mut self, phase: &str) {
+        self.sample_memory_on_completion = false;
         let now = Instant::now();
         self.busy_since = Some(now);
         self.phase = (phase.into(), now);

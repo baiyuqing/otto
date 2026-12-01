@@ -26,6 +26,7 @@ mod interaction;
 mod job_control;
 mod layout;
 mod markdown;
+mod memory_trend;
 mod program_status;
 mod render;
 #[cfg(test)]

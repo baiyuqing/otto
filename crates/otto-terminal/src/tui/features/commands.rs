@@ -10,6 +10,10 @@ use otto::app::Info;
 
 type Factory = fn(&str, &Info, &Catalog) -> Result<Transition, String>;
 
+fn memory_trend(_: &str, _: &Info, _: &Catalog) -> Result<Transition, String> {
+    Err("/memory-trend is handled by the local TUI".into())
+}
+
 /// Workflow stage a command belongs to; variants are in display order.
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Debug)]
 pub(crate) enum CommandGroup {
@@ -150,6 +154,13 @@ const ENTRIES: &[Entry] = &[
         "browse or configure skills (Space toggles)",
         false,
         skill
+    ),
+    entry!(
+        DuringTask,
+        "/memory-trend",
+        "local per-turn numeric trend; json exports snapshot",
+        true,
+        memory_trend
     ),
     entry!(DuringTask, "/model", "switch models", false, model),
     entry!(
@@ -685,6 +696,33 @@ mod workflow_tests {
         assert!(text.contains("review now — Check [31m changes"));
         assert!(text.contains("Warning: 1 invalid workflow definition"));
         assert!(!text.contains('\x1b'));
+    }
+
+    #[test]
+    fn memory_trend_is_discoverable_and_local_only() {
+        let catalog = Catalog::default();
+        let entry = catalog
+            .entries()
+            .iter()
+            .find(|entry| entry.name == "/memory-trend")
+            .unwrap();
+        assert!(entry.local_only);
+        assert!(entry.description.contains("json"));
+        let help = catalog.open("/help", &Info::default(), false).unwrap();
+        if let Transition::Push(help) = help {
+            assert!(help.view().document.contains("/memory-trend"));
+        } else {
+            panic!("help must open a document");
+        }
+        for command in ["/memory-trend", "/memory-trend json"] {
+            assert!(
+                catalog
+                    .open(command, &Info::default(), true)
+                    .err()
+                    .unwrap()
+                    .contains("not available with --attach")
+            );
+        }
     }
 
     #[test]

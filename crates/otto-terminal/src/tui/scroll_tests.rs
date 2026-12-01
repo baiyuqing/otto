@@ -78,13 +78,17 @@ async fn idle_draw_and_active_wheel_do_not_wait_for_session_storage() {
     app.entries = vec![entries::Entry {
         kind: Some(entries::EntryKind::Assistant),
         raw: (0..100)
-            .map(|row| format!("history row {row:03}\n"))
+            .map(|row| format!("history row {row:03}\n\n"))
             .collect(),
         ..Default::default()
     }];
     let mut terminal = Terminal::new(TestBackend::new(80, 24)).unwrap();
     redraw(&mut terminal, &mut app).unwrap();
     let bottom = app.max_scroll.get();
+    assert!(
+        bottom >= 3,
+        "fixture needs several scrollable transcript rows"
+    );
     let original = terminal.backend().buffer().clone();
 
     let (locked_tx, locked_rx) = std::sync::mpsc::channel();

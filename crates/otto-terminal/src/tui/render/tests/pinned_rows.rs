@@ -22,7 +22,7 @@ async fn model_feedback_is_pinned_in_a_banded_row_above_the_composer() {
         .iter()
         .position(|row| row.contains("◆ UPDATED  Thinking: high. Saved to profile."))
         .expect("model feedback row");
-    assert!(rows[banner_row + 1].contains("Otto"), "{rows:?}");
+    assert!(rows[banner_row + 1].starts_with('─'), "{rows:?}");
     assert!(
         !app.entries
             .iter()
@@ -149,7 +149,7 @@ async fn queued_guidance_draws_in_the_banner_and_the_composer_title() {
         "{screen}"
     );
     assert!(
-        !screen.contains("│use the other branch"),
+        !screen.contains("❯ use the other branch"),
         "queued guidance should not remain in the composer:\n{screen}"
     );
 

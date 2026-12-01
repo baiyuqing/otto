@@ -7,6 +7,9 @@ commit ledger; Git and release tags retain the full history. See the
 
 ## Unreleased
 
+- The terminal input now uses a dim divider and `❯` instead of a titled box,
+  freeing one row while keeping queued-input hints and drag-to-copy.
+
 - Otto's default guidance skips restatements and routine tool-call updates for
   simple tasks, and allows targeted source checks of delegated findings without
   repeating the child's investigation.

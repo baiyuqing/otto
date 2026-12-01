@@ -91,6 +91,25 @@ async fn stationary_transcript_drag_ticks_copy_offscreen_and_stop() {
 }
 
 #[tokio::test]
+async fn drag_in_multiline_draft_copies_text_and_a_plain_click_copies_nothing() {
+    let workspace = tempfile::tempdir().unwrap();
+    let sessions = tempfile::tempdir().unwrap();
+    let controller = otto::fixtures::controller(workspace.path(), sessions.path()).await;
+    let mut app = App::new(&app::Backend::Local(&controller));
+    app.composer.set_input("line one\ncopy me");
+    let mut terminal = Terminal::new(TestBackend::new(40, 8)).unwrap();
+    redraw(&mut terminal, &mut app).unwrap();
+    // Last editable row above the footer, aligned with the first line after `❯ `.
+    let (x, y) = (layout::SIDE_MARGIN + 2, 6);
+    let mut drag = |phase, col| apply_selection(&mut app, &mut terminal, phase, col, y).unwrap();
+    assert_eq!(drag(DragPhase::Start, x), None);
+    assert_eq!(drag(DragPhase::Extend, x + 6), None);
+    assert_eq!(drag(DragPhase::End, x + 6).as_deref(), Some("copy me"));
+    assert_eq!(drag(DragPhase::Start, x), None);
+    assert_eq!(drag(DragPhase::End, x), None);
+}
+
+#[tokio::test]
 async fn transcript_drag_clamps_and_keys_cancel() {
     let workspace = tempfile::tempdir().unwrap();
     let sessions = tempfile::tempdir().unwrap();

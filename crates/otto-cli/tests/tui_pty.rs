@@ -147,10 +147,10 @@ fn the_tui_renders_a_prompt_reply_and_restores_the_terminal_on_exit() {
         .prefix("otto-pty-workspace-")
         .tempdir()
         .expect("workspace");
-    // The composer border is the first stable visible marker that a full TUI
+    // The composer prompt is the first stable visible marker that a full TUI
     // frame reached the PTY. The footer is allowed to omit or truncate fields,
     // so don't synchronize on workspace text here.
-    const STARTUP_MARKER: &str = "└";
+    const STARTUP_MARKER: &str = "❯";
 
     const PROMPT: &str = "send the scripted prompt";
     const REPLY: &str = "reply visible over the pty smoke test";

@@ -303,7 +303,7 @@ The other modules group native responsibilities:
   built at the composition root and passed to its consumers). `log/diagnostics.rs` owns the
   private rotating execution files; `otto-core/src/diagnostics.rs` supplies the
   content-free observation boundary used by provider and agent operations. Event names and fields are in
-  [diagnostics guide](manual/servers-and-connectors.md#logs-metrics-and-request-correlation).
+  [diagnostics guide](manual/observability.md#logs-metrics-and-request-correlation).
 
 ### Persistent state and storage ownership
 
@@ -386,7 +386,7 @@ coordinate. Direction changes, keys, paste, and drag start/end retain exact orde
   built or tested for `wasm32-unknown-unknown`.
 - `chat-connector/` does not link Otto code. It starts `otto acp` over stdio,
   either a local agent or `otto acp --attach` to reach `otto serve` through its
-  Unix socket. Both use ACP v1; see [ACP guide](manual/servers-and-connectors.md#acp-agent-server).
+  Unix socket. Both use ACP v1; see [ACP guide](manual/acp.md#acp-agent-server).
 
 ## Common change paths
 

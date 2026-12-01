@@ -27,7 +27,7 @@ and trust the new digest.
 ## Native install without the bridge
 
 Otto reads Claude Code hooks from a `claude` package
-([Claude Code hook format](../../../docs/manual/memory-and-extensions.md#claude-code-hook-format)),
+([Claude Code hook format](../../../docs/manual/extensions.md#claude-code-hook-format)),
 so a TokenEconomizer checkout can be installed directly, without `bridge.py`:
 
 ```sh
@@ -74,7 +74,7 @@ env = { TE_PLUGIN_ROOT = "${TE_PLUGIN_ROOT}" }
   `~/.otto/sessions`; neither needs a blanket `read_paths` grant. If your
   checkout is under an additional denied
   path, diagnose the actual refusal and grant only the required directory
-  ([sandbox policy](../../../docs/manual/safety-and-tools.md#bash-sandbox-policy)).
+  ([sandbox policy](../../../docs/manual/shell-sandbox.md#bash-sandbox-policy)).
 - Restart Otto after changing the configuration, then start a new session.
 
 ## What runs on each event
@@ -140,4 +140,4 @@ The check uses a fake `te-hook` and needs neither TokenEconomizer nor Otto.
   with status `error` or `cancelled` send nothing; TokenEconomizer closes the
   open turn at the next `UserPromptSubmit`.
 
-Protocol: [Hooks and custom tools](../../../docs/manual/memory-and-extensions.md#hooks-and-custom-tools).
+Protocol: [Hooks and custom tools](../../../docs/manual/extensions.md#hooks-and-custom-tools).

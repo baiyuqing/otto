@@ -32,6 +32,6 @@ echoing the script's arbitrary error text. Check source syntax, the existing
 response protocol and documented limits; fix, reinstall, inspect, retrust and
 restart rather than weakening sandbox or approvals.
 
-See the [Lua handler manual](../../../docs/manual/memory-and-extensions.md#lua-handlers)
+See the [Lua handler manual](../../../docs/manual/extensions.md#lua-handlers)
 and [security contract](../../../docs/development/lua-plugin-security.md). Lua is
 an in-process restricted VM, not OS isolation; deadlines are cooperative.

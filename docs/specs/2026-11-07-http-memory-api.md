@@ -1,7 +1,7 @@
 # HTTP memory management API
 
 Status: approved 2026-11-07 and implemented. Current behavior lives in the
-[HTTP memory management manual](../manual/servers-and-connectors.md#memory-management);
+[HTTP memory management manual](../manual/http-api.md#memory-management);
 this note keeps the authority and error-mapping rationale.
 
 ## Problem

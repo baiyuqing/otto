@@ -66,7 +66,7 @@ is the configured value). The turn continues and the model sees the result.
 `max_output_bytes` caps tool text and the Bash preview in the live terminal.
 Bash returns execution metadata and temporary log references. Optional inline
 stdout is bounded by the smaller of 1 KiB and `max_output_bytes`.
-See [Bash output](safety-and-tools.md#bash-output) for log access. Omitting the key, or
+See [Bash output](shell-sandbox.md#bash-output) for log access. Omitting the key, or
 setting `0`, gives `51200`.
 
 ## Sub-agents and workflows
@@ -148,7 +148,7 @@ stopped early. Values must be between 0 and 1000.
 
 Every turn that stops this way writes one `turn_stalled` record to the
 diagnostic file `~/.otto/logs/diagnostic-<pid>-<random-id>.jsonl` (see
-[Logs, metrics, and request correlation](servers-and-connectors.md#logs-metrics-and-request-correlation)).
+[Logs, metrics, and request correlation](observability.md#logs-metrics-and-request-correlation)).
 The record has `session_id`, `task_id` (present only for a sub-agent or workflow
 step turn), `kind` (`repeated_call`, `repeated_failure` or `repeated_cycle`),
 `tool` (the tool of the last call) and `count`. It never contains tool
@@ -366,7 +366,7 @@ The tokens a root turn used before the restart are not counted again.
 ### Logs and metrics
 
 Each holder that stops writes one `turn_budget_exceeded` record to the
-diagnostic file (see [Logs, metrics, and request correlation](servers-and-connectors.md#logs-metrics-and-request-correlation))
+diagnostic file (see [Logs, metrics, and request correlation](observability.md#logs-metrics-and-request-correlation))
 with `session_id`, `task_id` (present only for a sub-agent or workflow step
 turn), `budget_id`, `limit` (`tokens`, `steps` or `duration`), `limit_value` and `used`
 (for `duration`, both in seconds). One

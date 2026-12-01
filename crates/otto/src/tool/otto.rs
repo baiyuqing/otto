@@ -11,10 +11,18 @@ use tokio_util::sync::CancellationToken;
 const MANUALS: &[&str] = &[
     include_str!("../../../../docs/manual/getting-started.md"),
     include_str!("../../../../docs/manual/interactive-use.md"),
+    include_str!("../../../../docs/manual/slash-commands.md"),
+    include_str!("../../../../docs/manual/sessions.md"),
     include_str!("../../../../docs/manual/safety-and-tools.md"),
+    include_str!("../../../../docs/manual/shell-sandbox.md"),
     include_str!("../../../../docs/manual/servers-and-connectors.md"),
+    include_str!("../../../../docs/manual/http-api.md"),
+    include_str!("../../../../docs/manual/acp.md"),
+    include_str!("../../../../docs/manual/chat-connector.md"),
+    include_str!("../../../../docs/manual/observability.md"),
     include_str!("../../../../docs/manual/automation.md"),
     include_str!("../../../../docs/manual/memory-and-extensions.md"),
+    include_str!("../../../../docs/manual/extensions.md"),
     include_str!("../../../../docs/manual/troubleshooting.md"),
 ];
 

@@ -1,6 +1,6 @@
 # Credential detection
 
-The [session manual](../manual/interactive-use.md#session-credential-redaction)
+The [session manual](../manual/sessions.md#session-credential-redaction)
 owns user-visible behavior and limitations. The detector lives in
 `crates/otto-core/src/agent/redactor/` and uses the existing `regex`, `url`, `base64`
 and `sha2` dependencies. It performs no network verification or subprocess

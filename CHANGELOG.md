@@ -250,7 +250,7 @@ commit ledger; Git and release tags retain the full history. See the
   of user text blocks and tool results; the changes apply to that request only, pass the existing
   secret check and are recorded as `otto.hook.provider_request`.
   `after_provider_call` receives the outcome and usage and can only show a
-  notice. See [provider call events](docs/manual/memory-and-extensions.md#provider-call-events).
+  notice. See [provider call events](docs/manual/extensions.md#provider-call-events).
 
 - The local and attached TUIs can show `Otto` as a temporary Rex terminal
   title, restoring the previous title on exit or suspend without renaming the tab.
@@ -318,14 +318,14 @@ commit ledger; Git and release tags retain the full history. See the
   first: to standard error at startup, and to the process log of `otto acp`
   and `otto serve` for a session opened later. A session opened later in the
   TUI or REPL still waits without a notice. See
-  [Continuing a session on another host](docs/manual/interactive-use.md#continuing-a-session-on-another-host).
+  [Continuing a session on another host](docs/manual/sessions.md#continuing-a-session-on-another-host).
 - Session failover is on by default: `[failover] enabled` now defaults to
   `true`, so each session gets a `<session-id>.lease/` directory on its next
   write or open. `[failover] enabled = false` keeps sessions without a lease
   directory as they are. With a lease, `SIGTERM` to the REPL, the TUI or
   `--prompt` runs the session migration instead of ending the process at
   once. See
-  [Continuing a session on another host](docs/manual/interactive-use.md#continuing-a-session-on-another-host).
+  [Continuing a session on another host](docs/manual/sessions.md#continuing-a-session-on-another-host).
 - A process that has exited but has not been waited for by its parent (a
   zombie) counts as not running in process liveness checks: the same-host
   lease takeover, approval claim recovery, delivery receipt recovery. Before,
@@ -337,14 +337,14 @@ commit ledger; Git and release tags retain the full history. See the
   exists, or when renewal has not succeeded 3 seconds after the stop was
   noticed. A renewal blocked in file I/O while the process runs still ends
   the process at 5/6 of `lease_seconds`. See
-  [Continuing a session on another host](docs/manual/interactive-use.md#continuing-a-session-on-another-host).
+  [Continuing a session on another host](docs/manual/sessions.md#continuing-a-session-on-another-host).
 - Opening a lease-managed session whose holder stopped without releasing the
   lease no longer waits 7/6 of `lease_seconds` (35 s by default) when the
   holder was a process of the same host that no longer exists. Heartbeats and
   epoch markers now record the machine id, and heartbeats the process start
   time; a holder with no machine id (written by an earlier build), on another
   host, or whose process state cannot be determined keeps the wait. See
-  [Continuing a session on another host](docs/manual/interactive-use.md#continuing-a-session-on-another-host).
+  [Continuing a session on another host](docs/manual/sessions.md#continuing-a-session-on-another-host).
 - A lease-managed session on Linux no longer runs `syncfs(2)` after a call
   of a tool that declares `RetrySafety::ReadOnly`; calls of every other tool
   are synced as before.
@@ -538,7 +538,7 @@ commit ledger; Git and release tags retain the full history. See the
 - `otto-connect` refuses to start while another `otto-connect` of the same
   user runs, instead of both polling the same Telegram bot and overwriting
   `~/.otto/connect/state.json`. See
-  [Building and running](docs/manual/servers-and-connectors.md#building-and-running).
+  [Building and running](docs/manual/chat-connector.md#building-and-running).
 
 - Several Otto processes can run at the same time on one `~/.otto`, each on
   its own sessions. MCP OAuth refresh now takes a cross-process lock and adopts
@@ -548,7 +548,7 @@ commit ledger; Git and release tags retain the full history. See the
   locked; a workflow lock held by another process is retried on the next call;
   concurrent `tasks.db` schema upgrades and busy task writes no longer disable
   task recording. See
-  [Several Otto processes on one data home](docs/manual/interactive-use.md#several-otto-processes-on-one-data-home).
+  [Several Otto processes on one data home](docs/manual/sessions.md#several-otto-processes-on-one-data-home).
 
 - The HTTP OpenAPI description (`GET /v1/openapi.yaml`) documents input
   provenance: optional `client_source` on turn, input, steer, control and
@@ -598,7 +598,7 @@ commit ledger; Git and release tags retain the full history. See the
   verify, forget, history, diff, restore, model proposals, and accepting or
   rejecting pending candidates. Writes accept `expected_revision` for
   optimistic concurrency. See
-  [Memory management](docs/manual/servers-and-connectors.md#memory-management).
+  [Memory management](docs/manual/http-api.md#memory-management).
 
 ### Fixed
 
@@ -665,7 +665,7 @@ commit ledger; Git and release tags retain the full history. See the
   bounded resources and cooperative cancellation/revocation; package trust and
   tool approvals remain required. Command handlers keep their existing behavior.
   Remove Lua packages before downgrading to older Otto binaries. See
-  [Lua handlers](docs/manual/memory-and-extensions.md#lua-handlers).
+  [Lua handlers](docs/manual/extensions.md#lua-handlers).
 
 ### Memory
 
@@ -741,15 +741,15 @@ commit ledger; Git and release tags retain the full history. See the
   or the separately confirmed HTTP endpoint; the CLI accepts an ID or unique
   exact name, with IDs taking precedence and `--force` limited to IDs. Unlike
   archive, deletion is irreversible. After upgrading, restart Otto processes
-  before using the new session operations. See [session lifecycle](docs/manual/interactive-use.md#session-lifecycle)
-  and [the HTTP API](docs/manual/servers-and-connectors.md#http-api).
+  before using the new session operations. See [session lifecycle](docs/manual/sessions.md#session-lifecycle)
+  and [the HTTP API](docs/manual/http-api.md#http-api).
 
 - New session content and pending-input mailbox files receive local credential
   detection by default, covering common cloud keys, OAuth secrets, connection
   credentials and selected wallet formats. Tool execution keeps its original
   arguments; masked arguments are not automatically replayed after a crash.
   Existing logs and the approval-content exception are preserved. See
-  [session credential redaction](docs/manual/interactive-use.md#session-credential-redaction)
+  [session credential redaction](docs/manual/sessions.md#session-credential-redaction)
   for coverage and limits.
 
 ### Agents
@@ -782,7 +782,7 @@ commit ledger; Git and release tags retain the full history. See the
   `~/Library/Caches/otto-sandbox-*`. Paths not on the list are readable, so a
   credential at an unlisted path can be read and, with `network = "allow"`, sent
   off the host. Writes are unchanged. See
-  [the read denylist](docs/manual/safety-and-tools.md#a-sandboxed-command-reads-every-path-except-the-read-denylist).
+  [the read denylist](docs/manual/shell-sandbox.md#a-sandboxed-command-reads-every-path-except-the-read-denylist).
 - `[sandbox] deny_read_paths` adds absolute or `~/...` paths to the denylist and
   takes effect on `/sandbox reload`. An entry that equals or contains a writable
   root is rejected and the sandbox does not start.
@@ -866,7 +866,7 @@ commit ledger; Git and release tags retain the full history. See the
   response field that Otto shows to the user as a notification and never to
   the model. Package hook and custom-tool commands receive `PLUGIN_ROOT` and
   `PLUGIN_DATA` in their environment. See
-  [hook protocol v1](docs/manual/memory-and-extensions.md#hook-protocol-v1).
+  [hook protocol v1](docs/manual/extensions.md#hook-protocol-v1).
 - [examples/plugins/tokeneconomizer](examples/plugins/tokeneconomizer/README.md)
   runs TokenEconomizer's `te-hook --host pi` from Otto's hooks: micro-skill
   injection at session start, the loop guard after each tool call and the
@@ -881,7 +881,7 @@ commit ledger; Git and release tags retain the full history. See the
   `claude_hooks`. A `claude` package trusted before this change runs its hooks
   after the upgrade without a new trust step. Hooks in Claude settings files
   and in `codex` packages are not read. See
-  [Claude Code hook format](docs/manual/memory-and-extensions.md#claude-code-hook-format).
+  [Claude Code hook format](docs/manual/extensions.md#claude-code-hook-format).
 
 ### Fixes
 
@@ -980,7 +980,7 @@ commit ledger; Git and release tags retain the full history. See the
   tools additionally refuse, at any depth, a `.git` entry and, below any
   `.git` component, the files `config`, `config.worktree`, `commondir` and
   `gitdir` and every `hooks` directory. See
-  [git metadata is read-only](docs/manual/safety-and-tools.md#git-metadata-is-read-only-in-the-seatbelt-sandbox).
+  [git metadata is read-only](docs/manual/shell-sandbox.md#git-metadata-is-read-only-in-the-seatbelt-sandbox).
 
 ### Development
 
@@ -1059,7 +1059,7 @@ commit ledger; Git and release tags retain the full history. See the
   it as `POST /v1/sessions/{id}/tasks/steer/interrupt` and streams a
   `step_interrupted` event; see
   [Interactive use](docs/manual/interactive-use.md) and the
-  [HTTP API](docs/manual/servers-and-connectors.md#http-api). Reinstall Otto
+  [HTTP API](docs/manual/http-api.md#http-api). Reinstall Otto
   and restart terminal sessions.
 
 ### Fixes
@@ -1165,7 +1165,7 @@ commit ledger; Git and release tags retain the full history. See the
     variables, and their values are redacted.
 
   Existing hooks and `plugin:server` MCP bindings are unchanged. See
-  [hooks and custom tools](docs/manual/memory-and-extensions.md#hooks-and-custom-tools).
+  [hooks and custom tools](docs/manual/extensions.md#hooks-and-custom-tools).
 
 - Parent conversations can discover, inspect, start and check durable workflows
   through four native tools, with conditional execution-selection guidance and

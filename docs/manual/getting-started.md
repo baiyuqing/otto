@@ -17,7 +17,7 @@ sandbox uses Seatbelt. Linux builds and runs Otto but has no confined shell
 driver: `auto` and `seatbelt` disable `bash` rather than silently running it
 unconfined. File tools remain available. `--sandbox off` explicitly grants
 unconfined shell access; do not use it merely to silence a warning. See
-[Safety and tools](safety-and-tools.md#bash-sandbox-policy).
+[Safety and tools](shell-sandbox.md#bash-sandbox-policy).
 
 ## Quick start
 
@@ -198,7 +198,7 @@ runtime.
 | `otto memory --help` | Local memory inspection/management |
 | `otto --version` | Version and build identity |
 
-See [interactive commands](interactive-use.md#slash-commands),
+See [interactive commands](slash-commands.md#slash-commands),
 [servers](servers-and-connectors.md), [automation](automation.md), and
 [tools/permissions](safety-and-tools.md). Never pass credentials on the command
 line: process listings and shell history can expose them.

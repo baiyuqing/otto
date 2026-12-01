@@ -93,7 +93,9 @@ pub(super) async fn local_command(c: Arc<Controller>, command: Command) -> Resul
         Command::Permissions(args) => {
             blocking(c.clone(), move |c| c.permissions_command(&args)).await?
         }
-        Command::SandboxReload => format!("Sandbox: {}", c.reload_sandbox().await?.summary()),
+        Command::SandboxReload => {
+            format!("Sandbox: {}", c.reload_sandbox().await?.reload_summary())
+        }
         Command::SandboxAllow(path) => {
             let path = blocking(c.clone(), move |c| c.resolve_sandbox_read_path(&path)).await?;
             let (message, followup) = amend_sandbox(&c, SandboxChange::AllowReadPath(path)).await?;
@@ -318,5 +320,8 @@ async fn amend_sandbox(
     let summary = change.summary();
     let info = c.amend_sandbox(change.clone()).await?;
     let prompt = change.followup_prompt(info.summary());
-    Ok((format!("Sandbox: {} ({summary})", info.summary()), prompt))
+    Ok((
+        format!("Sandbox: {} ({summary})", info.reload_summary()),
+        prompt,
+    ))
 }

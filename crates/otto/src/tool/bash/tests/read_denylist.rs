@@ -56,6 +56,12 @@ fn read_args(path: &str) -> String {
 #[tokio::test]
 async fn a_path_below_a_denied_entry_creates_an_approval_request() {
     let fixture = fixture(true);
+    let spec = fixture
+        .tool
+        .approval_spec(&raw(&read_args(&fixture.covered)))
+        .unwrap()
+        .unwrap();
+    assert!(spec.persistent && spec.title.contains("future sandboxed commands"));
     let result = fixture
         .tool
         .execute(

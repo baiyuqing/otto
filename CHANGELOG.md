@@ -7,6 +7,12 @@ commit ledger; Git and release tags retain the full history. See the
 
 ## Unreleased
 
+- `/sandbox` explains Bash's live filesystem and network boundary and lists
+  active command exclusions. Bash approval titles distinguish one command
+  inside or outside Seatbelt from a saved read grant. A replacement sandbox
+  that is already active reports old-runtime cleanup failure as a warning,
+  not a rejected change.
+
 - The terminal input now uses a dim divider and `❯` instead of a titled box,
   freeing one row while keeping queued-input hints and drag-to-copy.
 

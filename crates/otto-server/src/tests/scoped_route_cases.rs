@@ -87,12 +87,24 @@ async fn sandbox_reload_reports_inert_and_skipped_paths_only_when_present() {
             reason: SandboxReason::None,
             inert_read_paths: vec!["~/.otto".to_string()],
             skipped_deny_paths: vec!["~/.config/gh".to_string()],
+            excluded_commands: Some(vec!["acme status".into()]),
+            retired_cleanup_failed: true,
         })),
         ..Default::default()
     });
     let reply = harness.send("POST", "/v1/sandbox/reload", None).await;
     assert_eq!(reply.status, StatusCode::OK, "{}", reply.body);
     let body = reply.json();
+    assert_eq!(
+        body["excluded_commands"],
+        serde_json::json!(["acme status"])
+    );
+    assert!(
+        body["summary"]
+            .as_str()
+            .unwrap()
+            .contains("new policy active")
+    );
     assert_eq!(body["inert_read_paths"], serde_json::json!(["~/.otto"]));
     assert_eq!(
         body["skipped_deny_paths"],

@@ -84,6 +84,31 @@ async fn the_off_driver_opens_an_unconfined_runtime() {
 }
 
 #[tokio::test]
+async fn replacement_stays_applied_when_retired_runtime_cleanup_fails() {
+    use crate::runtime::sandbox_switch::SandboxSwitch;
+
+    let dir = tempfile::tempdir().expect("workspace");
+    let cancel = CancellationToken::new();
+    let options = options(dir.path(), DriverMode::Off);
+    let mut previous = open_sandbox_runtime(&options, &cancel).await;
+    previous.closer = Closer::AlreadyFailed;
+    let control = SandboxSwitch::new(previous);
+    let mut next = open_sandbox_runtime(&options, &cancel).await;
+    // Distinct test marker so that an unchanged status mirror cannot pass.
+    next.info.inert_read_paths.push("replacement".into());
+    let expected = next.info.clone();
+    let receipt = control.reload(next).await.expect("replacement applied");
+    assert!(receipt.retired_cleanup_failed);
+    assert!(
+        receipt
+            .reload_summary()
+            .contains("previous sandbox cleanup failed")
+    );
+    assert_eq!(control.info(), expected);
+    control.close().await.expect("close replacement");
+}
+
+#[tokio::test]
 async fn a_missing_workspace_is_an_unsupported_policy() {
     let dir = tempfile::tempdir().expect("temp dir");
     let mut options = options(dir.path(), DriverMode::Off);

@@ -39,12 +39,37 @@ enum PayloadMessages {
 
 /// A request that has passed `before_provider_call`, with any hook changes
 /// applied and recorded. Only [`Agent::before_provider_call`] creates one.
-pub(super) struct HookedRequest(Box<Request>);
+pub(super) struct HookedRequest {
+    request: Box<Request>,
+    changed: bool,
+}
 
 impl HookedRequest {
     /// The request to guard and send.
     pub(super) fn request(&self) -> &Request {
-        &self.0
+        &self.request
+    }
+
+    /// Refuse a hook change that pushed a locally estimable request past the
+    /// hard limit. Opaque remote prefixes remain provider-sized.
+    pub(super) fn check_hard_input_limit(
+        &self,
+        request: &Request,
+        settings: &CompactionSettings,
+    ) -> Result<(), AgentError> {
+        if !self.changed || !settings.auto || request.remote_compaction.is_some() {
+            return Ok(());
+        }
+        let Some((_, hard_trigger)) = automatic_compaction_triggers(settings) else {
+            return Ok(());
+        };
+        if context_estimate::estimate_unanchored_request(request) <= hard_trigger {
+            return Ok(());
+        }
+        Err(automatic_dispatch_error(
+            HOOK_REQUEST_TOO_LARGE_MESSAGE,
+            Vec::new(),
+        ))
     }
 }
 
@@ -90,9 +115,10 @@ impl<P: Provider, T: ToolExecutor, S: Session> Agent<P, T, S> {
         control: &dyn OperationControl,
     ) -> Result<BeforeProviderCall, AgentError> {
         if !self.hook_handles(BEFORE_EVENT) {
-            return Ok(BeforeProviderCall::Proceed(HookedRequest(Box::new(
-                request,
-            ))));
+            return Ok(BeforeProviderCall::Proceed(HookedRequest {
+                request: Box::new(request),
+                changed: false,
+            }));
         }
         let (payload, messages) = self.before_payload(&request, operation_id);
         let response = self
@@ -104,14 +130,16 @@ impl<P: Provider, T: ToolExecutor, S: Session> Agent<P, T, S> {
             .map_err(|message| AgentError::Other(format!("{BEFORE_EVENT} hook: {message}")))?;
         match applied {
             Applied::Denied(reason) => Ok(BeforeProviderCall::Denied { reason }),
-            Applied::Unchanged(request) => Ok(BeforeProviderCall::Proceed(HookedRequest(
-                Box::new(request),
-            ))),
+            Applied::Unchanged(request) => Ok(BeforeProviderCall::Proceed(HookedRequest {
+                request: Box::new(request),
+                changed: false,
+            })),
             Applied::Changed(request, changes) => {
                 self.record_request_changes(operation_id, changes).await?;
-                Ok(BeforeProviderCall::Proceed(HookedRequest(Box::new(
-                    request,
-                ))))
+                Ok(BeforeProviderCall::Proceed(HookedRequest {
+                    request: Box::new(request),
+                    changed: true,
+                }))
             }
         }
     }

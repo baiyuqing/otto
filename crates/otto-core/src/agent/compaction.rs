@@ -46,8 +46,8 @@ use super::summary_validate::{
     combine_summary, validate_structured_summary, validate_turn_summary,
 };
 use super::{
-    Agent, AgentError, CompactionMode, CompactionPlan, CompactionReason, CompactionResult,
-    CompactionSettings, Event, EventSink, Options,
+    Agent, AgentError, CompactionMode, CompactionPlan, CompactionReason, CompactionResult, Event,
+    EventSink, Options,
 };
 use memory_references::summarized_memory_references;
 
@@ -75,7 +75,7 @@ impl<P: Provider, T: ToolExecutor, S: Session> Agent<P, T, S> {
         // A manual compaction is its own operation, not part of a turn.
         self.begin_budget(BudgetScope::Fresh(self.options.budget));
         match self
-            .compact_locked(CompactionReason::Manual, focus, emit, control)
+            .compact_locked(CompactionReason::Manual, focus, None, emit, control)
             .await
         {
             Ok(result) => Ok(result),
@@ -102,6 +102,7 @@ impl<P: Provider, T: ToolExecutor, S: Session> Agent<P, T, S> {
         &self,
         reason: CompactionReason,
         focus: &str,
+        request_state: Option<&super::overflow::RunDispatchState>,
         emit: EventSink<'_>,
         control: &dyn OperationControl,
     ) -> Result<CompactionResult, AgentError> {
@@ -158,11 +159,17 @@ impl<P: Provider, T: ToolExecutor, S: Session> Agent<P, T, S> {
                 RemoteCompactionSupport::ResponsesV2
             )
         {
-            return self.compact_remote(reason, automatic, emit, control).await;
+            return self
+                .compact_remote(reason, automatic, request_state, emit, control)
+                .await;
         }
 
         let mut messages = self.session.model_messages();
         bash_history::summarize(&mut messages);
+        if let Some(state) = request_state {
+            super::apply_tool_result_overlay(&mut messages, &state.tool_result_overlay);
+            state.apply_next_step_results(&mut messages);
+        }
         let latest = self.session.latest_compaction();
         let tools = self.tools.definitions();
         let tokens_before = estimate_request(
@@ -174,7 +181,7 @@ impl<P: Provider, T: ToolExecutor, S: Session> Agent<P, T, S> {
             &messages,
             latest.as_ref(),
             self.options.compaction.keep_recent_tokens,
-            compaction_retained_budget(&self.options.compaction),
+            compaction_retained_budget(&self.options, &tools),
         )
         .map_err(|error| {
             if error.is_nothing_to_compact() || matches!(error, AgentError::CurrentTurnTooLarge) {
@@ -442,17 +449,23 @@ pub fn saturating_token_add(left: i64, right: i64) -> i64 {
     left.saturating_add(right)
 }
 
-/// How many tokens the retained part of a compaction may occupy. Zero means
-/// there is no ceiling.
-pub fn compaction_retained_budget(settings: &CompactionSettings) -> i64 {
+/// How many tokens the retained messages of a compaction may occupy. The
+/// fixed post-checkpoint request overhead—the system prompt, tools and the
+/// synthetic summary message—is deducted first. Zero means the model window
+/// is unknown; one means the fixed overhead already consumes the budget.
+pub fn compaction_retained_budget(options: &Options, tools: &[ToolDefinition]) -> i64 {
+    let settings = &options.compaction;
     if settings.hard_input_window <= 0 {
         return 0;
     }
-    let reserve = settings.reserve_tokens.max(0);
-    if reserve >= settings.hard_input_window {
+    let input_budget = settings
+        .hard_input_window
+        .saturating_sub(settings.reserve_tokens.max(0));
+    if input_budget <= 0 {
         return 1;
     }
-    settings.hard_input_window - reserve
+    let fixed_overhead = estimate_compacted_context(options, tools, "", &[]);
+    input_budget.saturating_sub(fixed_overhead).max(1)
 }
 
 /// Estimates what the transcript will cost after the checkpoint: the summary

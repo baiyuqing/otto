@@ -40,6 +40,11 @@ pub const OVERFLOW_COMPACTION_FAILURE_MESSAGE: &str =
 /// The provider reported overflow again after the one retry.
 pub const OVERFLOW_RETRY_FAILURE_MESSAGE: &str =
     "context overflow persisted after one automatic compaction retry";
+/// A provider hook expanded a request beyond the configured hard input limit.
+/// The hook is not run a second time automatically, because hooks may have
+/// external effects.
+pub const HOOK_REQUEST_TOO_LARGE_MESSAGE: &str =
+    "provider hook expanded the request beyond the hard input limit";
 
 /// Idle time after which the provider prompt cache is treated as expired.
 /// ChatGPT backend sessions (2026-09-01..2026-10-08): requests after 10-20

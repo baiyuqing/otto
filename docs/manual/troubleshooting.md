@@ -71,7 +71,7 @@ handshake/listing timeout and secret-redaction limits. A failed server contribut
 no tools but does not disable other servers. For OAuth, run `/mcp login <server>`
 or `otto mcp login <server>`. **Restart** to connect with changed declarations
 or tokens; the running process does not reconnect merely because setup succeeded.
-See [MCP servers](memory-and-extensions.md#mcp-servers).
+See [MCP servers](extensions.md#mcp-servers).
 
 ### Context-length or prompt-size failures
 
@@ -85,7 +85,7 @@ checkpoint for a typed context overflow. If still failing:
   `[providers.<name>]`) for private/unknown models, or select a model with a
   larger window.
 
-See [context compaction](interactive-use.md#context-compaction); compaction does
+See [context compaction](sessions.md#context-compaction); compaction does
 not erase the append-only session history.
 
 ### ChatGPT remote compaction returns HTTP 400
@@ -108,7 +108,7 @@ otto --cwd /path/to/project --resume ~/.otto/sessions/<key>/archive/<session-id>
 
 Archive preserves the file and does not reclaim space. `--continue` also skips
 invalid/unsupported session formats. Check workspace identity before assuming
-history was deleted; see [Sessions](interactive-use.md#sessions).
+history was deleted; see [Sessions](sessions.md#sessions).
 
 ### A session takes too long to start
 
@@ -121,10 +121,10 @@ history was deleted; see [Sessions](interactive-use.md#sessions).
   timeouts blindly.
 - A lease-managed session held elsewhere cannot open concurrently. A lost host
   can require 7/6 of `lease_seconds` before takeover (35 s by default). See
-  [continuing on another host](interactive-use.md#continuing-a-session-on-another-host).
+  [continuing on another host](sessions.md#continuing-a-session-on-another-host).
 - Inspect private execution diagnostics under `~/.otto/logs/` for observed
   phases, retries and heartbeats. Do not interpret network activity as proof
-  that a tool/provider is making useful progress. See [logging](servers-and-connectors.md#logs-metrics-and-request-correlation).
+  that a tool/provider is making useful progress. See [logging](observability.md#logs-metrics-and-request-correlation).
 
 ### Startup fails with `[memory.remote] was removed` or `memory backend "remote" was removed`
 

@@ -1,16 +1,15 @@
 # HTTP memory management API
 
 Status: approved 2026-11-07 and implemented. Current behavior lives in the
-[HTTP memory management manual](../manual/servers-and-connectors.md#memory-management);
+[HTTP memory management manual](../manual/http-api.md#memory-management);
 this note keeps the authority and error-mapping rationale.
 
 ## Problem
 
-Web and desktop apps that use `otto serve` as their backend cannot manage
-memory. The lifecycle (states, verification, history, restore, proposals,
-candidate review, retraction) is reachable only from the CLI, the REPL/TUI
-slash commands, and two ACP extensions (`_otto/memory/pending`,
-`_otto/memory/review`). The OpenAPI document has no memory routes.
+Before the HTTP memory API, web and desktop apps using `otto serve` could not
+manage memory over HTTP. Memory management was available through the CLI,
+REPL/TUI slash commands, and two ACP extensions (`_otto/memory/pending` and
+`_otto/memory/review`). The OpenAPI document had no memory routes.
 
 ## Goals
 

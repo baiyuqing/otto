@@ -8,12 +8,20 @@ for commands available in your installed version.
 | --- | --- |
 | [Getting started](manual/getting-started.md) | Installation, sign-in, CLI and configuration |
 | [Interactive use](manual/interactive-use.md) | TUI/REPL, sessions, context strategies and headless mode |
-| [Session JSONL reference](manual/interactive-use.md#session-jsonl-reference) | Record types, message roles, custom records and model-context visibility |
+| [Slash command reference](manual/slash-commands.md) | Interactive command lookup |
+| [Sessions and context](manual/sessions.md) | Session history, JSONL and compaction |
+| [Session JSONL reference](manual/sessions.md#session-jsonl-reference) | Record types, message roles, custom records and model-context visibility |
 | [Safety and tools](manual/safety-and-tools.md) | Approvals, sandbox, tools and sub-agents |
+| [Shell sandbox and endpoint trust](manual/shell-sandbox.md) | Shell access, approvals and provider endpoints |
 | [Limits and deadlines](manual/limits.md) | Timeouts, output and progress limits, parallelism, removed keys |
 | [Servers and connectors](manual/servers-and-connectors.md) | HTTP/API, ACP, browser and chat clients, diagnostics |
+| [HTTP API reference](manual/http-api.md) | Routes, events, memory and errors |
+| [ACP](manual/acp.md) | Stdio and Unix socket attach |
+| [Chat connector guide](manual/chat-connector.md) | Telegram setup and operation |
+| [Logs and diagnostics](manual/observability.md) | Logs, metrics and input identity |
 | [Automation](manual/automation.md) | Durable workflows and workspace identity |
 | [Memory and extensions](manual/memory-and-extensions.md) | Memory, skills, MCP, plugins and hooks |
+| [Skills and extensions](manual/extensions.md) | Skills, MCP, plugins and hooks |
 | [Troubleshooting](manual/troubleshooting.md) | Common failures and recovery |
 
 For internals and contribution rules, see the [development guide](development.md).

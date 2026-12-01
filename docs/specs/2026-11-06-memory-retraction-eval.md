@@ -7,7 +7,7 @@ and sets no release threshold. The
 the command, flags, artifacts and cost drivers. The scorer of the labeled
 proposal dataset lives in `crates/otto/src/memory/proposals/evaluation.rs`;
 the command, the synthetic transcripts, the evaluation memory binding, the
-judges and the report live in `crates/otto-cli/src/memory_eval_command.rs`
+judges and the report live in `crates/otto-eval/src/memory_eval_command.rs`
 and its child modules.
 
 ## Question and acceptance criteria

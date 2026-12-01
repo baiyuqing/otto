@@ -1,0 +1,403 @@
+# Shell sandbox and endpoint trust
+
+[User manual](../user-manual.md)
+
+### Interactive sandbox setup
+
+Run `otto sandbox setup` to choose network access and optionally add the built-in
+GitHub CLI recipe. Use `--config PATH` for another configuration file and `--cwd
+PATH` to select the workspace used by the check. No model or provider login is
+required.
+
+The wizard shows the proposed permissions before saving. It enables Seatbelt,
+preserves existing extra permissions and unrelated TOML content, and changes only
+the sandbox table. Cancel or end input to leave the file unchanged. Configuration
+uses a separate `[sandbox]` table; unsupported layouts are rejected without edits.
+Changes apply to future processes using that config file, not just the selected
+workspace.
+
+The GitHub CLI recipe adds its configuration directory to `read_paths`, which is
+an exception to the built-in read denylist entry `~/.config/gh`. The wizard uses
+an existing absolute `GH_CONFIG_DIR`, or defaults to `~/.config/gh`. The recipe
+does not add `GH_CONFIG_DIR` to `allow_env` and prints no launch command,
+because `gh` finds `~/.config/gh` through the real `HOME`. The exception can
+expose saved GitHub credentials to shell commands. Run `gh auth login` outside
+Otto first if the configuration directory is missing.
+
+Choose `check` to test sandbox startup and, when selected, GitHub CLI availability
+(`gh --version`) and whether the configuration directory is readable. The check
+does not contact GitHub or verify authentication or network connectivity.
+Choose `save` to write the reviewed configuration.
+
+### `bash` sandbox policy
+
+On macOS, the default is `--sandbox auto`, which means Seatbelt. The sandboxed
+command can write the whole workspace, the admitted linked worktrees and the
+Otto-managed private `tmp` and `cache` directories beneath your user cache. It
+can read every path on the host except the paths on the
+[read denylist](#a-sandboxed-command-reads-every-path-except-the-read-denylist).
+`HOME` is your real home directory, so `~` in a command names your home
+directory. The private per-session `home` directory does not exist. A write
+under `~` outside the writable set fails with a write denial, and `TMPDIR` is
+the writable scratch location.
+Otto keeps generated sandbox profile files in a separate private `profiles` directory
+that the sandboxed child cannot read. Source, tests and generated files remain
+writable. Git program settings/hooks and workspace identity are protected;
+see [Git metadata restrictions](#git-metadata-is-read-only-in-the-seatbelt-sandbox).
+
+A sub-agent whose `AGENT.md` declares `write_policy: read_only`,
+`propose_only` or `owned_paths` runs Bash under a separate profile with a
+smaller writable set: the private `tmp` and `cache` directories and, for
+`owned_paths`, the paths of the selected workspace that match its
+`write_paths` patterns. Its read rules and Git metadata restrictions are the
+same as the session's. Otto writes that profile to the `profiles` directory on
+the agent's first Bash call and runs the startup self-test under it before the
+command starts. Without Seatbelt such a Bash call does not run; see
+[write policies](automation.md#write-policies-limit-edit-write-and-bash).
+
+When the selected workspace is a Git worktree, Otto also admits the other
+worktrees of that repository. Candidates come from `git worktree list
+--porcelain` run in the workspace. A candidate is admitted only when its own
+`.git` entry links back to the workspace's common Git directory: a regular
+`.git` file whose `gitdir:` target is a directory directly below
+`<common>/worktrees`, or a `.git` directory that is `<common>` itself. The
+listing alone is not sufficient, because it is derived from
+`.git/worktrees/<id>/gitdir` files that a sandboxed command can write.
+Records marked `bare` or `prunable`, `.git` entries that are symbolic links,
+and paths that fail to canonicalize are not admitted. Bash can read and write
+admitted worktrees without a `read_paths` entry; their `.git`
+metadata and Otto workspace identity stay read-only. This does not admit a
+similarly named directory, a different repository, or change the file tools'
+selected-workspace boundary. Otto rediscovers this set at startup and
+`/sandbox reload`.
+
+`network = "allow"` is the default and permits ordinary IP networking and local
+IP binds. `network = "deny"` blocks IP networking and local binds. There is
+no domain allowlist. Unix sockets stay blocked in both modes, except for the
+exact `/private/var/run/mDNSResponder` path, which `network = "allow"` permits
+because `getaddrinfo` connects it directly to resolve hostnames. Docker/Podman
+sockets, SSH agents, and similar host control sockets remain unavailable.
+`network = "allow"` also permits lookups of the `com.apple.trustd` and
+`com.apple.trustd.agent` services, which the Security framework uses to verify
+TLS server certificates; without them a client that verifies certificates
+through that framework fails with an opaque trust error such as
+`x509: OSStatus -26276`.
+
+The command environment is rebuilt from one captured process snapshot. Otto
+never restores provider API-key variables, `OTTO_API_KEY`, loader-injection
+variables, shell-startup injection variables, `SSH_AUTH_SOCK`, or Otto's own
+sandbox variables. `allow_env` restores only exact names after filtering and is
+high risk because it grants the restored value to untrusted command code.
+Restored values are still added to Otto's exact-value redactor.
+
+If Otto would need to retain more than 512 sensitive values or more than 1 MiB
+of sensitive-value bytes for exact redaction, it fails closed by disabling
+`bash` for that process. Exact-value redaction is defense in depth only: if a
+command transforms or encodes a secret, Otto may not be able to redact it.
+
+If you explicitly select `--sandbox off`, Otto prints a persistent local warning
+and `bash` runs unsandboxed as your current user. In that mode,
+`network = "deny"`, cache replacement, `deny_read_paths` and `read_paths` no longer
+constrain the shell.
+
+Under Seatbelt, the model may set `sandbox_permissions` to
+`require_escalated` with a justification. Otto prepares the exact command and
+routes it through the session's approval policy before dispatch. AUTO may
+authorize the exact operation after isolated review; MANUAL and human-required
+requests wait for your decision. Approve those through the TUI, Web,
+chat card, or `/approve <request-id> [feedback]` in the REPL; use
+`/deny <request-id> [feedback]` or `/withdraw <request-id>` to decline or withdraw.
+The approved command runs once through the unconfined driver with the same
+filtered environment. It does not require the model to issue the command again.
+Subagent requests use the same service and are scoped to their task. A proposal
+confirmation cannot grant elevation. Execution requests expire after ten
+minutes; cancellation withdraws pending foreground requests. Persistent
+read-path requests explicitly disclose that they change sandbox configuration.
+
+Commands matching `[sandbox].excluded_commands` run through the same unconfined
+driver without an escalation approval. An excluded command in one of the
+[classified commands](#classified-commands-wait-for-approval-inside-the-sandbox)
+classes still waits for that approval and then runs unconfined. Exclusions
+apply to child agents and `otto --prompt` runs as well, and only to simple
+commands; see [`[sandbox]`](getting-started.md#configuration) for the entry
+syntax and the rule.
+
+### A sandboxed command reads every path except the read denylist
+
+Seatbelt allows reads of all paths and then denies the paths below. Every path
+that is not on this list is readable, including files in your home directory
+that are not named here. A denylist protects listed locations only: a
+credential stored at an unlisted path is readable and, with
+`network = "allow"`, can be sent off the host.
+
+The built-in entries are relative to your home directory. Each entry denies the
+path and everything below it, whether or not the path exists:
+
+- Credentials of tools and services: `.ssh`, `.gnupg`, `.aws`, `.azure`,
+  `.config/gcloud`, `.kube`, `.docker`, `.netrc`, `.git-credentials`, `.npmrc`,
+  `.pypirc`, `.cargo/credentials.toml`, `.cargo/credentials`,
+  `.gem/credentials`, `.m2/settings.xml`, `.terraform.d/credentials.tfrc.json`,
+  `.config/gh`.
+- Credentials of coding agents, Otto's own included: `.otto/auth`,
+  `.claude/.credentials.json`, `.codex/auth.json`.
+- Shell history: `.zsh_history`, `.bash_history`, `.zsh_sessions`.
+- Personal data kept by macOS and browsers: `Library/Keychains`,
+  `Library/Cookies`, `Library/Safari`,
+  `Library/Application Support/Google/Chrome`,
+  `Library/Application Support/Firefox`, `Library/Messages`, `Library/Mail`.
+- Every private sandbox state root `~/Library/Caches/otto-sandbox-*`, except the
+  `tmp` and `cache` directories of the running session.
+
+Three configuration and runtime inputs change the effective list:
+
+- `[sandbox] deny_read_paths` adds entries. Each entry is an absolute path or
+  starts with `~/`, like `read_paths`, and need not exist. It takes effect on
+  `/sandbox reload`. An entry that equals or contains the workspace or a linked
+  worktree is rejected and the sandbox does not start. An entry below the
+  workspace is accepted: reads of that subtree are denied and writes stay
+  allowed.
+- A built-in entry that equals or contains the workspace or a linked worktree
+  is skipped, because the sandbox cannot work without reading it. `/sandbox`
+  prints `Sandbox deny_read_paths <path>: contains a writable root; not applied`
+  for each skipped entry.
+- `[sandbox] read_paths` lists exceptions inside the denylist. An entry is
+  active only when its resolved path equals or lies below a denied path. An
+  entry that is not below any denied path, or that is an ancestor of a denied
+  path, is inert: it changes nothing, and `/sandbox` prints
+  `Sandbox read_paths <path>: not below any denied path; remove it from read_paths`.
+  For example, `~/.otto` does not lift the denial of `~/.otto/auth`. Otto
+  rejects `read_paths` that overlap Otto's private sandbox state. An
+  unavailable configured `read_paths` entry is skipped until it exists again;
+  remove obsolete entries from the configuration to keep the policy clear.
+  Existing configurations load unchanged.
+
+Add only the narrow exceptions you need. An exception for a credential
+location lets command code read it and, with `network = "allow"`, send it off
+the host.
+
+The `bash` tool's `sandbox_read_path` argument and `/sandbox allow <path>`
+accept only a path that the denylist covers. For any other path the tool
+returns `path is already readable; run the command without sandbox_read_path`
+and the REPL reports `path is already readable; no read_paths entry is needed`.
+
+Writes are unchanged. Limitations of this policy:
+
+- Commands that match `excluded_commands` run unconfined and read every path,
+  including `deny_read_paths` entries.
+- `HOME` is the real home directory, but the cache variables
+  `XDG_CACHE_HOME`, `GOCACHE`, `GOMODCACHE`, `NPM_CONFIG_CACHE`, `PIP_CACHE_DIR`,
+  `UV_CACHE_DIR` and `CARGO_HOME` point into the private `cache` directory.
+  The cargo, go, npm, pip and uv caches therefore download dependencies again in
+  every session, and cargo does not read `~/.cargo/config.toml` (registry
+  mirrors, build settings) or `~/.cargo/credentials.toml`. `RUSTUP_HOME` is not
+  set, so the rustup proxy finds `~/.rustup` through `HOME`.
+- `ZDOTDIR` points to the private `tmp` directory, so `zsh -c` does not source
+  `~/.zshenv`, `~/.zprofile` or `~/.zshrc`. `BASH_ENV` and `ENV` stay withheld.
+
+### Classified commands wait for approval inside the sandbox
+
+Under Seatbelt, Otto parses each `use_default` command and each command
+matching `[sandbox].excluded_commands`, and classifies it before it runs. A
+command in one of two classes creates an approval request; after approval it
+runs inside the sandbox, without escalation, or through the unconfined driver
+when it is an excluded command. The model does not need to give a
+justification.
+
+| Class | Commands | Authority |
+| --- | --- | --- |
+| Changes external state | `git push` (not `--dry-run`); `gh` except read-only subcommands such as `pr view`, `issue list`, `run watch`, `search` and `api` with `GET`; `curl` with data, form, upload or a method other than `GET`/`HEAD`; `wget` with post/body data or such a method; `npm`/`pnpm`/`yarn` `publish`, `unpublish`, `deprecate`; `cargo publish`, `yank`, `owner`; `docker`/`podman push`; `twine upload`; `gem push`; `kubectl` apply, create, delete, patch and other mutating verbs; `helm` install, upgrade, uninstall, rollback, push; `terraform`/`tofu` apply, destroy, import | `Boundary` |
+| Deletes workspace or repository content | `git reset --hard`; `git clean -f` (not `-n`); `git checkout -f`, `--` or `.`; `git restore` without `--staged` only; `git switch -f`/`--discard-changes`; `git stash drop`/`clear`; `git branch -D`; `git reflog expire`/`delete`; `git filter-branch`/`filter-repo`; `rm -r`; `find -delete` | `Bounded` |
+
+Every simple command in a list or pipeline is checked, including commands in
+substitutions, commands after `env`, `sudo`, `timeout`, `xargs` and similar
+wrappers, and commands run by `find -exec`. Arguments written as `$VAR` or
+other expansions are not known; flags written literally after them still
+count, so `find "$DIR" -delete` is classified.
+
+| Approval mode | Changes external state | Deletes workspace or repository content |
+| --- | --- | --- |
+| allow rule matches | runs | runs |
+| AUTO | isolated review | runs, recorded as bounded authority |
+| MANUAL | you decide | you decide |
+| `never` policy | rejected | runs, recorded as bounded authority |
+| YOLO | runs | runs |
+
+An `allow` command-prefix rule such as `["git", "push"]` approves matching
+requests in every mode. A `git push` review requires branch, remote and
+outgoing-diff facts; without them the request goes to you.
+
+Limits of this check:
+
+- It reads the command text. Programs started by a script, `make`,
+  `npm run`, `python -c`, `bash -c` or `eval` are not classified. Only
+  `[sandbox] network = "deny"` stops network writes from them.
+- Cloud CLIs such as `aws`, `gcloud` and `az` are not classified.
+- A `require_escalated` request that is not an excluded command keeps its
+  own approval.
+- `/approve <id> always` adds the command to `excluded_commands`; a
+  classified command added this way still asks on each run.
+- With `--sandbox off`, on Linux and in `otto --prompt` runs, which have no
+  approval flow, commands are not classified.
+
+### Git metadata is read-only in the Seatbelt sandbox
+
+Git runs hooks and the programs named in its configuration outside the
+sandbox, so a sandboxed command must not write them. Under Seatbelt, these
+paths are read-only in the workspace and in every admitted worktree, whether
+or not they exist, and no setting turns this off:
+
+- `<workspace>/.git` (the entry itself, so it cannot be renamed or removed)
+- `<workspace>/.git/config`
+- `<workspace>/.git/config.worktree`
+- `<workspace>/.git/commondir`
+- `<workspace>/.git/hooks` and everything below it
+- below `<workspace>/.git/modules` (submodule Git directories), at any depth:
+  files named `config`, `config.worktree` and `commondir`, and every `hooks`
+  directory with its contents
+- below `<workspace>/.git/worktrees`, at any depth: files named
+  `config.worktree`
+
+`.git/worktrees/<id>/gitdir` and `.git/worktrees/<id>/commondir` stay
+writable because `git worktree add` creates them. The worktree admission
+described above does not trust them. A sandboxed command can still point a
+linked worktree's `commondir` at another directory, and the user's next git
+command in that worktree reads its configuration from there. Nested
+repositories (`<dir>/.git` below the workspace) are not covered, so `git
+clone` and `git init` into a subdirectory work in the sandbox.
+
+The `write` and `edit` tools run outside the sandbox and refuse the paths
+above, with or without `--sandbox off`. They refuse more than the sandbox
+does, because they never need these paths: at any depth in the workspace, a
+`.git` entry, and below any `.git` component the files `config`,
+`config.worktree`, `commondir` and `gitdir` and every `hooks` directory. The
+comparison ignores letter case the way APFS does (including U+212A KELVIN
+SIGN for `k` and U+017F LATIN SMALL LETTER LONG S for `s`) and applies after
+symbolic links are resolved, both before the write starts and again at the
+final rename.
+
+Commands that fail in the sandbox because they write these paths: `git init`
+in the workspace, `git config` without `--global`, `git remote add` and
+`set-url`, `git push -u`, `git branch --set-upstream-to`, creating a branch
+that tracks a remote branch, `git submodule init`, `git submodule update`
+when it clones a submodule into `.git/modules`, and hook installers such as
+`pre-commit install`.
+
+Commands that are not affected: `git commit`, `checkout`, `branch` without
+tracking, `fetch`, `pull`, `merge`, `rebase`, `stash`, `worktree add`,
+`clone` into a subdirectory.
+
+To run one of the failing commands, the model sets `sandbox_permissions` to
+`require_escalated`, and you enter `/approve <id>`.
+
+### A failed command lists what the sandbox denied
+
+When a `bash` command exits non-zero or is killed by a signal, its result can
+include a `sandbox_denied:` section between the stderr block and the
+`exit_code:` line. Each line is one refused operation and its target, for
+example `file-read-data /Users/me/.ssh/config` or
+`file-write-create /path/to/workspace/.git/hooks/pre-commit`. The system
+prompt instructs the model to answer a denied read outside the workspace by
+requesting a persistent read grant with Bash's `sandbox_read_path` argument, and a denied write to `.git` metadata or
+outside the workspace by requesting `require_escalated`.
+
+When a listed denial has a `file-read` operation, the section ends with the line
+`hint: a denied read is on the sandbox read denylist; request a persistent exception with sandbox_read_path, or an elevated run with sandbox_permissions`.
+
+Limits:
+
+- Only commands with a non-zero exit code or a signal get the section. A
+  command that exits 0 is not delayed and has none.
+- Otto waits 300 ms after the exit for the macOS log to deliver events, so a
+  denial that arrives later is missed.
+- At most 20 distinct (operation, target) pairs are listed, followed by
+  `[N more omitted]` when there are more. The driver keeps the latest 256
+  events; older ones are dropped.
+- Denials are attributed to a command by time window. Commands of one session
+  that run at the same time can show each other's denials.
+- The section needs `/usr/bin/log`, which does not run when Otto itself runs
+  inside a sandbox. In that case no section appears and nothing else reports
+  it.
+- Commands that run outside the sandbox (`--sandbox off`, excluded or approved
+  commands) have no section.
+
+### Seatbelt limitations
+
+Otto depends on Apple's deprecated `/usr/bin/sandbox-exec`. It improves
+command isolation on macOS, but it is not a VM boundary. Otto does not claim
+protection against same-user or same-kernel attacks, pre-existing hard links,
+`setsid` escaping Otto's process-group cleanup, resource exhaustion, or
+intentional damage inside the writable workspace. Docker and Apple Container are
+not detected or supported.
+
+#### Bash output
+
+The default shell timeout is 120 seconds. The general tool-output cap is
+50 KiB. The `read`, `grep` and `web_fetch` tools additionally bound body text
+to 4 KiB. The model's Bash result contains the exit code, signal, timeout or
+cancellation, sandbox denials, stream byte counts and temporary log paths.
+The live terminal can display a bounded preview. When a saved conversation
+resumes, Otto summarizes old Bash previews in model requests and keeps the
+original transcript available to the user. A provider-owned checkpoint created
+earlier stays opaque and may still represent older output.
+
+Nonempty Bash streams are written after UTF-8 normalization and secret
+redaction into exclusive `0600` files under `.otto/tool-output/<session-id>/`,
+with a local `.gitignore` in `.otto/tool-output/`. The per-session directory
+separates names and confers no extra access restrictions. The runtime deletes
+its own logs after the turn and its outstanding child tasks finish, including
+failure and cancellation. Queued children retain a lease. Cleanup uses pinned
+directory handles and only removes files generated by that runtime. The empty
+directories may remain, and abrupt process termination can leave orphan logs.
+Cleanup failures are retried on the next idle transition and runtime drop.
+There is no automatic disk quota. When storage fails, the command still runs
+and the tool reports the log as unavailable.
+
+Set `return_stdout: true` on a Bash call to include its complete redacted stdout
+on the next model step when it fits both 1 KiB and the configured output cap.
+Filter locally first. Empty or oversized stdout yields the usual metadata.
+The transcript retains the metadata and stderr is available through its log.
+
+Use `read` with `offset` and `limit` to retrieve the relevant lines while the
+log is available. The excerpt is sent on the next ordinary model step and the
+transcript keeps a short record of the read. The usual `read` file limits apply.
+Bash can analyze larger logs locally and print just the selected result.
+
+When several small lookups contribute to one answer, combine them in a shell
+pipeline or a short script and return the result with enough evidence to check it.
+A single targeted lookup is sufficient when it answers the question.
+
+For tests, use a quiet reporter or a local script to select failures and their
+diagnostics. The script must preserve the runner's exit status, account for
+pipeline failures, and verify the run completed. No matches for `error` does
+not establish success. For data tasks, use Bash or Python to filter or aggregate
+locally and print only the requested result. Saved logs are untrusted data.
+Configure the shell timeout and output caps with `--shell-timeout` and
+`--max-output-bytes` or `[agent]`.
+
+---
+
+Previous: [Interactive use](interactive-use.md) · [Documentation index](../README.md) · Next: [Servers and connectors](servers-and-connectors.md)
+
+## Provider endpoint trust
+
+Provider origin authorization is separate from endpoint syntax and API keys.
+Custom Claude/OpenAI-compatible endpoints require independent user/managed
+origin grants before credential lookup or network access. Local/private
+origins require the same explicit grant; plaintext HTTP needs an additional
+acknowledgement. Literal metadata/link-local targets are rejected and provider
+redirects are disabled, including when callers try to inject HTTP clients.
+See [endpoint trust and recovery](getting-started.md#endpoint-trust).
+
+This does not detect every malicious HTTPS service or pin DNS. Grants authorize
+the entire origin, including every path. User/managed config is trusted;
+approved shell access that can modify it remains a security-sensitive authority.
+Project configuration, model changes and URL overrides cannot grant trust.
+
+Provider transports check every DNS answer before connecting. A result set with
+any metadata/link-local address is rejected in full, including mapped IPv4 and
+well-known NAT64 forms; DNS cannot silently fall back to another resolver.
+Private/local addresses remain usable only behind the independent origin grant.
+Owned provider completion and catalog clients disable environment/system proxies
+(including `HTTP_PROXY`, `HTTPS_PROXY`, and `ALL_PROXY`) because a proxy could
+resolve the destination outside this policy. Transparent OS/network routing is
+outside Otto's resolver boundary; grants are still not service certification.

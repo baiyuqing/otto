@@ -4,7 +4,7 @@ use super::*;
 
 /// Layout order top to bottom: transcript, suggestions, composer,
 /// sub-agent panel, status line. With one running task the panel takes
-/// one row, so the composer's bottom border, the panel row, and the
+/// one row, so the input line, the panel row, and the
 /// status line are the frame's last three rows, in that order.
 #[tokio::test]
 async fn the_panel_sits_between_the_composer_and_the_last_row_status_line() {
@@ -15,26 +15,23 @@ async fn the_panel_sits_between_the_composer_and_the_last_row_status_line() {
     let rows = screen_rows(&app, 100, height);
     assert_eq!(rows.len(), height as usize);
 
-    let composer_border_row = &rows[(height - 3) as usize];
+    let input_row = &rows[(height - 3) as usize];
     let panel_row = &rows[(height - 2) as usize];
     let status_row = &rows[(height - 1) as usize];
 
-    assert!(composer_border_row.contains('─'), "{composer_border_row:?}");
-    assert!(
-        !composer_border_row.contains("t3"),
-        "{composer_border_row:?}"
-    );
+    assert_eq!(input_row, "❯");
     assert!(panel_row.contains("t3"), "{panel_row:?}");
     assert!(panel_row.contains("review-auth"), "{panel_row:?}");
     assert!(status_row.contains("gpt-alpha"), "{status_row:?}");
 }
 
-/// The composer's empty-input floor is 1 inner row, so the box (with its
-/// two border rows) is 3 rows tall.
+/// Idle chrome is only a divider and prompt; no title or surrounding frame.
 #[tokio::test]
-async fn empty_composer_is_three_rows_tall() {
+async fn empty_composer_is_two_rows_tall() {
     let (_workspace, _sessions, app) = app_fixture().await;
-    assert_eq!(composer_height(&app, 80, COMPOSER_MIN_INNER_ROWS), 3);
+    let rows = screen_rows(&app, 80, 20);
+    assert_eq!(rows[17], "─".repeat(78));
+    assert_eq!(rows[18], "❯");
 }
 
 /// With no queued or running task the panel takes no rows at all, and a
@@ -57,10 +54,7 @@ async fn a_finished_task_leaves_no_panel_row() {
     let height = 20;
     let rows = screen_rows(&app, 100, height);
 
-    // No panel row means the composer's bottom border sits directly
-    // above the status line.
-    let composer_border_row = &rows[(height - 2) as usize];
-    assert!(composer_border_row.contains('─'), "{composer_border_row:?}");
+    assert_eq!(rows[(height - 2) as usize], "❯");
     // The pinned workspace reaches the frame, so the assertion below has
     // to exclude that row rather than pass for want of the id on screen.
     assert!(rows[(height - 1) as usize].contains("t9"), "{rows:?}");
@@ -89,8 +83,7 @@ async fn five_running_tasks_show_three_rows_and_a_more_row() {
 }
 
 /// At the minimum terminal size (40x8) with four running tasks, the rows
-/// are transcript 1, composer 3, panel 3, status 1: the panel gives up
-/// rows before the composer shrinks below its 1-row minimum.
+/// are transcript 1, composer 2, panel 4, status 1.
 #[tokio::test]
 async fn the_minimum_size_keeps_the_transcript_row_and_the_status_line() {
     let (_workspace, _sessions, mut app) = app_fixture().await;
@@ -108,17 +101,11 @@ async fn the_minimum_size_keeps_the_transcript_row_and_the_status_line() {
         rows[0].contains("transcript sample"),
         "the reserved transcript row must show content: {rows:?}"
     );
-    // Row 0 is the transcript; the composer's titled top border is row 1
-    // and its bottom border row 3, so it kept 1 inner row.
-    assert!(rows[1].contains("Otto"), "{rows:?}");
-    assert!(
-        rows[3].contains('─') && !rows[3].contains("Otto"),
-        "{rows:?}"
-    );
-    assert!(rows[4].contains("t1"), "{rows:?}");
-    assert!(rows[5].contains("t2"), "{rows:?}");
-    assert!(rows[6].contains("t3"), "{rows:?}");
-    assert!(!above_status_line(&rows).contains("t4"), "{rows:?}");
+    assert_eq!(rows[1], "─".repeat(38));
+    assert_eq!(rows[2], "❯");
+    for (row, task) in rows[3..7].iter().zip(["t1", "t2", "t3", "t4"]) {
+        assert!(row.contains(task), "{rows:?}");
+    }
     // The contextual hint leads the clipped footer, confirming the status
     // line landed on the last row rather than being pushed off the frame.
     assert!(

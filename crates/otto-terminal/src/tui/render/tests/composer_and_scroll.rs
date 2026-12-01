@@ -93,11 +93,8 @@ async fn the_caret_follows_the_display_width_of_wide_characters() {
 
     let (x, y) = cursor(&app, 100, 20);
 
-    // One line of input fills the composer's 1-row minimum, so the box is
-    // 3 rows (1 inner + 2 borders) and the caret sits on the
-    // first inner row, `composer height` rows above the bottom of the
-    // frame (the status line takes the last row; there is no panel row).
-    assert_eq!((x, y), (SIDE_MARGIN + 1 + 6, 20 - 3));
+    // Two CJK characters and two ASCII letters after the prompt gutter.
+    assert_eq!((x, y), (SIDE_MARGIN + 2 + 6, 20 - 2));
 }
 
 /// A hard line break moves the caret to the next composer row.
@@ -109,9 +106,9 @@ async fn the_caret_follows_an_embedded_newline() {
 
     let (x, y) = cursor(&app, 100, 20);
 
-    // Two lines grow the composer to 4 rows including borders; the caret
-    // follows to the second inner row.
-    assert_eq!((x, y), (SIDE_MARGIN + 1 + 2, 20 - 4 + 1));
+    let rows = screen_rows(&app, 100, 20);
+    assert_eq!(&rows[17..19], &["❯ ab", "  cd"]);
+    assert_eq!((x, y), (SIDE_MARGIN + 2 + 2, 20 - 2));
 }
 
 /// Past [`INPUT_BOX_THRESHOLD`] rows the composer stops growing, so it
@@ -129,9 +126,6 @@ async fn a_value_taller_than_the_composer_scrolls_its_tail_into_view() {
     let (x, y) = cursor(&app, 100, height);
 
     assert!(content.contains("END"), "{content}");
-    // The box is `INPUT_BOX_THRESHOLD` text rows plus two borders. With
-    // no panel row, the composer's bottom border sits directly above the
-    // status line (the frame's last row), so its last text row is 3 rows
-    // above the bottom of the frame.
-    assert_eq!((x, y), (SIDE_MARGIN + 1 + 3, height - 3));
+    // The last text row sits directly above the footer.
+    assert_eq!((x, y), (SIDE_MARGIN + 2 + 3, height - 2));
 }

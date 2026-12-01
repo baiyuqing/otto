@@ -318,9 +318,9 @@ capability.
   session can recall its own, and switching sessions with `/resume`, `/fork`
   or `/new` replaces it with the new session's prompts. It is not persisted
   across runs.
-- The composer shows at least 3 input rows even when empty or short, and
-  grows with wrapped input up to 12 rows before it scrolls instead of
-  growing further.
+- The composer starts as one `❯` input line below a dim divider. Wrapped or
+  multiline drafts grow up to 12 text rows, then scroll. Working and queued
+  input hints appear on the divider.
 - Mouse wheel scrolls the transcript. To select across screens, drag with the
   left button held to the top or bottom of the transcript and keep it there.
   The transcript scrolls and the selection grows until you release the button

@@ -133,7 +133,7 @@ fn observer_round_trip(bindings: &str, open_key: &[u8], back_key: &[u8]) {
     let workspace = tempfile::tempdir().expect("workspace");
     let (mut master, child, shared) = spawn(observer_command(&home, &workspace, bindings));
     let mut child = TerminalChild(child);
-    wait_for_screen_text(&shared, "└");
+    wait_for_screen_text(&shared, "❯");
 
     const DRAFT: &str = "preserve-observer-draft";
     master.write_all(DRAFT.as_bytes()).expect("type draft");

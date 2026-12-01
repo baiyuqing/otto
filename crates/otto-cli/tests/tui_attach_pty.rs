@@ -153,7 +153,7 @@ fn attach_renders_a_served_turn_rejects_local_commands_and_restores_the_terminal
     let (mut master, mut child, shared) = binary_harness::job_control::spawn(attach);
     wait_for_raw_bytes(&shared, b"\x1b]7501;state=idle:app=otto\x1b\\");
 
-    wait_for_screen_text(&shared, "└");
+    wait_for_screen_text(&shared, "❯");
     wait_for_raw_bytes(&shared, b"\x1b[?1049h");
     wait_for_raw_bytes(&shared, b"\x1b[>1u");
 

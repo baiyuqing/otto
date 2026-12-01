@@ -139,7 +139,7 @@ async fn observer_hint_keeps_status_first_and_clips_without_adding_rows() {
             "{status_row}"
         );
         assert!(rows[rows.len() - 2].contains("t1"), "{rows:?}");
-        assert!(rows[rows.len() - 3].contains('─'), "{rows:?}");
+        assert_eq!(rows[rows.len() - 3], "❯");
     }
 }
 

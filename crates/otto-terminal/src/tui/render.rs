@@ -166,18 +166,17 @@ fn side_margin(area: Rect) -> Rect {
     }
 }
 
-/// The composer's inner-row floor with an empty or short value. Wrapped input
-/// grows it up to [`INPUT_BOX_THRESHOLD`] as normal.
-const COMPOSER_MIN_INNER_ROWS: u16 = 1;
+/// Reserve `❯ ` on the first visible line and align continuation lines with the text.
+const COMPOSER_GUTTER: u16 = 2;
 
-/// The composer box's total height (inner rows plus the two border rows) for
-/// a given inner-row floor. Grows to fit wrapped input up to
-/// [`INPUT_BOX_THRESHOLD`] lines before it stops growing and scrolls instead.
-fn composer_height(app: &App, width: u16, min_inner_rows: u16) -> u16 {
-    // `width - 2` is the box's inner width, so this sizes the box from
-    // exactly the rows [`draw_composer`] will put in it.
-    let (lines, _, _) = composer_lines(&app.input, app.cursor, width.saturating_sub(2));
-    (lines.len() as u16).clamp(min_inner_rows, INPUT_BOX_THRESHOLD) + 2
+/// One divider plus the visible wrapped draft.
+fn composer_height(app: &App, width: u16) -> u16 {
+    let (lines, _, _) = composer_lines(
+        &app.input,
+        app.cursor,
+        width.saturating_sub(COMPOSER_GUTTER),
+    );
+    1 + lines.len().clamp(1, usize::from(INPUT_BOX_THRESHOLD)) as u16
 }
 
 /// Splits the height the transcript's guaranteed row and the status line's
@@ -185,9 +184,8 @@ fn composer_height(app: &App, width: u16, min_inner_rows: u16) -> u16 {
 /// `(composer_height, panel_height)`.
 ///
 /// Priority order when space is short: the panel is dropped first (down to
-/// 0 rows, from `panel_rows_wanted`); only once it has reached 0 does the
-/// composer's empty-input floor shrink from [`COMPOSER_MIN_INNER_ROWS`]
-/// toward 1 inner row. `draw` already refuses to lay out below
+/// 0 rows, from `panel_rows_wanted`); only then shrink the draft viewport,
+/// retaining its divider and one editable row. `draw` already refuses to lay out below
 /// [`MIN_TERMINAL_HEIGHT`], so `height` here is always at least that.
 fn composer_and_panel_height(
     app: &App,
@@ -199,12 +197,11 @@ fn composer_and_panel_height(
     let budget = height.saturating_sub(
         1 /* transcript */ + composer_banner_rows + 1, /* status line */
     );
-    let natural_composer = composer_height(app, width, COMPOSER_MIN_INNER_ROWS);
-    if let Some(spare) = budget.checked_sub(natural_composer) {
-        return (natural_composer, panel_rows_wanted.min(spare));
-    }
-    let shrunk_composer = composer_height(app, width, 1).min(budget).max(3);
-    (shrunk_composer, 0)
+    let composer = composer_height(app, width).min(budget).max(2);
+    (
+        composer,
+        panel_rows_wanted.min(budget.saturating_sub(composer)),
+    )
 }
 
 const STARTUP_LOGO: &str = "     ____  __  __\n    / __ \\/ /_/ /____\n   / /_/ / __/ __/ __ \\\n   \\____/\\__/\\__/\\____/";
@@ -499,14 +496,28 @@ fn draw_composer(frame: &mut Frame, app: &App, area: Rect) {
         };
         (title, Style::default().fg(Color::Magenta))
     } else {
-        ("Otto", Style::default())
+        ("", Style::default())
     };
-    let block = Block::default()
-        .borders(Borders::ALL)
-        .border_style(style)
-        .title(Span::styled(title, style));
-    let inner = block.inner(area);
-    frame.render_widget(block, area);
+    let dim = Style::default().add_modifier(Modifier::DIM);
+    let mut divider = Block::default().borders(Borders::TOP).border_style(dim);
+    if !title.is_empty() {
+        divider = divider.title(Span::styled(title, style));
+    }
+    let draft = divider.inner(area);
+    frame.render_widget(divider, area);
+    if draft.height == 0 || draft.width <= COMPOSER_GUTTER {
+        return;
+    }
+    frame.render_widget(
+        Span::styled("❯", dim),
+        Rect::new(draft.x, draft.y, COMPOSER_GUTTER, 1),
+    );
+    let inner = Rect::new(
+        draft.x + COMPOSER_GUTTER,
+        draft.y,
+        draft.width - COMPOSER_GUTTER,
+        draft.height,
+    );
 
     let (lines, caret_row, caret_column) = composer_lines(&app.input, app.cursor, inner.width);
     let scroll = caret_row.saturating_sub(inner.height.saturating_sub(1));

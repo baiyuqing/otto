@@ -1403,9 +1403,9 @@ and shell limits are shared with the terminal frontends:
 | `OTTO_SERVE_CONNECT_HOME` | state and log directory; empty uses `~/.local/state/otto-serve-connect` |
 | `OTTO_UI`, `OTTO_EXTRA_ARGS` | not used: `otto serve` accepts neither `--ui` nor `--prompt` |
 
-The script always passes `--socket` to serve, because with `--listen` alone
-serve opens only the TCP listener. No token is used between the two programs,
-and the script removes `OTTO_ACP_TOKEN` from the environment of both.
+The connector attaches over the Unix socket without a token. The script always
+passes `--socket` to `otto serve`, because `--listen` alone opens only the TCP
+listener.
 
 Startup validates the absolute workspace and the connector `[agent]` table:
 `command` must be the attach command (with the matching `--socket` when the

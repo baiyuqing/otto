@@ -243,7 +243,11 @@ async fn failed_disposal_stays_closed_and_returns_the_same_error() {
     let (controller, session, plan) =
         controller_with_failing_journal_sync(workspace.path(), sessions.path()).await;
 
-    let first = controller.close().expect_err("injected close sync failure");
+    let controller = Arc::new(controller);
+    let first = controller
+        .close_session()
+        .await
+        .expect_err("injected close sync failure");
 
     assert!(first.contains("close session file"), "{first}");
     controller.request_close();

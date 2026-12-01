@@ -26,7 +26,7 @@ pub(super) struct HarnessOptions {
     pub(super) script: Script,
     pub(super) fixed_id: Option<String>,
     pub(super) create_error: Option<String>,
-    pub(super) open_error: Option<String>,
+    pub(super) open_error: Option<otto_core::session::PiError>,
     pub(super) open_gate: Option<CancellationToken>,
     pub(super) list: Option<ListResult>,
     pub(super) list_by_workspace: HashMap<String, ListResult>,

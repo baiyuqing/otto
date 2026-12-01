@@ -1,10 +1,5 @@
 //! Fault rows for the POSIX session store. The store is built
 //! over a `FaultyFileDriver`; every reopen uses the real driver.
-//!
-//! A new session file receives its header (write 1) and runtime record
-//! (write 2) when the first append creates it, so the first appended message
-//! is journal write 3 and the second is write 4. Each write is followed by one
-//! `sync_all`, numbered the same way.
 
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -95,16 +90,16 @@ fn journal_rule(op: FileOp, nth: u32, fault: Fault) -> Rule<FileOp> {
     Rule::new(op, Trigger::Nth(nth), fault).filter(Filter::NameContains(".jsonl"))
 }
 
-/// A store whose first message is durable and whose second append meets
-/// `fault` on its `op` call number 4.
+/// Arm the next matching operation only after the first message is durable.
 fn store_failing_second_append(
     fixture: &Fixture,
     op: FileOp,
     fault: Fault,
 ) -> (Store, Arc<FaultPlan<FileOp>>) {
-    let plan = FaultPlan::new(vec![journal_rule(op, 4, fault)]);
+    let plan = FaultPlan::none();
     let store = fixture.lazy_store(&plan);
     store.append_message(&user("first")).expect("first append");
+    plan.arm(journal_rule(op, 1, fault));
     (store, plan)
 }
 
@@ -147,6 +142,7 @@ fn short_write_leaves_an_incomplete_final_line_that_reopen_truncates_with_a_warn
     );
     let path = store.path();
 
+    let durable = std::fs::read(&path).expect("durable prefix");
     let error = store
         .append_message(&user("second"))
         .expect_err("append fails");
@@ -157,9 +153,11 @@ fn short_write_leaves_an_incomplete_final_line_that_reopen_truncates_with_a_warn
     let torn = std::fs::read_to_string(&path).expect("read journal");
     assert!(!torn.ends_with('\n'), "the final line has no delimiter");
     assert_eq!(
-        torn.lines().count(),
-        4,
-        "header, runtime, first, 10-byte prefix"
+        torn.as_bytes()
+            .strip_prefix(durable.as_slice())
+            .unwrap()
+            .len(),
+        10
     );
 
     let (reopened, warnings) = Store::open(&path).expect("reopen");
@@ -174,7 +172,7 @@ fn short_write_leaves_an_incomplete_final_line_that_reopen_truncates_with_a_warn
     assert_eq!(texts(&reopened), ["first"]);
     let repaired = std::fs::read_to_string(&path).expect("read journal");
     assert!(repaired.ends_with('\n'));
-    assert_eq!(repaired.lines().count(), 3);
+    assert_eq!(repaired.as_bytes(), durable);
 }
 
 #[test]
@@ -272,7 +270,7 @@ fn before_lock_on_open_fails_and_leaves_the_journal_unchanged() {
     let driver = FaultyFileDriver::new(Arc::new(PosixDriver), Arc::clone(&plan));
     let error =
         Prepared::prepare_with_driver(&path, None, Arc::new(driver)).expect_err("open fails");
-    assert!(error.to_string().contains("lock session file"), "{error}");
+    assert_eq!(error.kind(), PiErrorKind::Busy);
     plan.assert_all_fired();
 
     assert_eq!(std::fs::read(&path).expect("read journal"), before);

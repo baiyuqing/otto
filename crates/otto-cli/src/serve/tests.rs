@@ -2,6 +2,7 @@ use super::*;
 mod delivery_manager;
 mod delivery_run;
 mod persisted_workspaces;
+mod workflow_contract;
 mod workspace_registry;
 
 const TEST_SERVER_TOKEN: &str = "test-server-token-0123456789abcdefghijklmnop";

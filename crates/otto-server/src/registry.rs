@@ -200,14 +200,7 @@ impl Server {
     /// marker and the journal itself.
     pub(super) async fn close_session(&self, session: &Arc<OpenSession>) -> Result<(), String> {
         session.cancel_work();
-        // Awaited before the blocking close, exactly as `Server::close` does:
-        // `Controller::close` only spawns the MCP shutdown.
-        session.ctrl.close_resources().await;
-        let ctrl = Arc::clone(&session.ctrl);
-        match tokio::task::spawn_blocking(move || ctrl.close()).await {
-            Ok(result) => result,
-            Err(error) => Err(error.to_string()),
-        }
+        session.ctrl.close_session().await
     }
 
     /// Closes every open session that has been idle for

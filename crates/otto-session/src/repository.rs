@@ -5,8 +5,8 @@ use std::sync::Arc;
 
 use otto_core::model::Message;
 use otto_core::session::{
-    ForkError, ForkPoint, ForkRecord, Header, ListResult, RuntimeMetadata, Session, SessionInfo,
-    Snapshot, Warning,
+    ForkError, ForkPoint, ForkRecord, Header, ListResult, PiError, RuntimeMetadata, Session,
+    SessionInfo, Snapshot, Warning,
 };
 
 use super::lease::LeaseWait;
@@ -173,7 +173,7 @@ pub trait SessionRepository: Send + Sync {
         workspace: &str,
         reference: &str,
         create_lease: Option<u64>,
-    ) -> Result<Box<dyn PreparedSession>, String>;
+    ) -> Result<Box<dyn PreparedSession>, PiError>;
     fn list(
         &self,
         root: &Path,
@@ -197,15 +197,15 @@ pub trait SessionRepository: Send + Sync {
         root: &Path,
         workspace: &str,
         reference: &str,
-    ) -> Result<ArchiveResult, String>;
+    ) -> Result<ArchiveResult, PiError>;
     /// Irreversibly removes a listed session, refusing any active writer.
     fn permanent_delete(
         &self,
         _root: &Path,
         _workspace: &str,
         _reference: &str,
-    ) -> Result<(), String> {
-        Err("permanent session deletion is unavailable".into())
+    ) -> Result<(), PiError> {
+        Err(PiError::other("permanent session deletion is unavailable"))
     }
     /// Writes a new session `new_id` beside `reference` whose history is
     /// `reference`'s up to the turn the user message `before` opens, or up to

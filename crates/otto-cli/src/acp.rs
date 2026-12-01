@@ -71,12 +71,8 @@ pub async fn run(
                 let _ = writeln!(stderr, "warning: {warning}");
             }
         }
-        controller.close_resources().await;
-        let closing = Arc::clone(&controller);
-        match tokio::task::spawn_blocking(move || closing.close()).await {
-            Ok(Ok(())) => {}
-            Ok(Err(message)) => close_error = Some(message),
-            Err(join) => close_error = Some(join.to_string()),
+        if let Err(message) = controller.close_session().await {
+            close_error = Some(message);
         }
     }
     let sandbox_error = control.close().await.err();

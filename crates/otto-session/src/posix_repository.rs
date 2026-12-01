@@ -9,7 +9,7 @@ use std::sync::Arc;
 
 use super::lease::{Keeper, LeaseWait};
 use crate::{PreparedSession, SessionHandle, SessionRepository};
-use otto_core::session::{Header, ListResult, SessionInfo, Warning};
+use otto_core::session::{Header, ListResult, PiError, SessionInfo, Warning};
 use otto_platform::fsops::files::FileDriver;
 
 impl SessionHandle for Store {
@@ -179,7 +179,7 @@ impl SessionRepository for PosixSessionRepository {
         root: &Path,
         workspace: &str,
         reference: &str,
-    ) -> Result<(), String> {
+    ) -> Result<(), PiError> {
         Prepared::prepare_delete(
             root,
             workspace,
@@ -188,7 +188,6 @@ impl SessionRepository for PosixSessionRepository {
             self.keeper.clone(),
         )
         .and_then(|prepared| prepared.delete_permanently(root, workspace))
-        .map_err(|error| error.to_string())
     }
     fn custom_data_for(
         &self,
@@ -320,7 +319,7 @@ impl SessionRepository for PosixSessionRepository {
         workspace: &str,
         reference: &str,
         create_lease: Option<u64>,
-    ) -> Result<Box<dyn PreparedSession>, String> {
+    ) -> Result<Box<dyn PreparedSession>, PiError> {
         let path = Path::new(reference);
         let prepared = Prepared::prepare_listed_with_driver_and_keeper(
             root,
@@ -329,8 +328,7 @@ impl SessionRepository for PosixSessionRepository {
             create_lease,
             Arc::clone(&self.driver),
             Arc::clone(&self.keeper),
-        )
-        .map_err(|error| error.to_string())?;
+        )?;
         Ok(Box::new(prepared))
     }
 
@@ -349,7 +347,7 @@ impl SessionRepository for PosixSessionRepository {
         root: &Path,
         workspace: &str,
         reference: &str,
-    ) -> Result<ArchiveResult, String> {
+    ) -> Result<ArchiveResult, PiError> {
         let path = Path::new(reference);
         prepared::archive_with_driver_and_keeper(
             root,
@@ -358,7 +356,6 @@ impl SessionRepository for PosixSessionRepository {
             Arc::clone(&self.driver),
             Arc::clone(&self.keeper),
         )
-        .map_err(|error| error.to_string())
     }
 }
 

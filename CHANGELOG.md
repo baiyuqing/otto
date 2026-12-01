@@ -7,6 +7,10 @@ commit ledger; Git and release tags retain the full history. See the
 
 ## Unreleased
 
+- Session archive and permanent delete report writer conflicts independently of
+  diagnostic wording. Scheduled sessions now log close failures without changing
+  the outcome of an already completed prompt.
+
 - The local TUI adds `/memory-trend` for a bounded 128-sample per-turn numeric
   trend (process RSS bytes, cached TUI history entry count, available outstanding
   sub-agent count) and `/memory-trend json` for private versioned JSON export,

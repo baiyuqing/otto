@@ -1,6 +1,7 @@
 //! Controller admission, replacement publication and shutdown transitions.
 
 use super::{Admission, CLOSED, Controller, Current, PROMPT_ACTIVE, Runner};
+use otto_core::session::{PiError, PiErrorKind};
 
 enum Activity {
     Idle,
@@ -50,20 +51,20 @@ impl State {
         )
     }
 
-    fn admit(&mut self) -> Result<u64, String> {
+    fn admit(&mut self) -> Result<u64, PiError> {
         match self.lifecycle {
             Lifecycle::Open(Activity::Idle) => {
                 self.generation += 1;
                 self.lifecycle = Lifecycle::Open(Activity::Active(self.generation));
                 Ok(self.generation)
             }
-            Lifecycle::Open(_) => Err(PROMPT_ACTIVE.into()),
-            _ => Err(CLOSED.into()),
+            Lifecycle::Open(_) => Err(PiError::with_message(PiErrorKind::Busy, PROMPT_ACTIVE)),
+            _ => Err(PiError::with_message(PiErrorKind::Closed, CLOSED)),
         }
     }
 
     pub(super) fn reserve_wake(&mut self) -> Result<u64, String> {
-        let generation = self.admit()?;
+        let generation = self.admit().map_err(|error| error.to_string())?;
         self.lifecycle = Lifecycle::Open(Activity::WakeReserved(generation));
         Ok(generation)
     }
@@ -144,6 +145,11 @@ impl State {
 
 impl Controller {
     pub fn begin_operation(&self) -> Result<Admission<'_>, String> {
+        self.admit_session_operation()
+            .map_err(|error| error.to_string())
+    }
+
+    pub fn admit_session_operation(&self) -> Result<Admission<'_>, PiError> {
         let generation = self.lock().admit()?;
         Ok(Admission {
             controller: self,

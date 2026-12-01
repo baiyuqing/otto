@@ -178,11 +178,10 @@ fn permanent_delete_repository_refuses_active_writer_and_lease() {
     let temp = TempDir::new();
     let (root, workspace, paths) = seeded_workspace(&temp, 1);
     let (writer, _) = Store::open(&paths[0]).unwrap();
-    assert!(
-        repository()
-            .permanent_delete(&root, &workspace.to_string_lossy(), &paths[0])
-            .is_err()
-    );
+    let error = repository()
+        .permanent_delete(&root, &workspace.to_string_lossy(), &paths[0])
+        .unwrap_err();
+    assert_eq!(error.kind(), PiErrorKind::Busy);
     assert!(Path::new(&paths[0]).exists());
     writer.close().unwrap();
     lease::create_lease_dir(Path::new(&paths[0]), 30).unwrap();
@@ -191,7 +190,7 @@ fn permanent_delete_repository_refuses_active_writer_and_lease() {
     let error = repository()
         .permanent_delete(&root, &workspace.to_string_lossy(), &paths[0])
         .unwrap_err();
-    assert!(error.contains("held") || error.contains("busy"), "{error}");
+    assert_eq!(error.kind(), PiErrorKind::Busy);
     holder.check().unwrap();
     assert!(Path::new(&paths[0]).exists());
     holder.release().unwrap();
@@ -214,7 +213,7 @@ fn permanent_delete_repository_failure_never_reports_success() {
         .permanent_delete(&root, &workspace.to_string_lossy(), &paths[0])
         .unwrap_err();
     fs::set_permissions(&children, fs::Permissions::from_mode(0o700)).unwrap();
-    assert!(error.contains("permanent delete"), "{error}");
+    assert!(error.to_string().contains("permanent delete"), "{error}");
     assert!(
         path.exists(),
         "journal remains a retry anchor after incomplete cleanup"

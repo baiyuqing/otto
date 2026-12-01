@@ -7,6 +7,8 @@
 //! calls leave exactly one winner. Errors: an identity that changed between
 //! preparation and activation is rejected rather than used.
 
+mod contention;
+use contention::{lease_error, lock_error};
 use std::fs::Metadata;
 use std::path::Path;
 use std::sync::{Arc, Mutex};
@@ -56,7 +58,10 @@ fn acquire_lease_if_managed(
     }
     match lease::Lease::acquire_with_keeper(path, keeper) {
         Ok((lease, acquired)) => Ok(Some((lease, acquired))),
-        Err(error) => Err(PiError::invalid(format!("open session: {error}"))),
+        Err(error) => Err(lease_error(
+            &error,
+            PiError::invalid(format!("open session: {error}")),
+        )),
     }
 }
 
@@ -128,8 +133,7 @@ impl Prepared {
         let lease = acquire_lease_if_managed(path, create_lease, &keeper)?;
         let (file, metadata) = match open_prepared_session_file_no_follow(driver.as_ref(), path)
             .and_then(|(file, metadata)| {
-                file.lock_exclusive()
-                    .map_err(|error| PiError::other(format!("lock session file: {error}")))?;
+                file.lock_exclusive().map_err(lock_error)?;
                 Ok((file, metadata))
             }) {
             Ok(value) => value,
@@ -174,8 +178,7 @@ impl Prepared {
             &basename,
         )
         .and_then(|(file, metadata)| {
-            file.lock_exclusive()
-                .map_err(|error| PiError::other(format!("lock session file: {error}")))?;
+            file.lock_exclusive().map_err(lock_error)?;
             Ok((file, metadata))
         }) {
             Ok(value) => value,
@@ -404,8 +407,9 @@ impl Prepared {
             .map_err(|error| PiError::other(error.to_string()))?
         {
             Some(
-                lease::acquire_for_delete(Path::new(&candidate), &keeper)
-                    .map_err(|error| PiError::other(format!("delete session: {error}")))?,
+                lease::acquire_for_delete(Path::new(&candidate), &keeper).map_err(|error| {
+                    lease_error(&error, PiError::other(format!("delete session: {error}")))
+                })?,
             )
         } else {
             None
@@ -413,8 +417,7 @@ impl Prepared {
         let opened =
             open_listed_prepared_session_file(driver.as_ref(), &root_path, &workspace, &basename)
                 .and_then(|(file, metadata)| {
-                    file.lock_exclusive()
-                        .map_err(|error| PiError::other(format!("lock session file: {error}")))?;
+                    file.lock_exclusive().map_err(lock_error)?;
                     Ok((file, metadata))
                 });
         let (file, metadata) = match opened {

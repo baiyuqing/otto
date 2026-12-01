@@ -7,6 +7,11 @@ commit ledger; Git and release tags retain the full history. See the
 
 ## Unreleased
 
+- Context compaction now budgets the fixed system-prompt and tool overhead,
+  preserves request-local full tool results in automatic checkpoints, and
+  refuses provider-hook expansions that exceed a known hard input limit before
+  sending the request.
+
 - `/sandbox` explains Bash's live filesystem and network boundary and lists
   active command exclusions. Bash approval titles distinguish one command
   inside or outside Seatbelt from a saved read grant. A replacement sandbox

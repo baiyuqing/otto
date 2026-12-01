@@ -4,6 +4,8 @@ use super::*;
 use crate::agent::hooks::{Decision, Edit, Hooks, Response as HookResponse};
 use serde_json::{Value, json};
 
+mod limits;
+
 type BeforeResponder = Box<dyn Fn(&Value) -> Result<HookResponse, String> + Send + Sync>;
 
 /// Records every hook call. `before_provider_call` answers from `before`,

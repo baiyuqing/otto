@@ -96,9 +96,10 @@ use memory::{DEFAULT_RECALL_LIMIT, DEFAULT_RECALL_TOKEN_BUDGET, MemoryRecall};
 use overflow::{
     AUTOMATIC_COMPACTION_ATTEMPT_USED_MESSAGE, AUTOMATIC_COMPACTION_HARD_FAILURE_MESSAGE,
     AUTOMATIC_COMPACTION_STILL_TOO_LARGE_MESSAGE, AUTOMATIC_COMPACTION_WARNING_MESSAGE,
-    OVERFLOW_COMPACTION_FAILURE_MESSAGE, OVERFLOW_RETRY_FAILURE_MESSAGE, RunDispatchState,
-    automatic_cancellation, automatic_compaction_triggers, automatic_dispatch_error,
-    idle_cache_expired, is_typed_context_overflow,
+    HOOK_REQUEST_TOO_LARGE_MESSAGE, OVERFLOW_COMPACTION_FAILURE_MESSAGE,
+    OVERFLOW_RETRY_FAILURE_MESSAGE, RunDispatchState, automatic_cancellation,
+    automatic_compaction_triggers, automatic_dispatch_error, idle_cache_expired,
+    is_typed_context_overflow,
 };
 use progress::{ProgressGuard, ProgressPolicy};
 use redactor::Redactor;

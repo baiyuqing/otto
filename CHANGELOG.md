@@ -7,6 +7,14 @@ commit ledger; Git and release tags retain the full history. See the
 
 ## Unreleased
 
+- `otto workflow` rejects unrelated session flags and cancels an awaited run
+  on Ctrl-C. Noninteractive services ignore interactive UI preferences, and
+  `--prompt @file` reads at most one byte past its 1 MiB limit.
+- Setup prompts are visible before input. `otto sandbox setup` now explains
+  Seatbelt's denylist and previews command exclusions before saving.
+- `otto serve` retires secondary workspaces' private sandbox directories and
+  no longer blocks unrelated registry queries while composing a workspace.
+
 - `/sandbox` explains Bash's live filesystem and network boundary and lists
   active command exclusions. Bash approval titles distinguish one command
   inside or outside Seatbelt from a saved read grant. A replacement sandbox

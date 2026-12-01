@@ -167,6 +167,17 @@ impl SandboxSwitch {
     }
 }
 
+// A workspace can disappear without an explicit process shutdown (unload,
+// failed composition, or cancellation). Retire its private tree when the
+// last executor/reloader reference goes away, never underneath a live user.
+impl Drop for SandboxSwitch {
+    fn drop(&mut self) {
+        if let Some(runtime) = self.current.get_mut().take() {
+            let _ = runtime.close();
+        }
+    }
+}
+
 #[async_trait::async_trait]
 impl CommandExecutor for SandboxSwitch {
     async fn execute(
@@ -563,6 +574,29 @@ mod tests {
         SandboxControl::reload(&bad).await.expect_err("invalid");
         assert!(list.matches("acme-cli x"));
         control.close().await.expect("close");
+    }
+
+    #[cfg(target_os = "macos")]
+    #[tokio::test]
+    async fn last_switch_owner_retires_the_seatbelt_private_tree() {
+        let Some(fixture) = seatbelt_fixture() else {
+            return;
+        };
+        let runtime = open_sandbox_runtime(&fixture.options, &CancellationToken::new()).await;
+        let tmp = runtime
+            .environment
+            .as_ref()
+            .expect("Seatbelt environment")
+            .iter()
+            .find_map(|entry| entry.strip_prefix("TMPDIR="))
+            .map(PathBuf::from)
+            .expect("private temp");
+        let first = SandboxSwitch::new(runtime);
+        let last = first.clone();
+        drop(first);
+        assert!(tmp.is_dir());
+        drop(last);
+        assert!(!tmp.exists());
     }
 
     /// A real Seatbelt runtime over `/usr/bin/sandbox-exec`, or `None` with a

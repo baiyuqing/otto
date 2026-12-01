@@ -70,10 +70,8 @@ pub(super) struct WorkspaceHost {
 /// leaves `loaded`, so it is cached separately in `startup_host`: every
 /// existing `Factory` method that reads it (`builder`, `usage_summary`,
 /// ...) stays synchronous rather than taking the async registry lock.
-/// `loaded` is a `tokio::sync::Mutex` (safe to hold across `.await`, unlike
-/// `std::sync::Mutex`) so [`Workspaces::load`] can build a new workspace's
-/// sandbox and workflow controller while holding it, making two concurrent
-/// loads of one path build exactly one host.
+/// The registry lock protects only published hosts. Loads and removals of
+/// the same canonical path serialize separately from other workspaces.
 pub(super) struct Workspaces {
     pub(super) startup: String,
     pub(super) startup_host: Arc<WorkspaceHost>,
@@ -86,6 +84,26 @@ pub(super) struct Workspaces {
     /// [`admit`]: Self::admit
     pub(super) config_path: PathBuf,
     pub(super) loaded: tokio::sync::Mutex<BTreeMap<String, Arc<WorkspaceHost>>>,
+}
+
+// Canonical paths identify native workspace resources in this process. Only
+// callers (including waiters) hold strong references, so failed loads and
+// canceled waits cannot leave a path permanently busy.
+async fn workspace_operation(path: &str) -> tokio::sync::OwnedMutexGuard<()> {
+    type Gate = tokio::sync::Mutex<()>;
+    static PATHS: Mutex<BTreeMap<String, Weak<Gate>>> = Mutex::new(BTreeMap::new());
+    let gate = {
+        let mut paths = PATHS.lock().unwrap_or_else(|e| e.into_inner());
+        if let Some(gate) = paths.get(path).and_then(Weak::upgrade) {
+            gate
+        } else {
+            paths.retain(|_, weak| weak.strong_count() != 0);
+            let gate = Arc::new(Gate::new(()));
+            paths.insert(path.to_owned(), Arc::downgrade(&gate));
+            gate
+        }
+    };
+    gate.lock_owned().await
 }
 
 impl Workspaces {
@@ -106,25 +124,25 @@ impl Workspaces {
         if path == self.startup {
             return Some(Arc::clone(&self.startup_host));
         }
+        let _path = workspace_operation(path).await;
         self.loaded.lock().await.get(path).cloned()
     }
 
     /// Every loaded workspace, startup first then by path.
     pub(super) async fn list(&self) -> Vec<(String, Arc<WorkspaceHost>)> {
         let loaded = self.loaded.lock().await;
-        let mut rest: Vec<(String, Arc<WorkspaceHost>)> = loaded
-            .iter()
-            .filter(|(path, _)| **path != self.startup)
-            .map(|(path, host)| (path.clone(), Arc::clone(host)))
-            .collect();
-        rest.sort_by(|a, b| a.0.cmp(&b.0));
-        let mut all = vec![(self.startup.clone(), Arc::clone(&self.startup_host))];
-        all.append(&mut rest);
-        all
+        std::iter::once((self.startup.clone(), Arc::clone(&self.startup_host)))
+            .chain(
+                loaded
+                    .iter()
+                    .filter(|(path, _)| **path != self.startup)
+                    .map(|(path, host)| (path.clone(), Arc::clone(host))),
+            )
+            .collect()
     }
 
     /// Loads `canonical`, or returns the host already loaded for it.
-    /// `(_, true)` when this call built a new host; the registry mutex is
+    /// `(_, true)` when this call built a new host; a path-specific lock is
     /// held across the build, so a second concurrent call for the same path
     /// waits for the first and then sees `(_, false)`.
     ///
@@ -137,8 +155,7 @@ impl Workspaces {
     /// lock free.
     ///
     /// `persist` records a newly-built host's path into the persisted
-    /// workspace list file, still under `loaded`'s lock so two concurrent
-    /// calls for different paths cannot race each other's read-modify-write.
+    /// workspace list file. Its directory lock serializes read-modify-write.
     /// Startup's own reload of that same file passes `false`: those paths
     /// are already in it.
     pub(super) async fn load(
@@ -151,8 +168,8 @@ impl Workspaces {
         persist: bool,
     ) -> Result<(Arc<WorkspaceHost>, bool), String> {
         let path = canonical.to_string_lossy().into_owned();
-        let mut loaded = self.loaded.lock().await;
-        if let Some(host) = loaded.get(&path) {
+        let _path = workspace_operation(&path).await;
+        if let Some(host) = self.loaded.lock().await.get(&path) {
             return Ok((Arc::clone(host), false));
         }
         let (builder, sandbox) =
@@ -186,15 +203,17 @@ impl Workspaces {
             },
             reloader: sandbox.reloader,
         });
-        loaded.insert(path.clone(), Arc::clone(&host));
+        self.loaded
+            .lock()
+            .await
+            .insert(path.clone(), Arc::clone(&host));
         if persist && let Err(error) = add_to_workspace_list(&shared.home, &path) {
             let _ = writeln!(stderr, "warning: cannot save workspace list: {error}");
         }
         Ok((host, true))
     }
 
-    /// Unloads `path` per the spec's four-step procedure, holding `loaded`'s
-    /// lock across all of it (a concurrent load or remove of the same path is
+    /// Unloads `path`, holding its path-specific lock across all of it (a concurrent load or remove of the same path is
     /// serialized). The startup workspace is never removable. `home` locates
     /// the persisted list; a failure to update it is a stderr warning, not an
     /// error, matching [`load`](Self::load)'s own handling.
@@ -207,8 +226,8 @@ impl Workspaces {
         if path == self.startup {
             return Err(otto_server::WorkspaceRemoveError::IsStartup);
         }
-        let mut loaded = self.loaded.lock().await;
-        let host = loaded.get(path).cloned();
+        let _path = workspace_operation(path).await;
+        let host = self.loaded.lock().await.get(path).cloned();
         if let Some(host) = &host
             && let Some(controller) = host.workflows()
             && controller.active_runs() > 0
@@ -226,7 +245,7 @@ impl Workspaces {
                 return Err(otto_server::WorkspaceRemoveError::NotFound);
             }
         }
-        loaded.remove(path);
+        self.loaded.lock().await.remove(path);
         if let Some(host) = host {
             otto::runtime::workflow::close(&host.builder).await;
         }

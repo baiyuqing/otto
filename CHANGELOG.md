@@ -7,6 +7,14 @@ commit ledger; Git and release tags retain the full history. See the
 
 ## Unreleased
 
+- `otto workflow` rejects unrelated session flags and cancels an awaited run
+  on Ctrl-C. Noninteractive services ignore interactive UI preferences, and
+  `--prompt @file` reads at most one byte past its 1 MiB limit.
+- Setup prompts are visible before input. `otto sandbox setup` now explains
+  Seatbelt's denylist and previews command exclusions before saving.
+- `otto serve` retires secondary workspaces' private sandbox directories and
+  no longer blocks unrelated registry queries while composing a workspace.
+
 - Context compaction now budgets the fixed system-prompt and tool overhead,
   preserves request-local full tool results in automatic checkpoints, and
   refuses provider-hook expansions that exceed a known hard input limit before

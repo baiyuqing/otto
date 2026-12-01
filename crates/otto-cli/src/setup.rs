@@ -182,7 +182,7 @@ pub fn run(
         path.display()
     );
     let _ = write!(stdout, "\n[save / cancel] (cancel): ");
-    if read_line(stdin).as_deref() != Some("save") {
+    if read_line(stdin, stdout).as_deref() != Some("save") {
         let _ = writeln!(stdout, "Cancelled; configuration unchanged.");
         return 0;
     }
@@ -219,7 +219,7 @@ fn ask_choice(
 ) -> Option<String> {
     loop {
         let _ = write!(stdout, "{prompt}");
-        let answer = read_line(stdin)?;
+        let answer = read_line(stdin, stdout)?;
         let answer = if answer.is_empty() { default } else { &answer };
         if choices.contains(&answer) {
             return Some(answer.to_string());
@@ -238,7 +238,7 @@ fn ask_nonempty(
 ) -> Option<String> {
     loop {
         let _ = write!(stdout, "{prompt}");
-        let answer = read_line(stdin)?;
+        let answer = read_line(stdin, stdout)?;
         let answer = if answer.is_empty() {
             default
         } else {
@@ -251,7 +251,8 @@ fn ask_nonempty(
     }
 }
 
-fn read_line(stdin: &mut (dyn BufRead + Send)) -> Option<String> {
+fn read_line(stdin: &mut (dyn BufRead + Send), stdout: &mut (dyn Write + Send)) -> Option<String> {
+    stdout.flush().ok()?;
     let mut line = String::new();
     match stdin.read_line(&mut line) {
         Ok(0) | Err(_) => None,

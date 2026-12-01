@@ -4,6 +4,10 @@
 //! the system prompt and the REPL status line both need it, and it is a plain
 //! value with no dependency on that lifecycle.
 
+/// Filesystem policy of ordinary Seatbelt Bash, shared by the live status and configuration preview.
+pub const SEATBELT_FILESYSTEM: &str = "Bash reads: host files except denied paths (not limited to the workspace).\n\
+    Bash writes: workspace, admitted worktrees and private tmp/cache; Git config and hooks are protected.";
+
 /// Which confinement the process actually got.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum SandboxMode {
@@ -145,9 +149,7 @@ impl SandboxInfo {
     pub fn bash_boundary(&self) -> String {
         match (self.mode, self.network, self.bash_available) {
             (SandboxMode::Seatbelt, SandboxNetwork::Allowed | SandboxNetwork::Denied, true) => {
-                let mut text = String::from(
-                    "Bash reads: host files except denied paths (not limited to the workspace).\nBash writes: workspace, admitted worktrees and private tmp/cache; Git config and hooks are protected.",
-                );
+                let mut text = SEATBELT_FILESYSTEM.to_string();
                 match &self.excluded_commands {
                     Some(rules) if rules.is_empty() => text.push_str("\nExcluded commands: none."),
                     Some(rules) => {

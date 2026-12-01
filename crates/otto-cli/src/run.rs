@@ -59,6 +59,15 @@ use session_setup::*;
 
 const MAX_PROMPT_BYTES: usize = 1 << 20;
 
+fn read_prompt_bytes(reader: impl std::io::Read) -> std::io::Result<Vec<u8>> {
+    use std::io::Read;
+    let mut bytes = Vec::new();
+    reader
+        .take(MAX_PROMPT_BYTES as u64 + 1)
+        .read_to_end(&mut bytes)?;
+    Ok(bytes)
+}
+
 struct StartupTrace {
     enabled: bool,
     started: Instant,

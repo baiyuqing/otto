@@ -155,7 +155,7 @@ fn a_trusted_path_that_no_longer_exists_is_skipped() {
 }
 
 /// Every concurrent caller loading the same path gets the same host, and
-/// only one of them built it: the registry mutex is held across the
+/// only one of them built it: the path-specific lock is held across the
 /// build, so a caller that loses the race sees the path already loaded.
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn load_builds_the_workspace_once_under_concurrent_callers() {
@@ -208,6 +208,72 @@ async fn load_builds_the_workspace_once_under_concurrent_callers() {
     for host in &hosts[1..] {
         assert!(Arc::ptr_eq(&hosts[0], host));
     }
+}
+
+/// Stall a real build at its startup warning, while the load owns its path.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_slow_workspace_build_does_not_block_registry_reads() {
+    struct WaitAtWarning(
+        Option<tokio::sync::oneshot::Sender<()>>,
+        std::sync::mpsc::Receiver<()>,
+    );
+    impl Write for WaitAtWarning {
+        fn write(&mut self, bytes: &[u8]) -> std::io::Result<usize> {
+            if let Some(ready) = self.0.take() {
+                ready.send(()).unwrap();
+                self.1
+                    .recv_timeout(std::time::Duration::from_secs(5))
+                    .expect("release load");
+            }
+            Ok(bytes.len())
+        }
+        fn flush(&mut self) -> std::io::Result<()> {
+            Ok(())
+        }
+    }
+    let home = tempfile::tempdir().unwrap();
+    let workspace = tempfile::tempdir().unwrap();
+    let canonical = canonical_directory(workspace.path()).unwrap();
+    let shared = otto::fixtures::shared_with_offline_sandbox(home.path());
+    let host = dummy_host(home.path(), home.path());
+    let runtime = otto::fixtures::initial_runtime(&host.builder);
+    let ws = Arc::new(Workspaces {
+        startup: shared.home.clone(),
+        startup_host: host,
+        roots: vec![],
+        config_path: PathBuf::new(),
+        loaded: Default::default(),
+    });
+    let (ready, building) = tokio::sync::oneshot::channel();
+    let (resume, receiver) = std::sync::mpsc::channel();
+    let registry = ws.clone();
+    let load = tokio::spawn(async move {
+        registry
+            .load(
+                &canonical,
+                &shared,
+                &runtime,
+                &CancellationToken::new(),
+                &mut WaitAtWarning(Some(ready), receiver),
+                false,
+            )
+            .await
+            .unwrap();
+    });
+    let timeout = std::time::Duration::from_secs(3);
+    tokio::time::timeout(timeout, building)
+        .await
+        .unwrap()
+        .unwrap();
+    assert_eq!(
+        tokio::time::timeout(timeout, ws.list())
+            .await
+            .expect("unrelated listing blocked")
+            .len(),
+        1
+    );
+    resume.send(()).unwrap();
+    load.await.unwrap();
 }
 
 /// A failed load (here: the workspace directory does not exist) leaves

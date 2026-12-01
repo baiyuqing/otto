@@ -140,11 +140,9 @@ pub async fn run(
 
     let _ = write!(
         stdout,
-        "Sandbox setup for {}\nShell commands can modify the whole workspace. \
-            Home files are hidden unless explicitly allowed.\nExisting extra \
-            permissions are retained and shown below. Setup enables Seatbelt even \
-            if sandbox was off.\n",
-        quote(&workspace)
+        "Sandbox setup for {}\nProposed Seatbelt policy (not yet applied):\n{}\nExisting extra permissions are retained.\n",
+        quote(&workspace),
+        otto::sandbox::info::SEATBELT_FILESYSTEM
     );
     let Some(network) = ask(
         stdin,
@@ -196,15 +194,18 @@ pub async fn run(
     };
     let _ = write!(
         stdout,
-        "\nConfiguration: {} (applies to future Otto processes using this file)\nDriver: auto (Seatbelt)\nNetwork: {network_mode}\nRead paths: {}\nAllowed environment names: {}\n",
+        "\nConfiguration: {} (applies to future Otto processes using this file)\nDriver: auto (Seatbelt)\nNetwork: {network_mode}\n\
+        Read exceptions: {}\nAdditional denied paths: {}\nCommands run outside Seatbelt: {}\nAllowed environment names: {}\n",
         quote(&path.to_string_lossy()),
         quote_list(&proposed.read_paths),
+        quote_list(&proposed.deny_read_paths),
+        quote_list(&proposed.excluded_commands),
         quote_list(&proposed.allow_env)
     );
 
     loop {
         let _ = write!(stdout, "[check / save / cancel] (cancel): ");
-        let Some(answer) = read_line(stdin) else {
+        let Some(answer) = read_line(stdin, stdout) else {
             return 0;
         };
         match answer.as_str() {
@@ -276,7 +277,7 @@ fn ask(
     let suffix = if default_yes { " [Y/n]: " } else { " [y/N]: " };
     loop {
         let _ = write!(stdout, "{prompt}{suffix}");
-        match read_line(stdin)?.as_str() {
+        match read_line(stdin, stdout)?.as_str() {
             "" => return Some(default_yes),
             "y" | "yes" => return Some(true),
             "n" | "no" => return Some(false),
@@ -288,7 +289,8 @@ fn ask(
 }
 
 /// One lowercased, trimmed line, or `None` at end of input.
-fn read_line(stdin: &mut dyn BufRead) -> Option<String> {
+fn read_line(stdin: &mut dyn BufRead, stdout: &mut (dyn Write + Send)) -> Option<String> {
+    stdout.flush().ok()?;
     let mut line = String::new();
     match stdin.read_line(&mut line) {
         Ok(0) | Err(_) => None,
@@ -405,6 +407,8 @@ mod tests {
     use tempfile::TempDir;
 
     const PRESERVED: &str = "# preserved\n[providers.demo]\ntype = 'claude'\n";
+    const RULES: &str =
+        "[sandbox]\nexcluded_commands = ['acme status']\ndeny_read_paths = ['~/synthetic']\n";
 
     /// Drives the setup command through the process entry point so the dispatch
     /// in [`crate::run::run`] is covered too.
@@ -419,7 +423,8 @@ mod tests {
             let gh = home.path().join(".config/gh");
             std::fs::create_dir_all(&gh).expect("gh dir");
             let path = home.path().join("config.toml");
-            std::fs::write(&path, PRESERVED).expect("write config");
+            let original = format!("{PRESERVED}{RULES}");
+            std::fs::write(&path, &original).expect("write config");
 
             let mut stdout = Vec::new();
             let mut stderr = Vec::new();
@@ -443,7 +448,7 @@ mod tests {
 
             let config_text = std::fs::read_to_string(&path).expect("read back");
             if !saved {
-                assert_eq!(config_text, PRESERVED, "{name}: changed on cancel");
+                assert_eq!(config_text, original, "{name}: changed on cancel");
                 continue;
             }
             let file = otto::config::load_required(&path).expect("load");
@@ -464,6 +469,8 @@ mod tests {
                 file.sandbox.allow_env
             );
             let out = String::from_utf8_lossy(&stdout).into_owned();
+            assert!(out.contains("acme status") && out.contains("~/synthetic"));
+            assert!(out.contains(otto::sandbox::info::SEATBELT_FILESYSTEM));
             assert!(!out.contains("Start Otto with"), "{name}: {out}");
             assert!(config_text.contains(PRESERVED), "{name}: {config_text}");
         }

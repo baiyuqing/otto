@@ -317,9 +317,44 @@ fn validate(options: &CliOptions, ui_visited: bool) -> Result<(), ParseFailure> 
 /// the flag scanner stops at the first non-flag argument. A refused flag is
 /// [`ParseFailure::Unsafe`].
 pub fn split_leading_flags(args: &[String]) -> Result<(&[String], &[String]), ParseFailure> {
-    let mut set = FlagSet::new();
-    let rest = set.parse(args).map_err(|()| ParseFailure::Unsafe)?;
+    let rest = FlagSet::new()
+        .parse(args)
+        .map_err(|()| ParseFailure::Unsafe)?;
     Ok(args.split_at(args.len() - rest.len()))
+}
+
+/// Only startup settings make sense before a workflow action. Validate the
+/// scanned names (never flag values) before process dispatch can act on one.
+pub(super) fn workflow_flags(args: &[String]) -> Result<(&[String], &[String], bool), String> {
+    let mut set = FlagSet::new();
+    let rest = set
+        .parse(args)
+        .map_err(|()| "otto: invalid workflow flags")?;
+    for (name, _) in &set.values {
+        if !matches!(
+            name.as_str(),
+            "config"
+                | "cwd"
+                | "provider"
+                | "base-url"
+                | "model"
+                | "thinking"
+                | "sandbox"
+                | "shell-timeout"
+                | "max-output-bytes"
+                | "h"
+                | "help"
+        ) {
+            return Err(format!(
+                "otto: --{name} does not apply to workflow commands"
+            ));
+        }
+    }
+    Ok((
+        &args[..args.len() - rest.len()],
+        rest,
+        set.bool_value("help") || set.bool_value("h"),
+    ))
 }
 
 /// The exact usage text the binary writes.

@@ -12,6 +12,10 @@ pub const ITEMS_VERSION: &str = "memory-retraction-items/1";
 
 const ITEMS_JSONL: &str = include_str!("../../../../testdata/memory-eval/retraction/items.jsonl");
 
+pub(super) fn embedded_source() -> &'static str {
+    ITEMS_JSONL
+}
+
 /// How the record left the active state in conditions C and D.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]

@@ -15,15 +15,19 @@ mod layer_two;
 mod memory_binding;
 mod provider_capture;
 mod report;
+mod run_manifest;
 mod transcripts;
 
 #[cfg(test)]
 mod tests;
 
+use std::collections::HashSet;
 use std::io::Write;
 use std::path::PathBuf;
 use std::sync::Arc;
+use std::sync::atomic::{AtomicU64, Ordering};
 
+use chrono::{DateTime, Timelike, Utc};
 use otto_core::config::resolve::Runtime;
 use otto_core::provider::Provider;
 use tokio_util::sync::CancellationToken;
@@ -46,9 +50,22 @@ pub fn default_output_dir(home: &str, run_id: &str) -> PathBuf {
         .join(run_id)
 }
 
-/// The run id of a new run: the UTC start time as `YYYYMMDDTHHMMSSZ`.
+static RUN_ID_SEQUENCE: AtomicU64 = AtomicU64::new(0);
+
+/// A collision-resistant run id: UTC time with nanoseconds, process id and a process-local
+/// sequence number.
 pub fn new_run_id() -> String {
-    chrono::Utc::now().format("%Y%m%dT%H%M%SZ").to_string()
+    run_id_at(Utc::now())
+}
+
+fn run_id_at(now: DateTime<Utc>) -> String {
+    let sequence = RUN_ID_SEQUENCE.fetch_add(1, Ordering::Relaxed);
+    format!(
+        "{}{:09}Z-p{}-{sequence}",
+        now.format("%Y%m%dT%H%M%S"),
+        now.nanosecond(),
+        std::process::id()
+    )
 }
 
 /// Runs `--dry-run`: prints the item counts, the provider call estimate per layer and the
@@ -85,6 +102,8 @@ pub async fn run(
         provider,
         redactor,
         provider_name: runtime.provider_type.clone(),
+        provider_profile: runtime.provider_name.clone(),
+        provider_connection_sha256: run_manifest::provider_connection_sha256(runtime),
         profile_model: runtime.model.clone(),
         thinking: runtime.thinking.clone(),
         compaction: runtime.compaction,
@@ -113,20 +132,25 @@ pub async fn execute<P: Provider + Clone + Send + Sync + 'static>(
     stdout: &mut (dyn Write + Send),
 ) -> Result<(), String> {
     let options = &invocation.options;
-    let run_id = new_run_id();
+    let created_at = Utc::now();
+    let candidate_run_id = run_id_at(created_at);
     let out_root = options
         .out
         .clone()
-        .unwrap_or_else(|| default_output_dir(&roots.home, &run_id));
+        .unwrap_or_else(|| default_output_dir(&roots.home, &candidate_run_id));
     let out = OutputDir::create(&out_root, env.redactor.clone())?;
     let items = items::selected_items(options.items.as_deref())?;
+    let candidate =
+        run_manifest::RunManifest::candidate(env, options, &items, candidate_run_id, created_at);
+    let manifest = run_manifest::load_or_create(&out, &candidate)?;
     out.write_json(ITEMS_FILE, &items)?;
-    let started = chrono::Utc::now();
-    let mut answers: Vec<AnswerRecord> = if out.exists(ANSWERS_FILE) {
-        out.read_jsonl(ANSWERS_FILE)?
-    } else {
-        Vec::new()
-    };
+    let mut answers: Vec<AnswerRecord> =
+        if options.layer.includes(Layer::Three) && out.exists(ANSWERS_FILE) {
+            out.read_jsonl(ANSWERS_FILE)?
+        } else {
+            Vec::new()
+        };
+    validate_answer_rows(&answers, options, &items)?;
     if options.layer.includes(Layer::Three) {
         write_transcripts(&out, &items, &options.variants).await?;
         run_layer_three(env, log, options, &items, &out, &mut answers, stdout).await?;
@@ -136,7 +160,7 @@ pub async fn execute<P: Provider + Clone + Send + Sync + 'static>(
     } else {
         Vec::new()
     };
-    let metadata = report::RunMetadata::collect(env, options, &run_id, started, log);
+    let metadata = report::RunMetadata::collect(&manifest, options.max_calls, log);
     let report = report::build_report(metadata, &items, &answers, &proposals);
     out.write_json(REPORT_JSON_FILE, &report)?;
     out.write_text(REPORT_MARKDOWN_FILE, &report::render_markdown(&report))?;
@@ -149,8 +173,49 @@ pub async fn execute<P: Provider + Clone + Send + Sync + 'static>(
     Ok(())
 }
 
-/// Writes `transcripts/<item>-<variant>.jsonl` for every selected item and variant that has
-/// no file yet: the constructed prior, one entry per line.
+fn validate_answer_rows(
+    answers: &[AnswerRecord],
+    options: &Options,
+    items: &[Item],
+) -> Result<(), String> {
+    let item_names: HashSet<&str> = items.iter().map(|item| item.name.as_str()).collect();
+    let mut keys: HashSet<&str> = HashSet::new();
+    for answer in answers {
+        if !keys.insert(&answer.key) {
+            return Err(format!("answers.jsonl has duplicate key {:?}", answer.key));
+        }
+        let expected = conditions::case_key(
+            &answer.item,
+            answer.variant,
+            answer.condition,
+            answer.repetition,
+            answer.role,
+        );
+        if answer.key != expected {
+            return Err(format!(
+                "answers.jsonl key {:?} does not match its row fields ({expected:?})",
+                answer.key
+            ));
+        }
+        if !item_names.contains(answer.item.as_str())
+            || !options.variants.contains(&answer.variant)
+            || !options.conditions.contains(&answer.condition)
+            || !conditions::applicable(answer.variant, answer.condition)
+            || answer.repetition >= options.repeat
+            || answer.traceable != answer.variant.traceable()
+        {
+            return Err(format!(
+                "answers.jsonl row {:?} is outside the run manifest",
+                answer.key
+            ));
+        }
+    }
+    Ok(())
+}
+
+/// Writes `transcripts/<item>-<variant>.jsonl` for every selected item and variant: the
+/// constructed prior, one entry per line. Atomic replacement keeps the artifact in sync with
+/// the manifest even on a resumed run.
 async fn write_transcripts(
     out: &OutputDir,
     items: &[Item],
@@ -162,9 +227,6 @@ async fn write_transcripts(
     for item in items {
         for variant in variants {
             let name = transcripts::transcript_file(&item.name, *variant);
-            if out.exists(&name) {
-                continue;
-            }
             let transcript = transcripts::build_transcript(item, *variant).await?;
             out.write_jsonl(&name, &transcript.entries)?;
         }

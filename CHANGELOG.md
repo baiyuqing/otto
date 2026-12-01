@@ -7,6 +7,13 @@ commit ledger; Git and release tags retain the full history. See the
 
 ## Unreleased
 
+- `otto eval memory-retraction` now gives each output directory a versioned run
+  manifest and single-writer lease. Compatible reruns reuse completed rows and
+  atomically rebuild deterministic artifacts; changed models, settings,
+  datasets, prompts or legacy output directories are rejected instead of being
+  silently mixed into a misleading report. Reports include the full build
+  identity, dataset hashes, compaction settings and per-invocation usage.
+
 - `otto workflow` rejects unrelated session flags and cancels an awaited run
   on Ctrl-C. Noninteractive services ignore interactive UI preferences, and
   `--prompt @file` reads at most one byte past its 1 MiB limit.

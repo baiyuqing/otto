@@ -271,7 +271,7 @@ impl App {
                 }
             }
             Transition::Request(request) => self.enqueue(surface, request),
-            Transition::Run(run) => self.actions.push(match run {
+            Transition::Run(run) => self.actions.push_back(match run {
                 Run::Prompt(s) => Action::Prompt(s),
                 Run::Compact(s) => Action::Compact(s),
                 Run::Login(s) => Action::Login(s),

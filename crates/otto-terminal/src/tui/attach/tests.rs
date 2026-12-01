@@ -72,7 +72,6 @@ async fn delayed_session_snapshot_keeps_input_and_stream_live_and_cannot_erase_d
         epoch: 0,
         transcript: 0,
         needs_sync: false,
-        actions: VecDeque::new(),
     };
     ui.sync();
     tokio::select! {
@@ -187,7 +186,6 @@ async fn reconnect_restores_pending_input_in_visible_main_conversation() {
         epoch: 0,
         transcript: 0,
         needs_sync: false,
-        actions: VecDeque::new(),
     };
     ui.reconnect();
     let result = ui
@@ -315,6 +313,5 @@ async fn attached_ui<'a>(remote: &'a Remote, cancel: &'a CancellationToken) -> U
         epoch: 0,
         transcript: 0,
         needs_sync: false,
-        actions: VecDeque::new(),
     }
 }

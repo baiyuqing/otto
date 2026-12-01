@@ -20,7 +20,7 @@ impl<'a> Ui<'a> {
         {
             match action {
                 Action::CancelTurn => self.cancel_followed(),
-                _ => self.actions.push_back(action),
+                _ => self.app.restore_action(action),
             }
         }
         if self.app.entries.len() != entries {
@@ -94,7 +94,7 @@ impl<'a> Ui<'a> {
                 .app
                 .submit_queued_input(&Backend::Attach(self.remote), self.cancel)
         {
-            self.actions.push_back(action);
+            self.app.queue_action(action);
         }
     }
 
@@ -124,12 +124,12 @@ impl<'a> Ui<'a> {
 
     /// Runs the queued actions; `true` when one asked to exit.
     pub(super) fn run_actions(&mut self) -> bool {
-        while let Some(action) = self.actions.pop_front() {
+        while let Some(action) = self.app.next_action() {
             if matches!(action, Action::Exit) {
                 return true;
             }
             if self.app.busy() && matches!(action, Action::Compact(_)) {
-                self.actions.push_front(action);
+                self.app.restore_action(action);
                 break;
             }
             if !self.connection.is_connected() {
@@ -137,7 +137,7 @@ impl<'a> Ui<'a> {
                 continue;
             }
             if self.transport.is_owned() {
-                self.actions.push_front(action);
+                self.app.restore_action(action);
                 break;
             }
             self.act(action);

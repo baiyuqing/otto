@@ -60,7 +60,7 @@ fn observer_never_covers_approval_or_steals_its_keys_and_escape_returns_main() {
     assert!(app.has_surface());
     let surface = app.top_id();
     toggle(&mut app, &remote);
-    assert!(app.observer.active);
+    assert!(matches!(&app.screen, Screen::Observer));
     assert_eq!(app.top_id(), surface);
     let mut terminal = Terminal::new(TestBackend::new(100, 30)).unwrap();
     terminal
@@ -77,7 +77,7 @@ fn observer_never_covers_approval_or_steals_its_keys_and_escape_returns_main() {
         .join("\n");
     assert!(text.contains("Confirm"));
     press(&mut app, &remote, KeyCode::Esc);
-    assert!(!app.observer.active);
+    assert!(matches!(&app.screen, Screen::Chat));
     assert!(!app.has_surface());
     toggle(&mut app, &remote);
     assert!(

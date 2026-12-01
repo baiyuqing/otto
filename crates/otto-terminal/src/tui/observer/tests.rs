@@ -49,7 +49,6 @@ fn snapshot(id: &str, text: &str) -> ObserverSnapshot {
 fn observer() -> Observer {
     let mut observer = Observer::default();
     observer.reset_scope("/work", "parent");
-    observer.active = true;
     observer
 }
 fn screen(observer: &Observer, height: u16) -> String {
@@ -290,7 +289,7 @@ async fn observer_terminal_input_dispatch_ignores_paste_and_does_not_select_main
     app.composer.set_input("preserved");
     app.composer.cursor = 4;
     app.scroll = Some(9);
-    app.observer.active = true;
+    app.screen = crate::tui::app::Screen::Observer;
     let cancel = CancellationToken::new();
     let mut terminal = Terminal::new(TestBackend::new(100, 20)).unwrap();
     for event in [
@@ -340,7 +339,6 @@ async fn observer_accepts_controller_snapshot_rows_without_workspace() {
     let info = controller.info();
     let mut observer = Observer::default();
     observer.reset_scope(&info.workspace, &info.session_id);
-    observer.active = true;
     observer.snapshot(snapshot);
     assert_eq!(observer.panes.len(), 1);
     assert!(screen(&observer, 12).contains("live partial"));

@@ -17,7 +17,6 @@
 //! retries `GET /v1/status` every second, then resumes the same session,
 //! reloads its history and follows its running turn again.
 
-use std::collections::VecDeque;
 use std::future::Future;
 use std::io::Write;
 use std::path::Path;
@@ -443,7 +442,6 @@ struct Ui<'a> {
     epoch: u64,
     transcript: u64,
     needs_sync: bool,
-    actions: VecDeque<Action>,
 }
 
 // ponytail: one short-lived value per loop turn; boxing the frame is not worth it.

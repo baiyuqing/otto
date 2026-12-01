@@ -26,7 +26,7 @@ use otto_core::{
 };
 use std::{
     cell::RefCell,
-    collections::{HashMap, HashSet},
+    collections::{HashMap, HashSet, VecDeque},
     future,
     ops::{Deref, DerefMut},
     time::{Duration, Instant},
@@ -72,6 +72,14 @@ impl Backend<'_> {
             Self::Attach(r) => r.history(),
         }
     }
+}
+
+#[derive(Default)]
+pub(crate) enum Screen {
+    #[default]
+    Chat,
+    Observer,
+    Workflow(Box<super::workflow_observer::Page>),
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -134,6 +142,7 @@ pub(crate) struct App {
     pub transcript_selection: super::transcript_selection::TranscriptSelection,
     pub show_details: bool,
     pub tasks: Vec<Task>,
+    pub(crate) screen: Screen,
     pub observer: super::observer::Observer,
     observer_refreshed: Option<Instant>,
     pub(crate) workflow: workflow::Workflow,
@@ -150,7 +159,7 @@ pub(crate) struct App {
     /// Request tickets whose successful receipts belong above the composer.
     composer_feedback: HashSet<(u64, u64)>,
     requests: Vec<(Ticket, Request)>,
-    actions: Vec<Action>,
+    actions: VecDeque<Action>,
     busy_since: Option<Instant>,
     phase: (String, Instant),
     retry_event: Option<WireEvent>,
@@ -162,7 +171,6 @@ pub(crate) struct App {
     approval_snapshot: Vec<otto_core::approval::Request>,
     /// Approvals that arrived as events while a surface deferred them.
     deferred_approvals: Vec<features::Approval>,
-    pub outgoing: Vec<Action>,
     pub(super) program_status: super::program_status::Status,
 }
 impl Deref for App {
@@ -249,6 +257,7 @@ impl App {
             transcript_selection: Default::default(),
             show_details: false,
             tasks: Vec::new(),
+            screen: Screen::Chat,
             observer: Default::default(),
             observer_refreshed: None,
             workflow: Default::default(),
@@ -264,7 +273,7 @@ impl App {
             session_changes: HashSet::new(),
             composer_feedback: HashSet::new(),
             requests: Vec::new(),
-            actions: Vec::new(),
+            actions: VecDeque::new(),
             busy_since: None,
             phase: ("".into(), Instant::now()),
             retry_event: None,
@@ -274,7 +283,6 @@ impl App {
             hidden_approvals: HashSet::new(),
             approval_snapshot: Vec::new(),
             deferred_approvals: Vec::new(),
-            outgoing: Vec::new(),
             program_status: super::program_status::Status::default(),
         };
         app.refresh_tasks(backend);

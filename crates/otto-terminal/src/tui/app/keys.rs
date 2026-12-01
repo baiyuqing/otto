@@ -9,12 +9,15 @@ impl App {
         backend: &Backend<'_>,
         cancel: &CancellationToken,
     ) -> Option<Action> {
-        if self.workflow_page().is_some() && !self.has_surface() {
-            // Existing observer entry keys and cancellation retain their meaning
-            // even while the workflow page is open.
+        if matches!(&self.screen, Screen::Workflow(_)) && !self.has_surface() {
+            // Observer entry keys and cancellation retain their meaning while
+            // the workflow page is open.
             if self.observer.bindings.toggle(key) || self.observer.bindings.open(key) {
                 self.workflow_close();
-            } else if !super::super::input::is_ctrl_c(key) {
+                self.open_observer();
+                return None;
+            }
+            if !super::super::input::is_ctrl_c(key) {
                 if self.observer.bindings.workflow(key) {
                     self.workflow_close();
                 } else {
@@ -69,7 +72,9 @@ impl App {
                 if a == Activation::Back {
                     // Dismissing an approval must not leave a pending request
                     // hidden behind a read-only observer.
-                    self.observer.active = false;
+                    if matches!(&self.screen, Screen::Observer) {
+                        self.screen = Screen::Chat;
+                    }
                     if let Some(id) = self
                         .surfaces
                         .top()
@@ -114,22 +119,35 @@ impl App {
                     self.transition(sid, tr);
                 }
             }
-            return self.actions.pop();
+            return self.actions.pop_front();
         }
         if self.observer.bindings.workflow(key) {
             if !self.has_surface() {
-                self.workflow_open();
+                if matches!(&self.screen, Screen::Workflow(_)) {
+                    self.workflow_close();
+                } else {
+                    self.workflow_open();
+                }
             }
             return None;
         }
-        let was_observing = self.observer.active;
-        if self.observer.key(key) {
-            if self.observer.active && !was_observing {
-                self.observer_refreshed = None;
-                self.hidden_approvals.clear();
-                let snapshot = self.approval_snapshot.clone();
-                self.sync_shared_approval(&snapshot);
-                self.poll_observer();
+        if self.observer.bindings.toggle(key) {
+            if matches!(&self.screen, Screen::Observer) {
+                self.screen = Screen::Chat;
+            } else {
+                self.open_observer();
+            }
+            return None;
+        }
+        if self.observer.bindings.open(key) {
+            self.open_observer();
+            return None;
+        }
+        if matches!(&self.screen, Screen::Observer) {
+            if self.observer.bindings.back(key) {
+                self.screen = Screen::Chat;
+            } else {
+                self.observer.key(key);
             }
             return None;
         }
@@ -257,7 +275,7 @@ impl App {
         if let Some(edit) = super::super::input::composer_edit(key) {
             self.composer.edit(edit)
         }
-        self.actions.pop()
+        self.actions.pop_front()
     }
     fn withdraw_queued_input(&mut self, backend: &Backend<'_>) {
         if let Some(id) = self.queued_input.withdraw() {
@@ -275,8 +293,34 @@ impl App {
         }
         self.awaiting_user_echo = None;
     }
+    fn open_observer(&mut self) {
+        if matches!(&self.screen, Screen::Observer) {
+            return;
+        }
+        self.screen = Screen::Observer;
+        self.observer_refreshed = None;
+        self.hidden_approvals.clear();
+        let snapshot = self.approval_snapshot.clone();
+        self.sync_shared_approval(&snapshot);
+        self.poll_observer();
+    }
+
+    pub(crate) fn queue_action(&mut self, action: Action) {
+        self.actions.push_back(action);
+    }
+    /// Restores an action already removed from the front for dispatch.
+    pub(crate) fn restore_action(&mut self, action: Action) {
+        self.actions.push_front(action);
+    }
+    pub(crate) fn next_action(&mut self) -> Option<Action> {
+        self.actions.pop_front()
+    }
+    pub(crate) fn has_actions(&self) -> bool {
+        !self.actions.is_empty()
+    }
+    #[cfg(test)]
     pub(crate) fn drain_actions(&mut self) -> Vec<Action> {
-        std::mem::take(&mut self.actions)
+        self.actions.drain(..).collect()
     }
     pub(crate) fn scroll_wheel(&mut self, up: bool) {
         if self.has_surface() {
@@ -291,7 +335,7 @@ impl App {
             }
             return;
         }
-        if self.observer.active {
+        if matches!(&self.screen, Screen::Observer) {
             self.observer.scroll_by(if up { -1 } else { 1 });
             return;
         }

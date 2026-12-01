@@ -3,7 +3,6 @@
 //! list and run lanes in `workflow.rs`. The page decides what to read
 //! (`step_fetch`, `transcript_fetch`, `timeline_fetch`); a lane decides when, and keeps the target it requested so
 //! an error can be attributed to it.
-use super::workflow::Route;
 use super::*;
 use crate::tui::workflow_observer::{StepFetch, TimelineFetch};
 
@@ -197,7 +196,7 @@ impl App {
         else {
             return false;
         };
-        let Route::Page(page) = &mut self.workflow.route else {
+        let Screen::Workflow(page) = &mut self.screen else {
             return false;
         };
         match result {
@@ -216,7 +215,7 @@ impl App {
         else {
             return false;
         };
-        let Route::Page(page) = &mut self.workflow.route else {
+        let Screen::Workflow(page) = &mut self.screen else {
             return false;
         };
         match result {
@@ -238,7 +237,7 @@ impl App {
         else {
             return false;
         };
-        let Route::Page(page) = &mut self.workflow.route else {
+        let Screen::Workflow(page) = &mut self.screen else {
             return false;
         };
         match result {

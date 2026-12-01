@@ -33,7 +33,7 @@ impl App {
                     ),
                     Err(error) => self.push_system(error),
                 }
-                return self.actions.pop();
+                return self.actions.pop_front();
             }
             if line.trim() == "/help" {
                 if let Ok(Transition::Push(help)) =
@@ -72,7 +72,7 @@ impl App {
                         })),
                     );
                 }
-                return self.actions.pop();
+                return self.actions.pop_front();
             }
             match self.catalog.open(line, &self.info, self.attached) {
                 Ok(t) => self.transition(self.top_id().unwrap_or(0), t),
@@ -92,9 +92,9 @@ impl App {
                 });
                 self.scroll = None;
             }
-            self.actions.push(Action::Prompt(line.into()));
+            self.actions.push_back(Action::Prompt(line.into()));
         }
-        self.actions.pop()
+        self.actions.pop_front()
     }
     fn queue_input(&mut self, line: &str) {
         if self.attached {
@@ -102,7 +102,7 @@ impl App {
                 self.queued_input.queue(line.into(), None)
             } else {
                 self.push_system("Queued as the next turn (Ctrl+U withdraws it).");
-                self.outgoing.push(Action::Prompt(line.into()));
+                self.queue_action(Action::Prompt(line.into()));
             }
         } else {
             self.queued_input.queue(line.into(), None);
@@ -287,7 +287,7 @@ impl App {
                     .state
                     .handle(&view, interaction::Intent::Text(value.into()));
             }
-        } else if !self.observer.active {
+        } else if !matches!(&self.screen, Screen::Observer) {
             self.composer.insert_text(value)
         }
     }

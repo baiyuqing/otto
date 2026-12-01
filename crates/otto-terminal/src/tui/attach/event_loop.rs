@@ -33,7 +33,6 @@ pub(super) async fn run_loop<B: TerminalBackend>(
         epoch: 0,
         transcript: 0,
         needs_sync: false,
-        actions: VecDeque::new(),
     };
     let mut retry = tokio::time::interval(RETRY_INTERVAL);
     let mut agents = tokio::time::interval(Duration::from_secs(2));
@@ -200,10 +199,9 @@ pub(super) async fn run_loop<B: TerminalBackend>(
             && !ui.app.has_writes()
             && let Some(action) = ui.app.submit_queued_input(&Backend::Attach(remote), cancel)
         {
-            ui.actions.push_back(action);
+            ui.app.queue_action(action);
         }
-        ui.actions.extend(ui.app.drain_actions());
-        let has_actions = !ui.actions.is_empty();
+        let has_actions = ui.app.has_actions();
         if ui.run_actions() {
             ui.drain_transport().await;
             super::super::drain_writes(&mut ui.app).await;

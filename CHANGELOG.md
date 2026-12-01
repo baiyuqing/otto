@@ -7,6 +7,10 @@ commit ledger; Git and release tags retain the full history. See the
 
 ## Unreleased
 
+- The terminal now has one primary-screen state and one FIFO action queue.
+  Local TUI slash actions entered during an active turn are retained and run
+  after orderly cancellation instead of being dropped.
+
 - `otto eval memory-retraction` now gives each output directory a versioned run
   manifest and single-writer lease. Compatible reruns reuse completed rows and
   atomically rebuild deterministic artifacts; changed models, settings,

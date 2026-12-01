@@ -126,7 +126,7 @@ async fn settle(ui: &mut Ui<'_>) {
 }
 
 fn prompt(ui: &mut Ui<'_>, text: &str) {
-    ui.actions.push_back(Action::Prompt(text.into()));
+    ui.app.queue_action(Action::Prompt(text.into()));
     assert!(!ui.run_actions());
 }
 
@@ -309,7 +309,7 @@ async fn unknown_send_outcome_is_visible_without_automatic_replay() {
         "unknown mutation cannot schedule replay"
     );
     assert_eq!(server.count("/turns"), 1);
-    assert!(ui.actions.is_empty());
+    assert!(!ui.app.has_actions());
 }
 
 #[tokio::test]
@@ -321,7 +321,7 @@ async fn exit_drain_settles_send_and_generated_cancel_before_returning() {
     prompt(&mut ui, "send before exit");
     server.send.reached(&mut ui).await;
     cancel(&mut ui).await;
-    ui.actions.push_back(Action::Exit);
+    ui.app.queue_action(Action::Exit);
     assert!(ui.run_actions());
     {
         let drain = ui.drain_transport();
@@ -408,7 +408,7 @@ async fn disconnected_exit_drain_cancels_accepted_send_once_without_reconnecting
     cancel(&mut ui).await;
     cancel(&mut ui).await;
     ui.disconnect();
-    ui.actions.push_back(Action::Exit);
+    ui.app.queue_action(Action::Exit);
     assert!(ui.run_actions());
     {
         let drain = ui.drain_transport();

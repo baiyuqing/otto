@@ -21,7 +21,6 @@ use otto::subagent::record::TaskRow;
 
 #[derive(Default)]
 pub(super) struct Observer {
-    pub active: bool,
     pub bindings: bindings::Bindings,
     pub panes: Vec<Pane>,
     pub error: Option<String>,
@@ -47,10 +46,8 @@ impl Observer {
     pub(crate) fn reset_scope(&mut self, workspace: &str, session: &str) {
         let scope = (workspace.to_owned(), session.to_owned());
         if self.scope != scope {
-            let active = self.active;
             let bindings = self.bindings.clone();
             *self = Self {
-                active,
                 bindings,
                 scope,
                 ..Self::default()
@@ -130,23 +127,9 @@ impl Observer {
         self.error = None;
     }
 
-    /// Called only after approval/feature surfaces have had first refusal.
-    pub fn key(&mut self, key: KeyEvent) -> bool {
-        if self.bindings.toggle(key) {
-            self.active = !self.active;
-            return true;
-        }
-        if self.bindings.open(key) {
-            self.active = true;
-            return true;
-        }
-        if !self.active {
-            return false;
-        }
-        if self.bindings.back(key) {
-            self.active = false;
-            return true;
-        }
+    /// Handles a key while the observer screen is active. Screen switching is
+    /// owned by `App`, so this state contains only observer presentation data.
+    pub fn key(&mut self, key: KeyEvent) {
         if !self.panes.is_empty() {
             match key.code {
                 KeyCode::Enter => self.toggle_focused(),
@@ -167,7 +150,6 @@ impl Observer {
                 _ => {}
             }
         }
-        true // Never forward typing, submission or task-control keys to the composer.
     }
 
     pub(crate) fn toggle_at(&mut self, col: u16, row: u16) -> bool {

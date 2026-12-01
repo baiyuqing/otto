@@ -165,6 +165,10 @@ Shared commands:
   alias for the list.
 - `/exit` exits when idle (REPL EOF also exits).
 
+In the local TUI, entering `/compact`, `/login`, `/mcp login`, or `/exit` while
+an agent turn is active requests orderly cancellation first, then runs the
+command after the turn driver finishes cleanup.
+
 TUI-only commands:
 
 - `/context` opens a centered panel that lists what a provider request contains:

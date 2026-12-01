@@ -7,6 +7,10 @@ commit ledger; Git and release tags retain the full history. See the
 
 ## Unreleased
 
+- Otto's default guidance skips restatements and routine tool-call updates for
+  simple tasks, and allows targeted source checks of delegated findings without
+  repeating the child's investigation.
+
 - Session archive and permanent delete report writer conflicts independently of
   diagnostic wording. Scheduled sessions now log close failures without changing
   the outcome of an already completed prompt.

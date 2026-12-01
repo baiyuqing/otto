@@ -43,6 +43,7 @@ fn implementation_and_yield_policies_follow_registered_capabilities() {
     );
     assert!(full.contains("settle shared types, field semantics and interfaces"));
     assert!(full.contains("each writable file to one implementation owner"));
+    assert!(full.contains("do not modify a child's assigned files while it owns the task"));
     assert!(full.contains("Treat one semantic change and all required call-site adaptations"));
     assert!(full.contains("call agent_yield instead of polling status"));
     let no_yield = system_prompt_for(&definitions(&["agent", "edit"]), off(), "", "", "");
@@ -411,8 +412,8 @@ fn delegation_policy_appears_only_with_an_agent_tool() {
         "gpt-test",
         false
     )));
-    assert!(prompt.contains("parent must not read the same assigned files again"));
-    assert!(prompt.contains("rely on the child report"));
+    assert!(prompt.contains("Use the child report by default; do not repeat the investigation"));
+    assert!(prompt.contains("If evidence conflicts, a conclusion is consequential, or an edit depends on a finding, check just the relevant source lines"));
     assert!(prompt.contains("saved report/index"));
     assert!(prompt.contains("after child completion"));
     assert!(prompt.contains("<subagent_runtime provider=\"openai-compatible\" endpoint=\"gw.example.com\" session_model=\"gpt-test\">"));
@@ -605,7 +606,7 @@ fn requirement_understanding_precedes_execution_for_every_tool_set() {
             "goal, target, scope, constraints, and expected result",
             "colloquial wording, omitted details, unclear references, ambiguity, contradictions, and unverified premises",
             "Mark missing information as unknown; do not invent requirements",
-            "Restate a new action request briefly in the user's language",
+            "Act on a clear, simple request without restating it",
             "A clear action request authorizes the task within its stated scope",
             "Ask for missing material choices or a user-requested approval checkpoint",
             "Silence, elapsed time, and your own restatement are not a user choice",
@@ -637,7 +638,8 @@ fn identity_and_personality_support_general_tasks_and_chat() {
         "Distinguish verified facts, assumptions, and uncertainty.",
         "carry the authorized task through to completion",
         "For repository questions, read README.md",
-        "For software or repository tasks, before each batch of tool calls",
+        "For software or repository tasks, skip routine tool-call narration",
+        "longer work, a change of direction, a consequential state change, or a decision the user needs to make",
         "For software feature work, deliver an end-to-end user experience",
         "For questions and discussion, answer directly.",
         "without assuming the user can see a local terminal",
@@ -645,8 +647,7 @@ fn identity_and_personality_support_general_tasks_and_chat() {
         assert!(prompt.contains(required), "missing {required}: {prompt}");
     }
     assert!(!prompt.contains("a concise coding agent"));
-    assert!(!prompt.contains(". Before each batch of tool calls"));
-    assert!(!prompt.contains(". Inspect the workspace before changing it."));
+    assert!(!prompt.contains("before each batch of tool calls"));
 }
 
 #[test]

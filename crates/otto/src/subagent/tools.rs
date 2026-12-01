@@ -47,10 +47,10 @@ const AGENT_DESCRIPTION: &str = "Start a sub-agent on a self-contained task and 
     first and assign each writable file to one owner. Delegate a complete \
     coherent change, including its call-site adaptations; keep tightly \
     coupled edits in one task. Assign a bounded file scope and request \
-    findings with file/line evidence. After delegation, do not read those \
-    same files again; rely on the child report, use read on its report file \
-    for omitted sections, and ask follow-up questions only while the child \
-    is queued or running. Put the initial goal, relevant paths, \
+    findings with file/line evidence. Use the child report by default. For conflicts, \
+    consequential conclusions or edits based on a finding, check just the \
+    relevant source lines. Read the saved report for omitted sections; ask \
+    follow-up questions only while the child is queued or running. Put the initial goal, relevant paths, \
     constraints, and requested report format in prompt; pass agent to use a \
     named definition from the Agents list. When the user explicitly asks for \
     an external coding agent, agent may be acp:codex, acp:claude, or acp:pi. \

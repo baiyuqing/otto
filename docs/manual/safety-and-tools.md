@@ -693,7 +693,9 @@ source-install procedure and restart all processes before reopening saved sessio
 
 Assign bounded file scopes and request findings with file/line evidence. After
 delegation, the parent relies on the child report and reads its saved report
-sections rather than repeating source inspection. Follow-up questions can be
+sections rather than repeating the investigation. If evidence conflicts, a
+conclusion is consequential, or an edit depends on a finding, the parent can
+check the relevant source lines. Follow-up questions can be
 sent only while the child is queued or running; `resume` only accepts interrupted
 tasks, not completed ones. Continue independent work
 after delegation, or finish the current response. A

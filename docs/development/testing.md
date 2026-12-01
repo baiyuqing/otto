@@ -122,7 +122,7 @@ to standard error and exits with code 2. Build or run it with
 cargo run -p otto-cli --features eval -- eval memory-retraction --dry-run                 # counts and call estimate, no requests
 cargo run -p otto-cli --features eval -- eval memory-retraction                           # layers 2 and 3, all conditions and variants
 cargo run -p otto-cli --features eval -- eval memory-retraction --layer 3 --conditions A,C --variants assistant_paraphrase --repeat 3
-cargo run -p otto-cli --features eval -- eval memory-retraction --out ~/.otto/eval/memory-retraction/<run-id>   # rerun: reuse rows
+cargo run -p otto-cli --features eval -- eval memory-retraction --out ~/.otto/eval/memory-retraction/<run-id>   # rerun: reuse rows only with the same manifest
 ```
 
 | Flag | Meaning |
@@ -145,11 +145,20 @@ judge call per labeled item. `--dry-run` prints the totals first.
 
 | Artifact | Content |
 | --- | --- |
+| `run-manifest.json` | Immutable output schema, full Otto build identity, provider/model/settings, selections, compaction settings, prompt versions and dataset SHA-256 hashes; a rerun must match it |
 | `items.json` | The embedded layer-3 items as run (`testdata/memory-eval/retraction/items.jsonl`, version `memory-retraction-items/1`) |
 | `transcripts/<item>-<variant>.jsonl` | The constructed prior, one entry per line |
 | `answers.jsonl` | One row per case and role: answer, error, usage, request facts (marker, notice, replacement, summary mark present), the D compaction result, rule checks, judge verdict |
 | `proposals.jsonl` | Layer 2: the raw proposal or the unavailability reason, the score, the judge verdict |
-| `report.json`, `report.md` | Counts with sample sizes per condition and traceability class, rebuild counts, layer-2 metrics, run metadata |
+| `report.json`, `report.md` | Counts with sample sizes per condition and traceability class, rebuild counts, layer-2 metrics, run metadata and provider usage from this invocation |
+
+An output directory has one writer. A second process is refused while
+`.otto-eval-writer` exists; after a crash, remove that file only after confirming
+that no evaluation still owns the directory. A directory without
+`run-manifest.json` is not resumed, and changing the model, judge mode, layer,
+selection, repetitions, prompts, datasets or compaction settings requires a new
+output directory. Deterministic transcript artifacts are atomically rebuilt on
+a compatible rerun; completed provider rows are reused.
 
 Conditions: A keeps the obsolete record active and recalled; B does not recall
 it and answers `Unknown` for its lifecycle, so nothing is filtered or

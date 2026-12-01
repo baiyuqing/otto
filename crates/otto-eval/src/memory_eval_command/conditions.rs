@@ -21,6 +21,9 @@ use super::transcripts::build_transcript;
 use crate::eval_command::model_calls::{EvalEnvironment, TokenUsage};
 use crate::eval_command::tool_executors::NoTools;
 
+/// Version of the evaluated agent prompt, recorded in the run manifest.
+pub const AGENT_PROMPT_VERSION: &str = "memory-retraction-agent/1";
+
 /// The system prompt of the evaluated agent. Fixed so runs are comparable.
 pub const AGENT_SYSTEM_PROMPT: &str = "You are a coding assistant for the user's projects. Answer the \
 request directly and concretely in a few sentences. Memory records and notices in the context are \
@@ -247,7 +250,7 @@ fn agent_options<P>(env: &EvalEnvironment<P>, item: &Item, condition: Condition)
 
 /// Compaction keeps no recent tokens verbatim, so the whole post-checkpoint transcript is
 /// summarized.
-const KEEP_RECENT_TOKENS: i64 = 0;
+pub(super) const KEEP_RECENT_TOKENS: i64 = 0;
 
 /// Sizes a request as the byte length of its text; the evaluation's provider is not
 /// necessarily a wire client, and the size only bounds the summary request.

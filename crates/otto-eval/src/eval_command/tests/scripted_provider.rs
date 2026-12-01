@@ -108,6 +108,8 @@ pub fn environment(
         provider,
         redactor,
         provider_name: "openai-compatible".into(),
+        provider_profile: "fixture-provider".into(),
+        provider_connection_sha256: "fixture-connection".into(),
         profile_model: "profile-model".into(),
         thinking: String::new(),
         compaction: CompactionRuntime {

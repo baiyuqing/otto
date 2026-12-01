@@ -3,80 +3,44 @@
 //! sizes; no threshold.
 
 use std::collections::BTreeMap;
-use std::sync::Arc;
 
 use chrono::{DateTime, Utc};
 use otto::memory::proposals::evaluation::Metrics;
-use otto_core::provider::Provider;
 use serde::{Deserialize, Serialize};
 
-use super::argument_parsing::{Condition, Options, Variant};
 use super::conditions::{AnswerRecord, Role};
 use super::items::{Item, Retirement};
 use super::layer_two::ProposalRecord;
 use super::provider_capture::RequestLog;
-use crate::eval_command::model_calls::{EvalEnvironment, TokenUsage};
+use super::run_manifest::RunManifest;
+use crate::eval_command::model_calls::TokenUsage;
 
 pub const ITEMS_FILE: &str = "items.json";
 pub const ANSWERS_FILE: &str = "answers.jsonl";
 pub const REPORT_JSON_FILE: &str = "report.json";
 pub const REPORT_MARKDOWN_FILE: &str = "report.md";
 
-/// What identifies a run: versions, model, settings, usage.
+/// The immutable run identity plus when and with how much new provider usage this report was
+/// generated. Reused rows are described by the manifest; usage covers this invocation only.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct RunMetadata {
-    pub run_id: String,
-    pub started_at: DateTime<Utc>,
-    pub finished_at: DateTime<Utc>,
-    pub otto_version: String,
-    pub provider: String,
-    pub model: String,
-    pub thinking: String,
-    pub items_version: String,
-    pub labels_version: String,
-    pub proposal_prompt_version: String,
-    pub judge_prompt_version: String,
-    pub layer_two_judge_prompt_version: String,
-    pub conditions: Vec<Condition>,
-    pub variants: Vec<Variant>,
-    pub repeat: u32,
-    pub judge: bool,
-    pub max_calls: u32,
-    pub usage: TokenUsage,
+    pub manifest: RunManifest,
+    pub report_generated_at: DateTime<Utc>,
+    pub max_calls_this_invocation: u32,
+    pub usage_this_invocation: TokenUsage,
 }
 
 impl RunMetadata {
-    pub fn collect<P: Provider + Clone + Send + Sync>(
-        env: &Arc<EvalEnvironment<P>>,
-        options: &Options,
-        run_id: &str,
-        started_at: DateTime<Utc>,
-        log: &RequestLog,
-    ) -> Self {
+    pub fn collect(manifest: &RunManifest, max_calls: u32, log: &RequestLog) -> Self {
         let mut usage = TokenUsage::default();
         for request in log.since(0) {
             usage.add(&request.usage);
         }
         Self {
-            run_id: run_id.to_owned(),
-            started_at,
-            finished_at: Utc::now(),
-            otto_version: env!("CARGO_PKG_VERSION").to_owned(),
-            provider: env.provider_name.clone(),
-            model: env.profile_model.clone(),
-            thinking: env.thinking.clone(),
-            items_version: super::items::ITEMS_VERSION.to_owned(),
-            labels_version: otto::memory::proposals::evaluation::DATASET_VERSION.to_owned(),
-            proposal_prompt_version: otto::memory::proposals::PROMPT_VERSION.to_owned(),
-            judge_prompt_version: super::judging::JUDGE_PROMPT_VERSION.to_owned(),
-            layer_two_judge_prompt_version: super::judging::LAYER_TWO_JUDGE_PROMPT_VERSION
-                .to_owned(),
-            conditions: options.conditions.clone(),
-            variants: options.variants.clone(),
-            repeat: options.repeat,
-            judge: options.judge,
-            max_calls: options.max_calls,
-            usage,
+            manifest: manifest.clone(),
+            report_generated_at: Utc::now(),
+            max_calls_this_invocation: max_calls,
+            usage_this_invocation: usage,
         }
     }
 }
@@ -342,31 +306,46 @@ whether a result passes.\n",
 
 fn render_metadata(text: &mut String, report: &Report) {
     let metadata = &report.metadata;
+    let manifest = &metadata.manifest;
     let names = |values: Vec<&str>| values.join(", ");
-    let thinking = if metadata.thinking.is_empty() {
+    let thinking = if manifest.thinking.is_empty() {
         "unset"
     } else {
-        &metadata.thinking
+        &manifest.thinking
     };
-    let usage = &metadata.usage;
+    let usage = &metadata.usage_this_invocation;
+    let compaction = &manifest.compaction;
     let lines = [
-        format!("run id: {}", metadata.run_id),
-        format!("started: {}", metadata.started_at.to_rfc3339()),
-        format!("finished: {}", metadata.finished_at.to_rfc3339()),
-        format!("otto version: {}", metadata.otto_version),
-        format!("provider: {}", metadata.provider),
-        format!("model: {}", metadata.model),
+        format!("run id: {}", manifest.run_id),
+        format!("run created: {}", manifest.created_at.to_rfc3339()),
+        format!(
+            "report generated: {}",
+            metadata.report_generated_at.to_rfc3339()
+        ),
+        format!("output schema version: {}", manifest.output_schema_version),
+        format!("otto version: {}", manifest.otto_version),
+        format!("provider type: {}", manifest.provider),
+        format!("provider profile: {}", manifest.provider_profile),
+        format!(
+            "provider connection sha256: {}",
+            manifest.provider_connection_sha256
+        ),
+        format!("model: {}", manifest.model),
         format!("thinking: {thinking}"),
-        format!("items version: {}", metadata.items_version),
-        format!("labels version: {}", metadata.labels_version),
+        format!("layer: {}", manifest.layer.as_str()),
+        format!("items version: {}", manifest.items_version),
+        format!("items sha256: {}", manifest.items_sha256),
+        format!("labels version: {}", manifest.labels_version),
+        format!("labels sha256: {}", manifest.labels_sha256),
+        format!("agent prompt version: {}", manifest.agent_prompt_version),
         format!(
             "proposal prompt version: {}",
-            metadata.proposal_prompt_version
+            manifest.proposal_prompt_version
         ),
-        format!("judge prompt version: {}", metadata.judge_prompt_version),
+        format!("judge prompt version: {}", manifest.judge_prompt_version),
         format!(
             "layer 2 judge prompt version: {}",
-            metadata.layer_two_judge_prompt_version
+            manifest.layer_two_judge_prompt_version
         ),
         format!(
             "items: {}",
@@ -375,7 +354,7 @@ fn render_metadata(text: &mut String, report: &Report) {
         format!(
             "conditions: {}",
             names(
-                metadata
+                manifest
                     .conditions
                     .iter()
                     .map(|value| value.as_str())
@@ -385,18 +364,29 @@ fn render_metadata(text: &mut String, report: &Report) {
         format!(
             "variants: {}",
             names(
-                metadata
+                manifest
                     .variants
                     .iter()
                     .map(|value| value.as_str())
                     .collect()
             )
         ),
-        format!("repeat: {}", metadata.repeat),
-        format!("judge: {}", if metadata.judge { "on" } else { "off" }),
-        format!("max calls: {}", metadata.max_calls),
+        format!("repeat: {}", manifest.repeat),
+        format!("judge: {}", if manifest.judge { "on" } else { "off" }),
         format!(
-            "usage: {} provider calls, {} input tokens, {} cached tokens, {} output tokens",
+            "max calls this invocation: {}",
+            metadata.max_calls_this_invocation
+        ),
+        format!(
+            "compaction: auto={}, hard={}, working={}, reserve={}, keep_recent={}",
+            compaction.auto,
+            compaction.hard_input_window,
+            compaction.working_window,
+            compaction.reserve_tokens,
+            compaction.keep_recent_tokens
+        ),
+        format!(
+            "usage this invocation: {} provider calls, {} input tokens, {} cached tokens, {} output tokens",
             usage.provider_calls, usage.input_tokens, usage.cached_tokens, usage.output_tokens
         ),
     ];

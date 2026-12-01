@@ -104,6 +104,36 @@ pub(super) fn drive_turn<B: Backend, T, E>(
     }
 }
 
+/// Owns sampling for one local agent execution, independent of presentation state.
+/// The driver drains this execution's events before taking exactly one sample,
+/// including when the execution fails or is cancelled. Non-agent operations use
+/// `drive_turn` directly and cannot consume or leave sampling eligibility behind.
+#[allow(clippy::too_many_arguments)]
+pub(super) async fn drive_local_turn<B: Backend, T, E>(
+    app: &mut App,
+    terminal: &mut Terminal<B>,
+    keys: &mut mpsc::Receiver<TuiEvent>,
+    events: &mut mpsc::UnboundedReceiver<WireEvent>,
+    turn: &CancellationToken,
+    controller: &Controller,
+    future: impl Future<Output = Result<T, E>>,
+    apply: impl FnMut(&mut App, &WireEvent),
+) -> Result<T, E> {
+    let result = drive_turn(
+        app,
+        terminal,
+        keys,
+        events,
+        turn,
+        &app::Backend::Local(controller),
+        future,
+        apply,
+    )
+    .await;
+    app.memory_trend.record(controller, app.entries.len());
+    result
+}
+
 pub(super) async fn apply_turn_key<B: Backend>(
     app: &mut App,
     terminal: &mut Terminal<B>,
@@ -223,13 +253,13 @@ pub(super) async fn run_turn<B: Backend>(
         let mut sink = |event: Event| {
             let _ = events.send(wire_frame(&event));
         };
-        drive_turn(
+        drive_local_turn(
             app,
             terminal,
             keys,
             &mut received,
             &turn,
-            &app::Backend::Local(controller),
+            controller,
             async {
                 if images.is_empty() {
                     controller.prompt(&line, &mut sink, &turn).await

@@ -7,6 +7,11 @@ commit ledger; Git and release tags retain the full history. See the
 
 ## Unreleased
 
+- The local TUI adds `/memory-trend` for a bounded 128-sample per-turn numeric
+  trend (process RSS bytes, cached TUI history entry count, available outstanding
+  sub-agent count) and `/memory-trend json` for private versioned JSON export,
+  without a listener or conversation text.
+
 - The server OpenAPI document describes configuration change preview requests
   and successful responses as structured schemas.
 

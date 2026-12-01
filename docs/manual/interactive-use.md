@@ -2,6 +2,42 @@
 
 Previous: [Getting started](getting-started.md) · [Documentation index](../README.md) · Next: [Safety and tools](safety-and-tools.md)
 
+## Local memory trend
+
+In the local full-screen TUI (`otto --ui tui`), `/memory-trend` shows the
+newest 128 completed-turn samples, including failed/canceled turns that return
+to the TUI, compactions and sub-agent wake turns. `/help` and slash completion
+list the command. It is not available with `--attach`, the line REPL, or HTTP.
+There is no listener, background sampler or scheduling change.
+
+Each sample contains elapsed milliseconds since TUI startup, process RSS in
+bytes, cached TUI history size in **entries** (not messages, tokens or heap
+bytes), and queued or running sub-agent task count when a registry is available. Unavailable RSS
+or task counts are `n/a` in the display and `null` in JSON. RSS covers the whole
+Otto process, not just the current session; other outstanding work is not counted.
+History counts the visible cached transcript entries, including system/tool entries,
+and can shrink after compaction or a session switch. Samples
+span session switches in the same TUI without recording session identifiers.
+They reset when Otto restarts; this is a trend, not a leak diagnosis.
+
+Use `/memory-trend json` to export the retained snapshot as a readable, private
+(owner-only on Unix) temporary `.json` file. The TUI shows its exact path; read
+or copy it **before the next export or exiting Otto**, which removes the file.
+For example, in another terminal, run `jq . '<path shown by Otto>'` or
+`cp '<path shown by Otto>' ./memory-trend.json`. No arbitrary export paths are
+accepted. If creation/writing fails, check temporary-directory permissions or
+disk space and retry. No configuration or credentials are needed.
+
+JSON schema version 1 contains `schema_version`, `scope` (`local_tui_process`),
+`capacity` (128), `completed_turns`, and oldest-first `samples`. Each sample has
+`completed_turn`, `elapsed_ms`, nullable `rss_bytes`, `history_entries`, and
+nullable `outstanding_subagent_tasks`. Exported data contains no transcript
+text, prompts, tool output, session/workspace IDs, or paths. Before any completed
+turn it is a valid snapshot with an empty `samples` array. Consumers should
+check `schema_version` before interpreting fields. Reopen the command to refresh
+its static snapshot. Upgrade using the normal source-install/restart procedure;
+no migration or persistent trend state is involved.
+
 ## Rex terminal status
 
 The local TUI and `otto --attach` report their current state using the generic

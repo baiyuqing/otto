@@ -173,6 +173,10 @@ impl ExcludedCommands {
         }
     }
 
+    pub(crate) fn entries(&self) -> Vec<String> {
+        self.entries.read().expect("excluded commands lock").clone()
+    }
+
     pub(crate) fn set_entries(&self, entries: Vec<String>) {
         *self.entries.write().expect("excluded commands lock") = entries;
     }

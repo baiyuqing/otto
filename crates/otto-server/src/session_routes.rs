@@ -10,6 +10,8 @@ pub struct SandboxWire {
     pub network: String,
     pub bash_available: bool,
     pub summary: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub excluded_commands: Option<Vec<String>>,
     /// Configured `read_paths` entries below no denied path.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub inert_read_paths: Vec<String>,
@@ -23,7 +25,8 @@ pub fn sandbox_wire(info: &SandboxInfo) -> SandboxWire {
         mode: info.mode.as_str().to_string(),
         network: info.network.as_str().to_string(),
         bash_available: info.bash_available,
-        summary: info.summary().to_string(),
+        summary: info.reload_summary(),
+        excluded_commands: info.excluded_commands.clone(),
         inert_read_paths: info.inert_read_paths.clone(),
         skipped_deny_paths: info.skipped_deny_paths.clone(),
     }

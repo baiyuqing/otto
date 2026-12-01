@@ -101,19 +101,27 @@ impl Tool for BashTool {
         let (authority, title) = match &gate {
             Some((shell::Effect::ExternalState, _)) => (
                 otto_core::approval::Authority::Boundary,
-                "Run a command that changes external state?",
+                if excluded {
+                    "Change external state once outside the sandbox (excluded command)?"
+                } else {
+                    "Change external state once inside the sandbox?"
+                },
             ),
             Some((shell::Effect::Destructive, _)) => (
                 otto_core::approval::Authority::Bounded,
-                "Run a destructive workspace command?",
+                if excluded {
+                    "Run this destructive command once outside the sandbox (excluded command)?"
+                } else {
+                    "Run this destructive command once inside the sandbox?"
+                },
             ),
             None if read_path.is_empty() => (
                 otto_core::approval::Authority::Boundary,
-                "Run an unsandboxed command?",
+                "Run this command once outside the sandbox?",
             ),
             None => (
                 otto_core::approval::Authority::Consent,
-                "Save persistent sandbox read access?",
+                "Save read access in config for future sandboxed commands?",
             ),
         };
         let mut details = serde_json::json!({"command":args.command,"workspace":self.workspace_root,"read_path":read_path,"native_facts":facts});

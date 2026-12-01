@@ -95,6 +95,29 @@ async fn network_allow_has_a_followup_and_network_deny_has_none() {
 }
 
 #[tokio::test]
+async fn cleanup_warning_keeps_the_accepted_sandbox_amendment_on_disk() {
+    let current = seatbelt(SandboxNetwork::Allowed);
+    let mut applied = seatbelt(SandboxNetwork::Denied);
+    applied.retired_cleanup_failed = true;
+    let (control, _) = fixtures::FakeSandbox::new(current, applied.clone(), None);
+    let harness = Harness::with(HarnessOptions {
+        sandbox_control: Some(control),
+        sandbox_reload: Some(Ok(applied)),
+        ..Default::default()
+    });
+    let id = harness.create().await;
+    let reply = change(&harness, &id, r#"{"change":"network","value":"deny"}"#).await;
+    assert_eq!(reply.status, StatusCode::OK, "{}", reply.body);
+    assert!(
+        reply.json()["summary"]
+            .as_str()
+            .unwrap()
+            .contains("previous sandbox cleanup failed")
+    );
+    assert!(config_text(&harness).contains("network = 'deny'"));
+}
+
+#[tokio::test]
 async fn exclude_command_writes_an_excluded_commands_entry() {
     let harness = Harness::with(sandbox_options(None));
     let id = harness.create().await;

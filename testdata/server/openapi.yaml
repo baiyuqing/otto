@@ -765,6 +765,11 @@ components:
           type: boolean
         summary:
           type: string
+        excluded_commands:
+          type: array
+          description: Effective command exclusion rules if known. An empty array means no exclusions.
+          items:
+            type: string
         inert_read_paths:
           type: array
           description: Configured read_paths entries that lie below no denied path and change nothing. Present only when non-empty.

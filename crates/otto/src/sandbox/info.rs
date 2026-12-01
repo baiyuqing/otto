@@ -105,6 +105,10 @@ pub struct SandboxInfo {
     /// Built-in read denylist entries, as `~/...` text, that contain a
     /// writable root; the profile omits them.
     pub skipped_deny_paths: Vec<String>,
+    /// Effective rules on the excluded executor, when known to the frontend.
+    pub excluded_commands: Option<Vec<String>>,
+    /// Reload receipt only; never a failure to apply the replacement.
+    pub retired_cleanup_failed: bool,
 }
 
 impl SandboxInfo {
@@ -121,6 +125,48 @@ impl SandboxInfo {
                 "sandbox off · WARNING: bash is unsandboxed"
             }
             _ => "bash disabled · sandbox unavailable",
+        }
+    }
+
+    /// The command result, distinct from the ongoing status in `summary`.
+    pub fn reload_summary(&self) -> String {
+        if self.retired_cleanup_failed {
+            format!(
+                "{} · new policy active; warning: previous sandbox cleanup failed",
+                self.summary()
+            )
+        } else {
+            self.summary().into()
+        }
+    }
+
+    /// What the main session's ordinary Bash executor permits. Not the policy
+    /// for native file tools, external agents or a narrowed subagent.
+    pub fn bash_boundary(&self) -> String {
+        match (self.mode, self.network, self.bash_available) {
+            (SandboxMode::Seatbelt, SandboxNetwork::Allowed | SandboxNetwork::Denied, true) => {
+                let mut text = String::from(
+                    "Bash reads: host files except denied paths (not limited to the workspace).\nBash writes: workspace, admitted worktrees and private tmp/cache; Git config and hooks are protected.",
+                );
+                match &self.excluded_commands {
+                    Some(rules) if rules.is_empty() => text.push_str("\nExcluded commands: none."),
+                    Some(rules) => {
+                        text.push_str("\nRun outside Seatbelt when matched:");
+                        for rule in rules {
+                            text.push_str(&format!("\n  {rule:?}"));
+                        }
+                    }
+                    None => text.push_str(
+                        "\nCommands matching active excluded_commands rules run outside Seatbelt.",
+                    ),
+                }
+                text
+            }
+            (SandboxMode::Off, SandboxNetwork::Unconfined, true) => {
+                "Bash runs as your user; Otto does not restrict its filesystem or network access."
+                    .into()
+            }
+            _ => "No Bash commands can run; file tools have their own workspace boundary.".into(),
         }
     }
 
@@ -151,8 +197,7 @@ impl SandboxInfo {
             network: SandboxNetwork::Unconfined,
             bash_available: false,
             reason,
-            inert_read_paths: Vec::new(),
-            skipped_deny_paths: Vec::new(),
+            ..Default::default()
         }
     }
 }

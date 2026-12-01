@@ -100,6 +100,13 @@ and `bash` runs unsandboxed as your current user. In that mode,
 `network = "deny"`, cache replacement, `deny_read_paths` and `read_paths` no longer
 constrain the shell.
 
+Use `/sandbox` to check ordinary Bash's boundary before deciding. Approval for
+an effect such as a push or a deletion authorizes that command once and does
+not change confinement. An excluded command already runs outside Seatbelt;
+its effect approval does not add a new exclusion. A one-command escalation is
+also distinct from a read grant saved in `read_paths` for later commands and
+sessions.
+
 Under Seatbelt, the model may set `sandbox_permissions` to
 `require_escalated` with a justification. Otto prepares the exact command and
 routes it through the session's approval policy before dispatch. AUTO may

@@ -150,8 +150,12 @@ impl SandboxSwitch {
             .lock()
             .unwrap_or_else(|poison| poison.into_inner()) = read_denylist;
         drop(guard);
-        previous.close().map_err(|error| error.to_string())?;
-        Ok(info)
+        // Publication is the commit point. An Err here would roll back the
+        // config file and skip updating command exclusions despite the swap.
+        Ok(SandboxInfo {
+            retired_cleanup_failed: previous.close().is_err(),
+            ..info
+        })
     }
 
     /// Shuts the current runtime down. Idempotent.
@@ -219,7 +223,7 @@ pub struct SandboxReloader {
 #[async_trait::async_trait]
 impl SandboxControl for SandboxReloader {
     fn info(&self) -> SandboxInfo {
-        self.control.info()
+        self.with_exclusions(self.control.info())
     }
 
     fn read_denylist(&self) -> Option<ReadDenylist> {
@@ -254,11 +258,23 @@ impl SandboxControl for SandboxReloader {
         if let Some(excluded) = &self.excluded {
             excluded.set_entries(settings.excluded_commands.clone());
         }
-        Ok(info)
+        Ok(self.with_exclusions(info))
     }
 }
 
 impl SandboxReloader {
+    fn with_exclusions(&self, mut info: SandboxInfo) -> SandboxInfo {
+        if info.mode == crate::sandbox::info::SandboxMode::Seatbelt {
+            info.excluded_commands = Some(
+                self.excluded
+                    .as_ref()
+                    .map(|list| list.entries())
+                    .unwrap_or_default(),
+            );
+        }
+        info
+    }
+
     fn load_config(&self) -> Result<File, String> {
         crate::config::layered::load(
             Path::new(&self.reopen.home),
@@ -693,7 +709,8 @@ mod tests {
             crate::sandbox::info::SandboxNetwork::Allowed,
             "{info:?}"
         );
-        assert_eq!(control.info(), info);
+        assert_eq!(reloader.info(), info);
+        assert_eq!(info.excluded_commands, Some(vec!["acme-cli *".into()]));
         {
             let current = control.current.read().await;
             let runtime = current.as_ref().expect("runtime");
@@ -718,6 +735,11 @@ mod tests {
             .expect_err("an allow_env change is refused");
         assert_eq!(error, RELOAD_ENVIRONMENT);
         assert!(list.matches("acme-cli x"), "a failed reload keeps the list");
+        assert_eq!(
+            reloader.info(),
+            info,
+            "show the live rules, not the rejected file"
+        );
         let output = run_in(&control, &fixture.workspace, &environment, "printf ok").await;
         assert_eq!(output, "ok");
 

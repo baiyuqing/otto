@@ -487,6 +487,25 @@ fn logout(args: &str, _: &Info, _: &Catalog) -> Result<Transition, String> {
     empty(args)?;
     command("Logout", Command::Logout)
 }
+fn sandbox_details(info: &otto::sandbox::info::SandboxInfo) -> String {
+    let mut text = format!("{}\n{}", info.summary(), info.bash_boundary());
+    for path in &info.inert_read_paths {
+        text.push_str(&format!(
+            "\nRead exception {path:?}: already readable; no effect."
+        ));
+    }
+    for path in &info.skipped_deny_paths {
+        text.push_str(&format!(
+            "\nRead denial {path:?}: contains a writable root; not applied."
+        ));
+    }
+    // Older servers report only availability. Do not invent a failure cause.
+    if info.reason != otto::sandbox::info::SandboxReason::None && !info.reason_code().is_empty() {
+        text.push_str(&format!("\nReason: {}", info.reason_code()));
+    }
+    text
+}
+
 fn sandbox(args: &str, info: &Info, _: &Catalog) -> Result<Transition, String> {
     let (sub, args) = args
         .split_once(char::is_whitespace)
@@ -496,7 +515,7 @@ fn sandbox(args: &str, info: &Info, _: &Catalog) -> Result<Transition, String> {
         ("", _) => push(Document {
             key: "sandbox".into(),
             title: "Sandbox".into(),
-            text: format!("{}\n{}", info.sandbox.summary(), info.sandbox.reason_code()),
+            text: sandbox_details(&info.sandbox),
         }),
         ("reload", "") => command("Reload sandbox", Command::SandboxReload),
         ("allow", path) if !path.is_empty() => {

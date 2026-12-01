@@ -235,7 +235,7 @@ fn sandboxed_effect_commands_need_approval_without_a_justification() {
 
     let spec = use_default_spec(&tool, "git push origin main").unwrap();
     assert_eq!(spec.authority, otto_core::approval::Authority::Boundary);
-    assert_eq!(spec.title, "Run a command that changes external state?");
+    assert_eq!(spec.title, "Change external state once inside the sandbox?");
     assert_eq!(spec.source, "sandbox");
     assert!(!spec.persistent);
     assert!(
@@ -267,7 +267,7 @@ fn sandboxed_effect_commands_need_approval_without_a_justification() {
     // A request for escalation keeps its own spec.
     let escalated = json!({"command":"git push","sandbox_permissions":"require_escalated","justification":"publish"}).to_string();
     let spec = tool.approval_spec(&raw(&escalated)).unwrap().unwrap();
-    assert_eq!(spec.title, "Run an unsandboxed command?");
+    assert_eq!(spec.title, "Run this command once outside the sandbox?");
     assert_eq!(spec.reason, "publish");
     let details: serde_json::Value = serde_json::from_str(&spec.details).unwrap();
     assert!(details.get("sandboxed").is_none() && details.get("effect").is_none());
@@ -284,6 +284,10 @@ fn effect_gate_needs_approvals_and_covers_excluded_commands() {
     let (tool, _approvals) = gated_tool(&workspace, &sandboxed, &sandboxed);
     let tool = tool.with_excluded_commands(list);
     let spec = use_default_spec(&tool, "git push origin").unwrap();
+    assert!(
+        spec.title
+            .contains("once outside the sandbox (excluded command)")
+    );
     assert_eq!(spec.authority, otto_core::approval::Authority::Boundary);
     let details: serde_json::Value = serde_json::from_str(&spec.details).unwrap();
     assert_eq!(details["sandboxed"], false);

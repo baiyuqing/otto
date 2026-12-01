@@ -364,6 +364,11 @@ struct SandboxWireIn {
     network: String,
     #[serde(default)]
     bash_available: bool,
+    excluded_commands: Option<Vec<String>>,
+    #[serde(default)]
+    inert_read_paths: Vec<String>,
+    #[serde(default)]
+    skipped_deny_paths: Vec<String>,
 }
 
 impl SessionWire {
@@ -415,6 +420,9 @@ impl SessionWire {
                 mode,
                 network,
                 bash_available: self.sandbox.bash_available,
+                excluded_commands: self.sandbox.excluded_commands,
+                inert_read_paths: self.sandbox.inert_read_paths,
+                skipped_deny_paths: self.sandbox.skipped_deny_paths,
                 ..Default::default()
             },
             ..Default::default()

@@ -503,9 +503,7 @@ async fn open_direct(
         mode: SandboxMode::Off,
         network: SandboxNetwork::Unconfined,
         bash_available: true,
-        reason: SandboxReason::None,
-        inert_read_paths: Vec::new(),
-        skipped_deny_paths: Vec::new(),
+        ..Default::default()
     };
     finish(
         Arc::new(DirectDriver::new()) as Arc<dyn Driver>,
@@ -581,8 +579,7 @@ pub(crate) fn normalize_sandbox_runtime(mut runtime: SandboxRuntime) -> SandboxR
         network: SandboxNetwork::default(),
         bash_available: false,
         reason,
-        inert_read_paths: Vec::new(),
-        skipped_deny_paths: Vec::new(),
+        ..Default::default()
     };
     runtime.executor = None;
     runtime.environment = None;
@@ -622,8 +619,7 @@ fn unavailable(reason: SandboxReason, redactions: Vec<String>, complete: bool) -
             network: SandboxNetwork::default(),
             bash_available: false,
             reason: safe_sandbox_reason(reason),
-            inert_read_paths: Vec::new(),
-            skipped_deny_paths: Vec::new(),
+            ..Default::default()
         },
         redaction_values: redactions,
         redactions_complete: complete,
@@ -663,6 +659,7 @@ fn seatbelt_sandbox_info(
         reason: SandboxReason::None,
         inert_read_paths,
         skipped_deny_paths,
+        ..Default::default()
     }
 }
 

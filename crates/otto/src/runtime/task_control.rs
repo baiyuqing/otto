@@ -10,7 +10,7 @@ pub(crate) mod tools;
 use std::collections::VecDeque;
 use std::sync::{Arc, Mutex, MutexGuard, OnceLock};
 
-use otto_core::agent::inbox::{MailboxError, Notification, NotificationKind};
+use otto_core::agent::inbox::{Notification, NotificationKind};
 use otto_core::agent::steering::{Steering, SubmitError};
 use otto_core::mailbox::Mailbox;
 
@@ -64,6 +64,7 @@ pub(crate) struct Run {
 
 /// The error text of a follow-up whose durable copy could not be saved.
 const FOLLOWUP_NOT_PERSISTED: &str = "the follow-up could not be saved and was not queued";
+const FOLLOWUP_COMMIT_UNKNOWN: &str = "the follow-up save status is unknown; it may be queued, so do not submit it again with a different id";
 
 impl TaskControl {
     fn lock(&self) -> MutexGuard<'_, State> {
@@ -139,7 +140,9 @@ impl TaskControl {
                         input_id: entry.notification.id,
                     });
                 } else {
-                    journal.ack(entry.seq);
+                    journal
+                        .ack(entry.seq)
+                        .map_err(|error| format!("discard stale follow-up: {error}"))?;
                     discarded += 1;
                 }
             }
@@ -171,7 +174,7 @@ impl TaskControl {
                 None => entry.notification.scope == scope,
             };
             if matches {
-                journal.ack(entry.seq);
+                let _ = journal.ack(entry.seq);
             }
         }
     }
@@ -227,18 +230,27 @@ impl TaskControl {
         }
         active.accepted += 1;
         let input_id = format!("followup:{}:{}", active.scope, active.accepted);
-        if let Some(journal) = self.journal.get()
-            && let Err(MailboxError::NotPersisted { seq, .. }) = journal.enqueue(Notification {
+        if let Some(journal) = self.journal.get() {
+            match journal.enqueue(Notification {
                 kind: Some(NotificationKind::Message),
                 text: text.to_string(),
                 id: input_id.clone(),
                 scope: active.scope.clone(),
                 ..Notification::default()
-            })
-        {
-            journal.ack(seq);
-            active.accepted -= 1;
-            return Err(FOLLOWUP_NOT_PERSISTED.into());
+            }) {
+                Ok(_) => {}
+                Err(error) if error.commit_unknown() => {
+                    active.followups.push_back(Followup {
+                        text: text.to_string(),
+                        input_id,
+                    });
+                    return Err(FOLLOWUP_COMMIT_UNKNOWN.into());
+                }
+                Err(_) => {
+                    active.accepted -= 1;
+                    return Err(FOLLOWUP_NOT_PERSISTED.into());
+                }
+            }
         }
         active.followups.push_back(Followup {
             text: text.to_string(),
@@ -338,6 +350,7 @@ fn submit_error(error: SubmitError) -> String {
         SubmitError::TooLong => format!("guidance must be at most {MAX_TEXT_BYTES} UTF-8 bytes"),
         SubmitError::Full => "the active task's guidance queue is full".into(),
         SubmitError::NotPersisted => INPUT_NOT_PERSISTED.into(),
+        SubmitError::CommitUnknown => INPUT_COMMIT_UNKNOWN.into(),
     }
 }
 
@@ -345,6 +358,16 @@ fn submit_error(error: SubmitError) -> String {
 /// guidance was not accepted; the HTTP API answers `503
 /// input_not_persisted`.
 pub const INPUT_NOT_PERSISTED: &str = "the input could not be saved and was not accepted";
+/// The input remains queued in memory, but its crash durability is unknown.
+pub const INPUT_COMMIT_UNKNOWN: &str =
+    "the input save status is unknown; it may be delivered, so retry only with the same input_id";
+/// A steering withdrawal definitely was not saved, so guidance remains queued.
+pub const WITHDRAW_NOT_PERSISTED: &str =
+    "the withdrawal could not be saved; the guidance remains queued";
+/// A steering withdrawal may have committed, but guidance remains visible in
+/// memory until a retry converges the durable journal.
+pub const WITHDRAW_COMMIT_UNKNOWN: &str =
+    "the withdrawal save status is unknown; the guidance remains queued";
 
 /// The error text of an input whose `input_id` the session transcript
 /// already holds: a client retry after the input was delivered. The HTTP API

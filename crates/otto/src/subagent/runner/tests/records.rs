@@ -286,6 +286,7 @@ async fn migration_marks_running_and_queued_tasks_interrupted_and_pushes_no_fini
             tasks
                 .notifications()
                 .remove(task_id, NotificationKind::TaskFinished)
+                .expect("remove miss")
                 .is_none(),
             "migration must not push a task_finished notification for {task_id}"
         );

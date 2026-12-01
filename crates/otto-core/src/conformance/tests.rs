@@ -116,13 +116,26 @@ impl Mailbox for IgnoresAck {
     fn enqueue(&self, notification: Notification) -> Result<u64, crate::mailbox::MailboxError> {
         Mailbox::enqueue(&self.0, notification)
     }
+    fn enqueue_batch(
+        &self,
+        notifications: Vec<Notification>,
+    ) -> Result<Vec<u64>, crate::mailbox::MailboxError> {
+        self.0.enqueue_batch(notifications)
+    }
     fn queued(&self) -> Vec<Entry> {
         self.0.queued()
     }
-    fn ack(&self, _sequence: u64) -> Option<Notification> {
-        None
+    fn ack(&self, _sequence: u64) -> Result<Option<Notification>, crate::mailbox::MailboxError> {
+        Ok(None)
     }
-    fn remove(&self, task_id: &str, kind: NotificationKind) -> Option<Notification> {
+    fn drain(&self) -> Result<Vec<Notification>, crate::mailbox::MailboxError> {
+        self.0.drain()
+    }
+    fn remove(
+        &self,
+        task_id: &str,
+        kind: NotificationKind,
+    ) -> Result<Option<Notification>, crate::mailbox::MailboxError> {
         self.0.remove(task_id, kind)
     }
     fn snapshot(&self) -> Vec<Notification> {
@@ -131,8 +144,8 @@ impl Mailbox for IgnoresAck {
     fn len(&self) -> usize {
         self.0.len()
     }
-    fn load(&self, entries: Vec<Entry>) {
-        self.0.load(entries);
+    fn load(&self, entries: Vec<Entry>) -> Result<(), crate::mailbox::MailboxError> {
+        self.0.load(entries)
     }
 }
 

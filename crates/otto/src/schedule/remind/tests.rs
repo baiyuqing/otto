@@ -76,7 +76,7 @@ async fn a_call_returns_immediately_and_fires_after_the_delay() {
         .expect("zero-delay timer");
     wait_until_fired(&inbox).await;
 
-    let items = inbox.drain();
+    let items = inbox.drain().expect("drain mailbox");
     assert_eq!(items.len(), 1, "{items:?}");
     assert_eq!(items[0].task_id, "timer");
     assert_eq!(items[0].text, "[timer] check the tests");
@@ -421,7 +421,7 @@ async fn reopening_fires_a_due_reminder_and_clears_it() {
     .expect("write");
     let _reminders = Reminders::with_persist(inbox.clone(), path.clone());
     wait_until_fired(&inbox).await;
-    let items = inbox.drain();
+    let items = inbox.drain().expect("drain mailbox");
     assert_eq!(items.len(), 1, "{items:?}");
     assert_eq!(items[0].text, "[timer] due");
     assert!(persisted(&path).is_empty(), "{:?}", persisted(&path));

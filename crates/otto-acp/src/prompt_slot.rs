@@ -68,9 +68,7 @@ impl PromptState {
     }
 
     /// Cancellation signals owners; only their completion releases activity.
-    fn cancel(&mut self) -> usize {
-        let dropped = self.queue.len();
-        self.queue.clear();
+    fn cancel_activity(&self) {
         if let Some(token) = self.active_token() {
             token.cancel();
         }
@@ -80,6 +78,12 @@ impl PromptState {
         for token in self.followups.values() {
             token.cancel();
         }
+    }
+
+    fn cancel(&mut self) -> usize {
+        let dropped = self.queue.len();
+        self.queue.clear();
+        self.cancel_activity();
         dropped
     }
 }
@@ -143,11 +147,31 @@ impl PromptSlot {
         self.signal_released();
     }
 
+    #[cfg(test)]
     pub(super) fn cancel(&self) -> usize {
         let mut state = self.state.lock().expect("prompt slot");
         let dropped = state.cancel();
         self.changed.notify_one();
         dropped
+    }
+
+    /// Cancels the active owner and drops queued prompts only after their
+    /// durable journal is empty. The slot lock fences concurrent admission.
+    pub(super) fn cancel_durable(
+        &self,
+        journal: Option<&otto::app::turn_queue::TurnQueue>,
+    ) -> Result<usize, otto_core::mailbox::MailboxError> {
+        let mut state = self.state.lock().expect("prompt slot");
+        if let Some(journal) = journal
+            && let Err(error) = journal.clear()
+        {
+            state.cancel_activity();
+            self.changed.notify_one();
+            return Err(error);
+        }
+        let dropped = state.cancel();
+        self.changed.notify_one();
+        Ok(dropped)
     }
 
     pub(super) fn active_cancel(&self) -> CancellationToken {
@@ -239,7 +263,7 @@ impl PromptSlot {
                 && controller.has_input(input_id)
             {
                 if let Some(journal) = controller.turn_queue() {
-                    journal.forget(input_id);
+                    let _ = journal.forget(input_id);
                 }
                 self.end();
                 continue;
@@ -263,7 +287,7 @@ impl PromptSlot {
                 // The prompt ran: its saved copy is no longer waiting.
                 if let (Some(input_id), Some(journal)) = (&queued.input_id, controller.turn_queue())
                 {
-                    journal.forget(input_id);
+                    let _ = journal.forget(input_id);
                 }
             }
             if let Some(notice) = queued_outcome_notice(&reply) {

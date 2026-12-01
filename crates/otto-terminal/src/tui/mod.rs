@@ -51,7 +51,7 @@ use otto_core::agent::{AgentError, Event};
 use otto_core::wire::events::{WireEvent, to_wire, to_wire_compaction};
 use ratatui::Terminal;
 use ratatui::backend::Backend;
-use tokio::sync::{mpsc, watch};
+use tokio::sync::mpsc;
 use tokio_util::sync::CancellationToken;
 
 use crate::cli::login;
@@ -206,7 +206,10 @@ async fn run_app<B: Backend>(
         Arc::clone(controller),
     )));
     app.refresh_steering();
-    let mut updates: Option<(Arc<dyn otto_core::mailbox::Mailbox>, watch::Receiver<u64>)> = None;
+    let mut updates: Option<(
+        Arc<dyn otto_core::mailbox::Mailbox>,
+        otto::runtime::workflow_notifications::Updates,
+    )> = None;
     let mut notices = controller.notices_changed();
     let mut memory_review = controller.memory_review_available_changed();
     let mut tick = tokio::time::interval(std::time::Duration::from_millis(500));

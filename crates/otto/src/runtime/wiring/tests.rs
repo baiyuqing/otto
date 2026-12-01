@@ -98,6 +98,7 @@ fn a_reopened_inbox_loads_its_sidecar_and_the_file_is_updated_after_delivery() {
             ]"#,
     )
     .expect("write sidecar");
+    std::fs::write(temp.path().join("s1.jsonl"), b"").expect("write owning session");
 
     let inbox = Inbox::new(None);
     assert_eq!(super::super::sidecar_mailbox::load(&inbox, &path), None);
@@ -118,7 +119,7 @@ fn a_reopened_inbox_loads_its_sidecar_and_the_file_is_updated_after_delivery() {
     let mut delivered = Vec::new();
     for entry in inbox.queued() {
         delivered.push(entry.notification.text.clone());
-        inbox.remove_seq(entry.seq);
+        inbox.remove_seq(entry.seq).expect("remove entry");
     }
     assert_eq!(delivered, ["first", "second"]);
     assert!(inbox.is_empty());

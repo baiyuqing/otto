@@ -387,7 +387,7 @@ async fn lifecycle_replay_restart_gate_dedup_and_no_new_session_redirect() {
             )
             .await
             .unwrap();
-        inbox.ack(entry.seq);
+        inbox.ack(entry.seq).expect("ack notification");
     }
     crate::runtime::workflow_notifications::replay(
         &owner,
@@ -712,10 +712,9 @@ async fn failed_enqueue_keeps_ordered_page_pending() {
         before.iter().map(|e| e.seq).collect::<Vec<_>>(),
         after.iter().map(|e| e.seq).collect::<Vec<_>>()
     );
-    assert_eq!(
-        inbox.len(),
-        1,
-        "failed entry stays in memory but is not durable evidence"
+    assert!(
+        inbox.is_empty(),
+        "a definite persistence failure must not expose the lifecycle notification"
     );
     crate::runtime::workflow_notifications::replay(
         &owner,

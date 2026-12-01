@@ -69,6 +69,7 @@ async fn agent_report_is_child_only_and_pushes_parent_notification() {
     assert_eq!(result.result.content, "report sent to parent");
     let notification = parent_inbox
         .remove("t1", NotificationKind::TaskReport)
+        .expect("persist removal")
         .expect("a task report was queued");
     assert_eq!(notification.task_id, "t1");
     assert_eq!(notification.kind, Some(NotificationKind::TaskReport));

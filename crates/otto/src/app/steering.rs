@@ -156,10 +156,14 @@ impl Controller {
         &self,
         id: u64,
     ) -> Result<otto_core::agent::steering::Message, String> {
-        self.runner()?
-            .steering()
-            .withdraw(id)
-            .ok_or_else(|| "steering message is not queued for the active task".to_string())
+        let withdrawn = self.runner()?.steering().withdraw(id).map_err(|error| {
+            if error.commit_unknown() {
+                crate::runtime::task_control::WITHDRAW_COMMIT_UNKNOWN.to_string()
+            } else {
+                crate::runtime::task_control::WITHDRAW_NOT_PERSISTED.to_string()
+            }
+        })?;
+        withdrawn.ok_or_else(|| "steering message is not queued for the active task".to_string())
     }
 
     /// Stops the running provider call or tool call so the queued guidance is

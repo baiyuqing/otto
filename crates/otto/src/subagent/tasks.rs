@@ -434,7 +434,7 @@ impl Tasks {
             }
             task
         };
-        self.inbox.remove(id, NotificationKind::TaskFinished);
+        let _ = self.inbox.remove(id, NotificationKind::TaskFinished);
         self.signal();
         Some(task)
     }
@@ -467,21 +467,32 @@ impl Tasks {
     /// Replaces the task's mailbox with `mailbox` (a durable one, built once
     /// the child's transcript path is known). Messages already queued in the
     /// old mailbox move after the ones `mailbox` restored, in order.
-    pub(crate) fn replace_child_inbox(&self, reference: &str, mailbox: Arc<dyn Mailbox>) {
-        let old = {
-            let mut state = self.lock();
-            let Some(id) = Self::entry(&state, reference).map(|entry| entry.task.id.clone()) else {
-                return;
-            };
-            let Some(entry) = state.entries.get_mut(&id) else {
-                return;
-            };
-            std::mem::replace(&mut entry.inbox, Arc::clone(&mailbox))
-        };
-        for entry in old.queued() {
-            mailbox.push(entry.notification);
-            old.ack(entry.seq);
+    pub(crate) fn replace_child_inbox(
+        &self,
+        reference: &str,
+        mailbox: Arc<dyn Mailbox>,
+    ) -> Result<(), TaskError> {
+        let mut state = self.lock();
+        let id = Self::entry(&state, reference)
+            .map(|entry| entry.task.id.clone())
+            .ok_or_else(|| TaskError::NotFound(reference.to_string()))?;
+        let entry = state
+            .entries
+            .get_mut(&id)
+            .ok_or_else(|| TaskError::NotFound(reference.to_string()))?;
+        let pending: Vec<_> = entry
+            .inbox
+            .queued()
+            .into_iter()
+            .map(|pending| pending.notification)
+            .collect();
+        match mailbox.enqueue_batch(pending) {
+            Ok(_) => {}
+            Err(error) if error.commit_unknown() => {}
+            Err(error) => return Err(TaskError::NotPersisted(error.to_string())),
         }
+        entry.inbox = mailbox;
+        Ok(())
     }
 
     /// The task's `agent_report` budget counter, shared with the running
@@ -497,7 +508,7 @@ impl Tasks {
     /// grants the child one more `agent_report` call, on top of
     /// [`REPORT_BUDGET`], so it can answer the message.
     pub(crate) fn send_message(&self, reference: &str, message: &str) -> Result<String, TaskError> {
-        let (id, inbox, reports_left) = {
+        let id = {
             let state = self.lock();
             let Some(entry) = Self::entry(&state, reference) else {
                 return Err(TaskError::NotFound(reference.to_string()));
@@ -510,27 +521,26 @@ impl Tasks {
                     "sending messages to external ACP agents is not supported".into(),
                 ));
             }
-            (
-                entry.task.id.clone(),
-                Arc::clone(&entry.inbox),
-                Arc::clone(&entry.reports_left),
-            )
-        };
-        if let Err(otto_core::agent::inbox::MailboxError::NotPersisted { seq, reason }) = inbox
-            .enqueue(otto_core::agent::inbox::Notification {
+            let id = entry.task.id.clone();
+            let result = entry.inbox.enqueue(otto_core::agent::inbox::Notification {
                 task_id: id.clone(),
                 kind: Some(NotificationKind::Message),
                 text: format!("[parent-message] {message}"),
                 usage: None,
                 ..Default::default()
-            })
-        {
-            // Not admitted: a message the caller is told was not sent must
-            // not reach the child anyway.
-            inbox.ack(seq);
-            return Err(TaskError::NotPersisted(reason));
-        }
-        reports_left.fetch_add(1, Ordering::SeqCst);
+            });
+            match result {
+                Ok(_) => {}
+                Err(error) if error.commit_unknown() => {
+                    entry.reports_left.fetch_add(1, Ordering::SeqCst);
+                    self.signal();
+                    return Err(TaskError::CommitUnknown(error.to_string()));
+                }
+                Err(error) => return Err(TaskError::NotPersisted(error.to_string())),
+            }
+            entry.reports_left.fetch_add(1, Ordering::SeqCst);
+            id
+        };
         self.signal();
         Ok(id)
     }

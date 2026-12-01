@@ -6,7 +6,7 @@ use std::sync::{Arc, Mutex, MutexGuard, OnceLock};
 use serde::{Deserialize, Serialize};
 use tokio_util::sync::CancellationToken;
 
-use crate::agent::inbox::{MailboxError, Notification, NotificationKind};
+use crate::agent::inbox::{Notification, NotificationKind};
 use crate::mailbox::Mailbox;
 
 const MAX_MESSAGES: usize = 16;
@@ -23,8 +23,12 @@ pub enum SubmitError {
     Empty,
     TooLong,
     Full,
-    /// The durable copy could not be saved; the guidance was not accepted.
+    /// The durable copy definitely could not be saved; the guidance was not accepted.
     NotPersisted,
+    /// The durable commit could not be confirmed. The guidance remains queued
+    /// in memory and may be delivered; clients should retry only with the same
+    /// input id.
+    CommitUnknown,
 }
 
 /// Why [`Steering::interrupt_step`] refused.
@@ -114,18 +118,24 @@ impl Steering {
     }
 
     /// Removes the journal entry for `input_id`, if any.
-    fn forget(&self, input_id: &str) {
+    fn forget_result(&self, input_id: &str) -> Result<(), crate::mailbox::MailboxError> {
         let Some(journal) = self.journal.get() else {
-            return;
+            return Ok(());
         };
         if input_id.is_empty() {
-            return;
+            return Ok(());
         }
         for entry in journal.queued() {
             if entry.notification.id == input_id {
-                journal.ack(entry.seq);
+                journal.ack(entry.seq)?;
+                break;
             }
         }
+        Ok(())
+    }
+
+    fn forget(&self, input_id: &str) {
+        let _ = self.forget_result(input_id);
     }
 
     /// Removes every journal entry scoped to `turn`.
@@ -135,7 +145,7 @@ impl Steering {
         };
         for entry in journal.queued() {
             if entry.notification.scope == turn {
-                journal.ack(entry.seq);
+                let _ = journal.ack(entry.seq);
             }
         }
     }
@@ -225,17 +235,22 @@ impl Steering {
         };
         if let Some(journal) = self.journal.get()
             && !state.turn.is_empty()
-            && let Err(MailboxError::NotPersisted { seq, .. }) = journal.enqueue(Notification {
+        {
+            match journal.enqueue(Notification {
                 kind: Some(NotificationKind::UserMessage),
                 text: message.text.clone(),
                 id: message.input_id.clone(),
                 scope: state.turn.clone(),
                 input_provenance: message.input_provenance,
                 ..Notification::default()
-            })
-        {
-            journal.ack(seq);
-            return Err(SubmitError::NotPersisted);
+            }) {
+                Ok(_) => {}
+                Err(error) if error.commit_unknown() => {
+                    state.messages.push_back(message);
+                    return Err(SubmitError::CommitUnknown);
+                }
+                Err(_) => return Err(SubmitError::NotPersisted),
+            }
         }
         state.messages.push_back(message.clone());
         Ok(message)
@@ -280,14 +295,18 @@ impl Steering {
         self.lock().discarded.drain(..).collect()
     }
 
-    /// Withdraws exactly one undelivered message from the active run.
-    pub fn withdraw(&self, id: u64) -> Option<Message> {
+    /// Withdraws exactly one undelivered message from the active run. The
+    /// transient message remains queued when its durable removal fails.
+    pub fn withdraw(&self, id: u64) -> Result<Option<Message>, crate::mailbox::MailboxError> {
         let mut state = self.lock();
         if !state.active {
-            return None;
+            return Ok(None);
         }
-        let index = state.messages.iter().position(|message| message.id == id)?;
-        let mut message = state.messages.remove(index)?;
+        let Some(index) = state.messages.iter().position(|message| message.id == id) else {
+            return Ok(None);
+        };
+        self.forget_result(&state.messages[index].input_id)?;
+        let mut message = state.messages.remove(index).expect("located message");
         message.status = Status::Withdrawn;
         push_history(&mut state.history, message.clone());
         if state.messages.is_empty() {
@@ -295,9 +314,7 @@ impl Steering {
             // purpose; the next step runs.
             state.interrupt_pending = false;
         }
-        drop(state);
-        self.forget(&message.input_id);
-        Some(message)
+        Ok(Some(message))
     }
 
     #[cfg(test)]
@@ -334,7 +351,7 @@ impl Steering {
                     };
                     state.messages.push_back(message);
                 } else if scope != turn {
-                    journal.ack(entry.seq);
+                    let _ = journal.ack(entry.seq);
                 }
             }
         }
@@ -463,332 +480,8 @@ impl Drop for Run {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn validates_bounds_and_assigns_visible_ids() {
-        let steering = Arc::new(Steering::default());
-        let run = steering.begin();
-        let ticket = steering.ticket().expect("active ticket");
-        assert_eq!(steering.submit_for(ticket, "  \n"), Err(SubmitError::Empty));
-        assert_eq!(
-            steering.submit_for(ticket, &"x".repeat(MAX_BYTES + 1)),
-            Err(SubmitError::TooLong)
-        );
-        let first = steering.submit_for(ticket, "ok").expect("within capacity");
-        assert_eq!(first.id, 1);
-        assert_eq!(first.status, Status::Queued);
-        for _ in 1..MAX_MESSAGES {
-            steering.submit_for(ticket, "ok").expect("within capacity");
-        }
-        assert_eq!(steering.submit_for(ticket, "full"), Err(SubmitError::Full));
-        assert_eq!(run.drain().len(), MAX_MESSAGES);
-        assert!(
-            steering
-                .messages()
-                .iter()
-                .all(|message| message.status == Status::Delivered)
-        );
-    }
-
-    #[test]
-    fn withdraw_only_removes_undelivered_message() {
-        let steering = Arc::new(Steering::default());
-        let run = steering.begin();
-        let ticket = steering.ticket().unwrap();
-        let message = steering.submit_for(ticket, "withdraw me").unwrap();
-        assert_eq!(
-            steering.withdraw(message.id).unwrap().status,
-            Status::Withdrawn
-        );
-        assert!(run.drain().is_empty());
-        assert_eq!(steering.messages()[0].text, "withdraw me");
-        assert_eq!(steering.messages()[0].status, Status::Withdrawn);
-        assert!(steering.withdraw(message.id).is_none());
-    }
-
-    #[test]
-    fn completion_discards_undelivered_messages() {
-        let steering = Arc::new(Steering::default());
-        let run = steering.begin();
-        let ticket = steering.ticket().unwrap();
-        let message = steering.submit_for(ticket, "drop me").unwrap();
-        drop(run);
-        assert_eq!(steering.ticket(), None);
-        assert_eq!(
-            steering.messages(),
-            vec![Message {
-                id: message.id,
-                text: "drop me".into(),
-                status: Status::Discarded,
-                input_id: String::new(),
-                input_provenance: None,
-            }]
-        );
-    }
-
-    #[test]
-    fn a_run_end_hands_its_undelivered_guidance_to_the_frontend_once() {
-        let steering = Arc::new(Steering::default());
-        let run = steering.begin_turn("op_t1", None);
-        let ticket = steering.ticket().unwrap();
-        steering.submit_for(ticket, "delivered").unwrap();
-        assert_eq!(run.drain().len(), 1);
-        let dropped = steering.submit_for(ticket, "dropped").unwrap();
-        assert!(
-            steering.take_discarded().is_empty(),
-            "an active run has lost nothing"
-        );
-        drop(run);
-        let reported = steering.take_discarded();
-        assert_eq!(reported.len(), 1);
-        assert_eq!(reported[0].id, dropped.id);
-        assert_eq!(reported[0].text, "dropped");
-        assert_eq!(reported[0].status, Status::Discarded);
-        assert!(
-            steering.take_discarded().is_empty(),
-            "a loss is reported exactly once"
-        );
-    }
-
-    #[test]
-    fn a_withdrawn_message_is_never_reported_as_a_loss() {
-        let steering = Arc::new(Steering::default());
-        let run = steering.begin_turn("op_t1", None);
-        let ticket = steering.ticket().unwrap();
-        let withdrawn = steering.submit_for(ticket, "withdraw me").unwrap();
-        steering.withdraw(withdrawn.id).unwrap();
-        drop(run);
-        assert!(steering.take_discarded().is_empty());
-    }
-
-    #[test]
-    fn ticket_cannot_target_a_later_run_and_close_is_atomic() {
-        let steering = Arc::new(Steering::default());
-        let first = steering.begin();
-        let old_ticket = steering.ticket().expect("first ticket");
-        assert_eq!(first.take_or_close(), None);
-        assert_eq!(
-            steering.submit_for(old_ticket, "late"),
-            Err(SubmitError::Inactive)
-        );
-        drop(first);
-
-        let second = steering.begin();
-        let new_ticket = steering.ticket().expect("second ticket");
-        assert_ne!(old_ticket, new_ticket);
-        assert_eq!(
-            steering.submit_for(old_ticket, "stale"),
-            Err(SubmitError::Inactive)
-        );
-        steering.submit_for(new_ticket, "current").unwrap();
-        assert_eq!(second.take_or_close().unwrap()[0].text, "current");
-        assert_eq!(second.take_or_close(), None);
-        assert_eq!(steering.ticket(), None);
-    }
-
-    fn journaled() -> (Arc<Steering>, Arc<crate::agent::inbox::Inbox>) {
-        let journal = Arc::new(crate::agent::inbox::Inbox::default());
-        let steering = Arc::new(Steering::default());
-        steering.set_journal(journal.clone());
-        (steering, journal)
-    }
-
-    #[test]
-    fn journaled_guidance_is_scoped_to_its_turn_and_removed_when_delivered() {
-        let (steering, journal) = journaled();
-        let run = steering.begin_turn("op_t1", None);
-        let ticket = steering.ticket().unwrap();
-        let message = steering.submit_for(ticket, "look at b.rs").unwrap();
-        assert_eq!(message.input_id, "steer:op_t1:1");
-        let queued = journal.queued();
-        assert_eq!(queued.len(), 1);
-        assert_eq!(queued[0].notification.scope, "op_t1");
-        assert_eq!(queued[0].notification.id, "steer:op_t1:1");
-        for delivered in run.drain() {
-            steering.delivered(&delivered);
-        }
-        assert!(journal.is_empty());
-    }
-
-    #[test]
-    fn every_run_end_discards_journaled_guidance() {
-        let (steering, journal) = journaled();
-        let run = steering.begin_turn("op_t1", None);
-        let ticket = steering.ticket().unwrap();
-        steering.submit_for(ticket, "late").unwrap();
-        let withdrawn = steering.submit_for(ticket, "withdraw me").unwrap();
-        steering.withdraw(withdrawn.id).unwrap();
-        assert_eq!(journal.len(), 1);
-        drop(run);
-        assert!(journal.is_empty());
-    }
-
-    #[test]
-    fn process_loss_hands_guidance_to_the_resuming_turn_only() {
-        let (steering, journal) = journaled();
-        let run = steering.begin_turn("op_lost", None);
-        let ticket = steering.ticket().unwrap();
-        steering.submit_for(ticket, "use the new API").unwrap();
-        // Process loss: the run is never dropped.
-        std::mem::forget(run);
-        journal.push(Notification {
-            text: "stale".into(),
-            id: "steer:op_older:1".into(),
-            scope: "op_older".into(),
-            ..Notification::default()
-        });
-
-        // The next process: a fresh registry over the same journal.
-        let restarted = Arc::new(Steering::default());
-        restarted.set_journal(journal.clone());
-        let run = restarted.begin_turn("op_resume", Some("op_lost"));
-        let restored = run.drain();
-        assert_eq!(restored.len(), 1);
-        assert_eq!(restored[0].text, "use the new API");
-        assert_eq!(restored[0].input_id, "steer:op_lost:1");
-        assert_eq!(
-            journal.len(),
-            1,
-            "the stale entry is gone and the restored one stays until delivery"
-        );
-        restarted.delivered(&restored[0]);
-        assert!(journal.is_empty());
-    }
-
-    #[test]
-    fn a_turn_that_resumes_nothing_discards_every_other_turns_guidance() {
-        let (steering, journal) = journaled();
-        journal.push(Notification {
-            text: "old".into(),
-            id: "steer:op_old:1".into(),
-            scope: "op_old".into(),
-            ..Notification::default()
-        });
-        let run = steering.begin_turn("op_new", None);
-        assert!(run.drain().is_empty());
-        assert!(journal.is_empty());
-    }
-
-    #[test]
-    fn guidance_that_cannot_be_saved_is_not_accepted() {
-        let journal = Arc::new(crate::agent::inbox::Inbox::default());
-        journal.set_persist(Box::new(|_| Err("disk full".into())));
-        let steering = Arc::new(Steering::default());
-        steering.set_journal(journal.clone());
-        let run = steering.begin_turn("op_t1", None);
-        let ticket = steering.ticket().unwrap();
-        assert_eq!(
-            steering.submit_for(ticket, "hello"),
-            Err(SubmitError::NotPersisted)
-        );
-        assert!(run.drain().is_empty());
-        assert!(journal.is_empty());
-    }
-
-    #[test]
-    fn a_repeated_request_id_returns_the_first_message() {
-        let steering = Arc::new(Steering::default());
-        let _run = steering.begin_turn("op_t1", None);
-        let ticket = steering.ticket().unwrap();
-        let first = steering
-            .submit_input(ticket, "hello", Some("req-1"))
-            .unwrap();
-        let again = steering
-            .submit_input(ticket, "hello", Some("req-1"))
-            .unwrap();
-        assert_eq!(first, again);
-        assert_eq!(first.input_id, "req-1");
-        assert_eq!(steering.messages().len(), 1);
-    }
-
-    #[test]
-    fn interrupt_step_needs_an_active_run_and_queued_guidance() {
-        let steering = Arc::new(Steering::default());
-        assert_eq!(steering.interrupt_step(), Err(InterruptError::Inactive));
-        let run = steering.begin();
-        let token = CancellationToken::new();
-        run.arm(&token);
-        // Without queued guidance nothing is cancelled and nothing is pending.
-        assert_eq!(steering.interrupt_step(), Err(InterruptError::NoGuidance));
-        assert!(!token.is_cancelled());
-        let later = CancellationToken::new();
-        run.arm(&later);
-        assert!(!later.is_cancelled());
-
-        steering.submit("one").expect("accepted");
-        steering.submit("two").expect("accepted");
-        assert_eq!(steering.interrupt_step(), Ok(2));
-        assert!(later.is_cancelled(), "the registered token is cancelled");
-        drop(run);
-        assert_eq!(steering.interrupt_step(), Err(InterruptError::Inactive));
-    }
-
-    #[test]
-    fn an_interrupt_without_a_registered_step_cancels_the_next_armed_token() {
-        let steering = Arc::new(Steering::default());
-        let run = steering.begin();
-        steering.submit("go").expect("accepted");
-        let first = CancellationToken::new();
-        run.arm(&first);
-        run.disarm();
-        assert_eq!(steering.interrupt_step(), Ok(1));
-        assert!(!first.is_cancelled(), "a disarmed token is not cancelled");
-        let next = CancellationToken::new();
-        run.arm(&next);
-        assert!(next.is_cancelled());
-        // The request stays pending until delivery, so a second arm is cut too.
-        run.disarm();
-        let after = CancellationToken::new();
-        run.arm(&after);
-        assert!(after.is_cancelled());
-    }
-
-    #[test]
-    fn delivery_clears_a_pending_interrupt() {
-        let steering = Arc::new(Steering::default());
-        let run = steering.begin();
-        steering.submit("go").expect("accepted");
-        steering.interrupt_step().expect("accepted");
-        assert_eq!(run.drain().len(), 1);
-        let token = CancellationToken::new();
-        run.arm(&token);
-        assert!(!token.is_cancelled());
-
-        run.disarm();
-        steering.submit("again").expect("accepted");
-        steering.interrupt_step().expect("accepted");
-        assert!(run.take_or_close().is_some());
-        let token = CancellationToken::new();
-        run.arm(&token);
-        assert!(!token.is_cancelled());
-    }
-
-    #[test]
-    fn withdrawing_the_last_message_clears_a_pending_interrupt() {
-        let steering = Arc::new(Steering::default());
-        let run = steering.begin();
-        let first = steering.submit("one").expect("accepted");
-        let second = steering.submit("two").expect("accepted");
-        steering.interrupt_step().expect("accepted");
-        steering.withdraw(first.id).expect("withdrawn");
-        let token = CancellationToken::new();
-        run.arm(&token);
-        assert!(token.is_cancelled(), "guidance is still queued");
-
-        run.disarm();
-        steering.withdraw(second.id).expect("withdrawn");
-        let token = CancellationToken::new();
-        run.arm(&token);
-        assert!(!token.is_cancelled(), "nothing is left to deliver");
-        // A message accepted later is not covered by the cleared request.
-        steering.submit("three").expect("accepted");
-        let token = CancellationToken::new();
-        run.arm(&token);
-        assert!(!token.is_cancelled());
-    }
-}
+#[path = "steering_tests.rs"]
+mod tests;
 
 #[cfg(test)]
 #[path = "steering/provenance_tests.rs"]

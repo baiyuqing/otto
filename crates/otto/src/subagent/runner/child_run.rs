@@ -132,10 +132,20 @@ impl Runner {
                 .get(&task.id)
                 .map(|task| task.session_path)
                 .filter(|path| !path.is_empty())
-        {
-            self.config
+            && let Err(error) = self
+                .config
                 .tasks
-                .replace_child_inbox(&task.id, build(&path));
+                .replace_child_inbox(&task.id, build(&path))
+        {
+            self.finish_without_transcript(
+                &task.id,
+                TaskStatus::Failed,
+                now,
+                &[],
+                Some(&format!("child mailbox migration failed: {error}")),
+            );
+            start_guard.disarm();
+            return Ok(self.config.tasks.get(&task.id).unwrap_or(task));
         }
 
         // Durable custom entries are awaited before `start` returns, so even

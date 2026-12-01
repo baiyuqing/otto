@@ -9,16 +9,18 @@
 //! holds another. Nothing takes ownership of the items until they are removed.
 //!
 //! Concurrency: every method locks an internal mutex and is safe to call from
-//! any task. The change callback runs after the lock is released, so it may
-//! call back into the inbox without deadlocking. The persistence hook (see
-//! [`Inbox::set_persist`]) runs while the lock is held, so the written file
-//! never disagrees with the in-memory order.
+//! any task. Change callbacks run after the lock is released, so they may call
+//! back into the inbox without deadlocking; they must not panic. The
+//! persistence hook (see [`Inbox::set_persist`]) runs while the lock is held,
+//! so mutations become visible only after their durable outcome is known.
 //!
-//! Errors: none. A poisoned lock is recovered rather than reported, because
-//! losing queued notifications is worse than continuing with the queue a
-//! panicking producer left behind.
+//! A poisoned lock is recovered rather than reported, because losing queued
+//! notifications is worse than continuing with the queue a panicking producer
+//! left behind. Persistence, capacity and malformed-snapshot failures are
+//! reported explicitly.
 
-use std::sync::{Mutex, OnceLock};
+use std::collections::{BTreeMap, HashSet};
+use std::sync::{Arc, Mutex, OnceLock, Weak};
 
 use serde::{Deserialize, Serialize};
 
@@ -74,13 +76,72 @@ pub struct Notification {
     pub input_provenance: Option<crate::model::InputProvenance>,
 }
 
-/// A mailbox change that could not be made durable.
+/// Maximum entries accepted by one mailbox snapshot.
+pub const MAX_MAILBOX_ENTRIES: usize = 4096;
+/// Maximum UTF-8 bytes in one notification's string fields.
+pub const MAX_MAILBOX_ENTRY_BYTES: usize = 16 * 1024 * 1024;
+/// Maximum UTF-8 bytes in all notification string fields in one mailbox.
+pub const MAX_MAILBOX_TOTAL_BYTES: usize = 64 * 1024 * 1024;
+
+/// The durable outcome of a persistence operation that did not report success.
+#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
+pub enum PersistError {
+    /// The durable representation definitely did not change.
+    #[error("before commit: {reason}")]
+    BeforeCommit { reason: String },
+    /// The durable representation may have changed; retry is required to
+    /// converge it with the retained in-memory state.
+    #[error("commit status unknown: {reason}")]
+    CommitUnknown { reason: String },
+}
+
+impl PersistError {
+    pub fn before(reason: impl Into<String>) -> Self {
+        Self::BeforeCommit {
+            reason: reason.into(),
+        }
+    }
+
+    pub fn unknown(reason: impl Into<String>) -> Self {
+        Self::CommitUnknown {
+            reason: reason.into(),
+        }
+    }
+}
+
+impl From<String> for PersistError {
+    fn from(reason: String) -> Self {
+        Self::before(reason)
+    }
+}
+
+impl From<&str> for PersistError {
+    fn from(reason: &str) -> Self {
+        Self::before(reason)
+    }
+}
+
+/// A mailbox operation that could not be completed.
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 pub enum MailboxError {
-    /// The entry is queued in memory under `seq`, but its persistence
-    /// failed. A caller that must not admit the input acknowledges `seq`.
-    #[error("input not persisted: {reason}")]
-    NotPersisted { seq: u64, reason: String },
+    #[error("mailbox persistence failed: {0}")]
+    Persist(#[from] PersistError),
+    #[error("mailbox capacity exceeded: {reason}")]
+    Capacity { reason: String },
+    #[error("mailbox sequence space exhausted")]
+    SequenceExhausted,
+    #[error("invalid mailbox snapshot: {reason}")]
+    InvalidSnapshot { reason: String },
+}
+
+impl MailboxError {
+    pub fn definitely_not_committed(&self) -> bool {
+        matches!(self, Self::Persist(PersistError::BeforeCommit { .. }))
+    }
+
+    pub fn commit_unknown(&self) -> bool {
+        matches!(self, Self::Persist(PersistError::CommitUnknown { .. }))
+    }
 }
 
 impl Notification {
@@ -114,9 +175,43 @@ struct State {
     next_seq: u64,
 }
 
-/// The signature [`Inbox::set_persist`] takes. An error means the entries
-/// are not durable.
-pub type PersistHook = Box<dyn Fn(&[Entry]) -> Result<(), String> + Send + Sync>;
+#[derive(Default)]
+struct ListenerState {
+    next_id: u64,
+    callbacks: BTreeMap<u64, Arc<dyn Fn() + Send + Sync>>,
+}
+
+/// Removes one mailbox change listener when dropped.
+pub struct MailboxSubscription {
+    listeners: Weak<Mutex<ListenerState>>,
+    id: Option<u64>,
+}
+
+impl MailboxSubscription {
+    pub fn detached() -> Self {
+        Self {
+            listeners: Weak::new(),
+            id: None,
+        }
+    }
+}
+
+impl Drop for MailboxSubscription {
+    fn drop(&mut self) {
+        let (Some(listeners), Some(id)) = (self.listeners.upgrade(), self.id.take()) else {
+            return;
+        };
+        listeners
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner())
+            .callbacks
+            .remove(&id);
+    }
+}
+
+/// The signature [`Inbox::set_persist`] takes. The error distinguishes a
+/// definite pre-commit failure from an uncertain durable outcome.
+pub type PersistHook = Box<dyn Fn(&[Entry]) -> Result<(), PersistError> + Send + Sync>;
 
 /// The signature [`Inbox::set_id_source`] takes.
 pub type IdSource = Box<dyn Fn() -> String + Send + Sync>;
@@ -125,7 +220,7 @@ pub type IdSource = Box<dyn Fn() -> String + Send + Sync>;
 #[derive(Default)]
 pub struct Inbox {
     state: Mutex<State>,
-    listeners: Mutex<Vec<std::sync::Arc<dyn Fn() + Send + Sync>>>,
+    listeners: Arc<Mutex<ListenerState>>,
     on_change: Option<Box<dyn Fn() + Send + Sync>>,
     /// Set at most once, before the inbox is shared with producers. Runs
     /// under the state lock on every mutation; see the module documentation.
@@ -153,7 +248,7 @@ impl Inbox {
     pub fn new(on_change: Option<Box<dyn Fn() + Send + Sync>>) -> Self {
         Self {
             state: Mutex::new(State::default()),
-            listeners: Mutex::new(Vec::new()),
+            listeners: Arc::new(Mutex::new(ListenerState::default())),
             on_change,
             persist: OnceLock::new(),
             id_source: OnceLock::new(),
@@ -171,26 +266,28 @@ impl Inbox {
 
     /// Seeds the inbox from previously persisted entries, in file order, and
     /// continues sequence numbering after the highest one loaded. For use
-    /// once, right after construction and before any push. It never runs the
-    /// persistence hook, because it restores exactly what is already on
-    /// disk, but it does run the change callback when `entries` is
-    /// non-empty, so a frontend that only starts a wake turn on a change
-    /// signal still picks up notifications that were already queued when the
-    /// session was reopened.
-    pub fn load(&self, entries: Vec<Entry>) {
+    /// once, right after construction and before any push. It validates the
+    /// complete snapshot but never runs the persistence hook, because it
+    /// restores exactly what is already on disk. A non-empty load signals one
+    /// change so a frontend also sees entries restored before it subscribed.
+    pub fn load(&self, entries: Vec<Entry>) -> Result<(), MailboxError> {
+        validate_snapshot(&entries)?;
         let loaded_any = !entries.is_empty();
+        let next_seq = match entries.iter().map(|entry| entry.seq).max() {
+            Some(highest) => highest
+                .checked_add(1)
+                .ok_or(MailboxError::SequenceExhausted)?,
+            None => 0,
+        };
         {
             let mut state = self.lock();
-            state.next_seq = entries
-                .iter()
-                .map(|entry| entry.seq)
-                .max()
-                .map_or(0, |highest| highest + 1);
+            state.next_seq = next_seq;
             state.items = entries;
         }
         if loaded_any {
             self.notify();
         }
+        Ok(())
     }
 
     /// Installs the source of ids for notifications enqueued without one.
@@ -210,9 +307,12 @@ impl Inbox {
     /// Appends a notification to the back of the queue and returns its
     /// sequence number. A notification whose non-empty id is already queued
     /// is not added again; the queued entry's sequence number is returned.
-    /// On a persistence failure the entry stays queued in memory and the
-    /// error carries its sequence number.
+    /// A definite pre-commit failure is never made visible. If commit status
+    /// is unknown, the entry remains visible so retries converge toward
+    /// at-least-once delivery instead of falsely reporting that nothing was
+    /// queued.
     pub fn enqueue(&self, mut notification: Notification) -> Result<u64, MailboxError> {
+        let mut notify = false;
         let result = {
             let mut state = self.lock();
             if notification.id.is_empty()
@@ -227,83 +327,169 @@ impl Inbox {
                     .find(|entry| entry.notification.id == notification.id)
             {
                 let seq = existing.seq;
-                // A previous enqueue may still exist only in memory after a
-                // persistence failure. Dedup is not durable evidence by itself.
-                return self
-                    .persist(&state.items)
-                    .map(|()| seq)
-                    .map_err(|reason| MailboxError::NotPersisted { seq, reason });
+                return self.persist(&state.items).map(|()| seq).map_err(Into::into);
             }
+            validate_append(&state.items, &notification)?;
             let seq = state.next_seq;
-            state.next_seq += 1;
+            let next_seq = seq.checked_add(1).ok_or(MailboxError::SequenceExhausted)?;
             state.items.push(Entry { seq, notification });
-            self.persist(&state.items)
-                .map(|()| seq)
-                .map_err(|reason| MailboxError::NotPersisted { seq, reason })
+            match self.persist(&state.items) {
+                Ok(()) => {
+                    state.next_seq = next_seq;
+                    notify = true;
+                    Ok(seq)
+                }
+                Err(error @ PersistError::CommitUnknown { .. }) => {
+                    state.next_seq = next_seq;
+                    notify = true;
+                    Err(error.into())
+                }
+                Err(error @ PersistError::BeforeCommit { .. }) => {
+                    state.items.pop();
+                    Err(error.into())
+                }
+            }
         };
-        self.notify();
+        if notify {
+            self.notify();
+        }
         result
     }
 
-    /// Returns every queued notification in push order and empties the queue.
-    pub fn drain(&self) -> Vec<Notification> {
+    /// Atomically appends a batch in order. Definite failure exposes none of
+    /// the new entries; commit-unknown retains the complete batch.
+    pub fn enqueue_batch(
+        &self,
+        notifications: Vec<Notification>,
+    ) -> Result<Vec<u64>, MailboxError> {
+        if notifications.is_empty() {
+            return Ok(Vec::new());
+        }
+        let mut notify = false;
+        let result = {
+            let mut state = self.lock();
+            let original_len = state.items.len();
+            let original_next = state.next_seq;
+            let mut next_seq = state.next_seq;
+            let mut sequences = Vec::with_capacity(notifications.len());
+            let prepared = (|| -> Result<(), MailboxError> {
+                for mut notification in notifications {
+                    if notification.id.is_empty()
+                        && let Some(source) = self.id_source.get()
+                    {
+                        notification.id = source();
+                    }
+                    if !notification.id.is_empty()
+                        && let Some(existing) = state
+                            .items
+                            .iter()
+                            .find(|entry| entry.notification.id == notification.id)
+                    {
+                        sequences.push(existing.seq);
+                        continue;
+                    }
+                    validate_append(&state.items, &notification)?;
+                    let seq = next_seq;
+                    next_seq = seq.checked_add(1).ok_or(MailboxError::SequenceExhausted)?;
+                    state.items.push(Entry { seq, notification });
+                    sequences.push(seq);
+                }
+                Ok(())
+            })();
+            if let Err(error) = prepared {
+                state.items.truncate(original_len);
+                state.next_seq = original_next;
+                return Err(error);
+            }
+            let added = state.items.len() != original_len;
+            match self.persist(&state.items) {
+                Ok(()) => {
+                    state.next_seq = next_seq;
+                    notify = added;
+                    Ok(sequences)
+                }
+                Err(error @ PersistError::CommitUnknown { .. }) => {
+                    state.next_seq = next_seq;
+                    notify = added;
+                    Err(error.into())
+                }
+                Err(error @ PersistError::BeforeCommit { .. }) => {
+                    state.items.truncate(original_len);
+                    state.next_seq = original_next;
+                    Err(error.into())
+                }
+            }
+        };
+        if notify {
+            self.notify();
+        }
+        result
+    }
+
+    /// Returns every queued notification in push order and empties the queue
+    /// only after the empty state is durable.
+    pub fn drain(&self) -> Result<Vec<Notification>, MailboxError> {
         let items = {
             let mut state = self.lock();
+            if state.items.is_empty() {
+                return Ok(Vec::new());
+            }
             let items = std::mem::take(&mut state.items);
-            if !items.is_empty() {
-                let _ = self.persist(&state.items);
+            if let Err(error) = self.persist(&state.items) {
+                state.items = items;
+                return Err(error.into());
             }
             items
         };
-        if !items.is_empty() {
-            self.notify();
-        }
-        items.into_iter().map(|entry| entry.notification).collect()
+        self.notify();
+        Ok(items.into_iter().map(|entry| entry.notification).collect())
     }
 
-    /// Removes and returns the first notification with this task id and kind.
-    pub fn remove(&self, task_id: &str, kind: NotificationKind) -> Option<Notification> {
+    /// Removes and returns the first notification with this task id and kind
+    /// only after the changed queue is durable.
+    pub fn remove(
+        &self,
+        task_id: &str,
+        kind: NotificationKind,
+    ) -> Result<Option<Notification>, MailboxError> {
         let removed = {
             let mut state = self.lock();
-            let removed = state
-                .items
-                .iter()
-                .position(|entry| {
-                    entry.notification.task_id == task_id && entry.notification.kind == Some(kind)
-                })
-                .map(|index| state.items.remove(index));
-            if removed.is_some() {
-                let _ = self.persist(&state.items);
+            let Some(index) = state.items.iter().position(|entry| {
+                entry.notification.task_id == task_id && entry.notification.kind == Some(kind)
+            }) else {
+                return Ok(None);
+            };
+            let removed = state.items.remove(index);
+            if let Err(error) = self.persist(&state.items) {
+                state.items.insert(index, removed);
+                return Err(error.into());
             }
             removed
         };
-        if removed.is_some() {
-            self.notify();
-        }
-        removed.map(|entry| entry.notification)
+        self.notify();
+        Ok(Some(removed.notification))
     }
 
-    /// Removes the entry with this sequence number, if it is still queued.
-    /// Delivery uses this, rather than draining or removing by position, so a
-    /// notification pushed while delivery is in progress stays queued in
-    /// order instead of being skipped or delivered twice.
-    pub fn remove_seq(&self, seq: u64) -> Option<Notification> {
+    /// Removes the entry with this sequence number, if it is still queued,
+    /// only after the changed queue is durable. Delivery uses this, rather
+    /// than draining or removing by position, so a notification pushed while
+    /// delivery is in progress stays queued in order instead of being skipped
+    /// or delivered twice.
+    pub fn remove_seq(&self, seq: u64) -> Result<Option<Notification>, MailboxError> {
         let removed = {
             let mut state = self.lock();
-            let removed = state
-                .items
-                .iter()
-                .position(|entry| entry.seq == seq)
-                .map(|index| state.items.remove(index));
-            if removed.is_some() {
-                let _ = self.persist(&state.items);
+            let Some(index) = state.items.iter().position(|entry| entry.seq == seq) else {
+                return Ok(None);
+            };
+            let removed = state.items.remove(index);
+            if let Err(error) = self.persist(&state.items) {
+                state.items.insert(index, removed);
+                return Err(error.into());
             }
             removed
         };
-        if removed.is_some() {
-            self.notify();
-        }
-        removed.map(|entry| entry.notification)
+        self.notify();
+        Ok(Some(removed.notification))
     }
 
     /// The number of queued notifications.
@@ -339,7 +525,7 @@ impl Inbox {
     }
 
     /// Calls the persistence hook, if any. The caller holds the state lock.
-    fn persist(&self, items: &[Entry]) -> Result<(), String> {
+    fn persist(&self, items: &[Entry]) -> Result<(), PersistError> {
         match self.persist.get() {
             Some(hook) => hook(items),
             None => Ok(()),
@@ -347,19 +533,43 @@ impl Inbox {
     }
 
     /// Independent session notification signal, including without child tasks.
-    pub fn on_change(&self, callback: Box<dyn Fn() + Send + Sync>) {
+    /// The returned guard unregisters the callback when dropped.
+    pub fn on_change(&self, callback: Box<dyn Fn() + Send + Sync>) -> MailboxSubscription {
+        let callback = Arc::from(callback);
+        let id = {
+            let mut listeners = self
+                .listeners
+                .lock()
+                .unwrap_or_else(|poisoned| poisoned.into_inner());
+            let id = listeners.next_id;
+            listeners.next_id = listeners.next_id.wrapping_add(1);
+            listeners.callbacks.insert(id, callback);
+            id
+        };
+        MailboxSubscription {
+            listeners: Arc::downgrade(&self.listeners),
+            id: Some(id),
+        }
+    }
+
+    #[cfg(test)]
+    fn listener_count(&self) -> usize {
         self.listeners
             .lock()
-            .unwrap_or_else(|p| p.into_inner())
-            .push(std::sync::Arc::from(callback));
+            .unwrap_or_else(|poisoned| poisoned.into_inner())
+            .callbacks
+            .len()
     }
 
     fn notify(&self) {
-        let listeners = self
+        let listeners: Vec<_> = self
             .listeners
             .lock()
-            .unwrap_or_else(|p| p.into_inner())
-            .clone();
+            .unwrap_or_else(|poisoned| poisoned.into_inner())
+            .callbacks
+            .values()
+            .cloned()
+            .collect();
         for callback in listeners {
             callback();
         }
@@ -369,294 +579,89 @@ impl Inbox {
     }
 }
 
-#[cfg(test)]
-mod tests {
-    use std::sync::Arc;
-    use std::sync::atomic::{AtomicUsize, Ordering};
+fn notification_bytes(notification: &Notification) -> usize {
+    notification.task_id.len()
+        + notification.text.len()
+        + notification.id.len()
+        + notification.scope.len()
+}
 
-    use super::*;
+fn validate_append(items: &[Entry], notification: &Notification) -> Result<(), MailboxError> {
+    if items.len() >= MAX_MAILBOX_ENTRIES {
+        return Err(MailboxError::Capacity {
+            reason: format!("at most {MAX_MAILBOX_ENTRIES} entries are allowed"),
+        });
+    }
+    let entry_bytes = notification_bytes(notification);
+    if entry_bytes > MAX_MAILBOX_ENTRY_BYTES {
+        return Err(MailboxError::Capacity {
+            reason: format!("one entry may contain at most {MAX_MAILBOX_ENTRY_BYTES} bytes"),
+        });
+    }
+    let current = items.iter().try_fold(0_usize, |total, entry| {
+        total.checked_add(notification_bytes(&entry.notification))
+    });
+    if current
+        .and_then(|total| total.checked_add(entry_bytes))
+        .is_none_or(|total| total > MAX_MAILBOX_TOTAL_BYTES)
+    {
+        return Err(MailboxError::Capacity {
+            reason: format!("queued text may contain at most {MAX_MAILBOX_TOTAL_BYTES} bytes"),
+        });
+    }
+    Ok(())
+}
 
-    fn notification(task_id: &str, kind: NotificationKind) -> Notification {
-        Notification {
-            task_id: task_id.into(),
-            kind: Some(kind),
-            text: format!("{task_id} {}", kind.as_str()),
-            usage: None,
-            ..Default::default()
+fn validate_snapshot(entries: &[Entry]) -> Result<(), MailboxError> {
+    if entries.len() > MAX_MAILBOX_ENTRIES {
+        return Err(MailboxError::InvalidSnapshot {
+            reason: format!("more than {MAX_MAILBOX_ENTRIES} entries"),
+        });
+    }
+    let mut sequences = HashSet::with_capacity(entries.len());
+    let mut ids = HashSet::with_capacity(entries.len());
+    let mut previous_sequence = None;
+    let mut total = 0_usize;
+    for entry in entries {
+        if !sequences.insert(entry.seq) {
+            return Err(MailboxError::InvalidSnapshot {
+                reason: format!("duplicate sequence {}", entry.seq),
+            });
+        }
+        if previous_sequence.is_some_and(|previous| previous >= entry.seq) {
+            return Err(MailboxError::InvalidSnapshot {
+                reason: format!("sequence {} is not strictly increasing", entry.seq),
+            });
+        }
+        previous_sequence = Some(entry.seq);
+        if !entry.notification.id.is_empty() && !ids.insert(entry.notification.id.as_str()) {
+            return Err(MailboxError::InvalidSnapshot {
+                reason: format!("duplicate input id {}", entry.notification.id),
+            });
+        }
+        let bytes = notification_bytes(&entry.notification);
+        if bytes > MAX_MAILBOX_ENTRY_BYTES {
+            return Err(MailboxError::InvalidSnapshot {
+                reason: format!(
+                    "entry {} exceeds {MAX_MAILBOX_ENTRY_BYTES} bytes",
+                    entry.seq
+                ),
+            });
+        }
+        total = total
+            .checked_add(bytes)
+            .ok_or_else(|| MailboxError::InvalidSnapshot {
+                reason: "payload size overflow".into(),
+            })?;
+        if total > MAX_MAILBOX_TOTAL_BYTES {
+            return Err(MailboxError::InvalidSnapshot {
+                reason: format!("queued text exceeds {MAX_MAILBOX_TOTAL_BYTES} bytes"),
+            });
         }
     }
-
-    #[test]
-    fn drain_returns_items_in_push_order_and_empties_the_queue() {
-        let inbox = Inbox::new(None);
-        inbox.push(notification("t1", NotificationKind::TaskReport));
-        inbox.push(notification("t2", NotificationKind::TaskFinished));
-        assert_eq!(inbox.len(), 2);
-
-        let drained = inbox.drain();
-        assert_eq!(
-            drained
-                .iter()
-                .map(|item| item.task_id.as_str())
-                .collect::<Vec<_>>(),
-            ["t1", "t2"]
-        );
-        assert!(inbox.is_empty());
-        assert!(inbox.drain().is_empty());
-    }
-
-    #[test]
-    fn snapshot_copies_without_draining() {
-        let inbox = Inbox::new(None);
-        inbox.push(notification("t1", NotificationKind::Message));
-        let copied = inbox.snapshot();
-        assert_eq!(copied.len(), 1);
-        assert_eq!(copied[0].task_id, "t1");
-        assert_eq!(inbox.len(), 1);
-    }
-
-    #[test]
-    fn remove_takes_the_first_match_and_leaves_the_rest() {
-        let inbox = Inbox::new(None);
-        inbox.push(notification("t1", NotificationKind::TaskReport));
-        inbox.push(notification("t1", NotificationKind::TaskFinished));
-        inbox.push(notification("t1", NotificationKind::TaskReport));
-
-        let removed = inbox
-            .remove("t1", NotificationKind::TaskReport)
-            .expect("a report was queued");
-        assert_eq!(removed.text, "t1 task_report");
-        assert_eq!(inbox.len(), 2);
-        assert!(inbox.remove("t2", NotificationKind::TaskReport).is_none());
-        assert_eq!(inbox.len(), 2);
-    }
-
-    #[test]
-    fn the_change_callback_runs_for_every_mutation_that_moved_an_item() {
-        let calls = Arc::new(AtomicUsize::new(0));
-        let counter = Arc::clone(&calls);
-        let inbox = Inbox::new(Some(Box::new(move || {
-            counter.fetch_add(1, Ordering::SeqCst);
-        })));
-
-        inbox.push(notification("t1", NotificationKind::Message));
-        assert_eq!(calls.load(Ordering::SeqCst), 1);
-
-        assert!(inbox.remove("t2", NotificationKind::Message).is_none());
-        assert_eq!(calls.load(Ordering::SeqCst), 1, "a miss must not notify");
-
-        assert!(inbox.remove("t1", NotificationKind::Message).is_some());
-        assert_eq!(calls.load(Ordering::SeqCst), 2);
-
-        assert!(inbox.drain().is_empty());
-        assert_eq!(
-            calls.load(Ordering::SeqCst),
-            2,
-            "an empty drain must not notify"
-        );
-
-        inbox.push(notification("t3", NotificationKind::TaskFinished));
-        assert_eq!(inbox.drain().len(), 1);
-        assert_eq!(calls.load(Ordering::SeqCst), 4);
-    }
-
-    #[test]
-    fn the_context_type_separates_parent_messages_from_task_notifications() {
-        assert_eq!(
-            notification("t1", NotificationKind::Message).context_type(),
-            "parent_message"
-        );
-        assert_eq!(
-            notification("t1", NotificationKind::TaskReport).context_type(),
-            "task_notification"
-        );
-        assert_eq!(
-            notification("t1", NotificationKind::TaskFinished).context_type(),
-            "task_notification"
-        );
-        assert_eq!(
-            Notification::default().context_type(),
-            "task_notification",
-            "an unset kind is not a parent message"
-        );
-    }
-
-    #[test]
-    fn kind_strings_match_the_persisted_names() {
-        assert_eq!(NotificationKind::TaskFinished.as_str(), "task_finished");
-        assert_eq!(NotificationKind::TaskReport.as_str(), "task_report");
-        assert_eq!(NotificationKind::Message.as_str(), "message");
-        assert_eq!(NotificationKind::UserMessage.as_str(), "user_message");
-    }
-
-    #[test]
-    fn sequence_numbers_are_unique_and_increase_with_every_push() {
-        let inbox = Inbox::new(None);
-        inbox.push(notification("t1", NotificationKind::Message));
-        inbox.push(notification("t2", NotificationKind::Message));
-        let queued = inbox.queued();
-        assert_eq!(queued.len(), 2);
-        assert!(queued[0].seq < queued[1].seq);
-    }
-
-    #[test]
-    fn load_continues_numbering_after_the_highest_loaded_sequence() {
-        let inbox = Inbox::new(None);
-        inbox.load(vec![
-            Entry {
-                seq: 5,
-                notification: notification("t1", NotificationKind::Message),
-            },
-            Entry {
-                seq: 9,
-                notification: notification("t2", NotificationKind::Message),
-            },
-        ]);
-        assert_eq!(inbox.len(), 2);
-        inbox.push(notification("t3", NotificationKind::Message));
-        let queued = inbox.queued();
-        assert_eq!(queued[2].seq, 10);
-    }
-
-    #[test]
-    fn load_with_entries_signals_a_change_but_never_persists() {
-        let changes = Arc::new(std::sync::atomic::AtomicUsize::new(0));
-        let counter = Arc::clone(&changes);
-        let inbox = Inbox::new(Some(Box::new(move || {
-            counter.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
-        })));
-        let persists = Arc::new(std::sync::atomic::AtomicUsize::new(0));
-        let recorder = Arc::clone(&persists);
-        inbox.set_persist(Box::new(move |_entries| {
-            recorder.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
-            Ok(())
-        }));
-
-        inbox.load(vec![
-            Entry {
-                seq: 0,
-                notification: notification("t1", NotificationKind::Message),
-            },
-            Entry {
-                seq: 1,
-                notification: notification("t2", NotificationKind::Message),
-            },
-        ]);
-
-        assert_eq!(
-            changes.load(std::sync::atomic::Ordering::SeqCst),
-            1,
-            "a load that seeds entries runs the change callback exactly once"
-        );
-        assert_eq!(
-            persists.load(std::sync::atomic::Ordering::SeqCst),
-            0,
-            "load restores what is already on disk, so it must not persist"
-        );
-    }
-
-    #[test]
-    fn load_with_no_entries_signals_nothing() {
-        let changes = Arc::new(std::sync::atomic::AtomicUsize::new(0));
-        let counter = Arc::clone(&changes);
-        let inbox = Inbox::new(Some(Box::new(move || {
-            counter.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
-        })));
-        let persists = Arc::new(std::sync::atomic::AtomicUsize::new(0));
-        let recorder = Arc::clone(&persists);
-        inbox.set_persist(Box::new(move |_entries| {
-            recorder.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
-            Ok(())
-        }));
-
-        inbox.load(Vec::new());
-
-        assert_eq!(
-            changes.load(std::sync::atomic::Ordering::SeqCst),
-            0,
-            "an empty load has nothing to wake a turn for"
-        );
-        assert_eq!(persists.load(std::sync::atomic::Ordering::SeqCst), 0);
-    }
-
-    #[test]
-    fn remove_seq_takes_only_the_matching_entry_and_a_concurrent_push_stays_queued() {
-        let inbox = Inbox::new(None);
-        inbox.push(notification("t1", NotificationKind::Message));
-        inbox.push(notification("t2", NotificationKind::Message));
-        let queued = inbox.queued();
-        assert_eq!(queued.len(), 2);
-
-        // A push that lands between reading the queue and removing its first
-        // entry (simulating a push racing a delivery loop) must not be lost
-        // or reordered.
-        inbox.push(notification("t3", NotificationKind::Message));
-
-        let removed = inbox.remove_seq(queued[0].seq).expect("first entry");
-        assert_eq!(removed.task_id, "t1");
-
-        let remaining = inbox.queued();
-        assert_eq!(
-            remaining
-                .iter()
-                .map(|entry| entry.notification.task_id.as_str())
-                .collect::<Vec<_>>(),
-            ["t2", "t3"]
-        );
-
-        assert!(inbox.remove_seq(queued[0].seq).is_none(), "already removed");
-    }
-
-    #[test]
-    fn the_persist_hook_sees_the_full_list_after_every_mutation() {
-        let seen: Arc<Mutex<Vec<Vec<String>>>> = Arc::new(Mutex::new(Vec::new()));
-        let recorder = Arc::clone(&seen);
-        let inbox = Inbox::new(None);
-        inbox.set_persist(Box::new(move |entries| {
-            recorder.lock().unwrap().push(
-                entries
-                    .iter()
-                    .map(|entry| entry.notification.task_id.clone())
-                    .collect(),
-            );
-            Ok(())
-        }));
-
-        inbox.push(notification("t1", NotificationKind::Message));
-        inbox.push(notification("t2", NotificationKind::Message));
-        let seq = inbox.queued()[0].seq;
-        inbox.remove_seq(seq);
-
-        let calls = seen.lock().unwrap().clone();
-        assert_eq!(
-            calls,
-            vec![
-                vec!["t1".to_string()],
-                vec!["t1".to_string(), "t2".to_string()],
-                vec!["t2".to_string()],
-            ]
-        );
-    }
-
-    #[test]
-    fn a_second_persist_hook_is_ignored() {
-        let first_calls = Arc::new(AtomicUsize::new(0));
-        let second_calls = Arc::new(AtomicUsize::new(0));
-        let inbox = Inbox::new(None);
-        let first = Arc::clone(&first_calls);
-        inbox.set_persist(Box::new(move |_| {
-            first.fetch_add(1, Ordering::SeqCst);
-            Ok(())
-        }));
-        let second = Arc::clone(&second_calls);
-        inbox.set_persist(Box::new(move |_| {
-            second.fetch_add(1, Ordering::SeqCst);
-            Ok(())
-        }));
-
-        inbox.push(notification("t1", NotificationKind::Message));
-
-        assert_eq!(first_calls.load(Ordering::SeqCst), 1);
-        assert_eq!(second_calls.load(Ordering::SeqCst), 0);
-    }
+    Ok(())
 }
+
+#[cfg(test)]
+#[path = "inbox_tests.rs"]
+mod tests;

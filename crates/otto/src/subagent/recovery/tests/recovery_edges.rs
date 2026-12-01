@@ -192,7 +192,13 @@ fn notification_persistence_failure_is_diagnostic_and_regenerated() {
             .iter()
             .any(|diagnostic| diagnostic.contains("notification pending"))
     );
+    assert!(
+        inbox.is_empty(),
+        "a definite persistence failure must not expose the notification"
+    );
     let regenerated = Inbox::default();
     activate(&path, &Tasks::new(), &regenerated, &mut Vec::new());
-    assert_eq!(regenerated.snapshot()[0].id, inbox.snapshot()[0].id);
+    let regenerated = regenerated.snapshot();
+    assert_eq!(regenerated.len(), 1);
+    assert!(regenerated[0].id.starts_with("child-result:t1:"));
 }

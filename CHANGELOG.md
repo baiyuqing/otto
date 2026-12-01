@@ -7,6 +7,13 @@ commit ledger; Git and release tags retain the full history. See the
 
 ## Unreleased
 
+- Durable mailboxes now expose entries only after a successful or explicitly
+  uncertain commit, retain entries when acknowledgement persistence fails,
+  fsync sidecar deletion, validate and bound restored queues, assign stable IDs
+  to legacy entries, unregister dropped wake listeners, and fence child-mailbox
+  migration against concurrent sends. HTTP input admission distinguishes
+  definite `input_not_persisted` failures from `input_commit_unknown`.
+
 - The terminal input now uses a dim divider and `❯` instead of a titled box,
   freeing one row while keeping queued-input hints and drag-to-copy.
 

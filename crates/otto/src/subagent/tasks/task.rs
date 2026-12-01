@@ -129,4 +129,6 @@ pub enum TaskError {
     Canceled,
     #[error("message not sent: {0}")]
     NotPersisted(String),
+    #[error("message save status unknown; it may reach the child: {0}")]
+    CommitUnknown(String),
 }

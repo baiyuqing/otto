@@ -107,6 +107,24 @@ fn a_new_task_discards_and_counts_an_unresumed_tasks_followups() {
 }
 
 #[test]
+fn a_followup_with_unknown_commit_status_remains_queued_and_is_reported() {
+    let journal = Arc::new(otto_core::mailbox::InMemoryMailbox::default());
+    journal.set_persist(Box::new(|_| {
+        Err(otto_core::mailbox::PersistError::unknown("directory sync"))
+    }));
+    let control = Arc::new(TaskControl::default());
+    control.set_followup_journal(journal.clone());
+    let run = control.begin("s1", "task").unwrap();
+
+    assert_eq!(
+        control.queue_followup("first"),
+        Err(FOLLOWUP_COMMIT_UNKNOWN.into())
+    );
+    assert_eq!(run.next_followup().expect("queued follow-up").text, "first");
+    assert_eq!(journal.len(), 1);
+}
+
+#[test]
 fn a_followup_that_cannot_be_saved_is_not_queued() {
     let journal = Arc::new(otto_core::mailbox::InMemoryMailbox::default());
     journal.set_persist(Box::new(|_| Err("disk full".into())));

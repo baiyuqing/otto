@@ -1,6 +1,8 @@
 # API authorization scaffold
 
-Status: approved 2026-11-14.
+Status: approved 2026-11-14. This note records the original design. Since
+then, #655 removed the ACP TCP listener and `OTTO_ACP_TOKEN`. To connect an
+ACP client to `otto serve`, use `otto acp --attach` over the Unix socket.
 
 ## Problem
 
@@ -30,7 +32,7 @@ every caller that can authenticate today is the owner.
   method handlers on 89 paths) passes one authorization function before its
   handler runs.
 - Every authenticated request carries a principal, from every transport: TCP
-  token, Unix socket, ACP TCP and ACP attach.
+  token, Unix socket and ACP attach.
 - The policy is real but minimal: the owner may do everything; any other
   principal is denied. Production authentication produces only the owner, so
   observable behavior for existing clients does not change.
@@ -66,7 +68,6 @@ Assignment:
 | TCP with a valid bearer token | `Owner` |
 | TCP when the server has no token (Unix-socket-only server, tests) | `Owner` |
 | Unix socket router | `Owner`, inserted where `SocketRequest` is inserted today; `SocketRequest` is removed |
-| ACP TCP after the `Authorization` preface succeeds (transport removed later in #655) | `Owner`, through a router built for that principal (`Server::router_for(principal)`) |
 | ACP attach (`otto acp --attach`) | `Owner`, through the Unix socket |
 
 The token gate keeps its current rules for which routes need a token

@@ -388,15 +388,8 @@ impl Server {
         }
         let mut errors = Vec::new();
         for session in &sessions {
-            // Awaited before the blocking close: `Controller::close` only
-            // spawns the MCP shutdown, and a spawned task is dropped when the
-            // process exits right after this returns.
-            session.ctrl.close_resources().await;
-            let ctrl = Arc::clone(&session.ctrl);
-            match tokio::task::spawn_blocking(move || ctrl.close()).await {
-                Ok(Err(error)) => errors.push(error),
-                Ok(Ok(())) => {}
-                Err(error) => errors.push(error.to_string()),
+            if let Err(error) = session.ctrl.close_session().await {
+                errors.push(error);
             }
         }
         self.metrics.sessions_open(-(sessions.len() as i64));

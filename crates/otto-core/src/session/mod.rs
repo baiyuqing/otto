@@ -100,6 +100,10 @@ pub enum PiErrorKind {
     FileTooLarge,
     /// The record is valid Pi but carries content Otto cannot represent.
     UnsupportedContent,
+    /// Another writer or admitted operation owns the session.
+    Busy,
+    /// The requested session does not exist.
+    NotFound,
     /// The session has been closed.
     Closed,
     /// A durable write failed. The store is poisoned and refuses every later
@@ -118,6 +122,8 @@ impl PiErrorKind {
             Self::EntryTooLarge => "session entry too large",
             Self::FileTooLarge => "session file too large",
             Self::UnsupportedContent => "unsupported session content",
+            Self::Busy => "session is busy",
+            Self::NotFound => "session not found",
             Self::Closed => "session is closed",
             Self::FatalPersistence => "fatal session persistence failure",
             Self::Other => "",
@@ -147,12 +153,17 @@ impl PiError {
         Self::new(PiErrorKind::Invalid, detail)
     }
 
-    /// An error with no dedicated kind; the message is used verbatim.
-    pub fn other(message: impl fmt::Display) -> Self {
+    /// Preserve a classification when adapting or redacting its diagnostic.
+    pub fn with_message(kind: PiErrorKind, message: impl fmt::Display) -> Self {
         Self {
-            kind: PiErrorKind::Other,
+            kind,
             message: message.to_string(),
         }
+    }
+
+    /// An error with no dedicated kind; the message is used verbatim.
+    pub fn other(message: impl fmt::Display) -> Self {
+        Self::with_message(PiErrorKind::Other, message)
     }
 
     /// The closed-session error. It carries no detail.

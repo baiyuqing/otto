@@ -40,7 +40,16 @@ pub trait Factory: Send + Sync {
     /// An existing session by id. [`SESSION_NOT_FOUND`] means 404.
     /// `workspace` searches just that workspace; `None` searches every
     /// loaded workspace.
-    async fn open(&self, id: &str, workspace: Option<&str>) -> Result<Controller, String>;
+    async fn open(&self, id: &str, workspace: Option<&str>) -> Result<Controller, String> {
+        self.open_classified(id, workspace)
+            .await
+            .map_err(|error| error.to_string())
+    }
+    async fn open_classified(
+        &self,
+        id: &str,
+        workspace: Option<&str>,
+    ) -> Result<Controller, otto_core::session::PiError>;
     /// The sessions on disk for `workspace` (`None`: every loaded workspace,
     /// merged newest-first and capped at `MAX_LIST_SESSIONS`). `None` at the
     /// outer `Option` disables the disk half of `GET /v1/sessions`.

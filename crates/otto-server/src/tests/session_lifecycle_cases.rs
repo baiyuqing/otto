@@ -95,7 +95,10 @@ async fn metrics_expose_each_open_session_context() {
 #[tokio::test]
 async fn resuming_an_unknown_session_is_404_not_found() {
     let harness = Harness::with(HarnessOptions {
-        open_error: Some(SESSION_NOT_FOUND.to_string()),
+        open_error: Some(otto_core::session::PiError::with_message(
+            otto_core::session::PiErrorKind::NotFound,
+            SESSION_NOT_FOUND,
+        )),
         ..HarnessOptions::default()
     });
     let reply = harness

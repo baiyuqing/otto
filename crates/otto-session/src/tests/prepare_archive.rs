@@ -132,12 +132,7 @@ fn archive_rejects_a_session_held_by_another_process() {
             Path::new(&path),
         )
         .expect_err("another process holds the session");
-        assert!(
-            error
-                .to_string()
-                .contains("already locked by another process"),
-            "{error}"
-        );
+        assert_eq!(error.kind(), PiErrorKind::Busy, "{error}");
         return;
     }
 

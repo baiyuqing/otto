@@ -1,6 +1,7 @@
 //! Session rename, replacement, listing, resume, fork and archive.
 
 use super::*;
+use otto_core::session::{PiError, PiErrorKind};
 
 impl Controller {
     pub fn rename_session(&self, name: &str) -> Result<(), String> {
@@ -236,31 +237,45 @@ impl Controller {
     /// Archiving the current session delegates so a picker row behaves like
     /// `/archive`.
     pub async fn archive_session(&self, path: &str) -> Result<ArchiveResult, String> {
+        self.archive_session_classified(path)
+            .await
+            .map_err(|error| error.to_string())
+    }
+
+    pub async fn archive_session_classified(&self, path: &str) -> Result<ArchiveResult, PiError> {
         let requested = canonical_session_path(path);
         let is_current = {
             let state = self.lock();
             if state.is_closed() {
-                return Err(CLOSED.to_string());
+                return Err(PiError::with_message(PiErrorKind::Closed, CLOSED));
             }
             if !self.dynamic_content {
-                return Err(PERSISTENCE_DISABLED.to_string());
+                return Err(PiError::other(PERSISTENCE_DISABLED));
             }
             if state.is_busy() {
-                return Err(PROMPT_ACTIVE.to_string());
+                return Err(PiError::with_message(PiErrorKind::Busy, PROMPT_ACTIVE));
             }
             state.current.as_ref().is_some_and(|current| {
                 !requested.is_empty() && requested == current.canonical_path()
             })
         };
         if is_current {
-            return self.archive_current_session().await;
+            return self
+                .archive_admitted(self.admit_session_operation()?)
+                .await
+                .map_err(PiError::other);
         }
         let session_root = self.builder.session_root.clone();
         self.builder
             .storage
             .sessions()
             .archive(&session_root, &self.builder.workspace_path, path)
-            .map_err(|error| self.builder.redact_error(&error.to_string(), None))
+            .map_err(|error| {
+                PiError::with_message(
+                    error.kind(),
+                    self.builder.redact_error(&error.to_string(), None),
+                )
+            })
     }
 
     /// The replacement is built before the archive move, so every failure path
@@ -274,7 +289,10 @@ impl Controller {
     /// runs before the swap, so a timer that fires between the two cannot write
     /// the sidecar back.
     pub async fn archive_current_session(&self) -> Result<ArchiveResult, String> {
-        let admission = self.begin_replacement()?;
+        self.archive_admitted(self.begin_replacement()?).await
+    }
+
+    async fn archive_admitted(&self, admission: Admission<'_>) -> Result<ArchiveResult, String> {
         let (session, path, info) = {
             let state = self.lock();
             let current = state.current.as_ref().ok_or_else(|| CLOSED.to_string())?;

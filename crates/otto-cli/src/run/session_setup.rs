@@ -71,7 +71,9 @@ pub(super) fn prepare_session_backend(
         let _ = writeln!(stderr, "{}", lease_wait_notice(&wait));
     }
     let prepared = if listed {
-        repository.prepare_listed(root, workspace, reference, create_lease)
+        repository
+            .prepare_listed(root, workspace, reference, create_lease)
+            .map_err(|error| error.to_string())
     } else {
         repository.prepare(reference, create_lease)
     }?;

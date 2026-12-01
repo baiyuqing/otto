@@ -54,12 +54,12 @@ mod tests {
             Err("unused".into())
         }
 
-        async fn open(
+        async fn open_classified(
             &self,
             _id: &str,
             _workspace: Option<&str>,
-        ) -> Result<otto::app::Controller, String> {
-            Err("unused".into())
+        ) -> Result<otto::app::Controller, otto_core::session::PiError> {
+            Err(otto_core::session::PiError::other("unused"))
         }
 
         async fn list(&self, _workspace: Option<&str>) -> Option<Result<ListResult, String>> {

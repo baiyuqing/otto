@@ -101,6 +101,17 @@ impl Controller {
         }
     }
 
+    /// End this session's resources, then finish its blocking close off the
+    /// executor. Callers must release admissions and cancel their own work first.
+    /// Shared workspace workflows remain alive.
+    pub async fn close_session(self: &Arc<Self>) -> Result<(), String> {
+        self.close_resources().await;
+        let controller = Arc::clone(self);
+        tokio::task::spawn_blocking(move || controller.close())
+            .await
+            .map_err(|error| error.to_string())?
+    }
+
     /// Runs a SIGTERM migration's session-side work, in the spec's order:
     /// cancel (already done by the caller before this is called), wait for
     /// the cancelled sub-agent tasks and record them interrupted, notify the

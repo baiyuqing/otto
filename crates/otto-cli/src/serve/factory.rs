@@ -1,6 +1,7 @@
 //! The per-session `Factory` over the workspace registry.
 
 use super::*;
+use otto_core::session::{PiError, PiErrorKind};
 
 // ---- the session factory ----
 
@@ -141,30 +142,32 @@ impl Factory for ServeFactory {
         Ok(self.wire(controller, &host))
     }
 
-    async fn open(&self, id: &str, workspace: Option<&str>) -> Result<Controller, String> {
-        let hosts = self
-            .hosts_for(workspace)
-            .await
-            .ok_or_else(|| SESSION_NOT_FOUND.to_string())?;
+    async fn open_classified(
+        &self,
+        id: &str,
+        workspace: Option<&str>,
+    ) -> Result<Controller, PiError> {
+        let missing = || PiError::with_message(PiErrorKind::NotFound, SESSION_NOT_FOUND);
+        let hosts = self.hosts_for(workspace).await.ok_or_else(missing)?;
         if !sessionfs::is_session_id(id) {
-            return Err(SESSION_NOT_FOUND.to_string());
+            return Err(missing());
         }
         for host in &hosts {
             let path = sessionfs::session_directory(
                 &host.builder.session_root,
                 &host.builder.workspace_path,
             )
-            .map_err(|error| host.builder.redact_error(&error.to_string(), None))?
+            .map_err(|error| PiError::other(host.builder.redact_error(&error.to_string(), None)))?
             .join(format!("{id}.jsonl"));
             if path.is_file() {
                 // The repair warnings the CLI prints have no channel here;
                 // the web UI reads the repaired history like any other.
                 let (controller, _warnings) =
-                    Controller::open(Arc::clone(&host.builder), &path).await?;
+                    Controller::open_classified(Arc::clone(&host.builder), &path).await?;
                 return Ok(self.wire(controller, host));
             }
         }
-        Err(SESSION_NOT_FOUND.to_string())
+        Err(missing())
     }
 
     async fn list(&self, workspace: Option<&str>) -> Option<Result<ListResult, String>> {

@@ -23,25 +23,18 @@ async fn permanent_delete_close_keeps_history_then_permanent_removes_closed_sess
 
 #[tokio::test]
 async fn permanent_delete_maps_native_busy_and_io_errors() {
-    for (error, status) in [
-        (
-            "session is held by host fixture pid 123 (lease epoch 1)",
-            StatusCode::CONFLICT,
-        ),
-        (
-            "file is already locked by another process",
-            StatusCode::CONFLICT,
-        ),
-        (
-            "permanent delete journal: input/output error",
-            StatusCode::INTERNAL_SERVER_ERROR,
-        ),
+    use otto_core::session::{PiError, PiErrorKind};
+    // The same diagnostic means different things depending on the source.
+    for (kind, status) in [
+        (PiErrorKind::Busy, StatusCode::CONFLICT),
+        (PiErrorKind::Other, StatusCode::INTERNAL_SERVER_ERROR),
+        (PiErrorKind::NotFound, StatusCode::NOT_FOUND),
     ] {
         let harness = Harness::with(HarnessOptions {
-            open_error: Some(error.into()),
+            open_error: Some(PiError::with_message(kind, "session is busy")),
             ..HarnessOptions::default()
         });
-        assert_eq!(erase(&harness, "missing").await, status, "{error}");
+        assert_eq!(erase(&harness, "missing").await, status, "{kind:?}");
     }
 }
 

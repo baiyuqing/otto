@@ -205,6 +205,13 @@ impl<Op: Copy + Eq + Debug> FaultPlan<Op> {
         Self::new(Vec::new())
     }
 
+    /// Arm a rule at a test phase boundary; only subsequent calls count.
+    pub fn arm(&self, rule: Rule<Op>) {
+        let mut state = self.state.lock().unwrap_or_else(PoisonError::into_inner);
+        state.rules.push((rule, 0));
+        self.checked.store(false, Ordering::Relaxed);
+    }
+
     /// Count this call of `op` against every rule it matches and return the
     /// fault of the first rule that fires. Later rules that would also fire
     /// on this call do not.
@@ -242,8 +249,8 @@ impl<Op: Copy + Eq + Debug> FaultPlan<Op> {
     /// Panic unless every rule fired at least once. A rule that never fired
     /// would make the test pass without exercising its fault.
     pub fn assert_all_fired(&self) {
-        self.checked.store(true, Ordering::Relaxed);
         let state = self.state.lock().unwrap_or_else(PoisonError::into_inner);
+        self.checked.store(true, Ordering::Relaxed);
         let unfired: Vec<_> = state
             .rules
             .iter()

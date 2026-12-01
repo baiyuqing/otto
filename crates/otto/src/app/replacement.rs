@@ -2,6 +2,7 @@
 
 use super::lifecycle::ReplacementCommit;
 use super::*;
+use otto_core::session::PiError;
 
 impl Controller {
     pub(crate) fn current_runtime(&self) -> Result<Runtime, String> {
@@ -48,7 +49,9 @@ impl Controller {
             return Err(PERSISTENCE_DISABLED.to_string());
         }
         let runtime = self.current_runtime()?;
-        open_current(&self.builder, path, &runtime).await
+        open_current(&self.builder, path, &runtime)
+            .await
+            .map_err(|error| error.to_string())
     }
 
     /// Installs the replacement and closes what it displaced. A close that
@@ -138,7 +141,17 @@ impl Controller {
     /// A controller over the session file at `path`, with the repair warnings
     /// activating it produced.
     pub async fn open(builder: Arc<Builder>, path: &Path) -> Result<(Self, Vec<String>), String> {
-        let runtime = crate::runtime::startup::initial_runtime(&builder, None)?;
+        Self::open_classified(builder, path)
+            .await
+            .map_err(|error| error.to_string())
+    }
+
+    pub async fn open_classified(
+        builder: Arc<Builder>,
+        path: &Path,
+    ) -> Result<(Self, Vec<String>), PiError> {
+        let runtime =
+            crate::runtime::startup::initial_runtime(&builder, None).map_err(PiError::other)?;
         let (current, warnings) = open_current(&builder, path, &runtime).await?;
         Ok((Self::from_current(builder, current), warnings))
     }
@@ -209,10 +222,10 @@ async fn open_current(
     builder: &Arc<Builder>,
     path: &Path,
     runtime: &Runtime,
-) -> Result<(Current, Vec<String>), String> {
+) -> Result<(Current, Vec<String>), PiError> {
     let create_lease = builder
         .create_lease()
-        .map_err(|error| builder.redact_error(&error, None))?;
+        .map_err(|error| PiError::other(builder.redact_error(&error, None)))?;
     // A lease-managed open can block up to 7*lease_seconds/6 (35s at the
     // default 30s lease) waiting out another host's holder; run it on a
     // blocking thread so it does not stall this async task's runtime worker.
@@ -247,22 +260,26 @@ async fn open_current(
         )
     })
     .await
-    .map_err(|error| format!("session open task panicked: {error}"))?
-    .map_err(|error| builder.redact_error(&error.to_string(), None))?;
+    .map_err(|error| PiError::other(format!("session open task panicked: {error}")))?
+    .map_err(|error| {
+        PiError::with_message(error.kind(), builder.redact_error(&error.to_string(), None))
+    })?;
     if !builder.boundary_allows_dynamic(Some(runtime)) {
         let _ = prepared.close();
-        return Err(SESSION_OPERATION_UNAVAILABLE.to_string());
+        return Err(PiError::other(SESSION_OPERATION_UNAVAILABLE));
     }
     let prepared = prepared.with_replayable(crate::runtime::retry_safety::is_replayable);
     let (session, warnings) = tokio::task::spawn_blocking(move || prepared.activate())
         .await
-        .map_err(|error| format!("session activation task panicked: {error}"))?
-        .map_err(|error| builder.redact_error(&error, Some(runtime)))?;
+        .map_err(|error| PiError::other(format!("session activation task panicked: {error}")))?
+        .map_err(|error| PiError::other(builder.redact_error(&error, Some(runtime))))?;
     let warnings = warnings
         .into_iter()
         .map(|warning| builder.redact_error(&warning.message, Some(runtime)))
         .collect();
     let session = SharedSession::new(session);
-    let current = attach_runner(builder, session, runtime).await?;
+    let current = attach_runner(builder, session, runtime)
+        .await
+        .map_err(PiError::other)?;
     Ok((current, warnings))
 }

@@ -78,9 +78,9 @@ pub(crate) fn agent_guidance(
             permitted; oversized final text is automatically saved when workspace \
             storage is available. Never request raw source or logs in the handoff. \
             Give each child a bounded file scope and ask for findings with \
-            file/line evidence. After delegation, the parent must not read the same \
-            assigned files again or duplicate that investigation; rely on the child \
-            report. Use read, when available, on the saved report/index for omitted \
+            file/line evidence. Use the child report by default; do not repeat the \
+            investigation. If evidence conflicts, a conclusion is consequential, or \
+            an edit depends on a finding, check just the relevant source lines. Use read, when available, on the saved report/index for omitted \
             sections; this remains possible after child completion. Send follow-up \
             questions only to queued or running children; resume is only for \
             interrupted tasks. It returns immediately: keep working on independent \
@@ -344,10 +344,8 @@ pub(crate) fn system_prompt_for(
             request. Internally organize the goal, target, scope, constraints, and \
             expected result. Check colloquial wording, omitted details, unclear \
             references, ambiguity, contradictions, and unverified premises. Mark \
-            missing information as unknown; do not invent requirements. Restate a \
-            new action request briefly in the user's language, including known \
-            requirements and unresolved points. If different interpretations would \
-            change the result, explain the alternatives and ask focused questions. \
+            missing information as unknown; do not invent requirements. Act on a clear, simple request without restating it. If different \
+            interpretations would change the result, explain the alternatives and ask focused questions. \
             A clear action request authorizes the task within its stated scope; \
             proceed without a blanket confirmation. Ask for missing material \
             choices or a user-requested approval checkpoint and wait for the actual \
@@ -363,9 +361,10 @@ pub(crate) fn system_prompt_for(
             answer.\n</requirement_understanding>\n<operating_procedure>\nFor \
             repository questions, read README.md before explaining what the project \
             is, how it is built, or how it is used; do not guess from file names. \
-            For software or repository tasks, before each batch of tool calls, \
-            state in one sentence what you are about to do and why; inspect the \
-            workspace before changing it; and prefer exact, minimal changes. Each \
+            For software or repository tasks, skip routine tool-call narration. Give a \
+            brief update for longer work, a change of direction, a consequential \
+            state change, or a decision the user needs to make. Inspect the \
+            workspace before changing it and prefer exact, minimal changes. Each \
             tool round trip resends the whole conversation, so for software or \
             repository tasks issue independent tool calls in one \
             batch.{read_ranges} For software feature work, deliver an end-to-end \
@@ -452,8 +451,8 @@ pub(crate) fn system_prompt_for(
             cross-file changes in one task instead of splitting individual call \
             sites among agents. The parent handles coordination and independent \
             files while children run, then reviews their change summaries, \
-            interface changes and necessary diffs for integration. Do not reread or \
-            modify a child's assigned files while it owns the task. If a shared \
+            interface changes and necessary diffs for integration. A source check is \
+            read-only: do not modify a child's assigned files while it owns the task. If a shared \
             contract must change, coordinate the revision before dependent edits \
             continue. Treat file ownership as a task coordination contract; it does \
             not grant or replace filesystem \

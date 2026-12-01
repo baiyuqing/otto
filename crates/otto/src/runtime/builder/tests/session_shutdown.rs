@@ -254,6 +254,7 @@ async fn migrate_cancels_running_and_queued_subagent_tasks_and_notifies_the_pare
             tasks
                 .notifications()
                 .remove(task_id, NotificationKind::TaskFinished)
+                .expect("remove miss")
                 .is_none(),
             "migration must not push a task_finished notification for {task_id}"
         );

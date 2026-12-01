@@ -58,7 +58,8 @@ Commands:
   reject REQUEST_ID                  reject a pending approval request and cancel its run
   cancel RUN_ID                      cancel a run
 
-Options are the global flags of otto (--model, --cwd, --config, ...). They go
+Workflow options: --model, --cwd, --config, --provider, --base-url, --thinking,
+--sandbox, --shell-timeout and --max-output-bytes. They go
 before COMMAND. resume and fork need the same --model as the run that was
 started.
 ";
@@ -77,9 +78,8 @@ pub fn parse_invocation(args: &[String]) -> Result<Invocation, String> {
     if args.first().is_some_and(|first| is_help(first)) {
         return Ok(Invocation::Help);
     }
-    let (flags, rest) = crate::flags::split_leading_flags(args)
-        .map_err(|_| "otto: invalid workflow flags".to_string())?;
-    if flags.iter().any(|flag| is_help(flag)) || rest.first().is_some_and(|first| first == "help") {
+    let (flags, rest, help) = crate::flags::workflow_flags(args)?;
+    if help || rest.first().is_some_and(|first| first == "help") {
         return Ok(Invocation::Help);
     }
     Ok(Invocation::Command {
@@ -170,9 +170,46 @@ pub async fn run_command(
     controller: &Arc<Controller>,
     stdout: &mut (dyn Write + Send),
 ) -> Result<(), String> {
+    run_interruptible(
+        command,
+        controller,
+        stdout,
+        &tokio_util::sync::CancellationToken::new(),
+    )
+    .await
+    .map(|_| ())
+}
+
+pub(super) async fn run_interruptible(
+    command: Command,
+    controller: &Arc<Controller>,
+    stdout: &mut (dyn Write + Send),
+    interrupt: &tokio_util::sync::CancellationToken,
+) -> Result<i32, String> {
+    let wait = !matches!(command, Command::Status { .. } | Command::Cancel { .. });
     let run = execute(command, controller)
         .await
         .map_err(|error| error.to_string())?;
+    let mut exit = 0;
+    if wait && matches!(run.status, RunStatus::Running | RunStatus::Canceling) {
+        tokio::select! {
+            biased;
+            result = controller.wait(&run.id) => { result.map_err(|error| error.to_string())?; }
+            _ = interrupt.cancelled() => {
+                let canceled = match controller.cancel(&run.id).await {
+                    Ok(run) => run,
+                    Err(error @ otto::workflow::Error::Conflict(_)) => {
+                        // A driver can finish between our observation and the cancel transaction.
+                        let current = controller.get(&run.id).map_err(|e| e.to_string())?;
+                        if !current.status.is_final() { return Err(error.to_string()); }
+                        current
+                    }
+                    Err(error) => return Err(error.to_string()),
+                };
+                if canceled.status == RunStatus::Canceled { exit = 130; }
+            }
+        }
+    }
     // The driver may have completed between the command's last observation and
     // serialization; read once more for a coherent view.
     let run = controller.get(&run.id).map_err(|error| error.to_string())?;
@@ -184,7 +221,8 @@ pub async fn run_command(
     };
     serde_json::to_writer_pretty(&mut *stdout, &view)
         .map_err(|_| "write workflow output failed")?;
-    writeln!(stdout).map_err(|_| "write workflow output failed".to_string())
+    writeln!(stdout).map_err(|_| "write workflow output failed".to_string())?;
+    Ok(exit)
 }
 
 async fn execute(
@@ -192,45 +230,12 @@ async fn execute(
     controller: &Arc<Controller>,
 ) -> Result<Run, otto::workflow::Error> {
     Ok(match command {
-        Command::Run { name, input } => {
-            let run = controller.start(&name, &input).await?;
-            controller.wait(&run.id).await?
-        }
+        Command::Run { name, input } => controller.start(&name, &input).await?,
         Command::Status { run_id } => controller.get(&run_id)?,
-        Command::Resume { run_id, retry } => {
-            let run = controller.resume(&run_id, retry.as_deref()).await?;
-            if run.status == RunStatus::Running {
-                controller.wait(&run.id).await?
-            } else {
-                run
-            }
-        }
-        Command::Fork { run_id, after_step } => {
-            let run = controller.fork(&run_id, &after_step).await?;
-            if run.status == RunStatus::Running {
-                controller.wait(&run.id).await?
-            } else {
-                run
-            }
-        }
-        Command::Approve { request_id } => {
-            let run = controller.respond(&request_id, true).await?;
-            if run.status == RunStatus::Running {
-                controller.wait(&run.id).await?
-            } else {
-                run
-            }
-        }
-        Command::Reject { request_id } => {
-            // A rejection with attempts in flight leaves the run `canceling`
-            // until they stop; report the run once it is `canceled`.
-            let run = controller.respond(&request_id, false).await?;
-            if run.status == RunStatus::Canceling {
-                controller.wait(&run.id).await?
-            } else {
-                run
-            }
-        }
+        Command::Resume { run_id, retry } => controller.resume(&run_id, retry.as_deref()).await?,
+        Command::Fork { run_id, after_step } => controller.fork(&run_id, &after_step).await?,
+        Command::Approve { request_id } => controller.respond(&request_id, true).await?,
+        Command::Reject { request_id } => controller.respond(&request_id, false).await?,
         Command::Cancel { run_id } => controller.cancel(&run_id).await?,
     })
 }

@@ -83,10 +83,10 @@ async fn observer_hint_follows_task_lifecycle_and_is_absent_in_the_observer() {
         }];
         assert!(footer_text(&app).contains("Press F6 to view sub-agent observer"));
     }
-    app.observer.active = true;
+    app.screen = crate::tui::app::Screen::Observer;
     assert!(!footer_text(&app).contains("sub-agent observer"));
     assert!(!rendered(&app, 160, 20).contains("Press F6 to view sub-agent observer"));
-    app.observer.active = false;
+    app.screen = crate::tui::app::Screen::Chat;
     app.tasks = vec![
         Task {
             status: TaskStatus::Succeeded,

@@ -96,6 +96,8 @@ pub fn mailbox(
 ) -> Result<(), Failure> {
     mailbox_fifo(fresh().as_ref())?;
     mailbox_dedup(fresh().as_ref())?;
+    mailbox_batch(fresh().as_ref())?;
+    mailbox_drain(fresh().as_ref())?;
     mailbox_remove(fresh().as_ref())?;
     mailbox_load(fresh().as_ref())?;
     if let Some(reopen) = reopen {
@@ -646,7 +648,7 @@ fn mailbox_fifo(mailbox: &dyn Mailbox) -> Result<(), Failure> {
         ids(mailbox) == ["a", "b", "c"],
         format!("queued out of order: {:?}", ids(mailbox)),
     )?;
-    mailbox.ack(snapshot[1].seq);
+    mailbox.ack(snapshot[1].seq).map_err(fail(CHECK, "ack"))?;
     enqueue(CHECK, mailbox, note("d"))?;
     ensure(
         CHECK,
@@ -681,6 +683,36 @@ fn mailbox_dedup(mailbox: &dyn Mailbox) -> Result<(), Failure> {
     )
 }
 
+fn mailbox_batch(mailbox: &dyn Mailbox) -> Result<(), Failure> {
+    const CHECK: &str = "mailbox.batch";
+    enqueue(CHECK, mailbox, note("a"))?;
+    mailbox
+        .enqueue_batch(vec![note("b"), note("c")])
+        .map_err(fail(CHECK, "enqueue_batch"))?;
+    ensure(
+        CHECK,
+        ids(mailbox) == ["a", "b", "c"],
+        format!("batch was not appended in order: {:?}", ids(mailbox)),
+    )
+}
+
+fn mailbox_drain(mailbox: &dyn Mailbox) -> Result<(), Failure> {
+    const CHECK: &str = "mailbox.drain";
+    for id in ["a", "b", "c"] {
+        enqueue(CHECK, mailbox, note(id))?;
+    }
+    let drained = mailbox.drain().map_err(fail(CHECK, "drain"))?;
+    ensure(
+        CHECK,
+        drained
+            .iter()
+            .map(|notification| notification.id.as_str())
+            .collect::<Vec<_>>()
+            == ["a", "b", "c"]
+            && mailbox.is_empty(),
+        "drain did not atomically return the FIFO queue",
+    )
+}
 fn mailbox_remove(mailbox: &dyn Mailbox) -> Result<(), Failure> {
     const CHECK: &str = "mailbox.remove";
     for (id, task) in [("a", "t1"), ("b", "t1"), ("c", "t2")] {
@@ -694,7 +726,9 @@ fn mailbox_remove(mailbox: &dyn Mailbox) -> Result<(), Failure> {
             },
         )?;
     }
-    let removed = mailbox.remove("t1", NotificationKind::TaskFinished);
+    let removed = mailbox
+        .remove("t1", NotificationKind::TaskFinished)
+        .map_err(fail(CHECK, "remove"))?;
     ensure(
         CHECK,
         removed.map(|notification| notification.id) == Some("a".into())
@@ -708,16 +742,18 @@ fn mailbox_remove(mailbox: &dyn Mailbox) -> Result<(), Failure> {
 
 fn mailbox_load(mailbox: &dyn Mailbox) -> Result<(), Failure> {
     const CHECK: &str = "mailbox.load";
-    mailbox.load(vec![
-        Entry {
-            seq: 5,
-            notification: note("a"),
-        },
-        Entry {
-            seq: 9,
-            notification: note("b"),
-        },
-    ]);
+    mailbox
+        .load(vec![
+            Entry {
+                seq: 5,
+                notification: note("a"),
+            },
+            Entry {
+                seq: 9,
+                notification: note("b"),
+            },
+        ])
+        .map_err(fail(CHECK, "load"))?;
     ensure(
         CHECK,
         mailbox
@@ -745,7 +781,7 @@ fn mailbox_reopen(
         enqueue(CHECK, mailbox.as_ref(), note(id))?;
     }
     let b = mailbox.queued()[1].seq;
-    mailbox.ack(b);
+    mailbox.ack(b).map_err(fail(CHECK, "ack"))?;
     let mailbox = reopen(mailbox);
     ensure(
         CHECK,

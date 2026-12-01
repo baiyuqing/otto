@@ -496,17 +496,15 @@ impl Server {
                 // whether the turn already started.
                 let queued_input_id = input_id.clone().unwrap_or_else(|| format!("queued:{id}"));
                 if let Some(journal) = session.ctrl.turn_queue() {
-                    journal
-                        .save(&app::turn_queue::QueuedPrompt {
-                            input_id: queued_input_id.clone(),
-                            input_provenance,
-                            turn_id: id.clone(),
-                            text: text.clone(),
-                            channel,
-                            origin: origin.clone(),
-                            image_dropped: image.is_some(),
-                        })
-                        .map_err(|_| PROMPT_NOT_PERSISTED.to_string())?;
+                    journal.save(&app::turn_queue::QueuedPrompt {
+                        input_id: queued_input_id.clone(),
+                        input_provenance,
+                        turn_id: id.clone(),
+                        text: text.clone(),
+                        channel,
+                        origin: origin.clone(),
+                        image_dropped: image.is_some(),
+                    })?;
                 }
                 let turn = Arc::new(Turn::queued(id, TRIGGER_USER, cancel).with_log(
                     log,
@@ -633,7 +631,7 @@ impl Server {
                 .await;
             // The turn ran: a saved copy of it is no longer waiting.
             if let (Some(input_id), Some(journal)) = (&input_id, session.ctrl.turn_queue()) {
-                journal.forget(input_id);
+                let _ = journal.forget(input_id);
             }
             // A turn that ran for longer than the idle timeout restarts the
             // clock, so a reader can still replay it from the buffer.

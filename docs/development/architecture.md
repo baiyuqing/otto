@@ -213,8 +213,11 @@ absent from `Record::metadata`.
   names or output text. Automatically replay only genuine read-only effects;
   uncertain effectful operations require reconciliation.
 - Inputs flow through the mailbox port. Keep admission, ordering, cancellation,
-  steering and wake behavior shared across frontends. Durable inboxes and
-  session wrappers must retain the same conformance guarantees. A step interrupt
+  steering and wake behavior shared across frontends. A definite pre-commit
+  failure exposes no new entry; an uncertain commit retains the entry, and a
+  failed acknowledgement or atomic drain retains the prior queue for retry.
+  Durable inboxes and session wrappers must retain the same conformance
+  guarantees. A step interrupt
   with queued guidance continues the same turn, not a new turn; pending approval
   refuses interruption. Failed partial provider fragments do not become history,
   and stopped tools retain their real effect certainty rather than becoming

@@ -11,6 +11,32 @@ commit ledger; Git and release tags retain the full history. See the
   an ordinary user turn and recall it in a new session in the same workspace.
   Save receipts show the record and the project's generated Markdown index.
 
+- Durable mailboxes now expose entries only after a successful or explicitly
+  uncertain commit, retain entries when acknowledgement persistence fails,
+  fsync sidecar deletion, validate and bound restored queues, assign stable IDs
+  to legacy entries, unregister dropped wake listeners, and fence child-mailbox
+  migration against concurrent sends. HTTP input admission distinguishes
+  definite `input_not_persisted` failures from `input_commit_unknown`.
+
+- The terminal now has one primary-screen state and one FIFO action queue.
+  Local TUI slash actions entered during an active turn are retained and run
+  after orderly cancellation instead of being dropped.
+
+- `otto eval memory-retraction` now gives each output directory a versioned run
+  manifest and single-writer lease. Compatible reruns reuse completed rows and
+  atomically rebuild deterministic artifacts; changed models, settings,
+  datasets, prompts or legacy output directories are rejected instead of being
+  silently mixed into a misleading report. Reports include the full build
+  identity, dataset hashes, compaction settings and per-invocation usage.
+
+- `otto workflow` rejects unrelated session flags and cancels an awaited run
+  on Ctrl-C. Noninteractive services ignore interactive UI preferences, and
+  `--prompt @file` reads at most one byte past its 1 MiB limit.
+- Setup prompts are visible before input. `otto sandbox setup` now explains
+  Seatbelt's denylist and previews command exclusions before saving.
+- `otto serve` retires secondary workspaces' private sandbox directories and
+  no longer blocks unrelated registry queries while composing a workspace.
+
 - Context compaction now budgets the fixed system-prompt and tool overhead,
   preserves request-local full tool results in automatic checkpoints, and
   refuses provider-hook expansions that exceed a known hard input limit before

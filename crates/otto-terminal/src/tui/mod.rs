@@ -51,7 +51,7 @@ use otto_core::agent::{AgentError, Event};
 use otto_core::wire::events::{WireEvent, to_wire, to_wire_compaction};
 use ratatui::Terminal;
 use ratatui::backend::Backend;
-use tokio::sync::{mpsc, watch};
+use tokio::sync::mpsc;
 use tokio_util::sync::CancellationToken;
 
 use crate::cli::login;
@@ -124,7 +124,7 @@ fn apply_selection<B: Backend>(
     col: u16,
     row: u16,
 ) -> Result<Option<String>, ReplError> {
-    let document = !app.observer.active
+    let document = !matches!(&app.screen, app::Screen::Observer)
         && !app.has_surface()
         && app.transcript_selection.apply(phase, col, row);
     if document {
@@ -206,7 +206,10 @@ async fn run_app<B: Backend>(
         Arc::clone(controller),
     )));
     app.refresh_steering();
-    let mut updates: Option<(Arc<dyn otto_core::mailbox::Mailbox>, watch::Receiver<u64>)> = None;
+    let mut updates: Option<(
+        Arc<dyn otto_core::mailbox::Mailbox>,
+        otto::runtime::workflow_notifications::Updates,
+    )> = None;
     let mut notices = controller.notices_changed();
     let mut memory_review = controller.memory_review_available_changed();
     let mut tick = tokio::time::interval(std::time::Duration::from_millis(500));
@@ -214,7 +217,6 @@ async fn run_app<B: Backend>(
     let mut frames = render::spinner_interval();
     let mut feature_tick = tokio::time::interval(std::time::Duration::from_secs(2));
     feature_tick.reset();
-    let mut actions = std::collections::VecDeque::new();
     // The session whose saved turn queue was restored; a `/resume` or
     // `/new` changes the session and restores again.
     let mut restored_session = String::new();
@@ -277,7 +279,7 @@ async fn run_app<B: Backend>(
                 if let Some(action) =
                     apply_input(&mut app, terminal, event, cancel, &backend).await?
                 {
-                    actions.push_back(action);
+                    app.restore_action(action);
                 }
                 true
             }
@@ -317,10 +319,9 @@ async fn run_app<B: Backend>(
             && !app.has_writes()
             && let Some(queued) = app.submit_queued_input(&backend, cancel)
         {
-            actions.push_back(queued);
+            app.queue_action(queued);
         }
-        actions.extend(app.drain_actions());
-        while let Some(action) = actions.pop_front() {
+        while let Some(action) = app.next_action() {
             should_redraw = true;
             match action {
                 Action::Exit => {
@@ -356,7 +357,7 @@ async fn run_app<B: Backend>(
                         Err(error) => propagate_turn_error(error)?,
                     }
                     if let Some(action) = app.submit_queued_input(&backend, cancel) {
-                        actions.push_back(action);
+                        app.queue_action(action);
                     }
                 }
                 action @ (Action::Prompt(_)
@@ -467,7 +468,7 @@ async fn run_app<B: Backend>(
                         propagate_turn_error(error)?;
                     }
                     if let Some(action) = app.submit_queued_input(&backend, cancel) {
-                        actions.push_back(action);
+                        app.queue_action(action);
                     }
                 }
                 Action::Compact(focus) => {
@@ -484,11 +485,10 @@ async fn run_app<B: Backend>(
                     mcp_login_dispatch(&mut app, terminal, keys, controller, &name, cancel).await
                 }
             }
-            actions.extend(app.drain_actions());
             if !app.busy()
                 && let Some(queued) = app.submit_queued_input(&backend, cancel)
             {
-                actions.push_back(queued);
+                app.queue_action(queued);
             }
         }
         app.poll_observer();
@@ -546,7 +546,7 @@ async fn apply_input<B: Backend>(
                 if phase == DragPhase::Start {
                     focus_surface(app, col, row);
                 }
-            } else if app.observer.active {
+            } else if matches!(&app.screen, app::Screen::Observer) {
                 if phase == DragPhase::Start && !app.observer.toggle_at(col, row) {
                     app.observer.focus_at(col, row);
                 }

@@ -28,8 +28,7 @@ pub(crate) use footer::footer_text;
 /// Draws one frame.
 pub(crate) fn draw(frame: &mut Frame, app: &App) {
     let area = frame.area();
-    if app.observer.active
-        || app.workflow_page().is_some()
+    if !matches!(&app.screen, super::app::Screen::Chat)
         || app.has_surface()
         || area.width < MIN_TERMINAL_WIDTH
         || area.height < MIN_TERMINAL_HEIGHT
@@ -47,12 +46,10 @@ pub(crate) fn draw(frame: &mut Frame, app: &App) {
         );
         return;
     }
-    if let Some(page) = app.workflow_page() {
-        page.render(frame, area);
-    } else if app.observer.active {
-        app.observer.draw(frame, area, app.connected);
-    } else {
-        draw_shell(frame, app, area);
+    match &app.screen {
+        super::app::Screen::Workflow(page) => page.render(frame, area),
+        super::app::Screen::Observer => app.observer.draw(frame, area, app.connected),
+        super::app::Screen::Chat => draw_shell(frame, app, area),
     }
     if let Some((view, surface)) = active {
         let panel = surface_panel_area(area);

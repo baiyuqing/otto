@@ -254,6 +254,8 @@ fn environment_with<P>(
         provider,
         redactor: Redactor::new(&[]),
         provider_name: template.provider_name.clone(),
+        provider_profile: template.provider_profile.clone(),
+        provider_connection_sha256: template.provider_connection_sha256.clone(),
         profile_model: template.profile_model.clone(),
         thinking: String::new(),
         compaction: template.compaction,

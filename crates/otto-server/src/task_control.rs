@@ -94,9 +94,7 @@ pub async fn withdraw_steering(
     };
     match session.ctrl.withdraw_steering(message_id) {
         Ok(message) => json_response(StatusCode::OK, &message),
-        Err(message) => {
-            error_response(StatusCode::CONFLICT, "task_steer_withdraw_failed", &message)
-        }
+        Err(message) => input_error(&message, "task_steer_withdraw_failed"),
     }
 }
 
@@ -151,14 +149,32 @@ pub async fn steer(
     }
 }
 
-/// `503 input_not_persisted` when the input's durable copy could not be
-/// saved, `409 duplicate_input` for a retry of a delivered input, otherwise
-/// `409` with `code`.
+/// `503 input_not_persisted` when the durable copy definitely failed,
+/// `503 input_commit_unknown` when it may have committed, `409 duplicate_input`
+/// for a retry of a delivered input, otherwise `409` with `code`.
 fn input_error(message: &str, code: &str) -> Response {
     if message == otto::runtime::task_control::INPUT_NOT_PERSISTED {
         error_response(
             StatusCode::SERVICE_UNAVAILABLE,
             "input_not_persisted",
+            message,
+        )
+    } else if message == otto::runtime::task_control::INPUT_COMMIT_UNKNOWN {
+        error_response(
+            StatusCode::SERVICE_UNAVAILABLE,
+            "input_commit_unknown",
+            message,
+        )
+    } else if message == otto::runtime::task_control::WITHDRAW_NOT_PERSISTED {
+        error_response(
+            StatusCode::SERVICE_UNAVAILABLE,
+            "input_withdraw_not_persisted",
+            message,
+        )
+    } else if message == otto::runtime::task_control::WITHDRAW_COMMIT_UNKNOWN {
+        error_response(
+            StatusCode::SERVICE_UNAVAILABLE,
+            "input_withdraw_commit_unknown",
             message,
         )
     } else if message == otto::runtime::task_control::DUPLICATE_INPUT {
@@ -240,6 +256,20 @@ mod tests {
             "input_admission_failed",
         );
         assert_eq!(unsaved.status(), StatusCode::SERVICE_UNAVAILABLE);
+        let uncertain = input_error(
+            otto::runtime::task_control::INPUT_COMMIT_UNKNOWN,
+            "input_admission_failed",
+        );
+        assert_eq!(uncertain.status(), StatusCode::SERVICE_UNAVAILABLE);
+        for message in [
+            otto::runtime::task_control::WITHDRAW_NOT_PERSISTED,
+            otto::runtime::task_control::WITHDRAW_COMMIT_UNKNOWN,
+        ] {
+            assert_eq!(
+                input_error(message, "task_steer_withdraw_failed").status(),
+                StatusCode::SERVICE_UNAVAILABLE
+            );
+        }
         let other = input_error("the active task changed", "input_admission_failed");
         assert_eq!(other.status(), StatusCode::CONFLICT);
     }

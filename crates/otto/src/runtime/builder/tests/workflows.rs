@@ -234,7 +234,7 @@ async fn live_saved_workflow_human_gate_terminal_wake_reopen_and_new_isolation()
         .count();
     assert_eq!(count, 1);
     // Append-before-ack: restore the prior persisted notification into the live inbox.
-    inbox.load(restored.queued());
+    inbox.load(restored.queued()).expect("load restored queue");
     app.prepare_wake()
         .unwrap()
         .unwrap()

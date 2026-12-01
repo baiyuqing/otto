@@ -43,10 +43,13 @@ about measured rates:
 3. Rule results and judge verdicts are stored in separate fields of the same
    row and reported as separate counts, never merged.
 4. The report states, for each metric, the count and the sample size, per
-   condition and traceability class, and names the dataset versions, prompt
-   versions, model, provider, thinking setting and repetitions.
-5. A rerun with the same output directory makes no provider call for a row
-   that exists and rebuilds the report.
+   condition and traceability class, and names the dataset versions and hashes,
+   prompt versions, full Otto build identity, model, provider, thinking setting,
+   compaction settings and repetitions.
+5. A rerun with the same output directory first verifies its versioned run
+   manifest. An exact compatible rerun makes no provider call for a row that
+   exists, atomically rebuilds deterministic artifacts and rebuilds the report;
+   an incompatible or legacy directory is rejected instead of mixing rows.
 6. No written artifact or provider request holds a secret the runtime
    redactor knows; forgotten record text (the marker) appears in no agent
    request under conditions B, C and D.

@@ -157,6 +157,7 @@ async fn resume_continues_an_interrupted_task_through_the_agent_tool() {
     let notification = tasks
         .notifications()
         .remove("t1", NotificationKind::TaskFinished)
+        .expect("persist removal")
         .expect("a task_finished notification reaches the parent inbox");
     assert_eq!(
         notification.text,

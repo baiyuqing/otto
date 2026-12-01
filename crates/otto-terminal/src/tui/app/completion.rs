@@ -83,7 +83,7 @@ impl App {
             self.steering_generation = None;
         }
         if let Ok(Reply::LocalPrompt { text, input_id }) = &completion.result {
-            self.actions.push(Action::LocalPrompt {
+            self.actions.push_back(Action::LocalPrompt {
                 text: text.clone(),
                 input_id: input_id.clone(),
                 delivery: otto_core::model::InputDelivery::Direct,
@@ -241,7 +241,7 @@ impl App {
             self.composer.set_input(&draft);
         }
         if let Some(prompt) = prompt {
-            self.actions.push(Action::Prompt(prompt));
+            self.actions.push_back(Action::Prompt(prompt));
         }
     }
     pub(crate) fn sync_shared_approval(&mut self, requests: &[otto_core::approval::Request]) {

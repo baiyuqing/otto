@@ -86,8 +86,9 @@ const AGENT_SEND_DESCRIPTION: &str = "Send a task update to a queued or running 
     question; the answer arrives later as a [task-report] notification. The \
     child reads updates at the next safe checkpoint; this does not \
     interrupt an in-flight provider or tool call. It cannot be sent to a \
-    finished task. Returns an error, and the child does not receive the \
-    update, when it cannot be saved to the child's pending-message file. \
+    finished task. A definite save failure returns an error and the child \
+    does not receive the update. If commit status is unknown, the error says \
+    the update may still arrive; do not resend different text as a replacement. \
     Updates not yet read survive a restart and reach the child when it is \
     resumed. To check progress instead, use agent_status, which reads the \
     task registry and does not run the child model. External ACP tasks do \

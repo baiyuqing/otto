@@ -4,7 +4,31 @@ use super::*;
 
 pub(super) const TURN_ACTIVE: &str = "turn already active";
 pub(super) const PROMPT_NOT_PERSISTED: &str = app::turn_queue::PROMPT_NOT_PERSISTED;
+pub(super) const PROMPT_COMMIT_UNKNOWN: &str = app::turn_queue::PROMPT_COMMIT_UNKNOWN;
 pub(super) const QUEUE_FULL: &str = "turn queue full";
+
+pub(super) fn queue_persist_error(
+    error: &otto_core::mailbox::MailboxError,
+    definite: &'static str,
+    unknown: &'static str,
+) -> Response {
+    let (code, message) = if error.commit_unknown() {
+        ("queue_commit_unknown", unknown)
+    } else {
+        ("queue_not_persisted", definite)
+    };
+    error_response(StatusCode::SERVICE_UNAVAILABLE, code, message)
+}
+
+pub(super) fn clear_session_turn_queue(open: &OpenSession) -> Option<Response> {
+    let _state = open.lock();
+    let error = open.ctrl.turn_queue()?.clear().err()?;
+    Some(queue_persist_error(
+        &error,
+        "queued-turn cancellation could not be saved; the session remains open",
+        "queued-turn cancellation save status is unknown; the session remains open",
+    ))
+}
 
 /// 16 random bytes, hex encoded. The same generator as `cmd`'s, duplicated
 /// because the package boundary forbids the import.

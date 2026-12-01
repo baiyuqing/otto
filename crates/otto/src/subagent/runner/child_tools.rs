@@ -277,8 +277,9 @@ impl ChildTools {
                 save overflow. Limited to {REPORT_BUDGET} reports per task on your own \
                 initiative, plus one more for each [parent-message] received; a call \
                 past the limit returns an error instead of reaching the parent. A \
-                report that cannot be saved to the parent's pending-notification file \
-                also returns an error and does not reach the parent."
+                definite report save failure returns an error and does not reach the \
+                parent. If commit status is unknown, the error says it may still arrive; \
+                do not send different replacement text."
         );
         definition(
             "agent_report",
@@ -306,19 +307,19 @@ impl ChildTools {
             self.max_output_bytes.min(PARENT_REPORT_BYTES),
         )
         .content;
-        if let Err(otto_core::agent::inbox::MailboxError::NotPersisted { seq, reason }) =
-            self.parent_inbox.enqueue(Notification {
-                task_id: self.task_id.clone(),
-                kind: Some(NotificationKind::TaskReport),
-                text,
-                usage: None,
-                ..Default::default()
-            })
-        {
-            self.parent_inbox.ack(seq);
-            return error_result(format!("report not sent: {reason}"));
+        match self.parent_inbox.enqueue(Notification {
+            task_id: self.task_id.clone(),
+            kind: Some(NotificationKind::TaskReport),
+            text,
+            usage: None,
+            ..Default::default()
+        }) {
+            Ok(_) => text_result("report sent to parent"),
+            Err(error) if error.commit_unknown() => error_result(format!(
+                "report save status unknown; it may reach the parent: {error}"
+            )),
+            Err(error) => error_result(format!("report not sent: {error}")),
         }
-        text_result("report sent to parent")
     }
 }
 

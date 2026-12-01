@@ -62,7 +62,7 @@ pub(crate) fn footer_text(app: &App) -> String {
         text.push_str(" | ");
         text.push_str(&escape_single_line_text(&app.info.session_id));
     }
-    if !app.observer.active
+    if !matches!(&app.screen, super::super::app::Screen::Observer)
         && app
             .tasks
             .iter()

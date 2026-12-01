@@ -42,7 +42,8 @@ fn loading_a_notification_signals_before_any_receiver_subscribes() {
                 usage: None,
                 ..Default::default()
             },
-        }]);
+        }])
+        .expect("load notification");
 
     let receiver = tasks.updates();
     assert!(
@@ -654,7 +655,9 @@ fn replacing_a_child_mailbox_keeps_restored_messages_first() {
         text: "[parent-message] restored".into(),
         ..Default::default()
     });
-    tasks.replace_child_inbox(&task.id, durable.clone());
+    tasks
+        .replace_child_inbox(&task.id, durable.clone())
+        .expect("replace mailbox");
     let texts: Vec<String> = durable
         .snapshot()
         .into_iter()
@@ -668,12 +671,107 @@ fn replacing_a_child_mailbox_keeps_restored_messages_first() {
 }
 
 #[test]
+fn replacing_a_child_mailbox_fences_a_concurrent_sender() {
+    let tasks = Arc::new(Tasks::new());
+    let task = tasks.add(Task::default(), None, None).expect("add");
+    let blocking = Arc::new(Inbox::default());
+    let gate = Arc::new((std::sync::Mutex::new(false), std::sync::Condvar::new()));
+    let entered = Arc::new(std::sync::atomic::AtomicBool::new(false));
+    let hook_gate = Arc::clone(&gate);
+    let hook_entered = Arc::clone(&entered);
+    blocking.set_persist(Box::new(move |_| {
+        hook_entered.store(true, Ordering::SeqCst);
+        let (lock, condition) = &*hook_gate;
+        let mut released = lock.lock().expect("gate");
+        while !*released {
+            released = condition.wait(released).expect("wait");
+        }
+        Ok(())
+    }));
+    tasks
+        .replace_child_inbox(&task.id, blocking)
+        .expect("install blocking mailbox");
+
+    let sender_tasks = Arc::clone(&tasks);
+    let sender_id = task.id.clone();
+    let sender = std::thread::spawn(move || sender_tasks.send_message(&sender_id, "racing"));
+    while !entered.load(Ordering::SeqCst) {
+        std::thread::yield_now();
+    }
+
+    let durable = Arc::new(Inbox::default());
+    let replacement = Arc::clone(&durable);
+    let replace_tasks = Arc::clone(&tasks);
+    let replace_id = task.id.clone();
+    let replacer =
+        std::thread::spawn(move || replace_tasks.replace_child_inbox(&replace_id, replacement));
+    std::thread::sleep(Duration::from_millis(10));
+    assert!(
+        !replacer.is_finished(),
+        "replacement must wait for the sender"
+    );
+
+    let (lock, condition) = &*gate;
+    *lock.lock().expect("gate") = true;
+    condition.notify_all();
+    sender.join().expect("sender thread").expect("send");
+    replacer
+        .join()
+        .expect("replace thread")
+        .expect("replace mailbox");
+
+    assert_eq!(durable.snapshot().len(), 1);
+    assert!(durable.snapshot()[0].text.contains("racing"));
+}
+
+#[test]
+fn failed_child_mailbox_migration_preserves_the_source_queue() {
+    let tasks = Tasks::new();
+    let task = tasks.add(Task::default(), None, None).expect("add");
+    tasks.send_message(&task.id, "queued early").expect("send");
+    let failing = Arc::new(Inbox::default());
+    failing.set_persist(Box::new(|_| Err("disk full".into())));
+
+    let error = tasks
+        .replace_child_inbox(&task.id, failing.clone())
+        .expect_err("migration must fail");
+
+    assert!(matches!(error, TaskError::NotPersisted(_)), "{error}");
+    assert!(failing.is_empty());
+    let current = tasks.child_inbox(&task.id).expect("source mailbox");
+    assert_eq!(current.len(), 1);
+    assert!(current.snapshot()[0].text.contains("queued early"));
+}
+
+#[test]
+fn a_parent_message_with_unknown_commit_status_remains_queued_and_is_reported() {
+    let tasks = Tasks::new();
+    let task = tasks.add(Task::default(), None, None).expect("add");
+    let uncertain = Arc::new(Inbox::default());
+    uncertain.set_persist(Box::new(|_| {
+        Err(otto_core::mailbox::PersistError::unknown("directory sync"))
+    }));
+    tasks
+        .replace_child_inbox(&task.id, uncertain.clone())
+        .expect("replace mailbox");
+
+    let error = tasks
+        .send_message(&task.id, "hello")
+        .expect_err("commit status must be reported");
+
+    assert!(matches!(error, TaskError::CommitUnknown(_)), "{error}");
+    assert_eq!(uncertain.len(), 1);
+}
+
+#[test]
 fn a_parent_message_that_cannot_be_saved_is_not_sent() {
     let tasks = Tasks::new();
     let task = tasks.add(Task::default(), None, None).expect("add");
     let failing = Arc::new(Inbox::default());
     failing.set_persist(Box::new(|_| Err("disk full".into())));
-    tasks.replace_child_inbox(&task.id, failing.clone());
+    tasks
+        .replace_child_inbox(&task.id, failing.clone())
+        .expect("replace mailbox");
     let error = tasks
         .send_message(&task.id, "hello")
         .expect_err("not persisted");

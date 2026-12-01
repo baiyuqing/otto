@@ -220,7 +220,7 @@ async fn permanent_delete_refuses_waiting_approval_and_saved_queue() {
     assert_eq!(erase(&harness, &id).await, StatusCode::CONFLICT);
     assert!(!session.closed.is_cancelled());
     assert_eq!(journal.pending().len(), 1);
-    journal.clear();
+    journal.clear().expect("clear turn queue");
     assert_eq!(erase(&harness, &id).await, StatusCode::NO_CONTENT);
 }
 

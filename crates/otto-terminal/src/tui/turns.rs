@@ -144,10 +144,13 @@ pub(super) async fn apply_turn_key<B: Backend>(
     match apply_input(app, terminal, event, turn, backend).await {
         Ok(Some(Action::CancelTurn)) => turn.cancel(),
         Ok(Some(action)) => {
-            if matches!(action, Action::Exit) {
+            if matches!(
+                action,
+                Action::Exit | Action::Compact(_) | Action::Login(_) | Action::McpLogin(_)
+            ) {
                 turn.cancel();
             }
-            app.outgoing.push(action);
+            app.restore_action(action);
         }
         Ok(None) => {}
         Err(error) => app.push_system(error.to_string()),
@@ -196,7 +199,7 @@ pub(super) async fn run_restored_prompts<B: Backend>(
         .await;
         controller.set_next_input_id(None);
         if let Some(journal) = &journal {
-            journal.forget(&prompt.input_id);
+            let _ = journal.forget(&prompt.input_id);
         }
         result?;
     }

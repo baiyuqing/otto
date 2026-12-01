@@ -19,7 +19,8 @@
 use std::fmt::Debug;
 
 pub use crate::agent::inbox::{
-    Entry, IdSource, Inbox, MailboxError, Notification, NotificationKind, PersistHook,
+    Entry, IdSource, Inbox, MailboxError, MailboxSubscription, Notification, NotificationKind,
+    PersistError, PersistHook,
 };
 
 /// A synchronous FIFO notification port.
@@ -27,29 +28,46 @@ pub use crate::agent::inbox::{
 /// All methods are safe for concurrent callers. `queued` returns a point-in-
 /// time ordered snapshot. Consumers must call `ack` only after their durable
 /// effect succeeds; acknowledging an entry that is already absent is harmless.
-/// `remove` supports domain cancellation of a pending notification.
+/// A failed acknowledgement retains the entry for retry. `remove` supports
+/// domain cancellation of a pending notification.
 pub trait Mailbox: Debug + Send + Sync {
-    /// Observe changes independently of any subagent registry. The callback
-    /// must not reenter the mailbox. Adapters may ignore this when their host
-    /// supplies a separate wake path.
-    fn on_change(&self, _callback: Box<dyn Fn() + Send + Sync>) {}
+    /// Observe changes independently of any subagent registry. Callbacks run
+    /// without the mailbox lock, may reenter it, and must not panic. Dropping
+    /// the returned subscription unregisters the callback. Adapters may ignore
+    /// this when their host supplies a separate wake path.
+    fn on_change(&self, _callback: Box<dyn Fn() + Send + Sync>) -> MailboxSubscription {
+        MailboxSubscription::detached()
+    }
     /// Appends a notification after every notification already visible and
     /// returns its sequence number. A notification whose non-empty `id` is
     /// already queued is not added again. A durable adapter assigns an id to
-    /// a notification without one, and reports a persistence failure as
-    /// [`MailboxError::NotPersisted`] while keeping the entry queued.
+    /// a notification without one. A definite pre-commit failure exposes no
+    /// new entry; a commit-unknown failure retains the entry for convergence.
     fn enqueue(&self, notification: Notification) -> Result<u64, MailboxError>;
-    /// Enqueues and ignores a persistence failure, for background producers
-    /// with no caller to report it to.
+    /// Atomically appends a batch in order. A definite failure exposes none
+    /// of its new entries.
+    fn enqueue_batch(&self, notifications: Vec<Notification>) -> Result<Vec<u64>, MailboxError>;
+    /// Enqueues and ignores the reported outcome, for background producers
+    /// with no caller to report it to. A definite pre-commit failure is not
+    /// visible; a commit-unknown entry remains queued for at-least-once delivery.
     fn push(&self, notification: Notification) {
         let _ = self.enqueue(notification);
     }
     /// Returns the current ordered delivery candidates without claiming them.
     fn queued(&self) -> Vec<Entry>;
-    /// Acknowledges one delivery after its effect is durable.
-    fn ack(&self, sequence: u64) -> Option<Notification>;
-    /// Removes the first notification matching a domain identity.
-    fn remove(&self, task_id: &str, kind: NotificationKind) -> Option<Notification>;
+    /// Acknowledges one delivery after its effect is durable. A persistence
+    /// failure retains the entry.
+    fn ack(&self, sequence: u64) -> Result<Option<Notification>, MailboxError>;
+    /// Atomically removes and returns every visible notification in FIFO order.
+    /// A persistence failure retains the complete queue.
+    fn drain(&self) -> Result<Vec<Notification>, MailboxError>;
+    /// Removes the first notification matching a domain identity. A
+    /// persistence failure retains the entry.
+    fn remove(
+        &self,
+        task_id: &str,
+        kind: NotificationKind,
+    ) -> Result<Option<Notification>, MailboxError>;
     /// Copies notifications without their transport sequence numbers.
     fn snapshot(&self) -> Vec<Notification>;
     /// Returns the number of notifications currently visible.
@@ -58,28 +76,40 @@ pub trait Mailbox: Debug + Send + Sync {
     fn is_empty(&self) -> bool {
         self.len() == 0
     }
-    /// Restores a complete ordered snapshot before producers receive the
-    /// mailbox. Durable adapters use this only during construction.
-    fn load(&self, entries: Vec<Entry>);
+    /// Restores and validates a complete ordered snapshot before producers
+    /// receive the mailbox. Durable adapters use this only during construction.
+    fn load(&self, entries: Vec<Entry>) -> Result<(), MailboxError>;
 }
 
 impl Mailbox for Inbox {
-    fn on_change(&self, callback: Box<dyn Fn() + Send + Sync>) {
-        Inbox::on_change(self, callback);
+    fn on_change(&self, callback: Box<dyn Fn() + Send + Sync>) -> MailboxSubscription {
+        Inbox::on_change(self, callback)
     }
     fn enqueue(&self, notification: Notification) -> Result<u64, MailboxError> {
         Inbox::enqueue(self, notification)
+    }
+
+    fn enqueue_batch(&self, notifications: Vec<Notification>) -> Result<Vec<u64>, MailboxError> {
+        Inbox::enqueue_batch(self, notifications)
     }
 
     fn queued(&self) -> Vec<Entry> {
         self.queued()
     }
 
-    fn ack(&self, sequence: u64) -> Option<Notification> {
+    fn ack(&self, sequence: u64) -> Result<Option<Notification>, MailboxError> {
         self.remove_seq(sequence)
     }
 
-    fn remove(&self, task_id: &str, kind: NotificationKind) -> Option<Notification> {
+    fn drain(&self) -> Result<Vec<Notification>, MailboxError> {
+        self.drain()
+    }
+
+    fn remove(
+        &self,
+        task_id: &str,
+        kind: NotificationKind,
+    ) -> Result<Option<Notification>, MailboxError> {
         self.remove(task_id, kind)
     }
 
@@ -91,8 +121,8 @@ impl Mailbox for Inbox {
         self.len()
     }
 
-    fn load(&self, entries: Vec<Entry>) {
-        self.load(entries);
+    fn load(&self, entries: Vec<Entry>) -> Result<(), MailboxError> {
+        self.load(entries)
     }
 }
 
@@ -121,7 +151,7 @@ mod tests {
         let queued = mailbox.queued();
         assert_eq!(queued.len(), 2);
         assert_eq!(queued[0].notification.text, "first");
-        mailbox.ack(queued[0].seq);
+        mailbox.ack(queued[0].seq).expect("ack");
         assert_eq!(mailbox.snapshot()[0].text, "second");
     }
 }

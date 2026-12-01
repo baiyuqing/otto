@@ -74,6 +74,8 @@ pub(crate) async fn run(
         provider,
         redactor,
         provider_name: runtime.provider_type.clone(),
+        provider_profile: runtime.provider_name.clone(),
+        provider_connection_sha256: crate::memory_eval_command::provider_connection_sha256(runtime),
         profile_model: runtime.model.clone(),
         thinking: runtime.thinking.clone(),
         compaction: runtime.compaction,

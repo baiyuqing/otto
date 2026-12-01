@@ -9,7 +9,10 @@ GitHub CLI recipe. Use `--config PATH` for another configuration file and `--cwd
 PATH` to select the workspace used by the check. No model or provider login is
 required.
 
-The wizard shows the proposed permissions before saving. It enables Seatbelt,
+The wizard previews the proposed settings, not a change to the running sandbox.
+Ordinary Seatbelt Bash can read host files except denied paths. The preview
+lists read exceptions, additional denied paths, commands configured to run
+outside Seatbelt, allowed environment names and the network setting. It enables Seatbelt,
 preserves existing extra permissions and unrelated TOML content, and changes only
 the sandbox table. Cancel or end input to leave the file unchanged. Configuration
 uses a separate `[sandbox]` table; unsupported layouts are rejected without edits.

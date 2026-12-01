@@ -688,15 +688,16 @@ pub(super) async fn delete_session(
     Path(id): Path<String>,
 ) -> Response {
     let _gate = server.open_gate.lock().await;
+    let Some(open) = server.lookup(&id) else {
+        return not_found("session not found");
+    };
+    if let Some(response) = clear_session_turn_queue(&open) {
+        return response;
+    }
     let Some(session) = server.remove(&id) else {
         return not_found("session not found");
     };
-    // Deleting ends the session's queued turns for good.
-    if let Some(journal) = session.ctrl.turn_queue() {
-        journal.clear();
-    }
-    // A close, not an eviction: the client asked for this session to be closed,
-    // so a later request for it must not re-open it.
+    // Closing prevents later requests from reopening this session.
     server.forget_evicted(&id);
     if let Err(error) = server.close_session(&session).await {
         server.log.error(

@@ -145,6 +145,13 @@ pub(super) async fn start_turn(
                 PROMPT_NOT_PERSISTED,
             );
         }
+        Err(error) if error == PROMPT_COMMIT_UNKNOWN => {
+            return error_response(
+                StatusCode::SERVICE_UNAVAILABLE,
+                "input_commit_unknown",
+                PROMPT_COMMIT_UNKNOWN,
+            );
+        }
         Err(error) => return internal_error(&server.log, &error),
     };
 
@@ -238,29 +245,47 @@ pub(super) async fn cancel_turn(
             // A queued turn never ran: remove it and end it `canceled`. The
             // queue and the end happen under one lock so `start_next` cannot
             // pick it up in between.
-            let removed = server.lookup(&id).is_some_and(|session| {
-                let mut guard = session.lock();
-                let state = &mut *guard;
-                let mut cancelled = Vec::new();
-                for queue in [&mut state.queue, &mut state.restored] {
-                    if let Some(position) =
-                        queue.iter().position(|queued| queued.turn.id == turn.id)
-                        && let Some(queued) = queue.remove(position)
-                    {
-                        cancelled.push(queued);
-                    }
-                }
-                for queued in &cancelled {
-                    turn.finish(Some(String::new()), true);
-                    // Cancelled for good: a restart must not run it.
+            let removed = if let Some(session) = server.lookup(&id) {
+                let mut state = session.lock();
+                let location = state
+                    .queue
+                    .iter()
+                    .position(|queued| queued.turn.id == turn.id)
+                    .map(|position| (false, position))
+                    .or_else(|| {
+                        state
+                            .restored
+                            .iter()
+                            .position(|queued| queued.turn.id == turn.id)
+                            .map(|position| (true, position))
+                    });
+                if let Some((restored, position)) = location {
+                    let input_id = if restored {
+                        state.restored[position].input_id.clone()
+                    } else {
+                        state.queue[position].input_id.clone()
+                    };
+                    // Persist cancellation before removing the in-memory turn,
+                    // otherwise a restart could run a turn already reported canceled.
                     if let (Some(input_id), Some(journal)) =
-                        (&queued.input_id, session.ctrl.turn_queue())
+                        (input_id.as_deref(), session.ctrl.turn_queue())
+                        && let Err(error) = journal.forget(input_id)
                     {
-                        journal.forget(input_id);
+                        return queue_cancellation_error(&error);
                     }
+                    if restored {
+                        state.restored.remove(position);
+                    } else {
+                        state.queue.remove(position);
+                    }
+                    turn.finish(Some(String::new()), true);
+                    true
+                } else {
+                    false
                 }
-                !cancelled.is_empty()
-            });
+            } else {
+                false
+            };
             if removed {
                 server.bump_status();
             } else {
@@ -273,6 +298,14 @@ pub(super) async fn cancel_turn(
         }
         Err(message) => not_found(message),
     }
+}
+
+fn queue_cancellation_error(error: &otto_core::mailbox::MailboxError) -> Response {
+    queue_persist_error(
+        error,
+        "the queued turn cancellation could not be saved; the turn remains queued",
+        "the queued turn cancellation save status is unknown; the turn remains queued",
+    )
 }
 
 #[cfg(test)]

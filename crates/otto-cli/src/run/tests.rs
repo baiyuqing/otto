@@ -541,6 +541,30 @@ async fn workflow_help_prints_the_workflow_usage_and_exits_zero() {
     assert_eq!(stderr, "otto: unknown workflow command \"bogus\"\n");
 }
 
+#[test]
+fn prompt_file_reads_at_most_one_byte_past_the_limit() {
+    let mut source = std::io::Cursor::new(vec![b'x'; MAX_PROMPT_BYTES * 2]);
+    let bytes = read_prompt_bytes(&mut source).unwrap();
+    assert_eq!(bytes.len(), MAX_PROMPT_BYTES + 1);
+    assert_eq!(source.position(), MAX_PROMPT_BYTES as u64 + 1);
+}
+
+#[tokio::test]
+async fn workflow_session_flags_never_dispatch_a_different_command() {
+    for flag in [
+        "--archive=fixture.jsonl",
+        "-archive=fixture.jsonl",
+        "--attach",
+        "--continue",
+        "--yolo",
+        "--prompt=ignored",
+    ] {
+        let (code, out, err) = run_args(&["workflow", flag, "status", "run-1"]).await;
+        assert_eq!(code, 2, "{err}");
+        assert!(out.is_empty() && err.contains("does not apply to workflow"));
+    }
+}
+
 #[tokio::test]
 async fn workflow_accepts_the_global_flags_before_its_command() {
     // The flags reach the shared option parser, which validates them.

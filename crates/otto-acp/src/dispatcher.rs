@@ -35,19 +35,23 @@ impl Dispatcher {
                     .and_then(|params| params.get("sessionId"))
                     .and_then(Value::as_str);
                 if let Some(slot) = session_id.and_then(|id| self.connection.slot(id)) {
-                    let dropped = slot.cancel();
-                    // Cancelled for good: a restart must not run them.
-                    if let Some(journal) = session_id
+                    let journal = session_id
                         .and_then(|id| self.connection.local_controller(id))
-                        .and_then(|controller| controller.turn_queue())
-                    {
-                        journal.clear();
-                    }
-                    if dropped > 0 {
-                        self.connection.say(
+                        .and_then(|controller| controller.turn_queue());
+                    match slot.cancel_durable(journal.as_deref()) {
+                        Ok(dropped) if dropped > 0 => self.connection.say(
                             session_id.expect("slot requires session id"),
                             &format!("Canceled {dropped} queued follow-up prompt(s)."),
-                        );
+                        ),
+                        Ok(_) => {}
+                        Err(error) => self.connection.say(
+                            session_id.expect("slot requires session id"),
+                            if error.commit_unknown() {
+                                "The active prompt was canceled, but queued-prompt cancellation has unknown durability; queued prompts remain pending."
+                            } else {
+                                "The active prompt was canceled, but queued prompts could not be durably canceled and remain pending."
+                            },
+                        ),
                     }
                 }
             }
@@ -364,8 +368,16 @@ impl Dispatcher {
                                 }
                             }
                             Err(message) => {
-                                if let Some(journal) = &journal {
-                                    journal.forget(&saved_id);
+                                if let Some(journal) = &journal
+                                    && let Err(removal) = journal.forget(&saved_id)
+                                {
+                                    let detail = if removal.commit_unknown() {
+                                        "queue admission failed and durable rollback is uncertain; the prompt may still run after a restart"
+                                    } else {
+                                        "queue admission failed and its saved copy could not be removed; the prompt may still run after a restart"
+                                    };
+                                    return connection
+                                        .reply(id, Err(error(INTERNAL_ERROR, detail)));
                                 }
                                 connection.reply(id, Err(error(INTERNAL_ERROR, message)))
                             }

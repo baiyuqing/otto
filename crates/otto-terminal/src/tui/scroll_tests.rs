@@ -49,7 +49,7 @@ async fn interrupt_submit_waits_for_orderly_driver_cleanup_before_next_prompt() 
     .unwrap();
     assert!(cleaned_up.load(std::sync::atomic::Ordering::SeqCst));
     assert!(!parent.is_cancelled());
-    assert!(app.outgoing.is_empty());
+    assert!(!app.has_actions());
     assert!(app.submit_queued_input(&backend, &parent).is_none());
     app.end_turn();
     assert!(matches!(app.submit_queued_input(&backend, &parent),

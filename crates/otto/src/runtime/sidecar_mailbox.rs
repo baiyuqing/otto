@@ -12,9 +12,11 @@
 //!
 //! [`Session::append_input_if_absent`]: otto_core::session::Session::append_input_if_absent
 
+use std::io::Read;
 use std::path::{Path, PathBuf};
 
-use otto_core::agent::inbox::{Entry, Inbox};
+use otto_core::agent::inbox::{Entry, Inbox, MAX_MAILBOX_TOTAL_BYTES, PersistError};
+use sha2::{Digest, Sha256};
 
 use crate::schedule::remind;
 use otto_platform::fsops::{PosixPublish, PublishOps};
@@ -59,7 +61,7 @@ pub(crate) fn hold_local_input_recovery(
                 }))
         })
         .collect();
-    journal.load(entries);
+    let _ = journal.load(entries);
 }
 
 /// A fresh input id for a notification enqueued without one: `in_` followed
@@ -73,20 +75,42 @@ pub fn new_input_id() -> String {
 
 /// Makes `inbox` durable: notifications enqueued without an id get one, and
 /// every change is written to the path `sidecar` returns at that moment.
-/// `sidecar` returning `None` (no session file yet, or `--no-session`) skips
-/// the write, as for a lazy session that has not been created on disk yet.
-/// `suffix` is the sidecar's file-name suffix (`.inbox.json`), used to skip a
-/// write once the owning transcript is archived.
+/// A missing path or owning transcript is a definite pre-commit failure.
+/// `suffix` is the sidecar's file-name suffix (`.inbox.json`), used to find
+/// the owning transcript and reject writes after it is archived.
 pub(crate) fn install(
     inbox: &Inbox,
     suffix: &str,
     sidecar: impl Fn() -> Option<PathBuf> + Send + Sync + 'static,
 ) {
+    install_with(inbox, suffix, sidecar, true);
+}
+
+/// Installs the session notification sidecar before a lazy session has a path.
+/// Until the transcript's first write supplies one, notifications remain
+/// explicitly process-local; the next mutation mirrors the complete queue.
+pub(crate) fn install_lazy(
+    inbox: &Inbox,
+    suffix: &str,
+    sidecar: impl Fn() -> Option<PathBuf> + Send + Sync + 'static,
+) {
+    install_with(inbox, suffix, sidecar, false);
+}
+
+fn install_with(
+    inbox: &Inbox,
+    suffix: &str,
+    sidecar: impl Fn() -> Option<PathBuf> + Send + Sync + 'static,
+    require_path: bool,
+) {
     let suffix = suffix.to_owned();
     inbox.set_id_source(Box::new(new_input_id));
     inbox.set_persist(Box::new(move |entries| match sidecar() {
         Some(path) => write(&path, &suffix, entries),
-        None => Ok(()),
+        None if !require_path => Ok(()),
+        None => Err(PersistError::before(
+            "the owning session has no durable mailbox path",
+        )),
     }));
 }
 
@@ -97,32 +121,113 @@ pub(crate) fn install(
 /// get a fresh id, so they are delivered at least once and exactly once
 /// afterwards.
 pub(crate) fn load(inbox: &Inbox, path: &Path) -> Option<String> {
-    let raw = match std::fs::read_to_string(path) {
+    const JSON_OVERHEAD_BYTES: u64 = 8 * 1024 * 1024;
+    let maximum = MAX_MAILBOX_TOTAL_BYTES as u64 + JSON_OVERHEAD_BYTES;
+    let raw = match read_bounded(path, maximum) {
         Ok(raw) => raw,
-        Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
-            inbox.load(Vec::new());
+        Err(SidecarReadError::Io(error)) if error.kind() == std::io::ErrorKind::NotFound => {
+            inbox.load(Vec::new()).expect("an empty mailbox is valid");
             return None;
         }
-        Err(error) => {
-            inbox.load(Vec::new());
+        Err(SidecarReadError::TooLarge) => {
+            inbox.load(Vec::new()).expect("an empty mailbox is valid");
+            return Some(set_aside(
+                path,
+                &format!("mailbox sidecar exceeds {maximum} bytes"),
+            ));
+        }
+        Err(SidecarReadError::Io(error)) => {
+            inbox.load(Vec::new()).expect("an empty mailbox is valid");
             return Some(set_aside(path, &error.to_string()));
         }
     };
     match serde_json::from_str::<Vec<Entry>>(&raw) {
         Ok(mut entries) => {
+            let mut migrated = false;
             for entry in &mut entries {
                 if entry.notification.id.is_empty() {
-                    entry.notification.id = new_input_id();
+                    entry.notification.id = legacy_input_id(path, entry);
+                    migrated = true;
                 }
             }
-            inbox.load(entries);
+            if let Err(error) = inbox.load(entries.clone()) {
+                inbox.load(Vec::new()).expect("an empty mailbox is valid");
+                return Some(set_aside(path, &error.to_string()));
+            }
+            if migrated && let Err(error) = write(path, sidecar_suffix(path), &entries) {
+                return Some(format!(
+                    "pending inputs in {} were assigned stable legacy ids but the migrated sidecar could not be saved: {error}",
+                    path.display()
+                ));
+            }
             None
         }
         Err(error) => {
-            inbox.load(Vec::new());
+            inbox.load(Vec::new()).expect("an empty mailbox is valid");
             Some(set_aside(path, &error.to_string()))
         }
     }
+}
+
+enum SidecarReadError {
+    Io(std::io::Error),
+    TooLarge,
+}
+
+fn read_bounded(path: &Path, maximum: u64) -> Result<String, SidecarReadError> {
+    let (directory, name) =
+        otto_platform::fsops::open_parent(path).map_err(SidecarReadError::Io)?;
+    let file = otto_platform::fsops::posix::open_at_no_follow(&directory, name, libc::O_RDONLY)
+        .map_err(SidecarReadError::Io)?;
+    if file.metadata().map_err(SidecarReadError::Io)?.len() > maximum {
+        return Err(SidecarReadError::TooLarge);
+    }
+    let mut raw = String::new();
+    file.take(maximum + 1)
+        .read_to_string(&mut raw)
+        .map_err(SidecarReadError::Io)?;
+    if raw.len() as u64 > maximum {
+        return Err(SidecarReadError::TooLarge);
+    }
+    Ok(raw)
+}
+
+fn legacy_input_id(path: &Path, entry: &Entry) -> String {
+    let mut hasher = Sha256::new();
+    hasher.update(b"otto-mailbox-legacy-id-v1\0");
+    if let Some(name) = path.file_name() {
+        hasher.update(name.to_string_lossy().as_bytes());
+    }
+    hasher.update(entry.seq.to_le_bytes());
+    if let Ok(encoded) = serde_json::to_vec(&entry.notification) {
+        hasher.update(encoded);
+    }
+    let digest = hasher.finalize();
+    let mut encoded = String::with_capacity(digest.len() * 2);
+    const HEX: &[u8; 16] = b"0123456789abcdef";
+    for byte in digest {
+        encoded.push(HEX[(byte >> 4) as usize] as char);
+        encoded.push(HEX[(byte & 0x0f) as usize] as char);
+    }
+    format!("in_legacy_{encoded}")
+}
+
+fn sidecar_suffix(path: &Path) -> &str {
+    let name = path
+        .file_name()
+        .and_then(|name| name.to_str())
+        .unwrap_or_default();
+    for suffix in [
+        ".inbox.json",
+        ".inputs.json",
+        ".followups.json",
+        ".turns.json",
+    ] {
+        if name.ends_with(suffix) {
+            return suffix;
+        }
+    }
+    ".inbox.json"
 }
 
 fn set_aside(path: &Path, reason: &str) -> String {
@@ -133,11 +238,20 @@ fn set_aside(path: &Path, reason: &str) -> String {
     aside.push(format!(".corrupt-{seconds}"));
     let aside = PathBuf::from(aside);
     match std::fs::rename(path, &aside) {
-        Ok(()) => format!(
-            "pending inputs in {} could not be read ({reason}); moved to {}",
-            path.display(),
-            aside.display()
-        ),
+        Ok(()) => match otto_platform::fsops::open_parent(&aside)
+            .and_then(|(directory, name)| PosixPublish.sync_dir(&directory, name))
+        {
+            Ok(()) => format!(
+                "pending inputs in {} could not be read ({reason}); moved to {}",
+                path.display(),
+                aside.display()
+            ),
+            Err(error) => format!(
+                "pending inputs in {} could not be read ({reason}); moved to {}, but the directory sync failed: {error}",
+                path.display(),
+                aside.display()
+            ),
+        },
         Err(error) => format!(
             "pending inputs in {} could not be read ({reason}) or moved aside: {error}",
             path.display()
@@ -149,7 +263,7 @@ fn set_aside(path: &Path, reason: &str) -> String {
 /// Skips the write once the owning transcript is gone
 /// ([`remind::session_file_exists`]): a notification pushed after the
 /// session is archived must not recreate the sidecar the archive removed.
-pub(crate) fn write(path: &Path, suffix: &str, entries: &[Entry]) -> Result<(), String> {
+pub(crate) fn write(path: &Path, suffix: &str, entries: &[Entry]) -> Result<(), PersistError> {
     write_with(path, suffix, entries, &PosixPublish)
 }
 
@@ -158,20 +272,20 @@ fn write_with(
     suffix: &str,
     entries: &[Entry],
     publish: &dyn PublishOps,
-) -> Result<(), String> {
+) -> Result<(), PersistError> {
     if entries.is_empty() {
-        return match std::fs::remove_file(path) {
-            Ok(()) => Ok(()),
-            Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(()),
-            Err(error) => Err(format!("remove {}: {error}", path.display())),
-        };
+        return remind::remove_private_mailbox_with(path, publish);
     }
     if !remind::session_file_exists(path, suffix) {
-        return Ok(());
+        return Err(PersistError::before(format!(
+            "owning session for {} is unavailable",
+            path.display()
+        )));
     }
     if let Some(parent) = path.parent() {
-        std::fs::create_dir_all(parent)
-            .map_err(|error| format!("create {}: {error}", parent.display()))?;
+        std::fs::create_dir_all(parent).map_err(|error| {
+            PersistError::before(format!("create {}: {error}", parent.display()))
+        })?;
     }
     let redactor = otto_core::agent::redactor::Redactor::new(&[]);
     let mut recorded = entries.to_vec();
@@ -179,8 +293,8 @@ fn write_with(
         entry.notification.text = redactor.redact_record_text(&entry.notification.text);
     }
     let body = serde_json::to_vec_pretty(&recorded)
-        .map_err(|error| format!("encode pending inputs: {error}"))?;
-    remind::replace_private_with(path, &body, publish)
+        .map_err(|error| PersistError::before(format!("encode pending inputs: {error}")))?;
+    remind::replace_private_mailbox_with(path, &body, publish)
 }
 
 #[cfg(test)]
@@ -189,7 +303,7 @@ mod tests {
 
     use super::*;
     use otto_faults::publish::FaultyPublishOps;
-    use otto_faults::{Fault, FaultPlan, Rule, Trigger};
+    use otto_faults::{Fault, FaultError, FaultPlan, Rule, Trigger};
     use otto_platform::fsops::PublishStep;
 
     fn session_dir() -> (tempfile::TempDir, PathBuf) {
@@ -334,7 +448,7 @@ mod tests {
     }
 
     #[test]
-    fn a_failed_write_is_reported_and_the_entry_stays_queued() {
+    fn a_precommit_write_failure_is_reported_and_the_entry_is_not_visible() {
         let (dir, _path) = session_dir();
         // A directory where the sidecar file should be makes the rename fail.
         let blocked = dir.path().join("s1.inbox.json");
@@ -348,8 +462,112 @@ mod tests {
                 ..Notification::default()
             })
             .expect_err("not persisted");
-        let otto_core::agent::inbox::MailboxError::NotPersisted { seq, .. } = error;
+        assert!(error.definitely_not_committed(), "{error}");
+        assert!(inbox.is_empty());
+    }
+
+    #[test]
+    fn a_directory_sync_failure_reports_commit_unknown_and_keeps_the_entry_visible() {
+        let (_dir, path) = session_dir();
+        let plan = FaultPlan::new(vec![Rule::new(
+            PublishStep::DirSync,
+            Trigger::Always,
+            Fault::Before(FaultError::Kind(std::io::ErrorKind::Other)),
+        )]);
+        let publish = FaultyPublishOps::new(plan.clone());
+        let inbox = Inbox::new(None);
+        let hook_path = path.clone();
+        inbox.set_id_source(Box::new(new_input_id));
+        inbox.set_persist(Box::new(move |entries| {
+            write_with(&hook_path, ".inbox.json", entries, &publish)
+        }));
+
+        let error = inbox
+            .enqueue(Notification {
+                text: "hello".into(),
+                ..Notification::default()
+            })
+            .expect_err("directory sync must be uncertain");
+
+        assert!(error.commit_unknown(), "{error}");
+        assert_eq!(inbox.len(), 1);
+        assert!(
+            path.exists(),
+            "rename completed before directory sync failed"
+        );
+        plan.assert_all_fired();
+    }
+
+    #[test]
+    fn an_uncertain_unlink_keeps_the_entry_until_a_retry_syncs_the_directory() {
+        let (_dir, path) = session_dir();
+        let plan = FaultPlan::new(vec![Rule::new(
+            PublishStep::DirSync,
+            Trigger::Nth(2),
+            Fault::Before(FaultError::Kind(std::io::ErrorKind::Other)),
+        )]);
+        let publish = FaultyPublishOps::new(plan.clone());
+        let inbox = Inbox::new(None);
+        let hook_path = path.clone();
+        inbox.set_id_source(Box::new(new_input_id));
+        inbox.set_persist(Box::new(move |entries| {
+            write_with(&hook_path, ".inbox.json", entries, &publish)
+        }));
+        let seq = inbox
+            .enqueue(Notification {
+                text: "hello".into(),
+                ..Notification::default()
+            })
+            .expect("enqueue");
+
+        let error = inbox.remove_seq(seq).expect_err("directory sync must fail");
+
+        assert!(error.commit_unknown(), "{error}");
         assert_eq!(inbox.queued()[0].seq, seq);
+        assert!(
+            !path.exists(),
+            "unlink happened before its lost acknowledgement"
+        );
+        inbox
+            .remove_seq(seq)
+            .expect("retry persistence")
+            .expect("entry remains queued");
+        assert!(inbox.is_empty());
+        plan.assert_all_fired();
+    }
+
+    #[test]
+    fn an_oversized_sidecar_is_moved_aside_without_being_read() {
+        let (_dir, path) = session_dir();
+        let file = std::fs::File::create(&path).expect("sidecar");
+        file.set_len(MAX_MAILBOX_TOTAL_BYTES as u64 + 8 * 1024 * 1024 + 1)
+            .expect("sparse sidecar");
+        let inbox = Inbox::new(None);
+
+        let warning = load(&inbox, &path).expect("warning");
+
+        assert!(warning.contains("exceeds"), "{warning}");
+        assert!(inbox.is_empty());
+        assert!(!path.exists());
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_sidecar_symlink_is_quarantined_without_reading_its_target() {
+        let (dir, path) = session_dir();
+        let target = dir.path().join("outside.json");
+        std::fs::write(&target, r#"[{"seq":0,"text":"secret"}]"#).expect("target");
+        std::os::unix::fs::symlink(&target, &path).expect("sidecar symlink");
+        let inbox = Inbox::new(None);
+
+        let warning = load(&inbox, &path).expect("warning");
+
+        assert!(warning.contains("moved to"), "{warning}");
+        assert!(inbox.is_empty());
+        assert_eq!(
+            std::fs::read_to_string(&target).expect("target remains"),
+            r#"[{"seq":0,"text":"secret"}]"#
+        );
     }
 
     #[test]
@@ -369,6 +587,27 @@ mod tests {
     }
 
     #[test]
+    fn semantically_invalid_sidecars_are_moved_aside() {
+        let (dir, path) = session_dir();
+        std::fs::write(
+            &path,
+            r#"[{"seq":1,"task_id":"","kind":null,"text":"a","usage":null,"id":"same"},{"seq":2,"task_id":"","kind":null,"text":"b","usage":null,"id":"same"}]"#,
+        )
+        .expect("invalid sidecar");
+        let inbox = Inbox::new(None);
+        let warning = load(&inbox, &path).expect("warning");
+        assert!(warning.contains("duplicate input id"), "{warning}");
+        assert!(inbox.is_empty());
+        assert!(!path.exists());
+        assert!(
+            std::fs::read_dir(dir.path())
+                .expect("dir")
+                .filter_map(Result::ok)
+                .any(|entry| entry.file_name().to_string_lossy().contains(".corrupt-"))
+        );
+    }
+
+    #[test]
     fn legacy_entries_without_an_id_get_one_on_load() {
         let (_dir, path) = session_dir();
         std::fs::write(
@@ -380,7 +619,11 @@ mod tests {
         assert_eq!(load(&inbox, &path), None);
         let queued = inbox.queued();
         assert_eq!(queued[0].seq, 3);
-        assert!(queued[0].notification.id.starts_with("in_"));
+        assert!(queued[0].notification.id.starts_with("in_legacy_"));
+        let first = queued[0].notification.id.clone();
+        let reopened = Inbox::new(None);
+        assert_eq!(load(&reopened, &path), None);
+        assert_eq!(reopened.queued()[0].notification.id, first);
     }
 
     /// Consumers depend on the `Mailbox` port. Only the places that create

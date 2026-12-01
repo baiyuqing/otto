@@ -164,11 +164,14 @@ Notes:
   user's message. Each notification has an input id, recorded on the message
   that delivers it, so one appended to the session just before Otto exits is
   not delivered again after the session is reopened. Archiving the session
-  deletes the file. When the file cannot be written, `agent_send` and
-  `agent_report` return an error and the message is not sent; a background
-  notification (a finished task, a timer) stays queued in memory, and a
-  timer whose notification was not saved fires again after a restart. An
-  unreadable file is renamed to `<session-id>.inbox.json.corrupt-<seconds>`
+  deletes the file. A failure known to occur before the sidecar changes makes
+  `agent_send` and `agent_report` return an error without exposing the message.
+  If the filesystem changed but its directory sync could not be confirmed, the
+  error says the commit status is unknown and the message remains queued; do not
+  send different replacement text. A background notification follows the same
+  rule and stays visible only when it may have committed. An unreadable,
+  oversized, duplicate-ID or otherwise invalid file is renamed to
+  `<session-id>.inbox.json.corrupt-<seconds>`
   with a warning on standard error. `--no-session` keeps notifications in
   memory only.
 - **Guidance for a running turn** (steering from the TUI, chat `/steer`,
@@ -176,8 +179,9 @@ Notes:
   until it is delivered. Delivery, withdrawal, and every way a turn ends
   remove it. When the Otto process stops during the turn, the turn that
   resumes it after the session is reopened delivers that guidance first;
-  the next turn that does not resume it discards it. Guidance that cannot be
-  written is not accepted. Guidance a turn ends without delivering — the user
+  the next turn that does not resume it discards it. A definite write failure
+  is not accepted. An uncertain commit remains queued and is reported as such;
+  retry only with the same input id. Guidance a turn ends without delivering — the user
   cancelled it, the provider failed, the turn hit its deadline — is reported
   once, as a visible `agent_steering` context message and a notification
   quoting the message, so an interrupted turn never drops the user's words in
@@ -193,8 +197,9 @@ Notes:
 - **Queued prompts** waiting for the active turn (`otto serve` turns sent
   with `"queue": true`, which includes the attached TUI and attached ACP, and
   local ACP `/queue`) are written to `<session-id>.turns.json` before they
-  are accepted; a prompt that cannot be written is not queued. A prompt's
-  entry is removed once it has run, or when it is cancelled, its session is
+  are accepted; a definite write failure is not queued. An uncertain commit
+  returns `input_commit_unknown`, may still run, and must only be retried with
+  the same `input_id`. A prompt's entry is removed once it has run, or when it is cancelled, its session is
   deleted, or the session is archived. When the Otto process stops, or
   `otto serve` shuts down, before they run, the next frontend that opens the
   session (`otto serve`, local ACP `session/load`, or the TUI) runs them in

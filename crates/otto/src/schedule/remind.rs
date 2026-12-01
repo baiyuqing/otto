@@ -267,19 +267,56 @@ impl Inner {
 ///
 /// A rename is only durable once its directory entry is itself synced: a
 /// host crash right after a successful rename can still lose it otherwise.
-/// Shared by the reminders sidecar (`<id>.reminders.json`, via
-/// [`Inner::save`]) and the inbox sidecar (`<id>.inbox.json`, via
-/// `write_inbox_file` in `runtime::wiring`), so the temporary-file/fsync/rename
-/// pattern exists in exactly one place.
-///
 /// The publish system calls are supplied so tests can fail or end the process
 /// at one; production callers pass `&PosixPublish`.
+#[cfg(test)]
 pub(crate) fn replace_private_with(
     path: &Path,
     body: &[u8],
     publish: &dyn PublishOps,
 ) -> Result<(), String> {
     replace_private_typed(path, body, publish).map_err(|error| error.to_string())
+}
+
+pub(crate) fn replace_private_mailbox_with(
+    path: &Path,
+    body: &[u8],
+    publish: &dyn PublishOps,
+) -> Result<(), otto_core::mailbox::PersistError> {
+    replace_private_typed(path, body, publish).map_err(mailbox_persist_error)
+}
+
+pub(crate) fn remove_private_mailbox_with(
+    path: &Path,
+    publish: &dyn PublishOps,
+) -> Result<(), otto_core::mailbox::PersistError> {
+    let removed = match std::fs::remove_file(path) {
+        Ok(()) => true,
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => false,
+        Err(error) => {
+            return Err(otto_core::mailbox::PersistError::before(format!(
+                "remove {}: {error}",
+                path.display()
+            )));
+        }
+    };
+    let synced =
+        fsops::open_parent(path).and_then(|(directory, name)| publish.sync_dir(&directory, name));
+    synced.map_err(|error| {
+        let reason = format!("sync mailbox directory {}: {error}", path.display());
+        if removed {
+            otto_core::mailbox::PersistError::unknown(reason)
+        } else {
+            otto_core::mailbox::PersistError::before(reason)
+        }
+    })
+}
+
+fn mailbox_persist_error(error: PersistError) -> otto_core::mailbox::PersistError {
+    match error.phase {
+        PersistPhase::BeforeEffect => otto_core::mailbox::PersistError::before(error.message),
+        PersistPhase::AfterEffect => otto_core::mailbox::PersistError::unknown(error.message),
+    }
 }
 
 fn replace_private_typed(

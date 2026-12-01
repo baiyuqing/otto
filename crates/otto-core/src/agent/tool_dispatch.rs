@@ -495,7 +495,7 @@ impl<P: Provider, T: ToolExecutor, S: Session> Agent<P, T, S> {
                 kind: "notification".into(),
                 source,
             })?;
-            self.options.mailbox.ack(entry.seq);
+            let _ = self.options.mailbox.ack(entry.seq);
             if !appended {
                 // Delivered before an interruption that kept it queued.
                 continue;

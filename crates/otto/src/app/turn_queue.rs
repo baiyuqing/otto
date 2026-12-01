@@ -16,15 +16,19 @@
 
 use std::sync::Arc;
 
-use otto_core::agent::inbox::{MailboxError, Notification};
+use otto_core::agent::inbox::Notification;
 use otto_core::mailbox::Mailbox;
 use serde::{Deserialize, Serialize};
 
 use super::Channel;
 use otto_session::origin::Origin;
 
-/// The error text of a prompt whose durable copy could not be saved.
+/// The error text of a prompt whose durable copy definitely could not be saved.
 pub const PROMPT_NOT_PERSISTED: &str = "the prompt could not be saved; nothing was queued";
+/// The error text when the durable commit could not be confirmed. The prompt
+/// remains queued in memory and a retry must reuse the same input id.
+pub const PROMPT_COMMIT_UNKNOWN: &str =
+    "the prompt save status is unknown; it may be queued, so retry only with the same input_id";
 
 /// One prompt waiting for the active turn.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -89,27 +93,27 @@ impl TurnQueue {
             ..Notification::default()
         }) {
             Ok(_) => Ok(()),
-            Err(MailboxError::NotPersisted { seq, .. }) => {
-                self.journal.ack(seq);
-                Err(PROMPT_NOT_PERSISTED.into())
-            }
+            Err(error) if error.commit_unknown() => Err(PROMPT_COMMIT_UNKNOWN.into()),
+            Err(_) => Err(PROMPT_NOT_PERSISTED.into()),
         }
     }
 
-    /// Removes the entry with `input_id`, if any.
-    pub fn forget(&self, input_id: &str) {
+    /// Removes the entry with `input_id`, if any. A persistence failure leaves
+    /// it queued so cancellation cannot be reported as durable prematurely.
+    pub fn forget(&self, input_id: &str) -> Result<(), otto_core::mailbox::MailboxError> {
         for entry in self.journal.queued() {
             if entry.notification.id == input_id {
-                self.journal.ack(entry.seq);
+                self.journal.ack(entry.seq)?;
+                break;
             }
         }
+        Ok(())
     }
 
-    /// Removes every entry.
-    pub fn clear(&self) {
-        for entry in self.journal.queued() {
-            self.journal.ack(entry.seq);
-        }
+    /// Atomically removes every entry. A persistence failure retains the
+    /// complete queue.
+    pub fn clear(&self) -> Result<(), otto_core::mailbox::MailboxError> {
+        self.journal.drain().map(|_| ())
     }
 
     /// The saved prompts, oldest first. An entry that no longer decodes is
@@ -132,7 +136,7 @@ impl TurnQueue {
                     image_dropped: saved.image_dropped,
                 }),
                 _ => {
-                    self.journal.ack(entry.seq);
+                    let _ = self.journal.ack(entry.seq);
                 }
             }
         }
@@ -185,9 +189,9 @@ mod tests {
             queue.pending(),
             vec![prompt("a", "first"), prompt("b", "second")]
         );
-        queue.forget("a");
+        queue.forget("a").expect("forget first");
         assert_eq!(queue.pending(), vec![prompt("b", "second")]);
-        queue.clear();
+        queue.clear().expect("clear queue");
         assert!(queue.pending().is_empty());
     }
 
@@ -201,6 +205,42 @@ mod tests {
             Err(PROMPT_NOT_PERSISTED.to_string())
         );
         assert!(queue.pending().is_empty());
+    }
+
+    #[test]
+    fn an_uncertain_prompt_save_is_reported_but_remains_pending() {
+        let journal = Arc::new(InMemoryMailbox::new(None));
+        journal.set_persist(Box::new(|_| {
+            Err(otto_core::mailbox::PersistError::unknown("directory sync"))
+        }));
+        let queue = TurnQueue::new(journal);
+
+        assert_eq!(
+            queue.save(&prompt("a", "first")),
+            Err(PROMPT_COMMIT_UNKNOWN.to_string())
+        );
+        assert_eq!(queue.pending(), vec![prompt("a", "first")]);
+    }
+
+    #[test]
+    fn a_failed_forget_and_clear_retain_the_saved_prompts() {
+        let calls = Arc::new(std::sync::atomic::AtomicUsize::new(0));
+        let persisted = Arc::clone(&calls);
+        let journal = Arc::new(InMemoryMailbox::new(None));
+        journal.set_persist(Box::new(move |_| {
+            if persisted.fetch_add(1, std::sync::atomic::Ordering::SeqCst) == 0 {
+                Ok(())
+            } else {
+                Err(otto_core::mailbox::PersistError::before("disk full"))
+            }
+        }));
+        let queue = TurnQueue::new(journal);
+        queue.save(&prompt("a", "first")).expect("save prompt");
+
+        assert!(queue.forget("a").is_err());
+        assert_eq!(queue.pending(), vec![prompt("a", "first")]);
+        assert!(queue.clear().is_err());
+        assert_eq!(queue.pending(), vec![prompt("a", "first")]);
     }
 
     #[test]

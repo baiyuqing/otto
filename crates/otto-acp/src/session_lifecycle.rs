@@ -169,7 +169,7 @@ impl Connection {
         if loops.contains_key(session_id) {
             return;
         }
-        // Registered after the check: a mailbox listener is never removed.
+        // Registered after the check; the updates guard unregisters on drop.
         let mut updates = otto::runtime::workflow_notifications::updates(mailbox.as_ref());
         let stop = self.task_stop.clone();
         loops.insert(

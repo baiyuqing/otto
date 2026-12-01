@@ -17,7 +17,6 @@ use std::sync::Arc;
 
 use otto_core::agent::{AgentError, CompactionResult, Event};
 use otto_core::model::{EffectCertainty, OperationDisposition, OperationOutcome};
-use tokio::sync::watch;
 use tokio_util::sync::CancellationToken;
 
 use otto::subagent::tasks::TaskError;
@@ -193,8 +192,10 @@ impl<'a> Repl<'a> {
 
         let mut approval_queue = std::collections::VecDeque::<String>::new();
         let mut lines = spawn_reader(input);
-        let mut updates: Option<(Arc<dyn otto_core::mailbox::Mailbox>, watch::Receiver<u64>)> =
-            None;
+        let mut updates: Option<(
+            Arc<dyn otto_core::mailbox::Mailbox>,
+            otto::runtime::workflow_notifications::Updates,
+        )> = None;
         let mut notices = self.controller.notices_changed();
         let mut memory_review = self.controller.memory_review_available_changed();
         let mut memory_review_notice = false;

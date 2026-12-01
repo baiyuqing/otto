@@ -281,10 +281,14 @@ impl Builder {
         }
         let journal = Arc::new(otto_core::mailbox::InMemoryMailbox::new(None));
         let for_path = session.clone();
-        super::super::sidecar_mailbox::install(&journal, &format!(".{extension}"), move || {
-            let path = for_path.path();
-            (!path.is_empty()).then(|| Path::new(&path).with_extension(extension))
-        });
+        super::super::sidecar_mailbox::install_lazy(
+            &journal,
+            &format!(".{extension}"),
+            move || {
+                let path = for_path.path();
+                (!path.is_empty()).then(|| Path::new(&path).with_extension(extension))
+            },
+        );
         if let Some(path) = self.sidecar_path(session, extension)
             && let Some(warning) = super::super::sidecar_mailbox::load(&journal, &path)
         {

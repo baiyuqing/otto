@@ -45,6 +45,7 @@ async fn agent_starts_task_and_pushes_matching_notification() {
     let notification = tasks
         .notifications()
         .remove("t1", NotificationKind::TaskFinished)
+        .expect("persist removal")
         .expect("a task_finished notification");
     assert_eq!(
         notification.text,
@@ -124,6 +125,7 @@ async fn task_finished_notification_carries_usage_and_its_cache_breakdown_presen
     let notification = tasks
         .notifications()
         .remove("t1", NotificationKind::TaskFinished)
+        .expect("persist removal")
         .expect("a task_finished notification");
     assert_eq!(
         notification.usage,
@@ -172,6 +174,7 @@ async fn task_finished_notification_omits_absent_usage() {
     let notification = tasks
         .notifications()
         .remove("t1", NotificationKind::TaskFinished)
+        .expect("persist removal")
         .expect("a task_finished notification");
     assert_eq!(notification.usage, None);
 }

@@ -161,7 +161,7 @@ impl Controller {
             .filter(|prompt| {
                 let started = self.has_input(&prompt.input_id);
                 if started {
-                    queue.forget(&prompt.input_id);
+                    let _ = queue.forget(&prompt.input_id);
                 }
                 !started
             })

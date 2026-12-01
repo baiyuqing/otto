@@ -138,12 +138,14 @@ impl Builder {
         inbox: &Arc<Inbox>,
         warnings: &mut dyn Write,
     ) {
+        if self.no_session {
+            return;
+        }
         // The session owns the inbox, so the hook holds the session weakly.
         let source = session.downgrade();
-        let no_session = self.no_session;
-        crate::runtime::sidecar_mailbox::install(inbox, ".inbox.json", move || {
+        crate::runtime::sidecar_mailbox::install_lazy(inbox, ".inbox.json", move || {
             let path = source.upgrade()?.path();
-            (!no_session && !path.is_empty()).then(|| Path::new(&path).with_extension("inbox.json"))
+            (!path.is_empty()).then(|| Path::new(&path).with_extension("inbox.json"))
         });
         if let Some(path) = self.sidecar_path(session, "inbox.json")
             && let Some(warning) = crate::runtime::sidecar_mailbox::load(inbox, &path)

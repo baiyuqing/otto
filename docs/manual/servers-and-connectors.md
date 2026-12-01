@@ -315,8 +315,9 @@ removes it from the queue and ends it `canceled`. A server-started wake turn
 (`trigger` `task` or `recovery`) starts only when no turn is running or queued.
 `POST .../compact` returns `409 turn_active` while a turn runs or is queued.
 Queued turns are saved with the session before they are accepted (see
-[Sessions](sessions.md#sessions)); `503 input_not_persisted` means the turn could not be
-saved and was not queued. On shutdown, queued turns end `canceled` for the
+[Sessions](sessions.md#sessions)); `503 input_not_persisted` means the turn definitely
+was not saved or queued. `503 input_commit_unknown` means it may be queued;
+retry only with the same `input_id`. On shutdown, queued turns end `canceled` for the
 clients connected then, but stay saved: when the session is next opened they
 run in order, after the interrupted turn's automatic resume, with their
 original turn ids, so `GET .../turns/{turn_id}` and an `input_id` retry find
@@ -440,8 +441,9 @@ visible, stored notice; resubmit them after resolving approval. Accepted
 follow-ups are also saved with the session (see [Sessions](sessions.md#sessions)): when
 the Otto process stops during the task, they run, in order, after the turn
 that automatically resumes it, and a step that already ran is not run again.
-A follow-up that cannot be saved is not queued and `task_queue` returns an
-error. The `otto serve` and ACP turn queues are saved too (see
+A follow-up that definitely cannot be saved is not queued and `task_queue`
+returns an error. An uncertain commit remains queued and the error says not to
+submit different replacement text. The `otto serve` and ACP turn queues are saved too (see
 [Turn queue](servers-and-connectors.md#turn-queue)).
 
 Tool schemas and the applicable operation policy accompany each task request

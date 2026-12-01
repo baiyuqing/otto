@@ -199,7 +199,7 @@ pub(super) async fn run_restored_prompts<B: Backend>(
         .await;
         controller.set_next_input_id(None);
         if let Some(journal) = &journal {
-            journal.forget(&prompt.input_id);
+            let _ = journal.forget(&prompt.input_id);
         }
         result?;
     }

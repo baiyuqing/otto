@@ -209,6 +209,10 @@ async fn invalid_arguments_are_rejected_before_anything_is_stored() {
     let context = context(Some(telegram()));
     let long_text = format!(r#"{{"text":"{}","seconds":5}}"#, "x".repeat(501));
     let long_prompt = format!(r#"{{"prompt":"{}","seconds":5}}"#, "x".repeat(2001));
+    // A valid future timestamp must reach repeat validation, regardless of today's date.
+    let future_at = (chrono::Local::now() + chrono::TimeDelta::days(2))
+        .format("%Y-%m-%d %H:%M")
+        .to_string();
     let cases = [
         (
             r#"{"seconds":5}"#.to_string(),
@@ -250,8 +254,8 @@ async fn invalid_arguments_are_rejected_before_anything_is_stored() {
             "repeat needs `at`",
         ),
         (
-            r#"{"text":"a","at":"2026-12-31 08:00","repeat":"daily"}"#.into(),
-            "at must be",
+            format!(r#"{{"text":"a","at":"{future_at}","repeat":"daily"}}"#),
+            "repeat needs `at` in HH:MM form",
         ),
         (
             r#"{"text":"a","at":"08:00","repeat":"hourly"}"#.into(),

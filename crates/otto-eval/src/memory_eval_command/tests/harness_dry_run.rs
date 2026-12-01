@@ -6,6 +6,7 @@ use super::harness_fixtures::item;
 use crate::memory_eval_command::argument_parsing::{dry_run_items, parse};
 use crate::memory_eval_command::conditions::AGENT_SYSTEM_PROMPT;
 use crate::memory_eval_command::layer_two::labeled_items;
+use crate::memory_eval_command::new_run_id;
 
 fn options(values: &[&str]) -> crate::memory_eval_command::Options {
     let arguments: Vec<String> = values.iter().map(|value| (*value).to_owned()).collect();
@@ -144,6 +145,14 @@ fn condition_d_has_no_case_for_variants_without_a_summary() {
         output.contains("task input bytes (estimate): 0\n"),
         "{output}"
     );
+}
+
+#[test]
+fn generated_run_ids_do_not_collide_within_one_process() {
+    let first = new_run_id();
+    let second = new_run_id();
+    assert_ne!(first, second);
+    assert!(first.contains("Z-p"), "{first}");
 }
 
 #[test]

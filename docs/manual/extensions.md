@@ -424,9 +424,14 @@ Message count, roles, block types, tool call IDs and `is_error` never change. Th
 apply to this request only and are not written to the session messages; the
 next step builds its request from the session again and runs the hook again.
 The changed request then passes the same secret check as every model request,
-so text a hook adds cannot send a known secret. When anything changed, Otto
-appends one `otto.hook.provider_request` record holding the operation ID and
-only the changed values.
+so text a hook adds cannot send a known secret. With automatic compaction and a
+known local context window, Otto also re-estimates changed provider-visible
+content without trusting an older usage anchor. If the hook expanded the
+request beyond the hard input limit, the turn fails before the provider call;
+the hook is not run a second time automatically because it may have external
+effects. Opaque remote-compaction prefixes remain provider-sized. When anything
+changed, Otto appends one `otto.hook.provider_request` record holding the
+operation ID and only the changed values.
 
 `after_provider_call` runs after the request settles, on success and on error.
 `outcome` is `success` or `error`; `message` holds the response's text and tool

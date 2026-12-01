@@ -8,7 +8,7 @@ impl App {
     pub(crate) fn poll_observer(&mut self) {
         self.observer
             .reset_scope(&self.info.workspace, &self.info.session_id);
-        if !self.observer.active
+        if !matches!(&self.screen, Screen::Observer)
             || self.has_surface()
             || !self.connected
             || !self.session_changes.is_empty()

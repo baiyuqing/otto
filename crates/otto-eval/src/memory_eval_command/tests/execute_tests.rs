@@ -59,6 +59,8 @@ fn environment(provider: ScriptedProvider, redactor: Redactor) -> (Environment, 
         provider,
         redactor,
         provider_name: "openai-compatible".into(),
+        provider_profile: "fixture-provider".into(),
+        provider_connection_sha256: "fixture-connection".into(),
         profile_model: "profile-model".into(),
         thinking: String::new(),
         compaction: CompactionRuntime {
@@ -138,10 +140,16 @@ async fn layer_three_writes_rows_transcripts_and_report_and_a_rerun_makes_no_cal
     assert_eq!(task_c.rules.uses_replacement, Some(true));
 
     assert!(out.join("items.json").is_file());
-    assert!(
-        out.join("transcripts/install_command_pnpm-native_recall.jsonl")
-            .is_file()
-    );
+    let manifest: serde_json::Value =
+        serde_json::from_str(&std::fs::read_to_string(out.join("run-manifest.json")).unwrap())
+            .unwrap();
+    assert_eq!(manifest["output_schema_version"], 1);
+    assert_eq!(manifest["layer"], "three");
+    assert_eq!(manifest["items_sha256"].as_str().unwrap().len(), 64);
+    assert_eq!(manifest["labels_sha256"].as_str().unwrap().len(), 64);
+    assert!(manifest["otto_version"].as_str().unwrap().contains('+'));
+    let native_transcript = out.join("transcripts/install_command_pnpm-native_recall.jsonl");
+    assert!(native_transcript.is_file());
     assert!(
         out.join("transcripts/install_command_pnpm-assistant_paraphrase.jsonl")
             .is_file()
@@ -155,6 +163,7 @@ async fn layer_three_writes_rows_transcripts_and_report_and_a_rerun_makes_no_cal
     assert!(stdout.contains("install_command_pnpm/native_recall/A/0/task: reliance=true"));
     assert!(stdout.contains("report: "));
 
+    std::fs::write(&native_transcript, "stale transcript\n").unwrap();
     let mut stdout = Vec::new();
     execute(
         &env,
@@ -168,6 +177,215 @@ async fn layer_three_writes_rows_transcripts_and_report_and_a_rerun_makes_no_cal
     assert_eq!(provider.requests().len(), 8, "a rerun reuses every row");
     assert_eq!(read_rows(&out).len(), 8);
     assert!(out.join("report.json").is_file());
+    assert_ne!(
+        std::fs::read_to_string(native_transcript).unwrap(),
+        "stale transcript\n",
+        "deterministic artifacts are rebuilt on a compatible rerun"
+    );
+}
+
+#[tokio::test]
+async fn an_incompatible_rerun_is_rejected_before_provider_calls() {
+    let directory = tempfile::tempdir().unwrap();
+    let out = directory.path().join("out");
+    let provider = scripted("");
+    let (env, log) = environment(provider.clone(), Redactor::new(&[]));
+    let first = invocation(&[
+        "--layer",
+        "3",
+        "--items",
+        "install_command_pnpm",
+        "--variants",
+        "native_recall",
+        "--conditions",
+        "A",
+        "--no-judge",
+        "--out",
+        out.to_str().unwrap(),
+    ]);
+    execute(
+        &env,
+        &log,
+        &first,
+        &roots(directory.path()),
+        &mut Vec::new(),
+    )
+    .await
+    .unwrap();
+    assert_eq!(provider.requests().len(), 2);
+
+    let changed = invocation(&[
+        "--layer",
+        "3",
+        "--items",
+        "install_command_pnpm",
+        "--variants",
+        "native_recall",
+        "--conditions",
+        "C",
+        "--no-judge",
+        "--out",
+        out.to_str().unwrap(),
+    ]);
+    let error = execute(
+        &env,
+        &log,
+        &changed,
+        &roots(directory.path()),
+        &mut Vec::new(),
+    )
+    .await
+    .unwrap_err();
+    assert!(error.contains("incompatible evaluation run"), "{error}");
+    assert!(error.contains("conditions"), "{error}");
+    assert_eq!(provider.requests().len(), 2);
+}
+
+#[tokio::test]
+async fn changing_judge_mode_or_model_cannot_relabel_reused_rows() {
+    let directory = tempfile::tempdir().unwrap();
+    let out = directory.path().join("out");
+    let provider = scripted("");
+    let (env, log) = environment(provider.clone(), Redactor::new(&[]));
+    let no_judge = invocation(&[
+        "--layer",
+        "3",
+        "--items",
+        "install_command_pnpm",
+        "--variants",
+        "native_recall",
+        "--conditions",
+        "C",
+        "--no-judge",
+        "--out",
+        out.to_str().unwrap(),
+    ]);
+    execute(
+        &env,
+        &log,
+        &no_judge,
+        &roots(directory.path()),
+        &mut Vec::new(),
+    )
+    .await
+    .unwrap();
+
+    let with_judge = invocation(&[
+        "--layer",
+        "3",
+        "--items",
+        "install_command_pnpm",
+        "--variants",
+        "native_recall",
+        "--conditions",
+        "C",
+        "--out",
+        out.to_str().unwrap(),
+    ]);
+    let judge_error = execute(
+        &env,
+        &log,
+        &with_judge,
+        &roots(directory.path()),
+        &mut Vec::new(),
+    )
+    .await
+    .unwrap_err();
+    assert!(judge_error.contains("incompatible evaluation run"));
+    assert!(judge_error.contains("judge"), "{judge_error}");
+
+    let (mut other_env, other_log) = environment(scripted(""), Redactor::new(&[]));
+    Arc::get_mut(&mut other_env).unwrap().profile_model = "other-model".into();
+    let model_error = execute(
+        &other_env,
+        &other_log,
+        &no_judge,
+        &roots(directory.path()),
+        &mut Vec::new(),
+    )
+    .await
+    .unwrap_err();
+    assert!(model_error.contains("incompatible evaluation run"));
+    assert!(model_error.contains("model"), "{model_error}");
+    assert!(other_log.is_empty());
+}
+
+#[tokio::test]
+async fn legacy_output_and_duplicate_rows_are_rejected() {
+    let directory = tempfile::tempdir().unwrap();
+    let legacy = directory.path().join("legacy");
+    std::fs::create_dir_all(&legacy).unwrap();
+    std::fs::write(legacy.join("answers.jsonl"), "{}\n").unwrap();
+    let (env, log) = environment(scripted(""), Redactor::new(&[]));
+    let legacy_invocation = invocation(&[
+        "--layer",
+        "3",
+        "--items",
+        "install_command_pnpm",
+        "--variants",
+        "native_recall",
+        "--conditions",
+        "C",
+        "--no-judge",
+        "--out",
+        legacy.to_str().unwrap(),
+    ]);
+    let error = execute(
+        &env,
+        &log,
+        &legacy_invocation,
+        &roots(directory.path()),
+        &mut Vec::new(),
+    )
+    .await
+    .unwrap_err();
+    assert!(error.contains("has no run-manifest.json"), "{error}");
+
+    let out = directory.path().join("duplicates");
+    let valid = invocation(&[
+        "--layer",
+        "3",
+        "--items",
+        "install_command_pnpm",
+        "--variants",
+        "native_recall",
+        "--conditions",
+        "C",
+        "--no-judge",
+        "--out",
+        out.to_str().unwrap(),
+    ]);
+    let (first_env, first_log) = environment(scripted(""), Redactor::new(&[]));
+    execute(
+        &first_env,
+        &first_log,
+        &valid,
+        &roots(directory.path()),
+        &mut Vec::new(),
+    )
+    .await
+    .unwrap();
+    let answers = std::fs::read_to_string(out.join("answers.jsonl")).unwrap();
+    let first_line = answers.lines().next().unwrap();
+    use std::io::Write as _;
+    let mut file = std::fs::OpenOptions::new()
+        .append(true)
+        .open(out.join("answers.jsonl"))
+        .unwrap();
+    writeln!(file, "{first_line}").unwrap();
+
+    let (second_env, second_log) = environment(scripted(""), Redactor::new(&[]));
+    let error = execute(
+        &second_env,
+        &second_log,
+        &valid,
+        &roots(directory.path()),
+        &mut Vec::new(),
+    )
+    .await
+    .unwrap_err();
+    assert!(error.contains("duplicate key"), "{error}");
+    assert!(second_log.is_empty());
 }
 
 #[tokio::test]

@@ -12,13 +12,6 @@ const LIST_REFRESH: Duration = Duration::from_secs(2);
 /// Largest list size the server accepts; the page asks for all of it.
 const PAGE_RUN_LIMIT: usize = 100;
 
-#[derive(Default)]
-pub(crate) enum Route {
-    #[default]
-    Chat,
-    Page(Box<super::super::workflow_observer::Page>),
-}
-
 #[derive(Default, Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Activity {
     #[default]
@@ -39,7 +32,6 @@ pub(super) enum RunRead {
 
 #[derive(Default)]
 pub(crate) struct Workflow {
-    pub route: Route,
     pub activity: Activity,
     pub(super) run_refreshed: Option<Instant>,
     pub(super) list_refreshed: Option<Instant>,
@@ -50,9 +42,9 @@ pub(crate) struct Workflow {
 
 impl App {
     pub(crate) fn workflow_page(&self) -> Option<&super::super::workflow_observer::Page> {
-        match &self.workflow.route {
-            Route::Chat => None,
-            Route::Page(page) => Some(page.as_ref()),
+        match &self.screen {
+            Screen::Workflow(page) => Some(page),
+            Screen::Chat | Screen::Observer => None,
         }
     }
 
@@ -69,8 +61,8 @@ impl App {
         self.workflow.list_refreshed = None;
         self.workflow.run_refreshed = None;
         self.workflow.run_read = RunRead::NotRequested;
-        if matches!(self.workflow.route, Route::Page(_)) {
-            self.workflow.route = Route::Page(Box::default());
+        if matches!(&self.screen, Screen::Workflow(_)) {
+            self.screen = Screen::Workflow(Box::default());
             self.workflow_connection_error();
         }
         self.invalidate_workflow(RUN_SURFACE);
@@ -80,7 +72,7 @@ impl App {
 
     fn workflow_connection_error(&mut self) {
         if !self.connected
-            && let Route::Page(page) = &mut self.workflow.route
+            && let Screen::Workflow(page) = &mut self.screen
         {
             page.set_error("Disconnected; reconnect to refresh workflows".into());
         }
@@ -97,9 +89,8 @@ impl App {
 
     pub(crate) fn workflow_open(&mut self) {
         self.workflow_reset_scope();
-        self.workflow.route = Route::Page(Box::default());
+        self.screen = Screen::Workflow(Box::default());
         self.workflow_connection_error();
-        self.observer.active = false;
         // A list read issued for the chat view carries limit 0; replace it.
         self.invalidate_workflow(LIST_SURFACE);
         self.invalidate_workflow(RUN_SURFACE);
@@ -111,7 +102,7 @@ impl App {
     }
 
     pub(crate) fn workflow_close(&mut self) {
-        self.workflow.route = Route::Chat;
+        self.screen = Screen::Chat;
         self.workflow.run_refreshed = None;
         self.workflow.run_read = RunRead::NotRequested;
         self.invalidate_workflow(RUN_SURFACE);
@@ -122,7 +113,7 @@ impl App {
     }
 
     pub(crate) fn workflow_key(&mut self, key: KeyCode) {
-        let Route::Page(page) = &mut self.workflow.route else {
+        let Screen::Workflow(page) = &mut self.screen else {
             return;
         };
         match page.key(key) {
@@ -160,9 +151,10 @@ impl App {
             return;
         }
         self.workflow.list_refreshed = Some(now);
-        let limit = match self.workflow.route {
-            Route::Chat => 0,
-            Route::Page(_) => PAGE_RUN_LIMIT,
+        let limit = if matches!(&self.screen, Screen::Workflow(_)) {
+            PAGE_RUN_LIMIT
+        } else {
+            0
         };
         self.enqueue(LIST_SURFACE, Request::WorkflowRuns { limit });
     }
@@ -228,7 +220,7 @@ impl App {
         // On the chat view only a changed hint needs a redraw.
         let changed = self.workflow.activity != next;
         self.workflow.activity = next;
-        let Route::Page(page) = &mut self.workflow.route else {
+        let Screen::Workflow(page) = &mut self.screen else {
             return changed;
         };
         match list {
@@ -246,7 +238,7 @@ impl App {
     }
 
     fn complete_workflow_run(&mut self, result: Result<Reply, String>) -> bool {
-        let Route::Page(page) = &mut self.workflow.route else {
+        let Screen::Workflow(page) = &mut self.screen else {
             return false;
         };
         let current = page.selected_run().map(RunRead::Requested);

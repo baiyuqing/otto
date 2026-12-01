@@ -14,6 +14,39 @@ commit ledger; Git and release tags retain the full history. See the
   migration against concurrent sends. HTTP input admission distinguishes
   definite `input_not_persisted` failures from `input_commit_unknown`.
 
+- The terminal now has one primary-screen state and one FIFO action queue.
+  Local TUI slash actions entered during an active turn are retained and run
+  after orderly cancellation instead of being dropped.
+
+- `otto eval memory-retraction` now gives each output directory a versioned run
+  manifest and single-writer lease. Compatible reruns reuse completed rows and
+  atomically rebuild deterministic artifacts; changed models, settings,
+  datasets, prompts or legacy output directories are rejected instead of being
+  silently mixed into a misleading report. Reports include the full build
+  identity, dataset hashes, compaction settings and per-invocation usage.
+
+- `otto workflow` rejects unrelated session flags and cancels an awaited run
+  on Ctrl-C. Noninteractive services ignore interactive UI preferences, and
+  `--prompt @file` reads at most one byte past its 1 MiB limit.
+- Setup prompts are visible before input. `otto sandbox setup` now explains
+  Seatbelt's denylist and previews command exclusions before saving.
+- `otto serve` retires secondary workspaces' private sandbox directories and
+  no longer blocks unrelated registry queries while composing a workspace.
+
+- Context compaction now budgets the fixed system-prompt and tool overhead,
+  preserves request-local full tool results in automatic checkpoints, and
+  refuses provider-hook expansions that exceed a known hard input limit before
+  sending the request.
+
+- `/sandbox` explains Bash's live filesystem and network boundary and lists
+  active command exclusions. Bash approval titles distinguish one command
+  inside or outside Seatbelt from a saved read grant. A replacement sandbox
+  that is already active reports old-runtime cleanup failure as a warning,
+  not a rejected change.
+
+- Contributor documentation now includes a 10-minute quickstart for routing a
+  change, tracing its contracts and selecting focused verification.
+
 - The terminal input now uses a dim divider and `❯` instead of a titled box,
   freeing one row while keeping queued-input hints and drag-to-copy.
 

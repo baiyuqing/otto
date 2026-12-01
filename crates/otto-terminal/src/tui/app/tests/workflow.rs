@@ -174,7 +174,7 @@ fn workflow_f6_returns_to_existing_observer_and_legacy_f7_still_toggles_it() {
     press(&mut app, &remote, KeyCode::F(7));
     press(&mut app, &remote, KeyCode::F(6));
     assert!(app.workflow_page().is_none());
-    assert!(app.observer.active);
+    assert!(matches!(&app.screen, Screen::Observer));
     app.observer.bindings =
         crate::tui::observer::bindings::Bindings::parse(&otto_core::config::ui::ObserverBindings {
             toggle: "F7".into(),
@@ -183,7 +183,7 @@ fn workflow_f6_returns_to_existing_observer_and_legacy_f7_still_toggles_it() {
         .unwrap();
     press(&mut app, &remote, KeyCode::F(7));
     assert!(app.workflow_page().is_none());
-    assert!(!app.observer.active);
+    assert!(matches!(&app.screen, Screen::Chat));
 }
 
 #[test]
@@ -256,7 +256,7 @@ fn workflow_fixed_f7_coexists_with_custom_subagent_toggle() {
     let (mut app, remote) = app();
     app.observer.bindings = crate::tui::observer::bindings::Bindings::parse(&config).unwrap();
     press(&mut app, &remote, KeyCode::F(8));
-    assert!(app.observer.active);
+    assert!(matches!(&app.screen, Screen::Observer));
     assert!(app.workflow_page().is_none());
     app.handle_key(
         KeyEvent::new(KeyCode::F(7), KeyModifiers::NONE),
@@ -264,5 +264,5 @@ fn workflow_fixed_f7_coexists_with_custom_subagent_toggle() {
         &CancellationToken::new(),
     );
     assert!(app.workflow_page().is_some());
-    assert!(!app.observer.active);
+    assert!(matches!(&app.screen, Screen::Workflow(_)));
 }

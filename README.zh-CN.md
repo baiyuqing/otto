@@ -101,7 +101,8 @@ OpenAI-compatible provider 还需选择接口地址。启动前在进程环境�
 
 ## 参与贡献
 
-先读 [`AGENTS.md`](AGENTS.md)、[代码组织](docs/code-organization.md)和
+先从[贡献者快速上手](docs/development/quickstart.md)开始，再读
+[`AGENTS.md`](AGENTS.md)、[代码组织](docs/code-organization.md)和
 [开发指南](docs/development.md)。使用独立分支与 worktree，安装 Gitleaks 和 Node 后运行
 `make setup-git-hooks`，并执行覆盖改动的检查。仓库没有 CI，PR 必须列出本地验证结果。
 

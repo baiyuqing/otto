@@ -341,6 +341,19 @@ async fn set_thinking_posts_the_level_and_model_summaries_read_provider_rows() {
 }
 
 #[tokio::test]
+async fn session_preserves_the_effective_sandbox_exceptions() {
+    let body = concat!(
+        r#"{"id":"s1","sandbox":{"mode":"seatbelt","network":"denied","bash_available":true,"#,
+        r#""excluded_commands":["acme status"],"inert_read_paths":["~/one"],"skipped_deny_paths":["~/two"]}}"#
+    );
+    let (client, _, _dir) = stub(move |_, _| json_body(StatusCode::OK, body));
+    let info = client.session("s1").await.unwrap().sandbox;
+    assert!(info.bash_boundary().contains("acme status"));
+    assert_eq!(info.inert_read_paths, ["~/one"]);
+    assert_eq!(info.skipped_deny_paths, ["~/two"]);
+}
+
+#[tokio::test]
 async fn session_maps_unknown_sandbox_strings_to_defaults() {
     let body =
         r#"{"id":"s1","sandbox":{"mode":"future","network":"future","bash_available":false}}"#;

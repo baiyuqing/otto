@@ -28,6 +28,9 @@ pub(super) async fn run_attach(
         Ok(socket) => socket,
         Err(message) => return fail(stderr, &loaded.boundary.redact(&message)),
     };
+    if !options.acp && !terminal {
+        return fail(stderr, "--attach requires terminal stdin and stdout");
+    }
     let schedule = startup::open_schedule(storage, &loaded.home, &mut *stderr);
     if options.acp {
         return otto_acp::attach::run(
@@ -41,9 +44,6 @@ pub(super) async fn run_attach(
             cancel,
         )
         .await;
-    }
-    if !terminal {
-        return fail(stderr, "--attach requires terminal stdin and stdout");
     }
     let start = if options.continue_last {
         otto_terminal::tui::attach::Start::Continue

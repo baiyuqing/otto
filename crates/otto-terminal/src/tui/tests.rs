@@ -294,6 +294,48 @@ async fn a_turn_scrolls_on_the_wheel_and_still_cancels_on_esc() {
     assert!(turn.is_cancelled());
 }
 
+#[tokio::test]
+async fn active_turn_commands_remain_queued_after_canceling_the_turn() {
+    let workspace = tempfile::tempdir().expect("workspace");
+    let sessions = tempfile::tempdir().expect("sessions");
+    let controller = otto::fixtures::controller(workspace.path(), sessions.path()).await;
+    let backend = app::Backend::Local(&controller);
+    let mut terminal = Terminal::new(ratatui::backend::TestBackend::new(40, 10)).expect("terminal");
+
+    for line in ["/exit", "/compact", "/login", "/mcp login server"] {
+        let mut app = App::new(&backend);
+        app.start_turn();
+        app.composer.set_input(line);
+        let turn = CancellationToken::new();
+
+        apply_turn_key(
+            &mut app,
+            &mut terminal,
+            TuiEvent::Key(KeyCode::Enter.into()),
+            &turn,
+            &backend,
+        )
+        .await;
+
+        assert!(
+            turn.is_cancelled(),
+            "{line} must stop the active turn first"
+        );
+        let action = app.next_action().expect("command action remains queued");
+        assert!(
+            matches!(
+                (line, action),
+                ("/exit", Action::Exit)
+                    | ("/compact", Action::Compact(_))
+                    | ("/login", Action::Login(_))
+                    | ("/mcp login server", Action::McpLogin(_))
+            ),
+            "wrong queued action for {line}"
+        );
+        assert!(!app.has_actions());
+    }
+}
+
 /// A provider that answers every call with `reply(call number)` and
 /// records the role of each request's last message.
 mod idle_provider {

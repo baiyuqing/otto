@@ -1,6 +1,7 @@
 //! Layer 2: the proposal generator over the labeled dataset with the profile model, scored
 //! by `otto::memory::proposals::evaluation` and judged.
 
+use std::collections::HashSet;
 use std::io::Write;
 use std::sync::Arc;
 use std::time::Duration;
@@ -94,6 +95,10 @@ pub struct ProposalRecord {
 const LABELED_JSONL: &str =
     include_str!("../../../../testdata/memory-eval/proposals/labeled.jsonl");
 
+pub(super) fn embedded_source() -> &'static str {
+    LABELED_JSONL
+}
+
 /// The embedded labeled proposal dataset.
 pub fn labeled_items() -> Result<Vec<LabeledItem>, String> {
     parse_labeled_items(LABELED_JSONL)
@@ -124,7 +129,9 @@ pub async fn run_layer_two<P: Provider + Clone + Send + Sync + 'static>(
     stdout: &mut (dyn Write + Send),
 ) -> Result<Vec<ProposalRecord>, String> {
     let mut rows: Vec<ProposalRecord> = out.read_jsonl(PROPOSALS_FILE)?;
-    for item in labeled_items()? {
+    let items = labeled_items()?;
+    validate_proposal_rows(&rows, &items)?;
+    for item in items {
         if env.cancel.is_cancelled() {
             return Err("canceled".into());
         }
@@ -159,4 +166,29 @@ pub async fn run_layer_two<P: Provider + Clone + Send + Sync + 'static>(
         rows.push(row);
     }
     Ok(rows)
+}
+
+fn validate_proposal_rows(rows: &[ProposalRecord], items: &[LabeledItem]) -> Result<(), String> {
+    let mut names: HashSet<&str> = HashSet::new();
+    for row in rows {
+        if !names.insert(&row.name) {
+            return Err(format!(
+                "proposals.jsonl has duplicate item name {:?}",
+                row.name
+            ));
+        }
+        let Some(item) = items.iter().find(|item| item.name == row.name) else {
+            return Err(format!(
+                "proposals.jsonl item {:?} is outside the run manifest",
+                row.name
+            ));
+        };
+        if row.category != item.category {
+            return Err(format!(
+                "proposals.jsonl item {:?} has category {:?}, expected {:?}",
+                row.name, row.category, item.category
+            ));
+        }
+    }
+    Ok(())
 }

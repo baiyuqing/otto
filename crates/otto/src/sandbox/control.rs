@@ -25,7 +25,9 @@ pub trait SandboxControl: Send + Sync {
 
     /// Re-reads the sandbox configuration and applies it, returning the state
     /// that is now in effect. On failure the previous sandbox stays in force
-    /// and the message says why.
+    /// and the message says why. A replacement already published returns
+    /// `Ok` even if retiring the old runtime failed; the receipt flags that
+    /// cleanup warning so a caller does not undo the accepted configuration.
     async fn reload(&self) -> Result<SandboxInfo, String>;
 
     /// The read denylist in effect, `None` when no Seatbelt sandbox runs.

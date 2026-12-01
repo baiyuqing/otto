@@ -311,6 +311,73 @@ fn sigterm_migrates_a_lease_managed_session_and_a_later_resume_takes_over_immedi
     );
 }
 
+/// Hold a local provider connection open. SIGINT must cancel and persist the
+/// workflow before the CLI exits, without needing the provider to reply.
+#[test]
+fn sigint_cancels_the_awaited_workflow_and_reports_its_durable_state() {
+    let home = tempfile::tempdir().unwrap();
+    let workspace = tempfile::tempdir().unwrap();
+    let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+    configure(
+        home.path(),
+        &format!("http://{}", listener.local_addr().unwrap()),
+        false,
+    );
+    let agent = home.path().join(".otto/agents/review");
+    std::fs::create_dir_all(&agent).unwrap();
+    std::fs::write(
+        agent.join("AGENT.md"),
+        "---\nname: review\ndescription: Review fixture.\ntools: read\n---\nReview.",
+    )
+    .unwrap();
+    let flows = home.path().join(".otto/workflows");
+    std::fs::create_dir_all(&flows).unwrap();
+    std::fs::write(
+        flows.join("review.toml"),
+        "version=1\n[[steps]]\nid='one'\nagent='review'\nprompt='Review.'\n",
+    )
+    .unwrap();
+    let mut cmd = Command::new(env!("CARGO_BIN_EXE_otto"));
+    cmd.env_clear()
+        .env("HOME", home.path())
+        .env("PATH", "/usr/bin:/bin")
+        .env("SHELL", "/bin/sh")
+        .env("OTTO_API_KEY", "synthetic-test-value")
+        .env("OTTO_UI", "tui")
+        .current_dir(workspace.path())
+        .args(["workflow", "--sandbox", "off"])
+        .stdout(std::process::Stdio::piped());
+    let mut child = cmd.args(["run", "review"]).spawn().unwrap();
+    listener.set_nonblocking(true).unwrap();
+    let _connection = wait_for(
+        || listener.accept().ok(),
+        Duration::from_secs(10),
+        "workflow model request",
+    );
+    // SAFETY: signal the child spawned above, not the test process.
+    assert_eq!(unsafe { libc::kill(child.id() as i32, libc::SIGINT) }, 0);
+    assert_eq!(
+        wait_exit(&mut child, Duration::from_secs(10)).code(),
+        Some(130)
+    );
+    let view: serde_json::Value = serde_json::from_reader(child.stdout.take().unwrap()).unwrap();
+    assert_eq!(view["run"]["status"], "canceled");
+    let id = view["run"]["id"].as_str().unwrap();
+    let status = Command::new(env!("CARGO_BIN_EXE_otto"))
+        .env_clear()
+        .env("HOME", home.path())
+        .env("PATH", "/usr/bin:/bin")
+        .env("SHELL", "/bin/sh")
+        .env("OTTO_API_KEY", "synthetic-test-value")
+        .current_dir(workspace.path())
+        .args(["workflow", "--sandbox", "off", "status", id])
+        .output()
+        .unwrap();
+    assert!(status.status.success());
+    let persisted: serde_json::Value = serde_json::from_slice(&status.stdout).unwrap();
+    assert_eq!(persisted["run"]["status"], "canceled");
+}
+
 /// S9(c): with `[failover] enabled = false`, a `SIGTERM` has no lease to migrate and no
 /// running `otto serve` to cancel cleanly, so `Terminate::on_signal` decides
 /// `Die` and the process is killed by the signal.

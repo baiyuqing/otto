@@ -115,7 +115,7 @@ impl<P: Provider, T: ToolExecutor, S: Session> Agent<P, T, S> {
         }
 
         if !self
-            .compact_after_overflow(&original_overflow, emit, control)
+            .compact_after_overflow(&original_overflow, state, emit, control)
             .await?
         {
             return Err(original_overflow);
@@ -170,7 +170,7 @@ impl<P: Provider, T: ToolExecutor, S: Session> Agent<P, T, S> {
         state.proactive_attempted = true;
         // Compaction futures live on the heap so the local and remote
         // compaction state machines do not enlarge every turn future.
-        match Box::pin(self.compact_locked(reason, "", emit, control)).await {
+        match Box::pin(self.compact_locked(reason, "", Some(state), emit, control)).await {
             Err(error) if error.is_nothing_to_compact() => {
                 emit(Event::CompactionCompleted {
                     compaction: CompactionResult {
@@ -225,11 +225,18 @@ impl<P: Provider, T: ToolExecutor, S: Session> Agent<P, T, S> {
     pub(super) async fn compact_after_overflow(
         &self,
         original_overflow: &AgentError,
+        state: &RunDispatchState,
         emit: EventSink<'_>,
         control: &dyn OperationControl,
     ) -> Result<bool, AgentError> {
-        let Err(compaction_error) =
-            Box::pin(self.compact_locked(CompactionReason::Overflow, "", emit, control)).await
+        let Err(compaction_error) = Box::pin(self.compact_locked(
+            CompactionReason::Overflow,
+            "",
+            Some(state),
+            emit,
+            control,
+        ))
+        .await
         else {
             return Ok(true);
         };
@@ -460,10 +467,8 @@ impl<P: Provider, T: ToolExecutor, S: Session> Agent<P, T, S> {
         (request, estimate)
     }
 
-    /// Runs one provider call. `before_provider_call` and
-    /// `after_provider_call` run around it. A failure reports whether any
-    /// output reached the user, which decides whether an overflow may be
-    /// retried: a partly delivered answer must not be replaced by a second one.
+    /// Runs one provider call with hooks. A failure reports whether output
+    /// reached the user, deciding whether an overflow may be retried.
     pub(super) async fn complete_normal_provider_attempt(
         &self,
         request: Request,
@@ -502,6 +507,9 @@ impl<P: Provider, T: ToolExecutor, S: Session> Agent<P, T, S> {
             Ok(request) => request,
             Err(error) => return Err(AttemptFailure::before_output(error)),
         };
+        hooked
+            .check_hard_input_limit(&guarded_request, &self.options.compaction)
+            .map_err(AttemptFailure::before_output)?;
         self.record_sent_request(&guarded_request, state);
         let mut diagnostic = crate::diagnostics::Observation::start(
             self.options.diagnostics.as_ref(),

@@ -126,13 +126,12 @@ pub async fn run_with_extensions(
     if options.prompt_set
         && let Some(path) = prompt.strip_prefix('@')
     {
-        match std::fs::read(path) {
+        match std::fs::File::open(path).and_then(read_prompt_bytes) {
             Ok(data) if data.len() > MAX_PROMPT_BYTES => {
                 return fail(
                     stderr,
                     &format!(
-                        "read prompt: file is too large ({} bytes); maximum is {} bytes",
-                        data.len(),
+                        "read prompt: file is too large; maximum is {} bytes",
                         MAX_PROMPT_BYTES
                     ),
                 );
@@ -239,16 +238,18 @@ pub async fn run_with_extensions(
         listed_session_path = true;
     }
 
-    let ui_mode = match resolve_ui_mode(&loaded.config, &configured.environment, &options.ui) {
-        Ok(mode) => mode,
-        Err(error) => return fail(stderr, &loaded.boundary.redact(&error.to_string())),
-    };
     let mut frontend = Frontend::Once;
-    if !options.prompt_set && !options.acp {
-        frontend = match select_frontend(ui_mode, terminal) {
-            Ok(frontend) => frontend,
-            Err(message) => return fail(stderr, &loaded.boundary.redact(&message)),
+    if !options.acp && !options.serve && workflow_command.is_none() && eval_command.is_none() {
+        let ui_mode = match resolve_ui_mode(&loaded.config, &configured.environment, &options.ui) {
+            Ok(mode) => mode,
+            Err(error) => return fail(stderr, &loaded.boundary.redact(&error.to_string())),
         };
+        if !options.prompt_set {
+            frontend = match select_frontend(ui_mode, terminal) {
+                Ok(frontend) => frontend,
+                Err(message) => return fail(stderr, &loaded.boundary.redact(&message)),
+            };
+        }
     }
 
     let sandbox_driver_override = options.sandbox_set.then(|| options.sandbox.clone());
@@ -405,7 +406,8 @@ pub async fn run_with_extensions(
             crate::workflow::build_controller(Arc::clone(&builder), &resolved, stderr).await;
         let result = match controller {
             Ok(controller) => {
-                let result = crate::workflow::run_command(command, &controller, stdout).await;
+                let result =
+                    crate::workflow::run_interruptible(command, &controller, stdout, cancel).await;
                 controller.close().await;
                 result
             }
@@ -428,11 +430,8 @@ pub async fn run_with_extensions(
         if sandbox_error.is_err() || approval_error.is_some() {
             return fail(stderr, "close sandbox: sandbox runtime close failed");
         }
-        if cancel.is_cancelled() {
-            return 130;
-        }
         return match result {
-            Ok(()) => 0,
+            Ok(exit) => exit,
             Err(error) => fail(stderr, &builder.redact_error(&error, Some(&resolved))),
         };
     }

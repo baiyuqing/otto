@@ -185,7 +185,8 @@ async fn serve_listens_on_loopback_tcp_behind_the_token() {
         replies: vec![text_reply("served")],
         served: Arc::new(AtomicUsize::new(0)),
     });
-    let fixture = fixture(&base_url, "");
+    let mut fixture = fixture(&base_url, "");
+    fixture.environment.push(b"OTTO_UI=tui".to_vec()); // Personal UI preference does not apply to serve.
     let cancel = CancellationToken::new();
     let (stdout, stderr, handle) =
         run_serve(&fixture, &["--listen", "127.0.0.1:0"], cancel.clone()).await;

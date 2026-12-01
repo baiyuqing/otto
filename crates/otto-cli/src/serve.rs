@@ -261,7 +261,19 @@ pub async fn run(
     }
     let close_error = server.close().await.err();
     delivery.shutdown().await;
-    let sandbox_error = control.close().await.err();
+    // All sessions, workflows and deliveries have stopped. Report close
+    // failures from every loaded sandbox, not just the startup workspace.
+    let mut sandbox_failed = control.close().await.is_err();
+    for (path, host) in workspaces.list().await {
+        if path != workspaces.startup {
+            if let Some(reloader) = &host.reloader {
+                sandbox_failed |= reloader.control.close().await.is_err();
+            }
+            if let Some(setup) = &host.delivery_setup {
+                sandbox_failed |= setup.executor.close().is_err();
+            }
+        }
+    }
 
     let redact = |message: &str| -> String { format!("serve: {message}") };
     if let Some(message) = serve_error {
@@ -270,7 +282,7 @@ pub async fn run(
     if let Some(message) = close_error {
         return fail(stderr, &redact(&message));
     }
-    if sandbox_error.is_some() {
+    if sandbox_failed {
         return fail(stderr, "close sandbox: sandbox runtime close failed");
     }
     0

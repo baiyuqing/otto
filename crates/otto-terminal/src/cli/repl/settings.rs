@@ -221,8 +221,9 @@ impl<'a> Repl<'a> {
     }
 
     fn print_sandbox(&mut self, info: otto::sandbox::info::SandboxInfo) {
-        let _ = writeln!(self.stdout, "Sandbox: {}", info.summary());
+        let _ = writeln!(self.stdout, "Sandbox: {}", info.reload_summary());
         self.print_sandbox_read_notes(&info);
+        let _ = writeln!(self.stdout, "{}", info.bash_boundary());
         let reason = info.reason_code();
         if !reason.is_empty() {
             let _ = writeln!(self.stdout, "Sandbox reason: {reason}");

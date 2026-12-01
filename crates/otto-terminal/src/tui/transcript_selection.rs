@@ -169,7 +169,7 @@ fn bounds(drag: Drag) -> ((u16, usize), (u16, usize)) {
 /// Called by the shared animation predicate in idle, attached and active-turn loops.
 /// The next frame maps the stationary pointer into the newly scrolled viewport.
 pub(crate) fn tick(app: &mut App) {
-    if app.observer.active || app.has_surface() {
+    if matches!(&app.screen, super::app::Screen::Observer) || app.has_surface() {
         app.transcript_selection.reset();
         return;
     }

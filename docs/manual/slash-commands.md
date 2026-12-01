@@ -59,10 +59,15 @@ Shared commands:
   Use `unset` or `default` to omit the provider reasoning-effort field.
 - `/compact [focus]` creates a manual context checkpoint, or reports
   `[context] no-op` when nothing can be compacted.
-- `/sandbox` shows the sandbox state now in effect. `/sandbox reload` re-reads
+- `/sandbox` explains where ordinary Bash commands can read and write, the active
+  network policy, and (when reported by the runtime) which command rules run
+  outside Seatbelt. Inspecting it does not grant access or reload the file.
+  `/sandbox reload` re-reads
   `[sandbox]` from the config file and applies it to the running process,
   printing the new state. It is rejected while a turn is in flight, and a
-  failed reload keeps the previous sandbox in place. `allow_env` and `driver`
+  rejected replacement leaves the previous sandbox in place. A warning that
+  the previous sandbox failed to clean up means the **new** policy is active;
+  it does not undo a saved change. `allow_env` and `driver`
   changes, and a sandbox that was unavailable at startup, still need a restart.
 - `/sandbox` also lists each `read_paths` entry that is not below any denied
   path (`Sandbox read_paths <path>: not below any denied path; remove it from
@@ -159,6 +164,10 @@ Shared commands:
   tasks in only the current session; `/tasks` remains accepted as a compatibility
   alias for the list.
 - `/exit` exits when idle (REPL EOF also exits).
+
+In the local TUI, entering `/compact`, `/login`, `/mcp login`, or `/exit` while
+an agent turn is active requests orderly cancellation first, then runs the
+command after the turn driver finishes cleanup.
 
 TUI-only commands:
 

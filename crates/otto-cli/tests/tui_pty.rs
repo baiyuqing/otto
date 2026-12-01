@@ -130,6 +130,48 @@ fn serve_with_held_second_turn(
 }
 
 #[test]
+fn setup_wizards_display_their_questions_before_waiting_for_input() {
+    for (args, dialogue) in [
+        (
+            &["setup"][..],
+            &[
+                ("Provider [", "chatgpt"),
+                ("Model ID (required):", "synthetic"),
+                ("[save / cancel]", "cancel"),
+            ][..],
+        ),
+        (
+            &["sandbox", "setup"][..],
+            &[
+                ("Allow network access?", "n"),
+                ("Add GitHub CLI access?", "n"),
+                ("[check / save / cancel]", "cancel"),
+            ][..],
+        ),
+    ] {
+        let home = tempfile::tempdir().unwrap();
+        let mut command = Command::new(env!("CARGO_BIN_EXE_otto"));
+        command
+            .env_clear()
+            .env("HOME", home.path())
+            .env("PATH", "/usr/bin:/bin")
+            .env("SHELL", "/bin/sh")
+            .current_dir(home.path())
+            .args(args);
+        let (mut master, mut child, output) = binary_harness::pty::spawn(command);
+        for (question, answer) in dialogue {
+            wait_for_raw_bytes(&output, question.as_bytes());
+            writeln!(master, "{answer}").unwrap();
+        }
+        wait_until(&output, "wizard exit", |_| {
+            child.try_wait().unwrap().is_some()
+        });
+        assert!(child.wait().unwrap().success());
+        assert!(!home.path().join(".config/otto/config.toml").exists());
+    }
+}
+
+#[test]
 fn screen_handles_carriage_return_and_line_feed() {
     let mut screen = Screen::new(4, 2);
 

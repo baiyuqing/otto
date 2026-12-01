@@ -18,7 +18,12 @@ use super::tool_executors::NoTools;
 pub struct EvalEnvironment<P> {
     pub provider: P,
     pub redactor: Redactor,
+    /// API type passed to the agent (`claude`, `openai-compatible` or `chatgpt`).
     pub provider_name: String,
+    /// Provider profile name from the selected `<provider>/<model>` selector.
+    pub provider_profile: String,
+    /// SHA-256 identity of the resolved provider connection, excluding credentials.
+    pub provider_connection_sha256: String,
     /// The profile model: task answers and judging.
     pub profile_model: String,
     pub thinking: String,

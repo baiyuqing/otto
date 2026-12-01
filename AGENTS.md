@@ -6,6 +6,10 @@ add to these. Use the [ownership map](docs/code-organization.md) and
 inventories here. Otto prefers `AGENTS.md` over `CLAUDE.md` and rejects an
 instruction file over 16 KiB or combined instructions over 64 KiB.
 
+New contributors and coding agents can follow the
+[contributor quickstart](docs/development/quickstart.md) to route a change,
+trace its contract and select focused verification.
+
 ## Find the owner
 
 | Change | Start here |

@@ -606,7 +606,14 @@ Rules and defaults:
   malformed-response failures are surfaced rather than hidden by a second
   local request.
 - For local compaction, reasoning the model returns with a summary is
-  discarded; only the summary text is stored in the checkpoint.
+  discarded; only the summary text is stored in the checkpoint. The retained
+  message budget first deducts the fixed post-checkpoint system prompt, tool
+  definitions and summary-message envelope. If those fixed parts leave no room
+  for the newest turn, automatic compaction fails before spending a summary
+  request on a checkpoint that cannot fit.
+- Automatic local and remote compaction use the same request-local full tool
+  results as the ordinary request when a stored result is only a shortened
+  transcript preview.
 - `reserve_tokens = 16384` and `keep_recent_tokens = 20000` are the defaults.
 - `context_window` and `compaction_window` must be at least `4096` when set.
 - `compaction_window` requires `context_window` and must not exceed it.

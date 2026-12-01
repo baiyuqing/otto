@@ -51,6 +51,8 @@ async fn sandbox_shows_the_current_state_without_reloading() {
         "{stdout}"
     );
     assert_eq!(stderr, "");
+    assert!(stdout.contains("not limited to the workspace"), "{stdout}");
+    assert!(stdout.contains("admitted worktrees"), "{stdout}");
     assert_eq!(*calls.lock().expect("calls"), 0);
 }
 

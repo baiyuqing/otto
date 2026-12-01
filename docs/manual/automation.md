@@ -159,7 +159,10 @@ server owns the workspace lock, use those surfaces rather than a second
 global flags that select the workspace and runtime (`--cwd`, `--config`,
 `--model`) go before the command, as in `otto workflow --model PROVIDER/ID
 resume RUN_ID`; `resume` and `fork` need the `--model` the run was started
-with.
+with. Session actions such as `--archive` and `--attach` are rejected on
+workflow commands. Ctrl-C while the CLI is waiting for an active run cancels
+that run, waits for the cancellation to be recorded, prints its state and
+exits 130. If the run already finished, its actual state is reported instead.
 
 Recovery is deliberately conservative. A run never stays `running` without
 an owner:

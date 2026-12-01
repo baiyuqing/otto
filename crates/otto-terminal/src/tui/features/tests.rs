@@ -321,6 +321,35 @@ fn agent_collection_selection_tracks_the_row_id_after_refresh_reorders_rows() {
 }
 
 #[test]
+fn sandbox_document_shows_effective_exclusions_and_path_notes() {
+    let mut sandbox = otto::fixtures::seatbelt_info(otto::sandbox::info::SandboxNetwork::Denied);
+    sandbox.excluded_commands = Some(vec!["acme status".into()]);
+    sandbox.skipped_deny_paths = vec!["~/synthetic".into()];
+    let info = Info {
+        sandbox,
+        ..Info::default()
+    };
+    for attached in [false, true] {
+        let Transition::Push(doc) = Catalog::default()
+            .open("/sandbox", &info, attached)
+            .unwrap()
+        else {
+            panic!("expected a read-only document");
+        };
+        let text = doc.view().document;
+        for expected in [
+            "network denied",
+            "not limited to the workspace",
+            "acme status",
+            "~/synthetic",
+            "not applied",
+        ] {
+            assert!(text.contains(expected), "{text}");
+        }
+    }
+}
+
+#[test]
 fn sandbox_exclude_runs_inline_but_read_grants_still_require_confirmation() {
     let catalog = Catalog::default();
     for entry in ["gh *", "'gh *'", "\"gh *\""] {

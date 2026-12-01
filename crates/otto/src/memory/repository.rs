@@ -27,6 +27,12 @@ impl Default for MemoryOptions {
 
 /// Persists memory domain operations without exposing a backend to the service.
 pub trait MemoryStore: Send + Sync {
+    fn refresh_indexes(&self) -> Result<()> {
+        Ok(())
+    }
+    fn directory(&self) -> Option<&std::path::Path> {
+        None
+    }
     fn identity(&self) -> Result<super::StoreIdentity>;
     fn encryption_at_rest(&self) -> bool {
         false

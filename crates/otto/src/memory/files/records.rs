@@ -479,7 +479,7 @@ impl FileStore {
                 forgotten_at: request.forgotten_at,
             };
             self.tombstone_record(&tombstone)?;
-            let cleanup = self.forget_cleanup(snapshot, &tombstone, request.forgotten_at)?;
+            let cleanup = self.forget_cleanup(snapshot, &tombstone, request.forgotten_at, None)?;
             Ok(ForgetOutcome { tombstone, cleanup })
         })
     }

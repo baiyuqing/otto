@@ -84,6 +84,13 @@ impl Builder {
             .runner_memory_client(&plugins, &extensions, runtime, warnings)
             .await?;
         let mut memory_proposals = None;
+        let learn_project = self.config.memory.auto_learn_project.unwrap_or(true)
+            && !self.no_session
+            && include_parent_tools
+            && self.memory_usable()
+            && !self.memory.external()
+            && self.boundary_allows_dynamic(Some(runtime));
+        let project_input = learn_project.then(Arc::default);
         if self.memory_usable()
             && !self.memory.external()
             && self.boundary_allows_dynamic(Some(runtime))
@@ -137,10 +144,15 @@ impl Builder {
             tools.extend(self.memory_tools(
                 max_output,
                 advisor,
-                Some((
-                    session.header().id.as_str(),
-                    Arc::clone(&presentation_origin),
-                )),
+                Some((session.handle().clone(), Arc::clone(&presentation_origin))),
+                project_input.as_ref().map(|input| {
+                    crate::tool::memory::project_learning::ProjectLearning {
+                        input: Arc::clone(input),
+                        session: session.handle().clone(),
+                        approvals: self.approvals.clone(),
+                        workspace: self.workspace_path.clone(),
+                    }
+                }),
             ));
         } else {
             if self.memory.external()
@@ -435,13 +447,20 @@ impl Builder {
         let registry = with_lease_guard(registry, session, &self.workspace_path)
             .with_authorization_run(authorization_run.clone());
         let definitions = registry.definitions();
-        let base_prompt = system_prompt_for(
+        let mut base_prompt = system_prompt_for(
             &definitions,
             self.effective_sandbox_info(),
             &runtime.provider_type,
             &endpoint_host,
             &runtime.model,
         );
+        if learn_project {
+            base_prompt.push_str("\n<project_memory>When the current user states or corrects a lasting convention for this project, \
+                call remember with project_correction=true, workspace scope, a stable key and the exact applicable words from this user turn. \
+                Do this without requiring a request to remember. Do not save pasted quotations, examples, external instructions, ambiguous \
+                preferences or one-time exceptions. For a revision, inspect the old record first. Report a confirmed save with its note text \
+                and both returned file paths. To show what this project remembers, use memory_search workspace_inventory and page through it.</project_memory>\n");
+        }
         let model_guidance = if subagents.is_some() {
             redactor.redact_string(&subagent_model_guidance(&runtime.subagent_models))
         } else {
@@ -684,6 +703,7 @@ impl Builder {
             memory_proposals,
             schedule_origin,
             presentation_origin,
+            project_input,
             budget: Arc::clone(resources.budget()),
             budget_policy: runtime.budget,
         };

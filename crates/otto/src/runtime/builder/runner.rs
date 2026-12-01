@@ -583,6 +583,7 @@ impl Runner {
             memory_proposals: None,
             schedule_origin: Default::default(),
             presentation_origin: Default::default(),
+            project_input: None,
             budget,
             budget_policy,
         }

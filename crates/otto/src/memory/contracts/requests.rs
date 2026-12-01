@@ -2,7 +2,7 @@
 
 use super::*;
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Default)]
 pub struct ListRequest {
     /// An explicit administrative request to enumerate every stored scope.
     /// An empty `scopes` list without this flag remains an empty result.

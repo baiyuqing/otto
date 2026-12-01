@@ -336,6 +336,11 @@ pub(crate) fn service_definition(operation: Operation) -> ToolDefinition {
     if let Some(parameters) = &definition.parameters {
         let mut schema: serde_json::Value =
             serde_json::from_str(parameters.get()).expect("tool schema");
+        if let Some(properties) = schema["properties"].as_object_mut() {
+            properties.remove("workspace_inventory");
+            properties.remove("cursor");
+            properties.remove("project_correction");
+        }
         schema["properties"]["opaque_revision"] = json!({"type":"string", "description":"Opaque service revision returned by memory_search; \
             required when base_revision is nonzero or revision is supplied"});
         schema["properties"]["key"] = json!({"type":["string", "null"], "description":"Nullable semantic conflict key, 1..128 lower-case ASCII alphanumeric \

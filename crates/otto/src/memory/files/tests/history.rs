@@ -272,6 +272,10 @@ fn open_removes_history_that_survives_next_to_a_tombstone() {
     let (dir, store) = open_temp();
     let scope = user(&store);
     three_revisions(&store, &scope);
+    let pending = proposal(&scope, "interrupted", CandidateAction::Update, "rec-1", 3);
+    store.propose(&[pending]).unwrap();
+    let pending_path = store.root().join("candidates/interrupted.json");
+    let pending_bytes = fs::read(&pending_path).unwrap();
     store
         .forget(&StoreForgetRequest {
             reference: record_ref(&scope, "rec-1"),
@@ -282,10 +286,19 @@ fn open_removes_history_that_survives_next_to_a_tombstone() {
     let leftover = store.root().join("history/rec-1");
     fs::create_dir_all(&leftover).unwrap();
     fs::write(leftover.join("1.md"), "leftover").unwrap();
+    // Reconstruct the files present just after tombstone publication.
+    fs::remove_file(store.root().join("candidates/archive/interrupted.json")).unwrap();
+    fs::write(&pending_path, pending_bytes).unwrap();
     let root = store.root().to_path_buf();
     drop(store);
     let reopened = FileStore::open(&root, Default::default()).unwrap();
     assert!(!leftover.exists());
+    assert!(!pending_path.exists());
+    let receipt = reopened
+        .get_candidate(&candidate_ref(&scope, "interrupted"))
+        .unwrap();
+    assert_eq!(receipt.state, CandidateState::Rejected);
+    assert!(receipt.proposed.text.is_empty());
     assert!(reopened.get_tombstone(&record_ref(&scope, "rec-1")).is_ok());
     drop(dir);
 }

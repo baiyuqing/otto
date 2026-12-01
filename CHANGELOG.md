@@ -7,6 +7,10 @@ commit ledger; Git and release tags retain the full history. See the
 
 ## Unreleased
 
+- With the built-in files backend, Otto can save a project convention from
+  an ordinary user turn and recall it in a new session in the same workspace.
+  Save receipts show the record and the project's generated Markdown index.
+
 - Durable mailboxes now expose entries only after a successful or explicitly
   uncertain commit, retain entries when acknowledgement persistence fails,
   fsync sidecar deletion, validate and bound restored queues, assign stable IDs

@@ -85,6 +85,14 @@ pub(super) fn render_event(stdout: &mut dyn Write, stderr: &mut dyn Write, event
                     let _ = writeln!(stdout, "{line}");
                 }
             }
+            if tool_name == "remember"
+                && !result.is_error
+                && result.content.starts_with("Saved project memory: ")
+            {
+                for path in result.content.lines().skip(1) {
+                    let _ = writeln!(stdout, "{path}");
+                }
+            }
         }
         Event::CompactionCompleted { compaction } => {
             let _ = write!(stdout, "{}", compaction_line(compaction));

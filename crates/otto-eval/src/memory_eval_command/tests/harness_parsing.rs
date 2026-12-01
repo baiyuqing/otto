@@ -138,7 +138,9 @@ fn a_flag_without_a_value_is_rejected() {
 #[test]
 fn eval_routes_each_target_to_its_parser() {
     let memory = parse_command(&arguments(&["memory-retraction", "--layer", "2"])).unwrap();
-    let EvalCommand::MemoryRetraction(invocation) = memory;
+    let EvalCommand::MemoryRetraction(invocation) = memory else {
+        panic!("expected memory-retraction")
+    };
     assert_eq!(invocation.options.layer, Layer::Two);
     let message = parse_command(&arguments(&["view-tree", "build"])).expect_err("rejected");
     assert!(message.contains("unknown eval target"), "{message}");

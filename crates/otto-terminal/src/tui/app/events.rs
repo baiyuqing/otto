@@ -74,6 +74,9 @@ impl App {
             ),
             "tool_call_finished" => {
                 let result = event.result.clone().unwrap_or_default();
+                let saved_memory = event.tool_name == "remember"
+                    && !result.is_error
+                    && result.content.starts_with("Saved project memory: ");
                 let approval = if !self.attached {
                     let parsed = ToolResult {
                         content: result.content.clone(),
@@ -96,6 +99,9 @@ impl App {
                         request.justification,
                         request.read_path,
                     ));
+                }
+                if saved_memory {
+                    self.push_system(result.content);
                 }
             }
             "compaction_completed" => {

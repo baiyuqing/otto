@@ -100,7 +100,10 @@ fn pending_origin(origin: Option<Origin>) -> bool {
 }
 
 fn decision_origin(origin: Option<Origin>) -> bool {
-    matches!(origin, Some(Origin::Human) | Some(Origin::Migration))
+    matches!(
+        origin,
+        Some(Origin::Human | Origin::Migration | Origin::ApprovalPolicy)
+    )
 }
 
 pub(crate) fn provenance_zero(value: &Provenance) -> bool {

@@ -16,6 +16,7 @@ mod memory_binding;
 mod provider_capture;
 mod report;
 mod run_manifest;
+pub(crate) use run_manifest::provider_connection_sha256;
 mod transcripts;
 
 #[cfg(test)]
@@ -103,7 +104,7 @@ pub async fn run(
         redactor,
         provider_name: runtime.provider_type.clone(),
         provider_profile: runtime.provider_name.clone(),
-        provider_connection_sha256: run_manifest::provider_connection_sha256(runtime),
+        provider_connection_sha256: provider_connection_sha256(runtime),
         profile_model: runtime.model.clone(),
         thinking: runtime.thinking.clone(),
         compaction: runtime.compaction,

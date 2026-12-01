@@ -148,6 +148,27 @@ scope/kind/key records resolve to the later `updated_at`; tombstones always
 suppress their records. Prefer `/remember` over writing files manually.
 Workspace identity is described under [automation](automation.md#workspace-identity).
 
+**Learning project conventions.** In a persistent conversation using the files
+backend, tell Otto the project rule in your own words, for example: “In this
+project, change the template before regenerating the schema.” You do not need
+to ask it to remember. Otto can propose the words from that turn, with the
+source session and message ID. The session's approval policy still applies.
+A one-time exception or pasted example is not a project rule.
+
+After a confirmed save, the terminal shows the text and two locations:
+`~/.otto/memory/records/<id>.md` contains the note;
+`~/.otto/memory/workspaces/<scope-directory>/MEMORY.md` groups the project's
+active notes by topic and links to each record. A served session identifies
+the server location. Ask “What do you remember about this project?” to list
+the notes, or ask to correct or forget one. Forgetting does not delete the
+original conversation. New sessions in this workspace can recall these
+conventions within the configured recall limits, including on differently
+worded tasks.
+
+To stop learning new conventions while keeping recall and explicit memory
+requests, set `auto_learn_project = false` in the user or managed `[memory]`
+configuration and restart Otto. Project configuration cannot enable it.
+
 Writes lock for up to `[memory.turso].busy_timeout` (5 s by default), recheck
 revision/key constraints and rename temporary files into place. Revision
 checks compare numbers only: a hand edit without a revision increment can be
@@ -163,6 +184,7 @@ cannot write this out-of-workspace store; explicit unsandboxed access can.
 ```toml
 [memory]
 enabled = true
+auto_learn_project = true
 backend = "files"
 required = false
 recall_tokens = 2000

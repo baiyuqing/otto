@@ -29,6 +29,7 @@ const MAX_RECALL_RECORDS: i64 = 64;
 #[serde(deny_unknown_fields)]
 pub struct Memory {
     pub enabled: Option<bool>,
+    pub auto_learn_project: Option<bool>,
     #[serde(default)]
     pub backend: String,
     #[serde(default)]
@@ -209,6 +210,12 @@ mod tests {
         assert_eq!(runtime.max_results, 12);
         assert_eq!(runtime.store_busy_timeout, Duration::ZERO);
         assert!(runtime.workspace_ids.is_empty());
+    }
+
+    #[test]
+    fn project_learning_can_be_disabled_without_disabling_recall() {
+        let file: File = toml::from_str("[memory]\nauto_learn_project = false").unwrap();
+        assert!(resolve_memory(&file, &env("/home/u")).unwrap().enabled);
     }
 
     #[test]

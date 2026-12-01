@@ -354,6 +354,14 @@ impl Controller {
                     let _ = events.send(event);
                 };
                 let run = async {
+                    let _input = if matches!(&step, Some(Step::Text(_) | Step::Images(..))) {
+                        runner
+                            .project_input
+                            .as_ref()
+                            .map(|input| input.begin(runner.session().handle().as_ref()))
+                    } else {
+                        None
+                    };
                     match step.take() {
                         Some(Step::Text(text) | Step::Scheduled(text)) => {
                             let _admission = match first_admission.take() {

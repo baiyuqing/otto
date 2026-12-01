@@ -23,6 +23,7 @@ use otto::runtime::builder::Builder;
 /// One of the evaluation targets of `otto eval`.
 #[derive(Debug, Clone, PartialEq)]
 pub enum EvalCommand {
+    ProjectConventions { dry_run: bool },
     MemoryRetraction(crate::memory_eval_command::Invocation),
 }
 
@@ -30,6 +31,7 @@ impl EvalCommand {
     /// Whether the command only prints its size estimate.
     pub fn is_dry_run(&self) -> bool {
         match self {
+            Self::ProjectConventions { dry_run } => *dry_run,
             Self::MemoryRetraction(invocation) => invocation.is_dry_run(),
         }
     }
@@ -37,6 +39,7 @@ impl EvalCommand {
     /// The flags the shared option parser needs to locate the workspace and configuration.
     pub fn startup_flags(&self) -> Vec<String> {
         match self {
+            Self::ProjectConventions { .. } => Vec::new(),
             Self::MemoryRetraction(invocation) => invocation.startup_flags(),
         }
     }
@@ -45,13 +48,24 @@ impl EvalCommand {
 /// Parses the arguments after `eval`: the target, then the target's own grammar.
 pub fn parse_command(args: &[String]) -> Result<EvalCommand, String> {
     match args.first().map(String::as_str) {
+        Some("project-conventions") => match &args[1..] {
+            [] => Ok(EvalCommand::ProjectConventions { dry_run: true }),
+            [flag] if flag == "--dry-run" || flag == "--run" => {
+                Ok(EvalCommand::ProjectConventions {
+                    dry_run: flag == "--dry-run",
+                })
+            }
+            _ => Err("usage: otto eval project-conventions [--dry-run|--run]".into()),
+        },
         Some("memory-retraction") => {
             crate::memory_eval_command::parse(&args[1..]).map(EvalCommand::MemoryRetraction)
         }
         Some(other) => Err(format!(
-            "otto: unknown eval target {other:?}; the target is memory-retraction"
+            "otto: unknown eval target {other:?}; available: memory-retraction, project-conventions"
         )),
-        None => Err("otto: eval requires a target: memory-retraction".into()),
+        None => {
+            Err("otto: eval requires a target: memory-retraction or project-conventions".into())
+        }
     }
 }
 
@@ -62,6 +76,7 @@ pub fn run_dry_command(
     stderr: &mut (dyn Write + Send),
 ) -> i32 {
     match command {
+        EvalCommand::ProjectConventions { .. } => crate::project_conventions::dry(stdout),
         EvalCommand::MemoryRetraction(invocation) => {
             crate::memory_eval_command::run_dry(invocation, stdout, stderr)
         }
@@ -79,6 +94,9 @@ pub async fn run_command(
     cancel: &CancellationToken,
 ) -> i32 {
     match command {
+        EvalCommand::ProjectConventions { .. } => {
+            crate::project_conventions::run(builder, runtime, stdout, stderr, cancel).await
+        }
         EvalCommand::MemoryRetraction(invocation) => {
             crate::memory_eval_command::run(
                 invocation, builder, runtime, roots, stdout, stderr, cancel,

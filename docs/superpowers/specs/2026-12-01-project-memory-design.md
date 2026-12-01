@@ -34,6 +34,8 @@ new authorization is limited to this type of workspace write. It grants no
 tool execution, scope change or change to user-wide preferences. Exclude plugin
 backends and do not learn from old transcripts in the background in this phase.
 If saving fails, the task can continue; do not report the note as saved.
+Provide a separate local opt-out for automatic learning: turning it off stops
+new automatic writes without hiding existing notes or disabling manual saves.
 
 ## Show the notes by topic and keep one authoritative copy
 
@@ -52,12 +54,22 @@ workspace inventory by topic and give the index location, independently of
 the current turn's limited recall results. “Why?” should distinguish the
 source of a note from whether it was actually supplied on a particular turn.
 If a source session is unavailable, say so.
+The local terminal should show an openable local path. Use the same receipt
+data for served sessions, but label a server-side path as such. Remote clients
+must be able to read the note through the existing scoped memory API; opening
+a remote server directory in a client file manager is outside this phase.
 
 Natural-language corrections and requests to forget should resolve the
 intended record and use existing revision and forget semantics. Ask which
 record only when the target is ambiguous. A correction scoped to one task
 changes that task only. A durable replacement supersedes the earlier rule.
 Do not claim a forgotten record erases the original conversation.
+Limit the new direct correction and forget authorization to notes saved by
+automatic learning. Record that origin in the host. Manually saved records
+and legacy records without that origin keep the existing approval procedure;
+surface the decision in the conversation without requiring a slash command.
+Treat a collision with an existing manual note as a change to that note,
+not an automatic new note that could silently shadow it.
 
 ## Verify behavior across independent sessions
 

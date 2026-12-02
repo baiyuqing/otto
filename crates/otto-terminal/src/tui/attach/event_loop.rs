@@ -176,6 +176,19 @@ pub(super) async fn run_loop<B: TerminalBackend>(
                 }
             }
             Ev::FeaturesTick => {
+                // Status rows need not change for each child provider call. Reuse
+                // the bounded metadata sync, never add events to a ledger total.
+                if ui.followed.is_some()
+                    || ui.app.tasks.iter().any(|t| {
+                        matches!(
+                            t.status,
+                            otto::subagent::tasks::TaskStatus::Queued
+                                | otto::subagent::tasks::TaskStatus::Running
+                        )
+                    })
+                {
+                    ui.needs_sync = true;
+                }
                 ui.app.tick_features();
                 frame_gate::Redraw::None
             }

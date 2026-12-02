@@ -7,6 +7,12 @@ commit ledger; Git and release tags retain the full history. See the
 
 ## Unreleased
 
+- The terminal distinguishes session-ledger token totals from the transcript
+  fallback and breaks recorded calls down by main, child and other consumers.
+  Missing OpenAI-style cached counters no longer count as confirmed zeroes.
+  ChatGPT diagnostics identify adjacent request prefix changes without logging
+  request content.
+
 - The TUI transcript keeps tool calls concise by default and exposes recorded
   arguments/output in details; approval notices distinguish pending requests from
   resolved outcomes. The composer divider stays quiet without queue/status hints,

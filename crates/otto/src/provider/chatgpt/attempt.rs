@@ -78,6 +78,14 @@ impl Client {
             return chatgpt_failure(error, 0, EffectCertainty::NotStarted, control);
         }
 
+        if !request.cache_key.is_empty()
+            && let Some(sink) = observer.prefix_sink()
+            && let Some(diff) = self
+                .prefixes
+                .compare(&request.cache_key, &request.model, &payload)
+        {
+            sink.observe_prefix(diff);
+        }
         observer.activity(otto_core::diagnostics::Phase::Sending, 0, None);
         let send = http
             .post(format!("{}/responses", self.base_url))

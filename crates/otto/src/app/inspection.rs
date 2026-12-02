@@ -72,6 +72,21 @@ impl Controller {
         &self.builder.workspace_path
     }
 
+    /// Session detail/status only: never run the ledger query per draw or mix
+    /// transcript counters (including task notifications) with recorded calls.
+    pub fn info_with_recorded_usage(&self) -> Info {
+        let mut info = self.info();
+        if !info.session_id.is_empty()
+            && let Some(repo) = &self.builder.usage
+        {
+            info.recorded_usage = repo
+                .recorded(&info.workspace, &info.session_id)
+                .ok()
+                .flatten();
+        }
+        info
+    }
+
     /// A closed boundary reports the sandbox only.
     pub fn info(&self) -> Info {
         let sandbox = self.sandbox_info();
@@ -120,6 +135,7 @@ impl Controller {
             thinking: runtime_info.thinking,
             usage: snapshot.aggregate_usage,
             usage_present: snapshot.aggregate_usage_present,
+            recorded_usage: None,
             context_window: runtime_info.context_window,
             context_input_tokens: snapshot.context_input_tokens,
             context_input_tokens_present: snapshot.context_input_tokens_present,

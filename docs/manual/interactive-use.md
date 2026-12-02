@@ -324,12 +324,15 @@ capability.
   Clipboard support requires a host helper.
 - The task panel shows up to four rows for this session's queued/running
   children; `/agents` includes other sessions and completed tasks.
-- The responsive footer prioritizes warnings, then project/workspace and model
-  identity, followed by approval mode, context, token/cache details, sandbox,
-  effort and session ID as space allows. On narrow terminals it drops lower-priority
-  details before warnings or project/model context.
-  The totals are the whole session's: a sub-agent's tokens are added to them
-  when its task finishes, and they survive resume, `--attach` and forks.
+- The responsive footer prioritizes warnings, project/workspace, model and
+  context. Approval mode, sandbox, token totals/cache share, effort and session
+  ID appear as space allows. The token total can fit without its breakdown.
+  `recorded` shows input/output from the last usage-ledger snapshot for this
+  session and workspace. `main`, `sub` (native child tasks) and `other` (e.g.
+  approval review) partition that total. It includes recorded child calls before
+  notification; replaying a notification does not add tokens. A fork starts
+  its own ledger. Without recorded rows or with an older server, `tokens`
+  shows the transcript/live-event fallback, which can lag running children.
   Cached share is cached/input tokens and is omitted if any report, including a
   sub-agent's, lacks its breakdown. In `GET /v1/usage`, absent cache breakdown
   means unknown (`null`), not zero. Provider operations and actual HTTP attempts

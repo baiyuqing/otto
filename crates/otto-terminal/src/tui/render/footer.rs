@@ -1,7 +1,7 @@
 //! One-row session status and contextual observer discovery.
 use super::*;
 use crate::tui::app::workflow::Activity;
-use crate::tui::layout::{footer_workspace, format_context_percentage};
+use crate::tui::layout::{footer_workspace, format_cache_hit_rate, format_context_percentage};
 
 pub(super) fn draw_footer(frame: &mut Frame, app: &App, area: Rect) {
     frame.render_widget(
@@ -86,29 +86,61 @@ fn footer_text_at_width(app: &App, width: u16) -> String {
             text = format!("{short} | {text}");
         }
     }
-    let extras = [
-        if app.info.approval_settings.policy == otto_core::approval::ApprovalPolicy::Never {
-            "NEVER".to_string()
-        } else {
-            app.info.approval_mode.label().to_string()
-        },
-        escape_single_line_text(&app.info.sandbox.status_summary()),
-        format!(
-            "tokens {}/{}{}",
-            format_token_count(app.usage.input_tokens),
-            format_token_count(app.usage.output_tokens),
-            if app.cache_breakdown_complete == Some(true) && app.usage.input_tokens > 0 {
-                format!(
-                    " (cached {}, {:.1}%)",
-                    format_token_count(app.usage.cached_input_tokens),
-                    100.0 * app.usage.cached_input_tokens as f64 / app.usage.input_tokens as f64
-                )
-            } else {
-                String::new()
-            }
+    let recorded = app.info.recorded_usage;
+    let (label, input, output, cached) = match recorded {
+        Some(r) => (
+            "recorded",
+            r.total.input,
+            r.total.output,
+            r.cached_input_tokens,
         ),
+        None => (
+            "tokens",
+            app.usage.input_tokens,
+            app.usage.output_tokens,
+            (app.cache_breakdown_complete == Some(true) && app.usage.input_tokens > 0)
+                .then_some(app.usage.cached_input_tokens),
+        ),
+    };
+    let total = format!(
+        "{label} {}/{}",
+        format_token_count(input),
+        format_token_count(output)
+    );
+    let mut usage = String::new();
+    if let Some(r) = recorded {
+        for (scope, pair) in [("main", r.main), ("sub", r.children), ("other", r.other)] {
+            if scope != "other" || pair != Default::default() {
+                usage.push_str(&format!(
+                    " {scope} {}/{}",
+                    format_token_count(pair.input),
+                    format_token_count(pair.output)
+                ));
+            }
+        }
+    }
+    if let Some(cached) = cached {
+        usage.push_str(&format!(" (cached {}", format_token_count(cached)));
+        if let Some(rate) = format_cache_hit_rate(cached, input) {
+            usage.push_str(&format!(", {rate}"));
+        }
+        usage.push(')');
+    }
+    let mode = if app.info.approval_settings.policy == otto_core::approval::ApprovalPolicy::Never {
+        "NEVER"
+    } else {
+        app.info.approval_mode.label()
+    };
+    let extras = [
+        format!(" | {mode}"),
         format!(
-            "thinking {}",
+            " | {}",
+            escape_single_line_text(&app.info.sandbox.status_summary())
+        ),
+        format!(" | {total}"),
+        usage,
+        format!(
+            " | thinking {}",
             if app.info.thinking.is_empty() {
                 "default".into()
             } else {
@@ -116,18 +148,17 @@ fn footer_text_at_width(app: &App, width: u16) -> String {
             }
         ),
         format!(
-            "/session · {}",
+            " | /session · {}",
             escape_single_line_text(&app.info.session_id)
         ),
     ];
     for extra in extras {
         // Do not show partial fields when the footer has little room.
-        if UnicodeWidthStr::width(text.as_str()) + 3 + UnicodeWidthStr::width(extra.as_str())
-            > width as usize
+        if UnicodeWidthStr::width(text.as_str()) + UnicodeWidthStr::width(extra.as_str())
+            > usize::from(width)
         {
             break;
         }
-        text.push_str(" | ");
         text.push_str(&extra);
     }
     text

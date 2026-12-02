@@ -212,20 +212,23 @@ impl WireUsage {
     /// defaulted zero detail alongside the authoritative top-level value.
     pub fn cached_tokens(&self) -> i64 {
         self.prompt_tokens_details
-            .map_or(0, |details| details.cached_tokens)
+            .and_then(|details| details.cached_tokens)
+            .unwrap_or_default()
             .max(self.prompt_cache_hit_tokens.unwrap_or_default())
     }
 
     pub fn cached_tokens_present(&self) -> bool {
-        self.prompt_tokens_details.is_some() || self.prompt_cache_hit_tokens.is_some()
+        self.prompt_tokens_details
+            .is_some_and(|details| details.cached_tokens.is_some())
+            || self.prompt_cache_hit_tokens.is_some()
     }
 }
 
 /// The OpenAI breakdown of the prompt token count.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Deserialize)]
 pub struct PromptTokensDetails {
-    #[serde(default, deserialize_with = "null_as_default")]
-    pub cached_tokens: i64,
+    #[serde(default)]
+    pub cached_tokens: Option<i64>,
 }
 
 /// Translates a neutral request into the Chat Completions body.

@@ -62,6 +62,8 @@ impl App {
             self.usage = status.info.usage;
             self.info = status.info;
         } else {
+            changed |= self.info.recorded_usage != status.info.recorded_usage;
+            self.info.recorded_usage = status.info.recorded_usage;
             changed |= self.info.approval_mode != status.info.approval_mode
                 || self.info.approval_settings != status.info.approval_settings
                 || self.info.local_commands != status.info.local_commands;
@@ -232,6 +234,9 @@ impl App {
             }
         }
         self.entries = entries;
+        if !same_session {
+            self.cache_breakdown_complete = (usage != Usage::default()).then_some(false);
+        }
         self.usage = usage;
         self.info = info;
         self.observer

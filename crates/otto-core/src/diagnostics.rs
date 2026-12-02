@@ -130,9 +130,38 @@ pub trait Diagnostics: Send + Sync {
     fn goal_stop_persist_failed(&self) {}
 }
 
+/// Difference between two adjacent serialized requests for one cache key/model.
+/// Item counts and lengths only; not provider tokens or a predicted cache hit.
+#[derive(Debug, Copy, Clone, serde::Serialize)]
+pub struct PromptPrefix {
+    pub change: PrefixChange,
+    pub matching_input_items: usize,
+    pub matching_input_bytes: usize,
+    pub input_items: usize,
+}
+
+#[derive(Debug, Copy, Clone, PartialEq, Eq, serde::Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum PrefixChange {
+    Settings,
+    Instructions,
+    Tools,
+    Input,
+    Append,
+    Truncate,
+    Identical,
+}
+
+pub trait PrefixSink {
+    fn observe_prefix(&self, prefix: PromptPrefix);
+}
+
 /// All arguments are typed metadata. HTTP adapters may report headers and byte
 /// arrival without changing model-visible stream events.
 pub trait Observer: Send + Sync {
+    fn prefix_sink(&self) -> Option<&dyn PrefixSink> {
+        None
+    }
     fn activity(&self, _phase: Phase, _bytes: usize, _http_status: Option<u16>) {}
     fn retry(&self, _attempt: u32, _delay_ms: u64, _reason: RetryReason) {}
     fn finish(&self, _finish: Finish) {}

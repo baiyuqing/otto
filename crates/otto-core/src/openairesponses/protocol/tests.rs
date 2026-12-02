@@ -370,6 +370,10 @@ fn cached_tokens_default_to_zero_without_a_breakdown() {
     )
     .expect("usage decodes");
     assert!(explicit_zero.cached_tokens_present());
+    for details in [r#"{}"#, r#"{"cached_tokens":null}"#] {
+        let usage: WireUsage = serde_json::from_value(serde_json::json!({"input_tokens_details": serde_json::from_str::<serde_json::Value>(details).unwrap()})).unwrap();
+        assert!(!usage.cached_tokens_present());
+    }
 }
 
 #[test]

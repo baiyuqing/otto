@@ -47,6 +47,7 @@ use otto_core::provider::{
 };
 
 mod attempt;
+mod prompt_prefix;
 
 impl Client {
     fn provider_capabilities() -> ProviderCapabilities {
@@ -235,6 +236,7 @@ pub struct Client {
     http: Result<reqwest::Client, String>,
     /// Longest time between model-output events on a response body.
     model_idle_timeout: Duration,
+    prefixes: prompt_prefix::Tracker,
     catalog_cache_path: Option<PathBuf>,
     catalog_cache_lock: tokio::sync::Mutex<()>,
 }
@@ -392,6 +394,7 @@ impl Client {
             hosted_web_search: false,
             http,
             model_idle_timeout: MODEL_IDLE_TIMEOUT,
+            prefixes: Default::default(),
             catalog_cache_path: None,
             catalog_cache_lock: tokio::sync::Mutex::new(()),
         }

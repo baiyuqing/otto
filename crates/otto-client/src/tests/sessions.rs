@@ -239,6 +239,8 @@ async fn session_maps_the_wire_into_info() {
         "provider_type": "chatgpt", "model": "m", "thinking": "high",
         "context_window": 1000,
         "usage": { "input_tokens": 5, "output_tokens": 7 },
+        "recorded_usage": {"main":{"input":5,"output":7},"children":{"input":10,"output":2},
+          "other":{"input":0,"output":0},"total":{"input":15,"output":9},"cached_input_tokens":null},
         "context_input_tokens": 42,
         "sandbox": { "mode": "seatbelt", "network": "denied", "bash_available": true,
                      "summary": "x" },
@@ -256,6 +258,7 @@ async fn session_maps_the_wire_into_info() {
     assert_eq!(info.model_selector, "chatgpt/m");
     assert_eq!(info.context_window, 1000);
     assert_eq!(info.usage.input_tokens, 5);
+    assert_eq!(info.recorded_usage.unwrap().total.input, 15);
     assert!(info.usage_present);
     assert_eq!(info.context_input_tokens, 42);
     assert!(info.context_input_tokens_present);

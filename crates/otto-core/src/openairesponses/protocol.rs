@@ -217,19 +217,21 @@ impl WireUsage {
     pub fn cached_tokens(&self) -> i64 {
         self.input_tokens_details
             .as_ref()
-            .map_or(0, |details| details.cached_tokens)
+            .and_then(|details| details.cached_tokens)
+            .unwrap_or_default()
     }
 
     pub fn cached_tokens_present(&self) -> bool {
-        self.input_tokens_details.is_some()
+        self.input_tokens_details
+            .is_some_and(|details| details.cached_tokens.is_some())
     }
 }
 
 /// The breakdown of the input token count.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Deserialize)]
 pub struct InputTokensDetails {
-    #[serde(default, deserialize_with = "null_as_default")]
-    pub cached_tokens: i64,
+    #[serde(default)]
+    pub cached_tokens: Option<i64>,
 }
 
 /// Translates a neutral request into the Responses API body.

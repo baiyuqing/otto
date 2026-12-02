@@ -190,8 +190,68 @@ fn a_measured_task_notification_keeps_the_cache_share() {
     );
 }
 
+#[test]
+fn ledger_snapshot_is_authoritative_before_and_after_a_child_notification() {
+    use otto::usage::{RecordedUsage, TokenPair};
+    let (mut app, _) = app();
+    app.start_turn();
+    let snapshot = RecordedUsage {
+        main: TokenPair {
+            input: 10,
+            output: 1,
+        },
+        children: TokenPair {
+            input: 20,
+            output: 2,
+        },
+        total: TokenPair {
+            input: 30,
+            output: 3,
+        },
+        cached_input_tokens: Some(0),
+        ..Default::default()
+    };
+    let status = backend::LocalStatus {
+        info: Info {
+            recorded_usage: Some(snapshot),
+            ..app.info.clone()
+        },
+        tasks: vec![],
+        skill_names: vec![],
+        unresolved_input_ids: vec![],
+    };
+    app.apply_local_status(status);
+    let compact = rendered_footer(&app);
+    assert!(
+        compact.contains("recorded 30/3") && !compact.contains("main 10/1"),
+        "{compact}"
+    );
+    let before = rendered_footer_at_width(&app, 180);
+    assert!(
+        before.contains("recorded 30/3 main 10/1 sub 20/2 (cached 0, 0.0%)"),
+        "{before}"
+    );
+    app.apply_event(&WireEvent {
+        event_type: "notification".into(),
+        task_id: "t1".into(),
+        usage_present: Some(true),
+        usage: Some(Usage {
+            input_tokens: 20,
+            output_tokens: 2,
+            ..Default::default()
+        }),
+        ..Default::default()
+    });
+    assert_eq!(rendered_footer_at_width(&app, 180), before);
+    assert_eq!(rendered_footer(&app), compact);
+}
+
 fn rendered_footer(app: &App) -> String {
-    let backend = ratatui::backend::TestBackend::new(120, 24);
+    rendered_footer_at_width(app, 120)
+}
+
+fn rendered_footer_at_width(app: &App, width: u16) -> String {
+    let backend = ratatui::backend::TestBackend::new(width, 24);
     let mut terminal = ratatui::Terminal::new(backend).expect("test terminal");
     terminal
         .draw(|frame| crate::tui::render::draw(frame, app))

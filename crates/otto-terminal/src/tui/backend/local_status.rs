@@ -14,7 +14,7 @@ pub(crate) struct LocalStatus {
 pub(crate) fn local_status(controller: &Controller) -> LocalStatus {
     use otto_core::agent::steering::Status;
 
-    let info = controller.info();
+    let info = controller.info_with_recorded_usage();
     let mut unresolved_input_ids = Vec::new();
     if let Ok(records) = controller.input_submissions() {
         let guidance = controller.steering_messages().unwrap_or_default();

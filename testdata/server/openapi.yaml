@@ -934,6 +934,21 @@ components:
         noop:
           type: boolean
       required: [reason, tokens_before, estimated_tokens_after, automatic, noop]
+    TokenPair:
+      type: object
+      properties:
+        input: {type: integer}
+        output: {type: integer}
+      required: [input, output]
+    RecordedUsage:
+      type: object
+      properties:
+        main: {$ref: "#/components/schemas/TokenPair"}
+        children: {$ref: "#/components/schemas/TokenPair"}
+        other: {$ref: "#/components/schemas/TokenPair"}
+        total: {$ref: "#/components/schemas/TokenPair"}
+        cached_input_tokens: {type: [integer, "null"]}
+      required: [main, children, other, total, cached_input_tokens]
     SessionTurn:
       type: [object, "null"]
       properties:
@@ -969,6 +984,8 @@ components:
           type: integer
         usage:
           $ref: "#/components/schemas/Usage"
+        recorded_usage:
+          $ref: "#/components/schemas/RecordedUsage"
         context_input_tokens:
           type: integer
         sandbox:

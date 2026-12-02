@@ -419,6 +419,13 @@ presence, and token counts; it never contains prompts, response text, tool
 arguments, or tool output. Collection, SQLite storage, and the HTTP/UI query
 path are separate boundaries.
 
+Session detail can include `recorded_usage`, scoped to both workspace and
+session. Its `main`, `children`, `other` and `total` are input/output pairs
+from one ledger read; `cached_input_tokens` is nullable. Native `t<digits>`
+child IDs are grouped together across all their recorded calls. Named internal
+callers are not children. The field is absent without reported rows or when
+storage is unavailable. Legacy transcript `usage` is unchanged.
+
 `GET /v1/usage` returns all recorded totals; pass `session_id` to restrict the
 query. `cache_hit_rate` is the weighted ratio
 `cached_input_tokens / input_tokens`. Input includes ordinary input, cache reads

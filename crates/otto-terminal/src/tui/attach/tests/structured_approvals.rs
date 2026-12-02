@@ -60,7 +60,12 @@ async fn attached_wire_frames_upsert_structured_approval_and_keep_literal_shell_
         .join("\n");
     assert!(text.contains("Attached request"));
     assert!(text.contains("approved"));
-    assert!(text.contains("printf '\\n'\n"));
-    assert!(text.contains("    echo attached"));
+    assert!(!text.contains("printf '\\n'"));
+    assert!(!text.contains("    echo attached"));
     assert!(!text.contains('\t'));
+    let full =
+        crate::tui::features::Presenter::view(&crate::tui::features::Approval::shared(&request))
+            .document;
+    assert!(full.contains("printf '\\n'\n"));
+    assert!(full.contains("    echo attached"));
 }

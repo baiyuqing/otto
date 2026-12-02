@@ -19,10 +19,12 @@ async fn every_feature_draws_as_a_centered_panel_over_the_session_shell() {
     );
 
     let screen = rendered(&app, 100, 24);
-    assert!(screen.contains("underlying conversation"), "{screen}");
+    // The centered panel covers the middle of the transcript, but the shell
+    // remains drawn around it and the underlying entry remains intact.
+    assert_eq!(app.entries.last().unwrap().raw, "underlying conversation");
     assert!(screen.contains("Commands"), "{screen}");
     assert!(screen.contains("/help  show commands"), "{screen}");
-    assert!(screen.contains("AUTO | tokens"), "{screen}");
+    assert!(screen.contains("tokens"), "{screen}");
     let rows = screen_rows(&app, 100, 24);
     assert!(
         rows.iter()
@@ -42,13 +44,16 @@ async fn approval_draws_as_a_centered_panel_over_the_session_shell() {
         raw: "underlying conversation".into(),
         ..Entry::default()
     });
-    app.sync_shared_approval(&[approval()]);
+    let mut request = approval();
+    request.scope.workspace = app.info.workspace.clone();
+    request.scope.session_id = app.info.session_id.clone();
+    app.sync_shared_approval(&[request]);
 
     let screen = rendered(&app, 100, 24);
-    assert!(screen.contains("underlying conversation"), "{screen}");
+    assert_eq!(app.entries.last().unwrap().raw, "underlying conversation");
     assert!(screen.contains("Approve implementation"), "{screen}");
     assert!(screen.contains("[y] Approve"), "{screen}");
-    assert!(screen.contains("AUTO | tokens"), "{screen}");
+    assert!(screen.contains("tokens"), "{screen}");
     let rows = screen_rows(&app, 100, 24);
     assert!(
         rows.iter()

@@ -369,35 +369,14 @@ fn composer_banner_lines(app: &App) -> Vec<Line<'static>> {
     let mut lines: Vec<_> = app
         .composer_notice_lines()
         .iter()
-        .map(|text| ("◆ UPDATED  ", text.as_str()))
-        .chain(
-            app.queued_input
-                .text()
-                .filter(|_| app.queued_input.local_input_id().is_none())
-                .map(|text| ("◆ QUEUED NEXT INPUT  ", text)),
-        )
-        .chain(
-            app.queued_steer
-                .as_ref()
-                .map(|steer| ("◆ QUEUED FOR CURRENT TURN  ", steer.text.as_str())),
-        )
-        .map(|(label, text)| {
+        .map(|text| {
             Line::from(vec![
-                Span::styled(label, style),
+                Span::styled("◆ UPDATED  ", style),
                 Span::styled(escape_single_line_text(text), style),
             ])
             .style(style)
         })
         .collect();
-    if let Some(id) = app.queued_input.local_input_id() {
-        lines.insert(
-            0,
-            Line::styled(
-                format!("◆ NEXT [{id}] · Ctrl+U withdraw this input · draft kept"),
-                style,
-            ),
-        );
-    }
     if !app.draft_images.is_empty() {
         let labels = (1..=app.draft_images.len())
             .map(|index| format!("[Image #{index}]"))
@@ -477,12 +456,22 @@ fn composer_lines(input: &[char], cursor: usize, width: u16) -> (Vec<String>, u1
 fn draw_composer(frame: &mut Frame, app: &App, area: Rect) {
     let (title, style) = if app.busy() && app.queued_steer.is_some() {
         (
-            "Queued for current turn · Ctrl+U recall to edit · Esc delivers now",
+            "Guidance queued · Ctrl+U recall to edit · Esc delivers now".to_string(),
             Style::default().fg(Color::Cyan),
         )
     } else if app.busy() && app.queued_input.is_queued() {
+        let kind = if app.queued_input.local_input_id().is_some() {
+            "local input"
+        } else if app.queued_input.is_prompt() {
+            "prompt"
+        } else {
+            "command"
+        };
         (
-            "Queued next input · Ctrl+U withdraw · Esc cancels turn",
+            format!(
+                "{} queued (next: {kind}) · Ctrl+U withdraw next · Esc cancels turn",
+                app.queued_input.len()
+            ),
             Style::default().fg(Color::Cyan),
         )
     } else if app.busy() {
@@ -491,9 +480,9 @@ fn draw_composer(frame: &mut Frame, app: &App, area: Rect) {
         } else {
             "Working — Enter queues next turn · Ctrl+Enter interrupts first"
         };
-        (title, Style::default().fg(Color::Magenta))
+        (title.to_string(), Style::default().fg(Color::Magenta))
     } else {
-        ("", Style::default())
+        (String::new(), Style::default())
     };
     let dim = Style::default().add_modifier(Modifier::DIM);
     let mut divider = Block::default().borders(Borders::TOP).border_style(dim);

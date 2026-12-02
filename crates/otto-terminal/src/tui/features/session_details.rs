@@ -16,13 +16,18 @@ impl SessionDetails {
         Self {
             session_id: info.session_id.clone(),
             details: format!(
-                "{}\nID: {}\nWorkspace: {}\nModel: {} (type {})\nReasoning: {}{}",
+                "{}\nID: {}\nWorkspace: {}\nModel: {} (type {})\nReasoning: {}\nApproval: {}\nSandbox: {}\nTokens: {}/{} (cached {}){}",
                 info.session_name,
                 info.session_id,
                 info.workspace,
                 info.model_selector,
                 info.provider_type,
                 info.thinking,
+                info.approval_mode.label(),
+                info.sandbox.status_summary(),
+                info.usage.input_tokens,
+                info.usage.output_tokens,
+                info.usage.cached_input_tokens,
                 info.forked_from
                     .as_ref()
                     .map(|origin| format!("\nForked from: {}", origin.session_id))

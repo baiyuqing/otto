@@ -23,6 +23,9 @@ fn session_popup_copies_exact_payloads_with_keyboard_and_keeps_open() {
         ..Default::default()
     };
     let mut presenter = SessionDetails::new(&info);
+    assert!(presenter.view().document.contains("Tokens: 0/0 (cached 0)"));
+    assert!(presenter.view().document.contains("Approval:"));
+    assert!(presenter.view().document.contains("Sandbox:"));
     presenter.copy = record_copy;
     let view = presenter.view();
     assert_eq!(

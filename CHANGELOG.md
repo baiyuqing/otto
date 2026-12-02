@@ -13,6 +13,12 @@ commit ledger; Git and release tags retain the full history. See the
   ChatGPT diagnostics identify adjacent request prefix changes without logging
   request content.
 
+- The TUI transcript keeps tool calls concise by default and exposes recorded
+  arguments/output in details; approval notices distinguish pending requests from
+  resolved outcomes. The composer divider stays quiet without queue/status hints,
+  and the responsive footer preserves warnings and project/model identity ahead
+  of lower-priority details as terminal space shrinks.
+
 - With the built-in files backend, Otto can save a project convention from
   an ordinary user turn and recall it in a new session in the same workspace.
   Save receipts show the record and the project's generated Markdown index.

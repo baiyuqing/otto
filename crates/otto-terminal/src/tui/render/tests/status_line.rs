@@ -18,7 +18,7 @@ async fn workflow_hint_is_drawn_in_main_footer_and_tracks_activity() {
         app.workflow.activity = Activity::Known { running, waiting };
         for width in [MIN_TERMINAL_WIDTH, 80, 160] {
             let rows = screen_rows(&app, width, 20);
-            assert!(rows.last().unwrap().contains(hint), "{rows:?}");
+            assert!(footer_text(&app).contains(hint), "{rows:?}");
             assert!(!above_status_line(&rows).contains(hint));
         }
     }
@@ -122,75 +122,21 @@ async fn many_tasks_show_one_footer_hint_without_transcript_messages() {
 }
 
 #[tokio::test]
-async fn observer_hint_keeps_status_first_and_clips_without_adding_rows() {
+async fn footer_keeps_workspace_model_context_and_warnings_on_narrow_terminals() {
     let (_workspace, _sessions, mut app) = app_fixture().await;
-    app.tasks = vec![running_task("t1", "review", "check the diff")];
+    app.info.workspace = "/Users/user/projects/sample".into();
+    app.info.model = "deepseek-v4-flash".into();
+    app.info.context_input_tokens_present = true;
+    app.info.context_input_tokens = 500;
+    app.info.context_window = 1000;
     app.status = Some("Disconnected".into());
-    let footer = footer_text(&app);
-    assert!(footer.starts_with("Disconnected | Press F6 to view sub-agent observer | "));
-    assert!(footer.contains("gpt-alpha"));
-    assert!(footer.contains("tokens 0/0"));
-    for width in [MIN_TERMINAL_WIDTH, 80, 180] {
-        let rows = screen_rows(&app, width, MIN_TERMINAL_HEIGHT);
-        assert_eq!(rows.len(), MIN_TERMINAL_HEIGHT as usize);
-        let status_row = rows.last().expect("footer");
-        assert!(
-            status_row.starts_with("Disconnected | Press F6"),
-            "{status_row}"
-        );
-        assert!(rows[rows.len() - 2].contains("t1"), "{rows:?}");
-        assert_eq!(rows[rows.len() - 3], "❯");
-    }
-}
-
-/// The model id is the longest field of the footer's fixed prefix, so the
-/// token and cache totals used to sit past the right edge of any terminal
-/// that a long id like `deepseek-v4-flash` did not leave room on, where
-/// ratatui clips them.
-#[tokio::test]
-async fn a_long_model_id_keeps_the_token_and_cache_totals_visible() {
-    let (_workspace, _sessions, mut app) = app_fixture().await;
-    app.info.model = "deepseek-v4-flash".to_string();
-    app.usage = Usage {
-        input_tokens: 93_498 + 7_091_584,
-        output_tokens: 37_475,
-        cached_input_tokens: 7_091_584,
-        ..Default::default()
-    };
-    app.cache_breakdown_complete = Some(true);
-
-    for width in [72u16, 80, 88, 100] {
-        let rows = screen_rows(&app, width, MIN_TERMINAL_HEIGHT);
-        let footer = rows.last().expect("footer row");
-        assert!(
-            footer.contains("tokens 7.2M/37.5k") && footer.contains("(cached 7.1M, 98.7%)"),
-            "{width} columns: {footer}"
-        );
-    }
-}
-
-#[tokio::test]
-async fn footer_omits_the_provider_and_uses_compact_status_labels() {
-    let (_workspace, _sessions, mut app) = app_fixture().await;
-    app.info.model_selector = "chatgpt/gpt-5.6-terra".to_string();
-    app.info.model = "gpt-5.6-terra".to_string();
-    app.info.thinking.clear();
-    app.info.sandbox = fixtures::seatbelt_info(otto::sandbox::info::SandboxNetwork::Allowed);
-
-    let footer = footer_text(&app);
-
+    let row = screen_rows(&app, 72, MIN_TERMINAL_HEIGHT).pop().unwrap();
     assert!(
-        footer.starts_with("gpt-5.6-terra | AUTO | tokens 0/0 | "),
-        "{footer}"
+        row.contains("Disconnected | project sample | deepseek-v4-flash | ctx 50.0%"),
+        "{row}"
     );
-    assert!(
-        footer.contains(" | sb · write · net | default | "),
-        "{footer}"
-    );
-    assert!(!footer.contains("terra/gpt-5.6-terra"), "{footer}");
-    assert!(!footer.contains("think default"), "{footer}");
-    assert!(!footer.contains("workspace-write"), "{footer}");
-    assert!(!footer.contains("network allowed"), "{footer}");
+    assert!(!row.contains("tokens"), "{row}");
+    assert!(footer_text(&app).contains("tokens"));
 }
 
 #[tokio::test]
@@ -284,10 +230,12 @@ async fn footer_shows_runtime_and_session_status() {
         "{content}"
     );
     assert!(content.contains("tokens 0/0"), "{content}");
-    assert!(content.contains(&session_id), "{content}");
+    assert!(footer_text(&app).contains(&session_id));
 
     let narrow_rows = screen_rows(&app, MIN_TERMINAL_WIDTH, MIN_TERMINAL_HEIGHT);
     let narrow = narrow_rows.last().expect("narrow footer row");
     assert!(narrow.contains("gpt-alpha"), "{narrow}");
-    assert!(narrow.contains("tokens 0/0"), "{narrow}");
+    assert!(narrow.contains("project "), "{narrow}");
+    assert!(narrow.contains("ctx —"), "{narrow}");
+    assert!(!narrow.contains("tokens"), "{narrow}");
 }

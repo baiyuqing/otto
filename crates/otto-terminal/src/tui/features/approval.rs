@@ -18,31 +18,7 @@ impl Approval {
         Self {
             id: request.id.clone(),
             title: request.title.clone(),
-            details: format!(
-                "{}\n\nReason: {}\n\nAuthorization: {}{}",
-                request.subject.details,
-                request.reason,
-                if request.kind == otto_core::approval::Kind::Confirmation {
-                    "proposal confirmation"
-                } else if request.persistent {
-                    "persistent"
-                } else {
-                    "once"
-                },
-                request
-                    .review
-                    .as_ref()
-                    .map(|review| format!(
-                        "\n\nReview: {:?}{}",
-                        review.status,
-                        review
-                            .assessment
-                            .as_ref()
-                            .map(|assessment| format!("\n{}", assessment.reason))
-                            .unwrap_or_default()
-                    ))
-                    .unwrap_or_default()
-            ),
+            details: super::super::approval_display::full_record(request),
             revision: Some(request.revision),
             pending: request.is_human_pending(),
             outcome: format!(

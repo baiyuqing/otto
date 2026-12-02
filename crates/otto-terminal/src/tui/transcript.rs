@@ -33,19 +33,22 @@ const TOOL_PREVIEW_LIMIT: usize = 64;
 /// in a light one, and the prompt's own green stays legible on both.
 pub(super) const PROMPT_BACKGROUND: Color = Color::DarkGray;
 
-/// The whole transcript, one blank line between entries so a prompt, a reply,
-/// and a tool call read as separate blocks instead of one run of text.
+/// The whole transcript; compact consecutive tools share a block, while
+/// prompts and replies retain their separating blank lines.
 pub(crate) fn lines(entries: &[Entry], details: bool, width: usize) -> Vec<Line<'static>> {
     let mut lines: Vec<Line<'static>> = Vec::new();
+    let mut previous_tool = false;
     for entry in entries {
         let rendered = entry_lines(entry, details, width);
         if rendered.is_empty() {
             continue;
         }
-        if !lines.is_empty() {
+        let tool = entry.kind == Some(EntryKind::Tool) && entry.approval.is_none();
+        if !lines.is_empty() && (details || !tool || !previous_tool) {
             lines.push(Line::default());
         }
         lines.extend(rendered);
+        previous_tool = tool;
     }
     lines
 }
@@ -168,14 +171,6 @@ fn diff_line_style(line: &str, fallback: Style) -> Style {
     }
 }
 
-/// Stable display abbreviation only; reducers always compare the full identity.
-fn compact_invocation_id(id: &str) -> String {
-    let hash = id.bytes().fold(0xcbf29ce484222325u64, |hash, byte| {
-        (hash ^ u64::from(byte)).wrapping_mul(0x100000001b3)
-    });
-    format!("{:012x}", hash & 0xffffffffffff)
-}
-
 fn tool_lines(entry: &Entry, details: bool, width: usize) -> Vec<Line<'static>> {
     let args = otto_core::wire::transcript::format_args_compact(
         otto_core::wire::events::tool_args_raw(&entry.tool_args).as_deref(),
@@ -208,12 +203,6 @@ fn tool_lines(entry: &Entry, details: bool, width: usize) -> Vec<Line<'static>> 
     if details {
         header.push(Span::styled(
             format!(" ({}, provider: {})", entry.id, entry.tool_call_id),
-            dim,
-        ));
-    }
-    if !details {
-        header.push(Span::styled(
-            format!(" [{}]", compact_invocation_id(&entry.id)),
             dim,
         ));
     }
@@ -282,6 +271,8 @@ fn compact_tool_summary(entry: &Entry) -> String {
         "read" | "write" | "edit" | "ls" | "find" | "grep" => Some("path"),
         "web_fetch" => Some("url"),
         "web_search" => Some("query"),
+        "skill" => Some("name"),
+        "bash" => Some("command"),
         _ => None,
     };
     let target = field
@@ -303,31 +294,93 @@ fn compact_tool_summary(entry: &Entry) -> String {
     let result = if !entry.tool_done {
         String::new()
     } else if entry.tool_error {
-        let error = preview(
-            entry
-                .tool_output
-                .lines()
-                .find(|line| !line.trim().is_empty())
-                .unwrap_or("tool failed; open details"),
-        );
+        let error = if entry.tool_name == "bash"
+            && entry.effect_certainty != Some(EffectCertainty::Unknown)
+        {
+            let result = bash_result(&entry.tool_output);
+            if result.is_empty() {
+                "tool failed; open details".into()
+            } else {
+                result
+            }
+        } else {
+            first_result_line(&entry.tool_output)
+                .map(preview)
+                .unwrap_or_else(|| "tool failed; open details".into())
+        };
         match tool_outcome_label(entry) {
             Some(label) => format!("{} · {error}", preview(label)),
             None => error,
         }
-    } else if let Some(label) = tool_outcome_label(entry) {
-        preview(label)
-    } else if entry.tool_output.trim().is_empty() {
-        "no output".into()
+    } else if entry.effect_certainty == Some(EffectCertainty::Unknown) {
+        tool_outcome_label(entry).map(preview).unwrap_or_default()
     } else {
-        format!("{} lines", entry.tool_output.lines().count())
+        let output = &entry.tool_output;
+        match entry.tool_name.as_str() {
+            "bash" => {
+                let result = bash_result(output);
+                if result.is_empty() {
+                    "no output".into()
+                } else {
+                    result
+                }
+            }
+            "list_models" if !output.trim().is_empty() => {
+                let shown = output
+                    .lines()
+                    .filter(|line| !line.trim().is_empty() && !line.starts_with('['))
+                    .count();
+                format!("{shown} models shown")
+            }
+            "skill" if !target.is_empty() => String::new(),
+            "update_plan" | "skill" => first_result_line(output)
+                .map(preview)
+                .unwrap_or_else(|| "no output".into()),
+            _ => tool_outcome_label(entry).map(preview).unwrap_or_else(|| {
+                if output.trim().is_empty() {
+                    "no output".into()
+                } else {
+                    format!("{} lines", output.lines().count())
+                }
+            }),
+        }
     };
-    let elapsed = entry
-        .execution_elapsed(std::time::Instant::now())
-        .map(|duration| format!("{:.1}s", duration.as_secs_f64()))
-        .unwrap_or_default();
-    [target, status.into(), elapsed, result]
+    [target, status.into(), result]
         .into_iter()
         .filter(|s| !s.is_empty())
+        .collect::<Vec<_>>()
+        .join(" · ")
+}
+
+fn first_result_line(text: &str) -> Option<&str> {
+    text.lines().find(|line| !line.trim().is_empty())
+}
+
+/// Bash output often consists of metadata plus optional inline stdout.
+/// Show the exit status and the first actual output line, never a log path.
+fn bash_result(output: &str) -> String {
+    let exit = output
+        .lines()
+        .find(|line| line.starts_with("exit_code: ") || line.starts_with("status: "));
+    let inline = output
+        .split_once("\nstdout:\n")
+        .and_then(|(_, text)| first_result_line(text));
+    let result = inline.or_else(|| {
+        output.lines().find(|line| {
+            !line.is_empty()
+                && !line.starts_with("stdout_bytes:")
+                && !line.starts_with("stderr_bytes:")
+                && !line.starts_with("stdout_log:")
+                && !line.starts_with("stderr_log:")
+                && !line.starts_with("stdout:")
+                && !line.starts_with("stderr:")
+                && !line.starts_with("exit_code:")
+                && !line.starts_with("status:")
+        })
+    });
+    [exit.map(preview), result.map(preview)]
+        .into_iter()
+        .flatten()
         .collect::<Vec<_>>()
         .join(" · ")
 }

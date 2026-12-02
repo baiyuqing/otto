@@ -82,8 +82,8 @@ async fn five_running_tasks_show_three_rows_and_a_more_row() {
     assert!(screen.contains("+2 more"), "{screen}");
 }
 
-/// At the minimum terminal size (40x8) with four running tasks, the rows
-/// are transcript 1, composer 2, panel 4, status 1.
+/// At the minimum terminal size (40x8) with four running tasks, the
+/// transcript, composer and status stay visible with four panel rows.
 #[tokio::test]
 async fn the_minimum_size_keeps_the_transcript_row_and_the_status_line() {
     let (_workspace, _sessions, mut app) = app_fixture().await;
@@ -106,11 +106,9 @@ async fn the_minimum_size_keeps_the_transcript_row_and_the_status_line() {
     for (row, task) in rows[3..7].iter().zip(["t1", "t2", "t3", "t4"]) {
         assert!(row.contains(task), "{rows:?}");
     }
-    // The contextual hint leads the clipped footer, confirming the status
-    // line landed on the last row rather than being pushed off the frame.
     assert!(
-        rows[7].starts_with("Press F6 to view sub-agent observer"),
-        "{rows:?}"
+        rows[7].contains("gpt-alpha"),
+        "status line must remain visible: {rows:?}"
     );
 }
 

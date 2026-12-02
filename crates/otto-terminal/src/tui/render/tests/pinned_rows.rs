@@ -88,27 +88,36 @@ async fn queued_input_is_pinned_in_a_banded_row_above_the_composer() {
         ..Default::default()
     });
 
-    let width = 72;
+    let width = 100;
     let height = 12;
     let rows = screen_rows(&app, width, height);
-    let banner_row = rows
+    let divider = rows
         .iter()
-        .position(|row| row.contains("◆ QUEUED NEXT INPUT  /memory search vim"))
-        .expect("queued banner row");
-    assert!(rows[banner_row + 1].contains("Queued next input · Ctrl+U withdraw"));
+        .position(|row| {
+            row.contains("1 queued (next: command) · Ctrl+U withdraw next · Esc cancels turn")
+        })
+        .expect("queued divider");
+    assert!(!rows[..divider].iter().any(|row| row.contains("◆ QUEUED")));
     assert!(
         !rows.iter().any(|row| row.contains("❯ Queued next input")),
         "queued input must not be a transcript entry: {rows:?}"
     );
 
-    let buffer = drawn(&app, width, height);
-    for x in SIDE_MARGIN..width - SIDE_MARGIN {
-        assert_eq!(
-            buffer.cell((x, banner_row as u16)).map(|cell| cell.bg),
-            Some(QUEUED_BACKGROUND),
-            "queued banner must shade the full content row at x={x}"
-        );
-    }
+    assert!(rows[divider + 1].contains('❯'));
+    app.queued_input.queue("next prompt".into(), None);
+    let rows = screen_rows(&app, width, height);
+    assert!(
+        rows.iter()
+            .any(|row| row.contains("2 queued (next: command)")),
+        "{rows:?}"
+    );
+    app.queued_input.withdraw();
+    let rows = screen_rows(&app, width, height);
+    assert!(
+        rows.iter()
+            .any(|row| row.contains("1 queued (next: prompt)")),
+        "{rows:?}"
+    );
 }
 
 /// Guidance the active turn has accepted but not delivered is pinned above
@@ -141,13 +150,10 @@ async fn queued_guidance_draws_in_the_banner_and_the_composer_title() {
 
     let screen = rendered(&app, 72, 12);
     assert!(
-        screen.contains("◆ QUEUED FOR CURRENT TURN  use the other branch"),
+        screen.contains("Guidance queued · Ctrl+U recall to edit · Esc delivers now"),
         "{screen}"
     );
-    assert!(
-        screen.contains("Queued for current turn · Ctrl+U recall to edit · Esc delivers now"),
-        "{screen}"
-    );
+    assert!(!screen.contains("◆ QUEUED FOR CURRENT TURN"), "{screen}");
     assert!(
         !screen.contains("❯ use the other branch"),
         "queued guidance should not remain in the composer:\n{screen}"
@@ -156,17 +162,17 @@ async fn queued_guidance_draws_in_the_banner_and_the_composer_title() {
     // A withdrawal, then a delivery, each leave nothing to draw.
     read(&mut app, vec![message(Status::Withdrawn)]);
     let screen = rendered(&app, 72, 12);
-    assert!(!screen.contains("Queued for current turn"), "{screen}");
+    assert!(!screen.contains("Guidance queued"), "{screen}");
     assert!(!screen.contains("Ctrl+U withdraw"), "{screen}");
 
     read(&mut app, vec![message(Status::Queued)]);
-    assert!(rendered(&app, 72, 12).contains("◆ QUEUED FOR CURRENT TURN  use the other branch"));
+    assert!(rendered(&app, 72, 12).contains("Guidance queued"));
     app.apply_event(&otto_core::wire::events::WireEvent {
         event_type: otto_core::wire::events::USER_MESSAGE.into(),
         text: "use the other branch".into(),
         ..Default::default()
     });
     let screen = rendered(&app, 72, 12);
-    assert!(!screen.contains("Queued for current turn"), "{screen}");
+    assert!(!screen.contains("Guidance queued"), "{screen}");
     assert!(!screen.contains("Ctrl+U withdraw"), "{screen}");
 }

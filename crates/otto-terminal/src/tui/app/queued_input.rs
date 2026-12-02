@@ -26,6 +26,9 @@ impl QueuedInput {
     pub(crate) fn is_queued(&self) -> bool {
         !self.0.is_empty()
     }
+    pub(crate) fn len(&self) -> usize {
+        self.0.len()
+    }
     pub(crate) fn is_prompt(&self) -> bool {
         matches!(
             self.0.front(),

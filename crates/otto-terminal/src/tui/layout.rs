@@ -3,8 +3,8 @@
 //! every piece of untrusted text goes through before it reaches a
 //! `ratatui::text::Span`.
 //!
-//! Ratatui owns wrapping and clipping, so `render.rs` puts essential footer
-//! fields first and lets the widget clip the rest.
+//! The footer measures its available width and keeps essential fields first
+//! rather than clipping an unbounded list of stats.
 
 /// The smallest terminal ratatui's TUI will actually lay out. Below this,
 /// [`crate::tui::run`] shows the "terminal is too small" message instead of the

@@ -114,7 +114,7 @@ stop the old process, and restart `otto` normally.
 
 Every submission gets a distinct stable input ID, even when its text is identical
 to an earlier input. Status notices show `[ID] source / delivery / status`; use
-`/inputs` when you need to look up an input by ID. The composer banner identifies
+`/inputs` when you need to look up an input by ID. The composer divider identifies
 the next queued input. Press Ctrl+U to withdraw that input without changing the
 current draft. With nothing queued, Ctrl+U clears the draft. Once an input
 leaves the queue, Ctrl+U cannot recall it:
@@ -215,25 +215,20 @@ capability.
   focus, but arrows/Page keys scroll it. There is no feedback field. Successful
   decisions close the panel and advance to the next request in creation order;
   errors keep it open. Esc leaves a request pending; `/approve` reopens it.
-- Live approval notices in local and attached TUI sessions show labeled title,
-  state, application status, reason/feedback and request details, omitting empty
-  fields. Updates replace the same approval's display instead of repeating the
-  request. Commands and code remain literal, with multiline JSON request values
-  decoded once; terminal control sequences remain visibly escaped. This is enabled
-  by default, with no extra configuration or permissions. Same-session history
-  refreshes retain notices observed by this TUI, but restarting/resuming a session
-  does not reconstruct structured notices from stored messages; approval discovery
-  and decisions are unchanged.
+- Approval notices distinguish requests that are still **pending** from resolved
+  requests. A live update replaces the same request's transcript notice, showing
+  its state and application status; resolved notices are informational and do not
+  reopen a decision panel. These notices are observed live, not reconstructed from
+  stored messages after restart/resume. Approval discovery and decisions are
+  unchanged.
 - Runs in the terminal's alternate screen. Use the TUI's transcript scrolling
   to review earlier rows; the normal terminal scrollback is not the transcript.
 - Transcript markers distinguish submitted prompts (`❯`), replies/tool calls
   (`⏺`), indented results (`⎿`) and system notices/checkpoints (`✻`). Failed
   tools are red; prompts are shaded.
 - While a turn is running, an animated status line is shown under the
-  transcript, and the composer title reads `Working — Enter queues for this
-  turn · Esc cancels turn`. Once input is queued, a yellow `◆ QUEUED …` banner
-  on a shaded background stays pinned immediately above the composer, even
-  while the transcript scrolls. All accepted pending guidance also appears in
+  transcript. Once input is queued, a hint stays on the composer divider even
+  while the transcript scrolls. Accepted pending guidance appears in
   the main conversation as temporary `[Queued for current turn]` user rows;
   queued-next input uses `[Queued next input]`. These rows are not written to
   history: delivery replaces a pending row with the actual user message rather
@@ -246,13 +241,11 @@ capability.
   actual user-message row arrives. Sending your own text returns the transcript
   to follow-bottom. Other clients' messages do not move a scrolled historical
   viewport: `NEW MESSAGES BELOW` above the composer offers `Ctrl+End` to jump
-  to the bottom (with no feature screen open). Ordinary guidance uses
-  `◆ QUEUED FOR CURRENT TURN` and changes the title to `Queued for current turn · Ctrl+U recall to
-  edit · Esc delivers now`. `Ctrl+U` waits for the runtime to confirm that the
+  to the bottom (with no feature screen open). For current-turn guidance,
+  `Ctrl+U` waits for the runtime to confirm that the
   guidance was not delivered, then returns its exact text to an empty composer
   for editing; a draft typed while recall is pending is never overwritten. A
-  queued slash command uses `◆ QUEUED NEXT INPUT` and the
-  title `Queued next input · Ctrl+U withdraw`, because it remains local until
+  queued slash command can be withdrawn with `Ctrl+U` because it remains local until
   the active turn succeeds. Ordinary input is
   delivered within the same turn after the current provider response or tool
   call finishes. `Esc` while guidance is queued delivers it sooner: the
@@ -295,15 +288,14 @@ capability.
   to escaped plain text.
 - Tool calls default to the action/tool name, a known target (when available),
   explicit `running` / `completed` / `error` / `cancelled` status, and a bounded
-  key result. Locally observed executions show live elapsed seconds, frozen at
+  key result. Expanded details show locally observed elapsed time, frozen at
   the tool's terminal result, including errors and cancellation. Retried attempts
   restart the execution clock within the same logical invocation. Timing is
   process-local, not inferred from history timestamps: resumed records and
   attached/replayed streams without trustworthy execution timing omit duration.
   Completed durations survive a history refresh within the same process/session.
-  A stable 12-hex invocation fingerprint keeps calls distinguishable without
-  crowding the summary (deduplication uses the full identity, not this label).
-  Raw arguments, shell commands, output and file diffs are hidden by default;
+  Compact shell rows show the command and a bounded result. Full arguments,
+  output, identity and file diffs stay in the expanded view;
   failures retain the first actionable error line and uncertain effects stay
   visibly `effect unknown`. Unknown tools fall back to their tool name.
   `Ctrl+O` shows full recorded arguments/output and colored file diffs, plus
@@ -320,7 +312,10 @@ capability.
   across runs.
 - The composer starts as one `❯` input line below a dim divider. Wrapped or
   multiline drafts grow up to 12 text rows, then scroll. Working and queued
-  input hints appear on the divider.
+  input hints appear on the divider. The divider stays visually quiet when there
+  is no hint; local queued inputs can be withdrawn while still queued, while
+  attached sessions show server-accepted guidance and do not provide the local
+  queued-next slash-action withdrawal behavior.
 - Mouse wheel scrolls the transcript. To select across screens, drag with the
   left button held to the top or bottom of the transcript and keep it there.
   The transcript scrolls and the selection grows until you release the button
@@ -329,8 +324,10 @@ capability.
   Clipboard support requires a host helper.
 - The task panel shows up to four rows for this session's queued/running
   children; `/agents` includes other sessions and completed tasks.
-- The footer shows model, approval mode, token totals/cache share, context,
-  sandbox, effort, workspace and session ID; narrow terminals clip the tail.
+- The responsive footer prioritizes warnings, then project/workspace and model
+  identity, followed by approval mode, context, token/cache details, sandbox,
+  effort and session ID as space allows. On narrow terminals it drops lower-priority
+  details before warnings or project/model context.
   The totals are the whole session's: a sub-agent's tokens are added to them
   when its task finishes, and they survive resume, `--attach` and forks.
   Cached share is cached/input tokens and is omitted if any report, including a

@@ -77,6 +77,50 @@ fn plain_details_and_json_string_literals_are_not_heuristically_unescaped() {
 }
 
 #[test]
+fn pending_decision_shows_inputs_and_affordance_then_resolves_compactly() {
+    let (mut app, _) = app();
+    let mut request = approval("scope");
+    request.title = "Run proposed operation".into();
+    request.subject.source = "bash".into();
+    request.subject.details =
+        r#"{"command":"echo safe","sandbox_permissions":"require_escalated"}"#.into();
+    request.reason = "needs host access".into();
+    request.persistent = false;
+    request.kind = otto_core::approval::Kind::Authorization;
+    emit(&mut app, &request);
+    let pending = rendered(&app, 120);
+    for value in [
+        "Approval pending",
+        "Run proposed operation",
+        "needs host access",
+        "once",
+        "bash",
+        "echo safe",
+        "require_escalated",
+        "Approve [y] / Deny [n]",
+    ] {
+        assert!(pending.contains(value), "missing {value}: {pending}");
+    }
+    request.revision += 1;
+    request.state = State::Approved;
+    request.application = ApplicationState::NotStarted;
+    emit(&mut app, &request);
+    let resolved = rendered(&app, 120);
+    assert!(
+        resolved.contains("Approval approved · Run proposed operation · not started"),
+        "{resolved}"
+    );
+    assert!(!resolved.contains("echo safe"));
+    assert!(!resolved.contains("executed"));
+    assert!(!resolved.contains("Approve [y]"));
+    let full =
+        crate::tui::features::Presenter::view(&crate::tui::features::Approval::shared(&request))
+            .document;
+    assert!(full.contains("echo safe"));
+    assert!(full.contains("needs host access"));
+}
+
+#[test]
 fn local_and_attached_approval_updates_replace_one_entry_with_feedback_and_errors() {
     for attached in [false, true] {
         let (mut app, _) = app();
@@ -110,9 +154,17 @@ fn local_and_attached_approval_updates_replace_one_entry_with_feedback_and_error
         let text = rendered(&app, 100);
         assert!(text.contains("approved"));
         assert!(text.contains("failed"));
-        assert!(text.contains("auto-mode"));
-        assert!(text.contains("looks good\n"));
-        assert!(text.contains("Application error:"));
+        assert!(text.contains("Approval approved · Confirm · failed"));
+        assert!(!text.contains("auto-mode"));
+        assert!(!text.contains("looks good"));
+        assert!(!text.contains("Application error:"));
+        let panel = crate::tui::features::Approval::shared(&request);
+        let full = crate::tui::features::Presenter::view(&panel).document;
+        assert!(full.contains("auto-mode"));
+        assert!(full.contains("looks good\n"));
+        assert!(full.contains("Application error:"));
+        assert!(!full.contains('\u{1b}'));
+        assert!(full.contains("\\x1b[0m"));
         assert!(!text.contains('\u{1b}'));
         request.revision += 1;
         request.state = State::Rejected;
@@ -123,7 +175,7 @@ fn local_and_attached_approval_updates_replace_one_entry_with_feedback_and_error
         stale.state = State::Pending;
         emit(&mut app, &stale);
         assert_eq!(app.entries.len(), 1);
-        assert!(rendered(&app, 100).contains("not this command"));
+        assert!(!rendered(&app, 100).contains("not this command"));
         assert!(rendered(&app, 100).contains("rejected"));
     }
 }

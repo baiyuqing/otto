@@ -242,9 +242,11 @@ fn cancelled_execution_keeps_timing_identity_and_raw_details_at_narrow_width() {
     call.tool_error = true;
     call.tool_elapsed = Some(std::time::Duration::from_millis(1250));
     let compact = rows(&entry_lines(&call, false, 26)).join("\n");
+    let flat_compact: String = compact.chars().filter(|c| !c.is_whitespace()).collect();
     assert!(compact.contains("cancelled"));
-    assert!(compact.contains("1.2s"));
-    assert!(!compact.contains("private command"));
+    assert!(!compact.contains("1.2s"));
+    assert!(flat_compact.contains("privatecommand"));
+    assert!(!flat_compact.contains("op_cancelled"));
     let expanded = rows(&entry_lines(&call, true, 26)).join("\n");
     // Wrapping may insert gutter indentation; compare the full rendered text
     // without whitespace to prove IDs and raw data are not truncated.
@@ -263,8 +265,8 @@ fn a_folded_tool_call_shows_its_name_and_a_result_under_it() {
         60,
     );
     let rows = rows(&rendered);
-    assert_eq!(rows[0], format!("⏺ bash [{}]", compact_invocation_id("t1")));
-    assert_eq!(rows[1], "  ⎿ completed · 1 lines");
+    assert_eq!(rows[0], "⏺ bash");
+    assert_eq!(rows[1], "  ⎿ ls · completed · one");
 }
 
 #[test]
@@ -369,13 +371,7 @@ fn a_folded_tool_call_bullet_is_cyan_and_its_name_bold() {
 #[test]
 fn a_folded_tool_call_shows_at_most_three_result_lines() {
     let rendered = entry_lines(&tool_entry("bash", "", "l1\nl2\nl3\nl4\nl5\nl6"), false, 60);
-    assert_eq!(
-        rows(&rendered),
-        [
-            &format!("⏺ bash [{}]", compact_invocation_id("t1")),
-            "  ⎿ completed · 6 lines"
-        ]
-    );
+    assert_eq!(rows(&rendered), ["⏺ bash", "  ⎿ completed · l1"]);
 }
 
 #[test]
@@ -405,13 +401,7 @@ fn a_running_tool_call_has_explicit_status() {
     let mut call = tool_entry("bash", "", "");
     call.tool_done = false;
     let rendered = entry_lines(&call, false, 60);
-    assert_eq!(
-        rows(&rendered),
-        [
-            format!("⏺ bash [{}]", compact_invocation_id("t1")),
-            "  ⎿ running".into()
-        ]
-    );
+    assert_eq!(rows(&rendered), ["⏺ bash", "  ⎿ running"]);
 }
 
 #[test]
@@ -487,6 +477,94 @@ fn legacy_error_preserves_actionable_text_without_fabricating_metadata() {
         "legacy error must show the original message exactly once"
     );
     assert_eq!(rendered[1].spans[0].style.fg, Some(Color::Red));
+}
+
+#[test]
+fn compact_tool_rows_show_named_results_and_keep_expanded_output() {
+    let cases = [
+        (
+            "update_plan",
+            "{}",
+            "Plan updated: 2 of 3 completed; in progress: verify",
+            "Plan updated: 2 of 3",
+        ),
+        (
+            "skill",
+            r#"{"name":"rust-best-practices"}"#,
+            "skill: rust-best-practices\nlocation: elsewhere\nsecret body",
+            "rust-best-practices · completed",
+        ),
+        (
+            "list_models",
+            "{}",
+            "provider/model-one\nprovider/model-two\n[catalog truncated/filtered: 1 entry not shown]",
+            "2 models shown",
+        ),
+        (
+            "bash",
+            r#"{"command":"printf hello"}"#,
+            "stdout_bytes: 5\nstdout_log: workspace/log\nstderr_bytes: 0\nexit_code: 0\nstdout:\nhello",
+            "printf hello · completed · exit_code: 0 · hello",
+        ),
+    ];
+    for (name, args, output, expected) in cases {
+        let mut call = tool_entry(name, args, output);
+        call.tool_elapsed = Some(std::time::Duration::from_secs(5));
+        let compact = rows(&entry_lines(&call, false, 150)).join("\n");
+        assert!(compact.contains(expected), "{name}: {compact}");
+        assert!(
+            !compact.contains("provider: call-1") && !compact.contains("5.0s"),
+            "{compact}"
+        );
+        assert!(
+            !compact.contains("workspace/log") && !compact.contains("secret body"),
+            "{compact}"
+        );
+        let expanded = rows(&entry_lines(&call, true, 150)).join("\n");
+        assert!(
+            expanded.contains("call-1") && expanded.contains("5.0s"),
+            "{name}: {expanded}"
+        );
+        assert!(
+            expanded.contains(output.lines().next().unwrap()),
+            "{name}: {expanded}"
+        );
+    }
+}
+
+#[test]
+fn adjacent_compact_tool_rows_have_no_blank_gaps_but_other_entries_do() {
+    let entries = [
+        entry(EntryKind::User, "start"),
+        tool_entry("update_plan", "{}", "Plan updated: 1 of 2"),
+        tool_entry("list_models", "{}", "provider/model"),
+        entry(EntryKind::Assistant, "done"),
+    ];
+    let compact = rows(&lines(&entries, false, 100));
+    let first = compact
+        .iter()
+        .position(|line| line.starts_with("⏺ update_plan"))
+        .unwrap();
+    let second = compact
+        .iter()
+        .position(|line| line.starts_with("⏺ list_models"))
+        .unwrap();
+    assert_eq!(second, first + 2, "{compact:?}");
+    assert_eq!(compact[first - 1], "");
+    assert_eq!(compact[second + 2], "");
+    let expanded = rows(&lines(&entries, true, 100));
+    let first = expanded
+        .iter()
+        .position(|line| line.starts_with("⏺ update_plan"))
+        .unwrap();
+    let second = expanded
+        .iter()
+        .position(|line| line.starts_with("⏺ list_models"))
+        .unwrap();
+    assert!(
+        expanded[first..second].contains(&String::new()),
+        "{expanded:?}"
+    );
 }
 
 #[test]
@@ -571,16 +649,12 @@ fn compact_known_target_and_running_status() {
     assert!(!compact.iter().any(|row| row.contains("hidden")));
 }
 #[test]
-fn compact_identity_is_short_stable_and_details_retain_full_identity() {
+fn compact_omits_identity_and_details_retain_full_identity() {
     let mut call = tool_entry("read", "", "done");
     call.id = "operation:op_a_long_native_identity_123456789".into();
-    let label = compact_invocation_id(&call.id);
-    assert_eq!(label.len(), 12);
-    assert_eq!(label, compact_invocation_id(&call.id));
-    assert_ne!(label, compact_invocation_id("operation:op_other"));
     let compact = rows(&entry_lines(&call, false, 100)).join("\n");
-    assert!(compact.contains(&format!("[{label}]")));
     assert!(!compact.contains(&call.id));
+    assert!(!compact.contains(&call.tool_call_id));
     let details = rows(&entry_lines(&call, true, 160));
     assert_eq!(
         details[0],

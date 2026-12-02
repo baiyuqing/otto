@@ -47,6 +47,29 @@ checkpoint/content validation. Cancelled attempts may not return usage. Tool
 exit codes and detailed failures remain in session tool results; this file does
 not copy their contents. Diagnostic records never enter model context.
 
+For ChatGPT, `prompt_prefix` compares adjacent send attempts in the same
+client for the same nonempty prompt cache key and model. `prefix.change` is
+`settings`, `instructions`, `tools`, `input`, `append`, `truncate` or
+`identical`. `matching_input_items` counts whole unchanged leading input
+items and `matching_input_bytes` sums their encoded JSON lengths, excluding
+separators. These are **not tokens**. A retry can be `identical`. A client
+restart, eviction (16 keys), or oversized input (>4096 items) breaks the
+comparison chain. Neither content nor fingerprints are logged. Correlate by
+`operation_id` with the finish record: early input changes suggest client-side
+prefix churn; append-only input with few reported cached tokens calls for
+investigating the endpoint rather than removing context.
+
+To evaluate a cache change, run paired, fresh sessions on the same task set,
+workspace revision, model (including children), effort, tools and comparable
+cold/warm conditions. Use the same task acceptance checks. After all children
+settle, read session detail: `recorded_usage.total.input -
+recorded_usage.cached_input_tokens` is the recorded uncached input for the
+whole task. Compare the sums divided by the number of completed tasks in each
+arm; do not average hit percentages. Report failures, retries and missing
+usage separately. With incomplete usage, non-comparable tasks or lower
+quality, do not claim a saving. A fivefold reduction means the new mean is at
+most 20% of baseline; neither latency nor billing follows from that number.
+
 If file logging cannot initialize, startup emits a warning and continues.
 Later write failures do not fail agent operations; `dropped_records` on the next
 successful write reports lost records. Forced process termination can leave an

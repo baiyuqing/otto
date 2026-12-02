@@ -336,6 +336,8 @@ struct SessionWire {
     #[serde(default)]
     usage: Usage,
     #[serde(default)]
+    recorded_usage: Option<otto::usage::RecordedUsage>,
+    #[serde(default)]
     context_input_tokens: i64,
     #[serde(default)]
     sandbox: SandboxWireIn,
@@ -413,6 +415,7 @@ impl SessionWire {
             thinking: self.thinking,
             usage_present: self.usage != Usage::default(),
             usage: self.usage,
+            recorded_usage: self.recorded_usage,
             context_window: self.context_window,
             context_input_tokens_present: self.context_input_tokens > 0,
             context_input_tokens: self.context_input_tokens,

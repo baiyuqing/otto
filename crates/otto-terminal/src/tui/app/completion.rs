@@ -208,6 +208,9 @@ impl App {
                 crate::tui::approval_display::retain(&mut entries, &self.entries);
             }
             self.entries = entries;
+            if old != (self.info.workspace.clone(), self.info.session_id.clone()) {
+                self.cache_breakdown_complete = (usage != Usage::default()).then_some(false);
+            }
             self.usage = usage;
         }
         if !message.is_empty() {

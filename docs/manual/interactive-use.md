@@ -331,8 +331,12 @@ capability.
   children; `/agents` includes other sessions and completed tasks.
 - The footer shows model, approval mode, token totals/cache share, context,
   sandbox, effort, workspace and session ID; narrow terminals clip the tail.
-  The totals are the whole session's: a sub-agent's tokens are added to them
-  when its task finishes, and they survive resume, `--attach` and forks.
+  `recorded` shows input/output from the last usage-ledger snapshot for this
+  session and workspace. `main`, `sub` (native child tasks) and `other` (e.g.
+  approval review) partition that total. It includes recorded child calls before
+  notification; replaying a notification does not add tokens. A fork starts
+  its own ledger. Without recorded rows or with an older server, `tokens`
+  shows the transcript/live-event fallback, which can lag running children.
   Cached share is cached/input tokens and is omitted if any report, including a
   sub-agent's, lacks its breakdown. In `GET /v1/usage`, absent cache breakdown
   means unknown (`null`), not zero. Provider operations and actual HTTP attempts

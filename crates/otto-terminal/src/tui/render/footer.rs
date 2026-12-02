@@ -18,24 +18,47 @@ pub(crate) fn footer_text(app: &App) -> String {
     } else {
         model
     };
+    let recorded = app.info.recorded_usage;
+    let (input, output, cached) = recorded.map_or_else(
+        || {
+            (
+                app.usage.input_tokens,
+                app.usage.output_tokens,
+                (app.cache_breakdown_complete == Some(true) && app.usage.cached_input_tokens > 0)
+                    .then_some(app.usage.cached_input_tokens),
+            )
+        },
+        |r| (r.total.input, r.total.output, r.cached_input_tokens),
+    );
+    let label = if recorded.is_some() {
+        "recorded"
+    } else {
+        "tokens"
+    };
     let mut text = format!(
-        "{model_label} | {} | tokens {}/{}",
+        "{model_label} | {} | {label} {}/{}",
         if app.info.approval_settings.policy == otto_core::approval::ApprovalPolicy::Never {
             "NEVER"
         } else {
             app.info.approval_mode.label()
         },
-        format_token_count(app.usage.input_tokens),
-        format_token_count(app.usage.output_tokens)
+        format_token_count(input),
+        format_token_count(output)
     );
-    if app.cache_breakdown_complete == Some(true) && app.usage.cached_input_tokens > 0 {
-        text.push_str(&format!(
-            " (cached {}",
-            format_token_count(app.usage.cached_input_tokens)
-        ));
-        if let Some(rate) =
-            format_cache_hit_rate(app.usage.cached_input_tokens, app.usage.input_tokens)
-        {
+    if let Some(r) = recorded {
+        for (scope, pair) in [("main", r.main), ("sub", r.children), ("other", r.other)] {
+            if scope != "other" || pair != Default::default() {
+                text.push_str(&format!(
+                    " {scope} {}/{}",
+                    format_token_count(pair.input),
+                    format_token_count(pair.output)
+                ));
+            }
+        }
+    }
+    if let Some(cached) = cached {
+        text.push_str(&format!(" (cached {}", format_token_count(cached)));
+        if let Some(rate) = format_cache_hit_rate(cached, input) {
             text.push_str(&format!(", {rate}"));
         }
         text.push(')');

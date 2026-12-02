@@ -57,6 +57,44 @@ async fn sends_the_expected_request_and_parses_text_and_a_tool_call() {
     assert!(!events.is_empty());
 }
 
+#[tokio::test]
+async fn observed_wire_prefix_matches_the_payload_accepted_by_the_endpoint() {
+    use otto_core::diagnostics::{Observer, PrefixChange, PrefixSink, PromptPrefix};
+    #[derive(Default)]
+    struct Seen(std::sync::Mutex<Vec<PromptPrefix>>);
+    impl Observer for Seen {
+        fn prefix_sink(&self) -> Option<&dyn PrefixSink> {
+            Some(self)
+        }
+    }
+    impl PrefixSink for Seen {
+        fn observe_prefix(&self, report: PromptPrefix) {
+            self.0.lock().unwrap().push(report);
+        }
+    }
+    let seen = Seen::default();
+    let server = testserver::spawn(|_| sse_response(CANNED_STREAM)).await;
+    let client = trusted_test_client(&server.url, static_tokens("test-token"), "acct-1");
+    let mut request = model_request();
+    request.cache_key = "sample".into();
+    for _ in 0..2 {
+        let result = client
+            .complete_observed(&request, &mut |_| {}, &CancellationToken::new(), &seen)
+            .await;
+        request.messages.push(result.result.unwrap().message);
+    }
+    let sent = server.requests();
+    let body: serde_json::Value = serde_json::from_str(&sent[0].body).unwrap();
+    let reports = seen.0.lock().unwrap();
+    assert_eq!(reports.len(), 1);
+    assert_eq!(reports[0].change, PrefixChange::Append);
+    assert_eq!(reports[0].matching_input_items, 1);
+    assert_eq!(
+        reports[0].matching_input_bytes,
+        body["input"][0].to_string().len()
+    );
+}
+
 /// A requested remote compaction item reaches the response, tagged with
 /// this provider.
 #[tokio::test]

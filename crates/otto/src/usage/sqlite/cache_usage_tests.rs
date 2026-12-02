@@ -61,6 +61,52 @@ fn write_aggregates_require_complete_reports_and_preserve_zero_across_empty_days
 }
 
 #[test]
+fn recorded_usage_partitions_calls_without_joining_reusable_task_ids() {
+    let store = Store::open_in_memory().unwrap();
+    assert!(store.recorded("w", "cache").unwrap().is_none());
+    let mut row = report(None, None);
+    for (workspace, session, task) in [
+        ("w", "cache", ""),
+        ("w", "cache", "t12"),
+        ("w", "cache", "t12"),
+        ("w", "cache", "approval-review"),
+        ("x", "cache", "t12"),
+        ("w", "other", "t12"),
+    ] {
+        row.context.workspace = workspace.into();
+        row.context.session_id = session.into();
+        row.context.task_id = task.into();
+        store.append(&row).unwrap();
+    }
+    let snapshot = store.recorded("w", "cache").unwrap().unwrap();
+    assert_eq!(
+        (
+            snapshot.main.input,
+            snapshot.children.input,
+            snapshot.other.input,
+            snapshot.total.input
+        ),
+        (100, 200, 100, 400)
+    );
+    assert_eq!(
+        (snapshot.total.output, snapshot.cached_input_tokens),
+        (12, Some(160))
+    );
+    row.context.session_id = "cache".into();
+    row.cached_input_tokens_present = false;
+    row.usage.cached_input_tokens = 0;
+    store.append(&row).unwrap();
+    assert_eq!(
+        store
+            .recorded("w", "cache")
+            .unwrap()
+            .unwrap()
+            .cached_input_tokens,
+        None
+    );
+}
+
+#[test]
 fn invalid_cache_partitions_are_rejected_at_both_append_and_sql_import_boundaries() {
     let store = Store::open_in_memory().unwrap();
     for (written, one_hour) in [

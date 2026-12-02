@@ -469,6 +469,9 @@ impl Span {
     }
 }
 impl Observer for Span {
+    fn prefix_sink(&self) -> Option<&dyn otto_core::diagnostics::PrefixSink> {
+        Some(self)
+    }
     fn activity(&self, phase: Phase, bytes: usize, status: Option<u16>) {
         let mut p = self
             .progress
@@ -570,16 +573,14 @@ impl Drop for Span {
     }
 }
 
-mod stops;
-
 #[cfg(test)]
 mod budget_tests;
-
 #[cfg(test)]
 mod lock_tests;
-
+mod prefix;
 #[cfg(test)]
 mod stall_tests;
+mod stops;
 
 #[cfg(test)]
 mod tests {

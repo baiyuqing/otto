@@ -572,6 +572,21 @@ mod tests {
     }
 
     #[test]
+    fn cached_presence_requires_a_counter_not_a_details_object() {
+        for (details, present) in [
+            ("{}", false),
+            (r#"{"cached_tokens":null}"#, false),
+            (r#"{"cached_tokens":0}"#, true),
+        ] {
+            let body = format!(
+                "data: {{\"choices\":[],\"usage\":{{\"prompt_tokens\":10,\"prompt_tokens_details\":{details}}}}}\n\ndata: [DONE]\n\n"
+            );
+            let (response, _) = assemble(body.as_bytes(), 0);
+            assert_eq!(response.unwrap().cached_input_tokens_present, present);
+        }
+    }
+
+    #[test]
     fn preserves_usage_presence() {
         let missing =
             "data: {\"choices\":[{\"delta\":{},\"finish_reason\":\"stop\"}]}\n\ndata: [DONE]\n\n";

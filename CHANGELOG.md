@@ -7,6 +7,12 @@ commit ledger; Git and release tags retain the full history. See the
 
 ## Unreleased
 
+- The terminal distinguishes session-ledger token totals from the transcript
+  fallback and breaks recorded calls down by main, child and other consumers.
+  Missing OpenAI-style cached counters no longer count as confirmed zeroes.
+  ChatGPT diagnostics identify adjacent request prefix changes without logging
+  request content.
+
 - With the built-in files backend, Otto can save a project convention from
   an ordinary user turn and recall it in a new session in the same workspace.
   Save receipts show the record and the project's generated Markdown index.

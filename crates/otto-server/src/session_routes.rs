@@ -51,10 +51,11 @@ pub(super) struct SessionWire {
     thinking: String,
     context_window: i64,
     usage: Usage,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    recorded_usage: Option<otto::usage::RecordedUsage>,
     context_input_tokens: i64,
     sandbox: SandboxWire,
-    /// True when the session decides requests automatically, in AUTO or YOLO;
-    /// read `approval_mode` for the exact policy.
+    /// True for AUTO and YOLO; `approval_mode` distinguishes them.
     auto_mode: bool,
     approval_mode: &'static str,
     approval_settings: otto_core::approval::ApprovalSettings,
@@ -97,7 +98,7 @@ pub(super) struct SessionListResponse {
 
 impl Server {
     pub(super) fn session_wire(&self, session: &OpenSession) -> SessionWire {
-        let info = session.ctrl.info();
+        let info = session.ctrl.info_with_recorded_usage();
         let turn = session.current_turn().map(|turn| {
             let summary = turn.summary();
             SessionTurnWire {
@@ -116,6 +117,7 @@ impl Server {
             thinking: info.thinking,
             context_window: info.context_window,
             usage: info.usage,
+            recorded_usage: info.recorded_usage,
             context_input_tokens: info.context_input_tokens,
             sandbox: sandbox_wire(&info.sandbox),
             auto_mode: info.approval_mode.is_automatic(),
@@ -128,8 +130,6 @@ impl Server {
         }
     }
 }
-
-// ---- handlers ----
 
 #[derive(Debug, Default, Deserialize)]
 pub(super) struct CreateBody {

@@ -407,6 +407,35 @@ impl Sink for Store {
 }
 
 impl UsageRepository for Store {
+    fn recorded(&self, workspace: &str, session: &str) -> Result<Option<super::RecordedUsage>> {
+        use super::{RecordedUsage, TokenPair};
+        if session.is_empty() {
+            return Ok(None);
+        }
+        // Native sub-agent ids are t<decimal>; named internal consumers (e.g.
+        // approval-review) must not inflate the observer's child count.
+        self.connection.lock().map_err(|_| Error)?.query_row(
+            "WITH reports AS (SELECT *, CASE WHEN task_id='' THEN 0
+                WHEN task_id GLOB 't[0-9]*' AND substr(task_id,2) NOT GLOB '*[^0-9]*' THEN 1 ELSE 2 END scope
+                FROM usage_events WHERE workspace=?1 AND session_id=?2 AND usage_present=1)
+             SELECT count(*), coalesce(sum(input_tokens),0), coalesce(sum(output_tokens),0),
+                coalesce(sum(input_tokens) FILTER (WHERE scope=0),0), coalesce(sum(output_tokens) FILTER (WHERE scope=0),0),
+                coalesce(sum(input_tokens) FILTER (WHERE scope=1),0), coalesce(sum(output_tokens) FILTER (WHERE scope=1),0),
+                coalesce(sum(input_tokens) FILTER (WHERE scope=2),0), coalesce(sum(output_tokens) FILTER (WHERE scope=2),0),
+                CASE WHEN count(*) FILTER (WHERE cached_breakdown_present IS NOT 1)=0 THEN sum(cached_input_tokens) END FROM reports",
+            params![workspace, session], |row| {
+                if row.get::<i64>(0)? == 0 { return Ok(None); }
+                Ok(Some(RecordedUsage {
+                    total: TokenPair { input: row.get(1)?, output: row.get(2)? },
+                    main: TokenPair { input: row.get(3)?, output: row.get(4)? },
+                    children: TokenPair { input: row.get(5)?, output: row.get(6)? },
+                    other: TokenPair { input: row.get(7)?, output: row.get(8)? },
+                    cached_input_tokens: row.get(9)?,
+                }))
+            },
+        ).map_err(|_| Error)
+    }
+
     fn summary(&self, session_id: Option<&str>) -> Result<Summary> {
         Store::summary(self, session_id)
     }

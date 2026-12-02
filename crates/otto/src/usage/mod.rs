@@ -80,6 +80,22 @@ pub trait Sink: Send + Sync {
 
 pub use sqlite::Store;
 
+/// Input/output pairs are from one read of the per-call ledger, not notification totals.
+#[derive(Debug, Copy, Clone, Default, PartialEq, Eq, Serialize, serde::Deserialize)]
+pub struct TokenPair {
+    pub input: i64,
+    pub output: i64,
+}
+
+#[derive(Debug, Copy, Clone, Default, PartialEq, Eq, Serialize, serde::Deserialize)]
+pub struct RecordedUsage {
+    pub main: TokenPair,
+    pub children: TokenPair,
+    pub other: TokenPair,
+    pub total: TokenPair,
+    pub cached_input_tokens: Option<i64>,
+}
+
 /// Persisted token and provider-operation totals. Usage-event counts are not
 /// provider attempts. Cache totals/rate are absent until a provider explicitly
 /// reports whether the cached-token breakdown was present.

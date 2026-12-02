@@ -173,6 +173,7 @@ fn automatic_review_and_denial_have_no_human_actions() {
     });
     let view = Approval::shared(&request).view();
     assert!(view.actions.is_empty());
+    assert!(view.description.starts_with("Rejected"));
     assert!(view.document.contains("outside the authorized scope"));
 }
 

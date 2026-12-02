@@ -35,10 +35,13 @@ async fn a_drawn_turn_shows_a_prompt_a_reply_and_a_tool_call_apart() {
 
     assert!(screen.contains("❯ hello otto"), "{screen}");
     assert!(screen.contains("\u{23fa} bash"), "{screen}");
-    assert!(screen.contains("\u{23bf} completed · 1 lines"), "{screen}");
     assert!(
-        !screen.contains("a.txt"),
-        "raw output must stay folded: {screen}"
+        screen.contains("\u{23bf} ls · completed · a.txt"),
+        "{screen}"
+    );
+    assert!(
+        !screen.contains("{\"command\""),
+        "raw arguments must stay folded: {screen}"
     );
     assert!(screen.contains("\u{23fa} the reply"), "{screen}");
 }

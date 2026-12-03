@@ -95,6 +95,16 @@ pub(crate) fn composer_edit(key: KeyEvent) -> Option<Edit> {
 }
 
 pub(crate) fn hints(view: &View, state: &State) -> String {
+    if let Some(escape) = &view.approval_escape_hint {
+        let action = view
+            .actions
+            .iter()
+            .find(|action| action.enabled && state.selected_action.as_ref() == Some(&action.id));
+        return match action.filter(|_| !state.pending) {
+            Some(action) => format!("←/→ choose · Enter {} · {escape}", action.label),
+            None => format!("Enter no action · {escape}"),
+        };
+    }
     if view
         .actions
         .iter()

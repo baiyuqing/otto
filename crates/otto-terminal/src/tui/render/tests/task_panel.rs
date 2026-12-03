@@ -25,12 +25,12 @@ async fn the_panel_sits_between_the_composer_and_the_last_row_status_line() {
     assert!(status_row.contains("gpt-alpha"), "{status_row:?}");
 }
 
-/// Idle chrome is only a divider and prompt; no title or surrounding frame.
+/// Idle chrome remains a contextual divider and prompt without a surrounding frame.
 #[tokio::test]
 async fn empty_composer_is_two_rows_tall() {
     let (_workspace, _sessions, app) = app_fixture().await;
     let rows = screen_rows(&app, 80, 20);
-    assert_eq!(rows[17], "─".repeat(78));
+    assert!(rows[17].contains("Enter no action · Esc no action"));
     assert_eq!(rows[18], "❯");
 }
 
@@ -101,7 +101,7 @@ async fn the_minimum_size_keeps_the_transcript_row_and_the_status_line() {
         rows[0].contains("transcript sample"),
         "the reserved transcript row must show content: {rows:?}"
     );
-    assert_eq!(rows[1], "─".repeat(38));
+    assert!(rows[1].contains("Enter no action · Esc no action"));
     assert_eq!(rows[2], "❯");
     for (row, task) in rows[3..7].iter().zip(["t1", "t2", "t3", "t4"]) {
         assert!(row.contains(task), "{rows:?}");

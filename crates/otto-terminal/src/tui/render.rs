@@ -377,6 +377,27 @@ fn composer_banner_lines(app: &App) -> Vec<Line<'static>> {
             .style(style)
         })
         .collect();
+    if app.queued_steer.is_some() {
+        lines.push(Line::styled(
+            "Guidance queued · Ctrl+U recall to edit",
+            style,
+        ));
+    } else if app.queued_input.is_queued() {
+        let kind = if app.queued_input.local_input_id().is_some() {
+            "local input"
+        } else if app.queued_input.is_prompt() {
+            "prompt"
+        } else {
+            "command"
+        };
+        lines.push(Line::styled(
+            format!(
+                "{} queued (next: {kind}) · Ctrl+U withdraw next",
+                app.queued_input.len()
+            ),
+            style,
+        ));
+    }
     if !app.draft_images.is_empty() {
         let labels = (1..=app.draft_images.len())
             .map(|index| format!("[Image #{index}]"))
@@ -453,37 +474,44 @@ fn composer_lines(input: &[char], cursor: usize, width: u16) -> (Vec<String>, u1
     (lines, caret_row, caret_column)
 }
 
-fn draw_composer(frame: &mut Frame, app: &App, area: Rect) {
-    let (title, style) = if app.busy() && app.queued_steer.is_some() {
-        (
-            "Guidance queued · Ctrl+U recall to edit · Esc delivers now".to_string(),
-            Style::default().fg(Color::Cyan),
-        )
-    } else if app.busy() && app.queued_input.is_queued() {
-        let kind = if app.queued_input.local_input_id().is_some() {
-            "local input"
-        } else if app.queued_input.is_prompt() {
-            "prompt"
-        } else {
-            "command"
-        };
-        (
-            format!(
-                "{} queued (next: {kind}) · Ctrl+U withdraw next · Esc cancels turn",
-                app.queued_input.len()
-            ),
-            Style::default().fg(Color::Cyan),
-        )
+fn composer_title(app: &App) -> (String, Style) {
+    let enter = if !app.draft_images.is_empty()
+        && (app.attached
+            || app.busy()
+            || app.has_writes()
+            || app.queued_input.is_queued()
+            || app.queued_steer.is_some())
+    {
+        "Enter keeps image draft"
+    } else if app.composer.input.iter().all(|ch| ch.is_whitespace()) && app.draft_images.is_empty()
+    {
+        "Enter no action"
+    } else if app.composer.input.first() == Some(&'/') {
+        "Enter runs command"
+    } else if app.attached && app.queued_input.is_queued() && app.draft_images.is_empty() {
+        "Enter keeps draft"
+    } else if !app.attached && (app.busy() || app.has_writes() || app.queued_input.is_queued()) {
+        "Enter queues next turn"
     } else if app.busy() {
-        let title = if app.attached {
-            "Working — Enter queues the next turn · Esc cancels turn"
-        } else {
-            "Working — Enter queues next turn · Ctrl+Enter interrupts first"
-        };
-        (title.to_string(), Style::default().fg(Color::Magenta))
+        "Enter sends guidance"
     } else {
-        (String::new(), Style::default())
+        "Enter sends"
     };
+    let escape = if app.busy() && app.queued_steer.is_some() {
+        "Esc delivers guidance now"
+    } else if app.busy() {
+        "Esc cancels turn"
+    } else {
+        "Esc no action"
+    };
+    (
+        format!("{enter} · {escape}"),
+        Style::default().fg(Color::DarkGray),
+    )
+}
+
+fn draw_composer(frame: &mut Frame, app: &App, area: Rect) {
+    let (title, style) = composer_title(app);
     let dim = Style::default().add_modifier(Modifier::DIM);
     let mut divider = Block::default().borders(Borders::TOP).border_style(dim);
     if !title.is_empty() {

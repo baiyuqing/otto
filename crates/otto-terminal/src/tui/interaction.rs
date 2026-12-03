@@ -23,6 +23,8 @@ pub(crate) struct View {
     pub error: Option<String>,
     /// One line drawn under the title in the queued-input banner style.
     pub notice: Option<String>,
+    /// Display-only Escape guidance for approval panels.
+    pub approval_escape_hint: Option<String>,
 }
 
 #[derive(Clone, Debug, Default, Eq, PartialEq)]

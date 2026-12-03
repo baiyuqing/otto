@@ -7,6 +7,9 @@ commit ledger; Git and release tags retain the full history. See the
 
 ## Unreleased
 
+- The terminal shows where input goes during a running turn and what Esc will
+  do, including when an approval would remain pending.
+
 - The TUI folds runs of successful tool calls into a single summary while keeping
   failures visible. Press `Ctrl+O` to inspect the individual calls.
 

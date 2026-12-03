@@ -22,7 +22,10 @@ async fn model_feedback_is_pinned_in_a_banded_row_above_the_composer() {
         .iter()
         .position(|row| row.contains("◆ UPDATED  Thinking: high. Saved to profile."))
         .expect("model feedback row");
-    assert!(rows[banner_row + 1].starts_with('─'), "{rows:?}");
+    assert!(
+        rows[banner_row + 1].contains("Enter no action · Esc no action"),
+        "{rows:?}"
+    );
     assert!(
         !app.entries
             .iter()
@@ -93,9 +96,7 @@ async fn queued_input_is_pinned_in_a_banded_row_above_the_composer() {
     let rows = screen_rows(&app, width, height);
     let divider = rows
         .iter()
-        .position(|row| {
-            row.contains("1 queued (next: command) · Ctrl+U withdraw next · Esc cancels turn")
-        })
+        .position(|row| row.contains("Enter no action · Esc cancels turn"))
         .expect("queued divider");
     assert!(!rows[..divider].iter().any(|row| row.contains("◆ QUEUED")));
     assert!(
@@ -150,7 +151,8 @@ async fn queued_guidance_draws_in_the_banner_and_the_composer_title() {
 
     let screen = rendered(&app, 72, 12);
     assert!(
-        screen.contains("Guidance queued · Ctrl+U recall to edit · Esc delivers now"),
+        screen.contains("Guidance queued · Ctrl+U recall to edit")
+            && screen.contains("Esc delivers guidance now"),
         "{screen}"
     );
     assert!(!screen.contains("◆ QUEUED FOR CURRENT TURN"), "{screen}");

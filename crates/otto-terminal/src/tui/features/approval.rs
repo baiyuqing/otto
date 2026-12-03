@@ -102,6 +102,11 @@ impl Presenter for Approval {
             } else {
                 Vec::new()
             },
+            approval_escape_hint: Some(if self.pending {
+                "Esc hides; still pending".into()
+            } else {
+                "Esc closes".into()
+            }),
             default_action: self.pending.then(|| "allow".into()),
             ..Default::default()
         }

@@ -251,3 +251,37 @@ fn a_running_tool_entry_is_rendered_on_every_sync() {
     cache.sync(&entries, true, 40);
     assert_eq!(cache.rendered_count(), after_finish);
 }
+
+#[test]
+fn approval_tool_entries_always_break_successful_runs() {
+    let mut approval = approval_entry();
+    approval.kind = Some(EntryKind::Tool);
+    approval.tool_done = true;
+    let entries = vec![
+        tool_entry("a", true),
+        tool_entry("b", true),
+        approval,
+        tool_entry("c", true),
+        tool_entry("d", true),
+    ];
+    let mut cache = RenderCache::default();
+    for details in [false, true, false] {
+        sync_and_compare(&mut cache, &entries, details, 100);
+        let rendered = cache.rows(0..cache.row_count());
+        let text = rendered
+            .iter()
+            .map(|line| {
+                line.spans
+                    .iter()
+                    .map(|s| s.content.as_ref())
+                    .collect::<String>()
+            })
+            .collect::<Vec<_>>()
+            .join("\n");
+        assert!(text.contains("Approve implementation"), "{text}");
+        assert_eq!(
+            text.matches("2 tools completed").count(),
+            if details { 0 } else { 2 }
+        );
+    }
+}

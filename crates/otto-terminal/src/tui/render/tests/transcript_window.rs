@@ -148,3 +148,46 @@ async fn empty_transcript_draws_the_startup_logo_and_scrolls_it() {
     let drawn = transcript_rows_on_screen(&app, width, height);
     assert_eq!(drawn, padded(logo[..3].to_vec(), width, height));
 }
+
+#[tokio::test]
+async fn tool_runs_toggle_through_ctrl_o_without_touching_draft_or_entries() {
+    use crossterm::event::{KeyEvent, KeyModifiers};
+    use tokio_util::sync::CancellationToken;
+    let workspace = tempfile::tempdir().expect("workspace");
+    let sessions = tempfile::tempdir().expect("sessions");
+    let controller = fixtures::controller(workspace.path(), sessions.path()).await;
+    let backend = crate::tui::app::Backend::Local(&controller);
+    let mut app = App::new(&backend);
+    app.entries.clear();
+    for name in ["read", "grep", "find"] {
+        app.entries.push(Entry {
+            kind: Some(EntryKind::Tool),
+            tool_name: name.into(),
+            tool_done: true,
+            tool_output: format!("{name} original output"),
+            ..Entry::default()
+        });
+    }
+    app.composer.input = "unfinished draft".chars().collect();
+    let original = app.entries.clone();
+    let key = KeyEvent::new(KeyCode::Char('o'), KeyModifiers::CONTROL);
+    let cancel = CancellationToken::new();
+    for details in [false, true, false] {
+        assert_eq!(app.show_details, details);
+        let total = transcript::lines(&app.entries, details, 50).len();
+        for scroll in [None, Some(0), Some(1), Some(u16::MAX)] {
+            app.scroll = scroll;
+            assert_eq!(
+                transcript_rows_on_screen(&app, 50, 4),
+                padded(expected_transcript_rows(&app, 50, 4), 50, 4)
+            );
+            assert_eq!(app.max_scroll.get() as usize, total.saturating_sub(4));
+        }
+        assert_eq!(app.entries, original);
+        assert_eq!(
+            app.composer.input.iter().collect::<String>(),
+            "unfinished draft"
+        );
+        assert!(app.handle_key(key, &backend, &cancel).is_none());
+    }
+}

@@ -34,6 +34,7 @@ pub(crate) struct RenderCache {
     entries: Vec<CachedEntry>,
     /// Rows of the whole transcript including separators, set by `sync`.
     total_rows: usize,
+    blocks: Vec<super::tool_runs::Block>,
     /// Number of `entry_lines` calls made by `sync`; read by tests only.
     #[cfg(test)]
     rendered_count: usize,
@@ -77,15 +78,19 @@ impl RenderCache {
                 None => self.entries.push(rendered),
             }
         }
-        let rendered_entries = self
-            .entries
+        self.blocks = super::tool_runs::blocks(entries, details, width);
+        self.total_rows = self
+            .blocks
             .iter()
-            .filter(|cached| !cached.lines.is_empty());
-        let (entry_rows, entry_blocks) = rendered_entries.fold((0, 0), |(rows, blocks), cached| {
-            (rows + cached.lines.len(), blocks + 1)
-        });
-        // One blank separator between each pair of consecutive non-empty entries.
-        self.total_rows = entry_rows + usize::saturating_sub(entry_blocks, 1);
+            .map(|block| {
+                usize::from(block.separator)
+                    + if block.summary.is_some() {
+                        1
+                    } else {
+                        self.entries[block.range.start].lines.len()
+                    }
+            })
+            .sum();
     }
 
     /// Total rows, equal to `super::lines(entries, details, width).len()` for
@@ -105,24 +110,22 @@ impl RenderCache {
             return window;
         }
         let mut position = 0;
-        let mut seen_block = false;
-        for cached in self
-            .entries
-            .iter()
-            .filter(|cached| !cached.lines.is_empty())
-        {
-            if seen_block {
+        for block in &self.blocks {
+            if block.separator {
                 if (start..end).contains(&position) {
                     window.push(Line::default());
                 }
                 position += 1;
             }
-            seen_block = true;
-            let block_end = position + cached.lines.len();
+            let lines = match &block.summary {
+                Some(summary) => std::slice::from_ref(summary),
+                None => self.entries[block.range.start].lines.as_slice(),
+            };
+            let block_end = position + lines.len();
             if block_end > start && position < end {
                 let from = start.saturating_sub(position);
                 let to = end.min(block_end) - position;
-                window.extend_from_slice(&cached.lines[from..to]);
+                window.extend_from_slice(&lines[from..to]);
             }
             position = block_end;
             if position >= end {

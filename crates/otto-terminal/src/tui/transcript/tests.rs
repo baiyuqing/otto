@@ -541,17 +541,12 @@ fn adjacent_compact_tool_rows_have_no_blank_gaps_but_other_entries_do() {
         entry(EntryKind::Assistant, "done"),
     ];
     let compact = rows(&lines(&entries, false, 100));
-    let first = compact
+    let summary = compact
         .iter()
-        .position(|line| line.starts_with("⏺ update_plan"))
+        .position(|line| line == "2 tools completed · Ctrl+O to expand")
         .unwrap();
-    let second = compact
-        .iter()
-        .position(|line| line.starts_with("⏺ list_models"))
-        .unwrap();
-    assert_eq!(second, first + 2, "{compact:?}");
-    assert_eq!(compact[first - 1], "");
-    assert_eq!(compact[second + 2], "");
+    assert_eq!(compact[summary - 1], "");
+    assert_eq!(compact[summary + 1], "");
     let expanded = rows(&lines(&entries, true, 100));
     let first = expanded
         .iter()

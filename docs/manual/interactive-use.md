@@ -286,7 +286,11 @@ capability.
   Esc cancels it the same way as a user turn. Composer text is left in place.
 - Assistant responses render as Markdown; if rendering fails, Otto falls back
   to escaped plain text.
-- Tool calls default to the action/tool name, a known target (when available),
+- In the folded transcript, two or more consecutive successful tool calls share
+  one summary row. Press `Ctrl+O` to inspect the individual calls and again to
+  fold them. Errors, cancellations, uncertain effects, running calls and approval
+  notices remain separate so they can be inspected without expanding successes.
+  An individual tool call shows the action/tool name, a known target (when available),
   explicit `running` / `completed` / `error` / `cancelled` status, and a bounded
   key result. Expanded details show locally observed elapsed time, frozen at
   the tool's terminal result, including errors and cancellation. Retried attempts

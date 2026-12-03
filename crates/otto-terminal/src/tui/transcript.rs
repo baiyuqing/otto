@@ -17,6 +17,9 @@ use super::markdown;
 use crate::cli::repl::USER_MARK;
 
 pub(crate) mod render_cache;
+mod tool_runs;
+#[cfg(test)]
+mod tool_runs_tests;
 
 /// How much of a tool call's arguments, or of one result line, a folded call
 /// shows. The cut is by character count rather than terminal width because
@@ -37,18 +40,14 @@ pub(super) const PROMPT_BACKGROUND: Color = Color::DarkGray;
 /// prompts and replies retain their separating blank lines.
 pub(crate) fn lines(entries: &[Entry], details: bool, width: usize) -> Vec<Line<'static>> {
     let mut lines: Vec<Line<'static>> = Vec::new();
-    let mut previous_tool = false;
-    for entry in entries {
-        let rendered = entry_lines(entry, details, width);
-        if rendered.is_empty() {
-            continue;
-        }
-        let tool = entry.kind == Some(EntryKind::Tool) && entry.approval.is_none();
-        if !lines.is_empty() && (details || !tool || !previous_tool) {
+    for block in tool_runs::blocks(entries, details, width) {
+        if block.separator {
             lines.push(Line::default());
         }
-        lines.extend(rendered);
-        previous_tool = tool;
+        match block.summary {
+            Some(summary) => lines.push(summary),
+            None => lines.extend(entry_lines(&entries[block.range.start], details, width)),
+        }
     }
     lines
 }
@@ -144,8 +143,12 @@ fn tool_outcome_label(entry: &Entry) -> Option<&'static str> {
     }
 }
 
+fn tool_failed(entry: &Entry) -> bool {
+    entry.tool_error || entry.disposition == Some(OperationDisposition::Error)
+}
+
 fn is_file_diff(entry: &Entry) -> bool {
-    !entry.tool_error
+    !tool_failed(entry)
         && matches!(entry.tool_name.as_str(), "edit" | "write")
         && entry
             .tool_output
@@ -181,7 +184,7 @@ fn tool_lines(entry: &Entry, details: bool, width: usize) -> Vec<Line<'static>> 
         Style::default()
             .fg(Color::Yellow)
             .add_modifier(Modifier::BOLD)
-    } else if entry.tool_error {
+    } else if tool_failed(entry) {
         Style::default().fg(Color::Red)
     } else {
         Style::default().fg(Color::Cyan)
@@ -190,7 +193,7 @@ fn tool_lines(entry: &Entry, details: bool, width: usize) -> Vec<Line<'static>> 
         Style::default()
             .fg(Color::Yellow)
             .add_modifier(Modifier::BOLD)
-    } else if entry.tool_error {
+    } else if tool_failed(entry) {
         Style::default().fg(Color::Red)
     } else {
         dim
@@ -286,14 +289,14 @@ fn compact_tool_summary(entry: &Entry) -> String {
         "cancelled"
     } else if entry.effect_certainty == Some(EffectCertainty::Unknown) {
         "effect unknown"
-    } else if entry.tool_error {
+    } else if tool_failed(entry) {
         "error"
     } else {
         "completed"
     };
     let result = if !entry.tool_done {
         String::new()
-    } else if entry.tool_error {
+    } else if tool_failed(entry) {
         let error = if entry.tool_name == "bash"
             && entry.effect_certainty != Some(EffectCertainty::Unknown)
         {

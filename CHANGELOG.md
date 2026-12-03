@@ -7,6 +7,9 @@ commit ledger; Git and release tags retain the full history. See the
 
 ## Unreleased
 
+- The TUI folds runs of successful tool calls into a single summary while keeping
+  failures visible. Press `Ctrl+O` to inspect the individual calls.
+
 - The terminal distinguishes session-ledger token totals from the transcript
   fallback and breaks recorded calls down by main, child and other consumers.
   Missing OpenAI-style cached counters no longer count as confirmed zeroes.

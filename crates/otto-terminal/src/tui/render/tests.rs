@@ -1,6 +1,5 @@
 use crossterm::event::KeyCode;
 use otto_core::agent::Event;
-use otto_core::model::Usage;
 use ratatui::Terminal;
 use ratatui::backend::{Backend, TestBackend};
 

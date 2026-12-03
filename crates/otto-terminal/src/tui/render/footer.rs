@@ -12,6 +12,7 @@ pub(super) fn draw_footer(frame: &mut Frame, app: &App, area: Rect) {
 }
 
 /// The essential fields occupy the first columns; optional status only uses spare room.
+#[cfg(test)]
 pub(crate) fn footer_text(app: &App) -> String {
     footer_text_at_width(app, u16::MAX)
 }
@@ -135,7 +136,7 @@ fn footer_text_at_width(app: &App, width: u16) -> String {
         format!(" | {mode}"),
         format!(
             " | {}",
-            escape_single_line_text(&app.info.sandbox.status_summary())
+            escape_single_line_text(app.info.sandbox.status_summary())
         ),
         format!(" | {total}"),
         usage,

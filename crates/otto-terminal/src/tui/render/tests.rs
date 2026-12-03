@@ -161,6 +161,7 @@ fn cursor(app: &App, width: u16, height: u16) -> (u16, u16) {
     (position.x, position.y)
 }
 
+mod action_hints;
 mod composer_and_scroll;
 mod layout;
 mod panels;

@@ -206,10 +206,11 @@ async fn a_running_turn_shows_the_thinking_line_under_the_transcript() {
 async fn the_busy_composer_title_says_which_turn_enter_queues_for() {
     let (_workspace, _sessions, mut app) = app_fixture().await;
     app.start_turn();
+    app.composer.set_input("hello");
     assert!(rendered(&app, 80, 12).contains("Enter queues next turn"));
 
     app.attached = true;
-    assert!(rendered(&app, 80, 12).contains("Enter queues the next turn"));
+    assert!(rendered(&app, 80, 12).contains("Enter sends guidance"));
 }
 
 #[tokio::test]

@@ -26,6 +26,14 @@ changes need no new tests.
 - File-memory tests use temporary roots; legacy import tests construct temporary
   schema-version-2 databases, not real user stores.
 
+## Encrypted journal process-exit coverage
+
+`cargo test -p otto-session --features draft-encrypted-sessions --test encrypted_crash` starts a separate process and terminates it at four boundaries. After a death before publication, opening by ID must not adopt the orphan. After publication but before directory sync, reopening a still-visible file must authenticate its header. After a torn append, opening must preserve the bytes and refuse a writer. After the last sync but before acknowledgment, the recorded message must appear exactly once without replay. Each test requires the expected child exit status; a failed setup is not a simulated crash. These checks retain kernel writes: they do **not** prove behavior across physical power loss or device failure.
+
+## macOS keychain acceptance
+
+The [foreground keychain procedure](macos-keychain-acceptance.md) checks device-local storage and fresh user authorization with a synthetic item. It is not evidence that session journals are encrypted.
+
 ## Provider fault transports
 
 Offline provider fixtures must explicitly authorize their own endpoint origins

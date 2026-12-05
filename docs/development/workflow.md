@@ -47,6 +47,8 @@ Canonical targets (see root `Makefile`):
 | `make check-tests` | Native, connector and script tests; diff whitespace check |
 | `make check-linux` | Code limits, formatting, lint, native/connector tests, script/license checks |
 | `make check-fast` | Manual path-selected checks since merge-base with `origin/main` |
+| `make lint-encrypted-sessions test-encrypted-sessions` | Lint and test `otto-session` with the opt-in draft enabled, including integration tests |
+| `make test-keychain-acceptance` | Run the offline Python checks; on macOS also run the Swift state tests and compile the acceptance app (no signing or UI launch) |
 
 The gates do not build a release binary or browser frontend. `connect-check`
 resolves the test binary under `CARGO_TARGET_DIR` when set (relative paths are

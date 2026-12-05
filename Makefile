@@ -7,7 +7,7 @@ SKILLS_INSTALL_DIR ?= $(HOME)/.otto/skills
 
 CHAT_CONNECTOR_DIR := chat-connector
 
-.PHONY: setup-git-hooks all build run install check-fast check check-tests check-linux rust-fmt rust-lint rust-test scripts-test license-check bump release-tag test-tui connect-check connect-build clean help
+.PHONY: setup-git-hooks all build run install check-fast check check-tests check-linux rust-fmt rust-lint rust-test scripts-test license-check bump release-tag test-tui connect-check connect-build clean help test-encrypted-sessions lint-encrypted-sessions test-keychain-acceptance test-keychain-acceptance-python test-keychain-acceptance-native
 
 all: build
 
@@ -47,6 +47,24 @@ rust-lint: ## run clippy across the Rust workspace with warnings as errors
 
 rust-test: ## run the full native Rust test suite
 	cargo test --workspace
+
+test-encrypted-sessions: ## test the developer-only otto-session encryption feature
+	cargo test -p otto-session --features draft-encrypted-sessions
+
+lint-encrypted-sessions: ## lint the developer-only otto-session encryption feature
+	cargo clippy -p otto-session --all-targets --features draft-encrypted-sessions -- -D warnings
+
+test-keychain-acceptance-python: ## run offline Python tests for the packager, profile verifier and state runner
+	python3 -B -m unittest discover -s scripts/keychain-acceptance -p 'test_*.py' -v
+
+test-keychain-acceptance-native: ## run macOS offline state tests and unsigned compile-only acceptance checks
+	@if [ "$$(uname -s)" = Darwin ]; then \
+		python3 native/macos/keychain-acceptance/test_state.py; \
+	else \
+		echo 'SKIP: macOS native keychain acceptance state tests and app compile (requires Darwin; not verified here)'; \
+	fi
+
+test-keychain-acceptance: test-keychain-acceptance-python test-keychain-acceptance-native ## offline Python and (on macOS) native acceptance checks
 
 scripts-test: ## run the Node tests beside scripts/ (offline, no build needed)
 	node --test scripts/*.test.mjs
@@ -88,12 +106,12 @@ test-foundation-consumer: ## run the independent Rust foundation consumer
 check-fast: ## local gate: only the checks for paths changed since origin/main
 	@node scripts/check-changed.mjs
 
-check: code-limits rust-fmt rust-lint check-tests ## full macOS acceptance: code limits, format, lint, all Rust tests (PTY tests included), host integration (no release build; see `build`)
+check: code-limits rust-fmt rust-lint lint-encrypted-sessions check-tests ## full macOS acceptance: code limits, format, lint, all Rust tests (PTY tests included), host integration (no release build; see `build`)
 
-check-tests: rust-test connect-check scripts-test ## `check` without rust-fmt and rust-lint
+check-tests: rust-test test-encrypted-sessions connect-check scripts-test test-keychain-acceptance ## `check` without rust-fmt and rust-lint
 	@git diff --check || { echo "git diff --check failed"; exit 1; }
 
-check-linux: code-limits rust-fmt rust-lint rust-test connect-check scripts-test license-check ## Linux gate (code limits included): no Seatbelt, so no sandbox conformance
+check-linux: code-limits rust-fmt rust-lint lint-encrypted-sessions rust-test test-encrypted-sessions connect-check scripts-test test-keychain-acceptance license-check ## Linux gate (code limits included): no Seatbelt, so no sandbox conformance
 	@git diff --check || { echo "git diff --check failed"; exit 1; }
 
 clean: ## remove the built binary and all Cargo build outputs in target/

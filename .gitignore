@@ -4,6 +4,8 @@
 .superpowers/
 /otto
 /dist/
+# Older local probe builds can contain signed bundles and profiles; keep ignoring them.
+/build-encrypted-sessions/
 .DS_Store
 # Keep machine-local state out of Git; only bundled skills are source files.
 .otto/

@@ -75,7 +75,12 @@ Only `claude`, `openai-compatible` and `chatgpt` providers are supported.
   [changelog rules](docs/development/workflow.md#changelog).
 - Version files change only in release PRs via `make bump VERSION=X.Y.Z`, never
   in a feature/fix PR. Ship requested features enabled by default unless
-  required user input (such as an environment key) is absent.
+  required user input (such as an environment key) is absent. The developer-only
+  `otto-session/draft-encrypted-sessions` feature is a scoped exception, not a
+  shipped chat mode: test it explicitly, but keep it out of default builds
+  until format review, signed-Mac authorization, and the review of places
+  that can persist or forward conversation text are complete. Revisit this
+  exception when proposing a user-facing rollout.
 - Keep API keys and chat secrets in environment variables, never tracked files
   or logs; ChatGPT credentials come from `otto login`.
 

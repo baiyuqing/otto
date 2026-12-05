@@ -9,6 +9,7 @@
 - [`src/repository.rs`](src/repository.rs) defines the repository contract; [`src/posix_repository.rs`](src/posix_repository.rs) provides its POSIX implementation.
 - [`src/lease.rs`](src/lease.rs) and [`src/event_log.rs`](src/event_log.rs) implement writer leasing and per-turn event logging; supporting modules are in `src/lease/` and `src/event_log/`.
 - [`src/workspace.rs`](src/workspace.rs) and `src/workspace/` manage workspace identity admission and move history.
+- [`src/encrypted.rs`](src/encrypted.rs) and `src/encrypted/` implement a default-off, developer-only encrypted-record draft. The codec is memory-only; its nested `journal` adapter alone performs pinned-filesystem I/O. No normal store, CLI, server or frontend selects this implementation.
 
 Dependencies are `otto-core` and `otto-platform`; `otto` imports this crate as `otto_session::...` without re-exporting it. Do not add provider, runtime, SQL, or `otto` dependencies here. Filesystem access uses `otto_platform::fsops`. Session history is append-only and compatible; the disk layout and lease files are shared across Otto processes. Read [`AGENTS.md`](AGENTS.md) before changing these contracts.
 
@@ -16,6 +17,95 @@ Dependencies are `otto-core` and `otto-platform`; `otto` imports this crate as `
 
 For transcript persistence, start at `store.rs`, follow its repository and filesystem operations, then inspect the adjacent tests and the `Session` contract in `otto-core`. For concurrency or takeover behavior, trace `lease.rs` together with `event_log.rs` and `lease/event_segment.rs`. For workspace admission, trace `workspace.rs` and its submodules. Update this guide in the same PR whenever a change alters the responsibilities, paths, or workflows documented here.
 
+## Encrypted-record draft: not a product feature
+
+The non-default `draft-encrypted-sessions` Cargo feature exposes a hidden,
+independently testable API, **not** an encrypted-chat entry point or a frozen
+production wire format. Signed-Mac authorization/packaging acceptance and the
+full content-egress review are still required before any end-user rollout.
+There is no configuration switch, automatic migration, plaintext compatibility
+cache, key backend or frontend authorization in this codec.
+
+`SessionKey` imports exactly 32 bytes from a caller-owned authorized source (or
+uses OS randomness); its owned bytes, RustCrypto cipher keys and owned decrypted
+records are zeroized on drop. Debug representations redact keys, attribution
+and bodies. This is best-effort memory hygiene, not protection from swap,
+process inspection, caller copies or machine snapshots. No key serialization
+or cloning API is provided.
+
+`Context::new` validates an independently expected 32-lowercase-hex session ID,
+workspace ID and stream purpose. `Writer::prepare_header` authenticates that
+attribution; `prepare_record` uses RustCrypto `chacha20poly1305` 0.10.1
+XChaCha20-Poly1305, with a new OS-generated 24-byte nonce on **every** preparation,
+including abandoned-write retries. Associated data binds version, session,
+workspace, purpose, canonical record length, contiguous sequence and previous
+tag. A `PendingRecord` exposes ciphertext only and advances its uniquely
+borrowed writer only on consuming `commit`, after the adapter confirms durable
+I/O. Explicit writer phases distinguish the uncommitted header from the
+appendable authenticated chain. Failed preparation does not mutate the chain;
+pre-I/O limit rejection remains retryable. The pinned journal adapter revokes
+append permission before attempting a write and permanently poisons that handle
+on unknown I/O outcome (including disk-full, short write and sync error); it
+never auto-replays an append. Reopening under the lifetime lock authenticates
+the entire bounded container, then syncs both the file and pinned root before
+returning history or an append handle; either sync failure returns
+`CommitUnknown`, without repairing bytes. Invalid containers are never synced
+or repaired. This can confirm a previously uncertain completed publication or
+append, but it cannot detect rollback to a valid whole-frame prefix.
+Create rejects an already-published ID before allocating a new temporary file.
+Concurrent creators still rely on exclusive publication, not on that check.
+A losing concurrent publication or an interrupted create can leave a ciphertext
+temporary file behind. The current pinned root interface has no
+inode-conditional unlink, so this draft does not attempt cleanup that could
+remove a replacement or an ambiguously published file. Operators must not
+blindly sweep temporary files while another writer may be creating sessions.
+
+A successful full verification returns a `VerifiedContainer`; `into_parts`
+moves verified history and append state without copying. An invalid header or
+an available frame whose tag fails returns an error and no history.
+
+`IncompleteTail` is **not** proof that the final write was torn. If the next
+plausible frame extends past EOF, only the prefix before it is authenticated.
+For example, in `A, B, C`, corruption of B's length can hide an intact C.
+Recovery would copy only A, not C. The reader does not scan for a new frame
+boundary or grant an append handle on that prefix. Preserve the entire original;
+only an explicit recovery into a **new session with a new key** may copy the
+verified prefix. Never truncate the original or replay a tool call. Rollback
+to a valid whole-frame prefix also cannot be detected by this format.
+
+Draft limits are 1 MiB per record, 16 MiB per container, 4096 data records plus
+the authenticated header, and 256 ASCII workspace-ID bytes. No allocation is
+based on a larger untrusted length. Logical records must already be redacted;
+the codec intentionally does not deserialize them or run tools. Wire bytes,
+limits and fixture encodings require separate review before production freeze.
+
+Exact dependency pins reuse locked `getrandom` 0.3.4 and `zeroize` 1.9.1; new
+AEAD dependencies are optional and absent from the normal crate dependency
+selection. The independently tested implementation uses the vetted library,
+not custom cryptography. The draft scratch-file test uses only synthetic keys
+and records; no real credentials, provider or live Keychain is needed.
+
 ## Verification
 
-Run `cargo test -p otto-session` for the crate suite. For a focused iteration, use `cargo test -p otto-session <filter>`. The suite includes fault-double coverage and storage-boundary checks; see [`Cargo.toml`](Cargo.toml) for the `test-support` feature, which exposes test-only accessors and is off in shipped builds.
+Run `cargo test -p otto-session` for the default crate suite. From the repository
+root, `make lint-encrypted-sessions test-encrypted-sessions` checks the draft
+with its Cargo feature enabled, including integration and crash tests. To run
+just the codec and journal unit tests, use the filtered command below.
+Cargo uses the current checkout's ignored `target/` by default.
+
+```sh
+cargo test -p otto-session --features draft-encrypted-sessions --lib encrypted
+```
+
+The feature tests cover wrong key/attribution, header validation, tampering,
+splice/reorder/duplicate/delete, abandoned-write fresh nonces, restore, tail
+classification, bounded sizes, redacted Debug and a deterministic offline
+scratch-file write/drop/reopen/no-plaintext/tamper check.
+
+Run the default crate suite as well to check unchanged ordinary-session behavior.
+For a focused iteration, use `cargo test -p otto-session <filter>`. The suite
+includes fault-double coverage and storage-boundary checks; see
+[`Cargo.toml`](Cargo.toml) for the `test-support` feature, which exposes test-only
+accessors and is off in shipped builds. For full suite runs in a confined
+workspace, keep the host `TMPDIR` outside every admitted checkout as described
+in the [local verification guide](../../docs/development/workflow.md#local-verification).

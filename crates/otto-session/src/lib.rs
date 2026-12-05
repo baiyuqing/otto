@@ -5,6 +5,10 @@
 //! The journal files are read and written through the `fsops::files`
 //! contract.
 
+// Developer-only codec. No normal store or frontend routes into this draft.
+#[cfg(feature = "draft-encrypted-sessions")]
+#[doc(hidden)]
+pub mod encrypted;
 pub mod event_log;
 mod fork;
 pub(crate) mod fsops;

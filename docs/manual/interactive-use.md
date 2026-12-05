@@ -51,9 +51,21 @@ approval UI.
 
 Status reporting is enabled by default in interactive TUI terminals and needs
 no plugin, API credential or additional sandbox permission. Terminals that do
-not support the protocol can ignore it. Reports contain only fixed state fields
-and `app=otto`, not prompts, tool arguments, approval text or credentials. They are
-terminal control sequences, not conversation messages or server API events.
+not support the protocol can ignore it. Reports contain only fixed state fields,
+`app=otto` and the number of outstanding sub-agent tasks, not prompts, tool
+arguments, approval text, task or agent names or credentials. They are terminal
+control sequences, not conversation messages or server API events.
+
+While at least one sub-agent task is queued or running, the TUI also writes one
+child record `id=subagents` with the fixed title `Subagents` and the message
+`N active`, where N is the number of queued or running tasks. It is written
+when N changes, so the terminal can show that work continues after the root
+record has reached `done` or `idle`. When N returns to 0, and when Otto exits or
+is suspended with `Ctrl+Z`, the record is cleared; resuming from the shell
+writes it again if tasks are still outstanding. The count comes from the task
+list the TUI already reads, which is refreshed about every 500 ms, so the record
+can trail a task by that interval. `otto --attach` writes the record from the
+task list it receives from the server. The line REPL does not write it.
 
 To use it after upgrading, rebuild/install Otto using the
 [installation and upgrade instructions](../../README.md#install-from-source),

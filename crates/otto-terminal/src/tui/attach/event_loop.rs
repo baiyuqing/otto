@@ -114,6 +114,8 @@ pub(super) async fn run_loop<B: TerminalBackend>(
             Ev::Status(result) => {
                 let disconnected = !matches!(&result, Ok(Some(_)));
                 ui.on_status(result);
+                // A snapshot can change the sub-agent count without a redraw.
+                ui.app.program_status.flush_stdout();
                 if disconnected {
                     frame_gate::Redraw::Immediate
                 } else {

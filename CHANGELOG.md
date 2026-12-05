@@ -7,6 +7,12 @@ commit ledger; Git and release tags retain the full history. See the
 
 ## Unreleased
 
+- The TUI and `otto --attach` report the number of queued or running sub-agent
+  tasks to the terminal as a child status record (`id=subagents`), so the
+  terminal can show that sub-agents still run after the root record reached
+  `done` or `idle`.
+  The record is cleared when the count reaches 0, on suspend and on exit.
+
 - The terminal shows where input goes during a running turn and what Esc will
   do, including when an approval would remain pending.
 

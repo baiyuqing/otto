@@ -54,7 +54,7 @@ test-encrypted-sessions: ## test the developer-only otto-session encryption feat
 lint-encrypted-sessions: ## lint the developer-only otto-session encryption feature
 	cargo clippy -p otto-session --all-targets --features draft-encrypted-sessions -- -D warnings
 
-test-keychain-acceptance-python: ## run both offline keychain packager and profile verifier Python test files
+test-keychain-acceptance-python: ## run offline Python tests for the packager, profile verifier and state runner
 	python3 -B -m unittest discover -s scripts/keychain-acceptance -p 'test_*.py' -v
 
 test-keychain-acceptance-native: ## run macOS offline state tests and unsigned compile-only acceptance checks

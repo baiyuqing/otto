@@ -91,15 +91,10 @@ Run `cargo test -p otto-session` for the default crate suite. From the repositor
 root, `make lint-encrypted-sessions test-encrypted-sessions` checks the draft
 with its Cargo feature enabled, including integration and crash tests. To run
 just the codec and journal unit tests, use the filtered command below.
-When working in the feature worktree, keep the build directory visible in the
-primary checkout (not under the hidden worktree):
+Cargo uses the current checkout's ignored `target/` by default.
 
 ```sh
-build_root="$(git rev-parse --path-format=absolute --git-common-dir)/../build-encrypted-sessions"
-mkdir -p "$build_root/test-tmp"
-CARGO_HOME="$build_root/cargo-home" CARGO_TARGET_DIR="$build_root/cargo-target" \
-  TMPDIR="$build_root/test-tmp" \
-  cargo test -p otto-session --features draft-encrypted-sessions --lib encrypted
+cargo test -p otto-session --features draft-encrypted-sessions --lib encrypted
 ```
 
 The feature tests cover wrong key/attribution, header validation, tampering,
@@ -111,6 +106,6 @@ Run the default crate suite as well to check unchanged ordinary-session behavior
 For a focused iteration, use `cargo test -p otto-session <filter>`. The suite
 includes fault-double coverage and storage-boundary checks; see
 [`Cargo.toml`](Cargo.toml) for the `test-support` feature, which exposes test-only
-accessors and is off in shipped builds. Use the same visible `TMPDIR` for full
-suite runs in a confined development environment; legacy tests resolve their
-scratch workspace paths and may otherwise encounter unrelated sandbox denials.
+accessors and is off in shipped builds. For full suite runs in a confined
+workspace, keep the host `TMPDIR` outside every admitted checkout as described
+in the [local verification guide](../../docs/development/workflow.md#local-verification).

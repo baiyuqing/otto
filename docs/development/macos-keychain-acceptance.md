@@ -10,18 +10,19 @@ The acceptance app exercises the **item policy**, not that whole design. Its sin
 
 ## Offline state checks
 
-Run `make test-keychain-acceptance` before signing. It runs both Python test files and, on macOS, the native state tests and compile-only checks for both architectures. To run just those native checks, use `python3 native/macos/keychain-acceptance/test_state.py`; they exercise the same transitions as the app without opening the Keychain. Cancellation holds the operation slot until the matching worker finishes; a timeout never starts a second operation. This is deliberately less convenient than automatically retrying a possibly still-running system call.
+Run `make test-keychain-acceptance` before signing. It runs the offline Python tests and, on macOS, the native state tests and compile-only checks for both architectures. Native binaries and compiler caches stay under the current checkout's ignored `target/keychain-state-tests/`. To run just those native checks, use `python3 native/macos/keychain-acceptance/test_state.py`; they exercise the same transitions as the app without opening the Keychain. Cancellation holds the operation slot until the matching worker finishes; a timeout never starts a second operation. This is deliberately less convenient than automatically retrying a possibly still-running system call.
 
 ## Run on a disposable macOS login
 
-Use an isolated test user on a physical Mac with the supported authentication mechanism. Do not point a developer test at a personal login, enumerate existing credentials, commit a profile, or send signing material in chat. The Data Protection Keychain is selected by the OS for the logged-in user; making a legacy file-based test keychain is not a substitute. Build and inspect the release-shaped signed bundle before launching. The normal Otto build must not invoke this procedure. Keep signed bundles and compiler caches in a **visible**, local, non-versioned build directory.
+Use an isolated test user on a physical Mac with the supported authentication mechanism. Do not point a developer test at a personal login, enumerate existing credentials, commit a profile, or send signing material in chat. The Data Protection Keychain is selected by the OS for the logged-in user; making a legacy file-based test keychain is not a substitute. Build and inspect the release-shaped signed bundle before launching. The normal Otto build must not invoke this procedure. Keep signed bundles and staging files under the current checkout's ignored `target/keychain-acceptance/`.
 
-From the feature checkout, configure `OTTO_MACOS_SIGNING_IDENTITY` and `OTTO_MACOS_PROVISIONING_PROFILE` locally. Set `BUNDLE_ID` and `ACCESS_GROUP` to the authorized test identifiers, not production identifiers. The group must end in `.otto-session-acceptance`. Start with `preflight`; repeat with `build` only after it succeeds. Use a new visible output path, never a pre-existing bundle. For example, when `BUILD_ROOT` is the primary checkout's visible `build-encrypted-sessions` directory:
+From the feature checkout, configure `OTTO_MACOS_SIGNING_IDENTITY` and `OTTO_MACOS_PROVISIONING_PROFILE` locally. Set `BUNDLE_ID` and `ACCESS_GROUP` to the authorized test identifiers, not production identifiers. The group must end in `.otto-session-acceptance`. Start with `preflight`; repeat with `build` only after it succeeds. Use a new output path, never a pre-existing bundle. From the checkout root:
 
 ```sh
+mkdir -p target/keychain-acceptance
 python3 scripts/keychain-acceptance/build.py preflight \
   --bundle-id "$BUNDLE_ID" --access-group "$ACCESS_GROUP" \
-  --output "$BUILD_ROOT/OttoKeychainAcceptance.app"
+  --output target/keychain-acceptance/OttoKeychainAcceptance.app
 ```
 
 A profile is an allowance, not a template for the app's signed entitlements. The requested group must be a literal acceptance group authorized by the profile, either by name or by the same team's wildcard. Only that literal group goes in the app signature. A missing `get-task-allow` does not enable debugging. Preflight must authenticate the attached CMS content and its profile signer before interpreting the plist; successfully unpacking a plist is not proof of trust. If a stage fails, check the indicated local profile, toolchain or signing setup; do not paste the profile or raw signing output into the test record. Preflight is not a substitute for signing the bundle and exercising it on the target Mac.

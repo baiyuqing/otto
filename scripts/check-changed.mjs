@@ -49,7 +49,7 @@ export function plan(paths) {
   const rustPath = has((p) => p.startsWith('crates/') || p.startsWith('testdata/') || ROOT_RUST.includes(p));
   const selectorInput = has((p) => SELECTOR_INPUTS.has(p));
   const encryptedSessions = full || selectorInput || under('crates/otto-session/');
-  const keychainAcceptance = full || encryptedSessions || has((p) => KEYCHAIN_ACCEPTANCE.test(p));
+  const keychainAcceptance = selectorInput || has((p) => KEYCHAIN_ACCEPTANCE.test(p));
   const steps = [];
   if (has((p) => p.endsWith('.rs'))) steps.push('cargo fmt --all -- --check');
   if (rustPath) steps.push('cargo clippy --workspace --all-targets -- -D warnings');

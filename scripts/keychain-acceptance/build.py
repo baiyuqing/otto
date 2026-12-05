@@ -158,17 +158,13 @@ def validate_profile(profile, bundle_id, group, *, now=None):
 def validated_output(raw):
     # Do not create or overwrite a build destination chosen by untrusted input.
     path = Path(raw).absolute()
-    # Feature worktrees live under the primary checkout's .worktree/. Keep
-    # signed bundles, staging and compiler caches outside that hidden tree.
-    checkout = ROOT.resolve()
-    primary = checkout.parent.parent if checkout.parent.name == '.worktree' else checkout
-    root = primary / 'build-encrypted-sessions'
-    if root.is_symlink() or not root.is_dir():
-        raise Rejected("create the visible build-encrypted-sessions directory first")
+    root = ROOT / "target" / "keychain-acceptance"
+    if root.parent.is_symlink() or root.is_symlink() or not root.is_dir():
+        raise Rejected("create target/keychain-acceptance in this checkout without symlinks first")
     try:
         relative = path.relative_to(root)
     except ValueError as exc:
-        raise Rejected("output must be inside the workspace") from exc
+        raise Rejected("output must be inside this checkout's target/keychain-acceptance") from exc
     if any(part.startswith(".") for part in relative.parts) or not relative.parts or path.suffix != ".app":
         raise Rejected("output must be a visible .app path inside the workspace")
     current = root
@@ -237,7 +233,7 @@ def main(argv=None):
     parser.add_argument("mode", choices=("preflight", "build"))
     parser.add_argument("--bundle-id", required=True)
     parser.add_argument("--access-group", required=True)
-    parser.add_argument("--output", required=True, help="new visible workspace .app path")
+    parser.add_argument("--output", required=True, help="new .app path under this checkout's target/keychain-acceptance")
     args = parser.parse_args(argv)
     try:
         if sys.platform != "darwin":

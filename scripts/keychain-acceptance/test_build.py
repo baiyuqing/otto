@@ -41,8 +41,8 @@ class ProfileTests(unittest.TestCase):
         self.primary = Path(scratch.name).resolve()
         self.checkout = self.primary / '.worktree' / 'test-feature'
         self.checkout.mkdir(parents=True)
-        self.build_root = self.primary / 'build-encrypted-sessions'
-        self.build_root.mkdir()
+        self.build_root = self.checkout / 'target' / 'keychain-acceptance'
+        self.build_root.mkdir(parents=True)
         patch = mock.patch.object(b, 'ROOT', self.checkout)
         patch.start()
         self.addCleanup(patch.stop)
@@ -231,6 +231,21 @@ class ProfileTests(unittest.TestCase):
             contents = directory / "Acceptance.app/Contents"
             self.assertEqual((contents / "embedded.provisionprofile").read_bytes(), profile)
             self.assertTrue((contents / "Info.plist").is_file())
+
+    def test_packager_rejects_primary_checkout_and_redirected_target(self):
+        primary_root = self.primary / 'target' / 'keychain-acceptance'
+        primary_root.mkdir(parents=True)
+        legacy_root = self.primary / 'build-encrypted-sessions'
+        legacy_root.mkdir()
+        for directory in (primary_root, legacy_root):
+            with self.subTest(directory=directory), self.assertRaises(b.Rejected):
+                b.validated_output(str(directory / 'Probe.app'))
+        self.build_root.rmdir()
+        target = self.checkout / 'target'
+        target.rmdir()
+        target.symlink_to(primary_root.parent, target_is_directory=True)
+        with self.assertRaises(b.Rejected):
+            b.validated_output(str(self.build_root / 'Probe.app'))
 
     def test_output_prevents_overwrite_hidden_and_symlink(self):
         with self.assertRaises(b.Rejected):

@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Offline state tests + actual arm64/x86_64 app compile. Never launch or sign.
 
-Run from any directory. Outputs/caches are visible under the primary checkout's
-build-encrypted-sessions/keychain-state-tests, not the hidden feature checkout.
+Run from any directory. Outputs and caches stay in the checkout containing this
+script, under the Git-ignored target/keychain-state-tests directory.
 Only StateTests.swift is executed; it links no Keychain/UI frameworks. Compiled
 app executables have ad-hoc signing disabled and are deliberately not launched.
 """
@@ -15,8 +15,7 @@ import sys
 
 SOURCE = Path(__file__).resolve().parent
 ROOT = SOURCE.parents[2]
-PRIMARY = ROOT.parent.parent if ROOT.parent.name == ".worktree" else ROOT
-OUTPUT = PRIMARY / "build-encrypted-sessions" / "keychain-state-tests"
+OUTPUT = ROOT / "target" / "keychain-state-tests"
 APP_SOURCES = ("AcceptanceState.swift", "KeyStore.swift", "main.swift")
 
 
@@ -26,7 +25,7 @@ def run(command, env):
     if result.returncode:
         # Compiler/test diagnostics only: no credential or signing commands run.
         # Keep machine-local checkout paths out of diagnostics copied into PRs.
-        diagnostics = (result.stdout + result.stderr).replace(str(PRIMARY), "<workspace>")
+        diagnostics = (result.stdout + result.stderr).replace(str(ROOT), "<workspace>")
         print(diagnostics[-6000:], file=sys.stderr)
         raise RuntimeError("offline acceptance verification failed")
     return result.stdout.strip()
@@ -40,10 +39,12 @@ def main():
     standalone = Path("/Library/Developer/CommandLineTools")
     if "DEVELOPER_DIR" not in env and standalone.is_dir():
         env["DEVELOPER_DIR"] = str(standalone)
-    OUTPUT.mkdir(parents=True, exist_ok=True)
-    env["TMPDIR"] = str(OUTPUT)
-    env["CLANG_MODULE_CACHE_PATH"] = str(OUTPUT / "clang-cache")
     try:
+        if OUTPUT.resolve() != OUTPUT:
+            raise RuntimeError("state test output directory cannot contain symlinks")
+        OUTPUT.mkdir(parents=True, exist_ok=True)
+        env["TMPDIR"] = str(OUTPUT)
+        env["CLANG_MODULE_CACHE_PATH"] = str(OUTPUT / "clang-cache")
         swift = run(["xcrun", "--find", "swiftc"], env)
         sdk = run(["xcrun", "--show-sdk-path"], env)
         common = [swift, "-sdk", sdk, "-module-cache-path", str(OUTPUT / "swift-cache")]
@@ -68,10 +69,10 @@ def main():
             if "LC_CODE_SIGNATURE" in load_commands:
                 raise RuntimeError("compile-only app unexpectedly contains a signature")
         print("PASS: actual app compiled arm64 + x86_64 (unsigned, not launched).")
-        print("Artifacts: build-encrypted-sessions/keychain-state-tests (primary checkout).")
+        print(f"Artifacts: {OUTPUT.relative_to(ROOT)} (current checkout).")
         return 0
     except (OSError, RuntimeError) as error:
-        print(str(error).replace(str(PRIMARY), "<workspace>"), file=sys.stderr)
+        print(str(error).replace(str(ROOT), "<workspace>"), file=sys.stderr)
         return 1
 
 

@@ -7,6 +7,13 @@ commit ledger; Git and release tags retain the full history. See the
 
 ## Unreleased
 
+- `GET` and `HEAD /v1/streams/sessions/{id}/turns/{turn_id}` read the events
+  of one turn as a stream with the same request forms as the session event
+  stream. The stream is closed when the turn's events are complete:
+  `Stream-Closed: true` on catch-up and long-poll responses and
+  `streamClosed` in the last SSE `control` event, so a Durable Streams client
+  reads a turn to its end without interpreting `turn_end`; see
+  [Turn event stream](docs/manual/http-api.md#turn-event-stream).
 - `GET` and `HEAD /v1/streams/sessions/{id}` read the events of all turns of
   a session as one stream, from an offset: catch-up (a JSON array per
   request), long-poll (waits up to 30 s) and SSE (closed by the server after

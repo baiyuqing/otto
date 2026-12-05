@@ -165,6 +165,7 @@ mod action_hints;
 mod composer_and_scroll;
 mod layout;
 mod panels;
+mod pinned_input_rows;
 mod pinned_rows;
 mod queued_input;
 mod status_line;

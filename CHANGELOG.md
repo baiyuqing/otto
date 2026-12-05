@@ -7,6 +7,15 @@ commit ledger; Git and release tags retain the full history. See the
 
 ## Unreleased
 
+- In the local terminal UI, an input queued while a turn runs is shown above
+  the composer, one row per input (`[ID] <first line>`, at most 4 rows, then
+  `+K more`), and no longer scrolls with the transcript. It is appended to the
+  transcript when the turn that takes it starts, directly before the reply.
+  Between taking and delivery the row reads `sending`; a turn that ends
+  without delivery evidence leaves an `uncertain` row until `/recover <ID>` or
+  a later delivery. The `[Queued next input]` transcript row and the
+  `N queued (next: ...)` banner are removed; see
+  [Local input IDs and recovery](docs/manual/interactive-use.md#local-input-ids-and-recovery).
 - The terminal input area now sits between two horizontal rules, with a blank
   row separating it from the status bar.
 - `GET` and `HEAD /v1/streams/sessions/{id}/turns/{turn_id}` read the events

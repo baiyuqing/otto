@@ -224,9 +224,22 @@ stop the old process, and restart `otto` normally.
 
 Every submission gets a distinct stable input ID, even when its text is identical
 to an earlier input. Status notices show `[ID] source / delivery / status`; use
-`/inputs` when you need to look up an input by ID. The composer divider identifies
-the next queued input. Press Ctrl+U to withdraw that input without changing the
-current draft. With nothing queued, Ctrl+U clears the draft. Once an input
+`/inputs` when you need to look up an input by ID. Inputs queued for the next
+turn are shown above the composer, in the shaded area, and do not scroll with the
+transcript: a header `Queued N · Ctrl+U withdraw next`, then one row per input,
+`[ID] <first line of the text>` (a slash command has no ID). A multi-line text
+shows its first line and `…`; a row wider than the terminal is cut with `…`. At
+most 4 rows are shown; when there are more, the last row is `+K more` (K is the
+number of hidden rows). Fewer rows are shown on a short terminal, so that the
+transcript keeps 1 row and the composer 3 rows. An input is not a transcript
+entry while it is queued. When a turn takes it, its row reads
+`[ID] sending · <text>` until the turn starts with it; then the row is removed
+and the user message is appended at the end of the transcript, before the reply.
+If the turn ends without evidence that the session holds the input, the row reads
+`[ID] uncertain · /inputs · <text>` and stays until you run `/recover <ID>` or a
+later user message with that ID arrives. Only inputs submitted in this TUI process
+get such a row. Press Ctrl+U to withdraw the first queued input without changing
+the current draft. With nothing queued, Ctrl+U clears the draft. Once an input
 leaves the queue, Ctrl+U cannot recall it:
 
 - `pending`: a recoverable intent was saved, not proof of admission or execution.
@@ -340,8 +353,9 @@ capability.
   transcript. Once input is queued, a hint stays on the composer divider even
   while the transcript scrolls. Accepted pending guidance appears in
   the main conversation as temporary `[Queued for current turn]` user rows;
-  queued-next input uses `[Queued next input]`. These rows are not written to
-  history: delivery replaces a pending row with the actual user message rather
+  queued-next input is shown above the composer instead (see
+  [Local input IDs and recovery](#local-input-ids-and-recovery)). These rows are
+  not written to history: delivery replaces a pending row with the actual user message rather
   than duplicating it, and withdrawal removes it. Session switching and attached reconnect reload the current turn's pending
   guidance; after process loss, locally journaled input requires explicit recovery
   by ID rather than automatic replay. A local queued-next input stays scoped to

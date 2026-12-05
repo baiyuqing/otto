@@ -218,6 +218,7 @@ pub(super) async fn run_turn<B: Backend>(
     input_id: Option<&str>,
     images: Vec<otto_core::model::Block>,
 ) -> Result<(), ReplError> {
+    let mut accepted_label = None;
     if images.is_empty() {
         let provenance = input_id
             .and_then(|id| {
@@ -231,6 +232,12 @@ pub(super) async fn run_turn<B: Backend>(
             .unwrap_or_else(|| {
                 otto_core::model::InputProvenance::local(otto_core::model::InputSource::Tui)
             });
+        accepted_label = input_id.map(|id| {
+            format!(
+                "[{id}] {} / accepted (not yet delivery evidence)",
+                provenance.label()
+            )
+        });
         match controller
             .approval_message_with_provenance(&line, None, input_id, Some(provenance), cancel)
             .await
@@ -248,6 +255,9 @@ pub(super) async fn run_turn<B: Backend>(
                 return Ok(());
             }
         }
+    }
+    if let (Some(id), Some(label)) = (input_id, accepted_label) {
+        app.begin_pinned_input_turn(id, &line, label);
     }
     app.start_turn();
     let turn = cancel.child_token();

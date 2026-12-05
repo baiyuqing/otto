@@ -41,6 +41,7 @@ impl App {
             let mut new_count = 0;
             for id in status.unresolved_input_ids {
                 if !self.queued_input.contains_id(&id)
+                    && !self.pinned_inputs.contains(&id)
                     && self.noticed_unresolved_inputs.insert((
                         self.info.workspace.clone(),
                         self.info.session_id.clone(),
@@ -296,6 +297,7 @@ impl App {
             // The run that owned the tracked guidance ended with the session.
             self.queued_steer = None;
             self.queued_input.clear();
+            self.pinned_inputs.clear();
             self.pending_steers.clear();
             self.delivered_steers.clear();
             self.new_messages = false;

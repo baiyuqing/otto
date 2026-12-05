@@ -107,7 +107,7 @@ fn provider_usage_updates_the_footer_during_a_turn() {
         }
     );
 
-    let footer = rendered_footer(&app);
+    let footer = rendered_footer(&mut app);
     assert!(
         footer.contains(" | tokens 17/5 |") || footer.contains(" | tokens 17/5 ("),
         "footer must show input/output totals in order: {footer}"
@@ -125,7 +125,7 @@ fn a_task_notification_decides_whether_the_cache_share_is_shown() {
         cached_input_tokens: 30,
         ..Default::default()
     };
-    let footer = rendered_footer(&app);
+    let footer = rendered_footer(&mut app);
     assert!(
         footer.contains(" | tokens 80/10 (cached 30, 37.5%)"),
         "{footer}"
@@ -148,7 +148,7 @@ fn a_task_notification_decides_whether_the_cache_share_is_shown() {
         ..Default::default()
     });
     assert_eq!(app.cache_breakdown_complete, Some(false));
-    let footer = rendered_footer(&app);
+    let footer = rendered_footer(&mut app);
     assert!(
         footer.contains(" | tokens 80/10 |") && !footer.contains("(cached "),
         "incomplete cache stats must render only token totals: {footer}"
@@ -183,7 +183,7 @@ fn a_measured_task_notification_keeps_the_cache_share() {
     });
 
     assert_eq!(app.cache_breakdown_complete, Some(true));
-    let footer = rendered_footer(&app);
+    let footer = rendered_footer(&mut app);
     assert!(
         footer.contains(" | tokens 40/5 (cached 30, 75.0%)"),
         "footer must show measured cache share: {footer}"
@@ -221,12 +221,12 @@ fn ledger_snapshot_is_authoritative_before_and_after_a_child_notification() {
         unresolved_input_ids: vec![],
     };
     app.apply_local_status(status);
-    let compact = rendered_footer(&app);
+    let compact = rendered_footer(&mut app);
     assert!(
         compact.contains("recorded 30/3") && !compact.contains("main 10/1"),
         "{compact}"
     );
-    let before = rendered_footer_at_width(&app, 180);
+    let before = rendered_footer_at_width(&mut app, 180);
     assert!(
         before.contains("recorded 30/3 main 10/1 sub 20/2 (cached 0, 0.0%)"),
         "{before}"
@@ -242,15 +242,15 @@ fn ledger_snapshot_is_authoritative_before_and_after_a_child_notification() {
         }),
         ..Default::default()
     });
-    assert_eq!(rendered_footer_at_width(&app, 180), before);
-    assert_eq!(rendered_footer(&app), compact);
+    assert_eq!(rendered_footer_at_width(&mut app, 180), before);
+    assert_eq!(rendered_footer(&mut app), compact);
 }
 
-fn rendered_footer(app: &App) -> String {
+fn rendered_footer(app: &mut App) -> String {
     rendered_footer_at_width(app, 120)
 }
 
-fn rendered_footer_at_width(app: &App, width: u16) -> String {
+fn rendered_footer_at_width(app: &mut App, width: u16) -> String {
     let backend = ratatui::backend::TestBackend::new(width, 24);
     let mut terminal = ratatui::Terminal::new(backend).expect("test terminal");
     terminal

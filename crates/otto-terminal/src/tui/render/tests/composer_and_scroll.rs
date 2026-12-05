@@ -12,9 +12,9 @@ async fn manual_scroll_moves_up_from_the_bottom() {
             .join("\n\n"),
     );
 
-    assert!(rendered(&app, MIN_TERMINAL_WIDTH, 12).contains("line 19"));
+    assert!(rendered(&mut app, MIN_TERMINAL_WIDTH, 12).contains("line 19"));
     app.scroll = Some(3);
-    let scrolled = rendered(&app, MIN_TERMINAL_WIDTH, 12);
+    let scrolled = rendered(&mut app, MIN_TERMINAL_WIDTH, 12);
     assert!(!scrolled.contains("line 19"), "{scrolled}");
 }
 
@@ -32,14 +32,14 @@ async fn a_scrolled_view_stays_put_while_output_streams_in() {
     );
 
     // Lays out `max_scroll`, which the first scroll key reads.
-    let _ = rendered(&app, MIN_TERMINAL_WIDTH, 12);
+    let _ = rendered(&mut app, MIN_TERMINAL_WIDTH, 12);
     app.handle_scroll_key(&KeyCode::PageUp.into());
-    let before = screen_rows(&app, MIN_TERMINAL_WIDTH, 12);
+    let before = screen_rows(&mut app, MIN_TERMINAL_WIDTH, 12);
     assert!(
         before.iter().any(|row| row.contains("line 05")),
         "{before:?}"
     );
-    let previous_bottom = app.max_scroll.get();
+    let previous_bottom = app.max_scroll;
     let transcript_rows = |rows: Vec<String>| {
         rows.into_iter()
             .enumerate()
@@ -53,11 +53,8 @@ async fn a_scrolled_view_stays_put_while_output_streams_in() {
         }));
     }
 
-    let after = screen_rows(&app, MIN_TERMINAL_WIDTH, 12);
-    assert!(
-        app.max_scroll.get() > previous_bottom,
-        "transcript must grow"
-    );
+    let after = screen_rows(&mut app, MIN_TERMINAL_WIDTH, 12);
+    assert!(app.max_scroll > previous_bottom, "transcript must grow");
     assert_eq!(
         transcript_rows(before),
         transcript_rows(after),
@@ -74,7 +71,7 @@ async fn the_selected_suggestion_row_is_highlighted() {
     app.cursor = app.input.len();
     app.suggestion = 1;
 
-    let highlighted = highlighted_rows(&app, 100, 20);
+    let highlighted = highlighted_rows(&mut app, 100, 20);
 
     assert_eq!(highlighted.len(), 1, "{highlighted:?}");
     assert!(
@@ -91,7 +88,7 @@ async fn the_caret_follows_the_display_width_of_wide_characters() {
     app.input = "测试ab".chars().collect();
     app.cursor = app.input.len();
 
-    let (x, y) = cursor(&app, 100, 20);
+    let (x, y) = cursor(&mut app, 100, 20);
 
     // Two CJK characters and two ASCII letters after the prompt gutter.
     assert_eq!((x, y), (SIDE_MARGIN + 2 + 6, 20 - 4));
@@ -104,9 +101,9 @@ async fn the_caret_follows_an_embedded_newline() {
     app.input = "ab\ncd".chars().collect();
     app.cursor = app.input.len();
 
-    let (x, y) = cursor(&app, 100, 20);
+    let (x, y) = cursor(&mut app, 100, 20);
 
-    let rows = screen_rows(&app, 100, 20);
+    let rows = screen_rows(&mut app, 100, 20);
     assert_eq!(&rows[15..17], &["❯ ab", "  cd"]);
     assert_eq!((x, y), (SIDE_MARGIN + 2 + 2, 20 - 4));
 }
@@ -122,8 +119,8 @@ async fn a_value_taller_than_the_composer_scrolls_its_tail_into_view() {
     app.cursor = app.input.len();
 
     let height = 30;
-    let content = rendered(&app, 100, height);
-    let (x, y) = cursor(&app, 100, height);
+    let content = rendered(&mut app, 100, height);
+    let (x, y) = cursor(&mut app, 100, height);
 
     assert!(content.contains("END"), "{content}");
     // The last text row sits above the lower rule and footer gap.

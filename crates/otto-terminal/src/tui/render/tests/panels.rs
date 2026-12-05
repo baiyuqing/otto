@@ -18,14 +18,14 @@ async fn every_feature_draws_as_a_centered_panel_over_the_session_shell() {
         &tokio_util::sync::CancellationToken::new(),
     );
 
-    let screen = rendered(&app, 100, 24);
+    let screen = rendered(&mut app, 100, 24);
     // The centered panel covers the middle of the transcript, but the shell
     // remains drawn around it and the underlying entry remains intact.
     assert_eq!(app.entries.last().unwrap().raw, "underlying conversation");
     assert!(screen.contains("Commands"), "{screen}");
     assert!(screen.contains("/help  show commands"), "{screen}");
     assert!(screen.contains("tokens"), "{screen}");
-    let rows = screen_rows(&app, 100, 24);
+    let rows = screen_rows(&mut app, 100, 24);
     assert!(
         rows.iter()
             .any(|row| row.contains('╭') && row.contains('╮'))
@@ -49,12 +49,12 @@ async fn approval_draws_as_a_centered_panel_over_the_session_shell() {
     request.scope.session_id = app.info.session_id.clone();
     app.sync_shared_approval(&[request]);
 
-    let screen = rendered(&app, 100, 24);
+    let screen = rendered(&mut app, 100, 24);
     assert_eq!(app.entries.last().unwrap().raw, "underlying conversation");
     assert!(screen.contains("Approve implementation"), "{screen}");
     assert!(screen.contains("[y] Approve"), "{screen}");
     assert!(screen.contains("tokens"), "{screen}");
-    let rows = screen_rows(&app, 100, 24);
+    let rows = screen_rows(&mut app, 100, 24);
     assert!(
         rows.iter()
             .any(|row| row.contains('╭') && row.contains('╮'))
@@ -93,7 +93,7 @@ fn skill_manager_renders_selection_preview_and_scrolling_in_small_terminals() {
     ));
     let view = skills.view();
     app.surfaces.push(Box::new(skills), &view);
-    let wide = screen_rows(&app, 120, 35).join("\n");
+    let wide = screen_rows(&mut app, 120, 35).join("\n");
     assert!(wide.contains("Preview description 0"), "{wide}");
     assert!(wide.contains("[disabled]"), "{wide}");
     assert!(wide.contains("Per-skill preference: disabled"), "{wide}");
@@ -102,15 +102,15 @@ fn skill_manager_renders_selection_preview_and_scrolling_in_small_terminals() {
         .unwrap()
         .state
         .handle(&view, Intent::Move(79));
-    let scrolled = screen_rows(&app, 120, 35).join("\n");
+    let scrolled = screen_rows(&mut app, 120, 35).join("\n");
     assert!(scrolled.contains("skill-79"), "{scrolled}");
     for (width, height) in [(40, 8), (55, 15)] {
-        let rows = screen_rows(&app, width, height);
+        let rows = screen_rows(&mut app, width, height);
         assert!(
             rows.iter()
                 .any(|row| row.contains('╭') && row.contains('╮')),
             "a supported small terminal must display the skill panel ({width}x{height}): {rows:?}"
         );
     }
-    assert!(rendered(&app, 10, 3).contains("Terminal t"));
+    assert!(rendered(&mut app, 10, 3).contains("Terminal t"));
 }

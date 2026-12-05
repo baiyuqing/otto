@@ -31,7 +31,7 @@ async fn a_drawn_turn_shows_a_prompt_a_reply_and_a_tool_call_apart() {
         },
     ];
 
-    let screen = rendered(&app, 60, 12);
+    let screen = rendered(&mut app, 60, 12);
 
     assert!(screen.contains("❯ hello otto"), "{screen}");
     assert!(screen.contains("\u{23fa} bash"), "{screen}");
@@ -58,7 +58,7 @@ async fn a_wrapped_prompt_is_marked_once_and_stays_aligned() {
         ..Default::default()
     }];
 
-    let rows = screen_rows(&app, 44, 10);
+    let rows = screen_rows(&mut app, 44, 10);
     let prompt: Vec<&String> = rows.iter().filter(|row| !row.is_empty()).take(2).collect();
 
     assert_eq!(prompt.len(), 2, "{rows:?}");
@@ -81,7 +81,7 @@ async fn a_drawn_prompt_is_banded_across_the_content_width() {
     }];
     let (width, height) = (40u16, 10u16);
 
-    let buffer = drawn(&app, width, height);
+    let buffer = drawn(&mut app, width, height);
     let row = banded_row(&buffer, width, height).expect("the prompt row is on screen");
     for x in SIDE_MARGIN..width - SIDE_MARGIN {
         let cell = buffer.cell((x, row)).expect("cell in bounds");
@@ -119,7 +119,7 @@ async fn a_drawn_cjk_prompt_is_banded_too() {
     }];
     let (width, height) = (44u16, 12u16);
 
-    let buffer = drawn(&app, width, height);
+    let buffer = drawn(&mut app, width, height);
     let row = banded_row(&buffer, width, height).expect("the prompt row is on screen");
     let mut text = String::new();
     let mut x = SIDE_MARGIN;

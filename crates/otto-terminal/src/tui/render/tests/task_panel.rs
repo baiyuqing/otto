@@ -9,7 +9,7 @@ async fn the_panel_sits_above_the_composer() {
     app.tasks = vec![running_task("t3", "review-auth", "check the callback")];
 
     let height = 20;
-    let rows = screen_rows(&app, 100, height);
+    let rows = screen_rows(&mut app, 100, height);
     assert_eq!(rows.len(), height as usize);
 
     let input_row = &rows[(height - 4) as usize];
@@ -25,8 +25,8 @@ async fn the_panel_sits_above_the_composer() {
 /// Idle chrome remains a contextual divider and prompt without a surrounding frame.
 #[tokio::test]
 async fn empty_composer_has_two_rules_and_one_blank_row_before_status() {
-    let (_workspace, _sessions, app) = app_fixture().await;
-    let rows = screen_rows(&app, 80, 20);
+    let (_workspace, _sessions, mut app) = app_fixture().await;
+    let rows = screen_rows(&mut app, 80, 20);
     assert!(rows[15].contains("Enter no action · Esc no action"));
     assert_eq!(rows[16], "❯");
     assert_eq!(rows[17], "─".repeat(80 - 2 * usize::from(SIDE_MARGIN)));
@@ -52,7 +52,7 @@ async fn a_finished_task_leaves_no_panel_row() {
     }];
 
     let height = 20;
-    let rows = screen_rows(&app, 100, height);
+    let rows = screen_rows(&mut app, 100, height);
 
     assert_eq!(rows[(height - 4) as usize], "❯");
     // The pinned workspace reaches the frame, so the assertion below has
@@ -70,7 +70,7 @@ async fn five_running_tasks_show_three_rows_and_a_more_row() {
         .map(|i| running_task(&format!("t{i}"), &format!("agent{i}"), "working"))
         .collect();
 
-    let rows = screen_rows(&app, 100, 30);
+    let rows = screen_rows(&mut app, 100, 30);
     let screen = above_status_line(&rows);
 
     for i in 0..3 {
@@ -94,7 +94,7 @@ async fn the_minimum_size_keeps_the_transcript_row_and_the_status_line() {
 
     let width = MIN_TERMINAL_WIDTH;
     let height = MIN_TERMINAL_HEIGHT;
-    let rows = screen_rows(&app, width, height);
+    let rows = screen_rows(&mut app, width, height);
     assert_eq!(rows.len(), height as usize);
 
     assert!(

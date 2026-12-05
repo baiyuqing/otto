@@ -18,6 +18,12 @@ use super::{
     },
 };
 
+/// Scroll bounds of the content drawn by one render call, used by PgUp/PgDn.
+pub(super) struct ScrollBounds {
+    pub(super) max_scroll: u16,
+    pub(super) page_rows: u16,
+}
+
 /// Rendered content lines per view; further lines are dropped.
 pub(super) const MAX_DETAIL_LINES: usize = 1_000;
 
@@ -34,10 +40,8 @@ impl Page {
         area: Rect,
         detail: &RunDetail,
         clock: &Clock,
-    ) {
-        let Some(node) = self.selected_node(detail) else {
-            return;
-        };
+    ) -> Option<ScrollBounds> {
+        let node = self.selected_node(detail)?;
         let lines = step_lines(
             detail,
             node,
@@ -46,7 +50,7 @@ impl Page {
             clock,
             area.width as usize,
         );
-        self.render_scrolled(frame, area, lines);
+        self.render_scrolled(frame, area, lines)
     }
 
     pub(super) fn render_run_info(
@@ -55,26 +59,33 @@ impl Page {
         area: Rect,
         detail: &RunDetail,
         clock: &Clock,
-    ) {
+    ) -> Option<ScrollBounds> {
         let lines = run_info_lines(detail, clock, area.width as usize);
-        self.render_scrolled(frame, area, lines);
+        self.render_scrolled(frame, area, lines)
     }
 
-    /// Draws `lines` from the current scroll offset and records the bounds that
-    /// the key handler uses for PgUp/PgDn.
-    fn render_scrolled(&self, frame: &mut Frame<'_>, area: Rect, mut lines: Vec<Line<'static>>) {
+    /// Draws `lines` from the current scroll offset and returns the bounds that
+    /// the key handler uses for PgUp/PgDn; `None` when `area` is empty.
+    fn render_scrolled(
+        &self,
+        frame: &mut Frame<'_>,
+        area: Rect,
+        mut lines: Vec<Line<'static>>,
+    ) -> Option<ScrollBounds> {
         if area.width == 0 || area.height == 0 {
-            return;
+            return None;
         }
         lines.truncate(MAX_DETAIL_LINES);
         let max = lines
             .len()
             .saturating_sub(area.height as usize)
             .min(u16::MAX as usize) as u16;
-        self.max_scroll.set(max);
-        self.page_rows.set(area.height.saturating_sub(1).max(1));
         let top = self.scroll.min(max);
         frame.render_widget(Paragraph::new(lines).scroll((top, 0)), area);
+        Some(ScrollBounds {
+            max_scroll: max,
+            page_rows: area.height.saturating_sub(1).max(1),
+        })
     }
 }
 

@@ -91,12 +91,12 @@ fn step_fetch_is_none_without_selected_step() {
 #[test]
 fn step_pane_shows_loading_error_and_not_found() {
     let mut page = two_steps("running");
-    assert!(draw(&page, 140, 30).contains("Loading step details…"));
+    assert!(draw(&mut page, 140, 30).contains("Loading step details…"));
     page.set_step_error("a", "s1", "boom".into());
-    let text = draw(&page, 140, 30);
+    let text = draw(&mut page, 140, 30);
     assert!(text.contains("Step details unavailable: boom"));
     page.apply_step("a", "s1", None);
-    let text = draw(&page, 140, 30);
+    let text = draw(&mut page, 140, 30);
     assert!(text.contains("Step not found"));
     assert!(!text.contains("unavailable"));
 }
@@ -154,7 +154,7 @@ fn full_screen_details_render_every_section() {
     let mut page = two_steps("failed");
     page.apply_step("a", "s1", Some(full_detail()));
     page.key(KeyCode::Enter);
-    let text = draw(&page, 140, 70);
+    let text = draw(&mut page, 140, 70);
     for expected in [
         "Attempts",
         "earlier attempts not shown",
@@ -206,7 +206,7 @@ fn step_text_fields_are_control_safe() {
     }];
     page.apply_step("a", "s1", Some(d));
     page.key(KeyCode::Enter);
-    let text = draw(&page, 140, 50);
+    let text = draw(&mut page, 140, 50);
     assert!(!text.chars().any(|c| c.is_control() && c != '\n'));
     assert!(text.contains("[31mred"));
     assert!(text.contains("ok?"));

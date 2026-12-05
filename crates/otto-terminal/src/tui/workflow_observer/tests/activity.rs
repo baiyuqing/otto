@@ -106,7 +106,7 @@ fn transcript_fetch_follows_selection_status_and_attempt() {
     );
     assert_eq!(page.transcript_fetch(), now("a", "s1"));
     // The old attempt's transcript is not shown for the new attempt.
-    assert!(draw(&page, 140, 40).contains("Loading activity…"));
+    assert!(draw(&mut page, 140, 40).contains("Loading activity…"));
 
     // Another step starts with an immediate request; a reply for the
     // previous step is ignored.
@@ -129,11 +129,11 @@ fn transcript_fetch_skips_approval_steps_and_attempt_zero() {
     unstarted.attempt = 0;
     let mut page = page_with(vec![approval, unstarted]);
     assert_eq!(page.transcript_fetch(), StepFetch::None);
-    assert!(!draw(&page, 140, 40).contains("Activity"));
+    assert!(!draw(&mut page, 140, 40).contains("Activity"));
     page.key(KeyCode::Right);
     assert_eq!(page.node.as_deref(), Some("s2"));
     assert_eq!(page.transcript_fetch(), StepFetch::None);
-    assert!(!draw(&page, 140, 40).contains("Activity"));
+    assert!(!draw(&mut page, 140, 40).contains("Activity"));
 }
 
 #[test]
@@ -141,7 +141,7 @@ fn settled_transcript_that_was_not_found_is_not_polled() {
     let mut page = page_with(vec![node("s1", &[], "failed")]);
     page.apply_transcript("a", "s1", None);
     assert_eq!(page.transcript_fetch(), StepFetch::None);
-    assert!(draw(&page, 140, 40).contains("Transcript unavailable"));
+    assert!(draw(&mut page, 140, 40).contains("Transcript unavailable"));
     let mut page = running_page();
     page.apply_transcript("a", "s1", None);
     assert_eq!(page.transcript_fetch(), refresh("a", "s1"));
@@ -150,14 +150,14 @@ fn settled_transcript_that_was_not_found_is_not_polled() {
 #[test]
 fn activity_shows_loading_error_and_missing_text() {
     let mut page = running_page();
-    let text = draw(&page, 140, 40);
+    let text = draw(&mut page, 140, 40);
     assert!(text.contains("Activity") && text.contains("Loading activity…"));
     page.set_transcript_error("a", "s1", "boom".into());
-    assert!(draw(&page, 140, 40).contains("Activity unavailable: boom"));
+    assert!(draw(&mut page, 140, 40).contains("Activity unavailable: boom"));
     let mut missing = transcript("s1", 1, vec![entry(ObserverEntryKind::Assistant, "hidden")]);
     missing.state = TranscriptState::Missing;
     page.apply_transcript("a", "s1", Some(missing));
-    let text = draw(&page, 140, 40);
+    let text = draw(&mut page, 140, 40);
     assert!(text.contains("Transcript unavailable"));
     assert!(!text.contains("hidden"));
 }
@@ -195,7 +195,7 @@ fn activity_renders_entries_between_error_and_attempts() {
     }];
     page.apply_step("a", "s1", Some(detail));
     page.key(KeyCode::Enter);
-    let text = draw(&page, 140, 60);
+    let text = draw(&mut page, 140, 60);
     for expected in [
         "earlier activity not shown",
         "first line",
@@ -234,7 +234,7 @@ fn activity_keeps_the_last_twenty_entries_and_cuts_long_assistant_text() {
     ));
     page.apply_transcript("a", "s1", Some(transcript("s1", 1, entries)));
     page.key(KeyCode::Enter);
-    let text = draw(&page, 140, 60);
+    let text = draw(&mut page, 140, 60);
     assert!(text.contains("earlier activity not shown"));
     // 26 entries: the 6 oldest system entries are dropped.
     assert!(!text.contains("entry-05") && text.contains("entry-06"));
@@ -259,7 +259,7 @@ fn activity_text_is_control_safe() {
     ];
     page.apply_transcript("a", "s1", Some(transcript("s1", 1, entries)));
     page.key(KeyCode::Enter);
-    let text = draw(&page, 140, 40);
+    let text = draw(&mut page, 140, 40);
     assert!(!text.chars().any(|c| c.is_control() && c != '\n'));
     assert!(text.contains("[31mred") && text.contains("next") && text.contains("[2Jk"));
 }

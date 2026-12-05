@@ -31,7 +31,7 @@ fn queue(app: &mut App, messages: Vec<Message>) {
     complete(app, ticket, messages);
 }
 
-fn main_conversation(app: &App) -> String {
+fn main_conversation(app: &mut App) -> String {
     let rows = screen_rows(app, 100, 32);
     // Exclude the pinned queue banner and composer: queue text must be in the
     // conversation itself, not merely in a field or feedback banner.
@@ -54,7 +54,7 @@ async fn queued_guidance_is_visible_until_consumed_once_in_local_and_attached_fr
                 message(2, "second guidance", Status::Queued),
             ],
         );
-        let screen = main_conversation(&app);
+        let screen = main_conversation(&mut app);
         assert!(
             screen.contains("[Queued for current turn] first guidance"),
             "older accepted input must be visible: {screen}"
@@ -77,7 +77,7 @@ async fn queued_guidance_is_visible_until_consumed_once_in_local_and_attached_fr
             present: false,
             cached_input_tokens_present: false,
         }));
-        let screen = main_conversation(&app);
+        let screen = main_conversation(&mut app);
         assert_eq!(
             screen.matches("first guidance").count(),
             1,
@@ -98,7 +98,7 @@ async fn queued_guidance_is_visible_until_consumed_once_in_local_and_attached_fr
                 message(2, "second guidance", Status::Withdrawn),
             ],
         );
-        let screen = main_conversation(&app);
+        let screen = main_conversation(&mut app);
         assert!(
             !screen.contains("second guidance"),
             "withdrawn text must leave conversation: {screen}"
@@ -115,14 +115,14 @@ async fn queued_guidance_is_visible_until_consumed_once_in_local_and_attached_fr
 async fn next_input_is_transient_and_consumption_replaces_queued_projection() {
     let (_workspace, _sessions, mut app) = app_fixture().await;
     app.queued_input.queue("next prompt".into(), None);
-    assert!(main_conversation(&app).contains("[Queued next input] next prompt"));
+    assert!(main_conversation(&mut app).contains("[Queued next input] next prompt"));
     assert!(app.entries.is_empty());
     let remote = crate::tui::attach::Remote::offline(Vec::new());
     app.submit_queued_input(
         &AppBackend::Attach(&remote),
         &tokio_util::sync::CancellationToken::new(),
     );
-    let screen = main_conversation(&app);
+    let screen = main_conversation(&mut app);
     assert_eq!(
         screen.matches("next prompt").count(),
         1,
@@ -149,7 +149,7 @@ async fn restored_queue_is_visible_and_old_reads_cannot_reappear_after_switch_or
         stale,
         vec![message(1, "stale pending", Status::Queued)],
     );
-    let screen = main_conversation(&app);
+    let screen = main_conversation(&mut app);
     assert!(
         screen.contains("restored pending"),
         "authoritative restored queue must be visible: {screen}"
@@ -168,7 +168,7 @@ async fn restored_queue_is_visible_and_old_reads_cannot_reappear_after_switch_or
         stale_session,
         vec![message(3, "previous session pending", Status::Queued)],
     );
-    let screen = main_conversation(&app);
+    let screen = main_conversation(&mut app);
     assert!(
         !screen.contains("restored pending") && !screen.contains("previous session pending"),
         "switch must clear previous session queue: {screen}"
@@ -183,7 +183,7 @@ async fn restored_queue_is_visible_and_old_reads_cannot_reappear_after_switch_or
         vec![message(4, "resumed queue", Status::Queued)],
     );
     assert!(
-        main_conversation(&app).contains("resumed queue"),
+        main_conversation(&mut app).contains("resumed queue"),
         "refresh must request and display resumed queue"
     );
     let late = read_ticket(&mut app);
@@ -194,7 +194,7 @@ async fn restored_queue_is_visible_and_old_reads_cannot_reappear_after_switch_or
         vec![message(5, "late queue", Status::Queued)],
     );
     assert!(
-        !main_conversation(&app).contains("late queue"),
+        !main_conversation(&mut app).contains("late queue"),
         "turn finish must reject a pre-finish queue read"
     );
 }

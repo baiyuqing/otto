@@ -10,7 +10,7 @@ fn emit(app: &mut App, request: &otto_core::approval::Request) {
     });
 }
 
-fn rendered(app: &App, width: usize) -> String {
+fn rendered(app: &mut App, width: usize) -> String {
     crate::tui::transcript::lines(&app.entries, false, width)
         .iter()
         .map(|line| {
@@ -37,7 +37,7 @@ fn structured_details_decode_json_once_preserving_commands_and_safe_controls() {
     })
     .to_string();
     emit(&mut app, &request);
-    let text = rendered(&app, 160);
+    let text = rendered(&mut app, 160);
     assert!(text.contains("printf '\\n\\t'; rg '\\w+\\t'"), "{text}");
     assert!(text.contains("    echo next"));
     assert!(text.contains("first\n"));
@@ -69,7 +69,7 @@ fn plain_details_and_json_string_literals_are_not_heuristically_unescaped() {
         let mut request = approval("literal");
         request.subject.details = details.into();
         emit(&mut app, &request);
-        let text = rendered(&app, 160);
+        let text = rendered(&mut app, 160);
         for line in details.lines() {
             assert!(text.contains(&line.replace('\t', "    ")), "{text}");
         }
@@ -88,7 +88,7 @@ fn pending_decision_shows_inputs_and_affordance_then_resolves_compactly() {
     request.persistent = false;
     request.kind = otto_core::approval::Kind::Authorization;
     emit(&mut app, &request);
-    let pending = rendered(&app, 120);
+    let pending = rendered(&mut app, 120);
     for value in [
         "Approval pending",
         "Run proposed operation",
@@ -105,7 +105,7 @@ fn pending_decision_shows_inputs_and_affordance_then_resolves_compactly() {
     request.state = State::Approved;
     request.application = ApplicationState::NotStarted;
     emit(&mut app, &request);
-    let resolved = rendered(&app, 120);
+    let resolved = rendered(&mut app, 120);
     assert!(
         resolved.contains("Approval approved · Run proposed operation · not started"),
         "{resolved}"
@@ -134,7 +134,7 @@ fn local_and_attached_approval_updates_replace_one_entry_with_feedback_and_error
             policy_digest: "fixture".into(),
         });
         emit(&mut app, &request);
-        assert!(rendered(&app, 100).contains("reviewing"));
+        assert!(rendered(&mut app, 100).contains("reviewing"));
         request.revision += 1;
         request.state = State::Approved;
         request.decision = Some(Decision {
@@ -151,7 +151,7 @@ fn local_and_attached_approval_updates_replace_one_entry_with_feedback_and_error
         request.application_error = "retry after fixing fixture\u{1b}[0m".into();
         emit(&mut app, &request);
         assert_eq!(app.entries.len(), 1);
-        let text = rendered(&app, 100);
+        let text = rendered(&mut app, 100);
         assert!(text.contains("approved"));
         assert!(text.contains("failed"));
         assert!(text.contains("Approval approved · Confirm · failed"));
@@ -175,8 +175,8 @@ fn local_and_attached_approval_updates_replace_one_entry_with_feedback_and_error
         stale.state = State::Pending;
         emit(&mut app, &stale);
         assert_eq!(app.entries.len(), 1);
-        assert!(!rendered(&app, 100).contains("not this command"));
-        assert!(rendered(&app, 100).contains("rejected"));
+        assert!(!rendered(&mut app, 100).contains("not this command"));
+        assert!(rendered(&mut app, 100).contains("rejected"));
     }
 }
 
@@ -358,7 +358,7 @@ fn same_session_history_refresh_retains_live_projection_but_not_new_session_or_p
             .count(),
         1
     );
-    assert!(rendered(&app, 100).contains("Request details:"));
+    assert!(rendered(&mut app, 100).contains("Request details:"));
     app.apply_receipt(
         OperationReceipt {
             message: String::new(),
@@ -376,8 +376,8 @@ fn same_session_history_refresh_retains_live_projection_but_not_new_session_or_p
             .count(),
         1
     );
-    assert!(rendered(&app, 100).contains("retained user input"));
-    assert!(rendered(&app, 100).contains("Request details:"));
+    assert!(rendered(&mut app, 100).contains("retained user input"));
+    assert!(rendered(&mut app, 100).contains("Request details:"));
     // Fresh history is still the ordinary message reducer, with no persisted
     // structured approval events. We intentionally make no replay claim.
     let (history, _) = crate::tui::entries::entries_from_history(&[]);

@@ -105,7 +105,7 @@ fn scroll_reverses_immediately_after_reaching_the_document_end() {
             Arc::new(AtomicUsize::new(0)),
         )),
     );
-    app.geometry.borrow_mut().max_scroll = 2;
+    app.geometry.max_scroll = 2;
     app.surfaces.top_mut().unwrap().state.scroll = u16::MAX;
     app.scroll_wheel(true);
     assert_eq!(app.surfaces.top().unwrap().state.scroll, 1);

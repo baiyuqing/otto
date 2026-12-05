@@ -1,6 +1,4 @@
 //! Drag selection in the cached wrapped transcript, independent of screen scrolling.
-use std::cell::{Cell, RefCell};
-
 use ratatui::{
     buffer::Buffer,
     layout::Rect,
@@ -30,8 +28,8 @@ struct Drag {
 
 #[derive(Default)]
 pub(crate) struct TranscriptSelection {
-    viewport: Cell<Viewport>,
-    drag: RefCell<Option<Drag>>,
+    viewport: Viewport,
+    drag: Option<Drag>,
 }
 
 impl Viewport {
@@ -48,32 +46,35 @@ impl Viewport {
 impl TranscriptSelection {
     #[cfg(test)]
     pub(crate) fn area(&self) -> Rect {
-        self.viewport.get().area
+        self.viewport.area
     }
 
-    pub(crate) fn reset(&self) {
-        *self.drag.borrow_mut() = None;
+    pub(crate) fn reset(&mut self) {
+        self.drag = None;
     }
 
-    pub(crate) fn viewport(&self, area: Rect, top: usize, rows: usize, details: bool) {
-        let old = self.viewport.replace(Viewport {
-            area,
-            top,
-            rows,
-            details,
-        });
+    pub(crate) fn viewport(&mut self, area: Rect, top: usize, rows: usize, details: bool) {
+        let old = std::mem::replace(
+            &mut self.viewport,
+            Viewport {
+                area,
+                top,
+                rows,
+                details,
+            },
+        );
         if old.area.width != area.width || old.details != details || rows < old.rows {
             self.reset();
         }
-        if let Some(drag) = self.drag.borrow_mut().as_mut()
+        if let Some(drag) = self.drag.as_mut()
             && drag.held
         {
-            drag.cursor = self.viewport.get().position(drag.pointer.0, drag.pointer.1);
+            drag.cursor = self.viewport.position(drag.pointer.0, drag.pointer.1);
         }
     }
 
-    pub(crate) fn apply(&self, phase: DragPhase, col: u16, row: u16) -> bool {
-        let view = self.viewport.get();
+    pub(crate) fn apply(&mut self, phase: DragPhase, col: u16, row: u16) -> bool {
+        let view = self.viewport;
         if phase == DragPhase::Start {
             self.reset();
             if !view.area.contains((col, row).into())
@@ -83,36 +84,35 @@ impl TranscriptSelection {
                 return false;
             }
             let position = view.position(col, row);
-            *self.drag.borrow_mut() = Some(Drag {
+            self.drag = Some(Drag {
                 anchor: position,
                 cursor: position,
                 pointer: (col, row),
                 held: true,
             });
         } else {
-            let mut state = self.drag.borrow_mut();
-            let Some(drag) = state.as_mut() else {
+            let Some(drag) = self.drag.as_mut() else {
                 return false;
             };
             drag.pointer = (col, row);
             drag.cursor = view.position(col, row);
             drag.held = phase != DragPhase::End;
             if phase == DragPhase::End && drag.anchor == drag.cursor {
-                *state = None;
+                self.drag = None;
             }
         }
         true
     }
 
     pub(crate) fn active(&self) -> bool {
-        self.drag.borrow().is_some_and(|drag| drag.held)
+        self.drag.is_some_and(|drag| drag.held)
     }
 
     pub(crate) fn highlight(&self, buffer: &mut Buffer) {
-        let Some(drag) = *self.drag.borrow() else {
+        let Some(drag) = self.drag else {
             return;
         };
-        let view = self.viewport.get();
+        let view = self.viewport;
         let (start, end) = bounds(drag);
         for y in view.area.top()..view.area.bottom() {
             let row = view.top + usize::from(y - view.area.y);
@@ -130,16 +130,13 @@ impl TranscriptSelection {
     }
 
     pub(crate) fn text(&self, app: &App) -> Option<String> {
-        let drag = (*self.drag.borrow())?;
+        let drag = self.drag?;
         if drag.anchor == drag.cursor {
             return None;
         }
         let (start, end) = bounds(drag);
-        let width = self.viewport.get().area.width;
-        let rows = app
-            .transcript_cache
-            .borrow()
-            .rows(start.1..end.1.saturating_add(1));
+        let width = self.viewport.area.width;
+        let rows = app.transcript_cache.rows(start.1..end.1.saturating_add(1));
         let mut lines = Vec::new();
         for (index, line) in rows.into_iter().enumerate() {
             let mut buffer = Buffer::empty(Rect::new(0, 0, width, 1));
@@ -174,17 +171,17 @@ pub(crate) fn tick(app: &mut App) {
         return;
     }
     let state = &app.transcript_selection;
-    let Some(drag) = *state.drag.borrow() else {
+    let Some(drag) = state.drag else {
         return;
     };
     if !drag.held {
         return;
     }
-    let view = state.viewport.get();
-    let top = app.scroll.unwrap_or(app.max_scroll.get());
+    let view = state.viewport;
+    let top = app.scroll.unwrap_or(app.max_scroll);
     if drag.pointer.1 <= view.area.top() {
         app.scroll = Some(top.saturating_sub(1));
     } else if drag.pointer.1 >= view.area.bottom().saturating_sub(1) {
-        app.scroll = Some(top.saturating_add(1).min(app.max_scroll.get()));
+        app.scroll = Some(top.saturating_add(1).min(app.max_scroll));
     }
 }

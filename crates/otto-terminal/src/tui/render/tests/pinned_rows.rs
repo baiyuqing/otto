@@ -17,7 +17,7 @@ async fn model_feedback_is_pinned_in_a_banded_row_above_the_composer() {
 
     let width = 72;
     let height = 12;
-    let rows = screen_rows(&app, width, height);
+    let rows = screen_rows(&mut app, width, height);
     let banner_row = rows
         .iter()
         .position(|row| row.contains("◆ UPDATED  Thinking: high. Saved to profile."))
@@ -33,7 +33,7 @@ async fn model_feedback_is_pinned_in_a_banded_row_above_the_composer() {
         "model feedback must not be a transcript entry"
     );
 
-    let buffer = drawn(&app, width, height);
+    let buffer = drawn(&mut app, width, height);
     for x in SIDE_MARGIN..width - SIDE_MARGIN {
         assert_eq!(
             buffer.cell((x, banner_row as u16)).map(|cell| cell.bg),
@@ -51,7 +51,7 @@ async fn multiline_model_feedback_uses_one_banded_row_per_message() {
     );
 
     let (width, height) = (100, 12);
-    let rows = screen_rows(&app, width, height);
+    let rows = screen_rows(&mut app, width, height);
     let profile_row = rows
         .iter()
         .position(|row| row.contains("Set as default profile."))
@@ -59,7 +59,7 @@ async fn multiline_model_feedback_uses_one_banded_row_per_message() {
     assert!(rows[profile_row + 1].contains("◆ UPDATED  Thinking: medium"));
     assert!(rows.iter().all(|row| !row.contains(r"\x0a")), "{rows:?}");
 
-    let buffer = drawn(&app, width, height);
+    let buffer = drawn(&mut app, width, height);
     for y in profile_row as u16..=profile_row as u16 + 1 {
         for x in SIDE_MARGIN..width - SIDE_MARGIN {
             assert_eq!(
@@ -93,7 +93,7 @@ async fn queued_input_is_pinned_in_a_banded_row_above_the_composer() {
 
     let width = 100;
     let height = 12;
-    let rows = screen_rows(&app, width, height);
+    let rows = screen_rows(&mut app, width, height);
     let divider = rows
         .iter()
         .position(|row| row.contains("Enter no action · Esc cancels turn"))
@@ -106,14 +106,14 @@ async fn queued_input_is_pinned_in_a_banded_row_above_the_composer() {
 
     assert!(rows[divider + 1].contains('❯'));
     app.queued_input.queue("next prompt".into(), None);
-    let rows = screen_rows(&app, width, height);
+    let rows = screen_rows(&mut app, width, height);
     assert!(
         rows.iter()
             .any(|row| row.contains("2 queued (next: command)")),
         "{rows:?}"
     );
     app.queued_input.withdraw();
-    let rows = screen_rows(&app, width, height);
+    let rows = screen_rows(&mut app, width, height);
     assert!(
         rows.iter()
             .any(|row| row.contains("1 queued (next: prompt)")),
@@ -149,7 +149,7 @@ async fn queued_guidance_draws_in_the_banner_and_the_composer_title() {
     app.start_turn();
     read(&mut app, vec![message(Status::Queued)]);
 
-    let screen = rendered(&app, 72, 12);
+    let screen = rendered(&mut app, 72, 12);
     assert!(
         screen.contains("Guidance queued · Ctrl+U recall to edit")
             && screen.contains("Esc delivers guidance now"),
@@ -163,18 +163,18 @@ async fn queued_guidance_draws_in_the_banner_and_the_composer_title() {
 
     // A withdrawal, then a delivery, each leave nothing to draw.
     read(&mut app, vec![message(Status::Withdrawn)]);
-    let screen = rendered(&app, 72, 12);
+    let screen = rendered(&mut app, 72, 12);
     assert!(!screen.contains("Guidance queued"), "{screen}");
     assert!(!screen.contains("Ctrl+U withdraw"), "{screen}");
 
     read(&mut app, vec![message(Status::Queued)]);
-    assert!(rendered(&app, 72, 12).contains("Guidance queued"));
+    assert!(rendered(&mut app, 72, 12).contains("Guidance queued"));
     app.apply_event(&otto_core::wire::events::WireEvent {
         event_type: otto_core::wire::events::USER_MESSAGE.into(),
         text: "use the other branch".into(),
         ..Default::default()
     });
-    let screen = rendered(&app, 72, 12);
+    let screen = rendered(&mut app, 72, 12);
     assert!(!screen.contains("Guidance queued"), "{screen}");
     assert!(!screen.contains("Ctrl+U withdraw"), "{screen}");
 }

@@ -51,7 +51,7 @@ fn observer() -> Observer {
     observer.reset_scope("/work", "parent");
     observer
 }
-fn screen(observer: &Observer, height: u16) -> String {
+fn screen(observer: &mut Observer, height: u16) -> String {
     let mut terminal = Terminal::new(TestBackend::new(100, height)).unwrap();
     terminal
         .draw(|frame| observer.draw(frame, frame.area(), true))
@@ -85,7 +85,7 @@ fn observer_renders_live_assistant_tools_status_and_description_not_internal_ent
         ..Default::default()
     });
     observer.snapshot(snapshot);
-    let text = screen(&observer, 22);
+    let text = screen(&mut observer, 22);
     for expected in [
         "Sub-agents",
         "child-a",
@@ -119,7 +119,7 @@ fn observer_tool_title_escapes_terminal_sequences_and_newlines_at_conversion() {
     for span in rendered.iter().flat_map(|line| &line.spans) {
         assert!(!span.content.chars().any(char::is_control));
     }
-    let text = screen(&observer, 12);
+    let text = screen(&mut observer, 12);
     assert!(text.contains(expected), "{text}");
     assert!(!text.contains('\x1b'));
     assert!(!text.contains('\x07'));
@@ -134,21 +134,21 @@ fn observer_scroll_is_independent_pinned_across_snapshots_and_end_follows() {
         .collect::<Vec<_>>()
         .join("\n\n");
     observer.snapshot(snapshot("a", &lines));
-    screen(&observer, 12);
-    assert!(observer.panes[0].max_scroll.get() > observer.panes[0].page_rows.get());
+    screen(&mut observer, 12);
+    assert!(observer.panes[0].max_scroll > observer.panes[0].page_rows);
     observer.key(key(KeyCode::Home));
     assert_eq!(observer.panes[0].scroll, Some(0));
-    let pinned = screen(&observer, 12);
+    let pinned = screen(&mut observer, 12);
     assert!(pinned.contains("line 0"));
     assert!(!pinned.contains("line 49"));
     observer.snapshot(snapshot("a", &format!("{lines}\n\nnew streaming line")));
     assert_eq!(observer.panes[0].scroll, Some(0));
-    let updated = screen(&observer, 12);
+    let updated = screen(&mut observer, 12);
     assert_eq!(updated, pinned);
     assert!(!updated.contains("new streaming line"));
     observer.key(key(KeyCode::End));
     assert_eq!(observer.panes[0].scroll, None);
-    assert!(screen(&observer, 12).contains("new streaming line"));
+    assert!(screen(&mut observer, 12).contains("new streaming line"));
     observer.scroll_by(-1);
     assert!(observer.panes[0].scroll.is_some());
     observer.rows(vec![row("b")]);
@@ -161,14 +161,14 @@ fn observer_scroll_is_independent_pinned_across_snapshots_and_end_follows() {
 fn observer_paginates_stacked_panes_focuses_click_and_retains_completed() {
     let mut observer = observer();
     observer.rows(vec![row("a"), row("b"), row("c")]);
-    let first = screen(&observer, 12);
+    let first = screen(&mut observer, 12);
     assert!(first.contains("▾ a"), "{first}");
     assert!(first.contains("▾ b"), "{first}");
     assert!(!first.contains("▾ c"), "{first}");
     observer.focus_at(3, 8);
     assert_eq!(observer.focused, 1);
     observer.key(key(KeyCode::Tab));
-    assert!(screen(&observer, 12).contains("▾ c"));
+    assert!(screen(&mut observer, 12).contains("▾ c"));
     observer.key(key(KeyCode::BackTab));
     assert_eq!(observer.focused, 1);
     let mut completed = row("a");
@@ -177,7 +177,7 @@ fn observer_paginates_stacked_panes_focuses_click_and_retains_completed() {
     observer.rows(Vec::new());
     assert_eq!(observer.panes.len(), 3);
     observer.focused = 0;
-    let rendered = screen(&observer, 12);
+    let rendered = screen(&mut observer, 12);
     assert!(rendered.contains("a · completed"), "{rendered}");
 }
 
@@ -204,18 +204,17 @@ fn observer_terminal_panes_collapse_by_default_and_manual_override_survives_refr
     assert!(observer.is_collapsed(0));
     observer.focused = 1;
     for height in [1, 2, 3, 5, 12] {
-        let rendered = screen(&observer, height);
+        let rendered = screen(&mut observer, height);
         assert!(!rendered.is_empty());
-        let geometry = observer.geometry.borrow();
+        let geometry = &observer.geometry;
         assert!(geometry.iter().all(|(_, rect)| rect.height >= 1));
         assert!(geometry.iter().all(|(_, rect)| rect.bottom() <= height));
     }
-    let rendered = screen(&observer, 12);
+    let rendered = screen(&mut observer, 12);
     assert!(rendered.contains("done"), "{rendered}");
-    let geometry = observer.geometry.borrow();
+    let geometry = &observer.geometry;
     assert!(geometry.iter().all(|(_, rect)| rect.height >= 1));
     assert!(geometry.iter().all(|(_, rect)| rect.bottom() <= 11));
-    drop(geometry);
     assert!(
         rendered.contains("done · failed"),
         "refreshed pane must show failed: {rendered}"
@@ -230,20 +229,20 @@ fn observer_scope_reset_discards_old_children_and_rejects_foreign_snapshot() {
     assert!(observer.panes.is_empty());
     observer.snapshot(snapshot("a", "stale reply"));
     assert!(observer.panes.is_empty());
-    assert!(screen(&observer, 12).contains("No sub-agents"));
+    assert!(screen(&mut observer, 12).contains("No sub-agents"));
 }
 
 #[test]
 fn observer_empty_error_missing_and_truncation_have_recovery() {
     let mut observer = observer();
-    assert!(screen(&observer, 12).contains("No sub-agents"));
+    assert!(screen(&mut observer, 12).contains("No sub-agents"));
     observer.error = Some("server unavailable".into());
-    assert!(screen(&observer, 12).contains("reopen to retry"));
+    assert!(screen(&mut observer, 12).contains("reopen to retry"));
     let mut snapshot = snapshot("a", "");
     snapshot.tasks[0].missing = true;
     snapshot.truncated = true;
     observer.snapshot(snapshot);
-    let text = screen(&observer, 12);
+    let text = screen(&mut observer, 12);
     assert!(text.contains("Child history unavailable"));
     assert!(text.contains("Only recent sub-agents shown"));
 }
@@ -341,5 +340,5 @@ async fn observer_accepts_controller_snapshot_rows_without_workspace() {
     observer.reset_scope(&info.workspace, &info.session_id);
     observer.snapshot(snapshot);
     assert_eq!(observer.panes.len(), 1);
-    assert!(screen(&observer, 12).contains("live partial"));
+    assert!(screen(&mut observer, 12).contains("live partial"));
 }

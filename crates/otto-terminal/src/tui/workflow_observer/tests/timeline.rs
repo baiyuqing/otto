@@ -90,7 +90,7 @@ fn keeps_only_the_newest_200_events() {
 fn tail_follows_and_pgup_pins_until_pgdn_returns() {
     let mut page = open();
     page.apply_events("a", Some(events_page(1..=30, false)));
-    let text = draw(&page, 100, 10);
+    let text = draw(&mut page, 100, 10);
     assert!(text.contains("Events · a"));
     assert!(
         text.lines()
@@ -101,11 +101,11 @@ fn tail_follows_and_pgup_pins_until_pgdn_returns() {
 
     page.key(KeyCode::PageUp);
     assert!(matches!(page.timeline.scroll, TimelineScroll::At(_)));
-    let pinned = draw(&page, 100, 10);
+    let pinned = draw(&mut page, 100, 10);
     assert!(!pinned.contains("ev030"));
     page.apply_events("a", Some(events_page(31..=40, false)));
     assert_eq!(
-        draw(&page, 100, 10),
+        draw(&mut page, 100, 10),
         pinned,
         "new events do not move a pinned view"
     );
@@ -115,7 +115,7 @@ fn tail_follows_and_pgup_pins_until_pgdn_returns() {
     }
     assert_eq!(page.timeline.scroll, TimelineScroll::Tail);
     assert!(
-        draw(&page, 100, 10)
+        draw(&mut page, 100, 10)
             .lines()
             .last()
             .unwrap()
@@ -126,7 +126,7 @@ fn tail_follows_and_pgup_pins_until_pgdn_returns() {
 #[test]
 fn run_level_events_loading_error_and_not_found() {
     let mut page = open();
-    assert!(draw(&page, 100, 10).contains("Loading events…"));
+    assert!(draw(&mut page, 100, 10).contains("Loading events…"));
     let mut run_event = ev(1);
     run_event.step_id = String::new();
     run_event.kind = "run_failed".into();
@@ -139,11 +139,11 @@ fn run_level_events_loading_error_and_not_found() {
             more: false,
         }),
     );
-    assert!(draw(&page, 100, 10).contains("11:30:05 run run_failed failed"));
+    assert!(draw(&mut page, 100, 10).contains("11:30:05 run run_failed failed"));
     page.set_timeline_error("a", "boom".into());
-    let text = draw(&page, 100, 10);
+    let text = draw(&mut page, 100, 10);
     assert!(text.contains("Events unavailable: boom"));
     assert!(text.contains("run_failed"));
     page.apply_events("a", None);
-    assert!(draw(&page, 100, 10).contains("Run not found"));
+    assert!(draw(&mut page, 100, 10).contains("Run not found"));
 }

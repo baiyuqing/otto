@@ -205,7 +205,9 @@ async fn reconnect_restores_pending_input_in_visible_main_conversation() {
         .expect("reconnect must schedule a queue read");
     ui.app.apply_completion(completion);
     let mut terminal = Terminal::new(ratatui::backend::TestBackend::new(100, 32)).unwrap();
-    terminal.draw(|frame| render::draw(frame, &ui.app)).unwrap();
+    terminal
+        .draw(|frame| render::draw(frame, &mut ui.app))
+        .unwrap();
     let buffer = terminal.backend().buffer();
     let rows: Vec<String> = (0..32)
         .map(|y| {

@@ -14,18 +14,18 @@ guide rather than being copied into those instruction files.
 
 | Path | Owns | Start here |
 | --- | --- | --- |
-| `crates/otto-core/` | I/O-free shared domain logic and protocol codecs | `src/lib.rs` |
-| `crates/otto-platform/` | Process-wide primitives with no domain knowledge: `hex`, `deadline`, `retry`, `fsops`, `log`, `tls_provider`, `gourl`, `urlprivacy`, `sse`, `program_status`, `program_resume`, `herdr`, `random`, `child_fence`, `process_identity` | `src/lib.rs` |
-| `crates/otto-storage/` | The SQL layer over SQLite: connection, statement and transaction types, the `SqlDriver` trait and the SQLite driver (`drivers/sqlite`); no domain schema | `src/lib.rs` |
-| `crates/otto-faults/` | Test support: the fault vocabulary, file, publish, SQL and crash doubles and the scripted loopback HTTP server; never linked by a shipped build | `src/lib.rs` |
-| `crates/otto-session/` | Session files and workspace identity: the JSONL session store, its writer lease, the turn event log (`event_log`), prepared sessions, listing, fork, delete and archive, the POSIX `SessionRepository`, the `origin` of a turn, and the workspace identity marker, move history and admission (`workspace`); depends on `otto-core` and `otto-platform` | `src/lib.rs`, `src/workspace.rs` |
-| `crates/otto/` | Native runtime library: services, persistence, integrations, tools and sandbox | `src/lib.rs`, `src/runtime/`, `src/app/` |
-| `crates/otto-client/` | HTTP client of a running `otto serve`, used by the TUI `--attach` mode and by `otto-acp` | `src/lib.rs` (`otto_client::Client`) |
-| `crates/otto-terminal/` | Terminal frontend: the TUI (`tui/`) and the REPL, login and slash commands (`cli/`) | `src/lib.rs`, `src/tui/mod.rs`, `src/cli/repl.rs` |
-| `crates/otto-server/` | `otto serve` HTTP frontend: routes, listeners, TLS, workspaces, tasks, timers, workflows | `src/lib.rs` (`otto_server::Server`) |
-| `crates/otto-acp/` | ACP stdio and attach frontends | `src/lib.rs` |
-| `crates/otto-eval/` | `otto eval` development evaluations (`memory-retraction`); linked into `otto` only with the `eval` feature of `otto-cli` | `src/lib.rs`, `src/eval_command.rs` |
-| `crates/otto-cli/` | The `otto` executable: command parsing, process lifecycle and composition root | `src/main.rs`, then `otto_cli::run` in `src/run.rs` |
+| [`crates/otto-core/`](../crates/otto-core/README.md) | I/O-free shared domain logic and protocol codecs | `src/lib.rs` |
+| [`crates/otto-platform/`](../crates/otto-platform/README.md) | Process-wide primitives with no domain knowledge: `hex`, `deadline`, `retry`, `fsops`, `log`, `tls_provider`, `gourl`, `urlprivacy`, `sse`, `program_status`, `program_resume`, `herdr`, `random`, `child_fence`, `process_identity` | `src/lib.rs` |
+| [`crates/otto-storage/`](../crates/otto-storage/README.md) | The SQL layer over SQLite: connection, statement and transaction types, the `SqlDriver` trait and the SQLite driver (`drivers/sqlite`); no domain schema | `src/lib.rs` |
+| [`crates/otto-faults/`](../crates/otto-faults/README.md) | Test support: the fault vocabulary, file, publish, SQL and crash doubles and the scripted loopback HTTP server; never linked by a shipped build | `src/lib.rs` |
+| [`crates/otto-session/`](../crates/otto-session/README.md) | Session files and workspace identity: the JSONL session store, its writer lease, the turn event log (`event_log`), prepared sessions, listing, fork, delete and archive, the POSIX `SessionRepository`, the `origin` of a turn, and the workspace identity marker, move history and admission (`workspace`); depends on `otto-core` and `otto-platform` | `src/lib.rs`, `src/workspace.rs` |
+| [`crates/otto/`](../crates/otto/README.md) | Native runtime library: services, persistence, integrations, tools and sandbox | `src/lib.rs`, `src/runtime/`, `src/app/` |
+| [`crates/otto-client/`](../crates/otto-client/README.md) | HTTP client of a running `otto serve`, used by the TUI `--attach` mode and by `otto-acp` | `src/lib.rs` (`otto_client::Client`) |
+| [`crates/otto-terminal/`](../crates/otto-terminal/README.md) | Terminal frontend: the TUI (`tui/`) and the REPL, login and slash commands (`cli/`) | `src/lib.rs`, `src/tui/mod.rs`, `src/cli/repl.rs` |
+| [`crates/otto-server/`](../crates/otto-server/README.md) | `otto serve` HTTP frontend: routes, listeners, TLS, workspaces, tasks, timers, workflows | `src/lib.rs` (`otto_server::Server`) |
+| [`crates/otto-acp/`](../crates/otto-acp/README.md) | ACP stdio and attach frontends | `src/lib.rs` |
+| [`crates/otto-eval/`](../crates/otto-eval/README.md) | `otto eval` development evaluations (`memory-retraction`); linked into `otto` only with the `eval` feature of `otto-cli` | `src/lib.rs`, `src/eval_command.rs` |
+| [`crates/otto-cli/`](../crates/otto-cli/README.md) | The `otto` executable: command parsing, process lifecycle and composition root | `src/main.rs`, then `otto_cli::run` in `src/run.rs` |
 | `chat-connector/` | Independent Go Telegram connector that communicates with Otto through ACP | `chat-connector/cmd/otto-connect/` and `chat-connector/internal/` |
 | `crates/otto-platform/src/fsops/` | Shared pinned filesystem descriptors and atomic operations (`posix.rs`), the `FileDriver` journal contract (`files.rs`), canonical directory and executable-file resolution (`canonical.rs`) | Native session and workspace callers |
 | `crates/otto-platform/src/child_fence.rs` | Process-wide registry of child processes killed when a session lease is lost or a panic aborts | `Children::global`, `Children::register` |

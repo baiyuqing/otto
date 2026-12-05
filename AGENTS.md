@@ -10,6 +10,13 @@ New contributors and coding agents can follow the
 [contributor quickstart](docs/development/quickstart.md) to route a change,
 trace its contract and select focused verification.
 
+Every Cargo crate under `crates/` must have a `README.md` explaining its
+responsibility, boundaries, entry points, source layout and how to verify a
+change. Add it with the crate. When a PR changes anything the guide describes,
+update that guide in the same PR; for ownership transfers, update both guides
+and the [ownership map](docs/code-organization.md). Internal edits that leave
+the guide accurate need no README-only churn.
+
 ## Find the owner
 
 | Change | Start here |

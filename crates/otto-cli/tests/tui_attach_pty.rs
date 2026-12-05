@@ -33,7 +33,13 @@ fn otto(home: &Path) -> Command {
 }
 
 const DISCONNECTED: &str = "disconnected from otto serve";
-const BUSY_TITLE: &str = "Esc cancels turn";
+/// The end of the composer action hint while a turn runs. Match it on the
+/// parsed screen only: the terminal backend writes only the cells that
+/// changed, so the raw bytes of a busy frame drawn over an idle one hold
+/// fragments of the text separated by cursor movements.
+const BUSY_HINT: &str = "Esc cancels turn";
+const STATUS_WORKING: &[u8] = b"\x1b]7501;state=working:app=otto\x1b\\";
+const STATUS_DONE: &[u8] = b"\x1b]7501;state=done:app=otto\x1b\\";
 
 fn healthy(socket: &Path) -> bool {
     let Ok(mut stream) = UnixStream::connect(socket) else {
@@ -185,10 +191,12 @@ fn attach_renders_a_served_turn_rejects_local_commands_and_restores_the_terminal
         .expect("type the prompt");
     wait_for_screen_text(&shared, &format!("❯ {PROMPT}"));
     wait_for_screen_text(&shared, REPLY);
-    wait_for_raw_bytes(&shared, b"\x1b]7501;state=working:app=otto\x1b\\");
-    wait_for_raw_bytes(&shared, b"\x1b]7501;state=done:app=otto\x1b\\");
-    wait_for_raw_bytes(&shared, BUSY_TITLE.as_bytes());
-    wait_for_screen_text_gone(&shared, BUSY_TITLE);
+    // Status records are written whole, and `done` is queued after the busy
+    // state is cleared, so the screen wait covers the frame that replaces
+    // the busy hint.
+    wait_for_raw_bytes(&shared, STATUS_WORKING);
+    wait_for_raw_bytes(&shared, STATUS_DONE);
+    wait_for_screen_text_gone(&shared, BUSY_HINT);
 
     master.write_all(b"/login\r").expect("type /login");
     wait_for_screen_text(&shared, "/login: not available with --attach");
@@ -218,12 +226,17 @@ fn attach_renders_a_served_turn_rejects_local_commands_and_restores_the_terminal
     );
     wait_for_screen_text(&shared, &format!("❯ {OTHER_PROMPT}"));
     wait_for_screen_text(&shared, OTHER_REPLY);
-    wait_until(&shared, "the remote turn's busy composer", |shared| {
-        shared.raw.lock().unwrap()[remote_turn_raw_before..]
-            .windows(BUSY_TITLE.len())
-            .any(|window| window == BUSY_TITLE.as_bytes())
-    });
-    wait_for_screen_text_gone(&shared, BUSY_TITLE);
+    for (what, record) in [
+        ("the remote turn's working status", STATUS_WORKING),
+        ("the remote turn's done status", STATUS_DONE),
+    ] {
+        wait_until(&shared, what, |shared| {
+            shared.raw.lock().unwrap()[remote_turn_raw_before..]
+                .windows(record.len())
+                .any(|window| window == record)
+        });
+    }
+    wait_for_screen_text_gone(&shared, BUSY_HINT);
 
     master
         .write_all(b"/context\r")

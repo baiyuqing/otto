@@ -75,12 +75,44 @@ it takes the foreground, including after a suspend. On exit or suspend, it
 restores the title saved for that foreground period.
 It does not rename the Rex tab or session. A forced kill may skip cleanup.
 
-This is automatic when Rex provides the current session and pane IDs and `rex`
-is on the terminal client's `PATH`. Otto reads the previous title from Rex with
-a short timeout; if it cannot read it, it leaves the title alone. Rebuild or
+This is automatic when Rex provides the pane ID (`REX_BLOCK`) and `rex` is on
+the terminal client's `PATH`; no session ID is needed. Otto reads the previous
+title from Rex with a short timeout; if it cannot read it, it leaves the title alone. Rebuild or
 upgrade Otto, then restart the terminal client to pick up the change. If the
 name still does not appear, check Rex's **Settings → Terminal → Titles → Prefer
 generated titles** and any manually assigned tab name, which can take precedence.
+
+## Rex pane control
+
+The bundled `rex` skill lets the model open tabs, split panes, start commands
+in other panes and read their output with the `rex` CLI. `make install`
+installs it with the other bundled skills; restart Otto afterwards. The model
+loads it only when you ask for Rex, a tab, a pane or a split, and only acts
+when `REX_BLOCK` is set, which Rex does in every terminal it opens.
+
+The skill does not copy the Rex command reference. It runs `rex skill show`,
+which prints the guide of the installed Rex version.
+
+`rex` commands other than `rex skill show` connect to the Rex server through a
+Unix socket, and the [Bash sandbox](shell-sandbox.md) blocks Unix sockets. Such
+a command runs in one of these ways:
+
+- Without configuration, the skill requests each command with
+  `require_escalated`, and the request goes through the session's approval
+  policy. `/approve <id>` runs that command once; `/approve <id> always` also
+  adds that exact command line to `[sandbox].excluded_commands`.
+- `/sandbox exclude 'rex *'` excludes every `rex` command, so no approval is
+  requested. This removes the sandbox boundary for anything the model starts
+  through Rex: `rex run -- <command>` starts `<command>` in another pane as
+  your user, outside Seatbelt, with your real home directory and network
+  access. Use it only where `--sandbox off` would also be acceptable. The
+  exclusion applies only to a simple command (no pipe, redirection, `;`, `&&`,
+  comment, `$` or backtick); the skill tells the model to write `rex`
+  commands in that form.
+- With `--sandbox off` no approval is involved.
+
+The skill is instructions, not permission: it grants no access by itself. To
+remove it, add `rex` to `[skills].disabled` or use `/skill set rex disabled`.
 
 ## Copy session details
 

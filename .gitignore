@@ -16,6 +16,9 @@
 !/.otto/skills/sandbox-setup/SKILL.md
 !/.otto/skills/rust-best-practices/
 !/.otto/skills/rust-best-practices/**
+!/.otto/skills/rex/
+/.otto/skills/rex/*
+!/.otto/skills/rex/SKILL.md
 *.test
 
 # Rust build artifacts.

@@ -38,11 +38,13 @@ use binary_harness::pty::{
 };
 use otto::fixtures::scripted_provider;
 
-/// The end of the local busy composer title (`draw_composer` in
-/// `crates/otto-terminal/src/tui/render.rs`): "Working — Enter queues next
-/// turn · Ctrl+Enter interrupts first". This test never queues an input, so
-/// the queued-input and attached titles do not occur here.
-const BUSY_TITLE: &str = "Ctrl+Enter interrupts first";
+/// The end of the composer action hint while a turn runs (`composer_title` in
+/// `crates/otto-terminal/src/tui/render.rs`): "Enter no action · Esc cancels
+/// turn". Match it on the parsed screen only. The terminal backend writes
+/// only the cells that changed, so the raw bytes of a busy frame drawn over
+/// an idle one hold fragments of the text separated by cursor movements.
+/// This test never queues an input, so the guidance hint does not occur here.
+const BUSY_HINT: &str = "Esc cancels turn";
 
 /// Returns the usual complete reply first, then holds the second provider
 /// stream after its first text delta until the test releases it.
@@ -260,14 +262,14 @@ fn the_tui_renders_a_prompt_reply_and_restores_the_terminal_on_exit() {
     wait_for_raw_bytes(&shared, b"\x1b]7501;state=done:app=otto\x1b\\");
     eprintln!("[tui_pty] saw reply; waiting for the turn to finish (busy title to clear)");
     // The reply text lands on screen mid-turn (the streaming sink redraws on
-    // every event), while the composer still shows a busy title. Enter
+    // every event), while the composer still shows the busy hint. Enter
     // during a turn queues the line (`App::handle_busy_composer_key`) and
     // runs it after the turn, so `/exit` typed now would take the queued
-    // path instead of the idle one this test covers. The raw-bytes wait
-    // fails if the busy title was never drawn, e.g. after its text changes,
-    // instead of letting the screen wait below return at once.
-    wait_for_raw_bytes(&shared, BUSY_TITLE.as_bytes());
-    wait_for_screen_text_gone(&shared, BUSY_TITLE);
+    // path instead of the idle one this test covers. The `working` and
+    // `done` records above are written whole, not as changed cells, and
+    // `finish_turn` clears the busy state before it queues `done`; the
+    // screen wait then covers the frame that replaces the busy hint.
+    wait_for_screen_text_gone(&shared, BUSY_HINT);
     eprintln!("[tui_pty] turn finished");
     // The composer was cleared on Enter, so the only thing that can still
     // put the prompt on screen is the transcript entry the submission
@@ -315,7 +317,9 @@ fn the_tui_renders_a_prompt_reply_and_restores_the_terminal_on_exit() {
         .expect("start the held turn");
     wait_for_screen_text(&shared, HELD_TEXT);
     binary_harness::job_control::suspend_resume(&mut master, &child, &shared, "live-draft");
-    wait_for_raw_bytes(&shared, BUSY_TITLE.as_bytes());
+    // The held turn stays busy, so the hint remains on screen after the
+    // redraw that follows the resume.
+    wait_for_screen_text(&shared, BUSY_HINT);
     master
         .write_all(b"/context\r")
         .expect("open context while busy");
@@ -325,7 +329,7 @@ fn the_tui_renders_a_prompt_reply_and_restores_the_terminal_on_exit() {
         .expect("return from context without canceling the turn");
     wait_for_screen_text_gone(&shared, "Context");
     wait_until(&shared, "the busy composer to remain visible", |shared| {
-        shared.screen.lock().unwrap().contains(BUSY_TITLE)
+        shared.screen.lock().unwrap().contains(BUSY_HINT)
     });
     assert_eq!(
         server_count.load(Ordering::SeqCst),
@@ -340,7 +344,7 @@ fn the_tui_renders_a_prompt_reply_and_restores_the_terminal_on_exit() {
         .send(())
         .expect("release the provider after returning to the composer");
     wait_for_screen_text(&shared, RELEASED_TEXT);
-    wait_for_screen_text_gone(&shared, BUSY_TITLE);
+    wait_for_screen_text_gone(&shared, BUSY_HINT);
     assert_eq!(
         server_count.load(Ordering::SeqCst),
         2,

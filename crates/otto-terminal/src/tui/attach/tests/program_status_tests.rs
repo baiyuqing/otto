@@ -65,3 +65,41 @@ async fn attached_compaction_error_and_cancellation_are_not_success() {
     ui.on_compact(Ok(None));
     assert_eq!(status(&mut ui), record("idle"));
 }
+
+#[tokio::test]
+async fn attached_task_snapshots_report_outstanding_subagent_tasks() {
+    let remote = Remote::offline(vec![]);
+    let cancel = CancellationToken::new();
+    let mut ui = attached_ui(&remote, &cancel).await;
+    status(&mut ui);
+    let task = |status| otto::subagent::tasks::Task {
+        id: "t1".into(),
+        status,
+        ..Default::default()
+    };
+    let snapshot = |tasks| Snapshot {
+        info: None,
+        tasks: Some(tasks),
+        history: None,
+        stream: None,
+        done: None,
+        row: None,
+    };
+    ui.commit_snapshot(snapshot(vec![task(
+        otto::subagent::tasks::TaskStatus::Running,
+    )]));
+    assert!(status(&mut ui).contains("state=working:id=subagents:app=otto"));
+    ui.commit_snapshot(snapshot(vec![task(
+        otto::subagent::tasks::TaskStatus::Succeeded,
+    )]));
+    assert_eq!(status(&mut ui), "\x1b]7501;state=clear:id=subagents\x1b\\");
+}
+
+#[test]
+fn an_interrupted_turn_is_reported_as_failed() {
+    use otto_platform::program_status::Completion;
+    assert_eq!(frames::turn_completion("interrupted"), Completion::Failed);
+    assert_eq!(frames::turn_completion("error"), Completion::Failed);
+    assert_eq!(frames::turn_completion("canceled"), Completion::Canceled);
+    assert_eq!(frames::turn_completion("ok"), Completion::Succeeded);
+}

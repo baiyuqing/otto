@@ -85,6 +85,7 @@ fn propose_pending(controller: &Controller, key: &str) {
 mod admission;
 mod approvals;
 mod context_report;
+mod herdr_metadata;
 mod lifecycle;
 mod memory_notice;
 mod migrate;

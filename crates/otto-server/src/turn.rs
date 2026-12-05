@@ -1,14 +1,33 @@
-//! One session's most recent turn, buffered away from the HTTP readers.
+//! One turn of a session: its summary state and its event stream.
 //!
-//! The agent calls [`Turn::emitter`]'s closure synchronously and it performs no
-//! I/O, so a slow SSE reader never applies backpressure to the provider loop.
-//! Readers take a [`Turn::snapshot`] and wait on the [`tokio::sync::watch`]
-//! version for more, which cannot miss an event: the append and the version
-//! bump happen under the same lock, and a receiver created before a snapshot
-//! reports any bump that follows it.
+//! The agent calls [`Turn::emitter`]'s closure synchronously. The closure
+//! serializes the event and hands it to the turn's event store
+//! ([`event_store`]) under a short lock; it performs no file I/O and never
+//! waits, so a slow SSE reader or a slow disk never applies backpressure to
+//! the provider loop.
 //!
-//! ponytail: only the latest turn per session is retained; add a ring buffer of
-//! turns if replay across turns is ever needed.
+//! Where the events live depends on the session. A session with a file
+//! writes them to the turn's segment of the session's event log, from a
+//! writer thread owned by the turn ([`event_writer`]), and readers are served
+//! only records the log returns. A session without a file, a turn that ends
+//! while queued and a turn that finishes before its session file exists keep
+//! their events in memory. A turn whose log stops being written keeps running
+//! and its readers end after the records that are durable. The phases and
+//! their transitions are in [`event_store`].
+//!
+//! A reader calls [`Turn::read_events`] with the sequence number it wants next
+//! and waits on [`Turn::subscribe`]'s version for more. A reader subscribes
+//! before it reads, and every change a reader can observe bumps the version
+//! after the change, so a change that lands after a read still wakes the
+//! reader. Earlier turns of a session are read from the event log with
+//! [`LoggedTurn`] while their segment is retained.
+
+mod event_read;
+mod event_store;
+mod event_writer;
+
+pub use event_read::{EventFrame, EventPage, LoggedTurn};
+pub use event_store::SegmentOutlook;
 
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
@@ -25,6 +44,10 @@ use otto_platform::log::Logger;
 
 use otto::metrics::{Metrics, ProviderOperationMetric};
 
+use crate::session_event_log::SessionEventLog;
+use event_store::{EventHub, FailureReport, ReadPlan, StoredEvent};
+use event_writer::WriterContext;
+
 /// Accepted with `"queue": true` behind another turn; not started yet.
 pub const TURN_QUEUED: &str = "queued";
 pub const TURN_RUNNING: &str = "running";
@@ -40,7 +63,6 @@ pub const TRIGGER_RECOVERY: &str = "recovery";
 
 #[derive(Debug)]
 struct TurnState {
-    events: Vec<WireEvent>,
     done: bool,
     status: &'static str,
     error_text: String,
@@ -62,7 +84,7 @@ struct TurnState {
     history_start: Option<usize>,
 }
 
-/// The buffered turn.
+/// A turn and its event stream.
 #[derive(Debug)]
 pub struct Turn {
     pub id: String,
@@ -75,7 +97,10 @@ pub struct Turn {
     log: Arc<Logger>,
     cancel: CancellationToken,
     state: Mutex<TurnState>,
-    changed: watch::Sender<u64>,
+    /// The turn's events, shared with its writer thread.
+    hub: Arc<EventHub>,
+    /// The session's event log. `None` keeps the events in memory.
+    events: Option<Arc<SessionEventLog>>,
 }
 
 impl Turn {
@@ -88,7 +113,6 @@ impl Turn {
             log: Arc::new(Logger::discard()),
             cancel,
             state: Mutex::new(TurnState {
-                events: Vec::new(),
                 done: false,
                 status: TURN_RUNNING,
                 error_text: String::new(),
@@ -107,7 +131,8 @@ impl Turn {
                 elapsed: std::time::Duration::ZERO,
                 history_start: None,
             }),
-            changed: watch::channel(0).0,
+            hub: Arc::new(EventHub::new()),
+            events: None,
         }
     }
 
@@ -117,6 +142,13 @@ impl Turn {
         self.log = log;
         self.session_id = session_id.to_string();
         self.request_id = request_id.to_string();
+        self
+    }
+
+    /// Names the session's event log, where a running turn of a session with
+    /// a file writes its events. Call before the turn is shared.
+    pub(crate) fn with_event_log(mut self, events: Arc<SessionEventLog>) -> Self {
+        self.events = Some(events);
         self
     }
 
@@ -159,12 +191,50 @@ impl Turn {
 
     /// Marks the turn running before it appends anything to the session's
     /// `history_len` messages. The duration and `started_at` count from here.
+    /// A turn of a session with a file starts its writer thread, which
+    /// creates the turn's segment once the session file exists.
     pub fn start_running(&self, history_len: usize) {
-        let mut state = self.lock();
-        state.status = TURN_RUNNING;
-        state.started_at = Utc::now();
-        state.started_instant = Instant::now();
-        state.history_start = Some(history_len);
+        {
+            let mut state = self.lock();
+            state.status = TURN_RUNNING;
+            state.started_at = Utc::now();
+            state.started_instant = Instant::now();
+            state.history_start = Some(history_len);
+        }
+        self.begin_event_log();
+    }
+
+    /// Moves the event store from memory to the log and starts the writer
+    /// thread, for a session that persists. A failure to start the thread is
+    /// a log failure: the turn continues without a log.
+    fn begin_event_log(&self) {
+        let Some(source) = &self.events else {
+            return;
+        };
+        if !source.persists() {
+            return;
+        }
+        let report = Arc::new(FailureReport {
+            log: Arc::clone(&self.log),
+            ids: self.log_ids(),
+            metrics: Arc::clone(source.metrics()),
+        });
+        if !self
+            .hub
+            .start_logging(report, source.pending_limit(), source.ticket())
+        {
+            return;
+        }
+        let context = WriterContext {
+            source: Arc::clone(source),
+            turn_id: self.id.clone(),
+            log: Arc::clone(&self.log),
+            ids: self.log_ids(),
+        };
+        if let Err(error) = event_writer::spawn(Arc::clone(&self.hub), context) {
+            self.hub
+                .fail(&format!("the writer thread did not start: {error}"));
+        }
     }
 
     /// How many history messages predate this turn; `None` while queued.
@@ -172,10 +242,28 @@ impl Turn {
         self.lock().history_start
     }
 
-    /// Buffers `event` for the readers and wakes them.
+    /// Hands `event` to the event store. It performs no file I/O and does not
+    /// wait for the writer thread.
     pub fn push_event(&self, event: WireEvent) {
-        self.lock().events.push(event);
-        self.changed.send_modify(|version| *version += 1);
+        self.store_event(event);
+    }
+
+    /// Serializes `event` once, outside every lock, and stores it. A record
+    /// holds no newline: serialized strings escape it, so a newline can only
+    /// be whitespace inside a raw JSON value such as `tool_args`, which
+    /// removing keeps the value equal.
+    fn store_event(&self, event: WireEvent) {
+        let event_type = event.event_type.clone();
+        let mut json = serde_json::to_string(&event).unwrap_or_else(|_| {
+            format!(
+                r#"{{"type":{}}}"#,
+                serde_json::Value::String(event_type.clone())
+            )
+        });
+        if json.contains('\n') {
+            json.retain(|character| character != '\n');
+        }
+        self.hub.push(StoredEvent { event_type, json });
     }
 
     fn lock(&self) -> std::sync::MutexGuard<'_, TurnState> {
@@ -201,29 +289,47 @@ impl Turn {
         self.lock().elapsed
     }
 
-    /// A version receiver. Create it before reading a snapshot: every append
-    /// bumps the version, so a bump that lands after the snapshot still wakes
-    /// the reader.
+    /// Whether the turn can still get a segment in the session's event log.
+    /// The version of [`Turn::subscribe`] is bumped when the answer changes
+    /// from `Pending` to `None` without a segment, and after the writer's
+    /// first append.
+    pub fn segment_outlook(&self) -> SegmentOutlook {
+        self.hub.segment_outlook()
+    }
+
+    /// A version receiver. Create it before the first [`Turn::read_events`]:
+    /// every change a reader can observe bumps the version after the change,
+    /// so a change that lands after a read still wakes the reader.
     pub fn subscribe(&self) -> watch::Receiver<u64> {
-        self.changed.subscribe()
+        self.hub.subscribe()
     }
 
-    /// Every event at index `after` onward, plus whether the turn finished.
-    pub fn snapshot(&self, after: usize) -> (Vec<WireEvent>, bool) {
-        let state = self.lock();
-        let events = if after < state.events.len() {
-            state.events[after..].to_vec()
-        } else {
-            Vec::new()
+    /// The events from sequence number `after` onward that readers may see,
+    /// and whether the stream ends after them.
+    ///
+    /// In memory that is every stored event. In the log it is the records the
+    /// log returns, at most 1 MiB per call; a record that is not durable yet
+    /// is not returned. The stream ends after the `turn_end` event was
+    /// delivered, or, when the log stopped being written, after the last
+    /// durable record. A read that fails ends the stream and is logged.
+    pub async fn read_events(&self, after: u64) -> EventPage {
+        let page = match self.hub.plan_read(after) {
+            ReadPlan::Page(page) => page,
+            ReadPlan::Log { log, rule } => event_read::read_log(log, &self.id, after, rule).await,
         };
-        (events, state.done)
+        if let Some(error) = &page.failure {
+            event_read::report_read_failure(&self.log, self.log_ids(), error.clone());
+        }
+        page
     }
 
-    /// Records the terminal status and buffers the `turn_end` frame. `error`
+    /// Records the terminal status and stores the `turn_end` event. `error`
     /// is what the controller returned, already redacted: `None` is ok, a
-    /// cancellation is canceled, anything else is an error.
+    /// cancellation is canceled, anything else is an error. The turn is done
+    /// when this returns; the `turn_end` event can still be waiting for the
+    /// writer thread.
     pub fn finish(&self, error: Option<String>, canceled: bool) {
-        {
+        let end = {
             let mut state = self.lock();
             state.done = true;
             let finished = Utc::now();
@@ -237,12 +343,11 @@ impl Turn {
                     state.error_text = message;
                 }
             }
-            // Same lock as `done`, so a reader that sees the turn done has
-            // already been able to read this frame.
-            let end = WireEvent::turn_end(state.status, &state.error_text);
-            state.events.push(end);
-        }
-        self.changed.send_modify(|version| *version += 1);
+            WireEvent::turn_end(state.status, &state.error_text)
+        };
+        self.store_event(end);
+        // Wakes `wait_done` whichever phase the event store is in.
+        self.hub.bump();
     }
 
     pub fn summary(&self) -> TurnSummary {
@@ -262,7 +367,7 @@ impl Turn {
 
     /// The callback `Controller::prompt` and `WakeOperation::run` are given.
     /// It converts each event to wire form, accumulates text and usage,
-    /// records metrics, and buffers the event for streaming readers.
+    /// records metrics, and hands the event to the event store.
     pub fn emitter<'a>(
         self: &'a std::sync::Arc<Self>,
         metrics: &'a std::sync::Arc<Metrics>,
@@ -368,17 +473,13 @@ impl Turn {
                                 disposition_name(outcome.disposition),
                             );
                         }
-                        let mut state = self.lock();
-                        state.events.push(wire);
-                        drop(state);
-                        self.changed.send_modify(|version| *version += 1);
+                        self.store_event(wire);
                         return;
                     }
                     _ => {}
                 }
-                state.events.push(wire);
             }
-            self.changed.send_modify(|version| *version += 1);
+            self.store_event(wire);
 
             if let Event::ProviderUsage { usage, present, .. } = &event
                 && *present
@@ -413,6 +514,23 @@ pub struct TurnSummary {
     pub started_at: DateTime<Utc>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub finished_at: Option<DateTime<Utc>>,
+}
+
+impl Drop for Turn {
+    /// A turn dropped before its `turn_end` event ends its writer thread. One
+    /// dropped after it leaves the thread to append the queued records.
+    fn drop(&mut self) {
+        self.hub.abandon();
+    }
+}
+
+/// True for a turn id: 32 lowercase hexadecimal characters, which is what
+/// `new_id` produces and what a segment file name carries.
+pub fn is_turn_id(candidate: &str) -> bool {
+    candidate.len() == 32
+        && candidate
+            .bytes()
+            .all(|byte| byte.is_ascii_digit() || (b'a'..=b'f').contains(&byte))
 }
 
 #[cfg(test)]

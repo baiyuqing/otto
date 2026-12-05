@@ -244,7 +244,7 @@ impl<'a> Ui<'a> {
         }
     }
 
-    fn commit_snapshot(&mut self, snapshot: Snapshot) {
+    pub(super) fn commit_snapshot(&mut self, snapshot: Snapshot) {
         let reload = snapshot.history.is_some();
         {
             let mut state = self.remote.state();
@@ -263,6 +263,7 @@ impl<'a> Ui<'a> {
         }
         if let Some(tasks) = snapshot.tasks {
             self.app.tasks = tasks;
+            self.app.report_outstanding_subagents();
         }
         self.last_row = snapshot.row;
         self.fresh = false;

@@ -8,6 +8,7 @@
 //! preparation and activation is rejected rather than used.
 
 mod contention;
+mod sidecars;
 use contention::{lease_error, lock_error};
 use std::fs::Metadata;
 use std::path::Path;
@@ -552,17 +553,13 @@ pub(crate) fn archive_open_file(
     fsops::rename_excl(Path::new(&candidate_path), &destination)
         .map_err(|error| PiError::other(format!("archive session file: {error}")))?;
     // Archiving ends the session, so its outstanding timers and queued
-    // notifications end with it: both sidecars are removed rather than
-    // moved. Best-effort, because the session file has already moved and
-    // there is no state left to roll back to. A live session also clears its
-    // in-process timers in `app::Controller::archive_current_session`; the
-    // in-process inbox is dropped there too, along with the rest of the
-    // replaced runner.
-    let _ = std::fs::remove_file(Path::new(&candidate_path).with_extension("reminders.json"));
-    let _ = std::fs::remove_file(Path::new(&candidate_path).with_extension("inbox.json"));
-    let _ = std::fs::remove_file(Path::new(&candidate_path).with_extension("inputs.json"));
-    let _ = std::fs::remove_file(Path::new(&candidate_path).with_extension("followups.json"));
-    let _ = std::fs::remove_file(Path::new(&candidate_path).with_extension("turns.json"));
+    // notifications end with it, and so does its event log: the sidecars are
+    // removed rather than moved. Best-effort, because the session file has
+    // already moved and there is no state left to roll back to. A live
+    // session also clears its in-process timers in
+    // `app::Controller::archive_current_session`; the in-process inbox is
+    // dropped there too, along with the rest of the replaced runner.
+    sidecars::remove_archived_sidecars(Path::new(&candidate_path), &workspace_dir, &basename);
     // Sub-agent transcripts live in `<stem>/` beside the session file
     // (`Store::create_child_lazy`) and move with it.
     let children = Path::new(&candidate_path).with_extension("");

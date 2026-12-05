@@ -134,8 +134,8 @@ pub(crate) struct RequestId(pub(crate) String);
 /// - A matched route pattern that no operation uses was added without the
 ///   registry and is refused with `500 unregistered_operation`.
 /// - A method the pattern does not serve passes, so the router answers `405`.
-///   `HEAD` is authorized as `GET`, because axum serves it with the `GET`
-///   handler.
+///   `HEAD` is authorized as its own operation when the pattern registers one,
+///   and otherwise as `GET`, because axum serves it with the `GET` handler.
 /// - Otherwise [`authorize`] decides; a refusal answers `403 forbidden` and the
 ///   handler does not run.
 pub(crate) async fn authorize_operation(
@@ -162,15 +162,19 @@ pub(crate) async fn authorize_operation(
             "route has no registered operation",
         );
     }
-    let method = match request.method() {
-        &Method::HEAD => Method::GET,
-        method => method.clone(),
-    };
-    let Some(operation) = candidates
+    let own = candidates
         .iter()
         .copied()
-        .find(|operation| operation.method() == method)
-    else {
+        .find(|operation| operation.method() == request.method());
+    let operation = match (own, request.method()) {
+        (Some(operation), _) => Some(operation),
+        (None, &Method::HEAD) => candidates
+            .iter()
+            .copied()
+            .find(|operation| operation.method() == Method::GET),
+        (None, _) => None,
+    };
+    let Some(operation) = operation else {
         return next.run(request).await;
     };
     if !operation.requires_principal() {

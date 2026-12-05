@@ -73,6 +73,12 @@ pub(super) struct HarnessOptions {
     /// `[server].max_open_sessions` for the harness's server. `None` (the
     /// default) keeps every open session.
     pub(super) max_open_sessions: Option<usize>,
+    /// `[server].event_sync_interval` for the harness's server. Zero (the
+    /// default) syncs as soon as an event is pending, so tests do not wait.
+    pub(super) event_sync_interval: Duration,
+    /// `[server].event_retention` for the harness's server. `None` (the
+    /// default) keeps every segment.
+    pub(super) event_retention: Option<Duration>,
     /// Wires a file memory store in this directory into every session.
     pub(super) memory_store: Option<std::path::PathBuf>,
 }
@@ -85,6 +91,8 @@ pub(super) struct Harness {
     pub(super) factory: Arc<TestFactory>,
     pub(super) provider: Arc<ScriptedProvider>,
     pub(super) log: Arc<Mutex<Vec<u8>>>,
+    event_sync_interval: Duration,
+    event_retention: Option<Duration>,
 }
 
 impl Harness {
@@ -107,6 +115,8 @@ impl Harness {
             schedule: None,
             session_idle_timeout: None,
             max_open_sessions: None,
+            event_sync_interval: self.event_sync_interval,
+            event_retention: self.event_retention,
         });
         self.router = server.router();
         self.server = server;
@@ -207,6 +217,8 @@ impl Harness {
             schedule: options.schedule,
             session_idle_timeout: options.session_idle_timeout,
             max_open_sessions: options.max_open_sessions,
+            event_sync_interval: options.event_sync_interval,
+            event_retention: options.event_retention,
         });
         let router = server.router();
         Self {
@@ -217,6 +229,8 @@ impl Harness {
             factory,
             provider,
             log,
+            event_sync_interval: options.event_sync_interval,
+            event_retention: options.event_retention,
         }
     }
 

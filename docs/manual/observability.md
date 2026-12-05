@@ -129,6 +129,10 @@ Provider runtime events shared by non-interactive frontends:
 | `tool_call_finished` | `session_id`, `turn_id`, `request_id`, `tool`, `status`, `duration_ms` |
 | `turn_finished` | `session_id`, `turn_id`, `trigger`, `request_id`, `status`, `duration_ms`, `provider_requests`, `provider_ms`, `tool_calls`, `tool_ms`, `input_tokens`, `output_tokens` |
 | `turn_error` | `session_id`, `turn_id`, `trigger`, `request_id`, `error` |
+| `event_log_failed` | `session_id`, `turn_id`, `request_id`, `error`; logged once for a turn whose events could no longer be written to the [turn event log](http-api.md#turn-event-log) |
+| `event_log_retention_failed` | `session_id`, `turn_id`, `request_id`, `error`; a file older than `[server].event_retention` could not be deleted when the turn started. The file is kept and the next turn tries again |
+| `event_log_read_failed` | `session_id`, `turn_id`, `request_id` when the turn is in memory, `error`; a read of a turn's event file failed or a record in it has no `type` field. The event stream that requested it ends |
+| `event_log_open_failed` | `session_id`, `turn_id`, `error`; the session's event log could not be opened for a request that names a turn no longer in memory. The request is answered `404` |
 | `schedule_run_finished` | `schedule_id`, `due_at`, `outcome`, `duration_ms` |
 | `schedule_delivery_finished` | `channel`, `outcome`, `error` on failure |
 | `schedule_store_error` | `operation`, `error` |

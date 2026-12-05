@@ -1,7 +1,8 @@
 //! `otto serve`: the HTTP+JSON+SSE frontend.
 //!
-//! One [`app::Controller`] per session, a turn event buffer decoupled from the
-//! agent's synchronous emit callback ([`turn::Turn`]), Prometheus metrics
+//! One [`app::Controller`] per session, a turn event store decoupled from the
+//! agent's synchronous emit callback ([`turn::Turn`]; the events of a session
+//! with a file go to its event log), Prometheus metrics
 //! ([`otto::metrics::Metrics`]), and structured request logging.
 //!
 //! Concurrency: `sessions` is a plain `Mutex<HashMap>` held only for map
@@ -29,8 +30,10 @@ pub mod sandbox;
 mod sandbox_changes;
 pub mod schedule;
 mod session_activity;
+mod session_event_log;
 mod session_retirement;
 mod session_routes;
+mod session_stream;
 pub mod skills;
 mod status;
 pub mod task_control;
@@ -50,6 +53,7 @@ use authorization::{OperationId, OperationRoutes};
 use middleware::*;
 pub use responses::*;
 use session_activity::SessionState;
+use session_event_log::{EventLogSettings, SessionEventLog};
 pub use session_routes::*;
 use status::*;
 pub use turn_routes::INVALID_INPUT_ID;
@@ -86,7 +90,7 @@ use otto::sandbox::info::{SandboxMode, SandboxNetwork, SandboxReason};
 use otto_core::wire::events::WireEvent;
 pub use otto_platform::log::Logger;
 pub(crate) use otto_platform::log::request_id;
-use turn::{TRIGGER_RECOVERY, TRIGGER_TASK, TRIGGER_USER, Turn};
+use turn::{EventPage, LoggedTurn, TRIGGER_RECOVERY, TRIGGER_TASK, TRIGGER_USER, Turn};
 
 /// A [`Factory::open`] that answers with exactly this text produces 404
 /// `not_found` instead of 500.
@@ -98,6 +102,9 @@ const IMAGE_TURN_BODY_MAX_BYTES: usize = MAX_IMAGE_BYTES * 4 / 3 + 4096;
 /// up for weeks then keeps only the sessions in play. `[server]` also caps how
 /// many stay open at once. See [`Server::sweep_idle_sessions`].
 const SESSION_SWEEP_INTERVAL: Duration = Duration::from_secs(60);
+/// The longest [`Server::close`], closing one session and a delete or archive
+/// wait for the events of finished or canceled turns to become durable.
+const EVENT_LOG_SETTLE_TIMEOUT: Duration = Duration::from_secs(5);
 /// How many evicted session ids a later request still re-opens. A client that
 /// touches an evicted session finds it open again; ids evicted before the last
 /// [`REMEMBERED_EVICTIONS`] are treated as never opened, which is what a
@@ -139,6 +146,12 @@ pub struct Options {
     /// `[server].max_open_sessions`: how many sessions stay open at once.
     /// `None` keeps every open session, whatever the count.
     pub max_open_sessions: Option<usize>,
+    /// `[server].event_sync_interval`: the shortest time between the starts of
+    /// two event log syncs of one turn. Zero means no minimum gap.
+    pub event_sync_interval: Duration,
+    /// `[server].event_retention`: how long an ended event log segment is
+    /// kept. `None` keeps every segment.
+    pub event_retention: Option<Duration>,
 }
 
 // ---- registry ----
@@ -163,6 +176,9 @@ pub struct OpenSession {
     /// How many live frontend connections hold this session open. A pinned
     /// session is never evicted; see [`Server::pin_session`].
     pins: AtomicUsize,
+    /// The session's event log, shared by the writer thread of every turn
+    /// and by the routes that read earlier turns.
+    events: Arc<SessionEventLog>,
 }
 
 /// Milliseconds since this process's first session activity stamp. Monotonic
@@ -204,9 +220,11 @@ struct WaitingApproval {
 }
 
 impl OpenSession {
-    fn new(ctrl: Controller) -> Arc<Self> {
+    fn new(ctrl: Controller, events: EventLogSettings) -> Arc<Self> {
+        let ctrl = Arc::new(ctrl);
         Arc::new(Self {
-            ctrl: Arc::new(ctrl),
+            events: Arc::new(SessionEventLog::new(&ctrl, events)),
+            ctrl,
             state: Mutex::new(SessionState::default()),
             turn_finished: tokio::sync::Notify::new(),
             closed: CancellationToken::new(),
@@ -299,6 +317,9 @@ pub struct Server {
     /// How many sessions stay open at once (`[server].max_open_sessions`).
     /// `None` keeps every open session, whatever the count.
     max_open_sessions: Option<usize>,
+    /// The event log settings every open session is given
+    /// (`[server].event_sync_interval`, `[server].event_retention`).
+    event_settings: EventLogSettings,
     cancel: CancellationToken,
     schedule: Option<Arc<dyn otto::schedule::ScheduleStore>>,
     /// Bumped whenever a `GET /v1/status` snapshot could change: a session
@@ -333,6 +354,11 @@ impl Server {
                 metrics.turn_stopped(stop);
             }
         }));
+        let event_settings = EventLogSettings {
+            sync_interval: options.event_sync_interval,
+            retention: options.event_retention,
+            metrics: Arc::clone(&metrics),
+        };
         Arc::new(Self {
             factory: options.factory,
             info: options.info,
@@ -349,6 +375,7 @@ impl Server {
             evicted: Mutex::new(VecDeque::new()),
             session_idle_timeout: options.session_idle_timeout,
             max_open_sessions: options.max_open_sessions,
+            event_settings,
             cancel: CancellationToken::new(),
             schedule: options.schedule,
             status_changed: watch::channel(0).0,
@@ -385,6 +412,14 @@ impl Server {
         };
         for session in &sessions {
             session.cancel_work();
+        }
+        // The controller's lease authorizes the event log writes, so the
+        // events of the canceled turns are made durable before it closes.
+        // One bound covers every session.
+        let deadline = tokio::time::Instant::now() + EVENT_LOG_SETTLE_TIMEOUT;
+        for session in &sessions {
+            let remaining = deadline.saturating_duration_since(tokio::time::Instant::now());
+            session.events.settled(remaining).await;
         }
         let mut errors = Vec::new();
         for session in &sessions {
@@ -530,6 +565,10 @@ pub(crate) fn api_routes() -> OperationRoutes {
         .add(Op::SessionWakeReplies, wake_replies::list)
         .add(Op::SessionTaskList, tasks::list)
         .add(Op::SessionTaskObserver, tasks::observer)
+        .add(Op::SessionStreamRead, session_stream::read)
+        .add(Op::SessionStreamHead, session_stream::head)
+        .add(Op::SessionTurnStreamRead, session_stream::turn_read)
+        .add(Op::SessionTurnStreamHead, session_stream::turn_head)
         .add(Op::ObserverWorkflowList, workflow_observer::list)
         .add(Op::ObserverWorkflowGet, workflow_observer::get)
         .add(Op::ObserverWorkflowStep, workflow_observer::step)

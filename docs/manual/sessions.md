@@ -350,7 +350,10 @@ lease in `<session-id>.lease/` beside the session file.
 - On a takeover Otto moves the old log to
   `<session-id>.lease/fenced-<n>.jsonl` and continues from a copy that holds
   only its complete records, so a write from the stopped host after that point
-  does not reach the session. The session is then recovered as after a
+  does not reach the session. The newest file of the session's
+  [turn event log](#turn-event-log-files) is handled the same way: it is moved
+  to `<session-id>.lease/fenced-<n>.<file name>` and replaced by a copy that
+  holds only its complete records. The session is then recovered as after a
   stopped process (see the session file description above): read-only calls
   without results are run again, other calls get error results, and one
   notification names the stopped host and pid, the calls without results
@@ -416,6 +419,41 @@ lease in `<session-id>.lease/` beside the session file.
   stay on the host that wrote them. Every host must run an Otto version that
   checks for `<session-id>.lease/`; an older version writes the session with
   only the file lock.
+
+### Turn event log files
+
+`otto serve` records the events of each turn it runs on a session with a file,
+so that the [event routes](http-api.md#turn-event-log) can return them after a
+session eviction, a restart or a takeover. Turns that a local frontend runs
+(the terminal UI, the REPL, `--prompt`, `otto acp` without `--attach`) are not
+recorded.
+
+```
+~/.otto/sessions/<workspace-key>/
+  <session-id>.jsonl
+  <session-id>.events/
+    0000000000000001.<turn-id>.jsonl
+    0000000000000002.<turn-id>.jsonl
+```
+
+- One file per started turn, mode `0600`, numbered in the order the turns
+  started. Each line is one event as JSON, in the form the event route sends
+  it. Lines are only appended. The session file stays the record of the
+  conversation; the event log is not read when a session is resumed.
+- The first file of a new session is created after the session file exists.
+- When a session is opened and its newest file does not end with `turn_end`
+  (the process that wrote it stopped), Otto removes an incomplete last line
+  and appends `turn_end` with status `interrupted`.
+- `[server].event_retention` (default `"168h"`) deletes the files of older
+  turns when a new turn starts; the newest file is never deleted. See
+  [Turn event log](http-api.md#turn-event-log) for both settings.
+- Deleting a session permanently removes the directory. Archiving a session
+  removes it too, as it removes the session's other sidecar files. A fork
+  starts with no event log.
+- The files hold the same redacted text and tool results as the session file,
+  with one JSON object per streamed text fragment, so a session's event log
+  can be larger than its session file. A single turn's file is limited to
+  256 MiB; there is no limit per session other than retention.
 
 ### Optional Pi interoperability probe
 

@@ -163,7 +163,7 @@ impl Server {
 
     pub(super) fn register(self: &Arc<Self>, ctrl: Controller) -> Arc<OpenSession> {
         let id = ctrl.info().session_id;
-        let session = OpenSession::new(ctrl);
+        let session = OpenSession::new(ctrl, self.event_settings.clone());
         self.sessions
             .lock()
             .unwrap_or_else(|poison| poison.into_inner())
@@ -194,12 +194,15 @@ impl Server {
         }
     }
 
-    /// Cancels everything running on `session` and closes its controller. The
-    /// session's files, its saved queued turns and its eviction marker stay as
+    /// Cancels everything running on `session`, waits until the events of its
+    /// canceled turns are durable (at most `EVENT_LOG_SETTLE_TIMEOUT`; they
+    /// are written under the controller's lease), and closes its controller.
+    /// The session's files, its saved queued turns and its eviction marker stay as
     /// they are, so a later open restores it; [`delete_session`] clears the
     /// marker and the journal itself.
     pub(super) async fn close_session(&self, session: &Arc<OpenSession>) -> Result<(), String> {
         session.cancel_work();
+        session.events.settled(EVENT_LOG_SETTLE_TIMEOUT).await;
         session.ctrl.close_session().await
     }
 
@@ -292,9 +295,15 @@ impl Server {
 
     /// Whether `session`, whose locked state is `state`, has nothing to lose:
     /// no turn, compaction, waiting approval, unfinished sub-agent
-    /// task, undelivered notification or pin.
+    /// task, undelivered notification, pin, or turn whose events are not yet
+    /// durable.
     pub(super) fn idle_session(&self, session: &OpenSession, state: &super::SessionState) -> bool {
-        if state.is_closing() || state.busy() || state.waiting.is_some() || session.pinned() {
+        if state.is_closing()
+            || state.busy()
+            || state.waiting.is_some()
+            || session.pinned()
+            || session.events.logging()
+        {
             return false;
         }
         match session.ctrl.tasks() {

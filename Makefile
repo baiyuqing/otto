@@ -28,6 +28,8 @@ install: build connect-build ## install Otto, otto-connect and bundled skills
 	install -m 0644 .otto/skills/rust-best-practices/SKILL.md "$(SKILLS_INSTALL_DIR)/rust-best-practices/SKILL.md"
 	install -m 0644 .otto/skills/rust-best-practices/LICENSE "$(SKILLS_INSTALL_DIR)/rust-best-practices/LICENSE"
 	install -m 0644 .otto/skills/rust-best-practices/references/sources.md "$(SKILLS_INSTALL_DIR)/rust-best-practices/references/sources.md"
+	install -d "$(SKILLS_INSTALL_DIR)/rex"
+	install -m 0644 .otto/skills/rex/SKILL.md "$(SKILLS_INSTALL_DIR)/rex/SKILL.md"
 
 setup-git-hooks: ## install the pre-commit hook (Gitleaks, code limits) for this clone and its worktrees
 	@command -v gitleaks >/dev/null || { echo "Install gitleaks first (macOS: brew install gitleaks)"; exit 1; }
@@ -78,6 +80,10 @@ connect-check: ## Go chat connector: gofmt, vet, race tests; builds target/debug
 
 connect-build: ## build the chat connector to target/otto-connect
 	cd $(CHAT_CONNECTOR_DIR) && go build -o ../target/otto-connect ./cmd/otto-connect
+
+.PHONY: test-foundation-consumer
+test-foundation-consumer: ## run the independent Rust foundation consumer
+	cargo run --quiet --locked --manifest-path examples/foundation-consumer/Cargo.toml
 
 check-fast: ## local gate: only the checks for paths changed since origin/main
 	@node scripts/check-changed.mjs

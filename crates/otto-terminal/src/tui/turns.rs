@@ -77,6 +77,7 @@ pub(super) fn drive_turn<B: Backend, T, E>(
                 }
                 _=status.tick()=>{
                     app.poll_local_status();
+                    app.report_program_resume(backend);
                     frame_gate::Redraw::None
                 }
                 _=frames.tick()=>{

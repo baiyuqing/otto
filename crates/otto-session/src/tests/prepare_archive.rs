@@ -282,6 +282,34 @@ fn archive_deletes_the_inbox_sidecar() {
 }
 
 #[test]
+fn archive_removes_the_event_log_directory() {
+    let temp = TempDir::new();
+    let (root, workspace, paths) = seeded_workspace(&temp, 2);
+    let log_dir = Path::new(&paths[0]).with_extension("events");
+    let log = crate::event_log::EventLog::open(Path::new(&paths[0]), None, None).expect("open");
+    let mut writer = log.begin_segment(&"a".repeat(32)).expect("segment");
+    writer
+        .append(&[br#"{"type":"turn_end","status":"ok"}"#.to_vec()])
+        .expect("append");
+    assert!(log_dir.is_dir());
+    let sibling_log_dir = Path::new(&paths[1]).with_extension("events");
+    fs::create_dir(&sibling_log_dir).expect("sibling log");
+
+    let result =
+        archive(&root, &workspace.to_string_lossy(), Path::new(&paths[0])).expect("archive");
+
+    assert!(!log_dir.exists());
+    assert!(
+        !Path::new(&result.path).with_extension("events").exists(),
+        "archiving ends the session, so its event log ends with it"
+    );
+    assert!(
+        sibling_log_dir.is_dir(),
+        "another session's log is untouched"
+    );
+}
+
+#[test]
 fn archive_removes_session_from_list_but_keeps_it_resumable() {
     let temp = TempDir::new();
     let (root, workspace, paths) = seeded_workspace(&temp, 2);

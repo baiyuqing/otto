@@ -51,9 +51,21 @@ approval UI.
 
 Status reporting is enabled by default in interactive TUI terminals and needs
 no plugin, API credential or additional sandbox permission. Terminals that do
-not support the protocol can ignore it. Reports contain only fixed state fields
-and `app=otto`, not prompts, tool arguments, approval text or credentials. They are
-terminal control sequences, not conversation messages or server API events.
+not support the protocol can ignore it. Reports contain only fixed state fields,
+`app=otto` and the number of outstanding sub-agent tasks, not prompts, tool
+arguments, approval text, task or agent names or credentials. They are terminal
+control sequences, not conversation messages or server API events.
+
+While at least one sub-agent task is queued or running, the TUI also writes one
+child record `id=subagents` with the fixed title `Subagents` and the message
+`N active`, where N is the number of queued or running tasks. It is written
+when N changes, so the terminal can show that work continues after the root
+record has reached `done` or `idle`. When N returns to 0, and when Otto exits or
+is suspended with `Ctrl+Z`, the record is cleared; resuming from the shell
+writes it again if tasks are still outstanding. The count comes from the task
+list the TUI already reads, which is refreshed about every 500 ms, so the record
+can trail a task by that interval. `otto --attach` writes the record from the
+task list it receives from the server. The line REPL does not write it.
 
 To use it after upgrading, rebuild/install Otto using the
 [installation and upgrade instructions](../../README.md#install-from-source),
@@ -75,12 +87,110 @@ it takes the foreground, including after a suspend. On exit or suspend, it
 restores the title saved for that foreground period.
 It does not rename the Rex tab or session. A forced kill may skip cleanup.
 
-This is automatic when Rex provides the current session and pane IDs and `rex`
-is on the terminal client's `PATH`. Otto reads the previous title from Rex with
-a short timeout; if it cannot read it, it leaves the title alone. Rebuild or
+This is automatic when Rex provides the pane ID (`REX_BLOCK`) and `rex` is on
+the terminal client's `PATH`; no session ID is needed. Otto reads the previous
+title from Rex with a short timeout; if it cannot read it, it leaves the title alone. Rebuild or
 upgrade Otto, then restart the terminal client to pick up the change. If the
 name still does not appear, check Rex's **Settings → Terminal → Titles → Prefer
 generated titles** and any manually assigned tab name, which can take precedence.
+
+## Rex session resume
+
+A terminal that supports the Program Resume Protocol (OSC 7577) can start a
+program again after the terminal server restarts. Rex announces support by
+setting `OSC7577_TOKEN` in the program's environment; without a valid token
+(22 to 64 characters of `A-Z a-z 0-9 _ -`) Otto reports nothing. The protocol is
+specified at <https://www.superlogical.com/rex/docs/build/program-resume>.
+
+The local TUI and the local REPL report; `otto --attach`, `otto serve`, ACP and
+one-shot `--prompt` runs do not. Reports are written only when stdin and stdout
+are terminals. This is enabled by default and has no setting.
+
+What is reported is the command `<program> --resume <session file>` and the
+workspace directory. `<program>` is `otto` when the running executable is the
+file that the first `otto` on `PATH` resolves to (symlinks followed). Otherwise
+it is the absolute path of the running executable, or `otto` when that path
+cannot be reported. The REPL adds `--ui repl` only when it was selected with that
+flag, not when it was selected by `OTTO_UI` or the configuration file.
+Command-line flags other than `--resume` and `--ui repl` (for example
+`--config`, `--model` and `--sandbox`) are not part of the report. Environment
+variables, such as API keys loaded from an env file, are not part of the report
+either; the terminal starts the command with its own environment.
+
+Otto reports:
+
+- when the session has a file: at startup with `--resume` or `--continue`, and
+  otherwise after the first message creates it;
+- again when the session changes (`/new`, `/resume`, fork, archive);
+- again after the TUI continues from a suspend (Ctrl-Z, then `fg`).
+
+Otto withdraws the report when the user ends the program (`/exit` or the TUI's
+exit keys) and when the current session has no file or its path cannot be
+encoded (a control character, or a sequence over 2048 bytes). It does not
+withdraw it on SIGHUP, SIGTERM, Ctrl-C or end of input in the REPL, or when
+the terminal is lost, because the terminal needs the report in those cases. A
+failed write stops all later reports for that process.
+
+Otto removes `OSC7577_TOKEN` from its own environment at startup, so no program
+it starts (Bash tool, hooks, MCP servers, plugins, editors) inherits it. A
+program that held the token could register a command that the terminal later
+runs with the user's full rights, outside the sandbox.
+
+### Rex resumes only trusted commands
+
+Rex stores the report but resumes it only when a `resume.trust` rule in the
+user's Rex `init.lua` names the command. Rex has no built-in rule for Otto. To
+inspect the stored record, run `rex block call -b "$REX_BLOCK"
+program_resume_records` and read its `trusted` and `untrusted_reason` fields;
+`no_rule` means that no rule names the command.
+
+This rule is adapted from the Neovim example on Rex's Resume Rules page. It has
+not been verified by a restart:
+
+```lua
+rex.set("resume.trust.otto", {
+  command = { "otto", "--resume", rex.match.under("~/.otto/sessions") },
+})
+```
+
+A rule without `flags` does not match when Otto was started so that the report
+has more elements, which is the `--ui repl` case; see the `flags` table on Rex's
+page. When the running executable is not the `otto` on `PATH`, the first element
+of the rule must be that absolute path. See Rex's
+[Resume Rules](https://www.superlogical.com/rex/docs/customize/resume-rules)
+page.
+
+## Rex pane control
+
+The bundled `rex` skill lets the model open tabs, split panes, start commands
+in other panes and read their output with the `rex` CLI. `make install`
+installs it with the other bundled skills; restart Otto afterwards. The model
+loads it only when you ask for Rex, a tab, a pane or a split, and only acts
+when `REX_BLOCK` is set, which Rex does in every terminal it opens.
+
+The skill does not copy the Rex command reference. It runs `rex skill show`,
+which prints the guide of the installed Rex version.
+
+`rex` commands other than `rex skill show` connect to the Rex server through a
+Unix socket, and the [Bash sandbox](shell-sandbox.md) blocks Unix sockets. Such
+a command runs in one of these ways:
+
+- Without configuration, the skill requests each command with
+  `require_escalated`, and the request goes through the session's approval
+  policy. `/approve <id>` runs that command once; `/approve <id> always` also
+  adds that exact command line to `[sandbox].excluded_commands`.
+- `/sandbox exclude 'rex *'` excludes every `rex` command, so no approval is
+  requested. This removes the sandbox boundary for anything the model starts
+  through Rex: `rex run -- <command>` starts `<command>` in another pane as
+  your user, outside Seatbelt, with your real home directory and network
+  access. Use it only where `--sandbox off` would also be acceptable. The
+  exclusion applies only to a simple command (no pipe, redirection, `;`, `&&`,
+  comment, `$` or backtick); the skill tells the model to write `rex`
+  commands in that form.
+- With `--sandbox off` no approval is involved.
+
+The skill is instructions, not permission: it grants no access by itself. To
+remove it, add `rex` to `[skills].disabled` or use `/skill set rex disabled`.
 
 ## Copy session details
 
@@ -644,6 +754,18 @@ pane appears with the agent label `otto` and these states:
 - Otto reports the session file and the command that resumes it
   (`otto --resume <session file>`), which is what Herdr needs to restore the
   session after its server restarts. Otto itself never depends on that.
+- Otto also reports display metadata with `pane.report_metadata`, which does
+  not change the pane's state. Two tokens appear in Herdr: `model` is the model
+  identifier the Otto footer shows (for example `claude-sonnet-5-5`), and
+  `approval` is the approval mode (`manual`, `auto` or `yolo`). The `blocked`
+  state is labeled `needs approval`; Otto does not relabel other states. Otto
+  sends the tokens after the pane becomes `otto`, at the start of each turn,
+  and after a model switch or a `/permissions` change, but only when a value
+  differs from the one last sent. A value that is empty, longer than 64
+  characters or contains a control character is not sent; Otto clears that
+  token in Herdr instead. The metadata
+  contains no prompt, tool argument, file path, session title or approval
+  text, and there is no setting to turn it off.
 - Reporting happens only inside a Herdr pane, and only for the frontend that is
   the pane's agent: `otto serve`, `otto acp`, `otto --attach` and `--prompt`
   runs do not report.

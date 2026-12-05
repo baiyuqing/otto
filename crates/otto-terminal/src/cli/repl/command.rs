@@ -33,6 +33,9 @@ impl<'a> Repl<'a> {
                     if !args.is_empty() {
                         break 'dispatch None;
                     }
+                    // A user decision; Ctrl-C, end of input and signals leave
+                    // the record for the terminal to resume.
+                    self.program_resume.end(&mut *self.stdout);
                     Some(true)
                 }
                 "new" | "clear" => {

@@ -35,6 +35,7 @@ impl App {
         }
         let mut changed = self.tasks != status.tasks || self.skill_names != status.skill_names;
         self.tasks = status.tasks;
+        self.report_outstanding_subagents();
         self.skill_names = status.skill_names;
         if !self.busy() {
             let mut new_count = 0;
@@ -76,6 +77,18 @@ impl App {
         }
         changed
     }
+    /// Reports the queued or running tasks of the `tasks` snapshot already in
+    /// memory (the same statuses the sub-agent panel shows): no lock, query or
+    /// allocation. Called wherever `tasks` is replaced.
+    pub(crate) fn report_outstanding_subagents(&mut self) {
+        use otto::subagent::tasks::TaskStatus;
+        let outstanding = self
+            .tasks
+            .iter()
+            .filter(|task| matches!(task.status, TaskStatus::Queued | TaskStatus::Running))
+            .count();
+        self.program_status.subagents(outstanding);
+    }
     pub(super) fn invalidate_local_status(&mut self) {
         if let Some(generation) = self.generations.get_mut(&LOCAL_STATUS_SURFACE) {
             *generation = generation.wrapping_add(1);
@@ -88,6 +101,34 @@ impl App {
         {
             self.program_status.enable();
         }
+    }
+    /// Reports the local session file as the resume command when it changed.
+    /// Called from the loops that own the terminal, so the sequence never
+    /// interleaves with a frame.
+    pub(crate) fn report_program_resume(&mut self, backend: &Backend<'_>) {
+        if let Backend::Local(controller) = backend
+            && self.program_resume.is_active()
+        {
+            let path = controller.session_file_path();
+            self.program_resume
+                .observe(&mut std::io::stdout().lock(), &path);
+        }
+    }
+
+    /// Reports the resume command again after the process regained the terminal.
+    pub(crate) fn report_program_resume_again(&mut self, backend: &Backend<'_>) {
+        if let Backend::Local(controller) = backend
+            && self.program_resume.is_active()
+        {
+            let path = controller.session_file_path();
+            self.program_resume
+                .observe_again(&mut std::io::stdout().lock(), &path);
+        }
+    }
+
+    /// Withdraws the resume command: the user ended the program.
+    pub(crate) fn end_program_resume(&mut self) {
+        self.program_resume.end(&mut std::io::stdout().lock());
     }
     pub fn start_turn(&mut self) {
         self.invalidate_local_status();

@@ -156,7 +156,7 @@ pub(super) async fn start_turn(
     };
 
     let mut response = if stream {
-        stream_sse(&server.metrics, Arc::clone(&turn), 0)
+        stream_sse(&server.metrics, EventSource::Live(Arc::clone(&turn)), 0)
     } else {
         wait_done(&turn).await;
         json_response(StatusCode::OK, &turn.summary())
@@ -208,32 +208,78 @@ pub(super) struct EventsQuery {
     after: Option<String>,
 }
 
+/// The turn's events, from memory while the session holds the turn and from
+/// the session's event log for an earlier turn whose segment is retained. An
+/// earlier turn's stream is finite.
 pub(super) async fn turn_events(
     State(server): State<Arc<Server>>,
     Path((id, turn_id)): Path<(String, String)>,
     Query(query): Query<EventsQuery>,
     headers: HeaderMap,
 ) -> Response {
-    let turn = match resolve_turn(&server, &id, &turn_id) {
-        Ok(turn) => turn,
-        Err(message) => return not_found(message),
+    let Some(session) = server.lookup(&id) else {
+        return not_found("session not found");
+    };
+    let source = match session.find_turn(&turn_id) {
+        Some(turn) => EventSource::Live(turn),
+        None => match logged_turn(&server, &session, &id, &turn_id).await {
+            Some(logged) => EventSource::Logged(logged),
+            None => return not_found("turn not found"),
+        },
     };
 
     let after = match query.after.as_deref().filter(|value| !value.is_empty()) {
-        Some(value) => match value.parse::<usize>() {
-            Ok(n) => n + 1,
+        Some(value) => match value.parse::<u64>() {
+            Ok(n) => n.saturating_add(1),
             Err(_) => return bad_request("after must be a non-negative integer"),
         },
         None => headers
             .get("last-event-id")
             .and_then(|value| value.to_str().ok())
             .filter(|value| !value.is_empty())
-            .and_then(|value| value.parse::<usize>().ok())
-            .map(|n| n + 1)
+            .and_then(|value| value.parse::<u64>().ok())
+            .map(|n| n.saturating_add(1))
             .unwrap_or(0),
     };
 
-    stream_sse(&server.metrics, turn, after)
+    stream_sse(&server.metrics, source, after)
+}
+
+/// The turn `turn_id` when the session's event log retains its segment. The
+/// id is checked before it reaches the log; a failure to open the log is
+/// logged and answers like an unknown turn.
+async fn logged_turn(
+    server: &Server,
+    session: &Arc<OpenSession>,
+    session_id: &str,
+    turn_id: &str,
+) -> Option<LoggedTurn> {
+    if !turn::is_turn_id(turn_id) {
+        return None;
+    }
+    let events = Arc::clone(&session.events);
+    let wanted = turn_id.to_string();
+    let found = tokio::task::spawn_blocking(move || events.find_turn(&wanted)).await;
+    let ids = vec![
+        ("session_id", session_id.to_string()),
+        ("turn_id", turn_id.to_string()),
+    ];
+    match found {
+        Ok(Ok(Some(log))) => Some(LoggedTurn::new(
+            log,
+            turn_id.to_string(),
+            Arc::clone(&server.log),
+            ids,
+        )),
+        Ok(Ok(None)) => None,
+        Ok(Err(error)) => {
+            let mut fields = ids;
+            fields.push(("error", error.to_string()));
+            server.log.warn("event_log_open_failed", &fields);
+            None
+        }
+        Err(_) => None,
+    }
 }
 
 pub(super) async fn cancel_turn(

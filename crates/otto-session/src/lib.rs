@@ -1,9 +1,11 @@
 //! Native session store: the `SessionRepository` contracts, the JSONL
 //! journal [`Store`] with its listing, fork, archive and delete operations,
-//! the writer lease in [`lease`] and the workspace identity in [`workspace`].
+//! the writer lease in [`lease`], the per-turn event log in [`event_log`] and
+//! the workspace identity in [`workspace`].
 //! The journal files are read and written through the `fsops::files`
 //! contract.
 
+pub mod event_log;
 mod fork;
 pub(crate) mod fsops;
 pub mod lease;

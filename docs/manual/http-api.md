@@ -24,13 +24,17 @@ are served at the root. Request and error bodies are JSON.
 | `POST /v1/sessions/{id}/archive` | Archive an idle session, as TUI `/archive` does: close it and move its file, with sub-agent transcripts, to the `archive/` directory beside it, returning `200 {"archived_path"}`. Timer, inbox, input, follow-up and turn sidecars are removed. The session leaves `GET /v1/sessions` and cannot be resumed by id. An unknown session returns `404`, busy or lease conflicts return `409`, and I/O failure returns `500` with the session left on disk and resumable. |
 | `GET /v1/sessions/{id}/fork-points` | `{"fork_points":[{"entry_id","prompt"}]}`: the user prompts that start a turn, oldest first. Empty for a session with no file yet. |
 | `POST /v1/sessions/{id}/fork` | Write a new session from this session's history before the turn that `{"before":"<entry_id>"}` starts, open it, and return it, `201`, with `prompt` (the text of that message) and `forked_from`. Without `before`, the copy keeps everything up to the last finished turn. The source session is not changed, and a running turn on it is left out. An optional stable `"request_id"` returns the original fork with `200` on retry, including after restart; it reopens the source from disk when needed. Reusing that id with another source or `before` returns `409 request_id_conflict`. `409 invalid_fork_point` when `before` is not a fork point or the session has no history yet. |
-| `GET /v1/sessions/{id}/history?before_turn=<turn_id>` | Return the session's message history. With `before_turn`, return only the messages that existed when that turn started, so a client can replay a running turn's events from sequence `0` without showing its prompt and finished steps twice; `404` when the turn is not retained or has not started. |
+| `GET /v1/sessions/{id}/history?before_turn=<turn_id>` | Return the session's message history. With `before_turn`, return only the messages that existed when that turn started, so a client can replay a running turn's events from sequence `0` without showing its prompt and finished steps twice; `404` when the turn is no longer in memory (only the queued turns and the most recent started turn are) or has not started. |
 | `POST /v1/sessions/{id}/approvals/message` | Restricted dialogue during an unapproved request: `{"text":"..."}`. Returns `null` when none waits, otherwise `{"text","queued"}`. A true `queued` asks the client to put the original message in its normal task queue. Never approves. |
 | `POST /v1/sessions/{id}/approvals/{approval_id}` | Decide an elevated Bash command a running turn waits for: `{"decision":"allow"}`, `{"decision":"allow","always":true}` or `{"decision":"deny"}`. `always` also writes the command to `excluded_commands` and adds `"always":true` and a `followup` prompt to the response; `400` with `deny`, and `400 approval_always_failed` when the command cannot be excluded (the approval keeps waiting). `200 {"decision"}` for the first decision; `409 approval_decided` when it was already decided; `409 approval_failed` when the id is not waiting. See [Approvals inside a turn](servers-and-connectors.md#approvals-inside-a-turn). |
 | `POST /v1/sessions/{id}/turns` | Start a turn: `{"text":"...","stream":true}`. An optional `input_id` (1 to 128 ASCII letters, digits, `.`, `_`, `:`, `-`) makes a retry safe: the same `input_id` in the same session returns the turn it already started while the server remembers it (its 256 most recent per session), and `409 duplicate_input` once only the transcript holds it, for example after a restart. It is unrelated to the `X-Request-Id` log-correlation header. An optional `image` carries base64 `data` and `mime_type` (`image/png`, `image/jpeg`, or `image/webp`); `text` may be empty when `image` is present. `"queue": true` queues the turn while another runs (see [Turn queue](servers-and-connectors.md#turn-queue)). The response header `Otto-Turn-Id` names the turn. `stream` defaults to `true` and returns a `text/event-stream` response starting at sequence `0`; `stream:false` waits for the turn to finish and returns its summary instead. An optional `origin` (`terminal`, `web`, or `chat:<platform>:<chat id>`) is the turn's origin for [`schedule`](safety-and-tools.md#schedule); it defaults to `web`, and an invalid value, or a chat platform that differs from the optional `channel` (`telegram`), is `400`. `409 turn_active` while a turn runs and `queue` is not set; `409 queue_full` with 16 turns queued; `503 input_not_persisted` when a queued turn definitely was not saved; `503 input_commit_unknown` when it may have committed and must only be retried with the same `input_id`. |
 | `GET /v1/sessions/{id}/turns/{turn_id}` | Return a turn summary. The session's queued turns and its most recent started turn are retained. |
-| `GET /v1/sessions/{id}/turns/{turn_id}/events?after=N` | Re-read a retained turn's event stream from sequence `N+1`; also honors the `Last-Event-ID` header. A queued turn's stream sends nothing until it starts. |
+| `GET /v1/sessions/{id}/turns/{turn_id}/events?after=N` | Re-read a turn's event stream from sequence `N+1`; also honors the `Last-Event-ID` header. Answers for the session's queued turns, its most recent started turn, and every earlier turn whose events are still in the session's [turn event log](#turn-event-log), including turns that ran before a session eviction or a server restart. The stream of a turn that is no longer running ends after its last stored event. A queued turn's stream sends nothing until it starts. |
 | `POST /v1/sessions/{id}/turns/{turn_id}/cancel` | Cancel the turn, `202`. A queued turn is removed only after its durable queue entry is removed; failure returns `503 queue_not_persisted` or `503 queue_commit_unknown` and leaves it queued. |
+| `GET /v1/streams/sessions/{id}` | Read the events of all turns of a session as one stream, from an offset, in three modes (catch-up, long-poll, SSE). See [Session event stream](#session-event-stream). |
+| `HEAD /v1/streams/sessions/{id}` | Return the stream's tail offset in `Stream-Next-Offset`, no body. |
+| `GET /v1/streams/sessions/{id}/turns/{turn_id}` | Read the events of one turn as a stream that is closed when the turn's events are complete. Same request forms and responses as the session event stream. See [Turn event stream](#turn-event-stream). |
+| `HEAD /v1/streams/sessions/{id}/turns/{turn_id}` | Return the turn stream's end offset in `Stream-Next-Offset`, and `Stream-Closed: true` when the stream is closed; no body. |
 | `GET /v1/sessions/{id}/skill-manager` | Authenticated, session-scoped management snapshot, including discovered disabled skills. Returns `{global_enabled,skills:[{skill:{name,description,contract,directory,path},enabled,loaded}]}`; `contract` is `null` or `{input,output}`. `global_enabled` reflects the latest persisted `skills.enabled` (default true), even for an empty inventory; row `enabled` is the per-skill preference, and `loaded` reflects the fixed current-session catalog. Discovery inventory remains available when globally disabled; no field implies hot reload. `404` for an unknown session; `500 skill_config_read_failed` if configuration cannot be read. |
 | `GET /v1/sessions/{id}/skill-manager/{name}` | Read-only details: `{skill,body,contract_check}`. `skill` has the same metadata shape as the list's row `skill`; `contract_check` is `null` or a string. Reads instructions through the confined skill loader, never executes them. Encode the skill name as one URL path segment. `404` for an unknown session; `400 skill_read_failed` for an unknown skill or a confined read failure. |
 | `POST /v1/sessions/{id}/skills/{name}/enable` and `/disable` | Persist a skill's configured state through the shared configuration writer. Returns `{name,enabled,restart_required:true}`; restart the serving Otto process to apply it. Does not remove skill files or change the current session catalog. These writes require the same server authentication as other management routes; a failed write must not be shown as a confirmed state change. |
@@ -74,7 +78,7 @@ are served at the root. Request and error bodies are JSON.
 | `GET /v1/sessions/{id}/workflow-definitions` | List the workflow definitions of the session workspace as `{"definitions":[{"name":"...","description":"..."}],"diagnostic_count":N}` without starting a run. Each name and description has control characters replaced by spaces and is cut to 256 characters; `diagnostic_count` is capped at 100. `500` `workflow_discovery_failed` when the definitions cannot be read. |
 | `GET/POST /v1/workflows?workspace=<path>` | List that workspace's workflow runs newest first (default the startup workspace), or start one there with `{"name":"...","input":"..."}`. The list takes `limit` (default 50, at most 200) and `before` (the `next_before` cursor of the previous page, empty when there are no older runs) and returns `{"runs":[...],"next_before":...}`. Each listed run omits its `input` and each step's `prompt`, `result` and `error` (each up to 64 KiB); `GET /v1/workflows/{id}` returns them. |
 | `GET /v1/workflows/{id}` | Return a run, its steps, and its approval requests. Searches every loaded workspace for the run id. |
-| `GET /v1/workflows/{id}/events?after=N` | Replay durable workflow SSE events after sequence `N`; unlike turn events, replay survives process restart. |
+| `GET /v1/workflows/{id}/events?after=N` | Replay durable workflow SSE events after sequence `N`; replay survives process restart. |
 | `POST /v1/workflows/{id}/resume` | Resume a run; `{"retry":"step-id"}` explicitly retries one `interrupted` or `failed` step and re-admits the steps that failure canceled. |
 | `POST /v1/workflows/{id}/fork` | Create a new run from a committed step boundary with `{"after_step":"step-id"}`. |
 | `POST /v1/workflows/{id}/cancel` | Cancel a run: every step that is not running is canceled, the run is `canceling` while attempts still run, and the response returns after they stopped and the run is `canceled`. `409` for a run that already ended. |
@@ -287,10 +291,11 @@ keeps a session open.
 Closing a session this way is invisible to a client. The session keeps its file,
 its history, and its saved queued turns, and the next request that names it —
 `GET /v1/sessions/{id}/history`, `POST /v1/sessions/{id}/turns`, any other
-session route — re-opens it from disk and answers as before. The one thing an
-eviction drops is the in-memory event buffer of the session's most recent turn,
-so `GET /v1/sessions/{id}/turns/{turn_id}/events` for that turn answers `404`
-afterwards, exactly as it already does for an older turn. A session older than
+session route — re-opens it from disk and answers as before. An eviction drops
+what the server held in memory about the session's most recent turn: its
+summary, so `GET /v1/sessions/{id}/turns/{turn_id}` answers `404` afterwards,
+and, for a session without a file, its events. The events of a session with a
+file stay readable from its [turn event log](#turn-event-log). A session older than
 the last 1024 evictions is treated as one that was never opened: it answers
 `404` until a client opens it with `POST /v1/sessions` and `{"resume":"<id>"}`.
 `GET /v1/sessions` still lists a closed session with `"open": false`, and
@@ -299,6 +304,137 @@ the last 1024 evictions is treated as one that was never opened: it answers
 `DELETE /v1/sessions/{id}` is not an eviction: it closes the session for good,
 and no later request re-opens it. Use `POST /v1/sessions` with
 `{"resume":"<id>"}` to open it again.
+
+### Turn event log
+
+For a session with a file, `otto serve` writes the events of every turn it runs
+to `<session-id>.events/` beside the session file, one file per started turn
+(layout and recovery: [Turn event log files](sessions.md#turn-event-log-files)).
+The event routes read these files, so a turn's events survive a session
+eviction, a server restart and a takeover of the session by another host.
+
+- An event reaches readers after it was written and `fsync`ed, not when it was
+  emitted. Readers therefore never receive an event that a host loss can
+  remove.
+- A turn that the previous process did not finish ends with a `turn_end` event
+  of status `interrupted`, written when the session is opened again.
+- A session without a file (`--no-session`) and a turn that is canceled while
+  queued keep their events in memory, as before.
+- The summary of a turn (`GET .../turns/{turn_id}`) is kept in memory only.
+- A session is not evicted while a finished turn still has events waiting to
+  be written. Archiving or deleting a session waits up to 5 s for them and
+  answers `409 session_busy` after that.
+
+Two `[server]` settings control the log. Both are read at startup.
+
+| Setting | Default | Meaning |
+| --- | --- | --- |
+| `event_sync_interval` | `"50ms"` | A duration. The shortest time between the starts of two `fsync` calls for one turn; events emitted in between are written together by the next one. A larger value means fewer `fsync` calls and a later delivery of each event to readers (up to the interval plus the time one `fsync` takes). The last events of a turn, including `turn_end`, are written without waiting for the interval. `"0"` sets no minimum: the next write starts as soon as the previous one returned. A negative value is a configuration error. |
+| `event_retention` | `"168h"` | A duration. How long the events of a finished turn are kept, measured from the modification time of the turn's file. It is applied when a turn starts in that session: older files are deleted, never the newest one. Afterwards the event route answers `404` for a deleted turn. `"0"` keeps every turn's events until the session is deleted or archived. A session that starts no further turn keeps its files. A file that cannot be deleted is kept, the server logs `event_log_retention_failed`, and the next turn tries again. A negative value is a configuration error. |
+
+When writing the log fails (a failed write or `fsync`, more than 8 MiB of
+events waiting to be written, or a turn's file reaching 256 MiB), the turn
+continues and its result is recorded in the session file as usual, but no
+further event of that turn reaches readers and open event streams of that turn
+end. The server logs `event_log_failed` once for the turn and increments
+`otto_event_log_failures_total`. The next turn writes a new file.
+
+### Session event stream
+
+`GET /v1/streams/sessions/{id}` returns the events in the session's
+[turn event log](#turn-event-log) as one stream across turns: every event of
+every retained turn, in the order the turns ran, each event one JSON object of
+the shape described under [Events](#events). A client that keeps the offset of
+its last response receives every event once, also across a lost connection, a
+session eviction and a server restart.
+
+The route implements the read operations of the
+[Durable Streams protocol](https://github.com/durable-streams/durable-streams/blob/main/PROTOCOL.md)
+(sections 5.5 to 5.8), so a client library for that protocol can read it. Otto
+is the only writer: the protocol's create, append, close and delete operations
+are not served, and other methods on the path answer `405`.
+
+An offset is an opaque string of 33 characters. Use only offsets a response
+returned, plus two fixed values: `-1` (or no `offset`) is the oldest retained
+event, `now` is the current end of the stream. Offsets compare as strings in
+stream order and stay valid until the turn they point into is deleted by
+`[server].event_retention`.
+
+Every response carries `Cache-Control: no-store` and
+`X-Content-Type-Options: nosniff`.
+
+| Request | Response |
+| --- | --- |
+| `GET ?offset=<offset>` (catch-up) | `200`, a JSON array of the events from the offset, at most 1 MiB of events; `[]` at the end of the stream. Headers: `Stream-Next-Offset` (pass it as the next `offset`), `Stream-Up-To-Date: true` when the response reaches the end of the stream (absent when more events remain), and `ETag`. A request whose `If-None-Match` equals that `ETag` answers `304`. `offset=now` answers `[]` with the end offset and no `ETag`. |
+| `GET ?offset=<offset>&live=long-poll[&cursor=<cursor>]` | Events after the offset exist: `200` as for catch-up, plus `Stream-Cursor`. Otherwise the request waits up to 30 s for an event to be written and then answers `200` with it, or `204` with `Stream-Next-Offset`, `Stream-Up-To-Date: true` and `Stream-Cursor`. Pass the last `Stream-Cursor` as `cursor` on the next request. |
+| `GET ?offset=<offset>&live=sse` | `200`, `text/event-stream`. For each batch of events one `data` event (a JSON array, one event per `data:` line) followed by one `control` event `{"streamNextOffset":"...","streamCursor":"...","upToDate":true}`; `upToDate` is present only when the batch reaches the end of the stream. A connection that starts at the end of the stream receives one `control` event at once. The server closes the connection 60 s after it started; reconnect with the last `streamNextOffset`. |
+| `HEAD` | `200`, `Content-Type: application/json`, `Stream-Next-Offset` with the end offset, no body. |
+
+- An event is in the stream after it was written and `fsync`ed, as for the
+  turn event route.
+- The stream of a session is never closed: `Stream-Closed` and `streamClosed`
+  are not sent. The end of a turn is its `turn_end` event; the
+  [turn event stream](#turn-event-stream) of one turn is closed at that point.
+- A session without a file (`--no-session`) has no stream: `404`. A session
+  that has not run a turn yet has an empty stream.
+- `If-None-Match` is honored on catch-up requests only. Open SSE connections
+  are counted in `otto_event_stream_clients`.
+- Waiting requests (long-poll, SSE) do not keep a session open. When the
+  session is evicted while a request waits, the request ends at its 30 s or
+  60 s limit and the next request re-opens the session. When the server shuts
+  down, a waiting long-poll answers `204` and an SSE connection ends.
+- Errors: `400 invalid_offset` (not an offset a response returned, or beyond
+  the end of the stream), `400 bad_request` (unknown `live` value, or `live`
+  without `offset`), `404 not_found`, `410 offset_expired` (the offset points
+  into a turn that retention deleted; start again from `-1`).
+
+```bash
+# All retained events, then follow new ones
+curl -s -D - --unix-socket ~/.otto/otto.sock 'http://otto/v1/streams/sessions/<id>?offset=-1'
+curl -N --unix-socket ~/.otto/otto.sock 'http://otto/v1/streams/sessions/<id>?offset=<Stream-Next-Offset>&live=sse'
+```
+
+### Turn event stream
+
+`GET /v1/streams/sessions/{id}/turns/{turn_id}` is the
+[session event stream](#session-event-stream) restricted to one turn: the same
+offsets, request forms, headers, limits and errors. `-1` (or no `offset`) is
+the turn's first event and `now` is the end of the turn's events so far. An
+offset of another turn answers `400 invalid_offset`.
+
+Unlike a session stream, a turn stream is closed. It is closed when the last
+event of the turn is `turn_end`, or when a later turn of the session has
+written events. After that nothing is added to it, and a client that reads to
+the end is told so:
+
+| Request at the end of a closed stream | Response |
+| --- | --- |
+| Catch-up | `200` with `Stream-Closed: true` and `Stream-Up-To-Date: true`: on the response that returns the last events, and on a `[]` response at the end. Not on a response that leaves events unread. |
+| `live=long-poll` | `204` at once with `Stream-Closed: true`, `Stream-Up-To-Date: true` and no `Stream-Cursor`. A `200` that returns the last events carries `Stream-Closed: true` and no `Stream-Cursor` as well. |
+| `live=sse` | A last `control` event `{"streamNextOffset":"...","upToDate":true,"streamClosed":true}` without `streamCursor`, then the server ends the connection. Do not reconnect. |
+| `HEAD` | `Stream-Closed: true`. |
+
+The `ETag` of a response that carries `Stream-Closed: true` ends with `:c`, so
+`If-None-Match` with the value from before the closure answers `200`.
+
+- A stream exists from the moment the turn's first event is written. For a
+  turn that is queued or has just started, a request waits up to 5 s for that
+  and then answers `404`.
+- `404` also answers for a turn without stored events: a session without a
+  file, a turn canceled while queued, and a turn whose events
+  `[server].event_retention` deleted.
+- When [writing the log fails](#turn-event-log) for a turn, its stream stays
+  open and returns no further events. It is closed when the next turn of the
+  session writes its first event, or when the session is opened again after an
+  eviction or a restart, which adds a `turn_end` event of status
+  `interrupted`.
+
+```bash
+# Follow one turn from its first event until the server ends the stream
+curl -N --unix-socket ~/.otto/otto.sock 'http://otto/v1/streams/sessions/<id>/turns/<turn_id>?offset=-1&live=sse'
+# Is the turn's stream closed?
+curl -s -I --unix-socket ~/.otto/otto.sock 'http://otto/v1/streams/sessions/<id>/turns/<turn_id>'
+```
 
 ### Session object
 
@@ -394,6 +530,12 @@ finished task, exactly like `provider_usage`; `cached_input_tokens_present`
 says whether every provider report behind that `usage` carried the cached
 breakdown, and is absent when the notification carries no usage.
 
+The last frame of a turn is `turn_end`. It carries `status` (`ok`, `error`,
+`canceled` or `interrupted`) and, for `error`, the redacted `error` text.
+`interrupted` is written for a turn that the previous server process did not
+finish (see [Turn event log](#turn-event-log)); a turn summary never has that
+status, because the summary of such a turn is no longer in memory.
+
 ### Errors
 
 An error body has the shape `{"error":{"code":"...","message":"..."}}`.
@@ -401,10 +543,11 @@ Status codes:
 
 | Status | Meaning |
 | --- | --- |
-| `400` | Empty or missing turn text, or an invalid JSON body. |
+| `400` | Empty or missing turn text, or an invalid JSON body. `invalid_offset`: a [session event stream](#session-event-stream) offset that no response returned. |
 | `401` | Missing or invalid bearer token (TCP listener only). |
 | `403` | `forbidden`: the client may not perform this operation. The owner, the only caller today, never receives it. Workspace routes also answer `403` for a directory outside the admitted workspaces. |
 | `404` | Session, turn, task, memory record or memory candidate not found. |
+| `410` | `offset_expired`: a [session event stream](#session-event-stream) offset points into a turn whose events were deleted. |
 | `409` | `turn_active`: a turn is running or queued, or a compaction is active, on this session. `queue_full`: 16 turns are already queued. `approval_decided` and `approval_failed` name the approval conflicts. `compaction_failed`, `skills_unavailable`, `sandbox_reload_failed`, `task_done`, and `memory_conflict` name the other conflicts. |
 | `501` | `memory_unsupported`: the selected plugin memory source manages its own records. |
 | `503` | `memory_unavailable`: memory is disabled or not usable in the session. |
@@ -460,6 +603,7 @@ backend is involved.
 `otto_turns_total{status}`, `otto_turn_stops_total{reason}`, `otto_turns_active`, `otto_turn_duration_seconds`,
 `otto_tool_calls_total{tool,status}`, `otto_tool_call_duration_seconds{tool}`,
 `otto_provider_tokens_total{kind}`, `otto_event_stream_clients`,
+`otto_event_log_failures_total`,
 `otto_tasks_started_total`, `otto_tasks_finished_total{status}`,
 `otto_tasks_running`, `otto_workflow_runs{status}`,
 `otto_workflow_steps{status}`, `otto_schedule_runs_total{outcome}`,
@@ -539,7 +683,9 @@ curl -s -H "Authorization: Bearer $TOKEN" -X POST http://127.0.0.1:8787/v1/sessi
   directory and socket modes); there is no peer-uid check. More than one
   token, or a token with less than the host user's authority.
 - Streaming compaction progress; `POST .../compact` returns only the result.
-- Event replay across turns; only the most recent turn per session is readable.
-  Workflow events are separate and durable.
+- A summary for a turn that is no longer in memory.
+- On the [session](#session-event-stream) and [turn](#turn-event-stream)
+  event streams: the Durable Streams create, append, close and delete
+  operations.
 - Idle session eviction or a limit on how many sessions can stay open.
 - SSE heartbeats.

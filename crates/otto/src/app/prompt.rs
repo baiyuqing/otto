@@ -143,6 +143,13 @@ impl Controller {
         cancel: &CancellationToken,
     ) -> Result<(), AgentError> {
         let reporter = self.herdr_reporter();
+        // Read the metadata only inside a Herdr pane: the read takes the
+        // controller lock and loads the approval settings.
+        if let Some(reporter) = &reporter
+            && let Some(metadata) = self.herdr_metadata()
+        {
+            reporter.report_metadata(&metadata);
+        }
         let session = match &reporter {
             Some(_) => self.herdr_session(),
             None => otto_platform::herdr::SessionRef {

@@ -9,6 +9,41 @@ commit ledger; Git and release tags retain the full history. See the
 
 - The terminal input area now sits between two horizontal rules, with a blank
   row separating it from the status bar.
+- `GET` and `HEAD /v1/streams/sessions/{id}/turns/{turn_id}` read the events
+  of one turn as a stream with the same request forms as the session event
+  stream. The stream is closed when the turn's events are complete:
+  `Stream-Closed: true` on catch-up and long-poll responses and
+  `streamClosed` in the last SSE `control` event, so a Durable Streams client
+  reads a turn to its end without interpreting `turn_end`; see
+  [Turn event stream](docs/manual/http-api.md#turn-event-stream).
+- `GET` and `HEAD /v1/streams/sessions/{id}` read the events of all turns of
+  a session as one stream, from an offset: catch-up (a JSON array per
+  request), long-poll (waits up to 30 s) and SSE (closed by the server after
+  60 s). A client that keeps the offset of its last response receives every
+  event once across a lost connection, a session eviction and a server
+  restart. The routes implement the read operations of the Durable Streams
+  protocol; see
+  [Session event stream](docs/manual/http-api.md#session-event-stream).
+- `otto serve` stores the events of each turn in `<session-id>.events/` beside
+  the session file. `GET /v1/sessions/{id}/turns/{turn_id}/events` now answers
+  for earlier turns and after a session eviction, a server restart or a
+  takeover by another host, not only for the most recent turn in memory. An
+  event reaches readers after it was written and `fsync`ed; a turn the
+  previous process did not finish ends with `turn_end` status `interrupted`.
+  New settings `[server].event_sync_interval` (default `"50ms"`) and
+  `[server].event_retention` (default `"168h"`), a log event
+  `event_log_failed` and a counter `otto_event_log_failures_total`; see
+  [Turn event log](docs/manual/http-api.md#turn-event-log). Memory held for a
+  running turn's events no longer grows with the length of the turn.
+  `otto acp --attach` answers the prompt of an `interrupted` turn with a
+  JSON-RPC error, and the attached terminal UI reports the turn as failed.
+
+- The TUI and `otto --attach` report the number of queued or running sub-agent
+  tasks to the terminal as a child status record (`id=subagents`), so the
+  terminal can show that sub-agents still run after the root record reached
+  `done` or `idle`.
+  The record is cleared when the count reaches 0, on suspend and on exit.
+
 - The terminal shows where input goes during a running turn and what Esc will
   do, including when an approval would remain pending.
 
@@ -312,6 +347,13 @@ commit ledger; Git and release tags retain the full history. See the
 
 ### Added
 
+- A bundled `rex` skill lets the model control the Rex terminal that Otto runs
+  in (tabs, panes, commands in other panes, their output). It reads the guide
+  from the installed `rex` CLI and requests escalation for commands that reach
+  the Rex server, because the Bash sandbox blocks Unix sockets. Run
+  `make install` to install it. See
+  [Rex pane control](docs/manual/interactive-use.md#rex-pane-control).
+
 - The local macOS TUI accepts clipboard screenshots and explicitly selected
   PNG/JPEG attachments in prompts to image-capable models. Unsaved drafts
   show removable attachment labels without uploading the images.
@@ -341,6 +383,16 @@ commit ledger; Git and release tags retain the full history. See the
   Enabled by default for interactive terminals, without a Rex dependency or
   new approval channel; restart the rebuilt terminal client after upgrading.
 
+- The local TUI and REPL report `otto --resume <session file>` and the
+  workspace directory to a terminal that supports the Program Resume Protocol
+  (OSC 7577), so Rex can start the session again after the terminal server
+  restarts. The report is sent when a session file exists or changes and after
+  a suspend, and is withdrawn when you exit with `/exit` or the TUI exit
+  keys. Otto removes `OSC7577_TOKEN` from the environment of every program it
+  starts. Rex resumes the command only when a `resume.trust` rule in the user's
+  Rex `init.lua` names it. See
+  [Rex session resume](docs/manual/interactive-use.md#rex-session-resume).
+
 - Built-in context limits recognize OpenAI `gpt-6.2-sol` and `gpt-6.2-astra`
   (1,050,000 context, 922,000 hard input, 128,000 output tokens), retaining
   the conservative 272,000-token working window. The provider guide shows
@@ -369,6 +421,11 @@ commit ledger; Git and release tags retain the full history. See the
   cards and accepts `/memory accept|reject`.
 
 ### Changed
+
+- In a Herdr TUI pane, Otto reports the model identifier and the approval mode
+  as sidebar tokens through `pane.report_metadata` and labels the `blocked`
+  state `needs approval`. The tokens are re-sent after a model switch or an
+  approval mode change; they contain no prompt, tool argument or path.
 
 - The no-progress guard now stops a turn when a cycle of 2 to 8 read-only calls
   repeats with unchanged results, whether the results succeed or fail; before,
@@ -488,6 +545,10 @@ commit ledger; Git and release tags retain the full history. See the
   recovers the task ID from its header text.
 
 ### Fixed
+
+- The temporary `Otto` title in a Rex terminal no longer requires
+  `REX_SESSION`. Rex sets only `REX_BLOCK` in a terminal, so the title was never
+  set there; Otto now reads the previous title using the pane ID alone.
 
 - A released session lease is no longer fenced by a watchdog decision that raced
   the release, which exited the process with status 75. The lost-lease error

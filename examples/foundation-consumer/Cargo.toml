@@ -1,0 +1,14 @@
+[package]
+name = "foundation-consumer"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+# Deliberately not a member of Otto's workspace.
+[workspace]
+
+[dependencies]
+otto-core = { path = "../../crates/otto-core" }
+otto-platform = { path = "../../crates/otto-platform" }
+otto-session = { path = "../../crates/otto-session" }
+otto-storage = { path = "../../crates/otto-storage" }

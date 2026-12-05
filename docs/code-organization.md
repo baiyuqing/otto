@@ -201,7 +201,7 @@ dependency directions inside `tui/`.
 
 `src/lib.rs` defines `otto_server::Server` and its `Options`; the modules
 beside it hold routes (`session_routes.rs`, `turn_routes.rs`,
-`config_routes.rs`), `listen.rs`, `tls.rs`, `workspaces.rs`, `tasks.rs`,
+`session_stream.rs`, `config_routes.rs`), `listen.rs`, `tls.rs`, `workspaces.rs`, `tasks.rs`,
 `timers.rs`, `workflows.rs`, `schedule.rs` and middleware. It depends on `otto`
 and `otto-core`. HTTP/SSE DTOs stay here, separate from internal types.
 Its tests are in the crate (`src/tests/`).

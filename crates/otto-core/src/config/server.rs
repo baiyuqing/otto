@@ -14,6 +14,12 @@ pub const DEFAULT_SESSION_IDLE_TIMEOUT: &str = "30m";
 /// How many sessions one `otto serve` process keeps open, unless
 /// `[server].max_open_sessions` says otherwise.
 pub const DEFAULT_MAX_OPEN_SESSIONS: i64 = 64;
+/// The shortest time between the starts of two event log syncs of one turn,
+/// unless `[server].event_sync_interval` says otherwise.
+pub const DEFAULT_EVENT_SYNC_INTERVAL: &str = "50ms";
+/// How long an ended event log segment is kept, unless
+/// `[server].event_retention` says otherwise.
+pub const DEFAULT_EVENT_RETENTION: &str = "168h";
 
 /// The `[server]` table.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
@@ -42,6 +48,18 @@ pub struct Server {
     /// least recently used idle ones above it. Absent applies
     /// [`DEFAULT_MAX_OPEN_SESSIONS`]; `0` keeps every session open.
     pub max_open_sessions: Option<i64>,
+    /// The shortest time between the starts of two `sync_all` calls on one
+    /// turn's event log segment, as a duration (`"50ms"`, `"1s"`). Events
+    /// become readable only after a sync, so this is also the longest
+    /// batching delay before an event is readable. Absent applies
+    /// [`DEFAULT_EVENT_SYNC_INTERVAL`]; `"0"` syncs as soon as an event is
+    /// pending.
+    pub event_sync_interval: Option<String>,
+    /// How long `otto serve` keeps an ended event log segment, measured from
+    /// its last modification, as a duration (`"168h"`). Older segments are
+    /// deleted when a turn starts in the session. Absent applies
+    /// [`DEFAULT_EVENT_RETENTION`]; `"0"` keeps every segment.
+    pub event_retention: Option<String>,
 }
 
 /// The TLS files for the TCP listener, with `~` expanded. Both paths are set.
@@ -77,6 +95,12 @@ pub struct ServerRuntime {
     /// How many sessions one process keeps open, closing the least recently
     /// used idle ones above it. `None` means no cap.
     pub max_open_sessions: Option<usize>,
+    /// The shortest time between the starts of two event log syncs of one
+    /// turn. [`Duration::ZERO`] means no minimum gap.
+    pub event_sync_interval: Duration,
+    /// How long an ended event log segment is kept. `None` keeps every
+    /// segment.
+    pub event_retention: Option<Duration>,
 }
 
 /// Picks the listener: `listen_override` (`--listen`) > `socket_override`
@@ -145,6 +169,17 @@ pub fn resolve_server(
     runtime.session_idle_timeout =
         resolve_session_idle_timeout(file.server.session_idle_timeout.as_deref())?;
     runtime.max_open_sessions = resolve_max_open_sessions(file.server.max_open_sessions)?;
+    runtime.event_sync_interval = resolve_event_duration(
+        "event_sync_interval",
+        file.server.event_sync_interval.as_deref(),
+        DEFAULT_EVENT_SYNC_INTERVAL,
+    )?
+    .unwrap_or(Duration::ZERO);
+    runtime.event_retention = resolve_event_duration(
+        "event_retention",
+        file.server.event_retention.as_deref(),
+        DEFAULT_EVENT_RETENTION,
+    )?;
     Ok(runtime)
 }
 
@@ -196,6 +231,28 @@ fn resolve_max_open_sessions(configured: Option<i64>) -> Result<Option<usize>, C
     }
 }
 
+/// A non-negative duration setting of the event log. An absent setting is
+/// `default`; a zero duration resolves to `None`, which each caller reads as
+/// its own "no limit" or "no gap".
+fn resolve_event_duration(
+    key: &str,
+    configured: Option<&str>,
+    default: &str,
+) -> Result<Option<Duration>, ConfigError> {
+    let configured = configured.unwrap_or(default);
+    let nanos = duration::parse_go_duration(configured)
+        .map_err(|error| ConfigError::new(format!("invalid {key}: {error}")))?;
+    if nanos < 0 {
+        return Err(ConfigError::new(format!(
+            "invalid {key}: must not be negative"
+        )));
+    }
+    Ok(u64::try_from(nanos)
+        .ok()
+        .filter(|nanos| *nanos > 0)
+        .map(Duration::from_nanos))
+}
+
 fn resolve_socket(
     socket: &str,
     env: &HashMap<String, String>,
@@ -232,6 +289,8 @@ mod tests {
                 workspace_roots: Vec::new(),
                 session_idle_timeout: Some(Duration::from_secs(30 * 60)),
                 max_open_sessions: Some(64),
+                event_sync_interval: Duration::from_millis(50),
+                event_retention: Some(Duration::from_secs(168 * 60 * 60)),
             }
         );
     }
@@ -279,6 +338,8 @@ mod tests {
                 workspace_roots: Vec::new(),
                 session_idle_timeout: Some(Duration::from_secs(30 * 60)),
                 max_open_sessions: Some(64),
+                event_sync_interval: Duration::from_millis(50),
+                event_retention: Some(Duration::from_secs(168 * 60 * 60)),
             }
         );
     }
@@ -298,6 +359,8 @@ mod tests {
                 workspace_roots: Vec::new(),
                 session_idle_timeout: Some(Duration::from_secs(30 * 60)),
                 max_open_sessions: Some(64),
+                event_sync_interval: Duration::from_millis(50),
+                event_retention: Some(Duration::from_secs(168 * 60 * 60)),
             }
         );
     }
@@ -317,6 +380,8 @@ mod tests {
                 workspace_roots: Vec::new(),
                 session_idle_timeout: Some(Duration::from_secs(30 * 60)),
                 max_open_sessions: Some(64),
+                event_sync_interval: Duration::from_millis(50),
+                event_retention: Some(Duration::from_secs(168 * 60 * 60)),
             }
         );
     }
@@ -436,6 +501,74 @@ mod tests {
                 "session_idle_timeout"
             } else {
                 "max_open_sessions"
+            };
+            assert!(error.to_string().contains(field), "{error}");
+        }
+    }
+
+    #[test]
+    fn event_log_settings_default_to_50ms_and_168h() {
+        assert_eq!(File::default().server.event_sync_interval, None);
+        assert_eq!(File::default().server.event_retention, None);
+        let runtime = resolve_server(&File::default(), &env("/home"), "", "").expect("resolve");
+        assert_eq!(runtime.event_sync_interval, Duration::from_millis(50));
+        assert_eq!(
+            runtime.event_retention,
+            Some(Duration::from_secs(168 * 60 * 60))
+        );
+    }
+
+    #[test]
+    fn event_log_settings_parse_from_toml() {
+        let file = super::super::parse(
+            "[server]\nevent_sync_interval = \"1s\"\nevent_retention = \"36h\"\n",
+        )
+        .expect("parse");
+        let runtime = resolve_server(&file, &env("/home"), "", "").expect("resolve");
+        assert_eq!(runtime.event_sync_interval, Duration::from_secs(1));
+        assert_eq!(
+            runtime.event_retention,
+            Some(Duration::from_secs(36 * 60 * 60))
+        );
+    }
+
+    #[test]
+    fn zero_event_log_settings_mean_no_gap_and_keep_everything() {
+        let mut file = File::default();
+        file.server.event_sync_interval = Some("0".into());
+        let runtime = resolve_server(&file, &env("/home"), "", "").expect("resolve");
+        assert_eq!(runtime.event_sync_interval, Duration::ZERO);
+        assert_eq!(
+            runtime.event_retention,
+            Some(Duration::from_secs(168 * 60 * 60)),
+            "one key's zero leaves the other at its default"
+        );
+
+        file.server.event_sync_interval = None;
+        file.server.event_retention = Some("0".into());
+        let runtime = resolve_server(&file, &env("/home"), "", "").expect("resolve");
+        assert_eq!(runtime.event_sync_interval, Duration::from_millis(50));
+        assert_eq!(runtime.event_retention, None);
+    }
+
+    #[test]
+    fn event_log_settings_reject_bad_values() {
+        for (sync, retention) in [
+            (Some("50 ms"), None),
+            (Some(""), None),
+            (Some("-1ms"), None),
+            (None, Some("7 days")),
+            (None, Some("")),
+            (None, Some("-1h")),
+        ] {
+            let mut file = File::default();
+            file.server.event_sync_interval = sync.map(str::to_string);
+            file.server.event_retention = retention.map(str::to_string);
+            let error = resolve_server(&file, &env("/home"), "", "").unwrap_err();
+            let field = if sync.is_some() {
+                "event_sync_interval"
+            } else {
+                "event_retention"
             };
             assert!(error.to_string().contains(field), "{error}");
         }

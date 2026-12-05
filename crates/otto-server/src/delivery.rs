@@ -134,6 +134,8 @@ mod tests {
             schedule: None,
             session_idle_timeout: None,
             max_open_sessions: None,
+            event_sync_interval: std::time::Duration::ZERO,
+            event_retention: None,
         })
     }
 

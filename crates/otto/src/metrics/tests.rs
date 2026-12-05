@@ -325,6 +325,15 @@ fn the_evicted_sessions_counter_only_grows() {
 }
 
 #[test]
+fn the_event_log_failure_counter_starts_at_zero_and_counts_each_call() {
+    let metrics = Metrics::new();
+    assert_lines(&metrics.render(), &["otto_event_log_failures_total 0"]);
+    metrics.event_log_failed();
+    metrics.event_log_failed();
+    assert_lines(&metrics.render(), &["otto_event_log_failures_total 2"]);
+}
+
+#[test]
 fn label_values_escape_quotes() {
     let metrics = Metrics::new();
     metrics.http_request(r#"/v1/sessions/"weird""#, "GET", 200, millis(1));

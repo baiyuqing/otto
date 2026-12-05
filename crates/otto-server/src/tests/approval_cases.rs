@@ -412,7 +412,7 @@ async fn queued_review_asks_for_the_current_human_revision_without_an_early_prom
         .await
         .unwrap();
     assert!(
-        turn.snapshot(0).0.is_empty(),
+        turn.read_events(0).await.frames.is_empty(),
         "reviewing must not emit a permission prompt"
     );
     assert!(session.lock().waiting.is_none());

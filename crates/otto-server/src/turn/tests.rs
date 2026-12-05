@@ -14,6 +14,11 @@ fn turn() -> (Arc<Turn>, Arc<Metrics>) {
     )
 }
 
+/// The event a frame carries.
+fn wire(frame: &EventFrame) -> WireEvent {
+    serde_json::from_str(&frame.json).expect("frame json")
+}
+
 fn usage(input: i64, output: i64, cached: i64) -> Usage {
     Usage {
         input_tokens: input,
@@ -23,8 +28,8 @@ fn usage(input: i64, output: i64, cached: i64) -> Usage {
     }
 }
 
-#[test]
-fn provider_recovery_summary_keeps_completed_steps_and_only_the_replacement() {
+#[tokio::test]
+async fn provider_recovery_summary_keeps_completed_steps_and_only_the_replacement() {
     let (turn, metrics) = turn();
     let mut emit = turn.emitter(&metrics);
     emit(Event::TextDelta {
@@ -50,16 +55,17 @@ fn provider_recovery_summary_keeps_completed_steps_and_only_the_replacement() {
         text: "final".into(),
     });
     assert_eq!(turn.summary().text, "earlier ✓final");
-    let (events, _) = turn.snapshot(0);
-    assert!(
-        events
-            .iter()
-            .any(|event| event.retry.as_ref().is_some_and(|r| r.interrupted_output))
-    );
+    let page = turn.read_events(0).await;
+    assert!(page.frames.iter().any(|frame| {
+        wire(frame)
+            .retry
+            .as_ref()
+            .is_some_and(|r| r.interrupted_output)
+    }));
 }
 
-#[test]
-fn emit_accumulates_text_and_usage() {
+#[tokio::test]
+async fn emit_accumulates_text_and_usage() {
     let (turn, metrics) = turn();
     let mut emit = turn.emitter(&metrics);
     emit(Event::AgentStarted);
@@ -81,11 +87,13 @@ fn emit_accumulates_text_and_usage() {
     });
     drop(emit);
 
-    let (events, done) = turn.snapshot(0);
-    assert!(!done);
-    assert_eq!(events.len(), 5);
-    assert_eq!(events[0].turn_id, "t1");
-    assert_eq!(events[1].turn_id, "");
+    let page = turn.read_events(0).await;
+    assert!(!page.finished);
+    assert_eq!(page.frames.len(), 5);
+    assert_eq!(wire(&page.frames[0]).turn_id, "t1");
+    assert_eq!(wire(&page.frames[1]).turn_id, "");
+    let sequences: Vec<u64> = page.frames.iter().map(|frame| frame.sequence).collect();
+    assert_eq!(sequences, vec![0, 1, 2, 3, 4]);
 
     let summary = turn.summary();
     assert_eq!(summary.text, "hello");
@@ -96,8 +104,8 @@ fn emit_accumulates_text_and_usage() {
     assert!(!turn.is_done());
 }
 
-#[test]
-fn delivered_guidance_remains_a_user_message_in_live_and_replayed_frames() {
+#[tokio::test]
+async fn delivered_guidance_remains_a_user_message_in_live_and_replayed_frames() {
     let (turn, metrics) = turn();
     let text = "我发的 queued input 又看不到了";
     let mut emit = turn.emitter(&metrics);
@@ -112,24 +120,33 @@ fn delivered_guidance_remains_a_user_message_in_live_and_replayed_frames() {
         cached_input_tokens_present: false,
     });
     drop(emit);
-    let (live, _) = turn.snapshot(0);
-    assert_eq!(live, vec![WireEvent::user_message(text, false)]);
+    let live = turn.read_events(0).await;
+    assert!(!live.finished);
+    assert_eq!(
+        live.frames.iter().map(wire).collect::<Vec<_>>(),
+        vec![WireEvent::user_message(text, false)]
+    );
     turn.finish(None, false);
-    let (replayed, terminal) = turn.snapshot(0);
-    assert!(terminal);
-    assert_eq!(replayed[0], WireEvent::user_message(text, false));
+    let replayed = turn.read_events(0).await;
+    assert!(replayed.finished);
+    assert_eq!(
+        wire(&replayed.frames[0]),
+        WireEvent::user_message(text, false)
+    );
     assert_eq!(
         replayed
+            .frames
             .iter()
-            .filter(|event| event.event_type == "user_message")
+            .filter(|frame| frame.event_type == "user_message")
             .count(),
         1
     );
     assert!(
-        turn.snapshot(1)
-            .0
+        turn.read_events(1)
+            .await
+            .frames
             .iter()
-            .all(|event| event.event_type != "user_message")
+            .all(|frame| frame.event_type != "user_message")
     );
 }
 
@@ -177,8 +194,8 @@ fn usage_presence_distinguishes_missing_from_explicit_zero() {
     assert_eq!(summary.usage, Usage::default());
 }
 
-#[test]
-fn a_provider_api_call_is_measured_but_never_buffered() {
+#[tokio::test]
+async fn a_provider_api_call_is_measured_but_never_buffered() {
     let (turn, metrics) = turn();
     let mut emit = turn.emitter(&metrics);
     emit(Event::ProviderApiCall {
@@ -196,7 +213,7 @@ fn a_provider_api_call_is_measured_but_never_buffered() {
         },
     });
     drop(emit);
-    assert!(turn.snapshot(0).0.is_empty());
+    assert!(turn.read_events(0).await.frames.is_empty());
     assert!(metrics.render().contains(
         r#"otto_provider_api_requests_total{provider="chatgpt",model="gpt-5",status="ok"} 1"#
     ));
@@ -210,8 +227,8 @@ fn a_provider_api_call_is_measured_but_never_buffered() {
     ));
 }
 
-#[test]
-fn a_finished_tool_call_is_measured_and_buffered() {
+#[tokio::test]
+async fn a_finished_tool_call_is_measured_and_buffered() {
     let (turn, metrics) = turn();
     let mut emit = turn.emitter(&metrics);
     let operation_id = otto_core::model::OperationId::new("op_test").unwrap();
@@ -238,7 +255,7 @@ fn a_finished_tool_call_is_measured_and_buffered() {
         },
     });
     drop(emit);
-    assert_eq!(turn.snapshot(0).0.len(), 2);
+    assert_eq!(turn.read_events(0).await.frames.len(), 2);
     assert!(
         metrics
             .render()
@@ -320,8 +337,8 @@ fn finish_sets_the_terminal_status() {
     }
 }
 
-#[test]
-fn a_snapshot_starts_at_an_arbitrary_sequence() {
+#[tokio::test]
+async fn a_read_starts_at_an_arbitrary_sequence() {
     let (turn, metrics) = turn();
     let mut emit = turn.emitter(&metrics);
     for index in 0..5 {
@@ -330,12 +347,14 @@ fn a_snapshot_starts_at_an_arbitrary_sequence() {
         });
     }
     drop(emit);
-    let (events, done) = turn.snapshot(3);
-    assert!(!done);
-    assert_eq!(events.len(), 2);
-    assert_eq!(events[0].text, "3");
-    assert_eq!(events[1].text, "4");
-    assert!(turn.snapshot(5).0.is_empty());
+    let page = turn.read_events(3).await;
+    assert!(!page.finished);
+    assert_eq!(page.frames.len(), 2);
+    assert_eq!(page.frames[0].sequence, 3);
+    assert_eq!(wire(&page.frames[0]).text, "3");
+    assert_eq!(page.frames[1].sequence, 4);
+    assert_eq!(wire(&page.frames[1]).text, "4");
+    assert!(turn.read_events(5).await.frames.is_empty());
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
@@ -348,15 +367,15 @@ async fn concurrent_readers_observe_every_event() {
             let turn = Arc::clone(&turn);
             tokio::spawn(async move {
                 let mut changed = turn.subscribe();
-                let mut seen = Vec::new();
+                let mut seen = 0u64;
                 loop {
-                    let (events, done) = turn.snapshot(seen.len());
-                    seen.extend(events);
-                    if done && seen.len() > COUNT {
-                        return seen.len();
+                    let page = turn.read_events(seen).await;
+                    seen += page.frames.len() as u64;
+                    if page.finished {
+                        return seen as usize;
                     }
                     if changed.changed().await.is_err() {
-                        return seen.len();
+                        return seen as usize;
                     }
                 }
             })
@@ -381,3 +400,4 @@ async fn concurrent_readers_observe_every_event() {
 }
 
 mod cache_usage_tests;
+mod event_store_tests;

@@ -134,6 +134,9 @@ struct State {
     /// Sessions the idle sweeper closed. Visible so an operator can tell an
     /// eviction from a client closing a session, which bumps it not at all.
     sessions_evicted_total: u64,
+    /// Turns whose event log stopped being written; see
+    /// [`Metrics::event_log_failed`].
+    event_log_failures_total: u64,
 
     turns_total: BTreeMap<String, u64>,
     turn_stops_total: BTreeMap<String, u64>,
@@ -295,6 +298,13 @@ impl Metrics {
     /// One session closed by the idle sweeper.
     pub fn session_evicted(&self) {
         self.lock().sessions_evicted_total += 1;
+    }
+
+    /// One turn whose events stopped being written to the event log: a failed
+    /// write or sync, a full pending queue, or a segment that could not be
+    /// created. The turn itself continues.
+    pub fn event_log_failed(&self) {
+        self.lock().event_log_failures_total += 1;
     }
 
     pub fn turn_started(&self) {
@@ -487,6 +497,12 @@ impl Metrics {
             "otto_sessions_evicted_total",
             "Total sessions closed by the idle sweeper, which a later request re-opens.",
             state.sessions_evicted_total,
+        );
+        write_counter(
+            &mut out,
+            "otto_event_log_failures_total",
+            "Total turns whose event log stopped being written.",
+            state.event_log_failures_total,
         );
         write_session_context_gauges(&mut out, &state.session_context);
         write_counter_by_label(

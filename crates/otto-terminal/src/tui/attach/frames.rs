@@ -1,6 +1,20 @@
 //! Input, frame, status and action handling on the attached UI.
 
+use otto_core::wire::events::TURN_END_INTERRUPTED;
+use otto_platform::program_status::Completion;
+
 use super::*;
+
+/// The program status of a turn that ended with `turn_end` status `status`.
+/// `interrupted` is written by event log recovery for a turn whose
+/// `otto serve` process stopped before the turn ended.
+pub(super) fn turn_completion(status: &str) -> Completion {
+    match status {
+        "error" | TURN_END_INTERRUPTED => Completion::Failed,
+        "canceled" => Completion::Canceled,
+        _ => Completion::Succeeded,
+    }
+}
 
 impl<'a> Ui<'a> {
     pub(super) async fn on_input<B: TerminalBackend>(
@@ -71,12 +85,7 @@ impl<'a> Ui<'a> {
         let id = followed.stream.turn_id;
         self.remote.finish(&id);
         self.last_done = Some(id);
-        let completion = match event.status.as_str() {
-            "error" => otto_platform::program_status::Completion::Failed,
-            "canceled" => otto_platform::program_status::Completion::Canceled,
-            _ => otto_platform::program_status::Completion::Succeeded,
-        };
-        self.app.finish_turn(completion);
+        self.app.finish_turn(turn_completion(&event.status));
         match event.status.as_str() {
             "error" if !followed.error_rendered => {
                 self.app.push_system(if event.error.is_empty() {
@@ -86,6 +95,9 @@ impl<'a> Ui<'a> {
                 })
             }
             "canceled" => self.app.push_system("turn canceled"),
+            TURN_END_INTERRUPTED => self
+                .app
+                .push_system("turn interrupted: otto serve stopped before the turn ended"),
             _ => {}
         }
         self.needs_sync = true;

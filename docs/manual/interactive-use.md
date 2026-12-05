@@ -75,9 +75,9 @@ it takes the foreground, including after a suspend. On exit or suspend, it
 restores the title saved for that foreground period.
 It does not rename the Rex tab or session. A forced kill may skip cleanup.
 
-This is automatic when Rex provides the current session and pane IDs and `rex`
-is on the terminal client's `PATH`. Otto reads the previous title from Rex with
-a short timeout; if it cannot read it, it leaves the title alone. Rebuild or
+This is automatic when Rex provides the pane ID (`REX_BLOCK`) and `rex` is on
+the terminal client's `PATH`; no session ID is needed. Otto reads the previous
+title from Rex with a short timeout; if it cannot read it, it leaves the title alone. Rebuild or
 upgrade Otto, then restart the terminal client to pick up the change. If the
 name still does not appear, check Rex's **Settings → Terminal → Titles → Prefer
 generated titles** and any manually assigned tab name, which can take precedence.

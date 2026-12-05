@@ -310,6 +310,13 @@ commit ledger; Git and release tags retain the full history. See the
 
 ### Added
 
+- A bundled `rex` skill lets the model control the Rex terminal that Otto runs
+  in (tabs, panes, commands in other panes, their output). It reads the guide
+  from the installed `rex` CLI and requests escalation for commands that reach
+  the Rex server, because the Bash sandbox blocks Unix sockets. Run
+  `make install` to install it. See
+  [Rex pane control](docs/manual/interactive-use.md#rex-pane-control).
+
 - The local macOS TUI accepts clipboard screenshots and explicitly selected
   PNG/JPEG attachments in prompts to image-capable models. Unsaved drafts
   show removable attachment labels without uploading the images.

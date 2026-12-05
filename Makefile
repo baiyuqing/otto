@@ -28,6 +28,8 @@ install: build connect-build ## install Otto, otto-connect and bundled skills
 	install -m 0644 .otto/skills/rust-best-practices/SKILL.md "$(SKILLS_INSTALL_DIR)/rust-best-practices/SKILL.md"
 	install -m 0644 .otto/skills/rust-best-practices/LICENSE "$(SKILLS_INSTALL_DIR)/rust-best-practices/LICENSE"
 	install -m 0644 .otto/skills/rust-best-practices/references/sources.md "$(SKILLS_INSTALL_DIR)/rust-best-practices/references/sources.md"
+	install -d "$(SKILLS_INSTALL_DIR)/rex"
+	install -m 0644 .otto/skills/rex/SKILL.md "$(SKILLS_INSTALL_DIR)/rex/SKILL.md"
 
 setup-git-hooks: ## install the pre-commit hook (Gitleaks, code limits) for this clone and its worktrees
 	@command -v gitleaks >/dev/null || { echo "Install gitleaks first (macOS: brew install gitleaks)"; exit 1; }

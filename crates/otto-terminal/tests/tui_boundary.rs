@@ -25,8 +25,51 @@ fn rust_sources(path: &Path) -> Vec<PathBuf> {
     files
 }
 
-fn production(source: &str) -> &str {
-    source.split("#[cfg(test)]").next().unwrap_or(source)
+/// `source` without its `#[cfg(test)]` items: each such attribute, the
+/// attributes after it and the item through its `;` or closing brace.
+fn production(source: &str) -> String {
+    const MARKER: &str = "#[cfg(test)]";
+    let masked = mask(source);
+    let mut kept = String::with_capacity(source.len());
+    let mut from = 0;
+    while let Some(found) = masked[from..].find(MARKER) {
+        let start = from + found;
+        kept.push_str(&source[from..start]);
+        from = item_end(masked.as_bytes(), start + MARKER.len());
+    }
+    kept.push_str(&source[from..]);
+    kept
+}
+
+/// The offset after the item that starts at `start` in masked source: after
+/// its first `;` outside brackets, or after the brace that closes its body.
+fn item_end(masked: &[u8], start: usize) -> usize {
+    let mut depth = 0usize;
+    for (offset, &byte) in masked[start..].iter().enumerate() {
+        match byte {
+            b'(' | b'[' | b'{' => depth += 1,
+            b')' | b']' => depth = depth.saturating_sub(1),
+            b'}' => {
+                depth = depth.saturating_sub(1);
+                if depth == 0 {
+                    return start + offset + 1;
+                }
+            }
+            b';' if depth == 0 => return start + offset + 1,
+            _ => {}
+        }
+    }
+    masked.len()
+}
+
+/// Whether `line` starts a `use` declaration, with or without a visibility.
+fn starts_use(line: &str) -> bool {
+    let rest = match line.strip_prefix("pub") {
+        Some(rest) if rest.starts_with('(') => rest.find(')').map_or("", |end| &rest[end + 1..]),
+        Some(rest) => rest,
+        None => line,
+    };
+    rest.trim_start().starts_with("use ")
 }
 
 fn imports(source: &str) -> Vec<String> {
@@ -34,7 +77,7 @@ fn imports(source: &str) -> Vec<String> {
     let mut current = String::new();
     for line in production(source).lines() {
         let line = line.trim();
-        if current.is_empty() && (line.starts_with("use ") || line.starts_with("pub(crate) use ")) {
+        if current.is_empty() && starts_use(line) {
             current.push_str(line);
         } else if !current.is_empty() {
             current.push(' ');
@@ -49,11 +92,19 @@ fn imports(source: &str) -> Vec<String> {
     found
 }
 
+/// Production code with comments and literals blanked.
 fn code(source: &str) -> String {
-    let bytes = production(source).as_bytes();
-    let mut output = Vec::with_capacity(bytes.len());
+    mask(&production(source))
+}
+
+/// `source` with comments and string and character literals replaced by
+/// spaces; byte offsets and line breaks are unchanged.
+fn mask(source: &str) -> String {
+    let bytes = source.as_bytes();
+    let mut output = bytes.to_vec();
     let mut i = 0;
     while i < bytes.len() {
+        let start = i;
         if bytes[i..].starts_with(b"//") {
             while i < bytes.len() && bytes[i] != b'\n' {
                 i += 1;
@@ -74,25 +125,48 @@ fn code(source: &str) -> String {
             }
         } else if let Some(end) = raw_string_end(bytes, i) {
             i = end;
-        } else if bytes[i] == b'"' || bytes[i] == b'\'' {
-            let quote = bytes[i];
+        } else if bytes[i] == b'"' {
             i += 1;
             while i < bytes.len() {
                 if bytes[i] == b'\\' {
                     i = (i + 2).min(bytes.len());
-                } else if bytes[i] == quote {
+                } else if bytes[i] == b'"' {
                     i += 1;
                     break;
                 } else {
                     i += 1;
                 }
             }
+        } else if let Some(end) = char_literal_end(source, i) {
+            i = end;
         } else {
-            output.push(bytes[i]);
             i += 1;
+            continue;
+        }
+        for byte in &mut output[start..i] {
+            if *byte != b'\n' {
+                *byte = b' ';
+            }
         }
     }
-    String::from_utf8(output).expect("removing ASCII syntax preserves UTF-8")
+    String::from_utf8(output).expect("blanking whole characters preserves UTF-8")
+}
+
+/// The offset after a character literal at `start`, or `None` when the `'`
+/// there begins a lifetime or a label.
+fn char_literal_end(source: &str, start: usize) -> Option<usize> {
+    let bytes = source.as_bytes();
+    if bytes[start] != b'\'' {
+        return None;
+    }
+    if bytes.get(start + 1) == Some(&b'\\') {
+        // The escaped character is at `start + 2`; `'\''` closes at `start + 3`.
+        let from = (start + 3).min(bytes.len());
+        let close = bytes[from..].iter().position(|&byte| byte == b'\'')?;
+        return Some(from + close + 1);
+    }
+    let width = source.get(start + 1..)?.chars().next()?.len_utf8();
+    (bytes.get(start + 1 + width) == Some(&b'\'')).then_some(start + 2 + width)
 }
 
 fn raw_string_end(bytes: &[u8], start: usize) -> Option<usize> {
@@ -163,7 +237,7 @@ fn kernel_offenses(source: &str) -> Vec<String> {
 fn feature_offenses(source: &str) -> Vec<String> {
     let source = production(source);
     let mut offenses = Vec::new();
-    for import in imports(source) {
+    for import in imports(&source) {
         offenses.extend(forbidden(
             &import,
             &[
@@ -173,7 +247,7 @@ fn feature_offenses(source: &str) -> Vec<String> {
         ));
     }
     for identifier in ["KeyCode", "KeyEvent", "Controller", "Remote"] {
-        if has_identifier(source, identifier) {
+        if has_identifier(&source, identifier) {
             offenses.push(format!("terminal or service handle `{identifier}`"));
         }
     }
@@ -183,7 +257,7 @@ fn feature_offenses(source: &str) -> Vec<String> {
 fn rendering_offenses(source: &str) -> Vec<String> {
     let source = production(source);
     let mut offenses = Vec::new();
-    for import in imports(source) {
+    for import in imports(&source) {
         offenses.extend(forbidden(
             &import,
             &[
@@ -199,7 +273,7 @@ fn rendering_offenses(source: &str) -> Vec<String> {
         ));
     }
     for identifier in ["Controller", "Remote", "TcpStream", "File", "OpenOptions"] {
-        if has_identifier(source, identifier) {
+        if has_identifier(&source, identifier) {
             offenses.push(format!("service or I/O handle `{identifier}`"));
         }
     }
@@ -223,6 +297,30 @@ fn boundary_helpers_reject_forbidden_code_and_ignore_tests_and_comments() {
     assert!(
         rendering_offenses("use crate::tui::app::{App, TurnStatus}; use ratatui::Frame;")
             .is_empty()
+    );
+    // A test-only item ends at its `;` or at the brace closing its body; the
+    // code after it is production code.
+    assert!(
+        kernel_offenses("#[cfg(test)]\nmod tests;\nuse ratatui::Frame;")
+            .contains(&"terminal rendering".into())
+    );
+    assert!(
+        kernel_offenses(
+            "#[cfg(test)]\n#[allow(dead_code)]\nmod tests {\n    fn f(_: [u8; 4]) -> &'static str { \"}\" }\n}\nuse crossterm::event::KeyCode;"
+        )
+        .contains(&"terminal events".into())
+    );
+    // A lifetime does not start a character literal.
+    assert!(
+        feature_offenses("fn f<'a>(_: KeyCode, s: &'a str) -> char { '\\'' }")
+            .contains(&"terminal or service handle `KeyCode`".into())
+    );
+    // A `use` with a visibility is an import.
+    assert!(
+        kernel_offenses("pub(super) use ratatui::Frame;").contains(&"terminal rendering".into())
+    );
+    assert!(
+        kernel_offenses("pub use crossterm::event::KeyCode;").contains(&"terminal events".into())
     );
 }
 

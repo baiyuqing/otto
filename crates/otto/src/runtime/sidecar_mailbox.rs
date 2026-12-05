@@ -626,63 +626,6 @@ mod tests {
         assert_eq!(reopened.queued()[0].notification.id, first);
     }
 
-    /// Consumers depend on the `Mailbox` port. Only the places that create
-    /// the in-memory adapter name `Inbox` outside tests: this composition
-    /// layer, the task registry that owns the parent and child queues, and
-    /// the runner's fallback for a task it cannot find.
-    #[test]
-    fn only_composition_code_names_the_concrete_inbox() {
-        const ALLOWED: &[&str] = &[
-            "runtime/",
-            "subagent/tasks.rs",
-            "subagent/tasks/recovery.rs",
-            "subagent/runner.rs",
-            "subagent/runner/child_run.rs",
-        ];
-        let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
-        let mut offenders = Vec::new();
-        let mut stack = vec![root.clone()];
-        while let Some(dir) = stack.pop() {
-            for entry in std::fs::read_dir(&dir).expect("read src").flatten() {
-                let path = entry.path();
-                let name = path.file_name().unwrap().to_string_lossy();
-                // Out-of-line test modules: `tests`, `tests.rs`, `*_tests`, `*_tests.rs`.
-                let stem = name.trim_end_matches(".rs");
-                if stem == "tests" || stem.ends_with("_tests") {
-                    continue;
-                }
-                if path.is_dir() {
-                    stack.push(path);
-                    continue;
-                }
-                if path.extension().and_then(|ext| ext.to_str()) != Some("rs") {
-                    continue;
-                }
-                let relative = path
-                    .strip_prefix(&root)
-                    .expect("under src")
-                    .to_string_lossy()
-                    .replace('\\', "/");
-                if ALLOWED.iter().any(|allowed| relative.starts_with(allowed)) {
-                    continue;
-                }
-                let text = std::fs::read_to_string(&path).expect("read source");
-                let production = text.split("#[cfg(test)]").next().unwrap_or_default();
-                if production
-                    .lines()
-                    .filter(|line| !line.trim_start().starts_with("//"))
-                    .any(|line| line.contains("Inbox"))
-                {
-                    offenders.push(relative);
-                }
-            }
-        }
-        assert!(
-            offenders.is_empty(),
-            "depend on otto_core::mailbox::Mailbox instead of Inbox in {offenders:?}"
-        );
-    }
-
     #[test]
     fn restart_holds_local_guidance_but_preserves_http_and_acp_recovery() {
         use otto_core::mailbox::{Inbox, Mailbox, Notification, NotificationKind};

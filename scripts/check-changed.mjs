@@ -18,6 +18,8 @@ const LIB_CRATES = ['otto', 'otto-platform', 'otto-storage', 'otto-faults', 'ott
 const MODULE_PATH = new RegExp(`^crates/(?:${LIB_CRATES.join('|')})/src/([^/.]+)(?:/|\\.rs$)`);
 const TEST_PATH = new RegExp(`^crates/(?:${LIB_CRATES.join('|')})/tests/([^/]+)\\.rs$`);
 const LICENSE_INPUTS = /^(Cargo\.toml|Cargo\.lock|crates\/[^/]+\/Cargo\.toml|scripts\/license-check\.mjs)$/;
+const KEYCHAIN_ACCEPTANCE = /^(?:native\/macos\/keychain-acceptance\/|scripts\/keychain-acceptance\/)/;
+const SELECTOR_INPUTS = new Set(['Makefile', 'scripts/check-changed.mjs', 'scripts/check-changed.test.mjs']);
 
 // plan maps repo-relative POSIX paths to the ordered commands that check them
 // and the sorted list of paths no rule covers.
@@ -30,7 +32,8 @@ export function plan(paths) {
   for (const p of paths) {
     const inRust = p.startsWith('crates/') || p.startsWith('testdata/');
     const known =
-      inRust || ROOT_RUST.includes(p) || /^(connect|scripts|docs)\//.test(p) || p === 'LICENSE' || p.endsWith('.md');
+      inRust || ROOT_RUST.includes(p) || /^(connect|scripts|docs)\//.test(p) || KEYCHAIN_ACCEPTANCE.test(p) ||
+      SELECTOR_INPUTS.has(p) || p === 'LICENSE' || p.endsWith('.md');
     if (!known) unchecked.push(p);
     if (ROOT_RUST.includes(p) || p.startsWith('testdata/') || p.startsWith('crates/otto-core/') || CRATE_ENTRY.test(p)) full = true;
     else if (FIXTURES.test(p)) full = true; // `otto::fixtures` backs tests in every crate
@@ -44,9 +47,13 @@ export function plan(paths) {
   }
   const under = (d) => has((p) => p.startsWith(d));
   const rustPath = has((p) => p.startsWith('crates/') || p.startsWith('testdata/') || ROOT_RUST.includes(p));
+  const selectorInput = has((p) => SELECTOR_INPUTS.has(p));
+  const encryptedSessions = full || selectorInput || under('crates/otto-session/');
+  const keychainAcceptance = full || encryptedSessions || has((p) => KEYCHAIN_ACCEPTANCE.test(p));
   const steps = [];
   if (has((p) => p.endsWith('.rs'))) steps.push('cargo fmt --all -- --check');
   if (rustPath) steps.push('cargo clippy --workspace --all-targets -- -D warnings');
+  if (encryptedSessions) steps.push('make lint-encrypted-sessions');
   if (full) steps.push('cargo test --workspace');
   else {
     // --workspace, not -p <crate>: -p unifies features differently and rebuilds dependencies.
@@ -55,8 +62,10 @@ export function plan(paths) {
     if (modules.size) steps.push(`cargo test --workspace --lib -- ${[...modules].sort().map((m) => `${m}::`).join(' ')}`);
     if (tests.size) steps.push(`cargo test --workspace ${[...tests].sort().map((t) => `--test ${t}`).join(' ')}`);
   }
+  if (encryptedSessions) steps.push('make test-encrypted-sessions');
   if (under('chat-connector/')) steps.push('make connect-check');
-  if (under('scripts/')) steps.push('make scripts-test');
+  if (under('scripts/') || selectorInput) steps.push('make scripts-test');
+  if (keychainAcceptance) steps.push('make test-keychain-acceptance');
   if (has((p) => LICENSE_INPUTS.test(p))) steps.push('make license-check');
   return { steps, unchecked: unchecked.sort() };
 }

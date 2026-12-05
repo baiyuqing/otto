@@ -199,7 +199,7 @@ final class AcceptanceApp: NSObject, NSApplicationDelegate, NSWindowDelegate {
         // Preserve the existing bounded prompt handoff, not a focus-based grant.
         let handoff: AcceptanceFocus
         if case .thisProcess = destination { handoff = .unknown } else { handoff = destination }
-        send(.focusLeft(handoff, requestPhase))
+        if let event = machine.focusLeftEvent(handoff, request: requestPhase) { send(event) }
     }
 
     func applicationDidHide(_ notification: Notification) { send(.interrupt(.hidden)) }
@@ -225,8 +225,10 @@ final class AcceptanceApp: NSObject, NSApplicationDelegate, NSWindowDelegate {
         ) { [weak self] notification in
             let app = notification.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication
             MainActor.assumeIsolated {
-                guard let self, self.machine.activeCheck != nil else { return }
-                self.send(.focusLeft(Self.focus(of: app), self.requestPhase))
+                guard let self,
+                    let event = self.machine.focusLeftEvent(Self.focus(of: app), request: self.requestPhase)
+                else { return }
+                self.send(event)
             }
         })
         // Distributed lock/screen-saver notifications are cancellation signals

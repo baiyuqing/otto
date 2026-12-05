@@ -17,6 +17,8 @@ use super::{
 #[derive(Debug)]
 pub enum Verification<'key> {
     Complete(VerifiedContainer<'key>),
+    /// Framing runs past EOF. Only the preceding prefix was verified;
+    /// intact records may remain in the unverified suffix.
     IncompleteTail(VerifiedPrefix),
 }
 
@@ -73,10 +75,12 @@ impl fmt::Debug for VerifiedPrefix {
     }
 }
 
-/// Verify the ENTIRE bounded input before releasing ANY record. Complete-frame
-/// corruption returns Err, including after an authenticated prefix. Only a
-/// structurally plausible final partial frame after an authenticated header is
-/// an incomplete tail. Missing/partial headers cannot establish attribution.
+/// A complete verification authenticates every frame. A tag mismatch at a
+/// fully available declared frame returns an error and releases no records.
+/// After a verified header, EOF inside a plausible frame returns only the
+/// verified prefix. Its unverified length might belong to a corrupted
+/// non-final frame: later intact records can remain unread. This is not proof
+/// of a torn last write. A missing or partial header cannot establish identity.
 ///
 /// This cannot detect rollback to a valid whole-frame prefix. It does not
 /// deserialize Pi records, authorize reading, repair bytes or replay tools.

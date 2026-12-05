@@ -220,6 +220,26 @@ fn splice_reorder_duplicate_delete_and_chain_rewrite_are_rejected() {
 }
 
 #[test]
+fn length_past_eof_in_middle_record_hides_intact_later_record() {
+    let key = key();
+    let later = b"synthetic intact last record";
+    let mut bytes = container(&key, context(), &[BODY_A, BODY_B, later]);
+    let offsets = frame_offsets(&bytes);
+    let middle = offsets[2];
+    assert_eq!(complete(&key, &bytes).records()[2].as_bytes(), later);
+    // Change only B's length, leaving the whole of C in the input. The
+    // declared frame now extends past EOF but remains within the size limits.
+    let claimed_len = u32::try_from(bytes.len() - middle).unwrap();
+    bytes[middle + LENGTH.start..middle + LENGTH.end].copy_from_slice(&claimed_len.to_be_bytes());
+    let Verification::IncompleteTail(prefix) = verify(&key, &context(), &bytes).unwrap() else {
+        panic!("unverified suffix must not yield an appendable history");
+    };
+    assert_eq!(prefix.verified_bytes(), middle);
+    assert_eq!(prefix.records().len(), 1);
+    assert_eq!(prefix.records()[0].as_bytes(), BODY_A);
+}
+
+#[test]
 fn complete_restore_and_explicit_tail_recovery_are_distinct() {
     let key = key();
     let mut bytes = container(&key, context(), &[BODY_A]);

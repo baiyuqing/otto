@@ -162,6 +162,92 @@ struct StateTests {
         expect(machine.transition(.deadline(check.id)) == [.invalidate(check.id)], "prompt handoff does not remove original timeout")
     }
 
+    static func ordinaryFocusAndPrivacyLifecycle() {
+        // The fresh-process walkthrough switches to Finder after a completed
+        // check. Neither that round trip nor hiding/minimizing is a lock event.
+        let ordinary: [AcceptanceStateMachine.Event] = [
+            .focusLeft(.otherApplication, .finished), // Finder
+            .focusLeft(.unknown, .finished),
+            .interrupt(.hidden), .interrupt(.minimized), .interrupt(.powerOff),
+        ]
+        for status in [AcceptanceStatus.opened, .noninteractiveDenied, .failed, .cancelled] {
+            var machine = AcceptanceStateMachine()
+            let operation: AcceptanceOperation = status == .noninteractiveDenied ? .probe : .open
+            let check = start(&machine, operation)
+            _ = machine.transition(.completed(check.id, status, .foreground))
+            expect(machine.focusLeftEvent(.otherApplication, request: .finished) == nil,
+                   "adapter ignores Finder activation when no check is running")
+            for event in ordinary {
+                expect(machine.transition(event).isEmpty, "finished check cannot be invalidated by ordinary focus")
+                expect(machine.phase == .ready && machine.presentation == .result(status),
+                       "Finder/hide/minimize keep the finished result")
+                expect(machine.observation == .reported(status), "ordinary loss keeps the observation")
+            }
+            expect(machine.transition(.activated).isEmpty, "Finder return does not start a check")
+            expect(machine.presentation == .result(status) && machine.canStart, "return displays finished result")
+        }
+
+        var pending = AcceptanceStateMachine()
+        let pendingCheck = start(&pending)
+        _ = pending.transition(.completed(pendingCheck.id, .opened, .background))
+        expect(pending.focusLeftEvent(.otherApplication, request: .finished) == nil,
+               "adapter does not send focus loss while awaiting foreground")
+        for event in ordinary {
+            expect(pending.transition(event).isEmpty, "ordinary loss cannot discard pending result")
+            expect(pending.phase == .awaitingForeground(.opened), "pending observation survives Finder/hide")
+            expect(pending.observation == .reported(.opened), "pending result stays recorded")
+        }
+        expect(pending.transition(.activated).isEmpty, "Finder return publishes without starting work")
+        expect(pending.presentation == .result(.opened), "pending result is shown on return")
+
+        var regression = AcceptanceStateMachine()
+        let regressionCheck = start(&regression, .probe)
+        _ = regression.transition(.completed(regressionCheck.id, .noninteractiveRegression, .foreground))
+        for event in ordinary + [.interrupt(.locked), .interrupt(.sleep), .interrupt(.sessionInactive)] {
+            expect(regression.transition(event).isEmpty, "no idle event may release a regression")
+            expect(regression.observation == .securityRegression
+                   && regression.presentation == .result(.noninteractiveRegression),
+                   "security regression remains visible across Finder and privacy transitions")
+        }
+
+        for privacy in [AcceptanceInterruption.locked, .sleep, .sessionInactive] {
+            for background in [false, true] {
+                var machine = AcceptanceStateMachine()
+                let check = start(&machine, .probe)
+                _ = machine.transition(.completed(check.id, .noninteractiveDenied,
+                                                  background ? .background : .foreground))
+                expect(machine.transition(.interrupt(privacy)).isEmpty, "privacy event has no worker to cancel")
+                expect(machine.phase == .ready && machine.presentation == .inactive,
+                       "privacy event clears finished and pending displays")
+                expect(machine.observation == .unobserved, "privacy event clears ordinary observation")
+                expect(machine.transition(.activated).isEmpty, "unlock is not a new request")
+                expect(machine.presentation == .inactive, "stale pending verdict cannot reappear after unlock")
+                expect(machine.transition(.completed(check.id, .noninteractiveDenied, .foreground)).isEmpty,
+                       "stale completion cannot restore a cleared result")
+            }
+            var running = AcceptanceStateMachine()
+            let active = start(&running)
+            guard let focus = running.focusLeftEvent(.otherApplication, request: .submitted) else {
+                fatalError("Running adapter must send focus loss")
+            }
+            expect(running.transition(focus) == [.invalidate(active.id)], "Finder invalidates active check")
+            expect(running.phase == .draining(active, .focusLost), "ordinary focus still drains worker")
+            expect(running.focusLeftEvent(.otherApplication, request: .submitted) == nil,
+                   "adapter ignores duplicate focus loss while draining")
+            expect(running.transition(.interrupt(privacy)).isEmpty, "privacy event does not release draining worker")
+            expect(running.phase == .draining(active, .focusLost), "privacy event retains in-flight ID")
+            expect(running.transition(.completed(active.id, .opened, .foreground)) == [.release(active.id)],
+                   "cancelled check releases only on its own callback")
+            expect(running.presentation == .result(.cancelled), "late success is rejected")
+
+            var privacyFirst = AcceptanceStateMachine()
+            let check = start(&privacyFirst)
+            expect(privacyFirst.transition(.interrupt(privacy)) == [.invalidate(check.id)],
+                   "privacy event still invalidates in-flight work")
+            expect(privacyFirst.phase == .draining(check, privacy), "privacy cancellation retains active ID")
+        }
+    }
+
     static func backgroundAndVerdicts() {
         var machine = AcceptanceStateMachine()
         let check = start(&machine)
@@ -268,6 +354,7 @@ struct StateTests {
         explicitRequestOnly()
         interruptionsDrain()
         focusHandoffIsNotAuthorization()
+        ordinaryFocusAndPrivacyLifecycle()
         backgroundAndVerdicts()
         regressionAlwaysVisible()
         terminationIsClosed()

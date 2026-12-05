@@ -20,7 +20,9 @@ pub enum JournalError {
     Access(io::ErrorKind),
     #[error("encrypted journal did not authenticate: {0}")]
     Codec(#[from] CodecError),
-    #[error("encrypted journal has an incomplete tail; original preserved")]
+    #[error(
+        "unverified journal suffix: truncation or damaged framing; later records may exist; original preserved"
+    )]
     Incomplete,
     #[error("encrypted journal exceeds the supported size")]
     TooLarge,

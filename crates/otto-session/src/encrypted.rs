@@ -6,9 +6,11 @@
 //! attribution. The codec neither authorizes access nor performs file I/O.
 //! The nested [`journal`] is a separate pinned-filesystem I/O adapter; neither
 //! the codec nor that adapter is selected by any production frontend.
-//! A complete verified container may resume appending; an incomplete tail only
-//! yields an authenticated history prefix for explicit recovery to a NEW
-//! session/key. Invalid input yields no plaintext, reset, repair or replay.
+//! Only a completely verified container may resume appending. `IncompleteTail`
+//! means the next declared frame exceeds the available input, not necessarily
+//! that the last write was torn: a damaged length can hide later intact records.
+//! Explicit recovery to a NEW session/key copies only the verified prefix;
+//! preserve the original. Errors return no plaintext; nothing is repaired or replayed.
 
 use std::fmt;
 

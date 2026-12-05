@@ -7,6 +7,10 @@ commit ledger; Git and release tags retain the full history. See the
 
 ## Unreleased
 
+- Developers can test an encrypted session journal with the opt-in
+  `otto-session` Cargo feature `draft-encrypted-sessions`, and check macOS
+  Keychain authorization with the [signed-app acceptance procedure](docs/development/macos-keychain-acceptance.md).
+  Neither enables encrypted chat or changes how existing sessions are stored.
 - In the terminal UI, the default transcript view shows the content of each
   tool call: `⏺ edit(path)` with `Added N lines, removed M lines` and the diff
   with line numbers (at most 12 rows), `⏺ bash(command)` with up to 4 output

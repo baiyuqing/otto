@@ -60,18 +60,18 @@ inode-conditional unlink, so this draft does not attempt cleanup that could
 remove a replacement or an ambiguously published file. Operators must not
 blindly sweep temporary files while another writer may be creating sessions.
 
-`verify` checks the entire bounded container before returning any plaintext.
-Complete input returns `VerifiedContainer`, whose `into_parts` moves verified
-history and append state without copying. A structurally plausible incomplete
-final frame after a verified header returns `VerifiedPrefix`, with **no** writer
-conversion; an invalid header or complete-frame authentication failure returns
-an error and no history. A partial initial header establishes no attribution
-and is invalid. A modified unauthenticated length may be indistinguishable
-from truncation; it cannot authenticate or expose that frame. Preserve the
-original in either failure case. Explicit recovery may copy only authenticated
-history to a **new session and new key**, never silently truncate/reset the
-original or resume a tool call. Rollback to a valid whole-frame prefix cannot
-be detected by this format.
+A successful full verification returns a `VerifiedContainer`; `into_parts`
+moves verified history and append state without copying. An invalid header or
+an available frame whose tag fails returns an error and no history.
+
+`IncompleteTail` is **not** proof that the final write was torn. If the next
+plausible frame extends past EOF, only the prefix before it is authenticated.
+For example, in `A, B, C`, corruption of B's length can hide an intact C.
+Recovery would copy only A, not C. The reader does not scan for a new frame
+boundary or grant an append handle on that prefix. Preserve the entire original;
+only an explicit recovery into a **new session with a new key** may copy the
+verified prefix. Never truncate the original or replay a tool call. Rollback
+to a valid whole-frame prefix also cannot be detected by this format.
 
 Draft limits are 1 MiB per record, 16 MiB per container, 4096 data records plus
 the authenticated header, and 256 ASCII workspace-ID bytes. No allocation is
@@ -87,8 +87,10 @@ and records; no real credentials, provider or live Keychain is needed.
 
 ## Verification
 
-Run `cargo test -p otto-session` for the crate suite. For the draft codec and
-pinned journal, run `cargo test -p otto-session --features draft-encrypted-sessions --lib encrypted`.
+Run `cargo test -p otto-session` for the default crate suite. From the repository
+root, `make lint-encrypted-sessions test-encrypted-sessions` checks the draft
+with its Cargo feature enabled, including integration and crash tests. To run
+just the codec and journal unit tests, use the filtered command below.
 When working in the feature worktree, keep the build directory visible in the
 primary checkout (not under the hidden worktree):
 

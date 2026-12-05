@@ -11,6 +11,9 @@ const FMT = 'cargo fmt --all -- --check';
 const CLIPPY = 'cargo clippy --workspace --all-targets -- -D warnings';
 const FULL = 'cargo test --workspace';
 const LICENSE = 'make license-check';
+const ENCRYPTED_LINT = 'make lint-encrypted-sessions';
+const ENCRYPTED_TEST = 'make test-encrypted-sessions';
+const ACCEPTANCE = 'make test-keychain-acceptance';
 
 test('check-fast runs the selector directly without a worktree lock utility', () => {
   const fixture = mkdtempSync(join(tmpdir(), 'otto-check-fast-'));
@@ -56,7 +59,7 @@ test('two modules share one --lib step, no full test', () => {
 
 test('otto-core change selects full tests, not --lib', () => {
   const { steps } = plan(['crates/otto-core/src/lib.rs', 'crates/otto/src/memory/store.rs']);
-  assert.deepEqual(steps, [FMT, CLIPPY, FULL]);
+  assert.deepEqual(steps, [FMT, CLIPPY, ENCRYPTED_LINT, FULL, ENCRYPTED_TEST, ACCEPTANCE]);
 });
 
 test('top-level integration test files map to --test', () => {
@@ -96,9 +99,11 @@ test('modules of otto-faults map to --lib filters by module name', () => {
   assert.deepEqual(steps, [FMT, CLIPPY, 'cargo test --workspace --lib -- plan:: publish::']);
 });
 
-test('modules of otto-session map to --lib filters by module name', () => {
-  const { steps } = plan(['crates/otto-session/src/lease/keeper.rs', 'crates/otto-session/src/workspace.rs']);
-  assert.deepEqual(steps, [FMT, CLIPPY, 'cargo test --workspace --lib -- lease:: workspace::']);
+test('otto-session modules run focused tests, feature lint/test and acceptance without a full workspace repeat', () => {
+  const { steps, unchecked } = plan(['crates/otto-session/src/lease/keeper.rs', 'crates/otto-session/src/workspace.rs']);
+  assert.deepEqual(steps, [FMT, CLIPPY, ENCRYPTED_LINT, 'cargo test --workspace --lib -- lease:: workspace::',
+    ENCRYPTED_TEST, ACCEPTANCE]);
+  assert.deepEqual(unchecked, []);
 });
 
 test('module and integration test steps run in that order', () => {
@@ -127,18 +132,18 @@ test('test support directories and crate entry files select full tests', () => {
   assert.ok(!plan(['testdata/x.json']).steps.includes(FMT));
 });
 
-test('root Cargo files select clippy and full tests, no fmt', () => {
-  assert.deepEqual(plan(['Cargo.lock']).steps, [CLIPPY, FULL, LICENSE]);
+test('root Cargo files select clippy and full tests, plus gates for optional code, no fmt', () => {
+  assert.deepEqual(plan(['Cargo.lock']).steps, [CLIPPY, ENCRYPTED_LINT, FULL, ENCRYPTED_TEST, ACCEPTANCE, LICENSE]);
 });
 
 test('documentation needs no step and is not unchecked', () => {
   assert.deepEqual(plan(['docs/x.md', 'README.md', 'LICENSE']), { steps: [], unchecked: [] });
 });
 
-test('CI config, Makefile and unknown directories are unchecked, sorted', () => {
-  assert.deepEqual(plan(['desktop/a', 'Makefile', '.github/workflows/checks.yml']), {
+test('CI config and unknown directories are unchecked, sorted', () => {
+  assert.deepEqual(plan(['desktop/a', '.github/workflows/checks.yml']), {
     steps: [],
-    unchecked: ['.github/workflows/checks.yml', 'Makefile', 'desktop/a'],
+    unchecked: ['.github/workflows/checks.yml', 'desktop/a'],
   });
 });
 
@@ -149,6 +154,39 @@ test('markdown fixture under crates follows the module rule', () => {
 test('connect and scripts paths', () => {
   assert.deepEqual(plan(['chat-connector/main.go']).steps, ['make connect-check']);
   assert.deepEqual(plan(['scripts/a.mjs']).steps, ['make scripts-test']);
+});
+
+test('selector and Makefile changes run their own tests and both new gates', () => {
+  for (const path of ['Makefile', 'scripts/check-changed.mjs', 'scripts/check-changed.test.mjs']) {
+    assert.deepEqual(plan([path]), {
+      steps: [ENCRYPTED_LINT, ENCRYPTED_TEST, 'make scripts-test', ACCEPTANCE], unchecked: [],
+    }, path);
+  }
+});
+
+test('native and Python acceptance paths select both offline checks, not the workspace gate', () => {
+  assert.deepEqual(plan(['native/macos/keychain-acceptance/KeyStore.swift']), {
+    steps: [ACCEPTANCE], unchecked: [],
+  });
+  assert.deepEqual(plan(['scripts/keychain-acceptance/test_profile_verifier.py']), {
+    steps: ['make scripts-test', ACCEPTANCE], unchecked: [],
+  });
+  assert.deepEqual(plan(['scripts/keychain-acceptance/test_build.py']), {
+    steps: ['make scripts-test', ACCEPTANCE], unchecked: [],
+  });
+});
+
+test('all broad workspace paths retain the feature and native gates, exactly once', () => {
+  for (const path of ['Cargo.toml', 'Cargo.lock', 'rust-toolchain.toml', 'testdata/x.json',
+    'crates/otto-core/src/x.rs', 'crates/otto/src/fixtures.rs', 'crates/otto-cli/src/main.rs',
+    'crates/otto-session/Cargo.toml']) {
+    const { steps, unchecked } = plan([path]);
+    assert.ok(steps.includes(FULL), path);
+    for (const step of [ENCRYPTED_LINT, ENCRYPTED_TEST, ACCEPTANCE]) {
+      assert.equal(steps.filter((s) => s === step).length, 1, `${path}: ${step}`);
+    }
+    assert.deepEqual(unchecked, [], path);
+  }
 });
 
 test('license check runs for manifests and lock files only', () => {

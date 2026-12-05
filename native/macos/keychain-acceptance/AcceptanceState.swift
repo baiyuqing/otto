@@ -85,6 +85,8 @@ struct AcceptanceRequestLifecycle {
 
 enum AcceptanceInterruption: CaseIterable, Equatable {
     case cancel, timeout, focusLost, hidden, minimized, locked, sleep, sessionInactive, powerOff
+
+    var clearsResult: Bool { self == .locked || self == .sleep || self == .sessionInactive }
 }
 enum AcceptanceFocus { case thisProcess, verifiedAuthenticationUI, unknown, otherApplication }
 enum AcceptanceButtonOrigin { case foregroundButton, unavailable }
@@ -159,6 +161,13 @@ struct AcceptanceStateMachine {
         }
     }
 
+    // AppKit/workspace notifications can arrive after a check has completed.
+    // Only a running request is eligible for a focus-loss transition.
+    func focusLeftEvent(_ destination: AcceptanceFocus, request: AcceptanceRequestPhase) -> Event? {
+        guard case .running = phase else { return nil }
+        return .focusLeft(destination, request)
+    }
+
     var canStart: Bool {
         switch phase {
         case .ready, .awaitingForeground: return true
@@ -174,6 +183,7 @@ struct AcceptanceStateMachine {
     // Closed transition table (all unlisted state/event pairs are no-ops):
     // ready/awaiting + foreground button -> running(new monotonically unique ID)
     // running + cancel/deadline/lock/sleep/hide/ordinary focus loss -> draining
+    // idle ordinary loss preserves result; lock/sleep/session inactivity clear it
     // running + submitted interactive authentication focus -> SAME running check
     // running/draining + matching completion -> ready/awaitingForeground; release
     // draining NEVER starts a check, even after focus returns or a deadline fires
@@ -249,15 +259,24 @@ struct AcceptanceStateMachine {
     private mutating func interrupt(_ reason: AcceptanceInterruption) -> [Effect] {
         switch phase {
         case .running(let check):
+            clearOrdinaryObservation(if: reason)
             phase = .draining(check, reason)
             message = .interrupted
             return [.invalidate(check.id)]
         case .ready, .awaitingForeground:
+            guard reason.clearsResult else { return [] }
+            clearOrdinaryObservation(if: reason)
             phase = .ready
             message = .inactive
-        case .draining, .stopping, .stopped: break
+        case .draining:
+            clearOrdinaryObservation(if: reason)
+        case .stopping, .stopped: break
         }
         return []
+    }
+
+    private mutating func clearOrdinaryObservation(if reason: AcceptanceInterruption) {
+        if reason.clearsResult && observation != .securityRegression { observation = .unobserved }
     }
 
     private mutating func settle(_ status: AcceptanceStatus, visibility: AcceptanceVisibility) {

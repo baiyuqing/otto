@@ -157,7 +157,7 @@ impl fmt::Debug for PlaintextRecord {
     }
 }
 
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 struct ChainState {
     next_sequence: u64,
     previous_tag: [u8; TAG_BYTES],
@@ -172,6 +172,40 @@ impl ChainState {
     };
 }
 
+/// The initial chain values are framing data, not a phase sentinel. Only a
+/// committed/authenticated header grants permission to append records.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum WriterState {
+    AwaitingHeader,
+    Appending(ChainState),
+}
+
+impl WriterState {
+    fn chain(self) -> ChainState {
+        match self {
+            Self::AwaitingHeader => ChainState::EMPTY,
+            Self::Appending(chain) => chain,
+        }
+    }
+
+    fn kind(self) -> FrameKind {
+        match self {
+            Self::AwaitingHeader => FrameKind::Header,
+            Self::Appending(_) => FrameKind::Record,
+        }
+    }
+
+    /// The same transition is used by committed writes and authenticated reads.
+    fn advance(self, tag: [u8; TAG_BYTES], end: usize) -> Self {
+        let chain = self.chain();
+        Self::Appending(ChainState {
+            next_sequence: chain.next_sequence + 1,
+            previous_tag: tag,
+            bytes: end,
+        })
+    }
+}
+
 /// A single-writer in-memory state machine. Creation writes nothing. State
 /// advances only when a prepared frame is explicitly committed after durable
 /// I/O; do not reuse a writer after an uncertain I/O outcome. Nonce generation
@@ -179,7 +213,7 @@ impl ChainState {
 pub struct Writer<'key> {
     key: &'key SessionKey,
     context: Context,
-    state: ChainState,
+    state: WriterState,
 }
 
 impl<'key> Writer<'key> {
@@ -187,7 +221,7 @@ impl<'key> Writer<'key> {
         Self {
             key,
             context,
-            state: ChainState::EMPTY,
+            state: WriterState::AwaitingHeader,
         }
     }
 
@@ -195,65 +229,65 @@ impl<'key> Writer<'key> {
         &self.context
     }
 
-    /// A zero count means no header has been committed. Includes header bytes.
+    /// Includes the header bytes after its commit.
     pub fn committed_bytes(&self) -> usize {
-        self.state.bytes
+        self.state.chain().bytes
     }
 
     pub fn committed_records(&self) -> u64 {
-        self.state.next_sequence.saturating_sub(1)
+        match self.state {
+            WriterState::AwaitingHeader => 0,
+            WriterState::Appending(chain) => chain.next_sequence - 1,
+        }
     }
 
     /// Includes the draft container prefix. Commit only after confirmed durable
     /// publication; dropping this value abandons preparation without mutation.
     pub fn prepare_header(&mut self) -> Result<PendingRecord<'_, 'key>, CodecError> {
-        if self.state.next_sequence != 0 {
+        if !matches!(self.state, WriterState::AwaitingHeader) {
             return Err(CodecError::InvalidState);
         }
         let plaintext = Zeroizing::new(header_plaintext(&self.context));
-        self.prepare(FrameKind::Header, &plaintext)
+        self.prepare(&plaintext)
     }
 
     pub fn prepare_record(
         &mut self,
         plaintext: &[u8],
     ) -> Result<PendingRecord<'_, 'key>, CodecError> {
-        if self.state.next_sequence == 0 {
+        if !matches!(self.state, WriterState::Appending(_)) {
             return Err(CodecError::InvalidState);
         }
-        self.prepare(FrameKind::Record, plaintext)
+        self.prepare(plaintext)
     }
 
-    fn prepare(
-        &mut self,
-        kind: FrameKind,
-        plaintext: &[u8],
-    ) -> Result<PendingRecord<'_, 'key>, CodecError> {
-        self.prepare_with_nonce(kind, plaintext, os_nonce)
+    fn prepare(&mut self, plaintext: &[u8]) -> Result<PendingRecord<'_, 'key>, CodecError> {
+        self.prepare_with_nonce(plaintext, os_nonce)
     }
 
     fn prepare_with_nonce(
         &mut self,
-        kind: FrameKind,
         plaintext: &[u8],
         nonce_source: fn() -> Result<[u8; NONCE_BYTES], CodecError>,
     ) -> Result<PendingRecord<'_, 'key>, CodecError> {
-        if plaintext.len() > MAX_RECORD_BYTES || self.state.next_sequence > MAX_RECORDS {
+        let state = self.state;
+        let chain = state.chain();
+        let kind = state.kind();
+        if plaintext.len() > MAX_RECORD_BYTES || chain.next_sequence > MAX_RECORDS {
             return Err(CodecError::LimitExceeded);
         }
-        let prefix_len = if matches!(kind, FrameKind::Header) {
+        let prefix_len = if matches!(state, WriterState::AwaitingHeader) {
             FILE_PREFIX.len()
         } else {
             0
         };
         let bytes = self
-            .state
-            .bytes
+            .committed_bytes()
             .checked_add(prefix_len + FRAME_BYTES + TAG_BYTES + plaintext.len())
             .filter(|&len| len <= MAX_CONTAINER_BYTES)
             .ok_or(CodecError::LimitExceeded)?;
         let nonce = nonce_source()?;
-        let prefix = frame_prefix(kind, &self.context, self.state, plaintext.len(), nonce);
+        let prefix = frame_prefix(kind, &self.context, chain, plaintext.len(), nonce);
         let associated = aad(&self.context, &prefix);
         let mut ciphertext = Zeroizing::new(plaintext.to_vec());
         let tag = self
@@ -269,11 +303,7 @@ impl<'key> Writer<'key> {
         encoded.extend_from_slice(&prefix);
         encoded.extend_from_slice(&ciphertext);
         encoded.extend_from_slice(&tag);
-        let next = ChainState {
-            next_sequence: self.state.next_sequence + 1,
-            previous_tag: tag.into(),
-            bytes,
-        };
+        let next = state.advance(tag.into(), bytes);
         ciphertext.zeroize();
         Ok(PendingRecord {
             writer: self,
@@ -301,7 +331,7 @@ impl fmt::Debug for Writer<'_> {
 pub struct PendingRecord<'writer, 'key> {
     writer: &'writer mut Writer<'key>,
     encoded: Vec<u8>,
-    next: ChainState,
+    next: WriterState,
 }
 
 impl PendingRecord<'_, '_> {

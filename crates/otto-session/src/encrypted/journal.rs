@@ -44,13 +44,38 @@ fn identity(id: &str, workspace: &str) -> Result<(String, Context), JournalError
     ))
 }
 
+/// Permission to append is revoked before the first write. Only confirmed
+/// durability restores it; an ambiguous outcome permanently poisons this
+/// handle, even if a subsequent inspection of the file appears successful.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum AppendPermission {
+    Ready { committed_len: usize },
+    Poisoned,
+}
+
+impl AppendPermission {
+    fn committed_len(self) -> Result<usize, JournalError> {
+        match self {
+            Self::Ready { committed_len } => Ok(committed_len),
+            Self::Poisoned => Err(JournalError::CommitUnknown),
+        }
+    }
+
+    fn begin_write(&mut self) {
+        *self = Self::Poisoned;
+    }
+
+    fn confirmed(&mut self, committed_len: usize) {
+        *self = Self::Ready { committed_len };
+    }
+}
+
 /// A locked, authenticated journal. Failure after an append starts is sticky.
 /// No live frontend selects this storage implementation yet.
 pub struct Journal<'key> {
     file: Box<dyn JournalFile>,
     writer: Writer<'key>,
-    len: usize,
-    uncertain: bool,
+    permission: AppendPermission,
 }
 
 impl<'key> Journal<'key> {
@@ -61,6 +86,14 @@ impl<'key> Journal<'key> {
         key: &'key SessionKey,
     ) -> Result<Self, JournalError> {
         let (name, ctx) = identity(id, workspace)?;
+        // Avoid allocating an orphan for an already-published ID. This check
+        // is only a fast rejection: publish_journal still excludes a racing
+        // creator. Do not delete temporaries by a possibly replaced name.
+        match root.open_journal(&name, JournalOpen::ReadOnly) {
+            Ok(_) => return Err(JournalError::Access(io::ErrorKind::AlreadyExists)),
+            Err(e) if e.kind() == io::ErrorKind::NotFound => {}
+            Err(e) => return Err(access(e)),
+        }
         let mut writer = Writer::new(key, ctx);
         let header = writer.prepare_header()?;
         let len = header.as_bytes().len();
@@ -88,8 +121,7 @@ impl<'key> Journal<'key> {
         Ok(Self {
             file,
             writer,
-            len,
-            uncertain: false,
+            permission: AppendPermission::Ready { committed_len: len },
         })
     }
 
@@ -126,8 +158,7 @@ impl<'key> Journal<'key> {
             Self {
                 file,
                 writer,
-                len,
-                uncertain: false,
+                permission: AppendPermission::Ready { committed_len: len },
             },
             records,
         ))
@@ -135,23 +166,21 @@ impl<'key> Journal<'key> {
 
     /// Input is a *recording copy* after redaction, not a live provider request.
     pub fn append_redacted(&mut self, record: &[u8]) -> Result<(), JournalError> {
-        if self.uncertain {
-            return Err(JournalError::CommitUnknown);
-        }
+        let len = self.permission.committed_len()?;
         let pending = self.writer.prepare_record(record)?;
-        let end = self
-            .len
+        let end = len
             .checked_add(pending.as_bytes().len())
             .filter(|n| *n <= super::MAX_CONTAINER_BYTES)
             .ok_or(JournalError::TooLarge)?;
-        self.uncertain = true;
+        // Pre-I/O rejection remains retryable; once writing starts, even an
+        // error reported after sync does not permit replay on this handle.
+        self.permission.begin_write();
         self.file
             .write_all(pending.as_bytes())
             .and_then(|()| self.file.sync_all())
             .map_err(|_| JournalError::CommitUnknown)?;
         pending.commit();
-        self.len = end;
-        self.uncertain = false;
+        self.permission.confirmed(end);
         Ok(())
     }
 }

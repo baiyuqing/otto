@@ -274,18 +274,28 @@ fn caps_are_enforced_before_untrusted_allocation_or_state_change() {
         writer.prepare_record(&vec![1; MAX_RECORD_BYTES + 1]),
         Err(CodecError::LimitExceeded)
     ));
-    assert_eq!(writer.state.bytes, before.bytes);
-    writer.state.bytes = MAX_CONTAINER_BYTES;
+    assert_eq!(writer.state, before);
+    let WriterState::Appending(mut chain) = before else {
+        panic!("header must grant append permission");
+    };
+    chain.bytes = MAX_CONTAINER_BYTES;
+    writer.state = WriterState::Appending(chain);
     assert!(matches!(
         writer.prepare_record(b""),
         Err(CodecError::LimitExceeded)
     ));
-    writer.state.bytes = before.bytes;
-    writer.state.next_sequence = MAX_RECORDS + 1;
+    chain.bytes = before.chain().bytes;
+    chain.next_sequence = MAX_RECORDS + 1;
+    writer.state = WriterState::Appending(chain);
     assert!(matches!(
         writer.prepare_record(b""),
         Err(CodecError::LimitExceeded)
     ));
+    writer.state = before;
+    assert!(
+        writer.prepare_record(BODY_A).is_ok(),
+        "pre-I/O rejection must remain retryable"
+    );
     assert!(matches!(
         verify(&key, &context(), &vec![0; MAX_CONTAINER_BYTES + 1]),
         Err(CodecError::LimitExceeded)
@@ -315,18 +325,18 @@ fn aborted_write_and_rng_failure_never_advance_state_and_retry_uses_fresh_os_non
         &first[FILE_PREFIX.len() + NONCE.start..FILE_PREFIX.len() + NONCE.end],
         &second[FILE_PREFIX.len() + NONCE.start..FILE_PREFIX.len() + NONCE.end]
     );
+    assert_eq!(writer.state, WriterState::AwaitingHeader);
     writer.prepare_header().unwrap().commit();
+    assert!(matches!(writer.state, WriterState::Appending(_)));
     let before = writer.state;
     let failure = || Err(CodecError::RandomUnavailable);
     assert!(matches!(
-        writer.prepare_with_nonce(FrameKind::Record, BODY_A, failure),
+        writer.prepare_with_nonce(BODY_A, failure),
         Err(CodecError::RandomUnavailable)
     ));
-    assert_eq!(writer.state.bytes, before.bytes);
-    assert_eq!(writer.state.next_sequence, before.next_sequence);
-    assert_eq!(writer.state.previous_tag, before.previous_tag);
+    assert_eq!(writer.state, before);
     let first = writer.prepare_record(BODY_A).unwrap().as_bytes().to_vec();
-    assert_eq!(writer.state.next_sequence, before.next_sequence);
+    assert_eq!(writer.state, before);
     let pending = writer.prepare_record(BODY_A).unwrap();
     assert_ne!(&first[NONCE], &pending.as_bytes()[NONCE]);
     pending.commit();
@@ -378,14 +388,8 @@ fn offline_synthetic_file_roundtrip_reopens_without_plaintext_or_tamper_release(
             .unwrap();
         let mut writer = Writer::new(&key, context());
         let header = Zeroizing::new(header_plaintext(&context()));
-        for (kind, body) in [
-            (FrameKind::Header, header.as_slice()),
-            (FrameKind::Record, BODY_A),
-            (FrameKind::Record, BODY_B),
-        ] {
-            let pending = writer
-                .prepare_with_nonce(kind, body, fixture_nonce)
-                .unwrap();
+        for body in [header.as_slice(), BODY_A, BODY_B] {
+            let pending = writer.prepare_with_nonce(body, fixture_nonce).unwrap();
             file.write_all(pending.as_bytes()).unwrap();
             file.sync_all().unwrap();
             pending.commit();
@@ -414,7 +418,7 @@ fn offline_synthetic_file_roundtrip_reopens_without_plaintext_or_tamper_release(
             .open(&path)
             .unwrap();
         let pending = resumed
-            .prepare_with_nonce(FrameKind::Record, b"synthetic-reopened", fixture_nonce)
+            .prepare_with_nonce(b"synthetic-reopened", fixture_nonce)
             .unwrap();
         file.write_all(pending.as_bytes()).unwrap();
         file.sync_all().unwrap();

@@ -6,63 +6,13 @@ import Security
 // This is a SYNTHETIC acceptance fixture, never a production session key store.
 // The fixed UUID deliberately lets separately launched copies and upgrades test
 // the same entry. No caller can supply a service, account, group, or key bytes.
-enum AcceptanceOperation: Sendable {
-    case create
-    case open
-    case probe
-    case delete
-
-    var isInteractive: Bool { self == .open }
-}
-
-enum AcceptanceStatus: Sendable {
-    case created
-    case alreadyExists
-    case opened
-    case noninteractiveDenied
-    case noninteractiveRegression
-    case deleted
-    case missing
-    case identityRejected
-    case cancelled
-    case unavailable
-    case failed
-
-    var text: String {
-        switch self {
-        case .created:
-            return "Synthetic probe created. No existing entry was replaced. Creation is not an isolation test."
-        case .alreadyExists:
-            return "The synthetic probe already exists; it was not changed. Open it, then run the noninteractive probe."
-        case .opened:
-            return "The 32-byte synthetic key was read and immediately released. No key is displayed or retained. Run the noninteractive probe next."
-        case .noninteractiveDenied:
-            return "PASS for this probe only: the new noninteractive context returned interactionNotAllowed. Repeat after interactive open and in another app instance."
-        case .noninteractiveRegression:
-            return "SECURITY REGRESSION: a new noninteractive context read the synthetic entry. This is NOT acceptable. Stop acceptance; do not use this design for real sessions."
-        case .deleted:
-            return "Only the fixed synthetic probe entry was deleted. No session or production entry was queried."
-        case .missing:
-            return "The synthetic probe is absent. No isolation conclusion is possible. Create it explicitly first."
-        case .identityRejected:
-            return "Signed identity or acceptance entitlement rejected. No Keychain operation was attempted. This is NOT proof of noninteractive isolation."
-        case .cancelled:
-            return "Check cancelled; no result is accepted. A create or delete already submitted may have completed. Nothing is retried automatically."
-        case .unavailable:
-            return "This check is unavailable. No isolation conclusion is possible; check signing and local authentication setup."
-        case .failed:
-            return "Check failed or returned an unexpected result. No isolation conclusion is possible. Nothing is retried automatically."
-        }
-    }
-}
 
 // Shared only between the UI and its one serial worker. LAContext.invalidate()
 // is the cancellation mechanism; there is never an authenticated context cache.
 final class AcceptanceAttempt: @unchecked Sendable {
     let context: LAContext
     private let lock = NSLock()
-    private var stopped = false
-    private var submitted = false
+    private var lifecycle = AcceptanceRequestLifecycle()
 
     init(operation: AcceptanceOperation) {
         context = LAContext()
@@ -74,34 +24,36 @@ final class AcceptanceAttempt: @unchecked Sendable {
         )
     }
 
+    var requestPhase: AcceptanceRequestPhase {
+        lock.lock()
+        defer { lock.unlock() }
+        return lifecycle.phase
+    }
+
     var isCancelled: Bool {
-        lock.lock()
-        defer { lock.unlock() }
-        return stopped
+        switch requestPhase {
+        case .cancelledBeforeSubmission, .cancelledAfterSubmission: return true
+        case .prepared, .submitted, .finished: return false
+        }
     }
 
-    var hasSubmittedRequest: Bool {
+    func beginRequest() -> AcceptanceSubmission {
         lock.lock()
         defer { lock.unlock() }
-        return submitted
-    }
-
-    func beginRequest() -> Bool {
-        lock.lock()
-        defer { lock.unlock() }
-        guard !stopped else { return false }
-        submitted = true
-        return true
+        return lifecycle.submit()
     }
 
     func cancel() {
         lock.lock()
-        stopped = true
+        lifecycle.cancel()
         lock.unlock()
         context.invalidate()
     }
 
     func finish() {
+        lock.lock()
+        lifecycle.finish()
+        lock.unlock()
         context.invalidate()
     }
 }
@@ -135,7 +87,7 @@ final class KeyStore: @unchecked Sendable {
             case .open, .probe:
                 return read(query: &query, operation: operation, attempt: attempt)
             case .delete:
-                guard attempt.beginRequest() else { return .cancelled }
+                guard case .submit = attempt.beginRequest() else { return .cancelled }
                 let status = SecItemDelete(query as CFDictionary)
                 if attempt.isCancelled { return .cancelled }
                 if status == errSecSuccess { return .deleted }
@@ -174,7 +126,7 @@ final class KeyStore: @unchecked Sendable {
         query[kSecAttrAccessControl as String] = access
         query[kSecValueData as String] = value
         defer { query.removeValue(forKey: kSecValueData as String) }
-        guard attempt.beginRequest() else { return .cancelled }
+        guard case .submit = attempt.beginRequest() else { return .cancelled }
         let status = withExtendedLifetime(value) { SecItemAdd(query as CFDictionary, nil) }
         if attempt.isCancelled { return .cancelled }
         if status == errSecSuccess { return .created }
@@ -187,7 +139,7 @@ final class KeyStore: @unchecked Sendable {
     ) -> AcceptanceStatus {
         query[kSecMatchLimit as String] = kSecMatchLimitOne
         query[kSecReturnData as String] = true
-        guard attempt.beginRequest() else { return .cancelled }
+        guard case .submit = attempt.beginRequest() else { return .cancelled }
         var result: CFTypeRef?
         let status = SecItemCopyMatching(query as CFDictionary, &result)
         // Do not bridge to Swift Data: it could introduce a copy. Keychain owns

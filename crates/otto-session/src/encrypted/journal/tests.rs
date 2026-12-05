@@ -15,6 +15,31 @@ fn key() -> SessionKey {
 }
 
 #[test]
+fn repeat_create_of_published_id_does_not_allocate_new_orphans() {
+    let tmp = tempdir().unwrap();
+    let root = PosixDriver.open_root(tmp.path()).unwrap();
+    let key = key();
+    let mut journal = Journal::create(&*root, ID, WS, &key).unwrap();
+    journal.append_redacted(TEXT).unwrap();
+    let original = fs::read(tmp.path().join(format!("{ID}.ottoenc"))).unwrap();
+    for _ in 0..16 {
+        assert!(matches!(
+            Journal::create(&*root, ID, WS, &key),
+            Err(JournalError::Access(std::io::ErrorKind::AlreadyExists))
+        ));
+    }
+    assert_eq!(
+        fs::read_dir(tmp.path()).unwrap().count(),
+        1,
+        "duplicate create must not accumulate temporary files"
+    );
+    assert_eq!(
+        fs::read(tmp.path().join(format!("{ID}.ottoenc"))).unwrap(),
+        original
+    );
+}
+
+#[test]
 fn durable_records_reopen_and_append_without_plaintext_files() {
     let tmp = tempdir().unwrap();
     let root = PosixDriver.open_root(tmp.path()).unwrap();
@@ -69,6 +94,108 @@ fn uncertain_append_stops_writing_until_verified_reopen() {
     assert_eq!(rows.len(), 1);
     assert_eq!(rows[0].as_bytes(), TEXT);
     plan.assert_all_fired();
+}
+
+#[test]
+fn enospc_before_write_and_short_write_poison_handle_without_replay() {
+    for fault in [
+        Fault::Before(FaultError::Os(libc::ENOSPC)),
+        Fault::Short {
+            keep: 3,
+            error: FaultError::Os(libc::ENOSPC),
+        },
+    ] {
+        let tmp = tempdir().unwrap();
+        // First write creates the header; the second targets the first append.
+        let plan = FaultPlan::new(vec![Rule::new(FileOp::Write, Trigger::Nth(2), fault)]);
+        let driver = FaultyFileDriver::new(Arc::new(PosixDriver), plan.clone());
+        let root = driver.open_root(tmp.path()).unwrap();
+        let key = key();
+        let mut journal = Journal::create(&*root, ID, WS, &key).unwrap();
+        let before = journal.writer.committed_bytes();
+        assert!(matches!(
+            journal.append_redacted(TEXT),
+            Err(JournalError::CommitUnknown)
+        ));
+        assert_eq!(journal.writer.committed_bytes(), before);
+        assert_eq!(journal.permission, AppendPermission::Poisoned);
+        let path = tmp.path().join(format!("{ID}.ottoenc"));
+        let snapshot = fs::read(&path).unwrap();
+        assert!(matches!(
+            journal.append_redacted(b"never replay"),
+            Err(JournalError::CommitUnknown)
+        ));
+        assert_eq!(fs::read(&path).unwrap(), snapshot);
+        drop(journal);
+        // A short final frame cannot be silently repaired, even on reopen.
+        if snapshot.len() > before {
+            assert!(matches!(
+                Journal::open(&*root, ID, WS, &key),
+                Err(JournalError::Incomplete)
+            ));
+        } else {
+            let (journal, rows) = Journal::open(&*root, ID, WS, &key).unwrap();
+            assert!(rows.is_empty());
+            drop(journal);
+        }
+        plan.assert_all_fired();
+    }
+}
+
+#[test]
+fn pre_io_limit_rejection_remains_retryable_and_advances_only_on_commit() {
+    let tmp = tempdir().unwrap();
+    let root = PosixDriver.open_root(tmp.path()).unwrap();
+    let key = key();
+    let mut journal = Journal::create(&*root, ID, WS, &key).unwrap();
+    let before = journal.writer.committed_bytes();
+    assert!(matches!(
+        journal.append_redacted(&vec![0; super::super::MAX_RECORD_BYTES + 1]),
+        Err(JournalError::Codec(CodecError::LimitExceeded))
+    ));
+    assert_eq!(journal.writer.committed_bytes(), before);
+    assert_eq!(
+        journal.permission,
+        AppendPermission::Ready {
+            committed_len: before
+        }
+    );
+    journal.append_redacted(TEXT).unwrap();
+    assert_eq!(journal.writer.committed_records(), 1);
+    drop(journal);
+    let (_journal, rows) = Journal::open(&*root, ID, WS, &key).unwrap();
+    assert_eq!(rows.len(), 1);
+    assert_eq!(rows[0].as_bytes(), TEXT);
+}
+
+#[test]
+fn container_size_rejection_preserves_append_permission() {
+    let tmp = tempdir().unwrap();
+    let root = PosixDriver.open_root(tmp.path()).unwrap();
+    let key = key();
+    let mut journal = Journal::create(&*root, ID, WS, &key).unwrap();
+    let large = vec![0; super::super::MAX_RECORD_BYTES];
+    for _ in 0..15 {
+        journal.append_redacted(&large).unwrap();
+    }
+    let before = journal.writer.committed_bytes();
+    assert!(matches!(
+        journal.append_redacted(&large),
+        Err(JournalError::Codec(CodecError::LimitExceeded))
+    ));
+    assert_eq!(journal.writer.committed_bytes(), before);
+    assert_eq!(
+        journal.permission,
+        AppendPermission::Ready {
+            committed_len: before
+        }
+    );
+    journal.append_redacted(TEXT).unwrap();
+    assert_eq!(journal.writer.committed_records(), 16);
+    drop(journal);
+    let (_journal, rows) = Journal::open(&*root, ID, WS, &key).unwrap();
+    assert_eq!(rows.len(), 16);
+    assert_eq!(rows[15].as_bytes(), TEXT);
 }
 
 #[test]

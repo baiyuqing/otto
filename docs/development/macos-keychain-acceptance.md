@@ -8,6 +8,10 @@ A conversation encryption key is not a password someone remembers. The proposed 
 
 The acceptance app exercises the **item policy**, not that whole design. Its single fixed test item lets two instances agree which key they are testing and lets an upgrade open the same item. A regular Otto release must never use its test group or service name. The probe returns only fixed statuses, never key bytes. A no-UI read of an absent item is **not** a successful isolation test. This gate does not prove a session codec, trusted provider routing, or the absence of other transcript copies.
 
+## Offline state checks
+
+Run `python3 native/macos/keychain-acceptance/test_state.py` on macOS before signing. It exercises the same transition logic as the app (no Keychain access) and compiles both architectures. Cancellation holds the operation slot until the matching worker finishes; a timeout never starts a second operation. This is deliberately less convenient than automatically retrying a possibly still-running system call.
+
 ## Run on a disposable macOS login
 
 Use an isolated test user on a physical Mac with the supported authentication mechanism. Do not point a developer test at a personal login, enumerate existing credentials, commit a profile, or send signing material in chat. The Data Protection Keychain is selected by the OS for the logged-in user; making a legacy file-based test keychain is not a substitute. Build and inspect the release-shaped signed bundle before launching. The normal Otto build must not invoke this procedure. Keep signed bundles and compiler caches in a **visible**, local, non-versioned build directory.
@@ -30,6 +34,8 @@ Record the OS build, probe revision, and pass/fail/blocked for each observation 
 | User lifecycle | Lock/unlock the screen, sleep/wake, switch users, and quit/relaunch. Exercise an in-flight authorization where possible. | No affirmative result after cancellation or invalidation. After returning to the original account a new legitimate read still needs authorization; a noninteractive read still cannot retrieve the existing key. Record untested cases as such. |
 | Authorized upgrade | Rebuild as an upgrade with the same application identity, using a fresh visible output directory. Open the new revision before deleting the test item. | Authorized read of the old item succeeds after new authentication. Unauthorized or differently entitled code must not retrieve it. An item-not-found result alone is not proof of access-group isolation. |
 | Removal | Close other instances. Use the probe's explicit delete control, then try opening again. | The test item is gone. No other item was selected and no unrelated store is modified. |
+
+Treat these observations as separate from permission to read: clicking Open starts an attempt; it is not an authorization result. For the cancel/timeout cases, hold up completion, invalidate the attempt, then deliver the original completion twice. Neither callback may produce an authorized result or clear a newer attempt. Check the same sequence across lock/sleep and a foreground switch. A noninteractive read that actually obtained data is a failed security check even if the attempt was concurrently cancelled. An interrupted create/delete may already have changed the synthetic item; verify its state in a fresh attempt rather than automatically repeating the operation. Never report an OS event you did not exercise as a passing test.
 
 A passing compile or simulated profile test cannot establish that Apple honored the item's policy in a signed bundle. A missing profile, missing signing identity, untested prompt, unexpected authentication reuse, or failure to distinguish denial from absence leaves the release gate **blocked**. Do not relax entitlements, move the key into a file, or enable a chat UI to get past it.
 

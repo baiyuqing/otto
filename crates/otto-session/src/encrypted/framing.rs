@@ -1,5 +1,5 @@
 //! Canonical draft framing, deliberately private and not a frozen format.
-use super::{ChainState, Context, TAG_BYTES};
+use super::{ChainState, Context};
 
 pub(super) const FILE_PREFIX: [u8; 16] = *b"OTTOENC-DRAFT\0\x01\0";
 pub(super) const FRAME_BYTES: usize = 56;
@@ -54,12 +54,4 @@ pub(super) fn header_plaintext(context: &Context) -> Vec<u8> {
     out.extend_from_slice(&(context.workspace_id.len() as u16).to_be_bytes());
     out.extend_from_slice(context.workspace_id.as_bytes());
     out
-}
-
-pub(super) fn next_state(state: ChainState, tag: [u8; TAG_BYTES], end: usize) -> ChainState {
-    ChainState {
-        next_sequence: state.next_sequence + 1,
-        previous_tag: tag,
-        bytes: end,
-    }
 }

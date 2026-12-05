@@ -11,12 +11,14 @@ final class AcceptanceApp: NSObject, NSApplicationDelegate, NSWindowDelegate {
     private var statusLabel: NSTextField!
     private var buttons: [NSButton] = []
     private var cancelButton: NSButton!
-    private var attempt: AcceptanceAttempt?
-    private var operation: AcceptanceOperation?
-    private var pending: AcceptanceStatus?
-    private var timeout: Timer?
-    private var stopping = false
-    private var securityRegression = false
+    private var machine = AcceptanceStateMachine()
+    // Resource ownership mirrors running/draining/stopping, but is not a second
+    // authorization decision. Invalidation NEVER releases an in-flight worker.
+    private enum Resources {
+        case idle
+        case active(AcceptanceCheck, AcceptanceAttempt, Timer)
+    }
+    private var resources: Resources = .idle
     private var workspaceObservers: [NSObjectProtocol] = []
     private var distributedObservers: [NSObjectProtocol] = []
 
@@ -26,7 +28,7 @@ final class AcceptanceApp: NSObject, NSApplicationDelegate, NSWindowDelegate {
         NSApp.setActivationPolicy(.regular)
         window.makeKeyAndOrderFront(nil)
         NSApp.activate(ignoringOtherApps: true)
-        updateButtons()
+        render()
     }
 
     private func buildWindow() {
@@ -117,148 +119,114 @@ final class AcceptanceApp: NSObject, NSApplicationDelegate, NSWindowDelegate {
     @objc private func deleteClicked(_ sender: NSButton) { start(.delete, sender: sender) }
 
     private func start(_ requested: AcceptanceOperation, sender: NSButton) {
-        // A launch event, URL, filename, timer, restored state, or status change
-        // cannot call the backend. No UI text field accepts external input.
-        guard !stopping, attempt == nil, NSApp.isActive, window.isKeyWindow,
-            window.isVisible, !window.isMiniaturized,
-            buttons.contains(where: { $0 === sender }), sender.isEnabled
-        else { return }
-        pending = nil
-        let current = AcceptanceAttempt(operation: requested)
-        attempt = current
-        operation = requested
-        show(requested.isInteractive
-            ? "Interactive check in progress. Approve or cancel only the macOS prompt for this synthetic entry."
-            : "Synthetic check in progress. No authentication UI is allowed for this operation.")
-        updateButtons()
-        timeout = Timer.scheduledTimer(withTimeInterval: 60, repeats: false) { [weak self] _ in
-            MainActor.assumeIsolated { self?.cancelOutstanding() }
+        // Focus/button identity only admits an explicit request. Neither it nor
+        // the resulting observation grants any reusable authorization.
+        let origin: AcceptanceButtonOrigin = foregroundWindow
+            && buttons.contains(where: { $0 === sender }) && sender.isEnabled
+            ? .foregroundButton : .unavailable
+        send(.button(requested, origin))
+    }
+
+    private var foregroundWindow: Bool {
+        NSApp.isActive && window.isKeyWindow && window.isVisible && !window.isMiniaturized
+    }
+
+    private var requestPhase: AcceptanceRequestPhase {
+        switch resources {
+        case .idle: return .finished
+        case .active(_, let attempt, _): return attempt.requestPhase
         }
+    }
+
+    private func send(_ event: AcceptanceStateMachine.Event) {
+        for effect in machine.transition(event) {
+            switch effect {
+            case .start(let check): launch(check)
+            case .invalidate(let id):
+                guard case .active(let check, let attempt, let timer) = resources,
+                    check.id == id else { preconditionFailure("Missing active acceptance resource") }
+                timer.invalidate()
+                attempt.cancel()
+            case .release(let id):
+                guard case .active(let check, _, let timer) = resources,
+                    check.id == id else { preconditionFailure("Mismatched acceptance completion") }
+                timer.invalidate()
+                resources = .idle
+            }
+        }
+        render()
+    }
+
+    private func launch(_ check: AcceptanceCheck) {
+        guard case .idle = resources else { preconditionFailure("Overlapping acceptance check") }
+        let current = AcceptanceAttempt(operation: check.operation)
+        let timer = Timer.scheduledTimer(withTimeInterval: 60, repeats: false) { [weak self] _ in
+            MainActor.assumeIsolated { self?.send(.deadline(check.id)) }
+        }
+        resources = .active(check, current, timer)
         let backend = store
         worker.async { [weak self] in
-            let result = backend.perform(requested, attempt: current)
+            let result = backend.perform(check.operation, attempt: current)
             DispatchQueue.main.async { [weak self] in
-                self?.completed(result, attempt: current)
+                self?.send(.completed(check.id, result, NSApp.isActive ? .foreground : .background))
             }
         }
     }
 
-    private func completed(_ result: AcceptanceStatus, attempt completed: AcceptanceAttempt) {
-        guard attempt === completed else { return }
-        timeout?.invalidate()
-        timeout = nil
-        attempt = nil
-        operation = nil
-        // A successful noninteractive read is always visible, even if a
-        // lifecycle cancellation raced it. It cannot be overwritten by PASS.
-        if case .noninteractiveRegression = result {
-            securityRegression = true
-            show(AcceptanceStatus.noninteractiveRegression.text)
-        }
-        guard !stopping else { return }
-        if completed.isCancelled, !securityRegression {
-            pending = .cancelled
-        } else {
-            pending = result
-        }
-        if NSApp.isActive { publishPending() }
-        updateButtons()
-    }
-
-    private func publishPending() {
-        if securityRegression {
-            show(AcceptanceStatus.noninteractiveRegression.text)
-            pending = nil
-        } else if let pending {
-            show(pending.text)
-            self.pending = nil
-        }
-    }
-
-    private func show(_ text: String) {
-        statusLabel.stringValue = securityRegression ? AcceptanceStatus.noninteractiveRegression.text : text
-        statusLabel.textColor = securityRegression ? .systemRed : .labelColor
-    }
-
-    private func updateButtons() {
-        let available = !stopping && attempt == nil && NSApp.isActive && window.isKeyWindow
-            && window.isVisible && !window.isMiniaturized
-        for button in buttons { button.isEnabled = available }
-        cancelButton.isEnabled = !stopping && attempt != nil && NSApp.isActive
+    private func render() {
+        statusLabel.stringValue = machine.presentation.text
+        statusLabel.textColor = machine.observation == .securityRegression ? .systemRed : .labelColor
+        for button in buttons { button.isEnabled = machine.canStart && foregroundWindow }
+        cancelButton.isEnabled = machine.canCancel && NSApp.isActive
     }
 
     @objc private func cancelClicked(_ sender: NSButton) {
-        guard NSApp.isActive, window.isKeyWindow, sender === cancelButton else { return }
-        cancelOutstanding()
+        guard foregroundWindow, sender === cancelButton, sender.isEnabled else { return }
+        send(.interrupt(.cancel))
     }
 
-    private func cancelOutstanding() {
-        timeout?.invalidate()
-        timeout = nil
-        pending = nil
-        if let attempt {
-            attempt.cancel()
-            // Retain the cancelled attempt until its worker returns: a second
-            // operation must never overlap an outstanding Security call.
-            show(AcceptanceStatus.cancelled.text)
-        } else {
-            show("Inactive or interrupted. No key is cached by the app. Click a button again in the foreground.")
-        }
-        updateButtons()
+    private static func focus(of app: NSRunningApplication?) -> AcceptanceFocus {
+        guard let app else { return .unknown }
+        if app.processIdentifier == ProcessInfo.processInfo.processIdentifier { return .thisProcess }
+        return isAppleAuthenticationUI(app) ? .verifiedAuthenticationUI : .otherApplication
     }
 
-    func applicationDidBecomeActive(_ notification: Notification) {
-        publishPending()
-        updateButtons()
-    }
+    func applicationDidBecomeActive(_ notification: Notification) { send(.activated) }
 
     func applicationDidResignActive(_ notification: Notification) {
-        if operation?.isInteractive == true, attempt?.isCancelled == false,
-            attempt?.hasSubmittedRequest == true {
-            if let frontmost = NSWorkspace.shared.frontmostApplication,
-                frontmost.processIdentifier != ProcessInfo.processInfo.processIdentifier,
-                !Self.isAppleAuthenticationUI(frontmost) {
-                cancelOutstanding()
-                return
-            }
-            // Authentication UI itself can deactivate the app. Do not require
-            // an impossible second click while that modal system UI has focus.
-            // There is no retained key or session to lock. The sole outstanding
-            // context is bounded by completion, cancellation, and the timer.
-            show("Focus handed off during the interactive check. No other operation is accepted; return to this window to see the fixed result.")
-            updateButtons()
-        } else {
-            cancelOutstanding()
-        }
+        let destination = Self.focus(of: NSWorkspace.shared.frontmostApplication)
+        // A resign notification may precede the workspace frontmost update.
+        // Preserve the existing bounded prompt handoff, not a focus-based grant.
+        let handoff: AcceptanceFocus
+        if case .thisProcess = destination { handoff = .unknown } else { handoff = destination }
+        send(.focusLeft(handoff, requestPhase))
     }
 
-    func applicationDidHide(_ notification: Notification) { cancelOutstanding() }
-    func windowDidBecomeKey(_ notification: Notification) { updateButtons() }
-    func windowDidResignKey(_ notification: Notification) { updateButtons() }
-    func windowWillMiniaturize(_ notification: Notification) { cancelOutstanding() }
-    func windowDidDeminiaturize(_ notification: Notification) { updateButtons() }
+    func applicationDidHide(_ notification: Notification) { send(.interrupt(.hidden)) }
+    func windowDidBecomeKey(_ notification: Notification) { render() }
+    func windowDidResignKey(_ notification: Notification) { render() }
+    func windowWillMiniaturize(_ notification: Notification) { send(.interrupt(.minimized)) }
+    func windowDidDeminiaturize(_ notification: Notification) { render() }
 
     private func observeLifecycle() {
         let workspace = NSWorkspace.shared.notificationCenter
-        for name in [
-            NSWorkspace.willSleepNotification, NSWorkspace.screensDidSleepNotification,
-            NSWorkspace.sessionDidResignActiveNotification, NSWorkspace.willPowerOffNotification,
-        ] {
+        let interruptions: [(Notification.Name, AcceptanceInterruption)] = [
+            (NSWorkspace.willSleepNotification, .sleep), (NSWorkspace.screensDidSleepNotification, .sleep),
+            (NSWorkspace.sessionDidResignActiveNotification, .sessionInactive),
+            (NSWorkspace.willPowerOffNotification, .powerOff),
+        ]
+        for (name, reason) in interruptions {
             workspaceObservers.append(workspace.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
-                MainActor.assumeIsolated { self?.cancelOutstanding() }
+                MainActor.assumeIsolated { self?.send(.interrupt(reason)) }
             })
         }
         workspaceObservers.append(workspace.addObserver(
             forName: NSWorkspace.didActivateApplicationNotification, object: nil, queue: .main
         ) { [weak self] notification in
-            let pid = (notification.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication)?.processIdentifier
+            let app = notification.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication
             MainActor.assumeIsolated {
-                guard let self, self.attempt != nil, let pid,
-                    pid != ProcessInfo.processInfo.processIdentifier,
-                    let app = NSRunningApplication(processIdentifier: pid)
-                else { return }
-                if self.operation?.isInteractive == true, Self.isAppleAuthenticationUI(app) { return }
-                self.cancelOutstanding()
+                guard let self, self.machine.activeCheck != nil else { return }
+                self.send(.focusLeft(Self.focus(of: app), self.requestPhase))
             }
         })
         // Distributed lock/screen-saver notifications are cancellation signals
@@ -267,7 +235,7 @@ final class AcceptanceApp: NSObject, NSApplicationDelegate, NSWindowDelegate {
         for name in ["com.apple.screenIsLocked", "com.apple.screensaver.didstart"] {
             distributedObservers.append(distributed.addObserver(
                 forName: Notification.Name(name), object: nil, queue: .main
-            ) { [weak self] _ in MainActor.assumeIsolated { self?.cancelOutstanding() } })
+            ) { [weak self] _ in MainActor.assumeIsolated { self?.send(.interrupt(.locked)) } })
         }
     }
 
@@ -291,14 +259,12 @@ final class AcceptanceApp: NSObject, NSApplicationDelegate, NSWindowDelegate {
     func windowWillClose(_ notification: Notification) { NSApp.terminate(nil) }
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { true }
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
-        stopping = true
-        cancelOutstanding()
+        send(.terminate)
         return .terminateNow
     }
 
     func applicationWillTerminate(_ notification: Notification) {
-        stopping = true
-        cancelOutstanding()
+        send(.terminate)
         for observer in workspaceObservers { NSWorkspace.shared.notificationCenter.removeObserver(observer) }
         for observer in distributedObservers { DistributedNotificationCenter.default().removeObserver(observer) }
     }
@@ -314,7 +280,9 @@ final class AcceptanceApp: NSObject, NSApplicationDelegate, NSWindowDelegate {
     func applicationSupportsSecureRestorableState(_ app: NSApplication) -> Bool { false }
 }
 
-let application = NSApplication.shared
-let delegate = AcceptanceApp()
-application.delegate = delegate
-application.run()
+MainActor.assumeIsolated {
+    let application = NSApplication.shared
+    let delegate = AcceptanceApp()
+    application.delegate = delegate
+    withExtendedLifetime(delegate) { application.run() }
+}

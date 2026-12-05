@@ -125,7 +125,7 @@ def validated_output(raw):
 
 
 def build(output, profile_path, identity, bundle_id, entitlements, certs):
-    sources = [SOURCE / "KeyStore.swift", SOURCE / "main.swift"]
+    sources = [SOURCE / "AcceptanceState.swift", SOURCE / "KeyStore.swift", SOURCE / "main.swift"]
     if not all(path.is_file() for path in sources):
         raise Rejected("native Swift acceptance sources missing")
     architecture = platform.machine()

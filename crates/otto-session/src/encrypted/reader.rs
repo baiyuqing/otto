@@ -4,11 +4,11 @@ use chacha20poly1305::{Tag, XNonce, aead::AeadInPlace};
 use zeroize::Zeroizing;
 
 use super::{
-    ChainState, CodecError, Context, MAX_CONTAINER_BYTES, MAX_RECORD_BYTES, MAX_RECORDS,
-    PlaintextRecord, SessionKey, TAG_BYTES, Writer,
+    CodecError, Context, MAX_CONTAINER_BYTES, MAX_RECORD_BYTES, MAX_RECORDS, PlaintextRecord,
+    SessionKey, TAG_BYTES, Writer, WriterState,
     framing::{
-        FILE_PREFIX, FRAME_BYTES, FrameKind, LENGTH, NONCE, PREVIOUS_TAG, SEQUENCE, aad,
-        frame_prefix, header_plaintext, next_state,
+        FILE_PREFIX, FRAME_BYTES, LENGTH, NONCE, PREVIOUS_TAG, SEQUENCE, aad, frame_prefix,
+        header_plaintext,
     },
 };
 
@@ -92,13 +92,13 @@ pub fn verify<'key>(
         return Err(CodecError::Invalid);
     }
     let mut offset = FILE_PREFIX.len();
-    let mut state = ChainState::EMPTY;
+    let mut state = WriterState::AwaitingHeader;
     let mut records = Vec::new();
     while offset < input.len() {
-        if state.next_sequence > MAX_RECORDS {
+        if state.chain().next_sequence > MAX_RECORDS {
             return Err(CodecError::LimitExceeded);
         }
-        let header = state.next_sequence == 0;
+        let header = matches!(state, WriterState::AwaitingHeader);
         let remaining = &input[offset..];
         let prefix = &remaining[..remaining.len().min(FRAME_BYTES)];
         validate_prefix(expected, state, prefix)?;
@@ -135,13 +135,9 @@ pub fn verify<'key>(
             records.push(PlaintextRecord(plaintext));
         }
         offset += frame_length;
-        state = next_state(
-            state,
-            tag.try_into().map_err(|_| CodecError::Invalid)?,
-            offset,
-        );
+        state = state.advance(tag.try_into().map_err(|_| CodecError::Invalid)?, offset);
     }
-    if state.next_sequence == 0 {
+    if matches!(state, WriterState::AwaitingHeader) {
         return Err(CodecError::Invalid);
     }
     Ok(Verification::Complete(VerifiedContainer {
@@ -155,28 +151,23 @@ pub fn verify<'key>(
 }
 
 fn incomplete<'key>(
-    state: ChainState,
+    state: WriterState,
     records: Vec<PlaintextRecord>,
 ) -> Result<Verification<'key>, CodecError> {
-    if state.next_sequence == 0 {
+    let WriterState::Appending(chain) = state else {
         return Err(CodecError::Invalid);
-    }
+    };
     Ok(Verification::IncompleteTail(VerifiedPrefix {
         records,
-        verified_bytes: state.bytes,
+        verified_bytes: chain.bytes,
     }))
 }
 
 /// Check known structural bytes EVEN for a partial prefix. A damaged sequence,
 /// reserved byte, purpose or previous tag is invalid, never a benign tail.
-fn validate_prefix(context: &Context, state: ChainState, prefix: &[u8]) -> Result<(), CodecError> {
-    let header = state.next_sequence == 0;
-    let kind = if header {
-        FrameKind::Header
-    } else {
-        FrameKind::Record
-    };
-    let expected = frame_prefix(kind, context, state, 0, [0; 24]);
+fn validate_prefix(context: &Context, state: WriterState, prefix: &[u8]) -> Result<(), CodecError> {
+    let header = matches!(state, WriterState::AwaitingHeader);
+    let expected = frame_prefix(state.kind(), context, state.chain(), 0, [0; 24]);
     for range in [0..4, SEQUENCE, PREVIOUS_TAG] {
         for i in range {
             if let Some(byte) = prefix.get(i)

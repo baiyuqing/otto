@@ -116,6 +116,29 @@ class ProfileTests(unittest.TestCase):
                 self.assertIn("mismatch", stderr.getvalue())
                 self.assertNotIn("Synthetic", stderr.getvalue())
 
+    def test_packager_compiles_state_machine_not_test_runner(self):
+        with tempfile.TemporaryDirectory(dir=self.build_root) as temp:
+            directory = Path(temp)
+            profile = directory / "synthetic.mobileprovision"
+            profile.write_bytes(b"synthetic profile; no real signing")
+
+            def command(command, **kwargs):
+                if command[:4] == ["codesign", "-d", "--entitlements", ":-"]:
+                    return plistlib.dumps({})
+                if command[:2] == ["codesign", "-d"] and command[2].startswith("--extract-certificates="):
+                    Path(command[2].split("=", 1)[1] + "0").write_bytes(b"synthetic certificate")
+                return b""
+
+            with mock.patch.object(b, "run", side_effect=command) as run, \
+                    mock.patch.object(b.platform, "machine", return_value="arm64"):
+                b.build(directory / "Acceptance.app", profile, "unused synthetic identity", APP,
+                        {}, [b"synthetic certificate"])
+            compiler = run.call_args_list[0].args[0]
+            sources = [Path(argument).name for argument in compiler if argument.endswith(".swift")]
+            self.assertEqual(sources, ["AcceptanceState.swift", "KeyStore.swift", "main.swift"])
+            self.assertNotIn("StateTests.swift", sources)
+            self.assertTrue((directory / "Acceptance.app/Contents/Info.plist").is_file())
+
     def test_output_prevents_overwrite_hidden_and_symlink(self):
         with self.assertRaises(b.Rejected):
             b.validated_output(str(self.checkout / 'test.app'))

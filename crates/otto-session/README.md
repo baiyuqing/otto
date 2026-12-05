@@ -41,8 +41,19 @@ including abandoned-write retries. Associated data binds version, session,
 workspace, purpose, canonical record length, contiguous sequence and previous
 tag. A `PendingRecord` exposes ciphertext only and advances its uniquely
 borrowed writer only on consuming `commit`, after the adapter confirms durable
-I/O. Failed preparation does not mutate the chain. Unknown I/O outcome must
-poison the adapter; it is never permission to auto-replay an append.
+I/O. Explicit writer phases distinguish the uncommitted header from the
+appendable authenticated chain. Failed preparation does not mutate the chain;
+pre-I/O limit rejection remains retryable. The pinned journal adapter revokes
+append permission before attempting a write and permanently poisons that handle
+on unknown I/O outcome (including disk-full, short write and sync error); it
+never auto-replays an append. Reopening requires complete verification.
+Create rejects an already-published ID before allocating a new temporary file.
+Concurrent creators still rely on exclusive publication, not on that check.
+A losing concurrent publication or an interrupted create can leave a ciphertext
+temporary file behind. The current pinned root interface has no
+inode-conditional unlink, so this draft does not attempt cleanup that could
+remove a replacement or an ambiguously published file. Operators must not
+blindly sweep temporary files while another writer may be creating sessions.
 
 `verify` checks the entire bounded container before returning any plaintext.
 Complete input returns `VerifiedContainer`, whose `into_parts` moves verified

@@ -4,16 +4,18 @@
 //! A `UnixListener` on a temporary path stands in for the Herdr server, so
 //! these tests need no Herdr, no provider and no network. The request shapes
 //! asserted here are the ones `herdr api schema` publishes for
-//! `pane.report_agent`, `pane.report_agent_session` and `pane.release_agent`.
+//! `pane.report_agent`, `pane.report_agent_session`, `pane.report_metadata` and
+//! `pane.release_agent`.
 
 use std::path::PathBuf;
 use std::time::Duration;
 
 use otto_core::agent::Event;
+use otto_core::approval::ApprovalMode;
 use otto_core::approval::{
     ApplicationState, Authority, Choice, Kind, Request, Scope, State as ApprovalState, Subject,
 };
-use otto_platform::herdr::{Config, Reporter, SessionRef};
+use otto_platform::herdr::{Config, Metadata, Reporter, SessionRef};
 use serde_json::{Value, json};
 use tokio::io::{AsyncBufReadExt, BufReader};
 use tokio::net::UnixListener;
@@ -301,4 +303,74 @@ async fn an_unreachable_socket_changes_nothing() {
     tokio::time::timeout(Duration::from_secs(2), reporter.release())
         .await
         .expect("release returns even when Herdr is gone");
+}
+
+fn metadata(model: &str, approval: ApprovalMode) -> Metadata {
+    Metadata {
+        model: model.to_owned(),
+        approval: Some(approval),
+    }
+}
+
+/// Metadata follows the first `pane.report_agent`, carries only the model and
+/// the approval mode, and is sent again only when one of them changes.
+#[tokio::test]
+async fn metadata_follows_the_pane_claim_and_repeats_only_on_change() {
+    let mut herdr = fake_herdr();
+    let reporter = Reporter::start_with_debounce(herdr.config(), Duration::from_millis(50));
+    let session = session();
+
+    reporter.ready(&session);
+    reporter.report_metadata(&metadata("claude-sonnet-5-5", ApprovalMode::Auto));
+
+    let claimed = herdr.next().await;
+    assert_eq!(claimed["method"], "pane.report_agent");
+    assert_eq!(herdr.next().await["method"], "pane.report_agent_session");
+
+    let first = herdr.next().await;
+    assert_eq!(first["method"], "pane.report_metadata");
+    assert_eq!(
+        first["params"],
+        json!({
+            "pane_id": "w1:p1",
+            "source": "custom:otto",
+            "agent": "otto",
+            "seq": first["params"]["seq"],
+            "state_labels": { "blocked": "needs approval" },
+            "tokens": { "model": "claude-sonnet-5-5", "approval": "auto" },
+        })
+    );
+    assert!(
+        first["params"]["seq"].as_u64() > claimed["params"]["seq"].as_u64(),
+        "the metadata seq is higher than the claim's"
+    );
+
+    // The same values again, at the start of a turn: nothing is sent for them.
+    reporter.report_metadata(&metadata("claude-sonnet-5-5", ApprovalMode::Auto));
+    reporter.observe(&Event::AgentStarted, &session);
+    let next = herdr.next().await;
+    assert_eq!(next["method"], "pane.report_agent");
+    assert_eq!(next["params"]["state"], "working");
+    let quiet = tokio::time::timeout(Duration::from_millis(200), herdr.requests.recv()).await;
+    assert!(quiet.is_err(), "unchanged metadata is not repeated");
+
+    // A model switch changes one token and the report carries both.
+    reporter.report_metadata(&metadata("local/big", ApprovalMode::Auto));
+    let second = herdr.next().await;
+    assert_eq!(second["method"], "pane.report_metadata");
+    assert_eq!(
+        second["params"]["tokens"],
+        json!({ "model": "local/big", "approval": "auto" })
+    );
+    assert!(second["params"]["seq"].as_u64() > first["params"]["seq"].as_u64());
+
+    // An approval mode change is reported too.
+    reporter.report_metadata(&metadata("local/big", ApprovalMode::Manual));
+    let third = herdr.next().await;
+    assert_eq!(third["params"]["tokens"]["approval"], "manual");
+    for report in [&first, &second, &third] {
+        assert!(report["params"].get("title").is_none());
+        assert!(report["params"].get("display_agent").is_none());
+        assert!(report["params"].get("ttl_ms").is_none());
+    }
 }

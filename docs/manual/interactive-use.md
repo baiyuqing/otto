@@ -675,6 +675,18 @@ pane appears with the agent label `otto` and these states:
 - Otto reports the session file and the command that resumes it
   (`otto --resume <session file>`), which is what Herdr needs to restore the
   session after its server restarts. Otto itself never depends on that.
+- Otto also reports display metadata with `pane.report_metadata`, which does
+  not change the pane's state. Two tokens appear in Herdr: `model` is the model
+  identifier the Otto footer shows (for example `claude-sonnet-5-5`), and
+  `approval` is the approval mode (`manual`, `auto` or `yolo`). The `blocked`
+  state is labeled `needs approval`; Otto does not relabel other states. Otto
+  sends the tokens after the pane becomes `otto`, at the start of each turn,
+  and after a model switch or a `/permissions` change, but only when a value
+  differs from the one last sent. A value that is empty, longer than 64
+  characters or contains a control character is not sent; Otto clears that
+  token in Herdr instead. The metadata
+  contains no prompt, tool argument, file path, session title or approval
+  text, and there is no setting to turn it off.
 - Reporting happens only inside a Herdr pane, and only for the frontend that is
   the pane's agent: `otto serve`, `otto acp`, `otto --attach` and `--prompt`
   runs do not report.

@@ -375,6 +375,11 @@ commit ledger; Git and release tags retain the full history. See the
 
 ### Changed
 
+- In a Herdr TUI pane, Otto reports the model identifier and the approval mode
+  as sidebar tokens through `pane.report_metadata` and labels the `blocked`
+  state `needs approval`. The tokens are re-sent after a model switch or an
+  approval mode change; they contain no prompt, tool argument or path.
+
 - The no-progress guard now stops a turn when a cycle of 2 to 8 read-only calls
   repeats with unchanged results, whether the results succeed or fail; before,
   only cycles of 2 to 4 calls that contained a failed result were stopped. The

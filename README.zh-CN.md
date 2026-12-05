@@ -20,7 +20,7 @@ Otto 帮你研究、写作、规划、编程和处理日常任务。可从终端
 
 ## 架构
 
-[![otto 架构：并列前端、运行时内部五层及独立支撑包](docs/architecture/otto-architecture.png?v=0a730279-axonometric-1)](docs/architecture/otto-architecture.svg)
+[![otto 架构：并列前端、运行时内部五层及独立支撑包](docs/architecture/otto-architecture.png?v=66e88053-axonometric-1)](docs/architecture/otto-architecture.svg)
 
 [代码组织（英文）](docs/code-organization.md) · [SVG 矢量图](docs/architecture/otto-architecture.svg) · [可编辑 HTML](docs/architecture/otto-architecture.html)
 

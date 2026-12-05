@@ -18,7 +18,7 @@ not a local model.
 
 ## Architecture
 
-[![otto architecture: parallel frontend crates, five runtime layers and independent support packages](docs/architecture/otto-architecture.png?v=0a730279-axonometric-1)](docs/architecture/otto-architecture.svg)
+[![otto architecture: parallel frontend crates, five runtime layers and independent support packages](docs/architecture/otto-architecture.png?v=66e88053-axonometric-1)](docs/architecture/otto-architecture.svg)
 
 [Code organization](docs/code-organization.md) · [SVG](docs/architecture/otto-architecture.svg) · [Editable HTML](docs/architecture/otto-architecture.html)
 

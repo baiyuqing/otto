@@ -52,6 +52,7 @@ mod attach;
 mod delete;
 mod eval_gate;
 mod process;
+mod program_resume;
 mod session_setup;
 mod subcommands;
 pub use process::*;

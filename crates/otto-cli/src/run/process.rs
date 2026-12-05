@@ -665,7 +665,9 @@ pub async fn run_with_extensions(
             console.run_once(&prompt, cancel).await
         }
         Frontend::Repl => {
-            let mut console = if terminal {
+            let repl_flag = options.ui.trim().eq_ignore_ascii_case("repl");
+            let resume = program_resume::reporter(terminal, repl_flag, &workspace_path);
+            let console = if terminal {
                 Repl::with_program_status(
                     &controller,
                     Box::new(&mut *stdout),
@@ -674,13 +676,14 @@ pub async fn run_with_extensions(
             } else {
                 Repl::new(&controller, Box::new(&mut *stdout), Box::new(&mut *stderr))
             };
-            console.run(stdin, cancel).await
+            console.with_program_resume(resume).run(stdin, cancel).await
         }
         Frontend::Tui => {
             otto_terminal::tui::run_with_observer_bindings(
                 &controller,
                 cancel,
                 &loaded.config.ui.observer,
+                program_resume::reporter(terminal, false, &workspace_path),
             )
             .await
         }

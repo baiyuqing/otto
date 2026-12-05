@@ -3,4 +3,5 @@
 //! runtime and on `otto-client` for the `--attach` mode.
 
 pub mod cli;
+pub mod program_resume;
 pub mod tui;

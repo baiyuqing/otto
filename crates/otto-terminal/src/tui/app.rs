@@ -172,6 +172,8 @@ pub(crate) struct App {
     /// Approvals that arrived as events while a surface deferred them.
     deferred_approvals: Vec<features::Approval>,
     pub(super) program_status: super::program_status::Status,
+    /// OSC 7577 resume command; disabled unless the entry point enables it.
+    pub(super) program_resume: crate::program_resume::ProgramResume,
 }
 impl Deref for App {
     type Target = Composer;
@@ -284,6 +286,7 @@ impl App {
             approval_snapshot: Vec::new(),
             deferred_approvals: Vec::new(),
             program_status: super::program_status::Status::default(),
+            program_resume: Default::default(),
         };
         app.refresh_tasks(backend);
         app

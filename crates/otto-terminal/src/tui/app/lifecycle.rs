@@ -89,6 +89,34 @@ impl App {
             self.program_status.enable();
         }
     }
+    /// Reports the local session file as the resume command when it changed.
+    /// Called from the loops that own the terminal, so the sequence never
+    /// interleaves with a frame.
+    pub(crate) fn report_program_resume(&mut self, backend: &Backend<'_>) {
+        if let Backend::Local(controller) = backend
+            && self.program_resume.is_active()
+        {
+            let path = controller.session_file_path();
+            self.program_resume
+                .observe(&mut std::io::stdout().lock(), &path);
+        }
+    }
+
+    /// Reports the resume command again after the process regained the terminal.
+    pub(crate) fn report_program_resume_again(&mut self, backend: &Backend<'_>) {
+        if let Backend::Local(controller) = backend
+            && self.program_resume.is_active()
+        {
+            let path = controller.session_file_path();
+            self.program_resume
+                .observe_again(&mut std::io::stdout().lock(), &path);
+        }
+    }
+
+    /// Withdraws the resume command: the user ended the program.
+    pub(crate) fn end_program_resume(&mut self) {
+        self.program_resume.end(&mut std::io::stdout().lock());
+    }
     pub fn start_turn(&mut self) {
         self.invalidate_local_status();
         self.report_program_status(otto_platform::program_status::State::Working);

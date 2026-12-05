@@ -339,6 +339,16 @@ commit ledger; Git and release tags retain the full history. See the
   Enabled by default for interactive terminals, without a Rex dependency or
   new approval channel; restart the rebuilt terminal client after upgrading.
 
+- The local TUI and REPL report `otto --resume <session file>` and the
+  workspace directory to a terminal that supports the Program Resume Protocol
+  (OSC 7577), so Rex can start the session again after the terminal server
+  restarts. The report is sent when a session file exists or changes and after
+  a suspend, and is withdrawn when you exit with `/exit` or the TUI exit
+  keys. Otto removes `OSC7577_TOKEN` from the environment of every program it
+  starts. Rex resumes the command only when a `resume.trust` rule in the user's
+  Rex `init.lua` names it. See
+  [Rex session resume](docs/manual/interactive-use.md#rex-session-resume).
+
 - Built-in context limits recognize OpenAI `gpt-6.2-sol` and `gpt-6.2-astra`
   (1,050,000 context, 922,000 hard input, 128,000 output tokens), retaining
   the conservative 272,000-token working window. The provider guide shows

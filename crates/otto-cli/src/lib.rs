@@ -13,6 +13,7 @@ pub mod mcp;
 pub mod memory_command;
 pub mod panic_cleanup;
 pub mod plugin;
+pub mod resume_token;
 pub mod run;
 pub mod sandbox_setup;
 pub mod serve;

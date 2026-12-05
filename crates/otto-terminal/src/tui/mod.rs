@@ -80,14 +80,17 @@ pub async fn run(
     controller: &Arc<Controller>,
     cancel: &CancellationToken,
 ) -> Result<(), ReplError> {
-    run_with_observer_bindings(controller, cancel, &Default::default()).await
+    run_with_observer_bindings(controller, cancel, &Default::default(), Default::default()).await
 }
 
 /// Runs the TUI with client-local observer keys, validated before raw mode.
+/// `resume` reports the command that resumes the session to a supporting
+/// terminal; pass a default value to report nothing.
 pub async fn run_with_observer_bindings(
     controller: &Arc<Controller>,
     cancel: &CancellationToken,
     bindings: &otto_core::config::ui::ObserverBindings,
+    resume: crate::program_resume::ProgramResume,
 ) -> Result<(), ReplError> {
     let bindings = observer::bindings::Bindings::parse(bindings)
         .map_err(|error| io_error(io::Error::new(io::ErrorKind::InvalidInput, error)))?;
@@ -99,7 +102,15 @@ pub async fn run_with_observer_bindings(
     }
     let title = terminal_title::TerminalTitle::enter().await;
     let mut keys = spawn_key_reader();
-    let result = run_app(&mut terminal, controller, cancel, &mut keys, bindings).await;
+    let result = run_app(
+        &mut terminal,
+        controller,
+        cancel,
+        &mut keys,
+        bindings,
+        resume,
+    )
+    .await;
     drop(title);
     let _ = input.restore_terminal();
     let _ = ratatui::try_restore();
@@ -197,10 +208,12 @@ async fn run_app<B: Backend>(
     cancel: &CancellationToken,
     keys: &mut mpsc::Receiver<TuiEvent>,
     bindings: observer::bindings::Bindings,
+    resume: crate::program_resume::ProgramResume,
 ) -> Result<(), ReplError> {
     let backend = app::Backend::Local(controller);
     let mut app = App::new(&backend);
     app.observer.bindings = bindings;
+    app.program_resume = resume;
     app.enable_program_status::<B>();
     app.driver = Some(backend::Driver::new(backend::Connection::Local(
         Arc::clone(controller),
@@ -225,6 +238,7 @@ async fn run_app<B: Backend>(
         for text in controller.take_notices() {
             app.push_system(text);
         }
+        app.report_program_resume(&backend);
         let session_id = app.info.session_id.clone();
         if session_id != restored_session {
             restored_session = session_id;
@@ -325,6 +339,9 @@ async fn run_app<B: Backend>(
             should_redraw = true;
             match action {
                 Action::Exit => {
+                    // A user decision; a signal or a lost terminal leaves the
+                    // record in place for the terminal to resume.
+                    app.end_program_resume();
                     drain_writes(&mut app).await;
                     return Ok(());
                 }
@@ -523,6 +540,7 @@ async fn apply_input<B: Backend>(
             let result = job_control::suspend(terminal).await;
             app.program_status.resume();
             app.program_status.flush_stdout();
+            app.report_program_resume_again(backend);
             result?;
             Ok(None)
         }

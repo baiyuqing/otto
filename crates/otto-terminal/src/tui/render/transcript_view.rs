@@ -31,9 +31,9 @@ pub(super) struct TranscriptState<'s> {
     pub(super) selection: &'s mut TranscriptSelection,
 }
 
-/// Steering and queued-input messages shown under the transcript, as
-/// `[Sent to current turn] ...`, `[Queued for current turn] ...` and
-/// `[Queued next input] ...`.
+/// Steering messages shown under the transcript, as
+/// `[Sent to current turn] ...` and `[Queued for current turn] ...`. Queued
+/// next inputs are pinned above the composer instead.
 pub(super) fn pending_messages(app: &App) -> Vec<String> {
     app.pending_steers
         .iter()
@@ -45,12 +45,6 @@ pub(super) fn pending_messages(app: &App) -> Vec<String> {
             };
             format!("[{label}] {}", message.text)
         })
-        .chain(
-            app.queued_input
-                .text()
-                .filter(|_| app.queued_input.local_input_id().is_none())
-                .map(|text| format!("[Queued next input] {text}")),
-        )
         .collect()
 }
 

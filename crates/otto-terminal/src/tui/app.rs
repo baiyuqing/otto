@@ -38,6 +38,8 @@ mod image_draft;
 mod keys;
 mod lifecycle;
 mod observer;
+mod pinned_input;
+pub(crate) use pinned_input::{InputPhase, PinnedRow, SendOutcome};
 mod queued_input;
 mod requests;
 mod submission;
@@ -114,6 +116,7 @@ pub(crate) struct App {
     pub composer: Composer,
     pub(super) draft_images: Vec<otto_core::model::Block>,
     pub(super) queued_input: queued_input::QueuedInput,
+    pub(super) pinned_inputs: pinned_input::PinnedInputs,
     pub(super) noticed_unresolved_inputs: std::collections::HashSet<(String, String, String)>,
     /// The latest successful model or reasoning selection, kept as one
     /// single-line item per banner row instead of appended to the transcript.
@@ -240,6 +243,7 @@ impl App {
             composer,
             draft_images: Vec::new(),
             queued_input: Default::default(),
+            pinned_inputs: Default::default(),
             noticed_unresolved_inputs: Default::default(),
             composer_notice: None,
             memory_trend: Default::default(),

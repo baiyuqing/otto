@@ -115,22 +115,24 @@ async fn queued_guidance_is_visible_until_consumed_once_in_local_and_attached_fr
 async fn next_input_is_transient_and_consumption_replaces_queued_projection() {
     let (_workspace, _sessions, mut app) = app_fixture().await;
     app.queued_input.queue("next prompt".into(), None);
-    assert!(main_conversation(&mut app).contains("[Queued next input] next prompt"));
+    let rows = screen_rows(&mut app, 100, 32);
+    assert!(rows.iter().any(|row| row.contains("next prompt")));
+    assert!(rows.iter().all(|row| !row.contains("[Queued next input]")));
     assert!(app.entries.is_empty());
     let remote = crate::tui::attach::Remote::offline(Vec::new());
     app.submit_queued_input(
         &AppBackend::Attach(&remote),
         &tokio_util::sync::CancellationToken::new(),
     );
-    let screen = main_conversation(&mut app);
+    let screen = screen_rows(&mut app, 100, 32).join("\n");
     assert_eq!(
         screen.matches("next prompt").count(),
         1,
         "consumption renders only actual prompt: {screen}"
     );
     assert!(
-        !screen.contains("[Queued next input]"),
-        "consumed next input cannot keep queued label: {screen}"
+        !screen.contains("Queued 1"),
+        "consumed next input cannot keep a queued row: {screen}"
     );
 }
 

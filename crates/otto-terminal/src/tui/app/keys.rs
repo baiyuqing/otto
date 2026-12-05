@@ -283,9 +283,6 @@ impl App {
                     "[{id}] withdrawal status save failed: {error}; /inputs"
                 ));
             }
-            if let Some(entry) = self.entries.iter_mut().find(|entry| entry.input_id == id) {
-                entry.input_label = format!("[{id}] Tui / Queued / withdrawn");
-            }
             self.push_system(format!("[{id}] withdrawn; no turn started"));
         }
         self.awaiting_user_echo = None;

@@ -23,11 +23,11 @@ impl QueuedInput {
             None => QueuedItem::Prompt(text),
         }
     }
+    pub(crate) fn items(&self) -> impl Iterator<Item = &QueuedItem> {
+        self.0.iter()
+    }
     pub(crate) fn is_queued(&self) -> bool {
         !self.0.is_empty()
-    }
-    pub(crate) fn len(&self) -> usize {
-        self.0.len()
     }
     pub(crate) fn is_prompt(&self) -> bool {
         matches!(
@@ -35,6 +35,7 @@ impl QueuedInput {
             Some(QueuedItem::Prompt(_) | QueuedItem::LocalPrompt { .. })
         )
     }
+    #[cfg(test)]
     pub(crate) fn text(&self) -> Option<&str> {
         match self.0.front()? {
             QueuedItem::None => None,

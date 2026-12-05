@@ -8,6 +8,7 @@ use unicode_width::UnicodeWidthChar;
 
 use crate::tui::app::App;
 use crate::tui::layout::{INPUT_BOX_THRESHOLD, escape_single_line_text};
+use crate::tui::render::pinned_input_view::pinned_input_lines;
 
 /// Reserve `❯ ` on the first visible line and align continuation lines with the text.
 const COMPOSER_GUTTER: u16 = 2;
@@ -31,7 +32,9 @@ pub(crate) fn queued_banner_style() -> Style {
         .add_modifier(Modifier::BOLD)
 }
 
-pub(super) fn composer_banner_lines(app: &App) -> Vec<Line<'static>> {
+/// Banner rows for a banner `width` columns wide that may use at most
+/// `max_rows` rows. The pinned input rows take the rows the other lines leave.
+pub(super) fn composer_banner_lines(app: &App, width: u16, max_rows: u16) -> Vec<Line<'static>> {
     let style = queued_banner_style();
     let mut lines: Vec<_> = app
         .composer_notice_lines()
@@ -49,21 +52,6 @@ pub(super) fn composer_banner_lines(app: &App) -> Vec<Line<'static>> {
             "Guidance queued · Ctrl+U recall to edit",
             style,
         ));
-    } else if app.queued_input.is_queued() {
-        let kind = if app.queued_input.local_input_id().is_some() {
-            "local input"
-        } else if app.queued_input.is_prompt() {
-            "prompt"
-        } else {
-            "command"
-        };
-        lines.push(Line::styled(
-            format!(
-                "{} queued (next: {kind}) · Ctrl+U withdraw next",
-                app.queued_input.len()
-            ),
-            style,
-        ));
     }
     if !app.draft_images.is_empty() {
         let labels = (1..=app.draft_images.len())
@@ -78,6 +66,10 @@ pub(super) fn composer_banner_lines(app: &App) -> Vec<Line<'static>> {
             Line::styled("◆ NEW MESSAGES BELOW · Ctrl+End to jump to bottom", style),
         );
     }
+    let max_rows = usize::from(max_rows);
+    lines.truncate(max_rows);
+    let free = max_rows - lines.len();
+    lines.extend(pinned_input_lines(app, width, free));
     lines
 }
 

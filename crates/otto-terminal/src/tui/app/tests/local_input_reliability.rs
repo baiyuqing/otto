@@ -446,9 +446,14 @@ async fn long_busy_input_is_not_subjected_to_steering_admission_limits() {
     assert!(!controller.has_input(&record.id));
     assert_eq!(record.text, text);
     assert!(
-        app.entries
+        app.entries.iter().all(|entry| entry.input_id != record.id),
+        "a queued input is pinned above the composer, not a transcript entry"
+    );
+    assert!(
+        app.pinned_inputs
+            .rows(&app.queued_input)
             .iter()
-            .any(|entry| entry.raw == text && entry.input_id == record.id)
+            .any(|row| { row.input_id.as_deref() == Some(record.id.as_str()) && row.text == text })
     );
 }
 
@@ -510,7 +515,15 @@ async fn interrupt_enter_prioritizes_without_steering_and_withdraw_keeps_draft()
     assert!(
         app.entries
             .iter()
-            .any(|entry| entry.raw == "interrupt next" && entry.input_label.contains("withdrawn"))
+            .any(|entry| entry.raw.contains("withdrawn; no turn started")),
+        "the withdrawn input is reported in the transcript"
+    );
+    assert!(
+        app.pinned_inputs
+            .rows(&app.queued_input)
+            .iter()
+            .all(|row| row.text != "interrupt next"),
+        "the withdrawn row leaves the pinned rows"
     );
     app.end_turn();
     for expected in ["first", "second"] {
@@ -546,7 +559,7 @@ async fn ctrl_u_with_nothing_queued_clears_the_draft_of_a_busy_local_app() {
 }
 
 #[tokio::test]
-async fn queued_body_is_visible_immediately_and_delivery_updates_only_its_id() {
+async fn queued_body_is_pinned_and_delivery_appends_only_its_id() {
     let (_workspace, _sessions, controller, mut app) = local().await;
     app.start_turn();
     for _ in 0..2 {
@@ -562,44 +575,35 @@ async fn queued_body_is_visible_immediately_and_delivery_updates_only_its_id() {
         .unwrap();
     let rendered = format!("{}", terminal.backend());
     assert_eq!(rendered.matches("same body").count(), 2);
-    assert_eq!(rendered.matches("second line").count(), 2);
+    assert_eq!(
+        rendered.matches("same body…").count(),
+        2,
+        "a multi-line text shows its first line and an ellipsis"
+    );
+    assert_eq!(rendered.matches("second line").count(), 0);
     assert!(rendered.contains("Ctrl+U"));
-    for record in &records {
-        let entry = app
-            .entries
+    assert!(
+        app.entries
             .iter()
-            .find(|entry| entry.input_id == record.id)
-            .unwrap();
-        assert_eq!(entry.raw, record.text);
-        assert!(entry.input_label.contains("queued"));
-    }
+            .all(|entry| entry.kind != Some(EntryKind::User)),
+        "queued inputs are not transcript entries"
+    );
     app.apply_event(&WireEvent {
         event_type: USER_MESSAGE.into(),
         text: records[0].text.clone(),
         input_id: records[0].id.clone(),
         ..Default::default()
     });
+    let users: Vec<_> = app
+        .entries
+        .iter()
+        .filter(|entry| entry.kind == Some(EntryKind::User))
+        .collect();
     assert_eq!(
-        app.entries
-            .iter()
-            .filter(|entry| entry.kind == Some(EntryKind::User))
-            .count(),
-        2
+        users.len(),
+        1,
+        "only the delivered input is in the transcript"
     );
-    assert!(
-        app.entries
-            .iter()
-            .find(|entry| entry.input_id == records[0].id)
-            .unwrap()
-            .input_label
-            .contains("delivered")
-    );
-    assert!(
-        app.entries
-            .iter()
-            .find(|entry| entry.input_id == records[1].id)
-            .unwrap()
-            .input_label
-            .contains("queued")
-    );
+    assert_eq!(users[0].input_id, records[0].id);
+    assert!(users[0].input_label.contains("delivered"));
 }

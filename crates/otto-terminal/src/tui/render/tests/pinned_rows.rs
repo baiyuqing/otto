@@ -107,18 +107,23 @@ async fn queued_input_is_pinned_in_a_banded_row_above_the_composer() {
     assert!(rows[divider + 1].contains('❯'));
     app.queued_input.queue("next prompt".into(), None);
     let rows = screen_rows(&mut app, width, height);
+    let header = rows
+        .iter()
+        .position(|row| row.contains("Queued 2 · Ctrl+U withdraw next"))
+        .unwrap_or_else(|| panic!("{rows:?}"));
+    assert!(rows[header + 1].contains("/memory search vim"), "{rows:?}");
+    assert!(rows[header + 2].contains("next prompt"), "{rows:?}");
     assert!(
-        rows.iter()
-            .any(|row| row.contains("2 queued (next: command)")),
+        rows[header + 3].contains("Enter no action · Esc cancels turn"),
         "{rows:?}"
     );
     app.queued_input.withdraw();
     let rows = screen_rows(&mut app, width, height);
     assert!(
-        rows.iter()
-            .any(|row| row.contains("1 queued (next: prompt)")),
+        rows.iter().any(|row| row.contains("Queued 1 · Ctrl+U")),
         "{rows:?}"
     );
+    assert!(rows.iter().all(|row| !row.contains("/memory search vim")));
 }
 
 /// Guidance the active turn has accepted but not delivered is pinned above

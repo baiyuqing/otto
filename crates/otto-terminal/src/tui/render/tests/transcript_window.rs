@@ -99,17 +99,24 @@ async fn windowed_transcript_matches_the_full_list_at_every_scroll() {
 }
 
 #[tokio::test]
-async fn windowed_transcript_scrolls_through_queued_input_rows() {
+async fn windowed_transcript_scrolls_through_pending_guidance_rows() {
     let (_workspace, _sessions, mut app) = app_fixture().await;
     for index in 0..6 {
         app.push_system(format!("note {index}"));
     }
-    app.queued_input.queue("queued text".into(), None);
+    app.pending_steers
+        .push(otto_core::agent::steering::Message {
+            input_provenance: None,
+            id: 1,
+            text: "queued text".into(),
+            status: otto_core::agent::steering::Status::Queued,
+            input_id: "input-1".into(),
+        });
     let (width, height) = (50u16, 6u16);
     let queued = transcript::lines(
         &[Entry {
             kind: Some(EntryKind::User),
-            raw: "[Queued next input] queued text".into(),
+            raw: "[Queued for current turn] queued text".into(),
             ..Entry::default()
         }],
         false,

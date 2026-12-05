@@ -125,6 +125,8 @@ impl App {
         match self.queued_input.take() {
             QueuedItem::None => None,
             QueuedItem::LocalPrompt { text, input_id } => {
+                self.pinned_inputs
+                    .start_sending(input_id.clone(), text.clone());
                 self.optimistic_user_echo = Some(text.clone());
                 self.awaiting_user_echo = Some(text.clone());
                 Some(Action::LocalPrompt {
@@ -190,6 +192,7 @@ impl App {
                         .ok_or_else(|| "Input ID not found in this session; use /inputs".into())
                 }) {
                     Ok(record) => {
+                        self.pinned_inputs.remove(&record.id);
                         self.composer.set_input(&record.text);
                         self.push_system(format!("[{}] recovered as a draft only; check /inputs and effects before Enter (a new ID). Nothing was replayed.", record.id));
                     }
@@ -216,23 +219,19 @@ impl App {
             };
             match controller.prepare_input(&current, delivery) {
                 Ok(record) => {
-                    self.entries.push(Entry {
-                        id: format!("input-{}", record.id),
-                        input_id: record.id.clone(),
-                        kind: Some(EntryKind::User),
-                        raw: current.clone(),
-                        input_label: format!(
-                            "[{}] Tui / {:?} / {}",
-                            record.id,
-                            delivery,
-                            if delivery == otto_core::model::InputDelivery::Queued {
-                                "queued · Ctrl+U withdraw next"
-                            } else {
-                                "pending"
-                            }
-                        ),
-                        ..Default::default()
-                    });
+                    // A queued input becomes a transcript entry when its
+                    // `user_message` arrives; until then it is pinned above
+                    // the composer.
+                    if delivery == otto_core::model::InputDelivery::Direct {
+                        self.entries.push(Entry {
+                            id: format!("input-{}", record.id),
+                            input_id: record.id.clone(),
+                            kind: Some(EntryKind::User),
+                            raw: current.clone(),
+                            input_label: format!("[{}] Tui / {delivery:?} / pending", record.id),
+                            ..Default::default()
+                        });
+                    }
                     local_id = Some(record.id);
                 }
                 Err(error) => {

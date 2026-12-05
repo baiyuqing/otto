@@ -39,6 +39,7 @@ pub(crate) const MAX_PENDING_BYTES: usize = 8 << 20;
 pub(crate) const MAX_STREAM_READ_BYTES: usize = 1 << 20;
 const LONG_POLL_TIMEOUT: Duration = Duration::from_secs(30);
 const SSE_LIFETIME: Duration = Duration::from_secs(60);
+const SEGMENT_WAIT: Duration = Duration::from_secs(5);
 
 /// The bounds of one response of the session stream routes.
 #[derive(Clone, Copy, Debug)]
@@ -50,6 +51,9 @@ pub(crate) struct StreamLimits {
     pub(crate) long_poll_timeout: Duration,
     /// How long an SSE connection stays open before the server closes it.
     pub(crate) sse_lifetime: Duration,
+    /// How long a turn stream request waits for the segment of a turn that
+    /// has not created it yet.
+    pub(crate) segment_wait: Duration,
 }
 
 impl Default for StreamLimits {
@@ -58,6 +62,7 @@ impl Default for StreamLimits {
             max_read_bytes: MAX_STREAM_READ_BYTES,
             long_poll_timeout: LONG_POLL_TIMEOUT,
             sse_lifetime: SSE_LIFETIME,
+            segment_wait: SEGMENT_WAIT,
         }
     }
 }

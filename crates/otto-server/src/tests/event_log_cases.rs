@@ -6,7 +6,7 @@ use std::sync::atomic::AtomicBool;
 
 const THREE_DELTAS: [&str; 3] = ["alpha", "beta", "gamma"];
 /// A turn id no turn of these tests has: 32 lowercase hexadecimal characters.
-const STOPPED_TURN: &str = "abababababababababababababababab";
+pub(super) const STOPPED_TURN: &str = "abababababababababababababababab";
 
 pub(super) fn options(persistent: bool) -> HarnessOptions {
     HarnessOptions {

@@ -27,6 +27,7 @@ mod event_store;
 mod event_writer;
 
 pub use event_read::{EventFrame, EventPage, LoggedTurn};
+pub use event_store::SegmentOutlook;
 
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
@@ -286,6 +287,14 @@ impl Turn {
     /// `finished_at - started_at`; only meaningful once [`Turn::is_done`].
     pub fn elapsed(&self) -> std::time::Duration {
         self.lock().elapsed
+    }
+
+    /// Whether the turn can still get a segment in the session's event log.
+    /// The version of [`Turn::subscribe`] is bumped when the answer changes
+    /// from `Pending` to `None` without a segment, and after the writer's
+    /// first append.
+    pub fn segment_outlook(&self) -> SegmentOutlook {
+        self.hub.segment_outlook()
     }
 
     /// A version receiver. Create it before the first [`Turn::read_events`]:

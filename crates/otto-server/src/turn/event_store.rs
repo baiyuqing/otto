@@ -90,6 +90,17 @@ impl LogHandle {
     }
 }
 
+/// Whether a turn that has no segment in the event log can still get one.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum SegmentOutlook {
+    /// The turn has not started logging, or its writer has not created the
+    /// segment yet.
+    Pending,
+    /// The segment exists, or the turn's events are in memory only, or the
+    /// log failed before a segment was created: no segment will be created.
+    None,
+}
+
 /// Whether the pending queue accepts more records.
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Intake {
@@ -294,6 +305,20 @@ impl EventHub {
                 log: handle.log(),
                 rule: ReadRule::Closed,
             },
+        }
+    }
+
+    /// Whether the turn can still get a segment: `Memory` with no events
+    /// (a queued or just started turn) and `Logging` before the writer began
+    /// the segment. A turn that ended while queued holds its `turn_end` event
+    /// in `Memory`, so it has none.
+    pub(super) fn segment_outlook(&self) -> SegmentOutlook {
+        match &*self.lock() {
+            EventStore::Memory(events) if events.is_empty() => SegmentOutlook::Pending,
+            EventStore::Logging(logging) if matches!(logging.log, LogHandle::Unresolved) => {
+                SegmentOutlook::Pending
+            }
+            _ => SegmentOutlook::None,
         }
     }
 

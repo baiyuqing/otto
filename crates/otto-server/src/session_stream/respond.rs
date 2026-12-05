@@ -5,12 +5,13 @@ use axum::http::{HeaderName, HeaderValue, StatusCode, header};
 use axum::response::Response;
 use otto_session::event_log::Offset;
 
-use super::fetch::{Failure, Fetched};
-use crate::{Server, error_response, internal_error};
+use super::fetch::{Failure, Fetched, Tail};
+use crate::{Server, error_response, internal_error, not_found};
 
 pub(super) const STREAM_NEXT_OFFSET: HeaderName = HeaderName::from_static("stream-next-offset");
 pub(super) const STREAM_UP_TO_DATE: HeaderName = HeaderName::from_static("stream-up-to-date");
 pub(super) const STREAM_CURSOR: HeaderName = HeaderName::from_static("stream-cursor");
+pub(super) const STREAM_CLOSED: HeaderName = HeaderName::from_static("stream-closed");
 const CONTENT_TYPE_OPTIONS: HeaderName = HeaderName::from_static("x-content-type-options");
 
 /// Adds the headers every response of the stream routes carries. The events
@@ -46,9 +47,18 @@ pub(super) fn json_array(bytes: &[u8]) -> Vec<u8> {
 }
 
 /// The validator of a response: the session, where it began and where it
-/// ended.
+/// ended, and `:c` when the response closes the stream. A range read before
+/// and after the closure therefore has two validators, and a `304` cannot
+/// hide the closure.
 pub(super) fn etag(session_id: &str, fetched: &Fetched) -> String {
-    format!("\"{session_id}:{}:{}\"", fetched.start, fetched.chunk.next)
+    let closed = match fetched.tail {
+        Tail::Open => "",
+        Tail::Closed => ":c",
+    };
+    format!(
+        "\"{session_id}:{}:{}{closed}\"",
+        fetched.start, fetched.chunk.next
+    )
 }
 
 /// True when `If-None-Match` lists `etag`, weak or strong.
@@ -60,7 +70,8 @@ pub(super) fn matches_etag(if_none_match: &str, etag: &str) -> bool {
 }
 
 /// `200` with the records read. `etag` is absent for `offset=now`; `cursor`
-/// is present on the live modes.
+/// is present on the live modes and omitted when the response closes the
+/// stream.
 pub(super) fn data(fetched: &Fetched, etag: Option<&str>, cursor: Option<u64>) -> Response {
     let mut response = Response::builder()
         .status(StatusCode::OK)
@@ -72,8 +83,12 @@ pub(super) fn data(fetched: &Fetched, etag: Option<&str>, cursor: Option<u64>) -
     if let Some(etag) = etag {
         response = response.header(header::ETAG, value(etag));
     }
-    if let Some(cursor) = cursor {
-        response = response.header(STREAM_CURSOR, value(&cursor.to_string()));
+    match (fetched.tail, cursor) {
+        (Tail::Closed, _) => response = response.header(STREAM_CLOSED, "true"),
+        (Tail::Open, Some(cursor)) => {
+            response = response.header(STREAM_CURSOR, value(&cursor.to_string()));
+        }
+        (Tail::Open, None) => {}
     }
     response
         .body(Body::from(json_array(&fetched.chunk.bytes)))
@@ -89,31 +104,40 @@ pub(super) fn not_modified(etag: &str) -> Response {
         .expect("static header values")
 }
 
-/// `204` for a long-poll that found no data before its timeout.
-pub(super) fn no_data(next: Offset, cursor: u64) -> Response {
-    Response::builder()
+/// `204` for a long-poll that found no data before its timeout, or at the end
+/// of a closed stream (no cursor, and `Stream-Closed`).
+pub(super) fn no_data(next: Offset, tail: Tail, cursor: u64) -> Response {
+    let response = Response::builder()
         .status(StatusCode::NO_CONTENT)
         .header(STREAM_NEXT_OFFSET, value(&next.to_string()))
-        .header(STREAM_UP_TO_DATE, "true")
-        .header(STREAM_CURSOR, value(&cursor.to_string()))
-        .body(Body::empty())
-        .expect("static header values")
+        .header(STREAM_UP_TO_DATE, "true");
+    match tail {
+        Tail::Closed => response.header(STREAM_CLOSED, "true"),
+        Tail::Open => response.header(STREAM_CURSOR, value(&cursor.to_string())),
+    }
+    .body(Body::empty())
+    .expect("static header values")
 }
 
 /// The answer of `HEAD`.
-pub(super) fn metadata(tail: Offset) -> Response {
-    Response::builder()
+pub(super) fn metadata(end: Offset, tail: Tail) -> Response {
+    let response = Response::builder()
         .status(StatusCode::OK)
         .header(header::CONTENT_TYPE, "application/json")
-        .header(STREAM_NEXT_OFFSET, value(&tail.to_string()))
-        .body(Body::empty())
-        .expect("static header values")
+        .header(STREAM_NEXT_OFFSET, value(&end.to_string()));
+    match tail {
+        Tail::Closed => response.header(STREAM_CLOSED, "true"),
+        Tail::Open => response,
+    }
+    .body(Body::empty())
+    .expect("static header values")
 }
 
 /// The error response for `failure`, logging an internal failure first.
 pub(super) fn failure(server: &Server, session_id: &str, failure: &Failure) -> Response {
     failure.log(&server.log, session_id);
     match failure {
+        Failure::NotFound => not_found("turn not found"),
         Failure::InvalidOffset => error_response(
             StatusCode::BAD_REQUEST,
             "invalid_offset",

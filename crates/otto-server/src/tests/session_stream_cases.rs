@@ -1,91 +1,10 @@
 //! The session stream routes: `GET` and `HEAD /v1/streams/sessions/{id}`.
 
-use super::event_log_cases::{
-    events_directory, events_of, gated_ownership, options, run_streamed_turn,
-};
+use super::event_log_cases::{events_of, gated_ownership, options, run_streamed_turn};
+use super::stream_fixtures::*;
 use super::*;
 use crate::authorization::{OperationId, Principal};
-use crate::session_event_log::StreamLimits;
 use std::sync::atomic::AtomicBool;
-
-/// The offset of an empty log.
-const FIRST: &str = "0000000000000001_0000000000000000";
-
-fn path(id: &str) -> String {
-    format!("/v1/streams/sessions/{id}")
-}
-
-async fn get(harness: &Harness, id: &str, query: &str) -> Reply {
-    harness
-        .send("GET", &format!("{}{query}", path(id)), None)
-        .await
-}
-
-/// The JSON array of a `200` reply.
-fn messages(reply: &Reply) -> Vec<Value> {
-    assert_eq!(reply.status, StatusCode::OK, "{}", reply.body);
-    reply.json().as_array().expect("an array").clone()
-}
-
-/// The records of a turn as the turn's own event route returns them.
-fn frame_messages(frames: &[Frame]) -> Vec<Value> {
-    frames
-        .iter()
-        .map(|frame| serde_json::from_str(&frame.data).expect("frame data"))
-        .collect()
-}
-
-fn set_limits(harness: &Harness, id: &str, change: impl FnOnce(&mut StreamLimits)) {
-    let session = harness.server.lookup(id).expect("session");
-    let mut limits = session.events.stream_limits();
-    change(&mut limits);
-    session.events.set_stream_limits(limits);
-}
-
-/// The offset at the end of segment `segment`, from the size of its file.
-fn end_of_segment(harness: &Harness, id: &str, segment: u64) -> String {
-    let prefix = format!("{segment:016}.");
-    let entry = std::fs::read_dir(events_directory(harness, id))
-        .expect("event log directory")
-        .map(|entry| entry.expect("entry"))
-        .find(|entry| entry.file_name().to_string_lossy().starts_with(&prefix))
-        .expect("segment file");
-    format!(
-        "{segment:016}_{:016}",
-        entry.metadata().expect("metadata").len()
-    )
-}
-
-fn has_header(reply: &Reply, name: &str) -> bool {
-    reply.headers.contains_key(name)
-}
-
-fn error_code(reply: &Reply) -> String {
-    reply.json()["error"]["code"]
-        .as_str()
-        .unwrap_or_default()
-        .to_string()
-}
-
-/// Runs the future until it ends; fails the test after ten seconds.
-async fn within<T>(future: impl std::future::Future<Output = T>) -> T {
-    tokio::time::timeout(Duration::from_secs(10), future)
-        .await
-        .expect("finished in time")
-}
-
-/// Waits until a stream reader subscribed to the session's appends.
-async fn reader_subscribed(harness: &Harness, id: &str) {
-    let session = harness.server.lookup(id).expect("session");
-    while session.events.subscribed_readers() == 0 {
-        tokio::time::sleep(Duration::from_millis(1)).await;
-    }
-}
-
-fn assert_guarded(reply: &Reply) {
-    assert_eq!(reply.header("cache-control"), "no-store");
-    assert_eq!(reply.header("x-content-type-options"), "nosniff");
-}
 
 // ---- catch-up ----
 
@@ -385,20 +304,6 @@ async fn the_shutdown_of_the_server_ends_a_long_poll() {
 }
 
 // ---- SSE ----
-
-fn control_of(frame: &Frame) -> Value {
-    assert_eq!(frame.event, "control");
-    serde_json::from_str(&frame.data).expect("control data")
-}
-
-fn data_of(frame: &Frame) -> Vec<Value> {
-    assert_eq!(frame.event, "data");
-    serde_json::from_str::<Value>(&frame.data)
-        .expect("a JSON array")
-        .as_array()
-        .expect("an array")
-        .clone()
-}
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn sse_sends_the_existing_records_and_a_control_event_at_the_tail() {

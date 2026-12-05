@@ -217,6 +217,8 @@ pub async fn run(
         schedule: builder.schedule.clone(),
         session_idle_timeout: listen.session_idle_timeout,
         max_open_sessions: listen.max_open_sessions,
+        event_sync_interval: listen.event_sync_interval,
+        event_retention: listen.event_retention,
     });
 
     // Runs due scheduled prompts of every origin; delivery is the web routes

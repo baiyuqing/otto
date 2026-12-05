@@ -98,11 +98,13 @@ impl Server {
                     Ok(Some(wake)) => match new_id() {
                         Ok(id) => {
                             let turn = Arc::new(
-                                Turn::new(id, trigger, self.cancel.child_token()).with_log(
-                                    Arc::clone(&self.log),
-                                    &session.ctrl.info().session_id,
-                                    "",
-                                ),
+                                Turn::new(id, trigger, self.cancel.child_token())
+                                    .with_log(
+                                        Arc::clone(&self.log),
+                                        &session.ctrl.info().session_id,
+                                        "",
+                                    )
+                                    .with_event_log(Arc::clone(&session.events)),
                             );
                             turn.start_running(session.ctrl.history().len());
                             assert!(state.begin_turn(Arc::clone(&turn)));
@@ -177,11 +179,9 @@ impl Server {
                     prompt.turn_id.clone()
                 };
                 let turn = Arc::new(
-                    Turn::queued(id, TRIGGER_USER, self.cancel.child_token()).with_log(
-                        Arc::clone(&self.log),
-                        &session_id,
-                        "",
-                    ),
+                    Turn::queued(id, TRIGGER_USER, self.cancel.child_token())
+                        .with_log(Arc::clone(&self.log), &session_id, "")
+                        .with_event_log(Arc::clone(&session.events)),
                 );
                 if state.inputs.len() >= MAX_REMEMBERED_INPUTS {
                     state.inputs.pop_front();
@@ -506,11 +506,11 @@ impl Server {
                         image_dropped: image.is_some(),
                     })?;
                 }
-                let turn = Arc::new(Turn::queued(id, TRIGGER_USER, cancel).with_log(
-                    log,
-                    &session_id,
-                    request_id,
-                ));
+                let turn = Arc::new(
+                    Turn::queued(id, TRIGGER_USER, cancel)
+                        .with_log(log, &session_id, request_id)
+                        .with_event_log(Arc::clone(&session.events)),
+                );
                 state.queue.push_back(QueuedTurn {
                     turn: Arc::clone(&turn),
                     text,
@@ -522,11 +522,11 @@ impl Server {
                 });
                 (turn, None)
             } else {
-                let turn = Arc::new(Turn::new(id, TRIGGER_USER, cancel).with_log(
-                    log,
-                    &session_id,
-                    request_id,
-                ));
+                let turn = Arc::new(
+                    Turn::new(id, TRIGGER_USER, cancel)
+                        .with_log(log, &session_id, request_id)
+                        .with_event_log(Arc::clone(&session.events)),
+                );
                 turn.start_running(session.ctrl.history().len());
                 assert!(state.begin_turn(Arc::clone(&turn)));
                 (

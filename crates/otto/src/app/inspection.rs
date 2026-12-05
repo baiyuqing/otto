@@ -99,6 +99,17 @@ impl Controller {
             .unwrap_or_default()
     }
 
+    /// The writer authority of the current session: the lease the session
+    /// store holds, checked before every write. `None` for an in-memory
+    /// session and for a store that holds no lease. Read under the controller
+    /// lock only; the lease itself is shared, not copied.
+    pub fn session_writer_ownership(&self) -> Option<Arc<dyn otto_session::WriterOwnership>> {
+        self.lock()
+            .current
+            .as_ref()
+            .and_then(|current| current.session.lease())
+    }
+
     /// A closed boundary reports the sandbox only.
     pub fn info(&self) -> Info {
         let sandbox = self.sandbox_info();

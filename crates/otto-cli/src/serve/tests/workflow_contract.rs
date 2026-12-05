@@ -21,6 +21,8 @@ async fn client_reads_live_workflow_definition_summaries() {
         schedule: None,
         session_idle_timeout: None,
         max_open_sessions: None,
+        event_sync_interval: std::time::Duration::ZERO,
+        event_retention: None,
     });
     let client = otto_client::Client::in_process(server.socket_router());
     let session = client.open_session(None, None).await.unwrap();

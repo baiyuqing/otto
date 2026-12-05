@@ -19,6 +19,9 @@ fn is_false(value: &bool) -> bool {
 pub const USER_MESSAGE: &str = "user_message";
 /// The last frame of every turn.
 pub const TURN_END: &str = "turn_end";
+/// The `turn_end` status that event-log recovery writes for a turn whose
+/// process stopped before it finished. The turn itself never produces it.
+pub const TURN_END_INTERRUPTED: &str = "interrupted";
 /// A serve turn waits for a decision on one elevated Bash command.
 pub const APPROVAL_REQUESTED: &str = "approval_requested";
 /// The decision on an `approval_requested` frame: `allow`, `deny` or `timeout`.
@@ -150,7 +153,7 @@ pub struct WireEvent {
     pub input_id: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub input_provenance: Option<crate::model::InputProvenance>,
-    /// `turn_end`: `ok`, `error` or `canceled`.
+    /// `turn_end`: `ok`, `error`, `canceled` or `interrupted`.
     #[serde(default, skip_serializing_if = "is_empty")]
     pub status: String,
     #[serde(default, skip_serializing_if = "is_empty")]

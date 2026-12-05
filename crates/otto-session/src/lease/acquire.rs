@@ -168,6 +168,11 @@ pub(super) fn acquire_with_mode(
             if let Err(e) = move_aside_log(session_path, &dir_path, highest) {
                 return Err(AcquireError::Io(e));
             }
+            if let Err(e) =
+                event_segment::move_aside_event_segment(session_path, &dir_path, highest)
+            {
+                return Err(AcquireError::Io(e));
+            }
             finish_acquire(
                 dir,
                 next,

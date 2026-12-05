@@ -29,7 +29,7 @@ use std::sync::{Arc, Mutex};
 
 use agent_client_protocol_schema::v1::{PromptResponse, SessionInfo, StopReason};
 use otto_core::model::Message;
-use otto_core::wire::events::WireEvent;
+use otto_core::wire::events::{TURN_END_INTERRUPTED, WireEvent};
 use serde_json::{Value, json};
 use tokio::sync::oneshot;
 use tokio_util::sync::CancellationToken;
@@ -496,11 +496,17 @@ fn withdraw(connection: &Connection, open: OpenApproval) {
     }));
 }
 
+/// The error text of a prompt whose turn ended with status `interrupted`.
+const TURN_INTERRUPTED: &str = "the turn was interrupted: otto serve stopped before the turn ended";
+
 fn turn_end_reply(event: &WireEvent) -> Reply {
     match event.status.as_str() {
         "ok" => result(PromptResponse::new(StopReason::EndTurn)),
         "canceled" => result(PromptResponse::new(StopReason::Cancelled)),
         "error" => Err(error(INTERNAL_ERROR, event.error.clone())),
+        // Written by event log recovery: the `otto serve` process that ran
+        // the turn stopped before the turn ended.
+        TURN_END_INTERRUPTED => Err(error(INTERNAL_ERROR, TURN_INTERRUPTED.to_string())),
         other => Err(error(
             INTERNAL_ERROR,
             format!("unexpected turn status {other:?}"),
@@ -585,5 +591,15 @@ mod tests {
         }))
         .unwrap();
         assert_eq!(response["code"], INTERNAL_ERROR);
+    }
+
+    #[test]
+    fn an_interrupted_turn_answers_the_prompt_with_a_named_error() {
+        let Err(reply) = turn_end_reply(&WireEvent::turn_end(TURN_END_INTERRUPTED, "")) else {
+            panic!("an interrupted turn is not a prompt result");
+        };
+        let reply = serde_json::to_value(reply).unwrap();
+        assert_eq!(reply["code"], INTERNAL_ERROR);
+        assert_eq!(reply["message"], TURN_INTERRUPTED);
     }
 }

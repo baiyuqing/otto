@@ -68,7 +68,7 @@ async fn retire(server: &Arc<Server>, id: &str, retirement: Retirement) -> Respo
     let (session, registered) = match server.lookup(id) {
         Some(session) => (session, true),
         None => match server.factory.open_classified(id, None).await {
-            Ok(ctrl) => (OpenSession::new(ctrl), false),
+            Ok(ctrl) => (OpenSession::new(ctrl, server.event_settings.clone()), false),
             Err(error) => return retirement_error(server, &error),
         },
     };
@@ -82,6 +82,12 @@ async fn retire(server: &Arc<Server>, id: &str, retirement: Retirement) -> Respo
         Ok(admission) => admission,
         Err(error) => return retirement_error(server, &error),
     };
+    // A turn that just ended can still be writing its last events; wait for
+    // that, but not for a session that is working.
+    let working = session.lock().busy();
+    if !working {
+        session.events.settled(EVENT_LOG_SETTLE_TIMEOUT).await;
+    }
     {
         let mut state = session.lock();
         if !server.idle_session(&session, &state)

@@ -223,45 +223,77 @@ impl Drop for StreamClient {
     }
 }
 
+/// Where [`stream_sse`] reads a turn's events from.
+pub(super) enum EventSource {
+    /// A turn in memory: running, queued or the session's latest. The stream
+    /// follows it until `turn_end`, or until its log stops being written.
+    Live(Arc<Turn>),
+    /// A turn only the session's event log still holds. The stream is
+    /// finite: it returns the stored records and ends.
+    Logged(LoggedTurn),
+}
+
+impl EventSource {
+    fn subscribe(&self) -> Option<watch::Receiver<u64>> {
+        match self {
+            Self::Live(turn) => Some(turn.subscribe()),
+            Self::Logged(_) => None,
+        }
+    }
+
+    async fn read(&self, after: u64) -> EventPage {
+        match self {
+            Self::Live(turn) => turn.read_events(after).await,
+            Self::Logged(logged) => logged.read(after).await,
+        }
+    }
+}
+
 /// Writes turn events from sequence `after` onward as SSE frames, then waits
-/// for more until the turn finishes or the client disconnects. Disconnecting
-/// never cancels the turn.
-pub(super) fn stream_sse(metrics: &Arc<Metrics>, turn: Arc<Turn>, after: usize) -> Response {
+/// for more until the stream is finished or the client disconnects.
+/// Disconnecting never cancels the turn. The stream is finished after the
+/// `turn_end` frame, after the last durable frame of a turn whose log stopped
+/// being written, and after a read of the log failed.
+pub(super) fn stream_sse(metrics: &Arc<Metrics>, source: EventSource, after: u64) -> Response {
     metrics.stream_clients(1);
     let guard = StreamClient(Arc::clone(metrics));
-    // Subscribe before the first snapshot: a bump that lands after the
-    // snapshot still wakes the reader.
-    let changed = turn.subscribe();
+    // Subscribe before the first read: a change that lands after the read
+    // still wakes the reader.
+    let changed = source.subscribe();
 
     let stream = futures_util::stream::unfold(
-        (turn, changed, after, guard, false),
-        |(turn, mut changed, mut after, guard, finished)| async move {
+        (source, changed, after, guard, false),
+        |(source, mut changed, mut after, guard, finished)| async move {
             if finished {
                 return None;
             }
             loop {
-                let (events, done) = turn.snapshot(after);
-                if !events.is_empty() {
+                let page = source.read(after).await;
+                if let Some(last) = page.frames.last() {
                     let mut chunk = String::new();
-                    for (offset, event) in events.iter().enumerate() {
-                        let event_json = serde_json::to_string(event).unwrap_or_default();
+                    for frame in &page.frames {
                         chunk.push_str(&format_frame(
-                            (after + offset) as i64,
-                            &event.event_type,
-                            &event_json,
+                            frame.sequence as i64,
+                            &frame.event_type,
+                            &frame.json,
                         ));
                     }
-                    after += events.len();
+                    after = last.sequence + 1;
                     return Some((
                         Ok::<String, std::io::Error>(chunk),
-                        (turn, changed, after, guard, done),
+                        (source, changed, after, guard, page.finished),
                     ));
                 }
-                if done {
+                if page.finished {
                     return None;
                 }
-                if changed.changed().await.is_err() {
-                    return None;
+                match changed.as_mut() {
+                    Some(receiver) => {
+                        if receiver.changed().await.is_err() {
+                            return None;
+                        }
+                    }
+                    None => return None,
                 }
             }
         },

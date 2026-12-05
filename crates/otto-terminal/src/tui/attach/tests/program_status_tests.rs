@@ -94,3 +94,12 @@ async fn attached_task_snapshots_report_outstanding_subagent_tasks() {
     )]));
     assert_eq!(status(&mut ui), "\x1b]7501;state=clear:id=subagents\x1b\\");
 }
+
+#[test]
+fn an_interrupted_turn_is_reported_as_failed() {
+    use otto_platform::program_status::Completion;
+    assert_eq!(frames::turn_completion("interrupted"), Completion::Failed);
+    assert_eq!(frames::turn_completion("error"), Completion::Failed);
+    assert_eq!(frames::turn_completion("canceled"), Completion::Canceled);
+    assert_eq!(frames::turn_completion("ok"), Completion::Succeeded);
+}

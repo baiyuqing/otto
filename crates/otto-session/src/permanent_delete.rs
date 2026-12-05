@@ -53,6 +53,7 @@ pub(crate) fn delete_open_file(
         "inputs.json",
         "followups.json",
         "turns.json",
+        "events",
     ] {
         names.push(format!("{stem}.{suffix}"));
     }

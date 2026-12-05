@@ -1,5 +1,6 @@
 //! The session's event log as a stream of JSON messages:
-//! `GET` and `HEAD /v1/streams/sessions/{id}`.
+//! `GET` and `HEAD /v1/streams/sessions/{id}`, and one turn's segment of it:
+//! `GET` and `HEAD /v1/streams/sessions/{id}/turns/{turn_id}`.
 //!
 //! The stream is the session's event log read through
 //! [`otto_session::event_log::EventLog::read`]; each record is one message.
@@ -23,6 +24,14 @@
 //! such a reader ends its wait at its timeout and the client reads on from the
 //! offset it was given. The wait also ends when the server shuts down.
 //!
+//! A turn stream reads one segment ([`Scope::Turn`]) and is closed once the
+//! segment is ended, which no append can undo: a response that reaches the end
+//! of an ended segment carries [`Tail::Closed`]. Closure is a property of the
+//! read result ([`fetch::Fetched::tail`]), set only by the turn scope. A
+//! request for the stream of a turn that has no segment yet waits for it, at
+//! most [`StreamLimits::segment_wait`], while the turn can still create one
+//! ([`SegmentOutlook`]).
+//!
 //! Blocking file I/O (`open`, `read`) runs on the blocking pool.
 
 mod cursor;
@@ -36,28 +45,36 @@ use std::sync::Arc;
 use axum::extract::{Path, RawQuery, State};
 use axum::http::{HeaderMap, StatusCode, header};
 use axum::response::Response;
+use tokio::sync::watch;
 use tokio::time::Instant;
 
 use self::cursor::{stream_cursor, unix_seconds_now};
-use self::fetch::{Fetched, fetch};
+use self::fetch::{Failure, Fetched, Scope, Tail, fetch};
 use self::query::{Mode, QueryError, Start, StreamQuery};
 use crate::session_event_log::{SessionEventLog, StreamLimits};
 use crate::status::StreamClient;
-use crate::{Server, bad_request, error_response, not_found};
+use crate::turn::{self, SegmentOutlook};
+use crate::{OpenSession, Server, bad_request, error_response, not_found};
 
-/// The session's event log, or the response that refuses the request: `404`
-/// for an unknown session and for one without an event log.
-async fn event_log_of(
-    server: &Arc<Server>,
-    id: &str,
-) -> Result<Arc<SessionEventLog>, Box<Response>> {
+/// What a request names.
+#[derive(Clone, Copy)]
+enum Target<'a> {
+    /// The whole event log of the session.
+    Session,
+    /// The segment of this turn.
+    Turn(&'a str),
+}
+
+/// The open session, or the response that refuses the request: `404` for an
+/// unknown session and for one without an event log.
+async fn session_of(server: &Arc<Server>, id: &str) -> Result<Arc<OpenSession>, Box<Response>> {
     let Some(session) = server.session_for_route(id).await else {
         return Err(Box::new(not_found("session not found")));
     };
     if !session.events.persists() {
         return Err(Box::new(not_found("the session has no event log")));
     }
-    Ok(Arc::clone(&session.events))
+    Ok(session)
 }
 
 fn query_error(error: &QueryError) -> Response {
@@ -71,6 +88,89 @@ fn query_error(error: &QueryError) -> Response {
     }
 }
 
+/// The log a request reads, what of it, and a subscription to its appends
+/// that was made before anything was looked up or read.
+struct Resolved {
+    events: Arc<SessionEventLog>,
+    scope: Scope,
+    appended: watch::Receiver<u64>,
+}
+
+async fn resolve(
+    server: &Arc<Server>,
+    id: &str,
+    target: Target<'_>,
+) -> Result<Resolved, Box<Response>> {
+    let session = session_of(server, id).await?;
+    let events = Arc::clone(&session.events);
+    let appended = events.subscribe_appends();
+    let scope = match target {
+        Target::Session => Scope::Session,
+        Target::Turn(turn_id) => {
+            match segment_of_turn(server, &session, turn_id, appended.clone()).await {
+                Ok(segment) => Scope::Turn { segment },
+                Err(failure) => return Err(Box::new(respond::failure(server, id, &failure))),
+            }
+        }
+    };
+    Ok(Resolved {
+        events,
+        scope,
+        appended,
+    })
+}
+
+/// The segment of `turn_id`. A turn that is queued or running and has not
+/// created its segment yet is waited for, up to [`StreamLimits::segment_wait`]:
+/// the writer thread creates the segment, and its first append wakes this
+/// wait through the session's append notification; a turn whose outlook
+/// becomes [`SegmentOutlook::None`] ends the wait through the turn's own
+/// version. The id is checked before it reaches the log.
+async fn segment_of_turn(
+    server: &Arc<Server>,
+    session: &Arc<OpenSession>,
+    turn_id: &str,
+    mut appended: watch::Receiver<u64>,
+) -> Result<u64, Failure> {
+    if !turn::is_turn_id(turn_id) {
+        return Err(Failure::NotFound);
+    }
+    let events = &session.events;
+    let Some(turn) = session.find_turn(turn_id) else {
+        return fetch::segment_of(events, turn_id)
+            .await?
+            .ok_or(Failure::NotFound);
+    };
+    let mut changed = turn.subscribe();
+    let deadline = Instant::now() + events.stream_limits().segment_wait;
+    loop {
+        if let Some(segment) = fetch::segment_of(events, turn_id).await? {
+            return Ok(segment);
+        }
+        if turn.segment_outlook() == SegmentOutlook::None {
+            // The writer may have created the segment between the lookup
+            // above and the outlook query.
+            return fetch::segment_of(events, turn_id)
+                .await?
+                .ok_or(Failure::NotFound);
+        }
+        tokio::select! {
+            result = appended.changed() => {
+                if result.is_err() {
+                    return Err(Failure::NotFound);
+                }
+            }
+            result = changed.changed() => {
+                if result.is_err() {
+                    return Err(Failure::NotFound);
+                }
+            }
+            () = tokio::time::sleep_until(deadline) => return Err(Failure::NotFound),
+            () = server.cancel.cancelled() => return Err(Failure::NotFound),
+        }
+    }
+}
+
 /// `GET /v1/streams/sessions/{id}`.
 pub(super) async fn read(
     State(server): State<Arc<Server>>,
@@ -78,17 +178,34 @@ pub(super) async fn read(
     RawQuery(raw): RawQuery,
     headers: HeaderMap,
 ) -> Response {
-    respond::guarded(read_inner(&server, &id, raw.as_deref(), &headers).await)
+    let target = Target::Session;
+    respond::guarded(read_inner(&server, &id, target, raw.as_deref(), &headers).await)
+}
+
+/// `GET /v1/streams/sessions/{id}/turns/{turn_id}`.
+pub(super) async fn turn_read(
+    State(server): State<Arc<Server>>,
+    Path((id, turn_id)): Path<(String, String)>,
+    RawQuery(raw): RawQuery,
+    headers: HeaderMap,
+) -> Response {
+    let target = Target::Turn(&turn_id);
+    respond::guarded(read_inner(&server, &id, target, raw.as_deref(), &headers).await)
 }
 
 async fn read_inner(
     server: &Arc<Server>,
     id: &str,
+    target: Target<'_>,
     raw: Option<&str>,
     headers: &HeaderMap,
 ) -> Response {
-    let events = match event_log_of(server, id).await {
-        Ok(events) => events,
+    let Resolved {
+        events,
+        scope,
+        appended,
+    } = match resolve(server, id, target).await {
+        Ok(resolved) => resolved,
         Err(response) => return *response,
     };
     let query = match StreamQuery::parse(raw) {
@@ -96,9 +213,7 @@ async fn read_inner(
         Err(error) => return query_error(&error),
     };
     let limits = events.stream_limits();
-    // Subscribed before the first read: an append after the read wakes the wait.
-    let appended = events.subscribe_appends();
-    let first = match fetch(&events, query.start, limits.max_read_bytes).await {
+    let first = match fetch(&events, scope, query.start, limits.max_read_bytes).await {
         Ok(first) => first,
         Err(error) => return respond::failure(server, id, &error),
     };
@@ -122,6 +237,7 @@ async fn read_inner(
             let wait = LongPoll {
                 server,
                 events: &events,
+                scope,
                 session_id: id,
                 limits,
                 with_etag,
@@ -134,33 +250,47 @@ async fn read_inner(
                 events: Arc::clone(&events),
                 log: Arc::clone(&server.log),
                 session_id: id.to_string(),
+                scope,
                 cancel: server.cancel.clone(),
                 max_read_bytes: limits.max_read_bytes,
                 appended,
                 deadline: Instant::now() + limits.sse_lifetime,
                 _client: StreamClient::new(&server.metrics),
             };
-            sse::response(connection, first.chunk)
+            sse::response(connection, first)
         }
     }
 }
 
 /// `HEAD /v1/streams/sessions/{id}`.
 pub(super) async fn head(State(server): State<Arc<Server>>, Path(id): Path<String>) -> Response {
-    let events = match event_log_of(&server, &id).await {
-        Ok(events) => events,
-        Err(response) => return respond::guarded(*response),
+    respond::guarded(head_inner(&server, &id, Target::Session).await)
+}
+
+/// `HEAD /v1/streams/sessions/{id}/turns/{turn_id}`.
+pub(super) async fn turn_head(
+    State(server): State<Arc<Server>>,
+    Path((id, turn_id)): Path<(String, String)>,
+) -> Response {
+    respond::guarded(head_inner(&server, &id, Target::Turn(&turn_id)).await)
+}
+
+async fn head_inner(server: &Arc<Server>, id: &str, target: Target<'_>) -> Response {
+    let resolved = match resolve(server, id, target).await {
+        Ok(resolved) => resolved,
+        Err(response) => return *response,
     };
-    respond::guarded(match fetch::tail(&events).await {
-        Ok(tail) => respond::metadata(tail),
-        Err(error) => respond::failure(&server, &id, &error),
-    })
+    match fetch::end(&resolved.events, resolved.scope).await {
+        Ok((end, tail)) => respond::metadata(end, tail),
+        Err(error) => respond::failure(server, id, &error),
+    }
 }
 
 /// One long-poll request.
 struct LongPoll<'a> {
     server: &'a Arc<Server>,
     events: &'a Arc<SessionEventLog>,
+    scope: Scope,
     session_id: &'a str,
     limits: StreamLimits,
     with_etag: bool,
@@ -169,19 +299,19 @@ struct LongPoll<'a> {
 }
 
 impl LongPoll<'_> {
-    /// Answers with `first` when it holds records. Otherwise waits for an
-    /// append, the timeout or the server's shutdown, reading again after each
-    /// append, and answers `204` when no records came.
-    async fn run(
-        &self,
-        first: Fetched,
-        mut appended: tokio::sync::watch::Receiver<u64>,
-    ) -> Response {
+    /// Answers with `first` when it holds records. At the end of a closed
+    /// stream it answers `204` with the closure signal at once. Otherwise it
+    /// waits for an append, the timeout or the server's shutdown, reads again
+    /// after each append, and answers `204` when no records came.
+    async fn run(&self, first: Fetched, mut appended: watch::Receiver<u64>) -> Response {
         let deadline = Instant::now() + self.limits.long_poll_timeout;
         let mut latest = first;
         loop {
             if latest.chunk.records > 0 {
                 return self.data(&latest);
+            }
+            if latest.tail == Tail::Closed {
+                break;
             }
             tokio::select! {
                 changed = appended.changed() => {
@@ -193,12 +323,13 @@ impl LongPoll<'_> {
                 () = self.server.cancel.cancelled() => break,
             }
             let from = Start::At(latest.chunk.next);
-            latest = match fetch(self.events, from, self.limits.max_read_bytes).await {
+            let read = fetch(self.events, self.scope, from, self.limits.max_read_bytes).await;
+            latest = match read {
                 Ok(fetched) => fetched,
                 Err(error) => return respond::failure(self.server, self.session_id, &error),
             };
         }
-        respond::no_data(latest.chunk.next, self.response_cursor())
+        respond::no_data(latest.chunk.next, latest.tail, self.response_cursor())
     }
 
     fn data(&self, fetched: &Fetched) -> Response {

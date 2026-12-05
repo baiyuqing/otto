@@ -2,7 +2,7 @@
 
 use std::sync::Arc;
 
-use otto_session::event_log::{Offset, ReadChunk, ReadError};
+use otto_session::event_log::{Offset, ReadChunk, ReadError, SegmentEnd};
 
 use super::query::Start;
 use crate::Logger;
@@ -11,9 +11,39 @@ use crate::session_event_log::SessionEventLog;
 /// Where an empty log starts and ends: segment 1, position 0.
 const INITIAL: Offset = Offset::new(1, 0);
 
+/// What a stream reads.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum Scope {
+    /// The whole event log; a read continues in the next segment.
+    Session,
+    /// One segment, the segment of a turn.
+    Turn { segment: u64 },
+}
+
+/// Whether a response ends the stream. Only a turn stream closes: it ends
+/// when the response reaches the end of an ended segment, which never gets
+/// another record. A session stream is always `Open`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum Tail {
+    Open,
+    Closed,
+}
+
+impl Tail {
+    fn of_segment(at_end: bool, ended: bool) -> Self {
+        if at_end && ended {
+            Self::Closed
+        } else {
+            Self::Open
+        }
+    }
+}
+
 /// Why a read produced no answer.
 #[derive(Debug)]
 pub(super) enum Failure {
+    /// `404 not_found`: the segment of a turn stream is not retained.
+    NotFound,
     /// `400 invalid_offset`.
     InvalidOffset,
     /// `410 offset_expired`.
@@ -42,7 +72,8 @@ impl From<ReadError> for Failure {
         match error {
             ReadError::Invalid => Self::InvalidOffset,
             ReadError::Expired => Self::Expired,
-            ReadError::NotFound | ReadError::Io { .. } | ReadError::Corrupt(_) => Self::Internal {
+            ReadError::NotFound => Self::NotFound,
+            ReadError::Io { .. } | ReadError::Corrupt(_) => Self::Internal {
                 event: "event_log_read_failed",
                 error: error.to_string(),
             },
@@ -55,6 +86,7 @@ impl From<ReadError> for Failure {
 pub(super) struct Fetched {
     pub(super) start: Offset,
     pub(super) chunk: ReadChunk,
+    pub(super) tail: Tail,
 }
 
 impl Fetched {
@@ -67,6 +99,7 @@ impl Fetched {
                 next: at,
                 up_to_date: true,
             },
+            tail: Tail::Open,
         }
     }
 }
@@ -75,27 +108,59 @@ impl Fetched {
 /// on the blocking pool.
 pub(super) async fn fetch(
     events: &Arc<SessionEventLog>,
+    scope: Scope,
     start: Start,
     max_bytes: usize,
 ) -> Result<Fetched, Failure> {
     let events = Arc::clone(events);
-    tokio::task::spawn_blocking(move || fetch_blocking(&events, start, max_bytes))
-        .await
-        .map_err(|error| Failure::Internal {
-            event: "event_log_read_failed",
-            error: error.to_string(),
-        })?
+    tokio::task::spawn_blocking(move || match scope {
+        Scope::Session => fetch_session(&events, start, max_bytes),
+        Scope::Turn { segment } => fetch_segment(&events, segment, start, max_bytes),
+    })
+    .await
+    .map_err(|error| Failure::Internal {
+        event: "event_log_read_failed",
+        error: error.to_string(),
+    })?
 }
 
-/// The offset after the last durable record.
-pub(super) async fn tail(events: &Arc<SessionEventLog>) -> Result<Offset, Failure> {
+/// The number of the retained segment of `turn_id`. Blocking file I/O runs on
+/// the blocking pool.
+pub(super) async fn segment_of(
+    events: &Arc<SessionEventLog>,
+    turn_id: &str,
+) -> Result<Option<u64>, Failure> {
     let events = Arc::clone(events);
-    tokio::task::spawn_blocking(move || Ok(open(&events)?.map_or(INITIAL, |log| log.tail())))
-        .await
-        .map_err(|error| Failure::Internal {
-            event: "event_log_open_failed",
-            error: error.to_string(),
-        })?
+    let turn_id = turn_id.to_string();
+    tokio::task::spawn_blocking(move || {
+        Ok(open(&events)?.and_then(|log| log.turn_segment(&turn_id)))
+    })
+    .await
+    .map_err(|error| Failure::Internal {
+        event: "event_log_open_failed",
+        error: error.to_string(),
+    })?
+}
+
+/// The offset after the last durable record of the scope, and whether the
+/// stream is closed there.
+pub(super) async fn end(
+    events: &Arc<SessionEventLog>,
+    scope: Scope,
+) -> Result<(Offset, Tail), Failure> {
+    let events = Arc::clone(events);
+    tokio::task::spawn_blocking(move || match scope {
+        Scope::Session => Ok((open(&events)?.map_or(INITIAL, |log| log.tail()), Tail::Open)),
+        Scope::Turn { segment } => {
+            let end = segment_end(&events, segment)?;
+            Ok((end.end, Tail::of_segment(true, end.ended)))
+        }
+    })
+    .await
+    .map_err(|error| Failure::Internal {
+        event: "event_log_open_failed",
+        error: error.to_string(),
+    })?
 }
 
 fn open(events: &SessionEventLog) -> Result<Option<otto_session::event_log::EventLog>, Failure> {
@@ -105,7 +170,46 @@ fn open(events: &SessionEventLog) -> Result<Option<otto_session::event_log::Even
     })
 }
 
-fn fetch_blocking(
+/// The durable end of the turn's segment. Blocking.
+fn segment_end(events: &SessionEventLog, segment: u64) -> Result<SegmentEnd, Failure> {
+    open(events)?
+        .and_then(|log| log.segment_end(segment))
+        .ok_or(Failure::NotFound)
+}
+
+fn fetch_segment(
+    events: &SessionEventLog,
+    segment: u64,
+    start: Start,
+    max_bytes: usize,
+) -> Result<Fetched, Failure> {
+    let Some(log) = open(events)? else {
+        return Err(Failure::NotFound);
+    };
+    let end = log.segment_end(segment).ok_or(Failure::NotFound)?;
+    let from = match start {
+        Start::Oldest => Offset::new(segment, 0),
+        Start::Now => {
+            let mut now = Fetched::empty_at(end.end);
+            now.tail = Tail::of_segment(true, end.ended);
+            return Ok(now);
+        }
+        Start::At(at) => at,
+    };
+    let read = log.read_segment(segment, from, max_bytes)?;
+    Ok(Fetched {
+        start: from,
+        tail: Tail::of_segment(read.at_end, read.ended),
+        chunk: ReadChunk {
+            bytes: read.bytes,
+            records: read.records,
+            next: read.next,
+            up_to_date: read.at_end,
+        },
+    })
+}
+
+fn fetch_session(
     events: &SessionEventLog,
     start: Start,
     max_bytes: usize,
@@ -133,6 +237,7 @@ fn fetch_blocking(
             return Ok(Fetched {
                 start: began,
                 chunk,
+                tail: Tail::Open,
             });
         }
         from = chunk.next;

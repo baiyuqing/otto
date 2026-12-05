@@ -340,6 +340,30 @@ sends a final `control` event with `streamClosed: true` and closes the
 connection. A client that starts a turn can then read it to the end with a
 protocol client and no knowledge of `turn_end`.
 
+Details fixed during implementation:
+
+- A segment is ended when its last record is `turn_end` or a later segment
+  exists. No record is appended to an ended segment, so a closure signal is
+  never followed by data.
+- A segment whose writer failed is not ended in the running process. Its
+  stream stays open until the next turn writes its first record or the
+  session is opened again (recovery appends `turn_end` `interrupted`). Marking
+  it closed in memory was rejected: recovery in a later process appends to
+  the segment, which would add data to a stream reported closed.
+- `Stream-Closed: true` is sent on a response that reaches the end of an
+  ended segment, with or without records; the `ETag` of such a response ends
+  with `:c` (protocol section 10.1). A closed response carries no
+  `Stream-Cursor`, and the closing SSE `control` event no `streamCursor`.
+- While a request waits for the segment of a queued or just started turn it
+  holds the open session, for at most 5 s. Other waiting requests hold only
+  the session's event log.
+- Offsets are the session stream's offsets. An offset of another segment
+  answers `400 invalid_offset`; `410` is not used by this route.
+- The stream exists once the segment exists. For a turn in memory that can
+  still get a segment (queued, or running before its first append) a request
+  waits up to 5 s, then answers `404`. A turn without a segment answers
+  `404`.
+
 ### Retention
 
 `[server].event_retention`, a duration string, default `"168h"`:

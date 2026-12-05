@@ -130,6 +130,8 @@ operations! {
     TaskGet => GET "/v1/tasks/{parent_session}/{task_id}",
     SessionStreamRead => GET "/v1/streams/sessions/{id}",
     SessionStreamHead => HEAD "/v1/streams/sessions/{id}",
+    SessionTurnStreamRead => GET "/v1/streams/sessions/{id}/turns/{turn_id}",
+    SessionTurnStreamHead => HEAD "/v1/streams/sessions/{id}/turns/{turn_id}",
     ObserverWorkflowList => GET "/v1/observer/workflows",
     ObserverWorkflowGet => GET "/v1/observer/workflows/{run}",
     ObserverWorkflowStep => GET "/v1/observer/workflows/{run}/steps/{step}",

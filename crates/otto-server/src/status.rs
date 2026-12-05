@@ -241,20 +241,53 @@ pub(super) enum EventSource {
     Logged(LoggedTurn),
 }
 
-impl EventSource {
-    fn subscribe(&self) -> Option<watch::Receiver<u64>> {
-        match self {
-            Self::Live(turn) => Some(turn.subscribe()),
-            Self::Logged(_) => None,
+/// The reader of one [`stream_sse`] connection. It owns the subscription of a
+/// live turn.
+enum Reader {
+    Live {
+        turn: Arc<Turn>,
+        changed: watch::Receiver<u64>,
+    },
+    Logged(LoggedTurn),
+}
+
+impl Reader {
+    /// Subscribes to a live turn. Called before the first read: a change that
+    /// lands after the read still wakes the reader.
+    fn new(source: EventSource) -> Self {
+        match source {
+            EventSource::Live(turn) => {
+                let changed = turn.subscribe();
+                Self::Live { turn, changed }
+            }
+            EventSource::Logged(logged) => Self::Logged(logged),
         }
     }
 
     async fn read(&self, after: u64) -> EventPage {
         match self {
-            Self::Live(turn) => turn.read_events(after).await,
+            Self::Live { turn, .. } => turn.read_events(after).await,
             Self::Logged(logged) => logged.read(after).await,
         }
     }
+
+    /// Waits for a change of a live turn. False when no change can come: the
+    /// turn's sender is gone, or the turn is logged and no record is added to
+    /// it.
+    async fn wait(&mut self) -> bool {
+        match self {
+            Self::Live { changed, .. } => changed.changed().await.is_ok(),
+            Self::Logged(_) => false,
+        }
+    }
+}
+
+/// What the stream does next.
+enum Step {
+    /// Read the frames from this sequence.
+    Read(u64),
+    /// The last page ended the stream and its frames were sent.
+    Finished,
 }
 
 /// Writes turn events from sequence `after` onward as SSE frames, then waits
@@ -266,16 +299,16 @@ pub(super) fn stream_sse(metrics: &Arc<Metrics>, source: EventSource, after: u64
     let guard = StreamClient::new(metrics);
     // Subscribe before the first read: a change that lands after the read
     // still wakes the reader.
-    let changed = source.subscribe();
+    let reader = Reader::new(source);
 
     let stream = futures_util::stream::unfold(
-        (source, changed, after, guard, false),
-        |(source, mut changed, mut after, guard, finished)| async move {
-            if finished {
+        (reader, Step::Read(after), guard),
+        |(mut reader, step, guard)| async move {
+            let Step::Read(after) = step else {
                 return None;
-            }
+            };
             loop {
-                let page = source.read(after).await;
+                let page = reader.read(after).await;
                 if let Some(last) = page.frames.last() {
                     let mut chunk = String::new();
                     for frame in &page.frames {
@@ -285,22 +318,15 @@ pub(super) fn stream_sse(metrics: &Arc<Metrics>, source: EventSource, after: u64
                             &frame.json,
                         ));
                     }
-                    after = last.sequence + 1;
-                    return Some((
-                        Ok::<String, std::io::Error>(chunk),
-                        (source, changed, after, guard, page.finished),
-                    ));
+                    let step = if page.state.ends() {
+                        Step::Finished
+                    } else {
+                        Step::Read(last.sequence + 1)
+                    };
+                    return Some((Ok::<String, std::io::Error>(chunk), (reader, step, guard)));
                 }
-                if page.finished {
+                if page.state.ends() || !reader.wait().await {
                     return None;
-                }
-                match changed.as_mut() {
-                    Some(receiver) => {
-                        if receiver.changed().await.is_err() {
-                            return None;
-                        }
-                    }
-                    None => return None,
                 }
             }
         },

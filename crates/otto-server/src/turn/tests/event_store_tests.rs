@@ -64,7 +64,7 @@ fn a_turn_that_ends_without_a_session_file_falls_back_to_memory() {
     };
     assert_eq!(page.frames.len(), 2);
     assert_eq!(page.frames[1].sequence, 1);
-    assert!(page.finished);
+    assert_eq!(page.state, StreamState::Finished);
     assert!(!hub.is_logging());
 }
 
@@ -206,7 +206,7 @@ async fn events_after_turn_end_are_dropped_in_memory() {
     let page = turn.read_events(0).await;
     assert_eq!(page.frames.len(), 1);
     assert_eq!(page.frames[0].event_type, "turn_end");
-    assert!(page.finished);
+    assert_eq!(page.state, StreamState::Finished);
 }
 
 #[tokio::test]
@@ -220,7 +220,7 @@ async fn a_turn_that_ends_while_queued_serves_its_turn_end_from_memory() {
     let page = turn.read_events(0).await;
     assert_eq!(page.frames.len(), 1);
     assert_eq!(wire(&page.frames[0]).status, TURN_CANCELED);
-    assert!(page.finished);
+    assert_eq!(page.state, StreamState::Finished);
 }
 
 #[tokio::test]
@@ -240,4 +240,58 @@ async fn a_record_never_contains_a_newline() {
     assert!(!json.contains('\n'), "{json:?}");
     let value: serde_json::Value = serde_json::from_str(json).expect("json");
     assert_eq!(value["tool_args"], serde_json::json!({"a": 1, "b": [2]}));
+}
+
+#[test]
+fn a_store_without_events_is_open_and_still_expects_a_segment() {
+    let hub = EventHub::new();
+    let ReadPlan::Page(page) = hub.plan_read(0) else {
+        panic!("an empty store serves an empty page");
+    };
+    assert!(page.frames.is_empty());
+    assert_eq!(page.state, StreamState::Open);
+    assert_eq!(hub.segment_outlook(), SegmentOutlook::Pending);
+}
+
+#[test]
+fn memory_pages_are_open_until_turn_end_and_finished_after() {
+    let hub = EventHub::new();
+    hub.push(event("user_message", 0));
+    let ReadPlan::Page(open) = hub.plan_read(0) else {
+        panic!("memory serves its own events");
+    };
+    assert_eq!(open.frames.len(), 1);
+    assert_eq!(open.state, StreamState::Open);
+    hub.push(event("turn_end", 0));
+    hub.push(event("late", 0));
+    let ReadPlan::Page(sealed) = hub.plan_read(1) else {
+        panic!("memory serves its own events");
+    };
+    assert_eq!(sealed.frames.len(), 1);
+    assert_eq!(sealed.frames[0].event_type, "turn_end");
+    assert_eq!(sealed.state, StreamState::Finished);
+}
+
+#[test]
+fn a_turn_end_in_an_empty_store_seals_memory_and_ends_the_outlook() {
+    let metrics = Arc::new(Metrics::new());
+    let hub = EventHub::new();
+    hub.push(event("turn_end", 0));
+    let ReadPlan::Page(page) = hub.plan_read(0) else {
+        panic!("memory serves its own events");
+    };
+    assert_eq!(page.frames.len(), 1);
+    assert_eq!(page.state, StreamState::Finished);
+    assert_eq!(hub.segment_outlook(), SegmentOutlook::None);
+    assert!(!hub.start_logging(report(&metrics), 1 << 20, ticket()));
+}
+
+#[test]
+fn start_logging_is_refused_once_an_event_is_in_memory() {
+    let metrics = Arc::new(Metrics::new());
+    let hub = EventHub::new();
+    hub.push(event("user_message", 0));
+    assert!(!hub.start_logging(report(&metrics), 1 << 20, ticket()));
+    assert!(!hub.is_logging());
+    assert_eq!(hub.segment_outlook(), SegmentOutlook::None);
 }

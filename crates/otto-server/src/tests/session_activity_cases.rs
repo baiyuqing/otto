@@ -324,8 +324,9 @@ async fn compaction_retains_completed_status_and_replay_while_blocking_new_activ
     );
     assert_eq!(ends_of(SseReader::new(next)).await.2, turn::TURN_OK);
     assert_eq!(completed.summary().status, turn::TURN_OK);
-    assert!(
-        completed.read_events(0).await.finished,
+    assert_eq!(
+        completed.read_events(0).await.state,
+        turn::StreamState::Finished,
         "retained readers stay completed after a new turn"
     );
 }

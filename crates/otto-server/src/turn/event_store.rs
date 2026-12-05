@@ -4,14 +4,20 @@
 //! through the functions of [`EventHub`], each under the hub's lock:
 //!
 //! ```text
-//! Memory --start_logging--> Logging --after_append(turn_end)--> Logged
-//!    ^                         |
-//!    +--fall_back_to_memory----+--fail / abandon / overflow--> Failed
+//! Empty --push--------> Memory
+//! Empty --start_logging--> Logging --after_append(turn_end)--> Logged
+//! Logging --fall_back_to_memory--> Memory
+//! Logging --fail / abandon / overflow--> Failed
 //! ```
 //!
-//! - `Memory`: the events are held in memory and served from memory. Used for
-//!   a session without a file, for a turn that ends while queued and for a
-//!   turn that finishes before its session file exists.
+//! - `Empty`: no event is stored and logging has not started. A queued turn,
+//!   or a running turn before [`EventHub::start_logging`]. The first
+//!   [`EventHub::push`] moves it to `Memory`; `start_logging` moves it to
+//!   `Logging`.
+//! - `Memory`: at least one event is held in memory and served from memory.
+//!   Used for a session without a file, for a turn that ends while queued and
+//!   for a turn that finishes before its session file exists. It takes events
+//!   while its [`Intake`] is `Open` and seals on `turn_end`.
 //! - `Logging`: emitted events wait in a pending queue of serialized records.
 //!   The writer thread of the turn ([`super::event_writer`]) takes all pending
 //!   records, appends them to the turn's segment and wakes the readers after
@@ -43,7 +49,7 @@ use otto_platform::log::Logger;
 use otto_session::event_log::EventLog;
 use tokio::sync::watch;
 
-use super::event_read::{EventFrame, EventPage, ReadRule};
+use super::event_read::{EventFrame, EventPage, ReadRule, StreamState};
 use crate::session_event_log::Ticket;
 
 /// One event, serialized once for the log and for the frames.
@@ -101,12 +107,23 @@ pub enum SegmentOutlook {
     None,
 }
 
-/// Whether the pending queue accepts more records.
+/// Whether the store accepts more events.
 #[derive(Clone, Copy, PartialEq, Eq)]
-enum Intake {
+pub(super) enum Intake {
     Open,
-    /// The `turn_end` record is queued; anything after it is dropped.
+    /// The `turn_end` event is stored; anything after it is dropped.
     Sealed,
+}
+
+impl Intake {
+    /// The intake after `event` was stored.
+    fn after(self, event: &StoredEvent) -> Self {
+        if event.event_type == TURN_END {
+            Self::Sealed
+        } else {
+            self
+        }
+    }
 }
 
 /// The `Logging` phase.
@@ -122,7 +139,14 @@ pub(super) struct Logging {
 }
 
 pub(super) enum EventStore {
-    Memory(Vec<StoredEvent>),
+    /// No event is stored and logging has not started: a queued turn, or a
+    /// running turn before `start_logging`.
+    Empty,
+    /// The events are held and served from memory; there is at least one.
+    Memory {
+        events: Vec<StoredEvent>,
+        intake: Intake,
+    },
     Logging(Logging),
     Failed(LogHandle),
     Logged(LogHandle),
@@ -140,10 +164,19 @@ enum Pushed {
 impl EventStore {
     fn push(&mut self, event: StoredEvent) -> Pushed {
         match self {
-            Self::Memory(events) => {
-                if ends(events) {
+            Self::Empty => {
+                let intake = Intake::Open.after(&event);
+                *self = Self::Memory {
+                    events: vec![event],
+                    intake,
+                };
+                Pushed::Memory
+            }
+            Self::Memory { events, intake } => {
+                if *intake == Intake::Sealed {
                     return Pushed::Ignored;
                 }
+                *intake = intake.after(&event);
                 events.push(event);
                 Pushed::Memory
             }
@@ -158,9 +191,7 @@ impl EventStore {
                     *self = Self::Failed(log);
                     return Pushed::Overflow(report, limit);
                 }
-                if event.event_type == TURN_END {
-                    logging.intake = Intake::Sealed;
-                }
+                logging.intake = logging.intake.after(&event);
                 logging.pending_bytes += event.json.len();
                 logging.pending.push(event);
                 Pushed::Queued
@@ -180,13 +211,6 @@ impl EventStore {
         *self = Self::Failed(log);
         Some(report)
     }
-}
-
-/// Memory events end with the `turn_end` event.
-fn ends(events: &[StoredEvent]) -> bool {
-    events
-        .last()
-        .is_some_and(|event| event.event_type == TURN_END)
 }
 
 /// How a reader gets the next page.
@@ -229,7 +253,7 @@ impl std::fmt::Debug for EventHub {
 impl EventHub {
     pub(super) fn new() -> Self {
         Self {
-            store: Mutex::new(EventStore::Memory(Vec::new())),
+            store: Mutex::new(EventStore::Empty),
             wake: Condvar::new(),
             changed: watch::channel(0).0,
         }
@@ -249,8 +273,8 @@ impl EventHub {
         self.changed.send_modify(|version| *version += 1);
     }
 
-    /// `Memory` with no events becomes `Logging`. Returns false, and changes
-    /// nothing, in any other state.
+    /// `Empty` becomes `Logging`. Returns false, and changes nothing, in any
+    /// other phase.
     pub(super) fn start_logging(
         &self,
         report: Arc<FailureReport>,
@@ -258,9 +282,8 @@ impl EventHub {
         ticket: Ticket,
     ) -> bool {
         let mut store = self.lock();
-        match &*store {
-            EventStore::Memory(events) if events.is_empty() => {}
-            _ => return false,
+        if !matches!(&*store, EventStore::Empty) {
+            return false;
         }
         *store = EventStore::Logging(Logging {
             pending: Vec::new(),
@@ -274,8 +297,9 @@ impl EventHub {
         true
     }
 
-    /// Stores `event`. In `Memory` the readers are woken; in `Logging` the
-    /// writer thread is, and the readers are woken after its append.
+    /// Stores `event`. In `Empty` and `Memory` the readers are woken; in
+    /// `Logging` the writer thread is, and the readers are woken after its
+    /// append.
     pub(super) fn push(&self, event: StoredEvent) {
         let pushed = self.lock().push(event);
         match pushed {
@@ -296,7 +320,10 @@ impl EventHub {
     /// them from.
     pub(super) fn plan_read(&self, after: u64) -> ReadPlan {
         match &*self.lock() {
-            EventStore::Memory(events) => ReadPlan::Page(memory_page(events, after)),
+            EventStore::Empty => ReadPlan::Page(EventPage::empty(StreamState::Open)),
+            EventStore::Memory { events, intake } => {
+                ReadPlan::Page(memory_page(events, *intake, after))
+            }
             EventStore::Logging(logging) => ReadPlan::Log {
                 log: logging.log.log(),
                 rule: ReadRule::Live,
@@ -308,13 +335,13 @@ impl EventHub {
         }
     }
 
-    /// Whether the turn can still get a segment: `Memory` with no events
-    /// (a queued or just started turn) and `Logging` before the writer began
-    /// the segment. A turn that ended while queued holds its `turn_end` event
-    /// in `Memory`, so it has none.
+    /// Whether the turn can still get a segment: `Empty` (a queued or just
+    /// started turn) and `Logging` before the writer began the segment. A
+    /// turn that ended while queued holds its `turn_end` event in `Memory`,
+    /// so it has none.
     pub(super) fn segment_outlook(&self) -> SegmentOutlook {
         match &*self.lock() {
-            EventStore::Memory(events) if events.is_empty() => SegmentOutlook::Pending,
+            EventStore::Empty => SegmentOutlook::Pending,
             EventStore::Logging(logging) if matches!(logging.log, LogHandle::Unresolved) => {
                 SegmentOutlook::Pending
             }
@@ -353,9 +380,10 @@ impl EventHub {
         }
     }
 
-    /// `Logging` becomes `Memory` with the queued events. Called when the
-    /// turn ended and its session has no file, so nothing is durable and
-    /// every event is still queued.
+    /// `Logging` becomes `Memory` with the queued events and the intake of
+    /// the `Logging` phase. Called when the turn ended and its session has no
+    /// file, so nothing is durable and every event, including `turn_end`, is
+    /// still queued.
     pub(super) fn fall_back_to_memory(&self) {
         {
             let mut store = self.lock();
@@ -363,7 +391,8 @@ impl EventHub {
                 return;
             };
             let events = std::mem::take(&mut logging.pending);
-            *store = EventStore::Memory(events);
+            let intake = logging.intake;
+            *store = EventStore::Memory { events, intake };
         }
         self.bump();
     }
@@ -475,8 +504,9 @@ impl EventHub {
     }
 }
 
-/// The frames of `events` from sequence `after`.
-fn memory_page(events: &[StoredEvent], after: u64) -> EventPage {
+/// The frames of `events` from sequence `after`. The stream is finished
+/// exactly when `intake` is `Sealed`.
+fn memory_page(events: &[StoredEvent], intake: Intake, after: u64) -> EventPage {
     let start = usize::try_from(after).unwrap_or(usize::MAX);
     let frames = events
         .get(start..)
@@ -491,7 +521,9 @@ fn memory_page(events: &[StoredEvent], after: u64) -> EventPage {
         .collect();
     EventPage {
         frames,
-        finished: ends(events),
-        failure: None,
+        state: match intake {
+            Intake::Open => StreamState::Open,
+            Intake::Sealed => StreamState::Finished,
+        },
     }
 }

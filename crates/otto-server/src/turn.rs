@@ -26,7 +26,7 @@ mod event_read;
 mod event_store;
 mod event_writer;
 
-pub use event_read::{EventFrame, EventPage, LoggedTurn};
+pub use event_read::{EventFrame, EventPage, LoggedTurn, StreamState};
 pub use event_store::SegmentOutlook;
 
 use std::sync::{Arc, Mutex};
@@ -289,7 +289,10 @@ impl Turn {
         self.lock().elapsed
     }
 
-    /// Whether the turn can still get a segment in the session's event log.
+    /// Whether the turn can still get a segment in the session's event log:
+    /// `Pending` while no event is stored and logging has not started, or the
+    /// writer has not created the segment; `None` otherwise, including a turn
+    /// that ended while queued and holds its events in memory.
     /// The version of [`Turn::subscribe`] is bumped when the answer changes
     /// from `Pending` to `None` without a segment, and after the writer's
     /// first append.
@@ -317,7 +320,7 @@ impl Turn {
             ReadPlan::Page(page) => page,
             ReadPlan::Log { log, rule } => event_read::read_log(log, &self.id, after, rule).await,
         };
-        if let Some(error) = &page.failure {
+        if let StreamState::Failed(error) = &page.state {
             event_read::report_read_failure(&self.log, self.log_ids(), error.clone());
         }
         page

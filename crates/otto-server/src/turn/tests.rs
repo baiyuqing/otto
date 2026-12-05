@@ -88,7 +88,7 @@ async fn emit_accumulates_text_and_usage() {
     drop(emit);
 
     let page = turn.read_events(0).await;
-    assert!(!page.finished);
+    assert_eq!(page.state, StreamState::Open);
     assert_eq!(page.frames.len(), 5);
     assert_eq!(wire(&page.frames[0]).turn_id, "t1");
     assert_eq!(wire(&page.frames[1]).turn_id, "");
@@ -121,14 +121,14 @@ async fn delivered_guidance_remains_a_user_message_in_live_and_replayed_frames()
     });
     drop(emit);
     let live = turn.read_events(0).await;
-    assert!(!live.finished);
+    assert_eq!(live.state, StreamState::Open);
     assert_eq!(
         live.frames.iter().map(wire).collect::<Vec<_>>(),
         vec![WireEvent::user_message(text, false)]
     );
     turn.finish(None, false);
     let replayed = turn.read_events(0).await;
-    assert!(replayed.finished);
+    assert_eq!(replayed.state, StreamState::Finished);
     assert_eq!(
         wire(&replayed.frames[0]),
         WireEvent::user_message(text, false)
@@ -348,7 +348,7 @@ async fn a_read_starts_at_an_arbitrary_sequence() {
     }
     drop(emit);
     let page = turn.read_events(3).await;
-    assert!(!page.finished);
+    assert_eq!(page.state, StreamState::Open);
     assert_eq!(page.frames.len(), 2);
     assert_eq!(page.frames[0].sequence, 3);
     assert_eq!(wire(&page.frames[0]).text, "3");
@@ -371,7 +371,7 @@ async fn concurrent_readers_observe_every_event() {
                 loop {
                     let page = turn.read_events(seen).await;
                     seen += page.frames.len() as u64;
-                    if page.finished {
+                    if page.state.ends() {
                         return seen as usize;
                     }
                     if changed.changed().await.is_err() {

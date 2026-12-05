@@ -2,8 +2,8 @@
 //!
 //! A frame is one event: its sequence number in the turn (counted from 0),
 //! its type and its JSON text, which is what an SSE frame carries. A page is
-//! the frames the next read returns and whether the stream is finished after
-//! them. Frames come from memory ([`super::event_store`]) or from the turn's
+//! the frames the next read returns and the [`StreamState`] after them.
+//! Frames come from memory ([`super::event_store`]) or from the turn's
 //! segment in the session's event log, which [`read_log`] reads with one
 //! blocking read of at most [`READ_CHUNK_BYTES`].
 
@@ -32,28 +32,41 @@ pub struct EventFrame {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct EventPage {
     pub frames: Vec<EventFrame>,
-    /// Nothing follows these frames: the stream ends after delivering them.
-    pub finished: bool,
-    /// Why the read stopped early, when a read or a record failed. The
-    /// stream is then also `finished`. Holds no file path and no record
-    /// content.
-    pub failure: Option<String>,
+    /// What follows these frames.
+    pub state: StreamState,
+}
+
+/// What follows the frames of an [`EventPage`].
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum StreamState {
+    /// More frames can follow; the reader waits for them.
+    Open,
+    /// The stream ends after these frames.
+    Finished,
+    /// A read or a record failed; the stream ends after these frames. The
+    /// text holds no file path and no record content.
+    Failed(String),
+}
+
+impl StreamState {
+    /// Whether the stream ends after the frames of the page.
+    pub fn ends(&self) -> bool {
+        !matches!(self, Self::Open)
+    }
 }
 
 impl EventPage {
-    pub(super) fn empty(finished: bool) -> Self {
+    pub(super) fn empty(state: StreamState) -> Self {
         Self {
             frames: Vec::new(),
-            finished,
-            failure: None,
+            state,
         }
     }
 
     fn failed(frames: Vec<EventFrame>, failure: String) -> Self {
         Self {
             frames,
-            finished: true,
-            failure: Some(failure),
+            state: StreamState::Failed(failure),
         }
     }
 }
@@ -68,6 +81,29 @@ pub(super) enum ReadRule {
     /// No record will be added. The stream finishes after the last durable
     /// record, and a missing segment finishes it at once.
     Closed,
+}
+
+impl ReadRule {
+    /// The state of a read that found no segment.
+    fn without_segment(self) -> StreamState {
+        match self {
+            Self::Live => StreamState::Open,
+            Self::Closed => StreamState::Finished,
+        }
+    }
+
+    /// The state after the records of `chunk` were delivered.
+    fn after(self, chunk: &TurnChunk) -> StreamState {
+        let ends = match self {
+            Self::Live => chunk.ended && chunk.at_end,
+            Self::Closed => chunk.at_end,
+        };
+        if ends {
+            StreamState::Finished
+        } else {
+            StreamState::Open
+        }
+    }
 }
 
 #[derive(Deserialize)]
@@ -85,16 +121,15 @@ pub(super) async fn read_log(
     after: u64,
     rule: ReadRule,
 ) -> EventPage {
-    let closed = rule == ReadRule::Closed;
     let Some(log) = log else {
-        return EventPage::empty(closed);
+        return EventPage::empty(rule.without_segment());
     };
     let wanted = turn_id.to_string();
     let read =
         tokio::task::spawn_blocking(move || log.read_turn(&wanted, after, READ_CHUNK_BYTES)).await;
     let chunk = match read {
         Ok(Ok(chunk)) => chunk,
-        Ok(Err(ReadError::NotFound)) => return EventPage::empty(closed),
+        Ok(Err(ReadError::NotFound)) => return EventPage::empty(rule.without_segment()),
         Ok(Err(error)) => return EventPage::failed(Vec::new(), error.to_string()),
         Err(_) => return EventPage::failed(Vec::new(), "the read task stopped".to_string()),
     };
@@ -102,14 +137,9 @@ pub(super) async fn read_log(
     if let Some(reason) = malformed {
         return EventPage::failed(frames, reason);
     }
-    let finished = match rule {
-        ReadRule::Live => chunk.ended && chunk.at_end,
-        ReadRule::Closed => chunk.at_end,
-    };
     EventPage {
         frames,
-        finished,
-        failure: None,
+        state: rule.after(&chunk),
     }
 }
 
@@ -175,7 +205,7 @@ impl LoggedTurn {
             ReadRule::Closed,
         )
         .await;
-        if let Some(error) = &page.failure {
+        if let StreamState::Failed(error) = &page.state {
             report_read_failure(&self.logger, self.ids.clone(), error.clone());
         }
         page

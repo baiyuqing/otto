@@ -4,6 +4,8 @@
 .superpowers/
 /otto
 /dist/
+# Local macOS signing probe bundles and compiler caches (never commit profiles).
+/build-encrypted-sessions/
 .DS_Store
 # Keep machine-local state out of Git; only bundled skills are source files.
 .otto/

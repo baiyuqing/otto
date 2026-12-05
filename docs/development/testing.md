@@ -26,6 +26,10 @@ changes need no new tests.
 - File-memory tests use temporary roots; legacy import tests construct temporary
   schema-version-2 databases, not real user stores.
 
+## macOS keychain acceptance
+
+The [foreground keychain procedure](macos-keychain-acceptance.md) checks device-local storage and fresh user authorization with a synthetic item. It is not evidence that session journals are encrypted.
+
 ## Provider fault transports
 
 Offline provider fixtures must explicitly authorize their own endpoint origins

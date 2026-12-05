@@ -45,6 +45,11 @@ regex = "=1.13.2"
 libc = "=0.2.191"
 # SHA-256 for the workspace directory key. No hash lives in std.
 sha2 = { version = "=0.11.2", default-features = false }
+# Draft session codec only. RustCrypto AEAD; OS randomness and zeroization reuse
+# versions already in Cargo.lock. No production entry point enables the draft.
+chacha20poly1305 = { version = "=0.10.1", default-features = false }
+getrandom = { version = "=0.3.4", default-features = false }
+zeroize = { version = "=1.9.1", default-features = false, features = ["alloc"] }
 # base64url for the OAuth PKCE challenge, the state parameter and the JWT
 # payload in `otto::auth`. Already in the lock file as a transitive dependency.
 base64 = { version = "=0.23.1", default-features = false, features = ["std"] }

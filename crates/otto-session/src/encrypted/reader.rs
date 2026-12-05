@@ -1,0 +1,200 @@
+use std::fmt;
+
+use chacha20poly1305::{Tag, XNonce, aead::AeadInPlace};
+use zeroize::Zeroizing;
+
+use super::{
+    ChainState, CodecError, Context, MAX_CONTAINER_BYTES, MAX_RECORD_BYTES, MAX_RECORDS,
+    PlaintextRecord, SessionKey, TAG_BYTES, Writer,
+    framing::{
+        FILE_PREFIX, FRAME_BYTES, FrameKind, LENGTH, NONCE, PREVIOUS_TAG, SEQUENCE, aad,
+        frame_prefix, header_plaintext, next_state,
+    },
+};
+
+/// Only complete verification can yield an appendable writer. Tail recovery
+/// requires explicit policy outside the codec, a NEW session and a NEW key.
+#[derive(Debug)]
+pub enum Verification<'key> {
+    Complete(VerifiedContainer<'key>),
+    IncompleteTail(VerifiedPrefix),
+}
+
+pub struct VerifiedContainer<'key> {
+    writer: Writer<'key>,
+    records: Vec<PlaintextRecord>,
+}
+
+impl<'key> VerifiedContainer<'key> {
+    pub fn records(&self) -> &[PlaintextRecord] {
+        &self.records
+    }
+
+    pub fn into_writer(self) -> Writer<'key> {
+        self.writer
+    }
+
+    /// Move authenticated history and verified append state without copying.
+    pub fn into_parts(self) -> (Writer<'key>, Vec<PlaintextRecord>) {
+        (self.writer, self.records)
+    }
+}
+
+/// An authenticated header and prefix, NEVER an append/replay permission.
+/// The original bytes must be preserved; the codec never truncates them.
+pub struct VerifiedPrefix {
+    records: Vec<PlaintextRecord>,
+    verified_bytes: usize,
+}
+
+impl VerifiedPrefix {
+    pub fn records(&self) -> &[PlaintextRecord] {
+        &self.records
+    }
+
+    pub fn verified_bytes(&self) -> usize {
+        self.verified_bytes
+    }
+
+    pub fn into_records(self) -> Vec<PlaintextRecord> {
+        self.records
+    }
+}
+
+impl fmt::Debug for VerifiedContainer<'_> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str("VerifiedContainer([REDACTED])")
+    }
+}
+
+impl fmt::Debug for VerifiedPrefix {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str("VerifiedPrefix([REDACTED])")
+    }
+}
+
+/// Verify the ENTIRE bounded input before releasing ANY record. Complete-frame
+/// corruption returns Err, including after an authenticated prefix. Only a
+/// structurally plausible final partial frame after an authenticated header is
+/// an incomplete tail. Missing/partial headers cannot establish attribution.
+///
+/// This cannot detect rollback to a valid whole-frame prefix. It does not
+/// deserialize Pi records, authorize reading, repair bytes or replay tools.
+pub fn verify<'key>(
+    key: &'key SessionKey,
+    expected: &Context,
+    input: &[u8],
+) -> Result<Verification<'key>, CodecError> {
+    if input.len() > MAX_CONTAINER_BYTES {
+        return Err(CodecError::LimitExceeded);
+    }
+    if !input.starts_with(&FILE_PREFIX) {
+        return Err(CodecError::Invalid);
+    }
+    let mut offset = FILE_PREFIX.len();
+    let mut state = ChainState::EMPTY;
+    let mut records = Vec::new();
+    while offset < input.len() {
+        if state.next_sequence > MAX_RECORDS {
+            return Err(CodecError::LimitExceeded);
+        }
+        let header = state.next_sequence == 0;
+        let remaining = &input[offset..];
+        let prefix = &remaining[..remaining.len().min(FRAME_BYTES)];
+        validate_prefix(expected, state, prefix)?;
+        if prefix.len() < FRAME_BYTES {
+            return incomplete(state, records);
+        }
+        let length = u32::from_be_bytes(prefix[LENGTH].try_into().map_err(|_| CodecError::Invalid)?)
+            as usize;
+        let frame_length = FRAME_BYTES + length + TAG_BYTES;
+        if offset + frame_length > MAX_CONTAINER_BYTES {
+            return Err(CodecError::LimitExceeded);
+        }
+        if remaining.len() < frame_length {
+            return incomplete(state, records);
+        }
+        // Length is capped and all slicing is checked before allocating. AEAD
+        // verifies the tag before decrypting; Zeroizing also erases on failure.
+        let mut plaintext = Zeroizing::new(remaining[FRAME_BYTES..FRAME_BYTES + length].to_vec());
+        let tag = &remaining[FRAME_BYTES + length..frame_length];
+        key.cipher()?
+            .decrypt_in_place_detached(
+                XNonce::from_slice(&prefix[NONCE]),
+                &aad(expected, prefix),
+                &mut plaintext,
+                Tag::from_slice(tag),
+            )
+            .map_err(|_| CodecError::Invalid)?;
+        if header {
+            let canonical = Zeroizing::new(header_plaintext(expected));
+            if plaintext.as_slice() != canonical.as_slice() {
+                return Err(CodecError::Invalid);
+            }
+        } else {
+            records.push(PlaintextRecord(plaintext));
+        }
+        offset += frame_length;
+        state = next_state(
+            state,
+            tag.try_into().map_err(|_| CodecError::Invalid)?,
+            offset,
+        );
+    }
+    if state.next_sequence == 0 {
+        return Err(CodecError::Invalid);
+    }
+    Ok(Verification::Complete(VerifiedContainer {
+        writer: Writer {
+            key,
+            context: expected.clone(),
+            state,
+        },
+        records,
+    }))
+}
+
+fn incomplete<'key>(
+    state: ChainState,
+    records: Vec<PlaintextRecord>,
+) -> Result<Verification<'key>, CodecError> {
+    if state.next_sequence == 0 {
+        return Err(CodecError::Invalid);
+    }
+    Ok(Verification::IncompleteTail(VerifiedPrefix {
+        records,
+        verified_bytes: state.bytes,
+    }))
+}
+
+/// Check known structural bytes EVEN for a partial prefix. A damaged sequence,
+/// reserved byte, purpose or previous tag is invalid, never a benign tail.
+fn validate_prefix(context: &Context, state: ChainState, prefix: &[u8]) -> Result<(), CodecError> {
+    let header = state.next_sequence == 0;
+    let kind = if header {
+        FrameKind::Header
+    } else {
+        FrameKind::Record
+    };
+    let expected = frame_prefix(kind, context, state, 0, [0; 24]);
+    for range in [0..4, SEQUENCE, PREVIOUS_TAG] {
+        for i in range {
+            if let Some(byte) = prefix.get(i)
+                && *byte != expected[i]
+            {
+                return Err(CodecError::Invalid);
+            }
+        }
+    }
+    if prefix.len() >= LENGTH.end {
+        let length = u32::from_be_bytes(prefix[LENGTH].try_into().map_err(|_| CodecError::Invalid)?)
+            as usize;
+        if length > MAX_RECORD_BYTES {
+            return Err(CodecError::LimitExceeded);
+        }
+        if header && length != header_plaintext(context).len() {
+            return Err(CodecError::Invalid);
+        }
+    }
+    Ok(())
+}

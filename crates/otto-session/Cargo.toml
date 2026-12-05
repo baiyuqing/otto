@@ -12,11 +12,17 @@ workspace = true
 # Test-only accessors on the store, for the tests of dependent crates. Off in
 # every shipped build.
 test-support = []
+# Developer-only draft; never enabled by shipped frontends before signed-Mac
+# acceptance. Neither this API nor its wire encoding is a production contract.
+draft-encrypted-sessions = ["dep:chacha20poly1305", "dep:getrandom", "dep:zeroize"]
 
 [dependencies]
 otto-core.workspace = true
 otto-platform.workspace = true
 async-trait.workspace = true
+chacha20poly1305 = { workspace = true, optional = true }
+getrandom = { workspace = true, optional = true }
+zeroize = { workspace = true, optional = true }
 chrono = { workspace = true, features = ["clock", "std"] }
 libc.workspace = true
 serde.workspace = true

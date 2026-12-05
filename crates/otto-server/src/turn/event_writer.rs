@@ -78,6 +78,8 @@ fn run(hub: &EventHub, context: &WriterContext) {
             hub.fail(&error.to_string());
             return;
         }
+        // The records are durable: wake the readers of the session stream.
+        context.source.notify_appended();
         if !hub.after_append(ended) {
             return;
         }

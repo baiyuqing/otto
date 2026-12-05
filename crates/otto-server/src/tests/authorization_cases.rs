@@ -115,6 +115,11 @@ async fn a_client_principal_is_refused_every_operation_before_its_handler_runs()
             "{} {path}: {body}",
             operation.method()
         );
+        // A response to HEAD has no body.
+        if operation.method() == axum::http::Method::HEAD {
+            assert!(body.is_empty(), "{path}: {body}");
+            continue;
+        }
         let error: Value = serde_json::from_str(&body).expect("error body");
         assert_eq!(error["error"]["code"], "forbidden", "{path}");
     }

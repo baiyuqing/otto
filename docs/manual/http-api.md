@@ -31,6 +31,8 @@ are served at the root. Request and error bodies are JSON.
 | `GET /v1/sessions/{id}/turns/{turn_id}` | Return a turn summary. The session's queued turns and its most recent started turn are retained. |
 | `GET /v1/sessions/{id}/turns/{turn_id}/events?after=N` | Re-read a turn's event stream from sequence `N+1`; also honors the `Last-Event-ID` header. Answers for the session's queued turns, its most recent started turn, and every earlier turn whose events are still in the session's [turn event log](#turn-event-log), including turns that ran before a session eviction or a server restart. The stream of a turn that is no longer running ends after its last stored event. A queued turn's stream sends nothing until it starts. |
 | `POST /v1/sessions/{id}/turns/{turn_id}/cancel` | Cancel the turn, `202`. A queued turn is removed only after its durable queue entry is removed; failure returns `503 queue_not_persisted` or `503 queue_commit_unknown` and leaves it queued. |
+| `GET /v1/streams/sessions/{id}` | Read the events of all turns of a session as one stream, from an offset, in three modes (catch-up, long-poll, SSE). See [Session event stream](#session-event-stream). |
+| `HEAD /v1/streams/sessions/{id}` | Return the stream's tail offset in `Stream-Next-Offset`, no body. |
 | `GET /v1/sessions/{id}/skill-manager` | Authenticated, session-scoped management snapshot, including discovered disabled skills. Returns `{global_enabled,skills:[{skill:{name,description,contract,directory,path},enabled,loaded}]}`; `contract` is `null` or `{input,output}`. `global_enabled` reflects the latest persisted `skills.enabled` (default true), even for an empty inventory; row `enabled` is the per-skill preference, and `loaded` reflects the fixed current-session catalog. Discovery inventory remains available when globally disabled; no field implies hot reload. `404` for an unknown session; `500 skill_config_read_failed` if configuration cannot be read. |
 | `GET /v1/sessions/{id}/skill-manager/{name}` | Read-only details: `{skill,body,contract_check}`. `skill` has the same metadata shape as the list's row `skill`; `contract_check` is `null` or a string. Reads instructions through the confined skill loader, never executes them. Encode the skill name as one URL path segment. `404` for an unknown session; `400 skill_read_failed` for an unknown skill or a confined read failure. |
 | `POST /v1/sessions/{id}/skills/{name}/enable` and `/disable` | Persist a skill's configured state through the shared configuration writer. Returns `{name,enabled,restart_required:true}`; restart the serving Otto process to apply it. Does not remove skill files or change the current session catalog. These writes require the same server authentication as other management routes; a failed write must not be shown as a confirmed state change. |
@@ -335,6 +337,60 @@ further event of that turn reaches readers and open event streams of that turn
 end. The server logs `event_log_failed` once for the turn and increments
 `otto_event_log_failures_total`. The next turn writes a new file.
 
+### Session event stream
+
+`GET /v1/streams/sessions/{id}` returns the events in the session's
+[turn event log](#turn-event-log) as one stream across turns: every event of
+every retained turn, in the order the turns ran, each event one JSON object of
+the shape described under [Events](#events). A client that keeps the offset of
+its last response receives every event once, also across a lost connection, a
+session eviction and a server restart.
+
+The route implements the read operations of the
+[Durable Streams protocol](https://github.com/durable-streams/durable-streams/blob/main/PROTOCOL.md)
+(sections 5.5 to 5.8), so a client library for that protocol can read it. Otto
+is the only writer: the protocol's create, append, close and delete operations
+are not served, and other methods on the path answer `405`.
+
+An offset is an opaque string of 33 characters. Use only offsets a response
+returned, plus two fixed values: `-1` (or no `offset`) is the oldest retained
+event, `now` is the current end of the stream. Offsets compare as strings in
+stream order and stay valid until the turn they point into is deleted by
+`[server].event_retention`.
+
+Every response carries `Cache-Control: no-store` and
+`X-Content-Type-Options: nosniff`.
+
+| Request | Response |
+| --- | --- |
+| `GET ?offset=<offset>` (catch-up) | `200`, a JSON array of the events from the offset, at most 1 MiB of events; `[]` at the end of the stream. Headers: `Stream-Next-Offset` (pass it as the next `offset`), `Stream-Up-To-Date: true` when the response reaches the end of the stream (absent when more events remain), and `ETag`. A request whose `If-None-Match` equals that `ETag` answers `304`. `offset=now` answers `[]` with the end offset and no `ETag`. |
+| `GET ?offset=<offset>&live=long-poll[&cursor=<cursor>]` | Events after the offset exist: `200` as for catch-up, plus `Stream-Cursor`. Otherwise the request waits up to 30 s for an event to be written and then answers `200` with it, or `204` with `Stream-Next-Offset`, `Stream-Up-To-Date: true` and `Stream-Cursor`. Pass the last `Stream-Cursor` as `cursor` on the next request. |
+| `GET ?offset=<offset>&live=sse` | `200`, `text/event-stream`. For each batch of events one `data` event (a JSON array, one event per `data:` line) followed by one `control` event `{"streamNextOffset":"...","streamCursor":"...","upToDate":true}`; `upToDate` is present only when the batch reaches the end of the stream. A connection that starts at the end of the stream receives one `control` event at once. The server closes the connection 60 s after it started; reconnect with the last `streamNextOffset`. |
+| `HEAD` | `200`, `Content-Type: application/json`, `Stream-Next-Offset` with the end offset, no body. |
+
+- An event is in the stream after it was written and `fsync`ed, as for the
+  turn event route.
+- The stream of a session is never closed: `Stream-Closed` and `streamClosed`
+  are not sent. The end of a turn is its `turn_end` event.
+- A session without a file (`--no-session`) has no stream: `404`. A session
+  that has not run a turn yet has an empty stream.
+- `If-None-Match` is honored on catch-up requests only. Open SSE connections
+  are counted in `otto_event_stream_clients`.
+- Waiting requests (long-poll, SSE) do not keep a session open. When the
+  session is evicted while a request waits, the request ends at its 30 s or
+  60 s limit and the next request re-opens the session. When the server shuts
+  down, a waiting long-poll answers `204` and an SSE connection ends.
+- Errors: `400 invalid_offset` (not an offset a response returned, or beyond
+  the end of the stream), `400 bad_request` (unknown `live` value, or `live`
+  without `offset`), `404 not_found`, `410 offset_expired` (the offset points
+  into a turn that retention deleted; start again from `-1`).
+
+```bash
+# All retained events, then follow new ones
+curl -s -D - --unix-socket ~/.otto/otto.sock 'http://otto/v1/streams/sessions/<id>?offset=-1'
+curl -N --unix-socket ~/.otto/otto.sock 'http://otto/v1/streams/sessions/<id>?offset=<Stream-Next-Offset>&live=sse'
+```
+
 ### Session object
 
 ```json
@@ -442,10 +498,11 @@ Status codes:
 
 | Status | Meaning |
 | --- | --- |
-| `400` | Empty or missing turn text, or an invalid JSON body. |
+| `400` | Empty or missing turn text, or an invalid JSON body. `invalid_offset`: a [session event stream](#session-event-stream) offset that no response returned. |
 | `401` | Missing or invalid bearer token (TCP listener only). |
 | `403` | `forbidden`: the client may not perform this operation. The owner, the only caller today, never receives it. Workspace routes also answer `403` for a directory outside the admitted workspaces. |
 | `404` | Session, turn, task, memory record or memory candidate not found. |
+| `410` | `offset_expired`: a [session event stream](#session-event-stream) offset points into a turn whose events were deleted. |
 | `409` | `turn_active`: a turn is running or queued, or a compaction is active, on this session. `queue_full`: 16 turns are already queued. `approval_decided` and `approval_failed` name the approval conflicts. `compaction_failed`, `skills_unavailable`, `sandbox_reload_failed`, `task_done`, and `memory_conflict` name the other conflicts. |
 | `501` | `memory_unsupported`: the selected plugin memory source manages its own records. |
 | `503` | `memory_unavailable`: memory is disabled or not usable in the session. |
@@ -581,7 +638,9 @@ curl -s -H "Authorization: Bearer $TOKEN" -X POST http://127.0.0.1:8787/v1/sessi
   directory and socket modes); there is no peer-uid check. More than one
   token, or a token with less than the host user's authority.
 - Streaming compaction progress; `POST .../compact` returns only the result.
-- One event stream across the turns of a session; each turn has its own
-  stream. A summary for a turn that is no longer in memory.
+- A summary for a turn that is no longer in memory.
+- On the [session event stream](#session-event-stream): the Durable Streams
+  create, append, close and delete operations, stream closure, and a stream
+  per turn.
 - Idle session eviction or a limit on how many sessions can stay open.
 - SSE heartbeats.

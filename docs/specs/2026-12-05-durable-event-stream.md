@@ -302,6 +302,34 @@ Errors use the existing JSON error body: `400 invalid_offset`,
 `400 bad_request` (unknown `live` value, `live` without `offset`),
 `404 not_found` (unknown session), `410 offset_expired`.
 
+Details fixed during implementation:
+
+- A session without a file (`--no-session`) answers `404 not_found`: its
+  events are kept in memory and never reach a log. A session with a file
+  that has not run a turn yet has an empty stream whose tail is
+  `0000000000000001_0000000000000000`.
+- An offset beyond the tail answers `400 invalid_offset`. The protocol leaves
+  this case open.
+- `Stream-Cursor` is the current interval number; when the request's `cursor`
+  is not lower, the response's cursor is the request's plus one. The protocol
+  describes random jitter for this case, which serves CDN cache keys; no CDN
+  is in front of Otto.
+- A waiting request (long-poll, SSE) holds the session's event log, not the
+  open session, and does not prevent the idle sweep from closing the session.
+  A request that waits on a session that was evicted ends at its time limit
+  (30 s, 60 s); the next request re-opens the session. On server shutdown a
+  waiting long-poll answers `204` and an SSE connection ends.
+- Waiting requests are woken by a per-session version counter that the
+  writer thread increments after each `append` returned.
+- `If-None-Match` is honored on catch-up requests only. A long-poll response
+  with data carries an `ETag`; a long-poll that started at `offset=now` does
+  not.
+- The session is resolved before the query is parsed: an unknown session
+  answers `404` also when the query is malformed.
+- `HEAD` is registered and authorized as its own operation
+  (`SessionStreamHead`); on every other path `HEAD` is still authorized as
+  the path's `GET` operation.
+
 ### Turn stream (step 3)
 
 `GET` and `HEAD /v1/streams/sessions/{id}/turns/{turn_id}` expose one segment

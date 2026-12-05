@@ -8,7 +8,7 @@ const THREE_DELTAS: [&str; 3] = ["alpha", "beta", "gamma"];
 /// A turn id no turn of these tests has: 32 lowercase hexadecimal characters.
 const STOPPED_TURN: &str = "abababababababababababababababab";
 
-fn options(persistent: bool) -> HarnessOptions {
+pub(super) fn options(persistent: bool) -> HarnessOptions {
     HarnessOptions {
         script: Script {
             deltas: THREE_DELTAS.iter().map(|text| text.to_string()).collect(),
@@ -19,7 +19,7 @@ fn options(persistent: bool) -> HarnessOptions {
     }
 }
 
-fn session_file(harness: &Harness, id: &str) -> PathBuf {
+pub(super) fn session_file(harness: &Harness, id: &str) -> PathBuf {
     otto_session::session_directory(
         std::path::Path::new(&harness.factory.builder.session_root),
         &harness.factory.builder.workspace_path,
@@ -28,12 +28,16 @@ fn session_file(harness: &Harness, id: &str) -> PathBuf {
     .join(format!("{id}.jsonl"))
 }
 
-fn events_directory(harness: &Harness, id: &str) -> PathBuf {
+pub(super) fn events_directory(harness: &Harness, id: &str) -> PathBuf {
     session_file(harness, id).with_file_name(format!("{id}.events"))
 }
 
 /// Posts a streamed turn and reads it to its end.
-async fn run_streamed_turn(harness: &Harness, session: &str, text: &str) -> (String, Vec<Frame>) {
+pub(super) async fn run_streamed_turn(
+    harness: &Harness,
+    session: &str,
+    text: &str,
+) -> (String, Vec<Frame>) {
     let response = post_turn(harness, session, text, false).await;
     assert_eq!(response.status(), StatusCode::OK);
     let turn_id = turn_header(&response);
@@ -44,7 +48,7 @@ async fn run_streamed_turn(harness: &Harness, session: &str, text: &str) -> (Str
 }
 
 /// `GET .../events` and its frames when it answers 200.
-async fn events_of(
+pub(super) async fn events_of(
     harness: &Harness,
     session: &str,
     turn: &str,
@@ -77,7 +81,7 @@ fn shape(frames: &[Frame]) -> Vec<(Option<i64>, String, Value)> {
         .collect()
 }
 
-fn status_of_end(frames: &[Frame]) -> String {
+pub(super) fn status_of_end(frames: &[Frame]) -> String {
     let last = frames.last().expect("frames");
     assert_eq!(last.event, "turn_end");
     serde_json::from_str::<Value>(&last.data).expect("data")["status"]
@@ -89,7 +93,7 @@ fn status_of_end(frames: &[Frame]) -> String {
 /// Checks the writer authority, which the event log calls before every write.
 /// It waits for `gate`, then answers `Err` when `fail` is set.
 #[derive(Debug)]
-struct GatedOwnership {
+pub(super) struct GatedOwnership {
     gate: Arc<AtomicBool>,
     fail: bool,
 }
@@ -487,7 +491,7 @@ async fn in_memory_shape() -> Vec<(Option<i64>, String, Value)> {
     shape(&run_streamed_turn(&memory, &id, "hi").await.1)
 }
 
-fn gated_ownership(gate: &Arc<AtomicBool>) -> Arc<GatedOwnership> {
+pub(super) fn gated_ownership(gate: &Arc<AtomicBool>) -> Arc<GatedOwnership> {
     Arc::new(GatedOwnership {
         gate: Arc::clone(gate),
         fail: false,

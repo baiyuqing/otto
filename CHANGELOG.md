@@ -7,6 +7,14 @@ commit ledger; Git and release tags retain the full history. See the
 
 ## Unreleased
 
+- `GET` and `HEAD /v1/streams/sessions/{id}` read the events of all turns of
+  a session as one stream, from an offset: catch-up (a JSON array per
+  request), long-poll (waits up to 30 s) and SSE (closed by the server after
+  60 s). A client that keeps the offset of its last response receives every
+  event once across a lost connection, a session eviction and a server
+  restart. The routes implement the read operations of the Durable Streams
+  protocol; see
+  [Session event stream](docs/manual/http-api.md#session-event-stream).
 - `otto serve` stores the events of each turn in `<session-id>.events/` beside
   the session file. `GET /v1/sessions/{id}/turns/{turn_id}/events` now answers
   for earlier turns and after a session eviction, a server restart or a

@@ -112,9 +112,11 @@ fn set_title(title: &str) -> io::Result<()> {
 }
 
 async fn query_previous() -> Option<String> {
-    let session = std::env::var("REX_SESSION").ok()?;
+    // Rex sets only `REX_BLOCK` in a terminal. A full block ID also selects
+    // the session that holds the block, so no session argument is passed; a
+    // session ID captured at startup is wrong after the tab moves.
     let block = std::env::var("REX_BLOCK").ok()?;
-    if !session.starts_with("session:") || !block.starts_with("block:") {
+    if !block.starts_with("block:") {
         return None;
     }
     // Never start a server, take input from the terminal, or surface CLI logs.
@@ -124,8 +126,6 @@ async fn query_previous() -> Option<String> {
             "--timeout=500ms",
             "block",
             "call",
-            "-s",
-            &session,
             "-b",
             &block,
             "title",

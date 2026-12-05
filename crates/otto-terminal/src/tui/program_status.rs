@@ -1,10 +1,15 @@
 //! OSC 7501 presentation state, owned by the interactive terminal UI only.
+use base64::{Engine as _, engine::general_purpose::STANDARD as BASE64};
 use otto_core::wire::events::{APPROVAL_DECIDED, APPROVAL_REQUESTED, WireEvent};
 use otto_platform::program_status::{Completion, State};
 use std::{
     collections::BTreeSet,
     io::{self, IsTerminal, Write},
+    num::NonZeroUsize,
 };
+
+/// Fixed title of the aggregated sub-agent record (`id=subagents`).
+const SUBAGENTS_TITLE: &str = "Subagents";
 
 /// The status last reported to the terminal. Only the blocked variant has
 /// approval ids.
@@ -39,6 +44,57 @@ impl Reported {
     }
 }
 
+/// The child record `id=subagents`: how many sub-agent tasks are queued or
+/// running. It carries the count only, never a task or agent name.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Subagents {
+    /// No child record is live in the terminal.
+    None,
+    /// A `working` child record with this count was reported.
+    Running(NonZeroUsize),
+}
+
+impl Subagents {
+    fn from_count(count: usize) -> Self {
+        NonZeroUsize::new(count).map_or(Self::None, Self::Running)
+    }
+}
+
+/// One record waiting to be written.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Record {
+    /// The root record (no `id`).
+    Root(State),
+    /// `state=working:id=subagents` with the outstanding count.
+    SubagentsRunning(NonZeroUsize),
+    /// `state=clear:id=subagents`.
+    SubagentsClear,
+}
+
+impl Record {
+    fn write(self, writer: &mut impl Write) -> io::Result<()> {
+        match self {
+            Self::Root(state) => {
+                let value = match state {
+                    State::Idle => "idle",
+                    State::Working => "working",
+                    State::Done => "done",
+                    State::Error => "error",
+                    State::BlockedPermission => "blocked:kind=permission",
+                };
+                write!(writer, "\x1b]7501;state={value}:app=otto\x1b\\")
+            }
+            Self::SubagentsRunning(count) => write!(
+                writer,
+                "\x1b]7501;state=working:id=subagents:app=otto:title={}:msg={}\x1b\\",
+                BASE64.encode(SUBAGENTS_TITLE),
+                BASE64.encode(format!("{count} active")),
+            ),
+            Self::SubagentsClear => write!(writer, "\x1b]7501;state=clear:id=subagents\x1b\\"),
+        }
+    }
+}
+
 /// Where records are written.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Sink {
@@ -53,8 +109,10 @@ enum Sink {
 #[derive(Debug)]
 pub(super) struct Status {
     reported: Reported,
-    /// Records not yet written, oldest first.
-    pending: Vec<State>,
+    /// The child record last reported.
+    subagents: Subagents,
+    /// Records not yet written, in the order they were produced.
+    pending: Vec<Record>,
     sink: Sink,
 }
 
@@ -62,7 +120,8 @@ impl Default for Status {
     fn default() -> Self {
         Self {
             reported: Reported::Idle,
-            pending: vec![State::Idle],
+            subagents: Subagents::None,
+            pending: vec![Record::Root(State::Idle)],
             sink: Sink::Off,
         }
     }
@@ -97,9 +156,24 @@ impl Status {
     /// Stores `next` and queues a record when the reported state changes.
     fn transition(&mut self, next: Reported) {
         if self.reported.state() != next.state() {
-            self.pending.push(next.state());
+            self.pending.push(Record::Root(next.state()));
         }
         self.reported = next;
+    }
+
+    /// Reports the number of queued or running sub-agent tasks. A record is
+    /// queued only when the count changes: `working` for a count of 1 or more,
+    /// `clear` when it returns to 0.
+    pub(super) fn subagents(&mut self, count: usize) {
+        let next = Subagents::from_count(count);
+        if next == self.subagents {
+            return;
+        }
+        self.pending.push(match next {
+            Subagents::Running(count) => Record::SubagentsRunning(count),
+            Subagents::None => Record::SubagentsClear,
+        });
+        self.subagents = next;
     }
 
     /// Adds `id` to the blocking requests.
@@ -171,18 +245,8 @@ impl Status {
             self.pending.clear();
             return;
         }
-        for state in self.pending.drain(..) {
-            let value = match state {
-                State::Idle => "idle",
-                State::Working => "working",
-                State::Done => "done",
-                State::Error => "error",
-                State::BlockedPermission => "blocked:kind=permission",
-            };
-            if write!(writer, "\x1b]7501;state={value}:app=otto\x1b\\")
-                .and_then(|()| writer.flush())
-                .is_err()
-            {
+        for record in self.pending.drain(..) {
+            if record.write(writer).and_then(|()| writer.flush()).is_err() {
                 self.sink = Sink::Failed;
                 break;
             }
@@ -194,22 +258,43 @@ impl Status {
         if self.reported.is_live() {
             self.set(State::Idle);
         }
+        self.clear_subagents();
+    }
+
+    /// Queues removal of a live child record and forgets it.
+    fn clear_subagents(&mut self) {
+        if self.subagents != Subagents::None {
+            self.pending.push(Record::SubagentsClear);
+            self.subagents = Subagents::None;
+        }
     }
 
     pub(super) fn suspend(&mut self) {
-        if self.sink == Sink::Off {
-            return;
+        if self.sink == Sink::On {
+            self.suspend_to(&mut io::stdout().lock());
         }
-        self.flush_stdout();
+    }
+
+    /// Writes what is pending, then `idle` for a live root record and a clear
+    /// for a live child record: the shell owns the terminal while Otto is
+    /// stopped. `resume` sends both again.
+    fn suspend_to(&mut self, writer: &mut impl Write) {
+        self.flush(writer);
         if self.reported.is_live() {
-            self.pending.push(State::Idle);
-            self.flush_stdout();
+            self.pending.push(Record::Root(State::Idle));
         }
+        if self.subagents != Subagents::None {
+            self.pending.push(Record::SubagentsClear);
+        }
+        self.flush(writer);
     }
 
     pub(super) fn resume(&mut self) {
         // Alternate-screen transitions do not reset Rex's record.
-        self.pending.push(self.reported.state());
+        self.pending.push(Record::Root(self.reported.state()));
+        if let Subagents::Running(count) = self.subagents {
+            self.pending.push(Record::SubagentsRunning(count));
+        }
     }
 }
 

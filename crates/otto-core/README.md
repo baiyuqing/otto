@@ -66,6 +66,14 @@ deduplication. Each failure names a stable check such as `session.input_id`.
 Run these checks in the tests of your own `Session` or `Mailbox`
 implementation. Disable default features to leave the module out.
 
+## Reading and changing a flow
+
+For an agent-loop change, start at [`src/agent/`](src/agent/), follow the provider, tool and session ports, and then check the native implementations in [`../otto/README.md`](../otto/README.md). For configuration behavior, trace the `config` modules from raw parse through layered resolution; keep I/O and source trust in the native caller. A contract change must update its implementation in `otto` in the same change. Update this README in the same PR whenever a change alters the responsibilities, paths, dependency guidance, or workflows described here.
+
+## Focused verification
+
+Run `cargo test -p otto-core`; narrow iterations can use `cargo test -p otto-core <filter>`. The default `conformance` feature exports checks for downstream `Session` and `Mailbox` implementations. For changes to a port contract, run its conformance checks against the implementation as well as core tests. See [`Cargo.toml`](Cargo.toml) for dependencies and feature defaults.
+
 ## Stability
 
 There is no API stability guarantee: any release of the repository, including

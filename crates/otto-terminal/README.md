@@ -1,0 +1,23 @@
+# `otto-terminal` contributor guide
+
+`otto-terminal` implements Otto's terminal frontends: the full-screen TUI, line-oriented REPL, login flows, and REPL slash commands. It presents and routes user interaction; shared runtime/domain behavior remains in `otto`. The crate also supports TUI attach mode through `otto-client`.
+
+## Boundaries
+
+Dependencies are `otto`, `otto-core`, and `otto-client` (plus terminal/rendering libraries). This crate must not depend on `otto-server`, `otto-acp`, or `otto-cli`; the server does not depend on the terminal frontend. The CLI calls public entry points including `tui::run_with_observer_bindings`, `tui::attach`, `cli::repl`, and `cli::login`. Keep internal TUI dependencies flowing through the interaction kernel, feature presenters, and rendering layers as checked by `tests/tui_boundary.rs`. A presenter or command delegates domain behavior to `otto` rather than recreating it.
+
+## Source map and reading path
+
+- [`src/lib.rs`](src/lib.rs) declares the `cli`, `program_resume`, and `tui` frontend modules.
+- [`src/cli/`](src/cli/) contains login, REPL, and REPL commands. Start at [`src/cli/repl.rs`](src/cli/repl.rs), then follow prompt/render/command modules and [`src/cli/repl_commands.rs`](src/cli/repl_commands.rs).
+- [`src/tui/mod.rs`](src/tui/mod.rs) owns the full-screen event and terminal lifecycle. [`src/tui/app.rs`](src/tui/app.rs) handles interaction state; [`src/tui/backend.rs`](src/tui/backend.rs) selects local or attached behavior; [`src/tui/features/`](src/tui/features/) contains feature presenters; [`src/tui/render.rs`](src/tui/render.rs) and [`src/tui/transcript.rs`](src/tui/transcript.rs) render the interface and transcript.
+- [`src/tui/attach.rs`](src/tui/attach.rs) and [`src/tui/attach/`](src/tui/attach/) implement attached transport and event handling.
+- Unit tests are colocated with modules. The CLI integration tests [`tui_pty.rs`](../otto-cli/tests/tui_pty.rs) and [`tui_attach_pty.rs`](../otto-cli/tests/tui_attach_pty.rs) cover real terminal interaction.
+
+For a user action, trace terminal input → interaction/app state → backend or `otto` controller → events/state → presenter/rendering. For attach mode, follow the backend into the attach transport and then back into the same UI interaction/render path.
+
+## Verification
+
+Run `cargo test -p otto-terminal` for the crate, including its boundary test. The terminal PTY integration tests are owned by `otto-cli`: run `cargo test -p otto-cli --test tui_pty`, `cargo test -p otto-cli --test tui_attach_pty`, or `make test-tui` for both PTY targets. Use the focused test module nearest a changed interaction, presenter, or renderer before broader verification.
+
+When changing frontend behavior, update this guide and affected canonical docs, tests, schemas, and model-callable capability descriptions in the same PR. Keep entry-point and dependency boundaries consistent with the manifest and boundary tests.

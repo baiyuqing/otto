@@ -193,7 +193,7 @@ async fn a_task_turn_does_not_start_while_a_turn_is_queued() {
     let session = harness.server.lookup(&id).expect("session");
     session.lock().queue.push_back(QueuedTurn {
         input_provenance: None,
-        turn: Arc::new(Turn::queued(
+        turn: Arc::new(Turn::new(
             "q1".to_string(),
             turn::TRIGGER_USER,
             CancellationToken::new(),
@@ -254,7 +254,7 @@ async fn compact_answers_409_while_a_turn_is_running_with_a_queue() {
 fn a_session_with_only_a_queued_turn_is_busy() {
     let mut state = SessionState::default();
     assert!(!state.busy());
-    let turn = Arc::new(Turn::queued(
+    let turn = Arc::new(Turn::new(
         "t1".to_string(),
         turn::TRIGGER_USER,
         CancellationToken::new(),

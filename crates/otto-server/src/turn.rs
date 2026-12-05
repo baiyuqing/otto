@@ -25,9 +25,11 @@
 mod event_read;
 mod event_store;
 mod event_writer;
+mod lifecycle;
 
-pub use event_read::{EventFrame, EventPage, LoggedTurn};
+pub use event_read::{EventFrame, EventPage, LoggedTurn, StreamState};
 pub use event_store::SegmentOutlook;
+pub use lifecycle::TurnOutcome;
 
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
@@ -47,6 +49,7 @@ use otto::metrics::{Metrics, ProviderOperationMetric};
 use crate::session_event_log::SessionEventLog;
 use event_store::{EventHub, FailureReport, ReadPlan, StoredEvent};
 use event_writer::WriterContext;
+use lifecycle::Phase;
 
 /// Accepted with `"queue": true` behind another turn; not started yet.
 pub const TURN_QUEUED: &str = "queued";
@@ -63,25 +66,26 @@ pub const TRIGGER_RECOVERY: &str = "recovery";
 
 #[derive(Debug)]
 struct TurnState {
-    done: bool,
-    status: &'static str,
-    error_text: String,
+    phase: Phase,
     text: String,
     completed_text_bytes: usize,
-    usage: Usage,
-    usage_present: bool,
+    /// `None` until a usage event with `present` arrives.
+    usage: Option<Usage>,
     tool_start: Option<Instant>,
     provider_requests: u64,
     provider_time: Duration,
     tool_calls: u64,
     tool_time: Duration,
-    started_at: DateTime<Utc>,
-    started_instant: Instant,
-    finished_at: Option<DateTime<Utc>>,
-    elapsed: std::time::Duration,
-    /// The session's history length when the turn started; `None` while
-    /// queued.
-    history_start: Option<usize>,
+}
+
+impl TurnState {
+    /// Adds `usage` to the turn's total.
+    fn add_usage(&mut self, usage: Usage) {
+        self.usage = Some(match self.usage {
+            Some(total) => total.saturating_add(usage),
+            None => usage,
+        });
+    }
 }
 
 /// A turn and its event stream.
@@ -104,6 +108,10 @@ pub struct Turn {
 }
 
 impl Turn {
+    /// A turn that has not started: it waits in its session's queue, or it
+    /// was created and [`Turn::start_running`] has not been called.
+    /// [`Turn::start_running`] moves it to running; [`Turn::finish`] ends it
+    /// without it ever running.
     pub fn new(id: String, trigger: &'static str, cancel: CancellationToken) -> Self {
         Self {
             id,
@@ -113,23 +121,15 @@ impl Turn {
             log: Arc::new(Logger::discard()),
             cancel,
             state: Mutex::new(TurnState {
-                done: false,
-                status: TURN_RUNNING,
-                error_text: String::new(),
+                phase: Phase::queued(),
                 text: String::new(),
                 completed_text_bytes: 0,
-                usage: Usage::default(),
-                usage_present: false,
+                usage: None,
                 tool_start: None,
                 provider_requests: 0,
                 provider_time: Duration::ZERO,
                 tool_calls: 0,
                 tool_time: Duration::ZERO,
-                started_at: Utc::now(),
-                started_instant: Instant::now(),
-                finished_at: None,
-                elapsed: std::time::Duration::ZERO,
-                history_start: None,
             }),
             hub: Arc::new(EventHub::new()),
             events: None,
@@ -171,37 +171,26 @@ impl Turn {
     /// The per-turn totals `turn_finished` reports.
     pub fn log_totals(&self) -> Vec<(&'static str, String)> {
         let state = self.lock();
+        let usage = state.usage.unwrap_or_default();
         vec![
             ("provider_requests", state.provider_requests.to_string()),
             ("provider_ms", state.provider_time.as_millis().to_string()),
             ("tool_calls", state.tool_calls.to_string()),
             ("tool_ms", state.tool_time.as_millis().to_string()),
-            ("input_tokens", state.usage.input_tokens.to_string()),
-            ("output_tokens", state.usage.output_tokens.to_string()),
+            ("input_tokens", usage.input_tokens.to_string()),
+            ("output_tokens", usage.output_tokens.to_string()),
         ]
     }
 
-    /// A turn waiting in its session's queue. [`Turn::start_running`] moves it
-    /// to running; [`Turn::finish`] ends it without ever running.
-    pub fn queued(id: String, trigger: &'static str, cancel: CancellationToken) -> Self {
-        let turn = Self::new(id, trigger, cancel);
-        turn.lock().status = TURN_QUEUED;
-        turn
-    }
-
-    /// Marks the turn running before it appends anything to the session's
-    /// `history_len` messages. The duration and `started_at` count from here.
-    /// A turn of a session with a file starts its writer thread, which
-    /// creates the turn's segment once the session file exists.
+    /// Moves a queued turn to running before it appends anything to the
+    /// session's `history_len` messages. The duration and `started_at` count
+    /// from here. A turn of a session with a file starts its writer thread,
+    /// which creates the turn's segment once the session file exists. A turn
+    /// that is running or finished is left as it is.
     pub fn start_running(&self, history_len: usize) {
-        {
-            let mut state = self.lock();
-            state.status = TURN_RUNNING;
-            state.started_at = Utc::now();
-            state.started_instant = Instant::now();
-            state.history_start = Some(history_len);
+        if self.lock().phase.start(history_len) {
+            self.begin_event_log();
         }
-        self.begin_event_log();
     }
 
     /// Moves the event store from memory to the log and starts the writer
@@ -237,9 +226,10 @@ impl Turn {
         }
     }
 
-    /// How many history messages predate this turn; `None` while queued.
+    /// How many history messages predate this turn; `None` while queued and
+    /// for a turn that ended while queued.
     pub fn history_start(&self) -> Option<usize> {
-        self.lock().history_start
+        self.lock().phase.history_start()
     }
 
     /// Hands `event` to the event store. It performs no file I/O and does not
@@ -280,16 +270,20 @@ impl Turn {
         self.cancel.clone()
     }
 
+    /// Whether the turn is finished: [`Turn::finish`] has been called.
     pub fn is_done(&self) -> bool {
-        self.lock().done
+        self.lock().phase.is_finished()
     }
 
-    /// `finished_at - started_at`; only meaningful once [`Turn::is_done`].
-    pub fn elapsed(&self) -> std::time::Duration {
-        self.lock().elapsed
+    /// Whether the turn has started and has not finished.
+    pub fn is_running(&self) -> bool {
+        self.lock().phase.is_running()
     }
 
-    /// Whether the turn can still get a segment in the session's event log.
+    /// Whether the turn can still get a segment in the session's event log:
+    /// `Pending` while no event is stored and logging has not started, or the
+    /// writer has not created the segment; `None` otherwise, including a turn
+    /// that ended while queued and holds its events in memory.
     /// The version of [`Turn::subscribe`] is bumped when the answer changes
     /// from `Pending` to `None` without a segment, and after the writer's
     /// first append.
@@ -317,37 +311,36 @@ impl Turn {
             ReadPlan::Page(page) => page,
             ReadPlan::Log { log, rule } => event_read::read_log(log, &self.id, after, rule).await,
         };
-        if let Some(error) = &page.failure {
+        if let StreamState::Failed(error) = &page.state {
             event_read::report_read_failure(&self.log, self.log_ids(), error.clone());
         }
         page
     }
 
-    /// Records the terminal status and stores the `turn_end` event. `error`
-    /// is what the controller returned, already redacted: `None` is ok, a
-    /// cancellation is canceled, anything else is an error. The turn is done
-    /// when this returns; the `turn_end` event can still be waiting for the
-    /// writer thread.
-    pub fn finish(&self, error: Option<String>, canceled: bool) {
-        let end = {
+    /// Moves a queued or running turn to finished with `outcome` and stores
+    /// the `turn_end` event. The turn is done when this returns; the
+    /// `turn_end` event can still be waiting for the writer thread. Returns
+    /// the turn's duration, counted from its start, or from its queue time
+    /// when it never ran. A finished turn is left as it is: no second
+    /// `turn_end` event is stored, and the duration of the first call is
+    /// returned.
+    pub fn finish(&self, outcome: TurnOutcome) -> Duration {
+        let (end, elapsed) = {
             let mut state = self.lock();
-            state.done = true;
-            let finished = Utc::now();
-            state.finished_at = Some(finished);
-            state.elapsed = state.started_instant.elapsed();
-            match error {
-                None => state.status = TURN_OK,
-                Some(_) if canceled => state.status = TURN_CANCELED,
-                Some(message) => {
-                    state.status = TURN_ERROR;
-                    state.error_text = message;
-                }
+            let changed = state.phase.finish(outcome);
+            let elapsed = state.phase.elapsed().unwrap_or_default();
+            if !changed {
+                return elapsed;
             }
-            WireEvent::turn_end(state.status, &state.error_text)
+            (
+                WireEvent::turn_end(state.phase.status(), state.phase.error_text()),
+                elapsed,
+            )
         };
         self.store_event(end);
         // Wakes `wait_done` whichever phase the event store is in.
         self.hub.bump();
+        elapsed
     }
 
     pub fn summary(&self) -> TurnSummary {
@@ -355,13 +348,13 @@ impl Turn {
         TurnSummary {
             id: self.id.clone(),
             trigger: self.trigger.to_string(),
-            status: state.status.to_string(),
-            error: state.error_text.clone(),
+            status: state.phase.status().to_string(),
+            error: state.phase.error_text().to_string(),
             text: state.text.clone(),
-            usage: state.usage,
-            usage_present: state.usage_present,
-            started_at: state.started_at,
-            finished_at: state.finished_at,
+            usage: state.usage.unwrap_or_default(),
+            usage_present: state.usage.is_some(),
+            started_at: state.phase.started_at(),
+            finished_at: state.phase.finished_at(),
         }
     }
 
@@ -390,20 +383,10 @@ impl Turn {
                         state.text.truncate(keep);
                     }
                     Event::ProviderUsage { usage, present, .. } if *present => {
-                        state.usage = if state.usage_present {
-                            state.usage.saturating_add(*usage)
-                        } else {
-                            *usage
-                        };
-                        state.usage_present = true;
+                        state.add_usage(*usage);
                     }
                     Event::Notification { usage, present, .. } if *present => {
-                        state.usage = if state.usage_present {
-                            state.usage.saturating_add(*usage)
-                        } else {
-                            *usage
-                        };
-                        state.usage_present = true;
+                        state.add_usage(*usage);
                     }
                     Event::ProviderApiCall {
                         operation_id,

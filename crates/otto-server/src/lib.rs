@@ -90,7 +90,9 @@ use otto::sandbox::info::{SandboxMode, SandboxNetwork, SandboxReason};
 use otto_core::wire::events::WireEvent;
 pub use otto_platform::log::Logger;
 pub(crate) use otto_platform::log::request_id;
-use turn::{EventPage, LoggedTurn, TRIGGER_RECOVERY, TRIGGER_TASK, TRIGGER_USER, Turn};
+use turn::{
+    EventPage, LoggedTurn, TRIGGER_RECOVERY, TRIGGER_TASK, TRIGGER_USER, Turn, TurnOutcome,
+};
 
 /// A [`Factory::open`] that answers with exactly this text produces 404
 /// `not_found` instead of 500.

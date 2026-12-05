@@ -324,7 +324,7 @@ pub(super) async fn cancel_turn(
                     } else {
                         state.queue.remove(position);
                     }
-                    turn.finish(Some(String::new()), true);
+                    turn.finish(TurnOutcome::Canceled);
                     true
                 } else {
                     false

@@ -4,14 +4,13 @@ use otto_core::tool::ToolResult;
 use std::sync::Arc;
 
 fn turn() -> (Arc<Turn>, Arc<Metrics>) {
-    (
-        Arc::new(Turn::new(
-            "t1".to_string(),
-            TRIGGER_USER,
-            CancellationToken::new(),
-        )),
-        Arc::new(Metrics::new()),
-    )
+    let turn = Arc::new(Turn::new(
+        "t1".to_string(),
+        TRIGGER_USER,
+        CancellationToken::new(),
+    ));
+    turn.start_running(0);
+    (turn, Arc::new(Metrics::new()))
 }
 
 /// The event a frame carries.
@@ -88,7 +87,7 @@ async fn emit_accumulates_text_and_usage() {
     drop(emit);
 
     let page = turn.read_events(0).await;
-    assert!(!page.finished);
+    assert_eq!(page.state, StreamState::Open);
     assert_eq!(page.frames.len(), 5);
     assert_eq!(wire(&page.frames[0]).turn_id, "t1");
     assert_eq!(wire(&page.frames[1]).turn_id, "");
@@ -121,14 +120,14 @@ async fn delivered_guidance_remains_a_user_message_in_live_and_replayed_frames()
     });
     drop(emit);
     let live = turn.read_events(0).await;
-    assert!(!live.finished);
+    assert_eq!(live.state, StreamState::Open);
     assert_eq!(
         live.frames.iter().map(wire).collect::<Vec<_>>(),
         vec![WireEvent::user_message(text, false)]
     );
-    turn.finish(None, false);
+    turn.finish(TurnOutcome::Ok);
     let replayed = turn.read_events(0).await;
-    assert!(replayed.finished);
+    assert_eq!(replayed.state, StreamState::Finished);
     assert_eq!(
         wire(&replayed.frames[0]),
         WireEvent::user_message(text, false)
@@ -320,23 +319,6 @@ fn provider_tokens_are_counted_by_kind() {
     assert!(body.contains(r#"otto_provider_tokens_total{kind="output"} 7"#));
 }
 
-#[test]
-fn finish_sets_the_terminal_status() {
-    for (error, canceled, want, want_error) in [
-        (None, false, TURN_OK, false),
-        (Some("canceled".to_string()), true, TURN_CANCELED, false),
-        (Some("boom".to_string()), false, TURN_ERROR, true),
-    ] {
-        let (turn, _) = turn();
-        turn.finish(error, canceled);
-        assert!(turn.is_done());
-        let summary = turn.summary();
-        assert_eq!(summary.status, want);
-        assert!(summary.finished_at.is_some());
-        assert_eq!(!summary.error.is_empty(), want_error);
-    }
-}
-
 #[tokio::test]
 async fn a_read_starts_at_an_arbitrary_sequence() {
     let (turn, metrics) = turn();
@@ -348,7 +330,7 @@ async fn a_read_starts_at_an_arbitrary_sequence() {
     }
     drop(emit);
     let page = turn.read_events(3).await;
-    assert!(!page.finished);
+    assert_eq!(page.state, StreamState::Open);
     assert_eq!(page.frames.len(), 2);
     assert_eq!(page.frames[0].sequence, 3);
     assert_eq!(wire(&page.frames[0]).text, "3");
@@ -371,7 +353,7 @@ async fn concurrent_readers_observe_every_event() {
                 loop {
                     let page = turn.read_events(seen).await;
                     seen += page.frames.len() as u64;
-                    if page.finished {
+                    if page.state.ends() {
                         return seen as usize;
                     }
                     if changed.changed().await.is_err() {
@@ -391,7 +373,7 @@ async fn concurrent_readers_observe_every_event() {
         });
     }
     drop(emit);
-    turn.finish(None, false);
+    turn.finish(TurnOutcome::Ok);
 
     for reader in readers {
         // The deltas plus the closing `turn_end` frame.
@@ -401,3 +383,4 @@ async fn concurrent_readers_observe_every_event() {
 
 mod cache_usage_tests;
 mod event_store_tests;
+mod lifecycle_tests;

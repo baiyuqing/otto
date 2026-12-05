@@ -179,7 +179,7 @@ impl Server {
                     prompt.turn_id.clone()
                 };
                 let turn = Arc::new(
-                    Turn::queued(id, TRIGGER_USER, self.cancel.child_token())
+                    Turn::new(id, TRIGGER_USER, self.cancel.child_token())
                         .with_log(Arc::clone(&self.log), &session_id, "")
                         .with_event_log(Arc::clone(&session.events)),
                 );
@@ -278,23 +278,28 @@ impl Server {
                     })
                     .await
             };
-            let (error, canceled) = match result {
-                Ok(Stop::EndTurn) => (None, false),
-                Ok(Stop::Cancelled) => (Some(String::new()), true),
-                Err(error) if error.is_cancelled() => (Some(String::new()), true),
-                Err(error) => (Some(session.ctrl.redact_error(&error.to_string())), false),
+            let outcome = match result {
+                Ok(Stop::EndTurn) => TurnOutcome::Ok,
+                Ok(Stop::Cancelled) => TurnOutcome::Canceled,
+                Err(error) if error.is_cancelled() => TurnOutcome::Canceled,
+                Err(error) => TurnOutcome::Error(session.ctrl.redact_error(&error.to_string())),
+            };
+            let status = outcome.status();
+            let error = match &outcome {
+                TurnOutcome::Error(message) => Some(message.clone()),
+                TurnOutcome::Ok | TurnOutcome::Canceled => None,
             };
             // Clear native per-turn input before releasing HTTP admission.
             session.ctrl.set_next_input_id(None);
-            {
+            let elapsed = {
                 let mut state = session.lock();
-                turn.finish(error.clone(), canceled);
+                let elapsed = turn.finish(outcome);
                 state.finish_turn(turn);
-            }
+                elapsed
+            };
             self.bump_status();
-            let summary = turn.summary();
-            self.metrics.turn_finished(&summary.status, turn.elapsed());
-            if let Some(message) = error.filter(|_| !canceled) {
+            self.metrics.turn_finished(status, elapsed);
+            if let Some(message) = error {
                 let mut fields = turn.log_ids();
                 fields.extend([("trigger", trigger.to_string()), ("error", message)]);
                 self.log.error("turn_error", &fields);
@@ -302,8 +307,8 @@ impl Server {
             let mut fields = turn.log_ids();
             fields.extend([
                 ("trigger", trigger.to_string()),
-                ("status", summary.status.clone()),
-                ("duration_ms", turn.elapsed().as_millis().to_string()),
+                ("status", status.to_string()),
+                ("duration_ms", elapsed.as_millis().to_string()),
             ]);
             fields.extend(turn.log_totals());
             self.log.info("turn_finished", &fields);
@@ -507,7 +512,7 @@ impl Server {
                     })?;
                 }
                 let turn = Arc::new(
-                    Turn::queued(id, TRIGGER_USER, cancel)
+                    Turn::new(id, TRIGGER_USER, cancel)
                         .with_log(log, &session_id, request_id)
                         .with_event_log(Arc::clone(&session.events)),
                 );

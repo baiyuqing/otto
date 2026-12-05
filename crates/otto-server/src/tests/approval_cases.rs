@@ -386,6 +386,7 @@ async fn queued_review_asks_for_the_current_human_revision_without_an_early_prom
         TRIGGER_USER,
         CancellationToken::new(),
     ));
+    turn.start_running(0);
     let waiting = {
         let server = harness.server.clone();
         let session = session.clone();

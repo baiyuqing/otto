@@ -8,9 +8,11 @@ The [repository rules](../../AGENTS.md) apply. Use the
   which is `otto::workspace`). The crate root (`src/lib.rs`)
   holds the JSONL session `Store`, prepared sessions (`prepared.rs`), listing,
   fork, archive and delete, the `SessionRepository` contract and its POSIX
-  implementation (`posix_repository.rs`), the writer lease (`lease/`) and the
-  `origin` of a turn. `workspace.rs` and `workspace/` hold the workspace
-  identity marker, its move history and admission.
+  implementation (`posix_repository.rs`), the writer lease (`lease/`), the
+  per-turn event log (`event_log.rs`, `event_log/`; the takeover of its newest
+  segment is `lease/event_segment.rs`) and the `origin` of a turn.
+  `workspace.rs` and `workspace/` hold the workspace identity marker, its move
+  history and admission.
 - Session history stays append-only and compatible (see the repository
   rules); the on-disk layout and the lease files are read by other Otto
   processes. File access goes through `otto_platform::fsops`.
@@ -23,7 +25,7 @@ The [repository rules](../../AGENTS.md) apply. Use the
   `lease::without_acquire_wait`, `Store::hold_state_for_test`,
   `Store::read_header`, `Lease::mark_lost_for_test`). It is off in a shipped build; the `test-support`
   feature of `otto` turns it on.
-- Tests: unit tests sit beside the code (`src/tests/`, `src/lease/*tests.rs`,
-  `workspace/` test modules); `tests/fault_session.rs` runs the store on
+- Tests: unit tests sit beside the code (`src/tests/`,
+  `src/event_log/tests/`, `src/lease/*tests.rs`, `workspace/` test modules); `tests/fault_session.rs` runs the store on
   fault doubles; `tests/storage_boundary.rs` guards against SQL, storage
   imports and `otto_core` re-exports. Run them with `cargo test -p otto-session`.

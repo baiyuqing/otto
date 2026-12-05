@@ -29,11 +29,20 @@ fn permanent_delete_repository_cleans_children_without_following_symlinks() {
     ] {
         fs::write(path.with_extension(suffix), "[]").unwrap();
     }
+    let events = path.with_extension("events");
+    fs::create_dir(&events).unwrap();
+    fs::write(
+        events.join(format!("{:016}.{}.jsonl", 1, "b".repeat(32))),
+        "{}\n",
+    )
+    .unwrap();
+    symlink(&outside, events.join("external")).unwrap();
     lease::create_lease_dir(path, 30).unwrap();
     repository()
         .permanent_delete(&root, &workspace.to_string_lossy(), &paths[0])
         .unwrap();
     assert!(outside.join("keep").exists());
+    assert!(!events.exists(), "the event log directory is removed");
     assert!(!path.exists());
     assert!(!path.with_extension("").exists());
     assert!(!path.with_extension("lease").exists());

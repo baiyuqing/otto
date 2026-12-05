@@ -116,6 +116,14 @@ another host"). The event stream is the part that does not survive.
 - A turn that is canceled while queued never starts and gets no segment. Its
   single `turn_end` event stays in memory and is served by the existing turn
   routes as today. It does not appear in the session stream.
+- A session without a file (`--no-session`) has no event log. Its turns keep
+  their events in memory and the existing turn routes serve them as today.
+- A new session's file is created by its first durable write, which happens
+  after the first turn starts. The writer creates the first segment once the
+  session file exists; until then the events wait in the pending queue.
+- Only turns run by `otto serve` are logged. A turn that a local frontend (the
+  terminal UI, the REPL, `--prompt`, `otto acp` without `--attach`) runs on the
+  same session writes no segment.
 
 The module is `otto_session::event_log`: `otto-session` owns the session
 directory layout and the lease (`crates/otto-session/AGENTS.md`).

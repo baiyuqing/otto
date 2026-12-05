@@ -11,7 +11,8 @@
 //! and, once an epoch has been taken over from a holder that had not
 //! released it, one `fenced-<n>.jsonl` per taken-over epoch: that epoch's
 //! session log, moved aside so the new epoch starts from a log holding only
-//! complete records (see `acquire_with`). The liveness decision itself
+//! complete records (see `acquire_with`), and the newest event log segment as
+//! `fenced-<n>.<segment file name>` (see `event_segment`). The liveness decision itself
 //! compares raw heartbeat bytes across a poll window, so no cross-host
 //! clock or process ever has to agree with another on wall-clock time;
 //! heartbeat JSON is parsed to read `released`, to report the current
@@ -50,6 +51,7 @@ use crate::fsops;
 use otto_platform::child_fence::Children;
 
 mod acquire;
+mod event_segment;
 mod fence;
 mod heartbeat;
 mod keeper;
@@ -650,6 +652,8 @@ impl Lease {
     }
 }
 
+#[cfg(test)]
+mod event_segment_tests;
 #[cfg(test)]
 mod move_aside_tests;
 #[cfg(test)]

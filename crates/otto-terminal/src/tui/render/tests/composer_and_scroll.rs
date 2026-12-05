@@ -94,7 +94,7 @@ async fn the_caret_follows_the_display_width_of_wide_characters() {
     let (x, y) = cursor(&app, 100, 20);
 
     // Two CJK characters and two ASCII letters after the prompt gutter.
-    assert_eq!((x, y), (SIDE_MARGIN + 2 + 6, 20 - 2));
+    assert_eq!((x, y), (SIDE_MARGIN + 2 + 6, 20 - 4));
 }
 
 /// A hard line break moves the caret to the next composer row.
@@ -107,8 +107,8 @@ async fn the_caret_follows_an_embedded_newline() {
     let (x, y) = cursor(&app, 100, 20);
 
     let rows = screen_rows(&app, 100, 20);
-    assert_eq!(&rows[17..19], &["❯ ab", "  cd"]);
-    assert_eq!((x, y), (SIDE_MARGIN + 2 + 2, 20 - 2));
+    assert_eq!(&rows[15..17], &["❯ ab", "  cd"]);
+    assert_eq!((x, y), (SIDE_MARGIN + 2 + 2, 20 - 4));
 }
 
 /// Past [`INPUT_BOX_THRESHOLD`] rows the composer stops growing, so it
@@ -126,6 +126,6 @@ async fn a_value_taller_than_the_composer_scrolls_its_tail_into_view() {
     let (x, y) = cursor(&app, 100, height);
 
     assert!(content.contains("END"), "{content}");
-    // The last text row sits directly above the footer.
-    assert_eq!((x, y), (SIDE_MARGIN + 2 + 3, height - 2));
+    // The last text row sits above the lower rule and footer gap.
+    assert_eq!((x, y), (SIDE_MARGIN + 2 + 3, height - 4));
 }

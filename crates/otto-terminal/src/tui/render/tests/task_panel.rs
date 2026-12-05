@@ -2,12 +2,9 @@
 
 use super::*;
 
-/// Layout order top to bottom: transcript, suggestions, composer,
-/// sub-agent panel, status line. With one running task the panel takes
-/// one row, so the input line, the panel row, and the
-/// status line are the frame's last three rows, in that order.
+/// Running tasks remain visible above the composer.
 #[tokio::test]
-async fn the_panel_sits_between_the_composer_and_the_last_row_status_line() {
+async fn the_panel_sits_above_the_composer() {
     let (_workspace, _sessions, mut app) = app_fixture().await;
     app.tasks = vec![running_task("t3", "review-auth", "check the callback")];
 
@@ -15,8 +12,8 @@ async fn the_panel_sits_between_the_composer_and_the_last_row_status_line() {
     let rows = screen_rows(&app, 100, height);
     assert_eq!(rows.len(), height as usize);
 
-    let input_row = &rows[(height - 3) as usize];
-    let panel_row = &rows[(height - 2) as usize];
+    let input_row = &rows[(height - 4) as usize];
+    let panel_row = &rows[(height - 6) as usize];
     let status_row = &rows[(height - 1) as usize];
 
     assert_eq!(input_row, "❯");
@@ -27,11 +24,14 @@ async fn the_panel_sits_between_the_composer_and_the_last_row_status_line() {
 
 /// Idle chrome remains a contextual divider and prompt without a surrounding frame.
 #[tokio::test]
-async fn empty_composer_is_two_rows_tall() {
+async fn empty_composer_has_two_rules_and_one_blank_row_before_status() {
     let (_workspace, _sessions, app) = app_fixture().await;
     let rows = screen_rows(&app, 80, 20);
-    assert!(rows[17].contains("Enter no action · Esc no action"));
-    assert_eq!(rows[18], "❯");
+    assert!(rows[15].contains("Enter no action · Esc no action"));
+    assert_eq!(rows[16], "❯");
+    assert_eq!(rows[17], "─".repeat(80 - 2 * usize::from(SIDE_MARGIN)));
+    assert!(rows[18].is_empty());
+    assert!(rows[19].contains("gpt-alpha"));
 }
 
 /// With no queued or running task the panel takes no rows at all, and a
@@ -54,7 +54,7 @@ async fn a_finished_task_leaves_no_panel_row() {
     let height = 20;
     let rows = screen_rows(&app, 100, height);
 
-    assert_eq!(rows[(height - 2) as usize], "❯");
+    assert_eq!(rows[(height - 4) as usize], "❯");
     // The pinned workspace reaches the frame, so the assertion below has
     // to exclude that row rather than pass for want of the id on screen.
     assert!(rows[(height - 1) as usize].contains("t9"), "{rows:?}");
@@ -83,7 +83,7 @@ async fn five_running_tasks_show_three_rows_and_a_more_row() {
 }
 
 /// At the minimum terminal size (40x8) with four running tasks, the
-/// transcript, composer and status stay visible with four panel rows.
+/// transcript, composer and status stay visible with two panel rows.
 #[tokio::test]
 async fn the_minimum_size_keeps_the_transcript_row_and_the_status_line() {
     let (_workspace, _sessions, mut app) = app_fixture().await;
@@ -101,9 +101,9 @@ async fn the_minimum_size_keeps_the_transcript_row_and_the_status_line() {
         rows[0].contains("transcript sample"),
         "the reserved transcript row must show content: {rows:?}"
     );
-    assert!(rows[1].contains("Enter no action · Esc no action"));
-    assert_eq!(rows[2], "❯");
-    for (row, task) in rows[3..7].iter().zip(["t1", "t2", "t3", "t4"]) {
+    assert!(rows[3].contains("Enter no action · Esc no action"));
+    assert_eq!(rows[4], "❯");
+    for (row, task) in rows[1..3].iter().zip(["t1", "t2"]) {
         assert!(row.contains(task), "{rows:?}");
     }
     assert!(

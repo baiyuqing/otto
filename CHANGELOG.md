@@ -7,6 +7,8 @@ commit ledger; Git and release tags retain the full history. See the
 
 ## Unreleased
 
+- The terminal input area now sits between two horizontal rules, with a blank
+  row separating it from the status bar.
 - `GET` and `HEAD /v1/streams/sessions/{id}/turns/{turn_id}` read the events
   of one turn as a stream with the same request forms as the session event
   stream. The stream is closed when the turn's events are complete:

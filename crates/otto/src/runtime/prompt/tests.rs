@@ -195,6 +195,31 @@ fn sandbox_policies_and_registered_tool_order() {
 }
 
 #[test]
+fn seatbelt_guidance_starts_confined_and_interprets_denials_before_escalating() {
+    for network in [SandboxNetwork::Allowed, SandboxNetwork::Denied] {
+        let prompt = system_prompt_for(&definitions(&["bash"]), seatbelt(network), "", "", "");
+        let policy = prompt
+            .split_once("<sandbox_policy ")
+            .unwrap()
+            .1
+            .split_once("</sandbox_policy>")
+            .unwrap()
+            .0;
+        for text in [
+            "Ordinary git working-tree and index edits and workspace-local build targets",
+            "start confined when their effects are otherwise authorized",
+            "do not first run a known side-effectful command solely to test",
+            "including harmless probes",
+            "a listed denial alone does not prove the cause of failure",
+            "Check the exit status, stderr and the denied target",
+            "relevant denied write to protected `.git` metadata or outside the workspace",
+        ] {
+            assert!(policy.contains(text), "missing {text}: {policy}");
+        }
+    }
+}
+
+#[test]
 fn memory_proposals_do_not_require_a_generic_confirmation_first() {
     let prompt = system_prompt_for(
         &definitions(&["remember", "request_approval"]),

@@ -7,6 +7,9 @@ commit ledger; Git and release tags retain the full history. See the
 
 ## Unreleased
 
+- Bash no longer treats a shell lookup such as `command -v gh` as an external
+  write. A subsequent command that actually creates a PR still requires review.
+
 - Developers can test an encrypted session journal with the opt-in
   `otto-session` Cargo feature `draft-encrypted-sessions`, and check macOS
   Keychain authorization with the [signed-app acceptance procedure](docs/development/macos-keychain-acceptance.md).

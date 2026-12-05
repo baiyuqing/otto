@@ -378,6 +378,43 @@ fn classify_ignores_read_only_and_unrelated_commands() {
 }
 
 #[test]
+fn command_lookup_does_not_execute_gh_but_following_commands_do() {
+    for command in [
+        "command -v gh",
+        "command -V gh",
+        "command -p -v gh",
+        "command -pv gh",
+        "env command -v gh",
+        "command -v gh >/dev/null",
+        "command -v gh && echo found",
+        "command -- -v gh",
+    ] {
+        assert_eq!(classified(command), None, "{command}");
+    }
+    for (command, expected) in [
+        ("command -v gh && gh pr create", &["gh", "pr", "create"][..]),
+        ("command -v gh; git push", &["git", "push"]),
+        (
+            "command -v gh && command gh pr create",
+            &["command", "gh", "pr", "create"],
+        ),
+        (
+            "command -p gh pr create",
+            &["command", "-p", "gh", "pr", "create"],
+        ),
+        ("command gh pr create", &["command", "gh", "pr", "create"]),
+        (
+            "command -v gh && gh api -f x=y endpoint",
+            &["gh", "api", "-f", "x=y", "endpoint"],
+        ),
+    ] {
+        let (effect, segment) = classified(command).unwrap_or_else(|| panic!("{command}"));
+        assert_eq!(effect, "external_state", "{command}");
+        assert_eq!(segment, expected, "{command}");
+    }
+}
+
+#[test]
 fn classify_ranks_external_state_above_destructive() {
     let (effect, words) = classified("rm -r x && git push").unwrap();
     assert_eq!(effect, "external_state");

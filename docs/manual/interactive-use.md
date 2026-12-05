@@ -224,9 +224,22 @@ stop the old process, and restart `otto` normally.
 
 Every submission gets a distinct stable input ID, even when its text is identical
 to an earlier input. Status notices show `[ID] source / delivery / status`; use
-`/inputs` when you need to look up an input by ID. The composer divider identifies
-the next queued input. Press Ctrl+U to withdraw that input without changing the
-current draft. With nothing queued, Ctrl+U clears the draft. Once an input
+`/inputs` when you need to look up an input by ID. Inputs queued for the next
+turn are shown above the composer, in the shaded area, and do not scroll with the
+transcript: a header `Queued N · Ctrl+U withdraw next`, then one row per input,
+`[ID] <first line of the text>` (a slash command has no ID). A multi-line text
+shows its first line and `…`; a row wider than the terminal is cut with `…`. At
+most 4 rows are shown; when there are more, the last row is `+K more` (K is the
+number of hidden rows). Fewer rows are shown on a short terminal, so that the
+transcript keeps 1 row and the composer 3 rows. An input is not a transcript
+entry while it is queued. When a turn takes it, its row reads
+`[ID] sending · <text>` until the turn starts with it; then the row is removed
+and the user message is appended at the end of the transcript, before the reply.
+If the turn ends without evidence that the session holds the input, the row reads
+`[ID] uncertain · /inputs · <text>` and stays until you run `/recover <ID>` or a
+later user message with that ID arrives. Only inputs submitted in this TUI process
+get such a row. Press Ctrl+U to withdraw the first queued input without changing
+the current draft. With nothing queued, Ctrl+U clears the draft. Once an input
 leaves the queue, Ctrl+U cannot recall it:
 
 - `pending`: a recoverable intent was saved, not proof of admission or execution.
@@ -340,8 +353,9 @@ capability.
   transcript. Once input is queued, a hint stays on the composer divider even
   while the transcript scrolls. Accepted pending guidance appears in
   the main conversation as temporary `[Queued for current turn]` user rows;
-  queued-next input uses `[Queued next input]`. These rows are not written to
-  history: delivery replaces a pending row with the actual user message rather
+  queued-next input is shown above the composer instead (see
+  [Local input IDs and recovery](#local-input-ids-and-recovery)). These rows are
+  not written to history: delivery replaces a pending row with the actual user message rather
   than duplicating it, and withdrawal removes it. Session switching and attached reconnect reload the current turn's pending
   guidance; after process loss, locally journaled input requires explicit recovery
   by ID rather than automatic replay. A local queued-next input stays scoped to
@@ -396,24 +410,54 @@ capability.
   Esc cancels it the same way as a user turn. Composer text is left in place.
 - Assistant responses render as Markdown; if rendering fails, Otto falls back
   to escaped plain text.
-- In the folded transcript, two or more consecutive successful tool calls share
-  one summary row. Press `Ctrl+O` to inspect the individual calls and again to
-  fold them. Errors, cancellations, uncertain effects, running calls and approval
-  notices remain separate so they can be inspected without expanding successes.
-  An individual tool call shows the action/tool name, a known target (when available),
-  explicit `running` / `completed` / `error` / `cancelled` status, and a bounded
-  key result. Expanded details show locally observed elapsed time, frozen at
-  the tool's terminal result, including errors and cancellation. Retried attempts
+- Every tool call is its own block in the transcript, with a blank row between
+  blocks. The default view shows the tool name with its main argument and a
+  bounded part of the result:
+
+  ```text
+  ⏺ edit(docs/example.md)
+    ⎿ Added 2 lines
+       53   - [x] PR opened
+       54 + - [x] PR merged
+       55 +   local branch removed
+
+  ⏺ bash(make test)
+    ⎿ ok: 41 passed
+      … +3 lines (Ctrl+O)
+  ```
+
+  The argument is `path` for `read`, `write`, `edit` and `ls`, `url` for
+  `web_fetch`, `query` for `web_search`, `name` for `skill`, `command` for
+  `bash`, and `"pattern" in path` for `grep` and `find`. Only its first line is shown, cut
+  after 2 terminal rows with `…`. Other tools show their name only; raw
+  arguments appear only in the `Ctrl+O` view. Result rows are cut to one
+  terminal row each with `…`, and control characters are escaped.
+  - `edit` and `write` show `Added N lines, removed M lines`, then the diff
+    with line numbers (new-file numbers for added and context rows, old-file
+    numbers for removed rows), green `+` and red `-` rows, `...` between hunks,
+    and notes the tool appended. At most 12 diff and note rows are shown.
+  - `bash` shows the `stdout` lines, then the `stderr` lines (at most 4), or
+    `(No output)`. The exit status of a successful command and log paths are
+    not shown. Session history keeps only the byte counts of a command's
+    output, so a call loaded from history (after a resume or session switch)
+    shows `stdout N bytes · stderr M bytes` instead of the lines.
+  - `read` shows `Read N lines`. `update_plan`, `skill` and `list_models` show
+    one summary row. Every other tool shows up to 4 non-empty output lines, or
+    `(No output)`.
+  - A result with more lines than the cap ends with `… +K lines (Ctrl+O)`.
+  - A running call shows `running`. A failed, cancelled or uncertain call
+    shows `error`, `cancelled` or `effect unknown` (in red, or bold yellow for
+    an uncertain effect) with the exit status of `bash`, then up to 4 lines of
+    its error output.
+
+  Press `Ctrl+O` to show the full recorded arguments, output and colored file
+  diffs, the full invocation ID and original provider call ID, and the locally
+  observed elapsed time, frozen at the tool's terminal result, including errors
+  and cancellation; press it again to return. Retried attempts
   restart the execution clock within the same logical invocation. Timing is
   process-local, not inferred from history timestamps: resumed records and
   attached/replayed streams without trustworthy execution timing omit duration.
   Completed durations survive a history refresh within the same process/session.
-  Compact shell rows show the command and a bounded result. Full arguments,
-  output, identity and file diffs stay in the expanded view;
-  failures retain the first actionable error line and uncertain effects stay
-  visibly `effect unknown`. Unknown tools fall back to their tool name.
-  `Ctrl+O` shows full recorded arguments/output and colored file diffs, plus
-  the full invocation ID and original provider call ID; it toggles back.
   Operation IDs keep live/replayed calls deduplicated across attach/reconnect;
   retries update the same logical invocation. Legacy records without operation
   identity use deterministic message/block IDs and cannot promise live replay
@@ -597,7 +641,7 @@ still running.
 | `↑` / `↓` | Recall the previous or next submitted prompt, or select a slash-command suggestion |
 | `Shift+Enter` / `Alt+Enter` | Insert a newline in the composer |
 | `?` | Open the help overlay when the composer is empty |
-| `Ctrl+O` | Toggle a tool call between its folded summary and full arguments/output |
+| `Ctrl+O` | Toggle the tool calls between the default view (main argument and bounded result) and full arguments/output |
 | `F6` (configurable) | Toggle the read-only sub-agent observer; `[ui.observer]` customizes toggle/open/back bindings |
 | `F8` / `F9` (local macOS TUI) | Paste an image from the clipboard / remove the last draft image |
 | Left-button drag | Select text and copy it on release; hold at a transcript edge to scroll and extend the selection |

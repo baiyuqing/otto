@@ -151,6 +151,7 @@ impl App {
                     self.resolve_steering(&steer);
                 }
                 if !event.input_id.is_empty() {
+                    self.pinned_inputs.remove(&event.input_id);
                     let entry_id = format!("input-{}", event.input_id);
                     if !self.entries.iter().any(|entry| entry.id == entry_id) {
                         let origin = event

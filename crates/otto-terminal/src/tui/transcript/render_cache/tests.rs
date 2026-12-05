@@ -253,7 +253,7 @@ fn a_running_tool_entry_is_rendered_on_every_sync() {
 }
 
 #[test]
-fn approval_tool_entries_always_break_successful_runs() {
+fn approval_entries_between_tool_calls_keep_cache_rows_equal_to_the_renderer() {
     let mut approval = approval_entry();
     approval.kind = Some(EntryKind::Tool);
     approval.tool_done = true;
@@ -279,9 +279,68 @@ fn approval_tool_entries_always_break_successful_runs() {
             .collect::<Vec<_>>()
             .join("\n");
         assert!(text.contains("Approve implementation"), "{text}");
-        assert_eq!(
-            text.matches("2 tools completed").count(),
-            if details { 0 } else { 2 }
-        );
+        assert!(!text.contains("tools completed"), "{text}");
     }
+}
+
+fn bash_entry(id: &str, output: &str) -> Entry {
+    Entry {
+        id: id.to_string(),
+        kind: Some(EntryKind::Tool),
+        tool_name: "bash".to_string(),
+        tool_args: r#"{"command":"make test"}"#.to_string(),
+        tool_output: output.to_string(),
+        tool_done: true,
+        ..Entry::default()
+    }
+}
+
+fn edit_entry(id: &str) -> Entry {
+    Entry {
+        id: id.to_string(),
+        kind: Some(EntryKind::Tool),
+        tool_name: "edit".to_string(),
+        tool_args: r#"{"path":"src/a.rs"}"#.to_string(),
+        tool_output: "edited src/a.rs\n@@ -1,2 +1,2 @@\n keep\n-old\n+new\n@@ -9,1 +9,1 @@\n-x\n+y"
+            .to_string(),
+        tool_done: true,
+        ..Entry::default()
+    }
+}
+
+#[test]
+fn cache_windows_match_the_renderer_for_a_mixed_transcript_with_tall_tool_blocks() {
+    let mut entries = vec![
+        text_entry("u1", EntryKind::User, "go"),
+        edit_entry("e1"),
+        bash_entry("b1", "stdout:\n1\n2\n3\n4\n5\n6\n\nstderr:\n\nexit_code: 0"),
+        tool_entry("t1", true),
+        text_entry("empty", EntryKind::Assistant, ""),
+        text_entry("a1", EntryKind::Assistant, "done"),
+    ];
+    let mut cache = RenderCache::default();
+    for step in 0..3 {
+        match step {
+            1 => entries[2].tool_done = false,
+            2 => entries[2].tool_output.push_str("\nmore"),
+            _ => {}
+        }
+        for details in [false, true] {
+            for width in [1, 20, 80] {
+                cache.sync(&entries, details, width);
+                let expected = transcript::lines(&entries, details, width);
+                assert_eq!(cache.row_count(), expected.len());
+                for start in 0..=expected.len() {
+                    for end in start..=expected.len() {
+                        assert_eq!(cache.rows(start..end), expected[start..end]);
+                    }
+                }
+            }
+        }
+    }
+    // user 1 + edit (header, summary, 6 diff rows) 8 + running bash 2 +
+    // read 2 + reply 1, plus 4 separator rows; the empty entry adds neither
+    // rows nor a separator.
+    cache.sync(&entries, false, 80);
+    assert_eq!(cache.row_count(), 1 + 8 + 2 + 2 + 1 + 4);
 }

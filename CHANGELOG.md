@@ -7,6 +7,26 @@ commit ledger; Git and release tags retain the full history. See the
 
 ## Unreleased
 
+- In the terminal UI, the default transcript view shows the content of each
+  tool call: `⏺ edit(path)` with `Added N lines, removed M lines` and the diff
+  with line numbers (at most 12 rows), `⏺ bash(command)` with up to 4 output
+  lines (a call loaded from session history shows
+  `stdout N bytes · stderr M bytes`, since history keeps only the byte counts),
+  `Read N lines` for `read`, and up to 4 output lines for other tools;
+  longer results end with `… +K lines (Ctrl+O)`. Consecutive successful tool
+  calls are no longer folded into `N tools completed · Ctrl+O to expand`;
+  every call is its own block with a blank row between blocks. The `Ctrl+O`
+  view is unchanged. See
+  [Interactive use](docs/manual/interactive-use.md).
+- In the local terminal UI, an input queued while a turn runs is shown above
+  the composer, one row per input (`[ID] <first line>`, at most 4 rows, then
+  `+K more`), and no longer scrolls with the transcript. It is appended to the
+  transcript when the turn that takes it starts, directly before the reply.
+  Between taking and delivery the row reads `sending`; a turn that ends
+  without delivery evidence leaves an `uncertain` row until `/recover <ID>` or
+  a later delivery. The `[Queued next input]` transcript row and the
+  `N queued (next: ...)` banner are removed; see
+  [Local input IDs and recovery](docs/manual/interactive-use.md#local-input-ids-and-recovery).
 - The terminal input area now sits between two horizontal rules, with a blank
   row separating it from the status bar.
 - `GET` and `HEAD /v1/streams/sessions/{id}/turns/{turn_id}` read the events

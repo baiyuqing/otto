@@ -34,7 +34,7 @@ pub(crate) struct RenderCache {
     entries: Vec<CachedEntry>,
     /// Rows of the whole transcript including separators, set by `sync`.
     total_rows: usize,
-    blocks: Vec<super::tool_runs::Block>,
+    blocks: Vec<super::blocks::Block>,
     /// Number of `entry_lines` calls made by `sync`; read by tests only.
     #[cfg(test)]
     rendered_count: usize,
@@ -78,18 +78,11 @@ impl RenderCache {
                 None => self.entries.push(rendered),
             }
         }
-        self.blocks = super::tool_runs::blocks(entries, details, width);
+        self.blocks = super::blocks::blocks(entries);
         self.total_rows = self
             .blocks
             .iter()
-            .map(|block| {
-                usize::from(block.separator)
-                    + if block.summary.is_some() {
-                        1
-                    } else {
-                        self.entries[block.range.start].lines.len()
-                    }
-            })
+            .map(|block| usize::from(block.separator) + self.entries[block.index].lines.len())
             .sum();
     }
 
@@ -117,10 +110,7 @@ impl RenderCache {
                 }
                 position += 1;
             }
-            let lines = match &block.summary {
-                Some(summary) => std::slice::from_ref(summary),
-                None => self.entries[block.range.start].lines.as_slice(),
-            };
+            let lines = self.entries[block.index].lines.as_slice();
             let block_end = position + lines.len();
             if block_end > start && position < end {
                 let from = start.saturating_sub(position);

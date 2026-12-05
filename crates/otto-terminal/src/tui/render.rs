@@ -13,6 +13,7 @@ use super::layout::{MIN_TERMINAL_HEIGHT, MIN_TERMINAL_WIDTH, SIDE_MARGIN};
 
 mod composer_view;
 mod footer;
+mod pinned_input_view;
 mod suggestions;
 mod task_panel;
 mod transcript_view;
@@ -26,6 +27,10 @@ use suggestions::Suggestions;
 use task_panel::{TaskPanel, panel_row_count, visible_panel_tasks};
 pub(crate) use task_panel::{needs_task_clock, plan_line};
 use transcript_view::{TranscriptState, TranscriptView, pending_messages};
+
+/// Rows that stay outside the banner: the transcript's one row, the three
+/// composer rows, the blank gap and the status line.
+const MIN_NON_BANNER_ROWS: u16 = 1 + 3 + 1 + 1;
 
 /// Draws one frame.
 pub(crate) fn draw(frame: &mut Frame, app: &mut App) {
@@ -91,7 +96,11 @@ fn draw_shell(frame: &mut Frame, app: &mut App, area: Rect) {
     let panel_task_count = visible_panel_tasks(&app.tasks).len();
     let plan = plan_line(&app.info.plan);
     let banner = ComposerBanner {
-        lines: composer_banner_lines(app),
+        lines: composer_banner_lines(
+            app,
+            content_area.width,
+            content_area.height.saturating_sub(MIN_NON_BANNER_ROWS),
+        ),
     };
     let composer_banner_height = banner.lines.len() as u16;
     let (composer_height, panel_height) = composer_and_panel_height(

@@ -419,26 +419,17 @@ async fn run_app<B: Backend>(
                                         "[{id}] failed before start · /recover {id} to inspect draft"
                                     );
                                 }
+                                app.settle_pinned_input(
+                                    id,
+                                    &line,
+                                    app::SendOutcome::Uncertain,
+                                    String::new(),
+                                );
                                 controller.set_next_input_id(None);
                                 controller.set_next_input_provenance(None);
                                 continue;
                             }
                         }
-                    }
-                    if let Some(id) = &input_id
-                        && !app.entries.iter().any(|entry| entry.input_id == *id)
-                    {
-                        app.entries.push(entries::Entry {
-                            id: format!("input-{id}"),
-                            input_id: id.clone(),
-                            kind: Some(entries::EntryKind::User),
-                            raw: line.clone(),
-                            input_label: format!(
-                                "[{id}] {} / accepted (not yet delivery evidence)",
-                                provenance.label()
-                            ),
-                            ..Default::default()
-                        });
                     }
                     if let Some(id) = &input_id
                         && let Some(entry) =
@@ -449,6 +440,7 @@ async fn run_app<B: Backend>(
                             provenance.label()
                         );
                     }
+                    let sent_text = line.clone();
                     let result = run_turn(
                         &mut app,
                         terminal,
@@ -462,13 +454,22 @@ async fn run_app<B: Backend>(
                     .await;
                     controller.set_next_input_id(None);
                     if let Some(id) = &input_id {
-                        let status = if controller.has_input(id) {
-                            "delivered"
+                        let (status, outcome) = if controller.has_input(id) {
+                            ("delivered", app::SendOutcome::Delivered)
                         } else if app.queued_input.contains_id(id) {
-                            "queued"
+                            ("queued", app::SendOutcome::Requeued)
                         } else {
-                            "uncertain: turn ended without delivery evidence"
+                            (
+                                "uncertain: turn ended without delivery evidence",
+                                app::SendOutcome::Uncertain,
+                            )
                         };
+                        app.settle_pinned_input(
+                            id,
+                            &sent_text,
+                            outcome,
+                            format!("[{id}] {} / {status}", provenance.label()),
+                        );
                         if let Err(error) = controller.update_input_submission(id, status, None) {
                             app.push_system(format!("[{id}] status save failed: {error}; inspect /inputs before retrying"));
                         }

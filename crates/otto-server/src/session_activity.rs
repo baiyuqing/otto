@@ -132,7 +132,7 @@ impl SessionState {
     /// the journal.
     pub(super) fn cancel_queue(&mut self) {
         for queued in self.queue.drain(..).chain(self.restored.drain(..)) {
-            queued.turn.finish(Some(String::new()), true);
+            queued.turn.finish(TurnOutcome::Canceled);
         }
     }
 }

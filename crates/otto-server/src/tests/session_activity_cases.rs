@@ -3,17 +3,19 @@
 use super::*;
 
 fn activity_turn(id: &str) -> Arc<Turn> {
-    Arc::new(Turn::new(
+    let turn = Arc::new(Turn::new(
         id.to_string(),
         turn::TRIGGER_USER,
         CancellationToken::new(),
-    ))
+    ));
+    turn.start_running(0);
+    turn
 }
 
 fn queued_activity_turn(id: &str) -> QueuedTurn {
     QueuedTurn {
         input_provenance: None,
-        turn: Arc::new(Turn::queued(
+        turn: Arc::new(Turn::new(
             id.to_string(),
             turn::TRIGGER_USER,
             CancellationToken::new(),
@@ -38,7 +40,7 @@ fn a_turn_holds_activity_until_settlement_even_after_cancellation() {
     assert!(state.begin_compaction(CancellationToken::new()).is_none());
 
     // A completed replay record alone does not release execution authority.
-    first.finish(None, false);
+    first.finish(turn::TurnOutcome::Ok);
     assert!(state.busy());
     assert!(state.begin_compaction(CancellationToken::new()).is_none());
     assert!(state.finish_turn(&first));
@@ -64,14 +66,14 @@ fn stale_turn_completion_cannot_release_a_new_turn_or_compaction() {
     // Identity, rather than a caller-supplied ID, decides ownership.
     assert!(!state.finish_turn(&activity_turn("same-id")));
     assert!(state.turn_running());
-    first.finish(None, false);
+    first.finish(turn::TurnOutcome::Ok);
     assert!(state.finish_turn(&first));
     let second = activity_turn("second");
     assert!(state.begin_turn(Arc::clone(&second)));
     assert!(!state.finish_turn(&first));
     assert!(state.turn_running());
     assert!(Arc::ptr_eq(state.last_turn().expect("latest"), &second));
-    second.finish(None, false);
+    second.finish(turn::TurnOutcome::Ok);
     assert!(state.finish_turn(&second));
     let compaction = state
         .begin_compaction(CancellationToken::new())
@@ -100,7 +102,7 @@ fn stale_compaction_completion_cannot_release_new_activity() {
     assert!(state.begin_turn(Arc::clone(&turn)));
     assert!(!state.finish_compaction(second));
     assert!(state.turn_running());
-    turn.finish(None, false);
+    turn.finish(turn::TurnOutcome::Ok);
     assert!(state.finish_turn(&turn));
 }
 
@@ -114,7 +116,7 @@ fn closing_during_a_turn_never_reopens_admission() {
     assert!(state.turn_running(), "closing retains active ownership");
     assert!(!state.begin_turn(activity_turn("blocked")));
     assert!(state.begin_compaction(CancellationToken::new()).is_none());
-    turn.finish(Some(String::new()), true);
+    turn.finish(turn::TurnOutcome::Canceled);
     assert!(state.finish_turn(&turn));
     state.begin_close();
     assert!(state.is_closing());
@@ -158,8 +160,9 @@ fn compaction_cannot_overtake_queue_or_restored_inputs_but_recovery_can() {
         turn::TRIGGER_RECOVERY,
         CancellationToken::new(),
     ));
+    recovery.start_running(0);
     assert!(state.begin_turn(Arc::clone(&recovery)));
-    recovery.finish(None, false);
+    recovery.finish(turn::TurnOutcome::Ok);
     assert!(state.finish_turn(&recovery));
     assert!(
         state.busy(),

@@ -201,7 +201,7 @@ async fn settled_waits_for_the_count_to_reach_zero() {
 #[tokio::test]
 async fn events_after_turn_end_are_dropped_in_memory() {
     let (turn, _) = turn();
-    turn.finish(None, false);
+    turn.finish(TurnOutcome::Ok);
     turn.push_event(WireEvent::user_message("late", false));
     let page = turn.read_events(0).await;
     assert_eq!(page.frames.len(), 1);
@@ -211,12 +211,12 @@ async fn events_after_turn_end_are_dropped_in_memory() {
 
 #[tokio::test]
 async fn a_turn_that_ends_while_queued_serves_its_turn_end_from_memory() {
-    let turn = Arc::new(Turn::queued(
+    let turn = Arc::new(Turn::new(
         "t1".to_string(),
         TRIGGER_USER,
         CancellationToken::new(),
     ));
-    turn.finish(Some(String::new()), true);
+    turn.finish(TurnOutcome::Canceled);
     let page = turn.read_events(0).await;
     assert_eq!(page.frames.len(), 1);
     assert_eq!(wire(&page.frames[0]).status, TURN_CANCELED);

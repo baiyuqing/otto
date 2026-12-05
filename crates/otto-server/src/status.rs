@@ -5,11 +5,9 @@ use super::*;
 impl Server {
     /// Whether any open session has a running turn.
     pub(super) fn any_turn_active(&self) -> bool {
-        self.all_sessions().iter().any(|session| {
-            session
-                .current_turn()
-                .is_some_and(|turn| turn.summary().status == turn::TURN_RUNNING)
-        })
+        self.all_sessions()
+            .iter()
+            .any(|session| session.current_turn().is_some_and(|turn| turn.is_running()))
     }
 
     /// The full `GET /v1/status` payload: every open session in this

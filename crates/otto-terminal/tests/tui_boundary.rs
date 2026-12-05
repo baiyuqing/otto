@@ -254,7 +254,8 @@ fn feature_presenters_do_not_own_terminal_or_service_handles() {
 #[test]
 fn rendering_reads_views_and_snapshots_without_io_or_services() {
     let tui = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/tui");
-    let files = [tui.join("widgets.rs"), tui.join("render.rs")];
+    let mut files = vec![tui.join("widgets.rs"), tui.join("render.rs")];
+    files.extend(rust_sources(&tui.join("render")));
     let offenses = scan(&files, rendering_offenses);
     assert!(
         offenses.is_empty(),

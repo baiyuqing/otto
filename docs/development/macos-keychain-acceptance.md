@@ -24,6 +24,8 @@ python3 scripts/keychain-acceptance/build.py preflight \
   --output "$BUILD_ROOT/OttoKeychainAcceptance.app"
 ```
 
+A profile is an allowance, not a template for the app's signed entitlements. The requested group must be a literal acceptance group authorized by the profile, either by name or by the same team's wildcard. Only that literal group goes in the app signature. A missing `get-task-allow` does not enable debugging. Preflight must authenticate the attached CMS content and its profile signer before interpreting the plist; successfully unpacking a plist is not proof of trust. If a stage fails, check the indicated local profile, toolchain or signing setup; do not paste the profile or raw signing output into the test record. Preflight is not a substitute for signing the bundle and exercising it on the target Mac.
+
 Record the OS build, probe revision, and pass/fail/blocked for each observation below. Do not retain any key, chat, system prompt contents, profile, certificate, or identifying device information in the test record.
 
 | Check | Action | Required observation |

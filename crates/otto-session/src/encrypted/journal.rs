@@ -153,6 +153,12 @@ impl<'key> Journal<'key> {
         let Verification::Complete(verified) = verify(key, &ctx, &ciphertext)? else {
             return Err(JournalError::Incomplete);
         };
+        // Under the lifetime lock, confirm durability of both the authenticated
+        // container and its directory entry. A preceding creator/append may
+        // have written a complete frame but lost its sync acknowledgement.
+        // Never release history or append permission if either barrier fails.
+        file.sync_all().map_err(|_| JournalError::CommitUnknown)?;
+        root.sync_all().map_err(|_| JournalError::CommitUnknown)?;
         let (writer, records) = verified.into_parts();
         Ok((
             Self {

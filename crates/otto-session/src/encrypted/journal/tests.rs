@@ -66,6 +66,95 @@ fn durable_records_reopen_and_append_without_plaintext_files() {
     }
 }
 
+// A published link can exist even though create could not acknowledge its
+// directory sync. Reopen must sync the authenticated header's file AND link.
+#[test]
+fn reopen_published_header_requires_both_syncs() {
+    for reopen_fault in [FileOp::FileSync, FileOp::RootSync] {
+        let tmp = tempdir().unwrap();
+        let plan = FaultPlan::new(vec![
+            Rule::new(
+                FileOp::RootSync,
+                Trigger::Nth(1),
+                Fault::Before(FaultError::Os(libc::EIO)),
+            ),
+            Rule::new(
+                reopen_fault,
+                Trigger::Nth(2),
+                Fault::Before(FaultError::Os(libc::EIO)),
+            ),
+        ]);
+        let driver = FaultyFileDriver::new(Arc::new(PosixDriver), plan.clone());
+        let root = driver.open_root(tmp.path()).unwrap();
+        let key = key();
+        assert!(matches!(
+            Journal::create(&*root, ID, WS, &key),
+            Err(JournalError::CommitUnknown)
+        ));
+        let path = tmp.path().join(format!("{ID}.ottoenc"));
+        let before = fs::read(&path).unwrap();
+        assert!(matches!(
+            Journal::open(&*root, ID, WS, &key),
+            Err(JournalError::CommitUnknown)
+        ));
+        assert_eq!(fs::read(&path).unwrap(), before);
+        plan.assert_all_fired();
+        let clean = PosixDriver.open_root(tmp.path()).unwrap();
+        let (writer, rows) = Journal::open(&*clean, ID, WS, &key).unwrap();
+        assert!(rows.is_empty());
+        drop(writer);
+    }
+}
+
+// A complete frame whose append sync failed is visible after process exit,
+// but it must not be returned as authenticated history until BOTH reopen
+// durability barriers succeed. Nth counts include create and append.
+#[test]
+fn reopen_unsynced_complete_frame_requires_both_syncs() {
+    for reopen_fault in [FileOp::FileSync, FileOp::RootSync] {
+        let tmp = tempdir().unwrap();
+        let reopen_nth = if reopen_fault == FileOp::FileSync {
+            3
+        } else {
+            2
+        };
+        let plan = FaultPlan::new(vec![
+            Rule::new(
+                FileOp::FileSync,
+                Trigger::Nth(2),
+                Fault::Before(FaultError::Os(libc::EIO)),
+            ),
+            Rule::new(
+                reopen_fault,
+                Trigger::Nth(reopen_nth),
+                Fault::Before(FaultError::Os(libc::EIO)),
+            ),
+        ]);
+        let driver = FaultyFileDriver::new(Arc::new(PosixDriver), plan.clone());
+        let root = driver.open_root(tmp.path()).unwrap();
+        let key = key();
+        let mut writer = Journal::create(&*root, ID, WS, &key).unwrap();
+        assert!(matches!(
+            writer.append_redacted(TEXT),
+            Err(JournalError::CommitUnknown)
+        ));
+        drop(writer);
+        let path = tmp.path().join(format!("{ID}.ottoenc"));
+        let before = fs::read(&path).unwrap();
+        assert!(matches!(
+            Journal::open(&*root, ID, WS, &key),
+            Err(JournalError::CommitUnknown)
+        ));
+        assert_eq!(fs::read(&path).unwrap(), before);
+        plan.assert_all_fired();
+        let clean = PosixDriver.open_root(tmp.path()).unwrap();
+        let (writer, rows) = Journal::open(&*clean, ID, WS, &key).unwrap();
+        assert_eq!(rows.len(), 1);
+        assert_eq!(rows[0].as_bytes(), TEXT);
+        drop(writer);
+    }
+}
+
 #[test]
 fn uncertain_append_stops_writing_until_verified_reopen() {
     let tmp = tempdir().unwrap();

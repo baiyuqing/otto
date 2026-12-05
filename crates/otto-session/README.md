@@ -46,7 +46,12 @@ appendable authenticated chain. Failed preparation does not mutate the chain;
 pre-I/O limit rejection remains retryable. The pinned journal adapter revokes
 append permission before attempting a write and permanently poisons that handle
 on unknown I/O outcome (including disk-full, short write and sync error); it
-never auto-replays an append. Reopening requires complete verification.
+never auto-replays an append. Reopening under the lifetime lock authenticates
+the entire bounded container, then syncs both the file and pinned root before
+returning history or an append handle; either sync failure returns
+`CommitUnknown`, without repairing bytes. Invalid containers are never synced
+or repaired. This can confirm a previously uncertain completed publication or
+append, but it cannot detect rollback to a valid whole-frame prefix.
 Create rejects an already-published ID before allocating a new temporary file.
 Concurrent creators still rely on exclusive publication, not on that check.
 A losing concurrent publication or an interrupted create can leave a ciphertext

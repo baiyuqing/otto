@@ -33,6 +33,7 @@ mod session_activity;
 mod session_event_log;
 mod session_retirement;
 mod session_routes;
+mod session_stream;
 pub mod skills;
 mod status;
 pub mod task_control;
@@ -564,6 +565,8 @@ pub(crate) fn api_routes() -> OperationRoutes {
         .add(Op::SessionWakeReplies, wake_replies::list)
         .add(Op::SessionTaskList, tasks::list)
         .add(Op::SessionTaskObserver, tasks::observer)
+        .add(Op::SessionStreamRead, session_stream::read)
+        .add(Op::SessionStreamHead, session_stream::head)
         .add(Op::ObserverWorkflowList, workflow_observer::list)
         .add(Op::ObserverWorkflowGet, workflow_observer::get)
         .add(Op::ObserverWorkflowStep, workflow_observer::step)

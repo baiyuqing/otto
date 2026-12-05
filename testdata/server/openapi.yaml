@@ -3739,6 +3739,139 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
+  /v1/streams/sessions/{id}:
+    parameters:
+      - $ref: "#/components/parameters/sessionID"
+    get:
+      summary: Read the events of all turns of a session as one stream
+      description: >
+        The read operations of the Durable Streams protocol (catch-up,
+        long-poll and SSE, sections 5.6 to 5.8) on the session's event log.
+        Each message is one WireEvent. Otto is the only writer; other methods
+        on this path answer 405. Every response carries Cache-Control:
+        no-store. The stream is never closed.
+      parameters:
+        - name: offset
+          in: query
+          required: false
+          description: >
+            Where to start: an offset a response returned, -1 (the oldest
+            retained event, the default) or now (the end of the stream).
+            Required with live.
+          schema:
+            type: string
+        - name: live
+          in: query
+          required: false
+          description: >
+            long-poll waits up to 30 s for an event when none follows the
+            offset; sse answers text/event-stream with data and control
+            events and is closed by the server after 60 s.
+          schema:
+            type: string
+            enum: [long-poll, sse]
+        - name: cursor
+          in: query
+          required: false
+          description: The Stream-Cursor value of the previous long-poll response.
+          schema:
+            type: string
+        - name: If-None-Match
+          in: header
+          required: false
+          description: The ETag of an earlier catch-up response for the same offset.
+          schema:
+            type: string
+      responses:
+        "200":
+          description: >
+            Catch-up and long-poll: a JSON array of the events from the
+            offset, at most 1 MiB of events, [] at the end of the stream.
+            live=sse: text/event-stream; per batch one data event (a JSON
+            array of WireEvent) and one control event with streamNextOffset,
+            streamCursor and, at the end of the stream, upToDate true.
+          headers:
+            Stream-Next-Offset:
+              description: The offset to pass on the next request. Not on live=sse.
+              schema:
+                type: string
+            Stream-Up-To-Date:
+              description: true when the response reaches the end of the stream; absent otherwise.
+              schema:
+                type: string
+                enum: ["true"]
+            Stream-Cursor:
+              description: live=long-poll only; pass it as cursor on the next request.
+              schema:
+                type: string
+            ETag:
+              description: Catch-up and long-poll responses, except for offset=now.
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/WireEvent"
+            text/event-stream:
+              schema:
+                type: string
+        "204":
+          description: live=long-poll; no event was written within 30 s.
+          headers:
+            Stream-Next-Offset:
+              description: The end of the stream.
+              schema:
+                type: string
+            Stream-Up-To-Date:
+              description: Always true.
+              schema:
+                type: string
+                enum: ["true"]
+            Stream-Cursor:
+              description: Pass it as cursor on the next request.
+              schema:
+                type: string
+        "304":
+          description: If-None-Match equals the ETag of the response for this offset.
+        "400":
+          description: >
+            invalid_offset (not an offset a response returned, or beyond the
+            end of the stream) or bad_request (unknown live value, or live
+            without offset).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          description: Session not found, or the session has no file and therefore no event log.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "410":
+          description: offset_expired; the offset points into a turn whose events retention deleted.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+    head:
+      summary: Return the tail offset of a session's event stream
+      responses:
+        "200":
+          description: No body.
+          headers:
+            Stream-Next-Offset:
+              description: The end of the stream.
+              schema:
+                type: string
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          description: Session not found, or the session has no file and therefore no event log.
   /v1/sessions/{id}/turns/{turn_id}/cancel:
     parameters:
       - $ref: "#/components/parameters/sessionID"

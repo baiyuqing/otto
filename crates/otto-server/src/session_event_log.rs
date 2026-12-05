@@ -35,6 +35,33 @@ use tokio::sync::watch;
 /// writer thread. A turn that exceeds it stops being logged.
 pub(crate) const MAX_PENDING_BYTES: usize = 8 << 20;
 
+/// The default bounds of the session stream routes; see [`StreamLimits`].
+pub(crate) const MAX_STREAM_READ_BYTES: usize = 1 << 20;
+const LONG_POLL_TIMEOUT: Duration = Duration::from_secs(30);
+const SSE_LIFETIME: Duration = Duration::from_secs(60);
+
+/// The bounds of one response of the session stream routes.
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct StreamLimits {
+    /// The most record bytes one read returns (a read returns at least one
+    /// record when one is available).
+    pub(crate) max_read_bytes: usize,
+    /// How long a long-poll waits for data before it answers `204`.
+    pub(crate) long_poll_timeout: Duration,
+    /// How long an SSE connection stays open before the server closes it.
+    pub(crate) sse_lifetime: Duration,
+}
+
+impl Default for StreamLimits {
+    fn default() -> Self {
+        Self {
+            max_read_bytes: MAX_STREAM_READ_BYTES,
+            long_poll_timeout: LONG_POLL_TIMEOUT,
+            sse_lifetime: SSE_LIFETIME,
+        }
+    }
+}
+
 /// `[server].event_sync_interval` and `[server].event_retention`, plus the
 /// registry that counts event log failures.
 #[derive(Clone)]
@@ -144,6 +171,11 @@ pub(crate) struct SessionEventLog {
     logging: Arc<LoggingCount>,
     /// [`MAX_PENDING_BYTES`]; a field so a test can lower it.
     pending_limit: AtomicUsize,
+    /// Incremented after every `append` of any turn of the session returned,
+    /// so after the appended records are durable. Stream readers wait on it.
+    appended: watch::Sender<u64>,
+    /// [`StreamLimits::default`]; a field so a test can lower it.
+    stream_limits: Mutex<StreamLimits>,
     /// Replaces the controller's writer authority when a test sets it.
     #[cfg(test)]
     ownership: Mutex<Option<Arc<dyn WriterOwnership>>>,
@@ -168,6 +200,8 @@ impl SessionEventLog {
             cache: Mutex::new(Cache::Unopened),
             logging: LoggingCount::new(),
             pending_limit: AtomicUsize::new(MAX_PENDING_BYTES),
+            appended: watch::channel(0).0,
+            stream_limits: Mutex::new(StreamLimits::default()),
             #[cfg(test)]
             ownership: Mutex::new(None),
             #[cfg(test)]
@@ -264,6 +298,42 @@ impl SessionEventLog {
         Some(Arc::new(LiveOwnership {
             ctrl: self.ctrl.clone(),
         }))
+    }
+
+    /// A receiver that observes every [`SessionEventLog::notify_appended`]
+    /// after this call. Subscribe before reading, so an append between the
+    /// read and the wait is not missed.
+    pub(crate) fn subscribe_appends(&self) -> watch::Receiver<u64> {
+        self.appended.subscribe()
+    }
+
+    /// Wakes the stream readers. The writer thread calls it after `append`
+    /// returned.
+    pub(crate) fn notify_appended(&self) {
+        self.appended.send_modify(|version| *version += 1);
+    }
+
+    /// How many stream readers hold a subscription, for the tests that start
+    /// an append only after a reader began waiting.
+    #[cfg(test)]
+    pub(crate) fn subscribed_readers(&self) -> usize {
+        self.appended.receiver_count()
+    }
+
+    pub(crate) fn stream_limits(&self) -> StreamLimits {
+        *self
+            .stream_limits
+            .lock()
+            .unwrap_or_else(|poison| poison.into_inner())
+    }
+
+    /// Replaces the stream limits.
+    #[cfg(test)]
+    pub(crate) fn set_stream_limits(&self, limits: StreamLimits) {
+        *self
+            .stream_limits
+            .lock()
+            .unwrap_or_else(|poison| poison.into_inner()) = limits;
     }
 
     /// Counts one `append` call, for the tests that observe batching.

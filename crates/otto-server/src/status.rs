@@ -217,6 +217,14 @@ pub(super) async fn prometheus(State(server): State<Arc<Server>>) -> Response {
 /// Decrements the stream-client gauge when the response body is dropped.
 pub(super) struct StreamClient(Arc<Metrics>);
 
+impl StreamClient {
+    /// Counts one connected stream client until the guard is dropped.
+    pub(super) fn new(metrics: &Arc<Metrics>) -> Self {
+        metrics.stream_clients(1);
+        Self(Arc::clone(metrics))
+    }
+}
+
 impl Drop for StreamClient {
     fn drop(&mut self) {
         self.0.stream_clients(-1);
@@ -255,8 +263,7 @@ impl EventSource {
 /// `turn_end` frame, after the last durable frame of a turn whose log stopped
 /// being written, and after a read of the log failed.
 pub(super) fn stream_sse(metrics: &Arc<Metrics>, source: EventSource, after: u64) -> Response {
-    metrics.stream_clients(1);
-    let guard = StreamClient(Arc::clone(metrics));
+    let guard = StreamClient::new(metrics);
     // Subscribe before the first read: a change that lands after the read
     // still wakes the reader.
     let changed = source.subscribe();

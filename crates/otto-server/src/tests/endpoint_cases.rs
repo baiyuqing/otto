@@ -459,7 +459,9 @@ fn openapi_documents_exactly_the_registered_operations() {
             path,
             line.strip_prefix("    ")
                 .and_then(|rest| rest.strip_suffix(':'))
-                .filter(|method| ["get", "post", "put", "patch", "delete"].contains(method)),
+                .filter(|method| {
+                    ["get", "head", "post", "put", "patch", "delete"].contains(method)
+                }),
         ) {
             documented.insert(format!("{} {path}", method.to_uppercase()));
         }

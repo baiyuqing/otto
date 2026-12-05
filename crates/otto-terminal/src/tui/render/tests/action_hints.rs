@@ -12,16 +12,16 @@ async fn composer_action_hints_fit_80x24_local_and_attached() {
     for attached in [false, true] {
         let (_workspace, _sessions, mut app) = app_fixture().await;
         app.attached = attached;
-        assert!(rendered(&app, 80, 24).contains("Enter no action · Esc no action"));
+        assert!(rendered(&mut app, 80, 24).contains("Enter no action · Esc no action"));
         app.composer.set_input("hello");
-        assert!(rendered(&app, 80, 24).contains("Enter sends · Esc no action"));
+        assert!(rendered(&mut app, 80, 24).contains("Enter sends · Esc no action"));
         app.start_turn();
         let enter = if attached {
             "Enter sends guidance"
         } else {
             "Enter queues next turn"
         };
-        assert!(rendered(&app, 80, 24).contains(&format!("{enter} · Esc cancels turn")));
+        assert!(rendered(&mut app, 80, 24).contains(&format!("{enter} · Esc cancels turn")));
         let ticket = app.refresh_steering();
         app.apply_completion(Completion {
             ticket,
@@ -34,14 +34,16 @@ async fn composer_action_hints_fit_80x24_local_and_attached() {
                 status: Status::Queued,
             }])),
         });
-        let screen = rendered(&app, 80, 24);
+        let screen = rendered(&mut app, 80, 24);
         assert!(
             screen.contains(&format!("{enter} · Esc delivers guidance now")),
             "{screen}"
         );
         assert!(screen.contains("Ctrl+U recall to edit"));
         app.composer.set_input("/help");
-        assert!(rendered(&app, 80, 24).contains("Enter runs command · Esc delivers guidance now"));
+        assert!(
+            rendered(&mut app, 80, 24).contains("Enter runs command · Esc delivers guidance now")
+        );
     }
 }
 
@@ -50,9 +52,9 @@ async fn composer_action_hints_distinguish_attached_blocked_draft() {
     let (_workspace, _sessions, mut app) = app_fixture().await;
     app.composer.set_input("hello");
     app.queued_input.queue("earlier".into(), None);
-    assert!(rendered(&app, 80, 24).contains("Enter queues next turn · Esc no action"));
+    assert!(rendered(&mut app, 80, 24).contains("Enter queues next turn · Esc no action"));
     app.attached = true;
-    assert!(rendered(&app, 80, 24).contains("Enter keeps draft · Esc no action"));
+    assert!(rendered(&mut app, 80, 24).contains("Enter keeps draft · Esc no action"));
 }
 
 #[test]
@@ -104,11 +106,11 @@ async fn approval_action_hints_render_at_80x24() {
     let model = Approval::shared(&approval());
     let view = model.view();
     app.surfaces.push(Box::new(model), &view);
-    let screen = rendered(&app, 80, 24);
+    let screen = rendered(&mut app, 80, 24);
     assert!(
         screen.contains("Enter Approve · Esc hides; still pending"),
         "{screen}"
     );
     app.surfaces.top_mut().unwrap().state.selected_action = Some("deny".into());
-    assert!(rendered(&app, 80, 24).contains("Enter Deny · Esc hides; still pending"));
+    assert!(rendered(&mut app, 80, 24).contains("Enter Deny · Esc hides; still pending"));
 }

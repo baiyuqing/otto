@@ -51,10 +51,10 @@ impl App {
         }
         if self.top_id().is_some() {
             {
-                let geometry = self.geometry.borrow();
+                let (page_rows, max_scroll) = (self.geometry.page_rows, self.geometry.max_scroll);
                 let state = &mut self.surfaces.top_mut()?.state;
-                state.page_rows = geometry.page_rows.max(1);
-                state.scroll = state.scroll.min(geometry.max_scroll);
+                state.page_rows = page_rows.max(1);
+                state.scroll = state.scroll.min(max_scroll);
             }
             let first = self.active_view().unwrap();
             self.surfaces.top_mut()?.state.reconcile(&first);
@@ -62,12 +62,9 @@ impl App {
             let intent =
                 super::super::input::surface_intent(key, &self.surfaces.top().unwrap().state)?;
             let activation = self.surfaces.top_mut()?.state.handle(&view, intent);
-            self.surfaces.top_mut()?.state.scroll = self
-                .surfaces
-                .top()?
-                .state
-                .scroll
-                .min(self.geometry.borrow().max_scroll);
+            let max_scroll = self.geometry.max_scroll;
+            self.surfaces.top_mut()?.state.scroll =
+                self.surfaces.top()?.state.scroll.min(max_scroll);
             if let Some(a) = activation {
                 if a == Activation::Back {
                     // Dismissing an approval must not leave a pending request
@@ -325,13 +322,13 @@ impl App {
     pub(crate) fn scroll_wheel(&mut self, up: bool) {
         if self.has_surface() {
             let view = self.active_view().unwrap();
-            let geometry = self.geometry.borrow();
+            let max_scroll = self.geometry.max_scroll;
             if let Some(surface) = self.surfaces.top_mut() {
-                surface.state.scroll = surface.state.scroll.min(geometry.max_scroll);
+                surface.state.scroll = surface.state.scroll.min(max_scroll);
                 surface
                     .state
                     .handle(&view, interaction::Intent::Move(if up { -1 } else { 1 }));
-                surface.state.scroll = surface.state.scroll.min(geometry.max_scroll);
+                surface.state.scroll = surface.state.scroll.min(max_scroll);
             }
             return;
         }
@@ -342,12 +339,12 @@ impl App {
         if up {
             self.scroll = self
                 .scroll
-                .map_or(Some(self.max_scroll.get().saturating_sub(1)), |x| {
+                .map_or(Some(self.max_scroll.saturating_sub(1)), |x| {
                     Some(x.saturating_sub(1))
                 })
         } else if let Some(x) = self.scroll {
             let next = x.saturating_add(1);
-            self.scroll = (next < self.max_scroll.get()).then_some(next);
+            self.scroll = (next < self.max_scroll).then_some(next);
         }
         if self.scroll.is_none() {
             self.new_messages = false;
@@ -365,11 +362,11 @@ impl App {
             return false;
         }
         if matches!(key.code, KeyCode::Up | KeyCode::PageUp) {
-            let top = self.scroll.unwrap_or(self.max_scroll.get());
+            let top = self.scroll.unwrap_or(self.max_scroll);
             self.scroll = Some(top.saturating_sub(amount))
         } else if let Some(top) = self.scroll {
             let next = top.saturating_add(amount);
-            self.scroll = (next < self.max_scroll.get()).then_some(next);
+            self.scroll = (next < self.max_scroll).then_some(next);
         }
         if self.scroll.is_none() {
             self.new_messages = false;

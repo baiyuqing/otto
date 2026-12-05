@@ -2,7 +2,7 @@
 use super::*;
 use ratatui::{Terminal, backend::TestBackend};
 
-fn rendered(app: &App) -> String {
+fn rendered(app: &mut App) -> String {
     let mut terminal = Terminal::new(TestBackend::new(110, 26)).unwrap();
     terminal
         .draw(|frame| crate::tui::render::draw(frame, app))
@@ -27,14 +27,14 @@ fn delivered_projection_survives_before_turn_history_until_actual_row() {
         app.apply_steering(vec![steer(1, "foreign turn input", Status::Delivered)]);
         app.refresh(&Backend::Attach(&remote));
         assert_eq!(app.pending_steers.len(), 1);
-        assert_eq!(rendered(&app).matches("foreign turn input").count(), 1);
+        assert_eq!(rendered(&mut app).matches("foreign turn input").count(), 1);
         app.apply_steering(vec![]);
         assert_eq!(app.pending_steers.len(), 1);
         let history = Remote::offline(vec![otto::fixtures::user("foreign turn input")]);
         app.refresh(&Backend::Attach(&history));
         assert!(app.pending_steers.is_empty());
         assert!(app.delivered_steers.contains(&1));
-        assert_eq!(rendered(&app).matches("foreign turn input").count(), 1);
+        assert_eq!(rendered(&mut app).matches("foreign turn input").count(), 1);
     }
 }
 
@@ -76,13 +76,13 @@ fn first_observed_delivery_is_visible_once_before_and_after_notification() {
         let (mut app, _) = app();
         app.attached = attached;
         app.apply_steering(vec![steer(1, "between polls body", Status::Delivered)]);
-        assert_eq!(rendered(&app).matches("between polls body").count(), 1);
+        assert_eq!(rendered(&mut app).matches("between polls body").count(), 1);
         app.apply_steering(vec![steer(1, "between polls body", Status::Delivered)]);
         assert_eq!(app.pending_steers.len(), 1);
         deliver(&mut app, "between polls body");
         app.apply_steering(vec![steer(1, "between polls body", Status::Delivered)]);
         assert!(app.pending_steers.is_empty());
-        assert_eq!(rendered(&app).matches("between polls body").count(), 1);
+        assert_eq!(rendered(&mut app).matches("between polls body").count(), 1);
     }
 }
 
@@ -106,11 +106,11 @@ fn first_observed_deliveries_match_historical_occurrences_without_losing_repeate
         app.apply_steering(snapshot.clone());
         assert_eq!(app.pending_steers.len(), 1);
         assert_eq!(app.pending_steers[0].id, 3);
-        assert_eq!(rendered(&app).matches("repeated delivery").count(), 2);
+        assert_eq!(rendered(&mut app).matches("repeated delivery").count(), 2);
         deliver(&mut app, "repeated delivery");
         app.apply_steering(snapshot);
         assert!(app.pending_steers.is_empty());
-        assert_eq!(rendered(&app).matches("repeated delivery").count(), 2);
+        assert_eq!(rendered(&mut app).matches("repeated delivery").count(), 2);
     }
 }
 
@@ -118,7 +118,7 @@ fn first_observed_deliveries_match_historical_occurrences_without_losing_repeate
 fn returning_to_bottom_by_page_down_down_or_wheel_clears_arrival_hint() {
     for method in 0..3 {
         let (mut app, _) = app();
-        app.max_scroll.set(20);
+        app.max_scroll = 20;
         app.scroll = Some(19);
         app.new_messages = true;
         match method {

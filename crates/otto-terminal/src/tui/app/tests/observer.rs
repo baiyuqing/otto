@@ -64,7 +64,7 @@ fn observer_never_covers_approval_or_steals_its_keys_and_escape_returns_main() {
     assert_eq!(app.top_id(), surface);
     let mut terminal = Terminal::new(TestBackend::new(100, 30)).unwrap();
     terminal
-        .draw(|frame| crate::tui::render::draw(frame, &app))
+        .draw(|frame| crate::tui::render::draw(frame, &mut app))
         .unwrap();
     let buffer = terminal.backend().buffer();
     let text = (0..30)

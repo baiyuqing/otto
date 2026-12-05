@@ -2,7 +2,7 @@
 use super::*;
 use ratatui::{Terminal, backend::TestBackend};
 
-fn rendered_terminal(app: &App) -> Terminal<TestBackend> {
+fn rendered_terminal(app: &mut App) -> Terminal<TestBackend> {
     let mut terminal = Terminal::new(TestBackend::new(110, 26)).unwrap();
     terminal
         .draw(|frame| crate::tui::render::draw(frame, app))
@@ -10,11 +10,11 @@ fn rendered_terminal(app: &App) -> Terminal<TestBackend> {
     terminal
 }
 
-fn screen(app: &App) -> String {
+fn screen(app: &mut App) -> String {
     format!("{}", rendered_terminal(app).backend())
 }
 
-fn visible_rows(app: &App) -> Vec<String> {
+fn visible_rows(app: &mut App) -> Vec<String> {
     let terminal = rendered_terminal(app);
     let buffer = terminal.backend().buffer();
     buffer
@@ -24,7 +24,7 @@ fn visible_rows(app: &App) -> Vec<String> {
         .collect()
 }
 
-fn assert_visible_body(app: &App, text: &str, expected_rows: &[&str]) {
+fn assert_visible_body(app: &mut App, text: &str, expected_rows: &[&str]) {
     let rendered = visible_rows(app);
     let rows: Vec<_> = rendered
         .iter()
@@ -64,7 +64,7 @@ fn periodic_refresh_is_bounded_and_projects_external_full_text_in_both_modes() {
             result: Ok(Reply::Steering(vec![steer(1, text, Status::Queued)])),
         });
         assert_eq!(app.pending_steers[0].text, text);
-        let rendered = visible_rows(&app);
+        let rendered = visible_rows(&mut app);
         let body: Vec<_> = rendered
             .iter()
             .map(|row| row.trim())
@@ -96,13 +96,13 @@ fn delivered_snapshot_before_notification_keeps_body_then_replaces_it_once() {
         app.apply_steering(vec![steer(1, "unique delivery body", Status::Delivered)]);
         assert!(app.queued_steer.is_none());
         let sent = ["[Sent to current turn] unique delivery body"];
-        assert_visible_body(&app, "unique delivery body", &sent);
+        assert_visible_body(&mut app, "unique delivery body", &sent);
         app.apply_steering(vec![]);
-        assert_visible_body(&app, "unique delivery body", &sent);
+        assert_visible_body(&mut app, "unique delivery body", &sent);
         deliver(&mut app, "unique delivery body");
         app.apply_steering(vec![steer(1, "unique delivery body", Status::Delivered)]);
         assert!(app.pending_steers.is_empty());
-        assert_visible_body(&app, "unique delivery body", &["unique delivery body"]);
+        assert_visible_body(&mut app, "unique delivery body", &["unique delivery body"]);
     }
 }
 
@@ -135,7 +135,7 @@ fn repeated_text_inputs_each_deliver_once_and_notification_can_precede_snapshot(
                 .count(),
             2
         );
-        assert_visible_body(&app, "same words", &["same words", "same words"]);
+        assert_visible_body(&mut app, "same words", &["same words", "same words"]);
         let before_notification = app.refresh_steering();
         deliver(&mut app, "arrived first");
         app.apply_completion(Completion {
@@ -167,13 +167,13 @@ fn attached_own_enter_follows_bottom_but_external_arrivals_preserve_history() {
             ..Default::default()
         });
     }
-    screen(&app);
+    screen(&mut app);
     press(&mut app, &remote, KeyCode::PageUp);
     let historical_top = app.scroll;
     assert!(historical_top.is_some());
     deliver(&mut app, "external message below");
     assert_eq!(app.scroll, historical_top);
-    let rendered = visible_rows(&app);
+    let rendered = visible_rows(&mut app);
     let banners: Vec<_> = rendered
         .iter()
         .map(|row| row.trim())
@@ -190,7 +190,7 @@ fn attached_own_enter_follows_bottom_but_external_arrivals_preserve_history() {
         &CancellationToken::new(),
     );
     assert!(app.scroll.is_none());
-    assert!(screen(&app).contains("external message below"));
+    assert!(screen(&mut app).contains("external message below"));
     press(&mut app, &remote, KeyCode::PageUp);
     app.composer.set_input("my own visible prompt");
     assert!(matches!(
@@ -199,8 +199,8 @@ fn attached_own_enter_follows_bottom_but_external_arrivals_preserve_history() {
     ));
     assert!(app.scroll.is_none());
     deliver(&mut app, "my own visible prompt");
-    assert!(screen(&app).contains("my own visible prompt"));
-    assert!(!screen(&app).contains("NEW MESSAGES BELOW"));
+    assert!(screen(&mut app).contains("my own visible prompt"));
+    assert!(!screen(&mut app).contains("NEW MESSAGES BELOW"));
 }
 
 #[test]
@@ -233,7 +233,7 @@ fn local_busy_same_text_input_is_not_an_optimistic_idle_echo() {
     );
     assert!(app.pending_steers.is_empty());
     assert_visible_body(
-        &app,
+        &mut app,
         "same local words",
         &["same local words", "same local words"],
     );
@@ -277,7 +277,7 @@ fn same_session_history_reload_preserves_scroll_and_replaces_pending_body() {
     assert!(app.new_messages);
     app.apply_steering(vec![steer(1, "loaded delivery", Status::Delivered)]);
     assert!(app.pending_steers.is_empty());
-    assert_visible_body(&app, "loaded delivery", &["loaded delivery"]);
+    assert_visible_body(&mut app, "loaded delivery", &["loaded delivery"]);
 }
 
 #[test]
@@ -316,7 +316,7 @@ fn queued_external_arrival_preserves_scroll_and_sets_jump_hint() {
     app.scroll = Some(7);
     app.apply_steering(vec![steer(1, "externally admitted", Status::Queued)]);
     assert_eq!(app.scroll, Some(7));
-    assert!(screen(&app).contains("NEW MESSAGES BELOW"));
+    assert!(screen(&mut app).contains("NEW MESSAGES BELOW"));
 }
 
 #[test]

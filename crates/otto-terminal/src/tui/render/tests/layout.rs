@@ -4,10 +4,10 @@ use super::*;
 
 #[tokio::test]
 async fn narrower_or_shorter_than_the_minimum_shows_the_resize_message() {
-    let (_workspace, _sessions, app) = app_fixture().await;
+    let (_workspace, _sessions, mut app) = app_fixture().await;
 
-    let narrow = rendered(&app, MIN_TERMINAL_WIDTH - 1, MIN_TERMINAL_HEIGHT);
-    let short = rendered(&app, MIN_TERMINAL_WIDTH, MIN_TERMINAL_HEIGHT - 1);
+    let narrow = rendered(&mut app, MIN_TERMINAL_WIDTH - 1, MIN_TERMINAL_HEIGHT);
+    let short = rendered(&mut app, MIN_TERMINAL_WIDTH, MIN_TERMINAL_HEIGHT - 1);
 
     assert!(narrow.contains("Terminal too small"));
     assert!(short.contains("Terminal too small"));
@@ -19,7 +19,7 @@ async fn exactly_the_minimum_size_shows_the_normal_layout() {
     app.input = "visible draft".chars().collect();
     app.cursor = app.input.len();
 
-    let content = rendered(&app, MIN_TERMINAL_WIDTH, MIN_TERMINAL_HEIGHT);
+    let content = rendered(&mut app, MIN_TERMINAL_WIDTH, MIN_TERMINAL_HEIGHT);
 
     assert!(!content.contains("Terminal too small"));
     assert!(
@@ -39,7 +39,7 @@ async fn normal_layout_leaves_side_margins() {
     let height = 20;
     let backend = TestBackend::new(width, height);
     let mut terminal = Terminal::new(backend).expect("terminal");
-    terminal.draw(|frame| draw(frame, &app)).expect("draw");
+    terminal.draw(|frame| draw(frame, &mut app)).expect("draw");
     let buffer = terminal.backend().buffer();
 
     for y in 0..height {
@@ -62,13 +62,13 @@ async fn normal_layout_leaves_side_margins() {
 /// does not panic.
 #[tokio::test]
 async fn draw_does_not_panic_at_extreme_terminal_sizes() {
-    let (_workspace, _sessions, app) = app_fixture().await;
+    let (_workspace, _sessions, mut app) = app_fixture().await;
 
     for (width, height) in [(1u16, 1u16), (2, 1), (10, 3), (39, 7)] {
         let backend = TestBackend::new(width, height);
         let mut terminal = Terminal::new(backend).expect("terminal");
         terminal
-            .draw(|frame| draw(frame, &app))
+            .draw(|frame| draw(frame, &mut app))
             .expect("draw at extreme size");
     }
 }
@@ -87,6 +87,6 @@ async fn wide_characters_and_unbroken_tokens_wrap_without_panicking() {
     let backend = TestBackend::new(MIN_TERMINAL_WIDTH, 20);
     let mut terminal = Terminal::new(backend).expect("terminal");
     terminal
-        .draw(|frame| draw(frame, &app))
+        .draw(|frame| draw(frame, &mut app))
         .expect("draw with wide/unbroken content");
 }

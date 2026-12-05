@@ -16,7 +16,7 @@ async fn app_fixture() -> (tempfile::TempDir, tempfile::TempDir, App) {
     (workspace, sessions, app)
 }
 
-fn rendered(app: &App, width: u16, height: u16) -> String {
+fn rendered(app: &mut App, width: u16, height: u16) -> String {
     let backend = TestBackend::new(width, height);
     let mut terminal = Terminal::new(backend).expect("terminal");
     terminal.draw(|frame| draw(frame, app)).expect("draw");
@@ -62,7 +62,7 @@ fn approval() -> otto_core::approval::Request {
 /// The drawn rows as plain text, without `TestBackend`'s `Display`
 /// quoting and without the layout's side margin, so a test can assert on
 /// the gutter a reader actually sees.
-fn screen_rows(app: &App, width: u16, height: u16) -> Vec<String> {
+fn screen_rows(app: &mut App, width: u16, height: u16) -> Vec<String> {
     let backend = TestBackend::new(width, height);
     let mut terminal = Terminal::new(backend).expect("terminal");
     terminal.draw(|frame| draw(frame, app)).expect("draw");
@@ -95,7 +95,7 @@ fn above_status_line(rows: &[String]) -> String {
 
 /// The drawn frame's buffer, for the tests that assert on colour rather
 /// than on glyphs.
-fn drawn(app: &App, width: u16, height: u16) -> ratatui::buffer::Buffer {
+fn drawn(app: &mut App, width: u16, height: u16) -> ratatui::buffer::Buffer {
     let backend = TestBackend::new(width, height);
     let mut terminal = Terminal::new(backend).expect("terminal");
     terminal.draw(|frame| draw(frame, app)).expect("draw");
@@ -134,7 +134,7 @@ fn running_task(id: &str, name: &str, description: &str) -> Task {
     }
 }
 
-fn highlighted_rows(app: &App, width: u16, height: u16) -> Vec<String> {
+fn highlighted_rows(app: &mut App, width: u16, height: u16) -> Vec<String> {
     let backend = TestBackend::new(width, height);
     let mut terminal = Terminal::new(backend).expect("terminal");
     terminal.draw(|frame| draw(frame, app)).expect("draw");
@@ -150,7 +150,7 @@ fn highlighted_rows(app: &App, width: u16, height: u16) -> Vec<String> {
         .collect()
 }
 
-fn cursor(app: &App, width: u16, height: u16) -> (u16, u16) {
+fn cursor(app: &mut App, width: u16, height: u16) -> (u16, u16) {
     let backend = TestBackend::new(width, height);
     let mut terminal = Terminal::new(backend).expect("terminal");
     terminal.draw(|frame| draw(frame, app)).expect("draw");

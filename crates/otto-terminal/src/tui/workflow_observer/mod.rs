@@ -1,5 +1,4 @@
 //! Read-only workflow DAG presentation. The caller owns fetching and polling.
-use std::cell::Cell;
 
 use crossterm::event::KeyCode;
 use otto::workflow::observer::{Node, RunDetail, RunList, RunSummary};
@@ -78,8 +77,8 @@ pub(crate) struct Page {
     runs_truncated: bool,
     /// Scroll offset of the detail content; clamped to `max_scroll` at render time.
     scroll: u16,
-    max_scroll: Cell<u16>,
-    page_rows: Cell<u16>,
+    max_scroll: u16,
+    page_rows: u16,
     step_read: step::StepRead,
     transcript_read: activity::TranscriptRead,
     timeline: timeline::Timeline,
@@ -216,8 +215,8 @@ impl Page {
     }
 
     fn scroll_page(&mut self, down: bool) {
-        let rows = self.page_rows.get().max(1);
-        let max = self.max_scroll.get();
+        let rows = self.page_rows.max(1);
+        let max = self.max_scroll;
         self.scroll = if down {
             self.scroll.saturating_add(rows).min(max)
         } else {
@@ -225,17 +224,17 @@ impl Page {
         };
     }
 
-    pub(crate) fn render(&self, frame: &mut Frame<'_>, area: Rect) {
+    pub(crate) fn render(&mut self, frame: &mut Frame<'_>, area: Rect) {
         self.render_at(frame, area, &Clock::system());
     }
 
-    fn render_at(&self, frame: &mut Frame<'_>, area: Rect, clock: &Clock) {
+    fn render_at(&mut self, frame: &mut Frame<'_>, area: Rect, clock: &Clock) {
         if area.width == 0 || area.height == 0 {
             return;
         }
         frame.render_widget(Clear, area);
-        self.max_scroll.set(0);
-        self.page_rows.set(1);
+        self.max_scroll = 0;
+        self.page_rows = 1;
         let wide = area.width >= SPLIT_MIN_WIDTH;
         self.render_header(frame, area, clock, wide);
         let mut top: u16 = 2;
@@ -288,7 +287,7 @@ impl Page {
         }
     }
 
-    fn render_body(&self, frame: &mut Frame<'_>, body: Rect, clock: &Clock) {
+    fn render_body(&mut self, frame: &mut Frame<'_>, body: Rect, clock: &Clock) {
         if self.view == View::Picker {
             self.render_picker(frame, body, clock);
             return;
@@ -311,8 +310,11 @@ impl Page {
             }
             return;
         };
+        // The detail views return the scroll bounds of the content they drew;
+        // `detail` borrows `self`, so the bounds are stored after its last use.
+        let mut bounds = None;
         if self.view == View::RunInfo {
-            self.render_run_info(frame, body, detail, clock);
+            bounds = self.render_run_info(frame, body, detail, clock);
         } else if detail.steps.is_empty() {
             put(
                 frame,
@@ -324,7 +326,7 @@ impl Page {
                 false,
             );
         } else if self.view == View::Details {
-            self.render_step_detail(frame, body, detail, clock);
+            bounds = self.render_step_detail(frame, body, detail, clock);
         } else if body.width >= SPLIT_MIN_WIDTH {
             let pane = (u32::from(body.width) / 3) as u16;
             let pane = pane.clamp(PANE_MIN_WIDTH, PANE_MAX_WIDTH);
@@ -336,9 +338,13 @@ impl Page {
                 text::put_style(frame, body, graph_width, y, "│", separator);
             }
             let pane_area = Rect::new(body.x + graph_width + 1, body.y, pane, body.height);
-            self.render_step_detail(frame, pane_area, detail, clock);
+            bounds = self.render_step_detail(frame, pane_area, detail, clock);
         } else {
             self.render_graph(frame, body, detail);
+        }
+        if let Some(bounds) = bounds {
+            self.max_scroll = bounds.max_scroll;
+            self.page_rows = bounds.page_rows;
         }
     }
 

@@ -84,7 +84,7 @@ async fn idle_draw_and_active_wheel_do_not_wait_for_session_storage() {
     }];
     let mut terminal = Terminal::new(TestBackend::new(80, 24)).unwrap();
     redraw(&mut terminal, &mut app).unwrap();
-    let bottom = app.max_scroll.get();
+    let bottom = app.max_scroll;
     assert!(
         bottom >= 3,
         "fixture needs several scrollable transcript rows"

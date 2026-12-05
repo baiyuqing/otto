@@ -25,7 +25,6 @@ use otto_core::{
     },
 };
 use std::{
-    cell::RefCell,
     collections::{HashMap, HashSet, VecDeque},
     future,
     ops::{Deref, DerefMut},
@@ -135,9 +134,9 @@ pub(crate) struct App {
     awaiting_user_echo: Option<String>,
     optimistic_user_echo: Option<String>,
     pub scroll: Option<u16>,
-    pub max_scroll: std::cell::Cell<u16>,
+    pub max_scroll: u16,
     /// Rendered transcript rows kept between frames; synced by the renderer.
-    pub transcript_cache: std::cell::RefCell<super::transcript::render_cache::RenderCache>,
+    pub transcript_cache: super::transcript::render_cache::RenderCache,
     pub selection: Option<Selection>,
     pub transcript_selection: super::transcript_selection::TranscriptSelection,
     pub show_details: bool,
@@ -148,7 +147,7 @@ pub(crate) struct App {
     pub(crate) workflow: workflow::Workflow,
     pub(crate) attached: bool,
     pub driver: Option<Driver>,
-    pub geometry: RefCell<Geometry>,
+    pub geometry: Geometry,
     pub surfaces: interaction::Host<Box<dyn Presenter>>,
     pub connected: bool,
     catalog: features::Catalog,

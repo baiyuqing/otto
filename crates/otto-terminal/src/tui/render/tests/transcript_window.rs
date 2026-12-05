@@ -5,7 +5,7 @@ use super::*;
 
 /// Reference: the rows `draw_transcript` showed before the cache, a slice of
 /// the pure transcript function at the clamped scroll offset.
-fn expected_transcript_rows(app: &App, width: u16, height: u16) -> Vec<String> {
+fn expected_transcript_rows(app: &mut App, width: u16, height: u16) -> Vec<String> {
     let full = transcript::lines(&app.entries, app.show_details, width as usize);
     let bottom = full.len().saturating_sub(height as usize);
     let top = app.scroll.map_or(bottom, |top| (top as usize).min(bottom));
@@ -16,7 +16,7 @@ fn expected_transcript_rows(app: &App, width: u16, height: u16) -> Vec<String> {
         .collect()
 }
 
-fn transcript_rows_on_screen(app: &App, width: u16, height: u16) -> Vec<String> {
+fn transcript_rows_on_screen(app: &mut App, width: u16, height: u16) -> Vec<String> {
     let backend = TestBackend::new(width, height);
     let mut terminal = Terminal::new(backend).expect("terminal");
     terminal
@@ -72,21 +72,29 @@ async fn windowed_transcript_matches_the_full_list_at_every_scroll() {
         Some(u16::MAX),
     ] {
         app.scroll = scroll;
-        let drawn = transcript_rows_on_screen(&app, width, height);
-        let expected = padded(expected_transcript_rows(&app, width, height), width, height);
+        let drawn = transcript_rows_on_screen(&mut app, width, height);
+        let expected = padded(
+            expected_transcript_rows(&mut app, width, height),
+            width,
+            height,
+        );
         assert_eq!(drawn, expected, "scroll {scroll:?}");
         let bottom = total.saturating_sub(height as usize) as u16;
-        assert_eq!(app.max_scroll.get(), bottom, "scroll {scroll:?}");
+        assert_eq!(app.max_scroll, bottom, "scroll {scroll:?}");
     }
 
     // A second frame reuses the cache and still draws the same rows.
     app.scroll = Some(5);
-    let first = transcript_rows_on_screen(&app, width, height);
-    let second = transcript_rows_on_screen(&app, width, height);
+    let first = transcript_rows_on_screen(&mut app, width, height);
+    let second = transcript_rows_on_screen(&mut app, width, height);
     assert_eq!(first, second);
     assert_eq!(
         first,
-        padded(expected_transcript_rows(&app, width, height), width, height)
+        padded(
+            expected_transcript_rows(&mut app, width, height),
+            width,
+            height
+        )
     );
 }
 
@@ -126,7 +134,7 @@ async fn windowed_transcript_scrolls_through_queued_input_rows() {
             .map(line_text)
             .collect();
         assert_eq!(
-            transcript_rows_on_screen(&app, width, height),
+            transcript_rows_on_screen(&mut app, width, height),
             padded(expected, width, height),
             "scroll {top:?}"
         );
@@ -138,14 +146,14 @@ async fn empty_transcript_draws_the_startup_logo_and_scrolls_it() {
     let (_workspace, _sessions, mut app) = app_fixture().await;
     let (width, height) = (40u16, 3u16);
     app.scroll = None;
-    let drawn = transcript_rows_on_screen(&app, width, height);
+    let drawn = transcript_rows_on_screen(&mut app, width, height);
     let logo: Vec<String> = STARTUP_LOGO.lines().map(str::to_string).collect();
     assert_eq!(
         drawn,
         padded(logo[logo.len() - 3..].to_vec(), width, height)
     );
     app.scroll = Some(0);
-    let drawn = transcript_rows_on_screen(&app, width, height);
+    let drawn = transcript_rows_on_screen(&mut app, width, height);
     assert_eq!(drawn, padded(logo[..3].to_vec(), width, height));
 }
 
@@ -178,10 +186,10 @@ async fn tool_runs_toggle_through_ctrl_o_without_touching_draft_or_entries() {
         for scroll in [None, Some(0), Some(1), Some(u16::MAX)] {
             app.scroll = scroll;
             assert_eq!(
-                transcript_rows_on_screen(&app, 50, 4),
-                padded(expected_transcript_rows(&app, 50, 4), 50, 4)
+                transcript_rows_on_screen(&mut app, 50, 4),
+                padded(expected_transcript_rows(&mut app, 50, 4), 50, 4)
             );
-            assert_eq!(app.max_scroll.get() as usize, total.saturating_sub(4));
+            assert_eq!(app.max_scroll as usize, total.saturating_sub(4));
         }
         assert_eq!(app.entries, original);
         assert_eq!(

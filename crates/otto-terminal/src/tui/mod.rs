@@ -581,11 +581,10 @@ async fn apply_input<B: Backend>(
 
 fn focus_surface(app: &mut App, col: u16, row: u16) {
     let point = ratatui::layout::Position::new(col, row);
-    let geometry = app.geometry.borrow();
     let Some(surface) = app.surfaces.top_mut() else {
         return;
     };
-    focus_surface_state(&mut surface.state, &geometry, point);
+    focus_surface_state(&mut surface.state, &app.geometry, point);
 }
 
 fn focus_surface_state(

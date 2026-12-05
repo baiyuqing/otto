@@ -558,7 +558,7 @@ async fn queued_body_is_visible_immediately_and_delivery_updates_only_its_id() {
     app.refresh(&Backend::Local(&controller));
     let mut terminal = ratatui::Terminal::new(ratatui::backend::TestBackend::new(120, 32)).unwrap();
     terminal
-        .draw(|frame| crate::tui::render::draw(frame, &app))
+        .draw(|frame| crate::tui::render::draw(frame, &mut app))
         .unwrap();
     let rendered = format!("{}", terminal.backend());
     assert_eq!(rendered.matches("same body").count(), 2);

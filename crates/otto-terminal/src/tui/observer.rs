@@ -1,6 +1,4 @@
 //! Read-only, session-scoped child transcript presentation. No task controls.
-use std::cell::{Cell, RefCell};
-
 use crossterm::event::{KeyCode, KeyEvent};
 
 pub(crate) mod bindings;
@@ -27,7 +25,7 @@ pub(super) struct Observer {
     truncated: bool,
     focused: usize,
     scope: (String, String),
-    geometry: RefCell<Vec<(usize, Rect)>>,
+    geometry: Vec<(usize, Rect)>,
 }
 
 pub(super) struct Pane {
@@ -37,8 +35,8 @@ pub(super) struct Pane {
     pub missing: bool,
     /// None follows the tail; Some pins an absolute rendered history row.
     scroll: Option<u16>,
-    max_scroll: Cell<u16>,
-    page_rows: Cell<u16>,
+    max_scroll: u16,
+    page_rows: u16,
     collapsed: Option<bool>,
 }
 
@@ -73,8 +71,8 @@ impl Observer {
                     loaded: false,
                     missing: false,
                     scroll: None,
-                    max_scroll: Cell::new(0),
-                    page_rows: Cell::new(1),
+                    max_scroll: 0,
+                    page_rows: 1,
                     collapsed: None,
                 });
             }
@@ -139,12 +137,8 @@ impl Observer {
                 }
                 KeyCode::Up => self.scroll_by(-1),
                 KeyCode::Down => self.scroll_by(1),
-                KeyCode::PageUp => {
-                    self.scroll_by(-(self.panes[self.focused].page_rows.get() as i32))
-                }
-                KeyCode::PageDown => {
-                    self.scroll_by(self.panes[self.focused].page_rows.get() as i32)
-                }
+                KeyCode::PageUp => self.scroll_by(-(self.panes[self.focused].page_rows as i32)),
+                KeyCode::PageDown => self.scroll_by(self.panes[self.focused].page_rows as i32),
                 KeyCode::Home => self.panes[self.focused].scroll = Some(0),
                 KeyCode::End => self.panes[self.focused].scroll = None,
                 _ => {}
@@ -155,7 +149,6 @@ impl Observer {
     pub(crate) fn toggle_at(&mut self, col: u16, row: u16) -> bool {
         let found = self
             .geometry
-            .borrow()
             .iter()
             .find(|(_, rect)| rect.y == row && rect.x <= col && col < rect.right())
             .map(|(index, _)| *index);
@@ -191,7 +184,6 @@ impl Observer {
     pub(crate) fn focus_at(&mut self, col: u16, row: u16) {
         let found = self
             .geometry
-            .borrow()
             .iter()
             .find(|(_, rect)| rect.contains(Position::new(col, row)))
             .map(|(index, _)| *index);
@@ -202,7 +194,7 @@ impl Observer {
 
     pub(crate) fn scroll_by(&mut self, amount: i32) {
         if let Some(pane) = self.panes.get_mut(self.focused) {
-            let max = pane.max_scroll.get();
+            let max = pane.max_scroll;
             let next = pane
                 .scroll
                 .unwrap_or(max)
@@ -216,9 +208,9 @@ impl Observer {
         }
     }
 
-    pub fn draw(&self, frame: &mut Frame, area: Rect, connected: bool) {
+    pub fn draw(&mut self, frame: &mut Frame, area: Rect, connected: bool) {
         frame.render_widget(Clear, area);
-        self.geometry.borrow_mut().clear();
+        self.geometry.clear();
         let header = Rect {
             height: 1.min(area.height),
             ..area
@@ -313,8 +305,8 @@ impl Observer {
         let mut y = content.y;
         let mut expanded_index = 0u16;
         for slot in visible {
-            let pane = &self.panes[slot];
             let collapsed = self.is_collapsed(slot);
+            let pane = &mut self.panes[slot];
             let height = if collapsed {
                 1
             } else {
@@ -333,7 +325,7 @@ impl Observer {
             if rect.height == 0 {
                 continue;
             }
-            self.geometry.borrow_mut().push((slot, rect));
+            self.geometry.push((slot, rect));
             let status = if !connected {
                 "disconnected"
             } else {
@@ -363,8 +355,8 @@ impl Observer {
                     Color::DarkGray
                 });
                 frame.render_widget(Paragraph::new(title).style(style), rect);
-                pane.max_scroll.set(0);
-                pane.page_rows.set(1);
+                pane.max_scroll = 0;
+                pane.page_rows = 1;
                 continue;
             }
             let border_style = Style::default().fg(if slot == self.focused {
@@ -409,8 +401,8 @@ impl Observer {
                 .len()
                 .saturating_sub(inner.height as usize)
                 .min(u16::MAX as usize) as u16;
-            pane.max_scroll.set(max);
-            pane.page_rows.set(inner.height.max(1));
+            pane.max_scroll = max;
+            pane.page_rows = inner.height.max(1);
             let top = pane.scroll.unwrap_or(max).min(max);
             frame.render_widget(Paragraph::new(lines).scroll((top, 0)), inner);
         }

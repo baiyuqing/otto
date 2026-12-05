@@ -69,7 +69,7 @@ fn page_with(steps: Vec<Node>) -> Page {
     page
 }
 
-fn render_buffer(page: &Page, width: u16, height: u16) -> Buffer {
+fn render_buffer(page: &mut Page, width: u16, height: u16) -> Buffer {
     let mut terminal = Terminal::new(TestBackend::new(width, height)).unwrap();
     terminal
         .draw(|frame| page.render_at(frame, frame.area(), &clock()))
@@ -77,7 +77,7 @@ fn render_buffer(page: &Page, width: u16, height: u16) -> Buffer {
     terminal.backend().buffer().clone()
 }
 
-fn draw(page: &Page, width: u16, height: u16) -> String {
+fn draw(page: &mut Page, width: u16, height: u16) -> String {
     let buffer = render_buffer(page, width, height);
     (0..height)
         .map(|y| {
@@ -90,7 +90,7 @@ fn draw(page: &Page, width: u16, height: u16) -> String {
 }
 
 /// Position of the first occurrence of `needle` within one row.
-fn locate(page: &Page, width: u16, height: u16, needle: &str) -> Option<(u16, u16)> {
+fn locate(page: &mut Page, width: u16, height: u16, needle: &str) -> Option<(u16, u16)> {
     let text = draw(page, width, height);
     text.lines().enumerate().find_map(|(y, row)| {
         row.find(needle)
@@ -134,7 +134,7 @@ fn skipped_levels_are_drawn_and_navigation_uses_actual_edges() {
     let graph = Graph::new(&page.detail.as_ref().unwrap().steps);
     assert_eq!(graph.levels, vec![0, 1, 2]);
     assert_eq!(graph.parents[2], vec![1, 0]);
-    let output = draw(&page, 100, 14);
+    let output = draw(&mut page, 100, 14);
     assert!(output.contains('─'), "edge missing: {output}");
     assert!(output.contains("c"), "destination missing: {output}");
     page.node = Some("c".into());
@@ -147,13 +147,13 @@ fn skipped_levels_are_drawn_and_navigation_uses_actual_edges() {
 
 #[test]
 fn cycles_are_laid_out_without_looping() {
-    let page = page_with(vec![
+    let mut page = page_with(vec![
         node("x", &["y"], "pending"),
         node("y", &["x"], "pending"),
     ]);
     let graph = Graph::new(&page.detail.as_ref().unwrap().steps);
     assert_eq!(graph.levels, vec![0, 0]);
-    assert!(draw(&page, 80, 12).contains("x"));
+    assert!(draw(&mut page, 80, 12).contains("x"));
 }
 
 #[test]
@@ -162,7 +162,7 @@ fn statuses_are_authoritative_even_when_all_needs_succeeded() {
         node("done", &[], "succeeded"),
         node("ready", &["done"], "pending"),
     ]);
-    let text = draw(&page, 84, 12);
+    let text = draw(&mut page, 84, 12);
     assert!(
         text.contains("○ ready"),
         "ready node must not be displayed as running: {text}"
@@ -170,7 +170,7 @@ fn statuses_are_authoritative_even_when_all_needs_succeeded() {
     page.key(KeyCode::Right);
     page.key(KeyCode::Enter);
     assert_eq!(page.view, View::Details);
-    let details = draw(&page, 84, 12);
+    let details = draw(&mut page, 84, 12);
     assert!(details.contains("○ ready  pending"), "{details}");
     assert!(details.contains("needs  ✓ done"), "{details}");
     assert!(details.contains("7s"), "{details}");
@@ -179,15 +179,15 @@ fn statuses_are_authoritative_even_when_all_needs_succeeded() {
 #[test]
 fn picker_loading_error_and_poll_preserve_selection() {
     let mut page = Page::default();
-    assert!(draw(&page, 40, 7).contains("Loading"));
+    assert!(draw(&mut page, 40, 7).contains("Loading"));
     page = page_with(vec![
         node("root", &[], "running"),
         node("child", &["root"], "pending"),
     ]);
     page.key(KeyCode::Right);
     page.set_error("unavailable".into());
-    assert!(draw(&page, 60, 9).contains("child"));
-    assert!(draw(&page, 60, 9).contains("unavailable"));
+    assert!(draw(&mut page, 60, 9).contains("child"));
+    assert!(draw(&mut page, 60, 9).contains("unavailable"));
     page.apply_detail(
         "a",
         Some(detail(
@@ -201,16 +201,16 @@ fn picker_loading_error_and_poll_preserve_selection() {
     assert_eq!(page.node.as_deref(), Some("child"));
     assert_eq!(page.key(KeyCode::Char('r')), Action::None);
     assert_eq!(page.view, View::Picker);
-    assert!(draw(&page, 80, 8).contains("› ▶ pipeline"));
+    assert!(draw(&mut page, 80, 8).contains("› ▶ pipeline"));
     page.key(KeyCode::Down);
     assert_eq!(page.key(KeyCode::Enter), Action::Refresh);
     assert_eq!(page.selected_run().as_deref(), Some("b"));
-    assert!(draw(&page, 50, 8).contains("Loading"));
+    assert!(draw(&mut page, 50, 8).contains("Loading"));
     // A late response for the previous run is ignored.
     page.apply_detail("a", Some(detail("a", vec![node("root", &[], "succeeded")])));
     assert!(page.detail.is_none());
     page.set_error("offline".into());
-    assert!(draw(&page, 50, 8).contains("offline"));
+    assert!(draw(&mut page, 50, 8).contains("offline"));
     page.key(KeyCode::Char('r'));
     assert_eq!(page.key(KeyCode::Esc), Action::None);
     assert_eq!(page.key(KeyCode::Esc), Action::Close);
@@ -225,16 +225,16 @@ fn bounded_and_control_safe_on_small_screens() {
     assert_eq!(page.detail.as_ref().unwrap().steps.len(), MAX_NODES);
     assert_eq!(page.omitted_nodes, 88);
     for (w, h) in [(1, 1), (5, 3), (16, 5), (60, 8), (130, 10), (120, 3)] {
-        let text = draw(&page, w, h);
+        let text = draw(&mut page, w, h);
         assert!(!text.contains('\u{1b}'));
     }
     page.key(KeyCode::Enter);
     page.key(KeyCode::Char('i'));
     for (w, h) in [(1, 1), (5, 3), (60, 8)] {
-        assert!(!draw(&page, w, h).contains('\u{1b}'));
+        assert!(!draw(&mut page, w, h).contains('\u{1b}'));
     }
     page.apply_runs(list(vec![]));
-    assert!(draw(&page, 50, 8).contains("No runs"));
+    assert!(draw(&mut page, 50, 8).contains("No runs"));
     assert_eq!(page.selected_run(), None);
 }
 
@@ -243,20 +243,20 @@ fn wide_terminal_shows_detail_pane_and_narrow_does_not() {
     let mut steps = vec![node("a", &[], "succeeded"), node("bad", &["a"], "failed")];
     steps[1].error = "boom happened".into();
     let mut page = page_with(steps);
-    let wide = draw(&page, 140, 24);
+    let wide = draw(&mut page, 140, 24);
     assert!(wide.contains("boom happened"), "{wide}");
     assert!(wide.contains('│'));
     assert!(wide.contains("needs  ✓ a"), "{wide}");
     // The pane follows the selection.
     page.key(KeyCode::Left);
-    let moved = draw(&page, 140, 24);
+    let moved = draw(&mut page, 140, 24);
     assert!(!moved.contains("boom happened"), "{moved}");
     assert!(moved.contains("blocks ✕ bad"), "{moved}");
     page.key(KeyCode::Right);
-    let narrow = draw(&page, 80, 24);
+    let narrow = draw(&mut page, 80, 24);
     assert!(!narrow.contains("boom happened"), "{narrow}");
     page.key(KeyCode::Enter);
-    assert!(draw(&page, 80, 24).contains("boom happened"));
+    assert!(draw(&mut page, 80, 24).contains("boom happened"));
     assert_eq!(page.key(KeyCode::Esc), Action::None);
     assert_eq!(page.view, View::Graph);
 }
@@ -316,19 +316,19 @@ fn selected_node_is_reversed_and_failed_label_is_red() {
         node("a", &[], "succeeded"),
         node("bad", &["a"], "failed"),
     ]);
-    let (x, y) = locate(&page, 80, 20, "✕ bad").unwrap();
-    let buffer = render_buffer(&page, 80, 20);
+    let (x, y) = locate(&mut page, 80, 20, "✕ bad").unwrap();
+    let buffer = render_buffer(&mut page, 80, 20);
     let cell = &buffer[(x, y)];
     assert!(cell.modifier.contains(Modifier::REVERSED));
     assert_eq!(cell.fg, Color::Red);
     page.key(KeyCode::Left);
     // The graph scrolls with the selection, so locate the label again.
-    let (x, y) = locate(&page, 80, 20, "✕ bad").unwrap();
-    let buffer = render_buffer(&page, 80, 20);
+    let (x, y) = locate(&mut page, 80, 20, "✕ bad").unwrap();
+    let buffer = render_buffer(&mut page, 80, 20);
     let cell = &buffer[(x, y)];
     assert!(!cell.modifier.contains(Modifier::REVERSED));
     assert_eq!(cell.fg, Color::Red);
-    let (ax, ay) = locate(&page, 80, 20, "✓ a").unwrap();
+    let (ax, ay) = locate(&mut page, 80, 20, "✓ a").unwrap();
     let cell = &buffer[(ax, ay)];
     assert!(cell.modifier.contains(Modifier::REVERSED));
     assert_eq!(cell.fg, Color::Green);
@@ -343,7 +343,7 @@ fn multi_line_error_is_scrollable_and_control_safe() {
     let mut steps = vec![node("a", &[], "succeeded"), node("bad", &["a"], "failed")];
     steps[1].error = error;
     let mut page = page_with(steps);
-    let first = draw(&page, 140, 20);
+    let first = draw(&mut page, 140, 20);
     assert!(first.contains("err-00"), "{first}");
     assert!(first.contains("err-01"));
     let row_of = |text: &str, needle: &str| text.lines().position(|l| l.contains(needle));
@@ -351,7 +351,7 @@ fn multi_line_error_is_scrollable_and_control_safe() {
     assert!(!first.contains("err-40"));
     page.key(KeyCode::PageDown);
     assert!(page.scroll > 0);
-    let scrolled = draw(&page, 140, 20);
+    let scrolled = draw(&mut page, 140, 20);
     assert!(!scrolled.contains("err-00"), "{scrolled}");
     assert!(scrolled.contains("err-20"), "{scrolled}");
     page.key(KeyCode::PageUp);
@@ -361,12 +361,12 @@ fn multi_line_error_is_scrollable_and_control_safe() {
     page.key(KeyCode::Left);
     assert_eq!(page.scroll, 0, "moving to another step resets the scroll");
     page.key(KeyCode::Right);
-    assert!(draw(&page, 140, 20).contains("err-00"));
+    assert!(draw(&mut page, 140, 20).contains("err-00"));
 
     let mut steps = vec![node("bad", &[], "failed")];
     steps[0].error = "line one\nline two\u{1b}[31m\r\nline three".into();
-    let page = page_with(steps);
-    let text = draw(&page, 140, 20);
+    let mut page = page_with(steps);
+    let text = draw(&mut page, 140, 20);
     assert!(!text.contains('\u{1b}') && !text.contains('\r'));
     let one = text.lines().position(|l| l.contains("line one")).unwrap();
     let two = text.lines().position(|l| l.contains("line two")).unwrap();
@@ -386,7 +386,7 @@ fn header_shows_counts_times_model_and_fork() {
     let mut d = detail("a", steps);
     d.forked_from_run_id = Some("abcdefghijklmnop".into());
     page.apply_detail("a", Some(d));
-    let text = draw(&page, 200, 20);
+    let text = draw(&mut page, 200, 20);
     let first = text.lines().next().unwrap();
     assert!(
         first.contains(
@@ -406,8 +406,8 @@ fn node_caption_for_approval_reuse_and_attempts() {
     let mut approval = node("gate", &[], "waiting");
     approval.kind = "approval".into();
     approval.elapsed_secs = Some(180);
-    let page = page_with(vec![approval.clone()]);
-    assert!(draw(&page, 80, 12).contains("approval waiting 3m00s"));
+    let mut page = page_with(vec![approval.clone()]);
+    assert!(draw(&mut page, 80, 12).contains("approval waiting 3m00s"));
     approval.status = "succeeded".into();
     assert_eq!(graph::node_caption(&approval), "approval · 3m00s");
     approval.elapsed_secs = None;
@@ -434,7 +434,7 @@ fn run_info_shows_input_and_truncation_note() {
     page.apply_detail("a", Some(d));
     assert_eq!(page.key(KeyCode::Char('i')), Action::None);
     assert_eq!(page.view, View::RunInfo);
-    let text = draw(&page, 80, 20);
+    let text = draw(&mut page, 80, 20);
     assert!(text.contains("Input"), "{text}");
     assert!(text.contains("first line"));
     assert!(text.contains("second"));
@@ -456,14 +456,14 @@ fn detail_for_another_run_is_ignored_and_none_means_not_found() {
     assert!(page.detail.is_some());
     page.apply_detail("a", None);
     assert!(page.detail.is_none());
-    assert!(draw(&page, 60, 10).contains("Run not found"));
+    assert!(draw(&mut page, 60, 10).contains("Run not found"));
     // The run list is kept.
     page.key(KeyCode::Char('r'));
-    assert!(draw(&page, 60, 10).contains("pipeline"));
+    assert!(draw(&mut page, 60, 10).contains("pipeline"));
     // A later list does not hide the notice.
     page.key(KeyCode::Esc);
     page.apply_runs(list(vec![run("a", "running")]));
-    assert!(draw(&page, 60, 10).contains("Run not found"));
+    assert!(draw(&mut page, 60, 10).contains("Run not found"));
 }
 
 #[test]
@@ -472,7 +472,7 @@ fn truncated_run_list_shows_a_notice() {
     let mut runs = list(vec![run("a", "running")]);
     runs.truncated = true;
     page.apply_runs(runs);
-    assert!(draw(&page, 60, 10).contains("Older runs not shown"));
+    assert!(draw(&mut page, 60, 10).contains("Older runs not shown"));
 }
 
 #[test]

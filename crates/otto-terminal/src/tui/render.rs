@@ -26,7 +26,7 @@ use footer::draw_footer;
 pub(crate) use footer::footer_text;
 
 /// Draws one frame.
-pub(crate) fn draw(frame: &mut Frame, app: &App) {
+pub(crate) fn draw(frame: &mut Frame, app: &mut App) {
     let area = frame.area();
     if !matches!(&app.screen, super::app::Screen::Chat)
         || app.has_surface()
@@ -35,7 +35,6 @@ pub(crate) fn draw(frame: &mut Frame, app: &App) {
     {
         app.transcript_selection.reset();
     }
-    let active = app.active_view().zip(app.surfaces.top());
     if area.width < MIN_TERMINAL_WIDTH || area.height < MIN_TERMINAL_HEIGHT {
         frame.render_widget(
             Paragraph::new(format!(
@@ -46,11 +45,13 @@ pub(crate) fn draw(frame: &mut Frame, app: &App) {
         );
         return;
     }
-    match &app.screen {
+    let connected = app.connected;
+    match &mut app.screen {
         super::app::Screen::Workflow(page) => page.render(frame, area),
-        super::app::Screen::Observer => app.observer.draw(frame, area, app.connected),
+        super::app::Screen::Observer => app.observer.draw(frame, area, connected),
         super::app::Screen::Chat => draw_shell(frame, app, area),
     }
+    let active = app.active_view().zip(app.surfaces.top());
     if let Some((view, surface)) = active {
         let panel = surface_panel_area(area);
         frame.render_widget(Clear, panel);
@@ -69,11 +70,11 @@ pub(crate) fn draw(frame: &mut Frame, app: &App) {
             height: panel.height.saturating_sub(2),
         };
         let geometry = super::widgets::draw_surface(frame, inner, &view, &surface.state);
-        *app.geometry.borrow_mut() = geometry;
+        app.geometry = geometry;
     }
 }
 
-fn draw_shell(frame: &mut Frame, app: &App, area: Rect) {
+fn draw_shell(frame: &mut Frame, app: &mut App, area: Rect) {
     if area.width < MIN_TERMINAL_WIDTH || area.height < MIN_TERMINAL_HEIGHT {
         frame.render_widget(
             Paragraph::new(format!(
@@ -85,14 +86,14 @@ fn draw_shell(frame: &mut Frame, app: &App, area: Rect) {
         return;
     }
     let content_area = side_margin(area);
-    let panel_tasks = visible_panel_tasks(&app.tasks);
+    let panel_task_count = visible_panel_tasks(&app.tasks).len();
     let plan = plan_line(&app.info.plan);
     let composer_banner_height = composer_banner_lines(app).len() as u16;
     let (composer_height, panel_height) = composer_and_panel_height(
         app,
         content_area.width,
         content_area.height,
-        panel_row_count(panel_tasks.len()) + u16::from(plan.is_some()),
+        panel_row_count(panel_task_count) + u16::from(plan.is_some()),
         composer_banner_height,
     );
     let suggestions = app.suggestions();
@@ -114,6 +115,7 @@ fn draw_shell(frame: &mut Frame, app: &App, area: Rect) {
         ])
         .split(content_area);
     draw_transcript(frame, app, chunks[0]);
+    let panel_tasks = visible_panel_tasks(&app.tasks);
     draw_suggestions(frame, app, &suggestions, chunks[2]);
     draw_composer_banner(frame, app, chunks[3]);
     draw_composer(frame, app, chunks[4]);
@@ -204,11 +206,12 @@ fn composer_and_panel_height(
 
 const STARTUP_LOGO: &str = "     ____  __  __\n    / __ \\/ /_/ /____\n   / /_/ / __/ __/ __ \\\n   \\____/\\__/\\__/\\____/";
 
-fn draw_transcript(frame: &mut Frame, app: &App, area: Rect) {
+fn draw_transcript(frame: &mut Frame, app: &mut App, area: Rect) {
     let width = area.width as usize;
     let height = area.height as usize;
-    let mut cache = app.transcript_cache.borrow_mut();
-    cache.sync(&app.entries, app.show_details, width);
+    app.transcript_cache
+        .sync(&app.entries, app.show_details, width);
+    let cache = &app.transcript_cache;
     // An empty transcript shows the logo in place of the cached rows.
     let logo: Vec<Line<'static>> = if cache.row_count() == 0 {
         STARTUP_LOGO
@@ -261,7 +264,7 @@ fn draw_transcript(frame: &mut Frame, app: &App, area: Rect) {
     // The scroll keys need the bottom this layout produced to turn
     // "following" into an absolute offset; nothing outside the renderer
     // knows how the entries wrap at this width.
-    app.max_scroll.set(bottom);
+    app.max_scroll = bottom;
     let top = app.scroll.map_or(bottom, |top| top.min(bottom)) as usize;
     app.transcript_selection
         .viewport(area, top, cache.row_count(), app.show_details);

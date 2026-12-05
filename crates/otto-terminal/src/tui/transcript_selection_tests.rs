@@ -127,7 +127,7 @@ async fn transcript_drag_clamps_and_keys_cancel() {
     apply_selection(&mut app, &mut terminal, DragPhase::Start, 3, 2).unwrap();
     apply_selection(&mut app, &mut terminal, DragPhase::Extend, 12, bottom).unwrap();
     assert!(render::animation_tick(&mut app));
-    assert_eq!(app.scroll, Some(app.max_scroll.get()));
+    assert_eq!(app.scroll, Some(app.max_scroll));
     app.start_turn();
     apply_selection(&mut app, &mut terminal, DragPhase::Extend, 12, 0).unwrap();
     let old = app.scroll.unwrap();

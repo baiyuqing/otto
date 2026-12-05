@@ -110,7 +110,7 @@ async fn releasing_a_drag_copies_the_text_that_is_on_screen() {
     let mut terminal =
         Terminal::new(ratatui::backend::TestBackend::new(WIDTH, HEIGHT)).expect("terminal");
     terminal
-        .draw(|frame| render::draw(frame, &app))
+        .draw(|frame| render::draw(frame, &mut app))
         .expect("draw");
 
     // Find the needle on screen rather than assuming a layout.
@@ -259,7 +259,7 @@ async fn a_turn_scrolls_on_the_wheel_and_still_cancels_on_esc() {
     let sessions = tempfile::tempdir().expect("sessions");
     let controller = otto::fixtures::controller(workspace.path(), sessions.path()).await;
     let mut app = App::new(&app::Backend::Local(&controller));
-    app.max_scroll.set(10);
+    app.max_scroll = 10;
     app.start_turn();
     let turn = CancellationToken::new();
 

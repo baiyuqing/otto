@@ -1,5 +1,4 @@
 //! Event timeline of one run: read state, fetch decision, scrolling and view.
-use std::cell::Cell;
 
 use otto::workflow::observer::{Event, EventPage};
 use ratatui::{Frame, layout::Rect, style::Color, text::Span};
@@ -54,8 +53,8 @@ pub(super) struct Timeline {
     pub(super) read: TimelineRead,
     pub(super) scroll: TimelineScroll,
     /// Event count and event rows of the last render, used by PgUp/PgDn.
-    pub(super) total: Cell<usize>,
-    pub(super) rows: Cell<usize>,
+    pub(super) total: usize,
+    pub(super) rows: usize,
 }
 
 impl Page {
@@ -128,8 +127,8 @@ impl Page {
 
     pub(super) fn scroll_timeline(&mut self, down: bool) {
         let t = &mut self.timeline;
-        let rows = t.rows.get();
-        let max_top = t.total.get().saturating_sub(rows);
+        let rows = t.rows;
+        let max_top = t.total.saturating_sub(rows);
         if max_top == 0 {
             return;
         }
@@ -150,8 +149,8 @@ impl Page {
         };
     }
 
-    pub(super) fn render_timeline(&self, frame: &mut Frame<'_>, area: Rect, clock: &Clock) {
-        let t = &self.timeline;
+    pub(super) fn render_timeline(&mut self, frame: &mut Frame<'_>, area: Rect, clock: &Clock) {
+        let t = &mut self.timeline;
         let current = t.run.is_some() && t.run == self.run;
         let run = self.run.as_deref().unwrap_or_default();
         put(
@@ -187,8 +186,8 @@ impl Page {
             top_row += 1;
         }
         let rows = (area.height.saturating_sub(top_row)) as usize;
-        t.total.set(events.len());
-        t.rows.set(rows);
+        t.total = events.len();
+        t.rows = rows;
         let max_top = events.len().saturating_sub(rows);
         let first = match t.scroll {
             TimelineScroll::Tail => max_top,

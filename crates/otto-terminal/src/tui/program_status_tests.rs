@@ -8,6 +8,11 @@ fn output(status: &mut Status) -> String {
 fn record(state: &str) -> String {
     format!("\x1b]7501;state={state}:app=otto\x1b\\")
 }
+fn children(count: usize) -> String {
+    let msg = BASE64.encode(format!("{count} active"));
+    format!("\x1b]7501;state=working:id=subagents:app=otto:title=U3ViYWdlbnRz:msg={msg}\x1b\\")
+}
+const CLEAR: &str = "\x1b]7501;state=clear:id=subagents\x1b\\";
 
 #[test]
 fn exact_records_are_deduplicated_and_completion_is_sticky() {
@@ -115,4 +120,112 @@ async fn local_and_attached_app_lifecycle_feed_the_reporter() {
     assert_eq!(output(&mut app.program_status), record("done"));
     app.enable_program_status::<ratatui::backend::TestBackend>();
     assert_eq!(app.program_status.sink, Sink::Off);
+}
+
+#[test]
+fn child_record_has_exact_bytes() {
+    let mut status = Status::default();
+    output(&mut status);
+    status.subagents(1);
+    assert_eq!(
+        output(&mut status),
+        "\x1b]7501;state=working:id=subagents:app=otto:title=U3ViYWdlbnRz:msg=MSBhY3RpdmU=\x1b\\"
+    );
+    status.subagents(12);
+    assert_eq!(
+        output(&mut status),
+        "\x1b]7501;state=working:id=subagents:app=otto:title=U3ViYWdlbnRz:msg=MTIgYWN0aXZl\x1b\\"
+    );
+    status.subagents(0);
+    assert_eq!(
+        output(&mut status),
+        "\x1b]7501;state=clear:id=subagents\x1b\\"
+    );
+}
+
+#[test]
+fn child_record_is_written_only_when_the_count_changes() {
+    let mut status = Status::default();
+    output(&mut status);
+    status.subagents(0);
+    assert!(output(&mut status).is_empty());
+    status.subagents(2);
+    status.subagents(2);
+    assert_eq!(output(&mut status), children(2));
+    status.subagents(1);
+    assert_eq!(output(&mut status), children(1));
+    status.subagents(1);
+    assert!(output(&mut status).is_empty());
+    status.subagents(0);
+    status.subagents(0);
+    assert_eq!(output(&mut status), CLEAR);
+}
+
+#[test]
+fn root_and_child_records_are_written_in_the_order_produced() {
+    let mut status = Status::default();
+    output(&mut status);
+    status.set(State::Working);
+    status.subagents(3);
+    status.finish(Completion::Succeeded);
+    status.subagents(0);
+    assert_eq!(
+        output(&mut status),
+        record("working") + &children(3) + &record("done") + CLEAR
+    );
+}
+
+#[test]
+fn suspend_clears_a_live_child_record_and_resume_sends_it_again() {
+    let mut status = Status::default();
+    output(&mut status);
+    status.set(State::Working);
+    status.subagents(2);
+    let mut written = Vec::new();
+    status.suspend_to(&mut written);
+    assert_eq!(
+        String::from_utf8(written).unwrap(),
+        record("working") + &children(2) + &record("idle") + CLEAR
+    );
+    status.resume();
+    assert_eq!(output(&mut status), record("working") + &children(2));
+}
+
+#[test]
+fn suspend_writes_no_clear_without_a_child_record_and_resume_sends_no_child() {
+    let mut status = Status::default();
+    output(&mut status);
+    status.set(State::Done);
+    status.subagents(1);
+    status.subagents(0);
+    output(&mut status);
+    let mut written = Vec::new();
+    status.suspend_to(&mut written);
+    assert!(written.is_empty());
+    status.resume();
+    assert_eq!(output(&mut status), record("done"));
+}
+
+#[test]
+fn drop_clears_a_live_child_record_and_downgrades_the_root() {
+    let mut status = Status::default();
+    output(&mut status);
+    status.set(State::Working);
+    status.subagents(4);
+    output(&mut status);
+    status.abandon();
+    assert_eq!(output(&mut status), record("idle") + CLEAR);
+    // Nothing live remains for Drop to write.
+    status.abandon();
+    assert!(output(&mut status).is_empty());
+}
+
+#[test]
+fn off_sink_writes_no_child_records() {
+    let mut status = Status::default();
+    status.subagents(2);
+    status.set(State::Working);
+    status.flush_stdout();
+    assert_eq!(status.sink, Sink::Off);
+    assert!(output(&mut status).is_empty());
 }

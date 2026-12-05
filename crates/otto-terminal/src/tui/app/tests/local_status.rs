@@ -162,3 +162,66 @@ async fn background_status_rejects_old_scopes_and_generations_and_preserves_live
         "turn end invalidates in-flight snapshots"
     );
 }
+
+fn status_with(app: &App, tasks: Vec<otto::subagent::tasks::Task>) -> backend::LocalStatus {
+    backend::LocalStatus {
+        info: app.info.clone(),
+        tasks,
+        skill_names: app.skill_names.clone(),
+        unresolved_input_ids: Vec::new(),
+    }
+}
+
+fn reported(app: &mut App) -> String {
+    let mut bytes = Vec::new();
+    app.program_status.flush(&mut bytes);
+    String::from_utf8(bytes).unwrap()
+}
+
+/// The count reported to the terminal follows the background status request
+/// that both the idle loop and the turn loop issue on their timers.
+#[test]
+fn local_status_completion_reports_outstanding_subagent_tasks() {
+    use otto::subagent::tasks::{Task, TaskStatus};
+    let task = |id: &str, status| Task {
+        id: id.into(),
+        status,
+        ..Task::default()
+    };
+    let (mut app, _remote) = app();
+    reported(&mut app);
+    let apply = |app: &mut App, tasks| {
+        app.enqueue(lifecycle::LOCAL_STATUS_SURFACE, Request::LocalStatus);
+        let (ticket, _) = app.requests.pop().unwrap();
+        let status = status_with(app, tasks);
+        assert!(app.apply_completion(Completion {
+            ticket,
+            mutation: false,
+            result: Ok(Reply::LocalStatus(status)),
+        }));
+    };
+    apply(
+        &mut app,
+        vec![
+            task("a", TaskStatus::Running),
+            task("b", TaskStatus::Queued),
+            task("c", TaskStatus::Succeeded),
+        ],
+    );
+    let two = reported(&mut app);
+    assert!(two.contains("state=working:id=subagents:app=otto"), "{two}");
+    assert!(two.contains("msg=MiBhY3RpdmU="), "{two}");
+    apply(
+        &mut app,
+        vec![
+            task("a", TaskStatus::Succeeded),
+            task("b", TaskStatus::Running),
+        ],
+    );
+    assert!(reported(&mut app).contains("msg=MSBhY3RpdmU="));
+    apply(&mut app, vec![task("b", TaskStatus::Failed)]);
+    assert_eq!(
+        reported(&mut app),
+        "\x1b]7501;state=clear:id=subagents\x1b\\"
+    );
+}

@@ -35,6 +35,7 @@ impl App {
         }
         let mut changed = self.tasks != status.tasks || self.skill_names != status.skill_names;
         self.tasks = status.tasks;
+        self.report_outstanding_subagents();
         self.skill_names = status.skill_names;
         if !self.busy() {
             let mut new_count = 0;
@@ -75,6 +76,18 @@ impl App {
             entries::project_local_commands(&mut self.entries, &self.info.local_commands);
         }
         changed
+    }
+    /// Reports the queued or running tasks of the `tasks` snapshot already in
+    /// memory (the same statuses the sub-agent panel shows): no lock, query or
+    /// allocation. Called wherever `tasks` is replaced.
+    pub(crate) fn report_outstanding_subagents(&mut self) {
+        use otto::subagent::tasks::TaskStatus;
+        let outstanding = self
+            .tasks
+            .iter()
+            .filter(|task| matches!(task.status, TaskStatus::Queued | TaskStatus::Running))
+            .count();
+        self.program_status.subagents(outstanding);
     }
     pub(super) fn invalidate_local_status(&mut self) {
         if let Some(generation) = self.generations.get_mut(&LOCAL_STATUS_SURFACE) {

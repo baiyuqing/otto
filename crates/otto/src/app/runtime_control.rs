@@ -170,6 +170,7 @@ impl Controller {
                 .map_err(|e| e.to_string())?,
             None => current,
         };
+        self.refresh_herdr_metadata();
         self.approval_snapshot().map_err(|e| e.to_string())?;
         let activity = self
             .approval_service()

@@ -6,8 +6,10 @@
 
 Skills are directories containing `SKILL.md` (YAML frontmatter plus Markdown)
 in the Agent Skills format. `make install` installs bundled skills globally.
-The checkout bundles `sandbox-setup` for sandbox recovery and
-`rust-best-practices` for repository-aware Rust implementation and review.
+The checkout bundles `sandbox-setup` for sandbox recovery,
+`rust-best-practices` for repository-aware Rust implementation and review, and
+`rex` for [controlling the Rex terminal](interactive-use.md#rex-pane-control)
+that Otto runs in.
 
 ```toml
 [skills]

@@ -12,7 +12,10 @@
 //!   notify the user who is working elsewhere,
 //! - `idle` once the session waits for input,
 //! - the session reference (`agent_session_id`, `agent_session_path`,
-//!   `resume_argv`) Herdr shows and restores the session with.
+//!   `resume_argv`) Herdr shows and restores the session with,
+//! - display metadata (`pane.report_metadata`): the model identifier and the
+//!   approval mode as sidebar tokens, and the label `needs approval` for the
+//!   `blocked` state. Metadata does not change the pane's state.
 //!
 //! Everything here is inert unless Herdr started the process: without
 //! `HERDR_ENV=1`, `HERDR_PANE_ID` and `HERDR_SOCKET_PATH` there is no socket,
@@ -26,7 +29,10 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
-use otto_core::{agent::Event, approval::Request as ApprovalRequest};
+use otto_core::{
+    agent::Event,
+    approval::{ApprovalMode, Request as ApprovalRequest},
+};
 use serde_json::json;
 use tokio::io::AsyncWriteExt;
 use tokio::net::UnixStream;
@@ -42,6 +48,26 @@ const REPORT_TIMEOUT: Duration = Duration::from_millis(500);
 /// A logical turn may span several agent runs (follow-up steps, wake turns).
 /// An `idle` waits this long for the next one, so the sidebar does not flap.
 const IDLE_DEBOUNCE: Duration = Duration::from_millis(300);
+
+/// Token key for the model identifier. Matches `^[A-Za-z0-9_-]{1,32}$`.
+const TOKEN_MODEL: &str = "model";
+/// Token key for the approval mode. Matches `^[A-Za-z0-9_-]{1,32}$`.
+const TOKEN_APPROVAL: &str = "approval";
+/// The label shown for the `blocked` state.
+const BLOCKED_LABEL: &str = "needs approval";
+/// The longest token value sent, in characters after trimming.
+const MAX_TOKEN_CHARS: usize = 64;
+
+/// The display values Otto reports with `pane.report_metadata`. Both are
+/// non-sensitive session settings: no prompt, tool argument, path or approval
+/// text.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Metadata {
+    /// The model identifier the TUI footer shows; empty when unknown.
+    pub model: String,
+    /// The session's approval mode; `None` when it could not be read.
+    pub approval: Option<ApprovalMode>,
+}
 
 /// What Otto tells Herdr about the session, for display and restore.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -124,6 +150,10 @@ enum Command {
         session: SessionRef,
         seq: u64,
     },
+    Metadata {
+        metadata: Metadata,
+        seq: u64,
+    },
     Release(oneshot::Sender<()>),
 }
 
@@ -137,6 +167,7 @@ pub struct Reporter {
     seq: AtomicU64,
     last_state: Mutex<Option<(State, Option<String>)>>,
     last_session: Mutex<Option<SessionRef>>,
+    last_metadata: Mutex<Option<Metadata>>,
 }
 
 impl std::fmt::Debug for Reporter {
@@ -158,6 +189,7 @@ impl Reporter {
             seq: AtomicU64::new(now_nanos()),
             last_state: Mutex::new(None),
             last_session: Mutex::new(None),
+            last_metadata: Mutex::new(None),
         });
         tokio::spawn(report_loop(config, rx, debounce));
         reporter
@@ -182,6 +214,24 @@ impl Reporter {
         }
         let _ = self.tx.send(Command::Ready {
             session: session.clone(),
+            seq,
+        });
+    }
+
+    /// Reports the display metadata when it differs from the last one sent.
+    /// Queued behind [`Reporter::ready`], so it follows the first
+    /// `pane.report_agent`, which makes this reporter hold the pane.
+    pub fn report_metadata(&self, metadata: &Metadata) {
+        {
+            let mut last = lock(&self.last_metadata);
+            if last.as_ref() == Some(metadata) {
+                return;
+            }
+            *last = Some(metadata.clone());
+        }
+        let seq = self.next_seq();
+        let _ = self.tx.send(Command::Metadata {
+            metadata: metadata.clone(),
             seq,
         });
     }
@@ -347,6 +397,10 @@ async fn report_loop(config: Config, mut rx: mpsc::UnboundedReceiver<Command>, d
                     let params = report_agent_session_params(&config.pane_id, &session, seq);
                     send(&config.socket_path, "pane.report_agent_session", params).await;
                 }
+                Some(Command::Metadata { metadata, seq }) => {
+                    let params = report_metadata_params(&config.pane_id, &metadata, seq);
+                    send(&config.socket_path, "pane.report_metadata", params).await;
+                }
                 Some(Command::Release(done)) => {
                     let params = json!({
                         "pane_id": config.pane_id,
@@ -387,6 +441,42 @@ fn report_agent_params(
     params
 }
 
+/// A token value Herdr can show: one line, at most [`MAX_TOKEN_CHARS`]
+/// characters after trimming, no control characters. Anything else is
+/// `None`, never a truncated or escaped value.
+fn token_value(raw: &str) -> Option<&str> {
+    let value = raw.trim();
+    let valid = !value.is_empty()
+        && value.chars().count() <= MAX_TOKEN_CHARS
+        && !value.chars().any(char::is_control);
+    valid.then_some(value)
+}
+
+fn report_metadata_params(pane_id: &str, metadata: &Metadata, seq: u64) -> serde_json::Value {
+    let approval = metadata
+        .approval
+        .and_then(|mode| serde_json::to_value(mode).ok())
+        .and_then(|value| value.as_str().map(str::to_owned));
+    // Every report carries both keys. `null` clears a token in Herdr, so a
+    // value that is absent or fails validation removes the value sent earlier
+    // instead of leaving it on display.
+    let mut tokens = serde_json::Map::new();
+    for (key, value) in [
+        (TOKEN_MODEL, Some(metadata.model.as_str())),
+        (TOKEN_APPROVAL, approval.as_deref()),
+    ] {
+        tokens.insert(key.to_owned(), json!(value.and_then(token_value)));
+    }
+    json!({
+        "pane_id": pane_id,
+        "source": SOURCE,
+        "agent": AGENT,
+        "seq": seq,
+        "state_labels": { State::Blocked.as_str(): BLOCKED_LABEL },
+        "tokens": tokens,
+    })
+}
+
 fn report_agent_session_params(pane_id: &str, session: &SessionRef, seq: u64) -> serde_json::Value {
     json!({
         "pane_id": pane_id,
@@ -421,190 +511,4 @@ async fn send(socket_path: &std::path::Path, method: &str, params: serde_json::V
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    fn environment(pairs: &[(&str, &str)]) -> HashMap<String, String> {
-        pairs
-            .iter()
-            .map(|(key, value)| ((*key).to_owned(), (*value).to_owned()))
-            .collect()
-    }
-
-    #[test]
-    fn config_requires_the_whole_herdr_environment() {
-        let complete = environment(&[
-            ("HERDR_ENV", "1"),
-            ("HERDR_PANE_ID", "w1:p1"),
-            ("HERDR_SOCKET_PATH", "/tmp/herdr.sock"),
-        ]);
-        assert_eq!(
-            Config::from_environment(&complete),
-            Some(Config {
-                pane_id: "w1:p1".to_owned(),
-                socket_path: PathBuf::from("/tmp/herdr.sock"),
-            })
-        );
-
-        for missing in ["HERDR_ENV", "HERDR_PANE_ID", "HERDR_SOCKET_PATH"] {
-            let mut pairs = complete.clone();
-            pairs.remove(missing);
-            assert!(
-                Config::from_environment(&pairs).is_none(),
-                "missing {missing} must not enable reporting"
-            );
-        }
-
-        let mut outside = complete.clone();
-        outside.insert("HERDR_ENV".to_owned(), "0".to_owned());
-        assert!(Config::from_environment(&outside).is_none());
-
-        let mut blank = complete;
-        blank.insert("HERDR_PANE_ID".to_owned(), "   ".to_owned());
-        assert!(Config::from_environment(&blank).is_none());
-    }
-
-    #[test]
-    fn state_names_match_the_herdr_schema() {
-        assert_eq!(State::Working.as_str(), "working");
-        assert_eq!(State::Blocked.as_str(), "blocked");
-        assert_eq!(State::Idle.as_str(), "idle");
-    }
-
-    #[test]
-    fn unchanged_state_is_not_reported_twice() {
-        let last = Mutex::new(None);
-        let working = (State::Working, None);
-        assert!(state_changed(&last, &working));
-        assert!(!state_changed(&last, &working));
-        assert!(state_changed(
-            &last,
-            &(State::Blocked, Some("Run rm -rf".into()))
-        ));
-        assert!(state_changed(
-            &last,
-            &(State::Blocked, Some("Run make".into()))
-        ));
-        assert!(state_changed(&last, &working));
-    }
-
-    #[test]
-    fn only_human_pending_approvals_block_herdr() {
-        let mut request = ApprovalRequest {
-            options: vec![],
-            schema_version: 1,
-            id: "a1".into(),
-            revision: 1,
-            kind: otto_core::approval::Kind::Authorization,
-            authority: otto_core::approval::Authority::Bounded,
-            scope: otto_core::approval::Scope {
-                workspace: "/work".into(),
-                session_id: "session".into(),
-                task_id: String::new(),
-                run_id: String::new(),
-            },
-            presentation_origin: String::new(),
-            subject: otto_core::approval::Subject {
-                tool_call_id: "call".into(),
-                source: "sandbox".into(),
-                id: "effect".into(),
-                version: "1".into(),
-                details: "details".into(),
-            },
-            title: "  Run make  ".into(),
-            reason: String::new(),
-            persistent: false,
-            blocking: true,
-            created_at: 1,
-            expires_at: None,
-            state: otto_core::approval::State::Pending,
-            decision: None,
-            application: otto_core::approval::ApplicationState::NotRequired,
-            application_error: String::new(),
-            review: Some(otto_core::approval::ReviewMetadata {
-                status: otto_core::approval::ReviewStatus::Reviewing,
-                assessment: None,
-                settings_revision: 1,
-                evidence_digest: "evidence".into(),
-                policy_digest: "policy".into(),
-            }),
-        };
-
-        assert_eq!(approval_state(&request, false), None);
-        request.review.as_mut().unwrap().status = otto_core::approval::ReviewStatus::HumanRequired;
-        assert_eq!(
-            approval_state(&request, false),
-            Some((State::Blocked, Some("Run make".into())))
-        );
-        request.state = otto_core::approval::State::Approved;
-        assert_eq!(approval_state(&request, true), Some((State::Working, None)));
-        assert_eq!(approval_state(&request, false), None);
-    }
-
-    #[test]
-    fn agent_report_matches_the_socket_schema() {
-        let params = report_agent_params("w1:p1", "blocked", Some("Run rm -rf build"), 7);
-        assert_eq!(params["pane_id"], "w1:p1");
-        assert_eq!(params["source"], SOURCE);
-        assert_eq!(params["agent"], AGENT);
-        assert_eq!(params["state"], "blocked");
-        assert_eq!(params["message"], "Run rm -rf build");
-        assert_eq!(params["seq"], 7);
-
-        let quiet = report_agent_params("w1:p1", "idle", None, 8);
-        assert!(quiet.get("message").is_none());
-        assert_eq!(quiet["state"], "idle");
-    }
-
-    #[test]
-    fn session_report_carries_the_resume_command() {
-        let session = SessionRef {
-            id: "s-1".to_owned(),
-            path: "/home/me/.otto/sessions/s-1.jsonl".to_owned(),
-        };
-        let params = report_agent_session_params("w1:p1", &session, 9);
-        assert_eq!(params["pane_id"], "w1:p1");
-        assert_eq!(params["agent_session_id"], "s-1");
-        assert_eq!(params["agent_session_path"], session.path);
-        assert_eq!(
-            params["resume_argv"],
-            json!(["otto", "--resume", "/home/me/.otto/sessions/s-1.jsonl"])
-        );
-    }
-
-    #[test]
-    fn a_session_without_ids_is_not_reported() {
-        let empty = SessionRef {
-            id: String::new(),
-            path: "/tmp/s.jsonl".to_owned(),
-        };
-        assert!(empty.is_empty());
-        assert!(
-            !SessionRef {
-                id: "s".into(),
-                path: "/tmp/s.jsonl".into()
-            }
-            .is_empty()
-        );
-    }
-
-    #[test]
-    fn the_decorator_forwards_every_event() {
-        let session = SessionRef {
-            id: "s-1".to_owned(),
-            path: "/tmp/s-1.jsonl".to_owned(),
-        };
-        let mut seen: Vec<&'static str> = Vec::new();
-        {
-            let mut record = |event: Event| seen.push(event.name());
-            let mut sink = observing(
-                &mut record as &mut (dyn FnMut(Event) + Send),
-                None,
-                &session,
-            );
-            sink(Event::AgentStarted);
-            sink(Event::AgentFinished);
-        }
-        assert_eq!(seen, ["agent_started", "agent_finished"]);
-    }
-}
+mod tests;

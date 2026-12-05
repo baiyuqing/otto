@@ -390,3 +390,21 @@ fn the_workspace_root_is_searched_after_the_home_root() {
         [PathBuf::from("/ws/.otto/skills")]
     );
 }
+
+/// The skills `make install` copies from the checkout must pass discovery:
+/// a rejected `SKILL.md` would be installed and then skipped at startup.
+#[test]
+fn bundled_skills_pass_discovery() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../.otto/skills");
+    let (catalog, warnings) = Catalog::discover(&[root]);
+    for name in ["rex", "rust-best-practices", "sandbox-setup"] {
+        assert!(
+            catalog.lookup(name).is_some(),
+            "bundled skill {name} was not discovered; warnings: {warnings:?}"
+        );
+        assert!(
+            !warnings.iter().any(|warning| warning.contains(name)),
+            "bundled skill {name} produced a warning: {warnings:?}"
+        );
+    }
+}

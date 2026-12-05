@@ -316,6 +316,13 @@ commit ledger; Git and release tags retain the full history. See the
 
 ### Added
 
+- A bundled `rex` skill lets the model control the Rex terminal that Otto runs
+  in (tabs, panes, commands in other panes, their output). It reads the guide
+  from the installed `rex` CLI and requests escalation for commands that reach
+  the Rex server, because the Bash sandbox blocks Unix sockets. Run
+  `make install` to install it. See
+  [Rex pane control](docs/manual/interactive-use.md#rex-pane-control).
+
 - The local macOS TUI accepts clipboard screenshots and explicitly selected
   PNG/JPEG attachments in prompts to image-capable models. Unsaved drafts
   show removable attachment labels without uploading the images.
@@ -373,6 +380,11 @@ commit ledger; Git and release tags retain the full history. See the
   cards and accepts `/memory accept|reject`.
 
 ### Changed
+
+- In a Herdr TUI pane, Otto reports the model identifier and the approval mode
+  as sidebar tokens through `pane.report_metadata` and labels the `blocked`
+  state `needs approval`. The tokens are re-sent after a model switch or an
+  approval mode change; they contain no prompt, tool argument or path.
 
 - The no-progress guard now stops a turn when a cycle of 2 to 8 read-only calls
   repeats with unchanged results, whether the results succeed or fail; before,
@@ -492,6 +504,10 @@ commit ledger; Git and release tags retain the full history. See the
   recovers the task ID from its header text.
 
 ### Fixed
+
+- The temporary `Otto` title in a Rex terminal no longer requires
+  `REX_SESSION`. Rex sets only `REX_BLOCK` in a terminal, so the title was never
+  set there; Otto now reads the previous title using the pane ID alone.
 
 - A released session lease is no longer fenced by a watchdog decision that raced
   the release, which exited the process with status 75. The lost-lease error

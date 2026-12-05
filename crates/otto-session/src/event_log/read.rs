@@ -42,6 +42,29 @@ pub struct TurnChunk {
     pub at_end: bool,
 }
 
+/// Whole records of one segment read by [`EventLog::read_segment`].
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct SegmentChunk {
+    /// The records, each followed by `\n`.
+    pub bytes: Vec<u8>,
+    pub records: u64,
+    /// Where the next read starts: in the same segment, never in a later one.
+    pub next: Offset,
+    /// `next` is the durable end of the segment.
+    pub at_end: bool,
+    /// The segment is ended: its last record is `turn_end` or a later segment
+    /// exists. An ended segment never gets another record.
+    pub ended: bool,
+}
+
+/// The durable end of one segment and whether it is ended.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct SegmentEnd {
+    pub end: Offset,
+    /// As [`SegmentChunk::ended`].
+    pub ended: bool,
+}
+
 /// Where a read starts and what to read, taken under the table lock.
 struct Plan {
     dir: Arc<dyn FileRoot>,
@@ -95,6 +118,81 @@ impl EventLog {
             records: collected.records,
             next,
             up_to_date: next >= plan.tail,
+        })
+    }
+
+    /// The durable end of `segment` and whether it is ended; `None` when the
+    /// segment is not retained. Needs no file access.
+    pub fn segment_end(&self, segment: u64) -> Option<SegmentEnd> {
+        let state = self.inner.lock();
+        let info = state.segments.get(&segment)?;
+        Some(SegmentEnd {
+            end: Offset::new(segment, info.end),
+            ended: state.is_ended(segment),
+        })
+    }
+
+    /// Reads whole records of `segment` starting at `from`: up to
+    /// `max_bytes`, but at least one record when one is available, and never
+    /// past the durable end of that segment. Unlike [`EventLog::read`] a read
+    /// at the end of the segment does not continue in a later one.
+    ///
+    /// [`ReadError::NotFound`]: the segment is not retained, including a
+    /// segment deleted after the table lookup.
+    /// [`ReadError::Invalid`]: `from` names another segment, the position is
+    /// not 0 and does not follow a `\n`, or it is beyond the durable end.
+    pub fn read_segment(
+        &self,
+        segment: u64,
+        from: Offset,
+        max_bytes: usize,
+    ) -> Result<SegmentChunk, ReadError> {
+        let (dir, name, end, ended) = {
+            let state = self.inner.lock();
+            let info = state.segments.get(&segment).ok_or(ReadError::NotFound)?;
+            if from.segment != segment || from.position > info.end {
+                return Err(ReadError::Invalid);
+            }
+            let ended = state.is_ended(segment);
+            if from.position == info.end {
+                return Ok(SegmentChunk {
+                    bytes: Vec::new(),
+                    records: 0,
+                    next: from,
+                    at_end: true,
+                    ended,
+                });
+            }
+            let dir = state
+                .dir
+                .clone()
+                .ok_or_else(|| ReadError::Corrupt("segments exist without a directory".into()))?;
+            (dir, info.name.clone(), info.end, ended)
+        };
+        let mut file = dir
+            .open_journal(&name, JournalOpen::ReadOnly)
+            .map_err(ReadError::io("open segment"))
+            .map_err(not_found_after_delete)?;
+        if from.position > 0 {
+            let mut before = [0u8; 1];
+            file.seek(SeekFrom::Start(from.position - 1))
+                .and_then(|_| file.read_exact(&mut before))
+                .map_err(ReadError::io("read segment"))
+                .map_err(not_found_after_delete)?;
+            if before[0] != b'\n' {
+                return Err(ReadError::Invalid);
+            }
+        }
+        let collected = collect(file.as_mut(), from.position, end, 0, max_bytes)
+            .map_err(ReadError::io("read segment"))
+            .map_err(not_found_after_delete)?;
+        let position = from.position + collected.bytes.len() as u64;
+        Ok(SegmentChunk {
+            bytes: collected.bytes,
+            records: collected.records,
+            next: Offset::new(segment, position),
+            at_end: position == end,
+            ended,
         })
     }
 

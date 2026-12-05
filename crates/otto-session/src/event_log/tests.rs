@@ -14,6 +14,7 @@ mod faults;
 mod offset;
 mod recovery;
 mod retention;
+mod segments;
 mod turns;
 mod validation;
 mod writer_states;

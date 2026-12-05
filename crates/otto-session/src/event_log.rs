@@ -17,6 +17,12 @@
 //! returned, so a reader that snapshots the table never reads bytes that a
 //! host loss could remove.
 //!
+//! Reads: [`EventLog::read`] follows the offsets across segments;
+//! [`EventLog::read_turn`] reads one turn by record sequence number;
+//! [`EventLog::read_segment`] reads one segment by offset and never continues
+//! in the next one, and [`EventLog::segment_end`] gives a segment's durable
+//! end and whether it is ended.
+//!
 //! Errors: [`EventLogError`] for opening, starting a segment and appending,
 //! [`ReadError`] for reads. A failed append puts the writer in the terminal
 //! state [`WriterState::Failed`]; `sync_all` is never retried on the same
@@ -50,7 +56,7 @@ mod tests;
 
 pub use error::{EventLogError, ReadError};
 pub use offset::{Offset, OffsetParseError};
-pub use read::{ReadChunk, TurnChunk};
+pub use read::{ReadChunk, SegmentChunk, SegmentEnd, TurnChunk};
 pub use writer::{SegmentWriter, WriterState};
 
 pub(crate) use scan::complete_end;

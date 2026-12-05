@@ -238,7 +238,8 @@ async fn denials_render_between_stderr_and_the_summary() {
     assert_eq!(
         result.content,
         "stdout:\n\nstderr:\n\nsandbox_denied:\nfile-read-data /x/0\nfile-read-data /x/1\n\
-hint: a denied read is on the sandbox read denylist; request a persistent exception with sandbox_read_path, or an elevated run with sandbox_permissions\n\
+note: denials can include harmless probes; compare exit status and stderr with the denied target before requesting more access.\n\
+hint: if a denied read on the sandbox read denylist blocked the task, request a persistent exception with sandbox_read_path; do not escalate for an incidental probe\n\
 exit_code: 1"
     );
 }
@@ -252,7 +253,9 @@ async fn omitted_denials_are_counted() {
     assert!(
         result
             .content
-            .contains("file-read-data /x/0\n[3 more omitted]\nhint: a denied read is on the sandbox read denylist"),
+            .contains("file-read-data /x/0\n[3 more omitted]\n\
+note: denials can include harmless probes; compare exit status and stderr with the denied target before requesting more access.\n\
+hint: if a denied read on the sandbox read denylist blocked the task"),
         "{result:?}"
     );
 }
@@ -283,6 +286,41 @@ async fn a_denied_write_renders_no_read_hint() {
         "{result:?}"
     );
     assert!(!result.content.contains("hint:"), "{result:?}");
+    assert!(
+        result
+            .content
+            .contains("note: denials can include harmless probes")
+    );
+    assert!(!result.content.contains("request a persistent exception"));
+}
+
+#[tokio::test]
+async fn incidental_denial_on_success_does_not_suggest_escalation() {
+    let (_dir, workspace) = temp_workspace();
+    let status = ExitStatus {
+        code: 0,
+        denials: vec![crate::sandbox::Denial {
+            operation: "file-read-data".to_owned(),
+            target: "/x/probe".to_owned(),
+        }],
+        ..Default::default()
+    };
+    let tool = bash(
+        &workspace,
+        Arc::new(FakeExecutor::default().with_status(status)),
+        &[],
+        1024,
+        &[],
+    );
+    let result = run(&tool, "ignored").await;
+    assert!(result.content.contains("file-read-data /x/probe"));
+    assert!(result.content.contains("exit_code: 0"));
+    assert!(
+        result
+            .content
+            .contains("do not escalate for an incidental probe")
+    );
+    assert!(!result.content.contains("or an elevated run"));
 }
 
 #[tokio::test]

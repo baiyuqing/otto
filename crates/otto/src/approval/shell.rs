@@ -607,10 +607,38 @@ fn gh_effect(args: &[String]) -> Option<Effect> {
 fn effect(words: &[String]) -> Option<Effect> {
     let program = program_name(words.first()?);
     let args = &words[1..];
+    if program == "command" {
+        // Options belong to the shell builtin only before its command operand.
+        // `-v`/`-V` queries names rather than executing them. After `--`,
+        // even a word starting with `-` is an operand, not an option.
+        let mut index = 0;
+        while let Some(arg) = args.get(index) {
+            if arg == "--" {
+                index += 1;
+                break;
+            }
+            let Some(flags) = cluster(arg) else {
+                break;
+            };
+            if !flags.chars().all(|flag| matches!(flag, 'p' | 'v' | 'V')) {
+                break;
+            }
+            if flags.contains('v') || flags.contains('V') {
+                return None;
+            }
+            index += 1;
+        }
+        return args.get(index).and_then(|operand| {
+            CLASSIFIED
+                .contains(&program_name(operand))
+                .then(|| effect(&args[index..]))
+                .flatten()
+        });
+    }
     if WRAPPERS.contains(&program) {
-        let index = args
-            .iter()
-            .position(|word| CLASSIFIED.contains(&program_name(word)))?;
+        let index = args.iter().position(|word| {
+            CLASSIFIED.contains(&program_name(word)) || program_name(word) == "command"
+        })?;
         return effect(&args[index..]);
     }
     match program {

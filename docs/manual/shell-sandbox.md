@@ -218,6 +218,10 @@ justification.
 | Changes external state | `git push` (not `--dry-run`); `gh` except read-only subcommands such as `pr view`, `issue list`, `run watch`, `search` and `api` with `GET`; `curl` with data, form, upload or a method other than `GET`/`HEAD`; `wget` with post/body data or such a method; `npm`/`pnpm`/`yarn` `publish`, `unpublish`, `deprecate`; `cargo publish`, `yank`, `owner`; `docker`/`podman push`; `twine upload`; `gem push`; `kubectl` apply, create, delete, patch and other mutating verbs; `helm` install, upgrade, uninstall, rollback, push; `terraform`/`tofu` apply, destroy, import | `Boundary` |
 | Deletes workspace or repository content | `git reset --hard`; `git clean -f` (not `-n`); `git checkout -f`, `--` or `.`; `git restore` without `--staged` only; `git switch -f`/`--discard-changes`; `git stash drop`/`clear`; `git branch -D`; `git reflog expire`/`delete`; `git filter-branch`/`filter-repo`; `rm -r`; `find -delete` | `Bounded` |
 
+Looking up a program with `command -v gh` does not run `gh` or require
+external-write approval. A lookup next to a real write does not exempt the
+write: in `command -v gh && gh pr create`, the PR creation requires review.
+
 Every simple command in a list or pipeline is checked, including commands in
 substitutions, commands after `env`, `sudo`, `timeout`, `xargs` and similar
 wrappers, and commands run by `find -exec`. Arguments written as `$VAR` or

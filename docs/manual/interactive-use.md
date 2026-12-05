@@ -410,24 +410,54 @@ capability.
   Esc cancels it the same way as a user turn. Composer text is left in place.
 - Assistant responses render as Markdown; if rendering fails, Otto falls back
   to escaped plain text.
-- In the folded transcript, two or more consecutive successful tool calls share
-  one summary row. Press `Ctrl+O` to inspect the individual calls and again to
-  fold them. Errors, cancellations, uncertain effects, running calls and approval
-  notices remain separate so they can be inspected without expanding successes.
-  An individual tool call shows the action/tool name, a known target (when available),
-  explicit `running` / `completed` / `error` / `cancelled` status, and a bounded
-  key result. Expanded details show locally observed elapsed time, frozen at
-  the tool's terminal result, including errors and cancellation. Retried attempts
+- Every tool call is its own block in the transcript, with a blank row between
+  blocks. The default view shows the tool name with its main argument and a
+  bounded part of the result:
+
+  ```text
+  ⏺ edit(docs/example.md)
+    ⎿ Added 2 lines
+       53   - [x] PR opened
+       54 + - [x] PR merged
+       55 +   local branch removed
+
+  ⏺ bash(make test)
+    ⎿ ok: 41 passed
+      … +3 lines (Ctrl+O)
+  ```
+
+  The argument is `path` for `read`, `write`, `edit` and `ls`, `url` for
+  `web_fetch`, `query` for `web_search`, `name` for `skill`, `command` for
+  `bash`, and `"pattern" in path` for `grep` and `find`. Only its first line is shown, cut
+  after 2 terminal rows with `…`. Other tools show their name only; raw
+  arguments appear only in the `Ctrl+O` view. Result rows are cut to one
+  terminal row each with `…`, and control characters are escaped.
+  - `edit` and `write` show `Added N lines, removed M lines`, then the diff
+    with line numbers (new-file numbers for added and context rows, old-file
+    numbers for removed rows), green `+` and red `-` rows, `...` between hunks,
+    and notes the tool appended. At most 12 diff and note rows are shown.
+  - `bash` shows the `stdout` lines, then the `stderr` lines (at most 4), or
+    `(No output)`. The exit status of a successful command and log paths are
+    not shown. Session history keeps only the byte counts of a command's
+    output, so a call loaded from history (after a resume or session switch)
+    shows `stdout N bytes · stderr M bytes` instead of the lines.
+  - `read` shows `Read N lines`. `update_plan`, `skill` and `list_models` show
+    one summary row. Every other tool shows up to 4 non-empty output lines, or
+    `(No output)`.
+  - A result with more lines than the cap ends with `… +K lines (Ctrl+O)`.
+  - A running call shows `running`. A failed, cancelled or uncertain call
+    shows `error`, `cancelled` or `effect unknown` (in red, or bold yellow for
+    an uncertain effect) with the exit status of `bash`, then up to 4 lines of
+    its error output.
+
+  Press `Ctrl+O` to show the full recorded arguments, output and colored file
+  diffs, the full invocation ID and original provider call ID, and the locally
+  observed elapsed time, frozen at the tool's terminal result, including errors
+  and cancellation; press it again to return. Retried attempts
   restart the execution clock within the same logical invocation. Timing is
   process-local, not inferred from history timestamps: resumed records and
   attached/replayed streams without trustworthy execution timing omit duration.
   Completed durations survive a history refresh within the same process/session.
-  Compact shell rows show the command and a bounded result. Full arguments,
-  output, identity and file diffs stay in the expanded view;
-  failures retain the first actionable error line and uncertain effects stay
-  visibly `effect unknown`. Unknown tools fall back to their tool name.
-  `Ctrl+O` shows full recorded arguments/output and colored file diffs, plus
-  the full invocation ID and original provider call ID; it toggles back.
   Operation IDs keep live/replayed calls deduplicated across attach/reconnect;
   retries update the same logical invocation. Legacy records without operation
   identity use deterministic message/block IDs and cannot promise live replay
@@ -611,7 +641,7 @@ still running.
 | `↑` / `↓` | Recall the previous or next submitted prompt, or select a slash-command suggestion |
 | `Shift+Enter` / `Alt+Enter` | Insert a newline in the composer |
 | `?` | Open the help overlay when the composer is empty |
-| `Ctrl+O` | Toggle a tool call between its folded summary and full arguments/output |
+| `Ctrl+O` | Toggle the tool calls between the default view (main argument and bounded result) and full arguments/output |
 | `F6` (configurable) | Toggle the read-only sub-agent observer; `[ui.observer]` customizes toggle/open/back bindings |
 | `F8` / `F9` (local macOS TUI) | Paste an image from the clipboard / remove the last draft image |
 | Left-button drag | Select text and copy it on release; hold at a transcript edge to scroll and extend the selection |

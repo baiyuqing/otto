@@ -7,6 +7,17 @@ commit ledger; Git and release tags retain the full history. See the
 
 ## Unreleased
 
+- In the terminal UI, the default transcript view shows the content of each
+  tool call: `⏺ edit(path)` with `Added N lines, removed M lines` and the diff
+  with line numbers (at most 12 rows), `⏺ bash(command)` with up to 4 output
+  lines (a call loaded from session history shows
+  `stdout N bytes · stderr M bytes`, since history keeps only the byte counts),
+  `Read N lines` for `read`, and up to 4 output lines for other tools;
+  longer results end with `… +K lines (Ctrl+O)`. Consecutive successful tool
+  calls are no longer folded into `N tools completed · Ctrl+O to expand`;
+  every call is its own block with a blank row between blocks. The `Ctrl+O`
+  view is unchanged. See
+  [Interactive use](docs/manual/interactive-use.md).
 - In the local terminal UI, an input queued while a turn runs is shown above
   the composer, one row per input (`[ID] <first line>`, at most 4 rows, then
   `+K more`), and no longer scrolls with the transcript. It is appended to the

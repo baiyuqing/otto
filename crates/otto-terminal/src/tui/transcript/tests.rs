@@ -265,8 +265,7 @@ fn a_folded_tool_call_shows_its_name_and_a_result_under_it() {
         60,
     );
     let rows = rows(&rendered);
-    assert_eq!(rows[0], "⏺ bash");
-    assert_eq!(rows[1], "  ⎿ ls · completed · one");
+    assert_eq!(rows, ["⏺ bash(ls)", "  ⎿ one"]);
 }
 
 #[test]
@@ -344,12 +343,15 @@ fn a_resumed_write_keeps_its_recorded_diff() {
 }
 
 #[test]
-fn failed_edits_keep_the_usual_fold_and_diff_text_escapes_controls() {
+fn failed_edits_show_their_error_lines_and_diff_text_escapes_controls() {
     let mut failed = tool_entry("edit", "", "edit failed\nline 2\nline 3\nline 4");
     failed.tool_error = true;
     let text = rows(&entry_lines(&failed, false, 80)).join("\n");
-    assert!(text.contains("error · edit failed"), "{text}");
-    assert!(!text.contains("line 2"));
+    assert!(text.contains("  ⎿ error\n"), "{text}");
+    assert!(
+        text.contains("edit failed") && text.contains("line 4"),
+        "{text}"
+    );
     let output = "edited x\n@@ -1,1 +1,1 @@\n-old\n+new\u{1b}[31m";
     let joined = rows(&entry_lines(&tool_entry("edit", "", output), true, 80)).join("\n");
     assert!(joined.contains(r"\x1b"), "{joined}");
@@ -369,31 +371,41 @@ fn a_folded_tool_call_bullet_is_cyan_and_its_name_bold() {
 }
 
 #[test]
-fn a_folded_tool_call_shows_at_most_three_result_lines() {
-    let rendered = entry_lines(&tool_entry("bash", "", "l1\nl2\nl3\nl4\nl5\nl6"), false, 60);
-    assert_eq!(rows(&rendered), ["⏺ bash", "  ⎿ completed · l1"]);
+fn a_folded_tool_call_shows_at_most_four_result_lines() {
+    let rendered = entry_lines(&tool_entry("grep", "", "l1\nl2\nl3\nl4\nl5\nl6"), false, 60);
+    assert_eq!(
+        rows(&rendered),
+        [
+            "⏺ grep",
+            "  ⎿ l1",
+            "    l2",
+            "    l3",
+            "    l4",
+            "    … +2 lines (Ctrl+O)"
+        ]
+    );
 }
 
 #[test]
 fn a_folded_tool_call_cuts_a_long_result_line() {
-    let long = format!("sample result: {}", "x".repeat(200));
+    let long = format!("sample result: {}", "x".repeat(300));
     let mut call = tool_entry("bash", "", &long);
     call.tool_error = true;
     let rendered = entry_lines(&call, false, 200);
     let rows = rows(&rendered);
     assert!(
-        rows[1].contains("sample result: "),
+        rows[2].contains("sample result: "),
         "preview must retain the beginning: {:?}",
-        rows[1]
+        rows[2]
     );
-    assert!(rows[1].chars().count() < 100, "{:?}", rows[1]);
-    assert!(rows[1].ends_with('…'), "{:?}", rows[1]);
+    assert_eq!(rows[2].width(), 200, "{:?}", rows[2]);
+    assert!(rows[2].ends_with('…'), "{:?}", rows[2]);
 }
 
 #[test]
 fn a_tool_call_with_no_output_says_so() {
     let rendered = entry_lines(&tool_entry("write", "", "  \n "), false, 60);
-    assert_eq!(rows(&rendered)[1], "  ⎿ completed · no output");
+    assert_eq!(rows(&rendered), ["⏺ write", "  ⎿ (No output)"]);
 }
 
 #[test]
@@ -410,14 +422,16 @@ fn a_failed_tool_call_shows_its_result_in_red() {
     call.tool_error = true;
     let rendered = entry_lines(&call, false, 60);
     let result = &rendered[1];
-    assert_eq!(row_text(result), "  ⎿ error · boom");
+    assert_eq!(row_text(result), "  ⎿ error");
     assert_eq!(result.spans[0].style.fg, Some(Color::Red));
+    assert_eq!(row_text(&rendered[2]), "    boom");
     assert!(
-        result
+        rendered[2]
             .spans
             .iter()
             .any(|span| { span.content.contains("boom") && span.style.fg == Some(Color::Red) }),
-        "the failure text must be red: {result:?}"
+        "the failure text must be red: {:?}",
+        rendered[2]
     );
 }
 
@@ -429,8 +443,11 @@ fn unknown_outcome_is_a_warning_even_when_the_tool_errored() {
     call.effect_certainty = Some(EffectCertainty::Unknown);
     let rendered = entry_lines(&call, false, 100);
     assert_eq!(
-        rows(&rendered)[1],
-        "  ⎿ effect unknown · Outcome unknown — check effects before retrying · connection lost"
+        rows(&rendered)[1..],
+        [
+            "  ⎿ effect unknown · Outcome unknown — check effects before retrying",
+            "    connection lost"
+        ]
     );
     assert_eq!(rendered[1].spans[0].style.fg, Some(Color::Yellow));
     assert!(
@@ -440,13 +457,13 @@ fn unknown_outcome_is_a_warning_even_when_the_tool_errored() {
             .contains(Modifier::BOLD)
     );
     assert!(
-        rendered[1].spans.iter().any(|span| {
+        rendered[2].spans.iter().any(|span| {
             span.content.contains("connection lost")
                 && span.style.fg == Some(Color::Yellow)
                 && span.style.add_modifier.contains(Modifier::BOLD)
         }),
         "warning text itself must be yellow and bold: {:?}",
-        rendered[1]
+        rendered[2]
     );
 }
 
@@ -457,8 +474,8 @@ fn completed_error_has_a_known_result_label() {
     call.disposition = Some(OperationDisposition::Error);
     call.effect_certainty = Some(EffectCertainty::Completed);
     assert_eq!(
-        rows(&entry_lines(&call, false, 100))[1],
-        "  ⎿ error · Failed with a known result · exit 1"
+        rows(&entry_lines(&call, false, 100))[1..],
+        ["  ⎿ error · Failed with a known result", "    exit 1"]
     );
 }
 
@@ -472,10 +489,11 @@ fn legacy_error_preserves_actionable_text_without_fabricating_metadata() {
     call.tool_error = true;
     let rendered = entry_lines(&call, false, 100);
     assert_eq!(
-        row_text(&rendered[1]),
-        "  ⎿ error · Outcome unknown — check effects before retrying",
+        row_text(&rendered[2]),
+        "    Outcome unknown — check effects before retrying",
         "legacy error must show the original message exactly once"
     );
+    assert_eq!(row_text(&rendered[1]), "  ⎿ error");
     assert_eq!(rendered[1].spans[0].style.fg, Some(Color::Red));
 }
 
@@ -504,7 +522,7 @@ fn compact_tool_rows_show_named_results_and_keep_expanded_output() {
             "bash",
             r#"{"command":"printf hello"}"#,
             "stdout_bytes: 5\nstdout_log: workspace/log\nstderr_bytes: 0\nexit_code: 0\nstdout:\nhello",
-            "printf hello · completed · exit_code: 0 · hello",
+            "⏺ bash(printf hello)\n  ⎿ hello",
         ),
     ];
     for (name, args, output, expected) in cases {
@@ -533,7 +551,7 @@ fn compact_tool_rows_show_named_results_and_keep_expanded_output() {
 }
 
 #[test]
-fn adjacent_compact_tool_rows_have_no_blank_gaps_but_other_entries_do() {
+fn adjacent_tool_calls_are_separate_blocks_with_a_blank_row_in_both_views() {
     let entries = [
         entry(EntryKind::User, "start"),
         tool_entry("update_plan", "{}", "Plan updated: 1 of 2"),
@@ -541,12 +559,19 @@ fn adjacent_compact_tool_rows_have_no_blank_gaps_but_other_entries_do() {
         entry(EntryKind::Assistant, "done"),
     ];
     let compact = rows(&lines(&entries, false, 100));
-    let summary = compact
+    let first = compact
         .iter()
-        .position(|line| line == "2 tools completed · Ctrl+O to expand")
+        .position(|line| line == "⏺ update_plan")
         .unwrap();
-    assert_eq!(compact[summary - 1], "");
-    assert_eq!(compact[summary + 1], "");
+    assert_eq!(compact[first + 1], "  ⎿ Plan updated: 1 of 2");
+    assert_eq!(compact[first + 2], "");
+    assert_eq!(compact[first + 3], "⏺ list_models");
+    assert_eq!(compact[first + 4], "  ⎿ 1 models shown");
+    assert_eq!(compact[first + 5], "");
+    assert!(
+        !compact.iter().any(|line| line.contains("tools completed")),
+        "{compact:?}"
+    );
     let expanded = rows(&lines(&entries, true, 100));
     let first = expanded
         .iter()
@@ -612,15 +637,15 @@ fn a_narrow_width_does_not_panic() {
     }
 }
 #[test]
-fn compact_hides_raw_payload_and_unknown_tools_fall_back_to_name() {
+fn compact_hides_raw_arguments_and_shows_the_output_of_other_tools() {
     let entry = tool_entry(
         "custom_tool",
         r#"{"secret":"hidden-argument"}"#,
         "hidden-output\n@@ diff",
     );
     let compact = rows(&entry_lines(&entry, false, 80)).join("\n");
-    assert!(compact.contains("custom_tool") && compact.contains("completed"));
-    for raw in ["hidden-argument", "hidden-output", "@@", "call-1"] {
+    assert_eq!(compact, "⏺ custom_tool\n  ⎿ hidden-output\n    @@ diff");
+    for raw in ["hidden-argument", "secret", "call-1"] {
         assert!(!compact.contains(raw), "{compact}");
     }
     let detail = rows(&entry_lines(&entry, true, 80)).join("\n");
@@ -638,7 +663,7 @@ fn compact_known_target_and_running_status() {
     let compact = rows(&entry_lines(&entry, false, 80));
     assert_eq!(compact.len(), 2, "{compact:?}");
     assert!(
-        compact[1].ends_with("src/main.rs · running"),
+        compact == ["⏺ read(src/main.rs)", "  ⎿ running"],
         "running summary must not include a completed result: {compact:?}"
     );
     assert!(!compact.iter().any(|row| row.contains("hidden")));

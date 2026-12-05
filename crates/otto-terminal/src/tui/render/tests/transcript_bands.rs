@@ -34,11 +34,8 @@ async fn a_drawn_turn_shows_a_prompt_a_reply_and_a_tool_call_apart() {
     let screen = rendered(&mut app, 60, 12);
 
     assert!(screen.contains("❯ hello otto"), "{screen}");
-    assert!(screen.contains("\u{23fa} bash"), "{screen}");
-    assert!(
-        screen.contains("\u{23bf} ls · completed · a.txt"),
-        "{screen}"
-    );
+    assert!(screen.contains("\u{23fa} bash(ls)"), "{screen}");
+    assert!(screen.contains("\u{23bf} a.txt"), "{screen}");
     assert!(
         !screen.contains("{\"command\""),
         "raw arguments must stay folded: {screen}"

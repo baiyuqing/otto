@@ -81,6 +81,10 @@ connect-check: ## Go chat connector: gofmt, vet, race tests; builds target/debug
 connect-build: ## build the chat connector to target/otto-connect
 	cd $(CHAT_CONNECTOR_DIR) && go build -o ../target/otto-connect ./cmd/otto-connect
 
+.PHONY: test-foundation-consumer
+test-foundation-consumer: ## run the independent Rust foundation consumer
+	cargo run --quiet --locked --manifest-path examples/foundation-consumer/Cargo.toml
+
 check-fast: ## local gate: only the checks for paths changed since origin/main
 	@node scripts/check-changed.mjs
 

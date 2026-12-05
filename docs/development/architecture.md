@@ -55,6 +55,14 @@
   crates that import it, not the `otto` library test binary. `otto-eval` (the
   `otto eval` development evaluations) imports `otto` and `otto-core` only;
   `otto-cli` links it only with its `eval` feature, which is off by default.
+- External Rust projects can depend directly on the foundation crates without
+  linking the CLI or starting a server. Use a Cargo `path` dependency on a
+  checkout, or a `git` dependency pinned to a revision; these packages are
+  not configured for registry publication. The [downstream example](../../examples/foundation-consumer/Cargo.toml)
+  has its own workspace and exercises all four libraries, including the
+  existing OSC 7501 status reporter. Run `make test-foundation-consumer`
+  from the repository root. This checks source-level reuse at this revision,
+  not API stability across revisions.
 - The `otto` public API is what the frontend crates need. Widening an item
   from `pub(crate)` to `pub` is how a frontend crate reaches it; new frontend
   code goes into the frontend crates, not into `otto`.

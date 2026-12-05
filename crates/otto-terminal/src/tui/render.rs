@@ -4,26 +4,28 @@ use std::time::Duration;
 
 use ratatui::Frame;
 use ratatui::layout::{Alignment, Constraint, Direction, Layout, Rect};
-use ratatui::style::{Color, Modifier, Style};
-use ratatui::text::{Line, Span, Text};
-use ratatui::widgets::{Block, BorderType, Borders, Clear, List, ListItem, ListState, Paragraph};
-use unicode_width::{UnicodeWidthChar, UnicodeWidthStr};
+use ratatui::style::{Color, Style};
+use ratatui::text::Line;
+use ratatui::widgets::{Block, BorderType, Borders, Clear, Paragraph};
 
 use super::app::{App, TurnStatus};
-use super::commands::Completion;
-use super::layout::{
-    INPUT_BOX_THRESHOLD, MIN_TERMINAL_HEIGHT, MIN_TERMINAL_WIDTH, SIDE_MARGIN,
-    escape_single_line_text, format_token_count,
-};
-use super::transcript;
-use otto::subagent::format::one_line;
-use otto::subagent::tasks::{Task, TaskStatus};
-use otto_platform::deadline::round_to_seconds;
+use super::layout::{MIN_TERMINAL_HEIGHT, MIN_TERMINAL_WIDTH, SIDE_MARGIN};
 
+mod composer_view;
 mod footer;
-use footer::draw_footer;
-#[cfg(test)]
-pub(crate) use footer::footer_text;
+mod suggestions;
+mod task_panel;
+mod transcript_view;
+
+pub(super) use composer_view::queued_banner_style;
+use composer_view::{
+    ComposerBanner, ComposerView, composer_banner_lines, composer_height, composer_title,
+};
+use footer::Footer;
+use suggestions::Suggestions;
+use task_panel::{TaskPanel, panel_row_count, visible_panel_tasks};
+pub(crate) use task_panel::{needs_task_clock, plan_line};
+use transcript_view::{TranscriptState, TranscriptView, pending_messages};
 
 /// Draws one frame.
 pub(crate) fn draw(frame: &mut Frame, app: &mut App) {
@@ -88,7 +90,10 @@ fn draw_shell(frame: &mut Frame, app: &mut App, area: Rect) {
     let content_area = side_margin(area);
     let panel_task_count = visible_panel_tasks(&app.tasks).len();
     let plan = plan_line(&app.info.plan);
-    let composer_banner_height = composer_banner_lines(app).len() as u16;
+    let banner = ComposerBanner {
+        lines: composer_banner_lines(app),
+    };
+    let composer_banner_height = banner.lines.len() as u16;
     let (composer_height, panel_height) = composer_and_panel_height(
         app,
         content_area.width,
@@ -115,29 +120,38 @@ fn draw_shell(frame: &mut Frame, app: &mut App, area: Rect) {
         ])
         .split(content_area);
     draw_transcript(frame, app, chunks[0]);
-    let panel_tasks = visible_panel_tasks(&app.tasks);
-    draw_suggestions(frame, app, &suggestions, chunks[2]);
-    draw_composer_banner(frame, app, chunks[3]);
-    draw_composer(frame, app, chunks[4]);
-    let mut panel_area = chunks[1];
-    if let Some(plan) = plan
-        && panel_area.height > 0
-    {
-        frame.render_widget(
-            Paragraph::new(Line::styled(
-                plan,
-                Style::default().add_modifier(Modifier::DIM),
-            )),
-            Rect {
-                height: 1,
-                ..panel_area
-            },
-        );
-        panel_area.y += 1;
-        panel_area.height -= 1;
+    frame.render_widget(
+        Suggestions {
+            items: &suggestions,
+            selected: app.suggestion,
+        },
+        chunks[2],
+    );
+    frame.render_widget(banner, chunks[3]);
+    let (title, title_style) = composer_title(app);
+    let mut caret = None;
+    frame.render_stateful_widget(
+        ComposerView {
+            input: &app.input,
+            cursor: app.cursor,
+            title,
+            title_style,
+        },
+        chunks[4],
+        &mut caret,
+    );
+    if let Some(position) = caret {
+        frame.set_cursor_position(position);
     }
-    draw_panel(frame, &panel_tasks, panel_area);
-    draw_footer(frame, app, chunks[6]);
+    frame.render_widget(
+        TaskPanel {
+            plan,
+            tasks: visible_panel_tasks(&app.tasks),
+            now: chrono::Utc::now(),
+        },
+        chunks[1],
+    );
+    frame.render_widget(Footer::new(app), chunks[6]);
     if let Some(selection) = &app.selection {
         selection.highlight(frame.buffer_mut());
     }
@@ -166,19 +180,6 @@ fn side_margin(area: Rect) -> Rect {
     }
 }
 
-/// Reserve `❯ ` on the first visible line and align continuation lines with the text.
-const COMPOSER_GUTTER: u16 = 2;
-
-/// Two dividers plus the visible wrapped draft.
-fn composer_height(app: &App, width: u16) -> u16 {
-    let (lines, _, _) = composer_lines(
-        &app.input,
-        app.cursor,
-        width.saturating_sub(COMPOSER_GUTTER),
-    );
-    2 + lines.len().clamp(1, usize::from(INPUT_BOX_THRESHOLD)) as u16
-}
-
 /// Splits the height the transcript's guaranteed row and the status line's
 /// fixed row leave between the composer and the sub-agent panel, returning
 /// `(composer_height, panel_height)`.
@@ -204,86 +205,20 @@ fn composer_and_panel_height(
     )
 }
 
-const STARTUP_LOGO: &str = "     ____  __  __\n    / __ \\/ /_/ /____\n   / /_/ / __/ __/ __ \\\n   \\____/\\__/\\__/\\____/";
-
 fn draw_transcript(frame: &mut Frame, app: &mut App, area: Rect) {
-    let width = area.width as usize;
-    let height = area.height as usize;
-    app.transcript_cache
-        .sync(&app.entries, app.show_details, width);
-    let cache = &app.transcript_cache;
-    // An empty transcript shows the logo in place of the cached rows.
-    let logo: Vec<Line<'static>> = if cache.row_count() == 0 {
-        STARTUP_LOGO
-            .lines()
-            .map(|line| Line::from(line.to_string()))
-            .collect()
-    } else {
-        Vec::new()
+    let view = TranscriptView {
+        entries: &app.entries,
+        show_details: app.show_details,
+        pending: pending_messages(app),
+        thinking: app.thinking(),
+        scroll: app.scroll,
     };
-    let head_rows = logo.len().max(cache.row_count());
-    let mut trailing: Vec<Line<'static>> = Vec::new();
-    let pending = app
-        .pending_steers
-        .iter()
-        .map(|message| {
-            let label = if message.status == otto_core::agent::steering::Status::Delivered {
-                "Sent to current turn"
-            } else {
-                "Queued for current turn"
-            };
-            format!("[{label}] {}", message.text)
-        })
-        .chain(
-            app.queued_input
-                .text()
-                .filter(|_| app.queued_input.local_input_id().is_none())
-                .map(|text| format!("[Queued next input] {text}")),
-        );
-    for text in pending {
-        trailing.push(Line::default());
-        trailing.extend(transcript::lines(
-            &[super::entries::Entry {
-                kind: Some(super::entries::EntryKind::User),
-                raw: text,
-                ..Default::default()
-            }],
-            false,
-            width,
-        ));
-    }
-    if let Some(status) = app.thinking() {
-        if head_rows > 0 || !trailing.is_empty() {
-            trailing.push(Line::default());
-        }
-        trailing.push(thinking_line(&status));
-    }
-
-    let total_rows = (head_rows + trailing.len()).min(u16::MAX as usize) as u16;
-    let bottom = total_rows.saturating_sub(area.height);
-    // The scroll keys need the bottom this layout produced to turn
-    // "following" into an absolute offset; nothing outside the renderer
-    // knows how the entries wrap at this width.
-    app.max_scroll = bottom;
-    let top = app.scroll.map_or(bottom, |top| top.min(bottom)) as usize;
-    app.transcript_selection
-        .viewport(area, top, cache.row_count(), app.show_details);
-    let window_end = top + height;
-    // Only the visible rows are cloned out of the cache.
-    let mut window = cache.rows(top..window_end);
-    window.extend(logo.into_iter().skip(top).take(height));
-    let trailing_needed = window_end.saturating_sub(head_rows.max(top));
-    window.extend(
-        trailing
-            .into_iter()
-            .skip(top.saturating_sub(head_rows))
-            .take(trailing_needed),
-    );
-    // No `Wrap`: `transcript` already broke every row to `area.width` so it
-    // could keep a gutter marker on each one, and re-wrapping here would
-    // split those rows again and lose the alignment.
-    frame.render_widget(Paragraph::new(Text::from(window)), area);
-    app.transcript_selection.highlight(frame.buffer_mut());
+    let mut state = TranscriptState {
+        cache: &mut app.transcript_cache,
+        max_scroll: &mut app.max_scroll,
+        selection: &mut app.transcript_selection,
+    };
+    frame.render_stateful_widget(view, area, &mut state);
 }
 
 /// Spinner frames, in order.
@@ -327,428 +262,25 @@ fn thinking_line(status: &TurnStatus) -> Line<'static> {
     )
 }
 
-const QUEUED_BACKGROUND: Color = Color::DarkGray;
-
-/// The command list drawn above the queued banner and composer while the value
-/// being typed is a command prefix, with [`super::app::App::suggestion`]'s row
-/// highlighted.
-///
-/// A [`List`] rather than a [`Paragraph`] so that ratatui's own [`ListState`]
-/// scrolls the selected row into view when the match list is longer than the
-/// rows [`draw`] could give the panel.
-fn draw_suggestions(frame: &mut Frame, app: &App, suggestions: &[Completion], area: Rect) {
-    if area.height == 0 || suggestions.is_empty() {
-        return;
-    }
-    let items: Vec<ListItem> = suggestions
-        .iter()
-        .map(|command| {
-            ListItem::new(Line::from(vec![
-                Span::styled(
-                    format!("{:<12}", command.replacement),
-                    Style::default().fg(Color::Cyan),
-                ),
-                Span::styled(
-                    &command.description,
-                    Style::default().add_modifier(Modifier::DIM),
-                ),
-            ]))
-        })
-        .collect();
-    let list = List::new(items).highlight_style(Style::default().add_modifier(Modifier::REVERSED));
-    let mut state =
-        ListState::default().with_selected(Some(app.suggestion.min(suggestions.len() - 1)));
-    frame.render_stateful_widget(list, area, &mut state);
-}
-
-pub(super) fn queued_banner_style() -> Style {
-    Style::default()
-        .fg(Color::Yellow)
-        .bg(QUEUED_BACKGROUND)
-        .add_modifier(Modifier::BOLD)
-}
-
-fn composer_banner_lines(app: &App) -> Vec<Line<'static>> {
-    let style = queued_banner_style();
-    let mut lines: Vec<_> = app
-        .composer_notice_lines()
-        .iter()
-        .map(|text| {
-            Line::from(vec![
-                Span::styled("◆ UPDATED  ", style),
-                Span::styled(escape_single_line_text(text), style),
-            ])
-            .style(style)
-        })
-        .collect();
-    if app.queued_steer.is_some() {
-        lines.push(Line::styled(
-            "Guidance queued · Ctrl+U recall to edit",
-            style,
-        ));
-    } else if app.queued_input.is_queued() {
-        let kind = if app.queued_input.local_input_id().is_some() {
-            "local input"
-        } else if app.queued_input.is_prompt() {
-            "prompt"
-        } else {
-            "command"
-        };
-        lines.push(Line::styled(
-            format!(
-                "{} queued (next: {kind}) · Ctrl+U withdraw next",
-                app.queued_input.len()
-            ),
-            style,
-        ));
-    }
-    if !app.draft_images.is_empty() {
-        let labels = (1..=app.draft_images.len())
-            .map(|index| format!("[Image #{index}]"))
-            .collect::<Vec<_>>()
-            .join(" ");
-        lines.push(Line::styled(format!("{labels} · F9 removes last"), style));
-    }
-    if app.new_messages && app.scroll.is_some() {
-        lines.insert(
-            0,
-            Line::styled("◆ NEW MESSAGES BELOW · Ctrl+End to jump to bottom", style),
-        );
-    }
-    lines
-}
-
-fn draw_composer_banner(frame: &mut Frame, app: &App, area: Rect) {
-    if area.height == 0 {
-        return;
-    }
-    frame.render_widget(
-        Paragraph::new(composer_banner_lines(app)).style(queued_banner_style()),
-        area,
-    );
-}
-
-/// Lays the composer value out into the rows the box will show, and reports
-/// the row/column the caret sits at.
-///
-/// The composer breaks lines itself rather than handing the value to
-/// `Paragraph::wrap`, because the caret has to land on the same grid the
-/// text does: `Wrap` breaks on word boundaries, which no arithmetic over
-/// the value's prefix can reproduce. Breaking is by display column (a CJK
-/// character takes two, a combining mark none) at an explicit `\n` or when
-/// the next character would not fit, so every returned line is at most
-/// `width` columns wide and `Paragraph` never re-wraps it.
-///
-/// The caret occupies one column, so it wraps to the next row when it would
-/// not fit either; that is also what makes the box grow a row once the value
-/// exactly fills the last one.
-fn composer_lines(input: &[char], cursor: usize, width: u16) -> (Vec<String>, u16, u16) {
-    let width = width.max(1) as usize;
-    let cursor = cursor.min(input.len());
-    let mut lines: Vec<String> = Vec::new();
-    let mut line = String::new();
-    let mut column = 0usize;
-    let (mut caret_row, mut caret_column) = (0u16, 0u16);
-
-    for index in 0..=input.len() {
-        if index == cursor {
-            if column + 1 > width {
-                lines.push(std::mem::take(&mut line));
-                column = 0;
-            }
-            caret_row = lines.len() as u16;
-            caret_column = column as u16;
-        }
-        let Some(&ch) = input.get(index) else { break };
-        if ch == '\n' {
-            lines.push(std::mem::take(&mut line));
-            column = 0;
-            continue;
-        }
-        let ch_width = ch.width().unwrap_or(0);
-        if column + ch_width > width && !line.is_empty() {
-            lines.push(std::mem::take(&mut line));
-            column = 0;
-        }
-        line.push(ch);
-        column += ch_width;
-    }
-    lines.push(line);
-
-    (lines, caret_row, caret_column)
-}
-
-fn composer_title(app: &App) -> (String, Style) {
-    let enter = if !app.draft_images.is_empty()
-        && (app.attached
-            || app.busy()
-            || app.has_writes()
-            || app.queued_input.is_queued()
-            || app.queued_steer.is_some())
-    {
-        "Enter keeps image draft"
-    } else if app.composer.input.iter().all(|ch| ch.is_whitespace()) && app.draft_images.is_empty()
-    {
-        "Enter no action"
-    } else if app.composer.input.first() == Some(&'/') {
-        "Enter runs command"
-    } else if app.attached && app.queued_input.is_queued() && app.draft_images.is_empty() {
-        "Enter keeps draft"
-    } else if !app.attached && (app.busy() || app.has_writes() || app.queued_input.is_queued()) {
-        "Enter queues next turn"
-    } else if app.busy() {
-        "Enter sends guidance"
-    } else {
-        "Enter sends"
-    };
-    let escape = if app.busy() && app.queued_steer.is_some() {
-        "Esc delivers guidance now"
-    } else if app.busy() {
-        "Esc cancels turn"
-    } else {
-        "Esc no action"
-    };
-    (
-        format!("{enter} · {escape}"),
-        Style::default().fg(Color::DarkGray),
-    )
-}
-
-fn draw_composer(frame: &mut Frame, app: &App, area: Rect) {
-    let (title, style) = composer_title(app);
-    let dim = Style::default().add_modifier(Modifier::DIM);
-    let mut divider = Block::default()
-        .borders(Borders::TOP | Borders::BOTTOM)
-        .border_style(dim);
-    if !title.is_empty() {
-        divider = divider.title(Span::styled(title, style));
-    }
-    let draft = divider.inner(area);
-    frame.render_widget(divider, area);
-    if draft.height == 0 || draft.width <= COMPOSER_GUTTER {
-        return;
-    }
-    frame.render_widget(
-        Span::styled("❯", dim),
-        Rect::new(draft.x, draft.y, COMPOSER_GUTTER, 1),
-    );
-    let inner = Rect::new(
-        draft.x + COMPOSER_GUTTER,
-        draft.y,
-        draft.width - COMPOSER_GUTTER,
-        draft.height,
-    );
-
-    let (lines, caret_row, caret_column) = composer_lines(&app.input, app.cursor, inner.width);
-    let scroll = caret_row.saturating_sub(inner.height.saturating_sub(1));
-    frame.render_widget(
-        Paragraph::new(lines.into_iter().map(Line::raw).collect::<Vec<_>>()).scroll((scroll, 0)),
-        inner,
-    );
-
-    frame.set_cursor_position((inner.x + caret_column, inner.y + caret_row - scroll));
-}
-
-/// Sub-agent tasks the panel shows: queued or running, in registry order.
-/// A finished task (succeeded, failed, canceled) never appears here.
-fn visible_panel_tasks(tasks: &[Task]) -> Vec<&Task> {
-    tasks
-        .iter()
-        .filter(|task| matches!(task.status, TaskStatus::Queued | TaskStatus::Running))
-        .collect()
-}
-
-/// The panel's row count for `visible_count` eligible tasks: 0 with none,
-/// otherwise up to 4 (the 4th row becomes a "+N more" summary once there are
-/// more than 4).
-/// The one-line plan summary above the sub-agent panel, `Plan 2/5 · <step in
-/// progress>`, or `None` with no plan.
-pub(crate) fn plan_line(steps: &[otto_core::session::PlanStep]) -> Option<String> {
-    use otto_core::session::PlanStatus;
-    if steps.is_empty() {
-        return None;
-    }
-    let completed = steps
-        .iter()
-        .filter(|step| step.status == PlanStatus::Completed)
-        .count();
-    let mut line = format!("Plan {completed}/{}", steps.len());
-    if let Some(step) = steps
-        .iter()
-        .find(|step| step.status == PlanStatus::InProgress)
-    {
-        line.push_str(" · ");
-        line.push_str(&step.text);
-    }
-    Some(line)
-}
-
-fn panel_row_count(visible_count: usize) -> u16 {
-    visible_count.min(4) as u16
-}
-
-/// Whether the sub-agent panel needs a periodic redraw to keep its elapsed
-/// times current: true iff at least one task is queued or running. Both
-/// event loops use this to redraw on the spinner cadence while tasks remain.
-pub(crate) fn needs_task_clock(tasks: &[Task]) -> bool {
-    !visible_panel_tasks(tasks).is_empty()
-}
-
-/// The sub-agent panel below the composer: one row per queued/running task
-/// in registry order, capped at 4 rows with a "+N more" row once there are
-/// more. Reads only the `tasks` snapshot [`App::refresh_tasks`] already
-/// took, so drawing performs no lock or query.
-fn draw_panel(frame: &mut Frame, tasks: &[&Task], area: Rect) {
-    if area.height == 0 || tasks.is_empty() {
-        return;
-    }
-    let now = chrono::Utc::now();
-    let shown = tasks.len().min(4);
-    let overflow = tasks.len() > 4;
-    let rows = if overflow { 3 } else { shown };
-    let columns = panel_columns(&tasks[..rows]);
-    let mut lines: Vec<Line<'static>> = tasks[..rows]
-        .iter()
-        .map(|task| panel_row_line(task, now, area.width, columns))
-        .collect();
-    if overflow {
-        lines.push(Line::styled(
-            format!("+{} more", tasks.len() - rows),
-            Style::default().add_modifier(Modifier::DIM),
-        ));
-    }
-    frame.render_widget(Paragraph::new(lines), area);
-}
-
-#[derive(Clone, Copy)]
-struct PanelColumns {
-    name: usize,
-    model: usize,
-}
-
-fn panel_columns(tasks: &[&Task]) -> PanelColumns {
-    PanelColumns {
-        name: tasks
-            .iter()
-            .map(|task| UnicodeWidthStr::width(panel_name(task)))
-            .max()
-            .unwrap_or_default(),
-        model: tasks
-            .iter()
-            .map(|task| UnicodeWidthStr::width(panel_model(task).as_str()))
-            .max()
-            .unwrap_or_default(),
-    }
-}
-
-fn panel_name(task: &Task) -> &str {
-    [task.name.as_str(), task.agent.as_str()]
-        .into_iter()
-        .find(|label| !label.is_empty())
-        .unwrap_or("default")
-}
-
-fn panel_model(task: &Task) -> String {
-    if task.model.is_empty() {
-        "?".to_string()
-    } else {
-        escape_single_line_text(&task.model)
-    }
-}
-
-/// One panel row: status, task id, name, model, live input/output tokens,
-/// elapsed time, and description. Columns expand to their longest visible
-/// value; only the trailing description is clipped to the terminal width.
-fn panel_row_line(
-    task: &Task,
-    now: chrono::DateTime<chrono::Utc>,
-    width: u16,
-    columns: PanelColumns,
-) -> Line<'static> {
-    let marker = panel_marker(task, now);
-    let name = panel_name(task);
-    let model = panel_model(task);
-    let (input_tokens, output_tokens) = if task.usage_present {
-        (
-            format_token_count(task.usage.input_tokens),
-            format_token_count(task.usage.output_tokens),
-        )
-    } else {
-        ("-".to_string(), "-".to_string())
-    };
-    let elapsed = panel_elapsed(task, now);
-    let prefix = format!(
-        "{marker} {} {} {} in:{} out:{} {}  ",
-        fit_column(&task.id, 4, Alignment::Left),
-        fit_column(name, columns.name, Alignment::Left),
-        fit_column(&model, columns.model, Alignment::Left),
-        fit_column(&input_tokens, 6, Alignment::Right),
-        fit_column(&output_tokens, 6, Alignment::Right),
-        fit_column(&elapsed, 6, Alignment::Right),
-    );
-    let remaining = (width as usize).saturating_sub(UnicodeWidthStr::width(prefix.as_str()));
-    let description = truncate_to_width(
-        &escape_single_line_text(&one_line(&task.description)),
-        remaining,
-    );
-    Line::raw(format!("{prefix}{description}"))
-}
-
-/// A running task's marker animates through [`SPINNER_FRAMES`] on the same
-/// cadence as the transcript's thinking line; a queued task gets a fixed,
-/// visually distinct marker instead.
-fn panel_marker(task: &Task, now: chrono::DateTime<chrono::Utc>) -> &'static str {
-    match (task.status, task.started_at) {
-        (TaskStatus::Running, Some(started)) => {
-            let elapsed = now
-                .signed_duration_since(started)
-                .to_std()
-                .unwrap_or_default();
-            spinner_frame(elapsed)
-        }
-        (TaskStatus::Running, None) => SPINNER_FRAMES[0],
-        _ => "○",
-    }
-}
-
-/// `now - started_at` for a running task, `now - created_at` for a queued
-/// one, using the shared duration rounding policy.
-fn panel_elapsed(task: &Task, now: chrono::DateTime<chrono::Utc>) -> String {
-    let start = match task.status {
-        TaskStatus::Running => task.started_at,
-        _ => task.created_at,
-    };
-    match start {
-        Some(start) => round_to_seconds(now.signed_duration_since(start)),
-        None => "0s".to_string(),
-    }
-}
-
-/// Truncates `value` to at most `max_width` display columns, breaking
-/// between characters rather than mid-character. No ellipsis: the panel row
-/// is meant to be scanned, not read in full, and ratatui would clip an
-/// over-width line the same way regardless.
-fn truncate_to_width(value: &str, max_width: usize) -> String {
-    let mut out = String::new();
-    let mut width = 0usize;
-    for ch in value.chars() {
-        let ch_width = ch.width().unwrap_or(0);
-        if width + ch_width > max_width {
-            break;
-        }
-        out.push(ch);
-        width += ch_width;
-    }
-    out
-}
-
-fn fit_column(value: &str, width: usize, alignment: Alignment) -> String {
-    let padding = " ".repeat(width.saturating_sub(UnicodeWidthStr::width(value)));
-    match alignment {
-        Alignment::Right => format!("{padding}{value}"),
-        _ => format!("{value}{padding}"),
-    }
-}
+// Test-only imports stay below the production code: `tests/tui_boundary.rs`
+// scans each file up to its first `#[cfg(test)]`.
+#[cfg(test)]
+use composer_view::QUEUED_BACKGROUND;
+#[cfg(test)]
+pub(crate) use footer::footer_text;
+#[cfg(test)]
+use ratatui::style::Modifier;
+#[cfg(test)]
+use task_panel::{panel_columns, panel_marker, panel_row_line};
+#[cfg(test)]
+use transcript_view::STARTUP_LOGO;
+#[cfg(test)]
+use unicode_width::UnicodeWidthStr;
+#[cfg(test)]
+use {
+    super::transcript,
+    otto::subagent::tasks::{Task, TaskStatus},
+};
 
 #[cfg(test)]
 mod spinner_tests;

@@ -107,7 +107,7 @@ impl SegmentWriter {
     fn leave(&mut self, phase: Phase, segment_phase: SegmentPhase) {
         self.phase = phase;
         let mut state = self.log.lock();
-        if let Some(info) = state.segments.get_mut(&self.segment) {
+        if let Some(info) = state.segment_mut(self.segment) {
             info.phase = segment_phase;
         }
         if state.writer == WriterSlot::Active(self.segment) {
@@ -192,8 +192,7 @@ fn write_batch(
 
     let mut state = log.lock();
     let info = state
-        .segments
-        .get_mut(&segment)
+        .segment_mut(segment)
         .ok_or_else(|| EventLogError::Corrupt("the segment left the table".into()))?;
     info.end = position;
     if let SparseIndex::Built(index) = &mut info.index {

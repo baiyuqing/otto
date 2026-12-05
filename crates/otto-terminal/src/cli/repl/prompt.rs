@@ -14,6 +14,7 @@ impl<'a> Repl<'a> {
             program_status,
             delete_confirmation,
             input_source: _,
+            program_resume: _,
         } = self;
         *delete_confirmation = None;
         let wake = controller.prepare_wake().map_err(|message| Error::Turn {
@@ -121,6 +122,7 @@ impl<'a> Repl<'a> {
             program_status,
             delete_confirmation,
             input_source: _,
+            program_resume: _,
         } = self;
         *delete_confirmation = None;
         if let Some(reporter) = program_status {

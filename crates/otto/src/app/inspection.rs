@@ -87,6 +87,18 @@ impl Controller {
         info
     }
 
+    /// The current session file path, empty while there is no file (an
+    /// in-memory session, or a lazily created store before its first append).
+    /// Read without the [`Controller::info`] snapshot, which clones the
+    /// transcript.
+    pub fn session_file_path(&self) -> String {
+        self.lock()
+            .current
+            .as_ref()
+            .map(|current| current.path())
+            .unwrap_or_default()
+    }
+
     /// A closed boundary reports the sandbox only.
     pub fn info(&self) -> Info {
         let sandbox = self.sandbox_info();

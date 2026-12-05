@@ -497,6 +497,7 @@ async fn the_idle_loop_wakes_only_when_a_notification_is_pending() {
             &controller,
             &cancel,
             &mut keys,
+            Default::default(),
             Default::default()
         ),
         driver
@@ -566,6 +567,7 @@ async fn the_idle_loop_shows_one_notice_for_a_withheld_wake() {
             &controller,
             &cancel,
             &mut keys,
+            Default::default(),
             Default::default()
         ),
         driver
@@ -652,6 +654,7 @@ async fn saved_queued_prompts_run_in_order_when_the_tui_opens_the_session() {
             &controller,
             &cancel,
             &mut keys,
+            Default::default(),
             Default::default()
         ),
         driver

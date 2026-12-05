@@ -15,6 +15,8 @@ use tokio_util::sync::CancellationToken;
 use otto_cli::terminate::{Action, Terminate, die_by_sigterm};
 
 fn main() -> std::process::ExitCode {
+    // First, while the process has one thread: no child may inherit the token.
+    otto_cli::resume_token::capture();
     // Release builds abort on panic, so `Drop` cleanup does not run; see the module.
     otto_cli::panic_cleanup::install();
     let runtime = match tokio::runtime::Builder::new_multi_thread()

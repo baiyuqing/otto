@@ -12,6 +12,7 @@ pub mod herdr;
 pub mod hex;
 pub mod log;
 pub mod process_identity;
+pub mod program_resume;
 pub mod program_status;
 pub mod random;
 pub mod retry;

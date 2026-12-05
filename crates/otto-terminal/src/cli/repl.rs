@@ -137,6 +137,7 @@ pub struct Repl<'a> {
     pub(super) stdout: Box<dyn Write + Send + 'a>,
     pub(super) stderr: Box<dyn Write + Send + 'a>,
     program_status: Option<otto_platform::program_status::Reporter>,
+    program_resume: crate::program_resume::ProgramResume,
     delete_confirmation: Option<String>,
     input_source: otto_core::model::InputSource,
 }
@@ -152,6 +153,7 @@ impl<'a> Repl<'a> {
             stdout,
             stderr,
             program_status: None,
+            program_resume: Default::default(),
             delete_confirmation: None,
             input_source: otto_core::model::InputSource::Repl,
         }
@@ -171,9 +173,18 @@ impl<'a> Repl<'a> {
             stdout,
             stderr,
             program_status: Some(reporter),
+            program_resume: Default::default(),
             delete_confirmation: None,
             input_source: otto_core::model::InputSource::Repl,
         }
+    }
+
+    /// Reports the command that resumes the session to a supporting terminal.
+    /// Only the frontend that established stdin and stdout are terminals
+    /// enables it; without this call nothing is reported.
+    pub fn with_program_resume(mut self, resume: crate::program_resume::ProgramResume) -> Self {
+        self.program_resume = resume;
+        self
     }
 
     /// The interactive loop.
@@ -228,6 +239,10 @@ impl<'a> Repl<'a> {
             // Lines background operations queued while a turn or command ran.
             for line in self.controller.take_notices() {
                 let _ = writeln!(self.stdout, "{line}");
+            }
+            if self.program_resume.is_active() {
+                let path = self.controller.session_file_path();
+                self.program_resume.observe(&mut *self.stdout, &path);
             }
             let _ = write!(self.stdout, "{}", USER_MARK);
             let _ = self.stdout.flush();

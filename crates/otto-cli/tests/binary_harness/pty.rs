@@ -48,7 +48,7 @@ impl Screen {
                     return Ok(()); // wait for the rest of the escape sequence
                 }
                 if self.pending[1] == b']' {
-                    let prefix = [b"\x1b]7501;".as_slice(), b"\x1b]2;"]
+                    let prefix = [b"\x1b]7501;".as_slice(), b"\x1b]7577;", b"\x1b]2;"]
                         .into_iter()
                         .find(|prefix| {
                             let compared = self.pending.len().min(prefix.len());

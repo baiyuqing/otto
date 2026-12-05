@@ -8,6 +8,7 @@ The [repository rules](../../AGENTS.md) apply. Use the
   `retry`, `fsops` (pinned POSIX file driver and the `FileDriver` contract),
   `log`, `tls_provider`, `urlprivacy`, `sse` (the Server-Sent Events parser
   used by the MCP HTTP transport and by `otto-client`), `program_status`,
+  `program_resume` (OSC 7577 encoding and the record of what was reported),
   `herdr`, `random`, `child_fence` and `process_identity`. `gourl` is private: it is the URL
   parser behind `urlprivacy`, and other crates call `urlprivacy`.
 - Dependencies: `otto-core` only. This crate never imports `otto` or a crate

@@ -45,6 +45,7 @@ tokio-util.workspace = true
 toml = { workspace = true, features = ["display"] }
 
 [dev-dependencies]
+base64.workspace = true
 # The scripted HTTP origin server for the binary tests.
 otto-faults.workspace = true
 # `otto::faults` and `otto::fixtures` for the command and binary tests.

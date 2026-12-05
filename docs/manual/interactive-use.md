@@ -94,6 +94,72 @@ upgrade Otto, then restart the terminal client to pick up the change. If the
 name still does not appear, check Rex's **Settings → Terminal → Titles → Prefer
 generated titles** and any manually assigned tab name, which can take precedence.
 
+## Rex session resume
+
+A terminal that supports the Program Resume Protocol (OSC 7577) can start a
+program again after the terminal server restarts. Rex announces support by
+setting `OSC7577_TOKEN` in the program's environment; without a valid token
+(22 to 64 characters of `A-Z a-z 0-9 _ -`) Otto reports nothing. The protocol is
+specified at <https://www.superlogical.com/rex/docs/build/program-resume>.
+
+The local TUI and the local REPL report; `otto --attach`, `otto serve`, ACP and
+one-shot `--prompt` runs do not. Reports are written only when stdin and stdout
+are terminals. This is enabled by default and has no setting.
+
+What is reported is the command `<program> --resume <session file>` and the
+workspace directory. `<program>` is `otto` when the running executable is the
+file that the first `otto` on `PATH` resolves to (symlinks followed). Otherwise
+it is the absolute path of the running executable, or `otto` when that path
+cannot be reported. The REPL adds `--ui repl` only when it was selected with that
+flag, not when it was selected by `OTTO_UI` or the configuration file.
+Command-line flags other than `--resume` and `--ui repl` (for example
+`--config`, `--model` and `--sandbox`) are not part of the report. Environment
+variables, such as API keys loaded from an env file, are not part of the report
+either; the terminal starts the command with its own environment.
+
+Otto reports:
+
+- when the session has a file: at startup with `--resume` or `--continue`, and
+  otherwise after the first message creates it;
+- again when the session changes (`/new`, `/resume`, fork, archive);
+- again after the TUI continues from a suspend (Ctrl-Z, then `fg`).
+
+Otto withdraws the report when the user ends the program (`/exit` or the TUI's
+exit keys) and when the current session has no file or its path cannot be
+encoded (a control character, or a sequence over 2048 bytes). It does not
+withdraw it on SIGHUP, SIGTERM, Ctrl-C or end of input in the REPL, or when
+the terminal is lost, because the terminal needs the report in those cases. A
+failed write stops all later reports for that process.
+
+Otto removes `OSC7577_TOKEN` from its own environment at startup, so no program
+it starts (Bash tool, hooks, MCP servers, plugins, editors) inherits it. A
+program that held the token could register a command that the terminal later
+runs with the user's full rights, outside the sandbox.
+
+### Rex resumes only trusted commands
+
+Rex stores the report but resumes it only when a `resume.trust` rule in the
+user's Rex `init.lua` names the command. Rex has no built-in rule for Otto. To
+inspect the stored record, run `rex block call -b "$REX_BLOCK"
+program_resume_records` and read its `trusted` and `untrusted_reason` fields;
+`no_rule` means that no rule names the command.
+
+This rule is adapted from the Neovim example on Rex's Resume Rules page. It has
+not been verified by a restart:
+
+```lua
+rex.set("resume.trust.otto", {
+  command = { "otto", "--resume", rex.match.under("~/.otto/sessions") },
+})
+```
+
+A rule without `flags` does not match when Otto was started so that the report
+has more elements, which is the `--ui repl` case; see the `flags` table on Rex's
+page. When the running executable is not the `otto` on `PATH`, the first element
+of the rule must be that absolute path. See Rex's
+[Resume Rules](https://www.superlogical.com/rex/docs/customize/resume-rules)
+page.
+
 ## Rex pane control
 
 The bundled `rex` skill lets the model open tabs, split panes, start commands

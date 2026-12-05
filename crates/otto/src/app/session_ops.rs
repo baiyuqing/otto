@@ -71,6 +71,7 @@ impl Controller {
             old.close();
         }
         drop(admission);
+        self.refresh_herdr_metadata();
         Ok(ResumeResult {
             session_path: path,
             warnings: Vec::new(),

@@ -61,7 +61,7 @@ pub use writer::{SegmentWriter, WriterState};
 
 pub(crate) use scan::complete_end;
 
-use state::{LogState, WriterSlot};
+use state::{Directory, LogState, WriterSlot};
 
 /// The most bytes a segment holds: the limit of a session file.
 pub const MAX_SEGMENT_BYTES: u64 = otto_core::session::MAX_SESSION_FILE_BYTES as u64;
@@ -153,22 +153,22 @@ impl EventLog {
             Some(parent) if !parent.as_os_str().is_empty() => parent.to_path_buf(),
             _ => PathBuf::from("."),
         };
-        let mut segments = std::collections::BTreeMap::new();
-        let mut dir: Option<Arc<dyn FileRoot>> = None;
+        let mut directory = Directory::Absent;
         match driver.open_root(&parent) {
             Ok(root) => match root.open_directory(&dir_name) {
-                Ok(opened) => dir = Some(Arc::from(opened)),
+                Ok(opened) => {
+                    let root: Arc<dyn FileRoot> = Arc::from(opened);
+                    let mut segments = scan::scan_segments(root.as_ref())?;
+                    if let Some((_, newest)) = segments.iter_mut().next_back() {
+                        recovery::recover_newest(root.as_ref(), newest, ownership.as_deref())?;
+                    }
+                    directory = Directory::Present { root, segments };
+                }
                 Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
                 Err(error) => return Err(EventLogError::io("open directory")(error)),
             },
             Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
             Err(error) => return Err(EventLogError::io("open session directory")(error)),
-        }
-        if let Some(dir) = &dir {
-            segments = scan::scan_segments(dir.as_ref())?;
-            if let Some((_, newest)) = segments.iter_mut().next_back() {
-                recovery::recover_newest(dir.as_ref(), newest, ownership.as_deref())?;
-            }
         }
         Ok(Self {
             inner: Arc::new(Inner {
@@ -179,8 +179,7 @@ impl EventLog {
                 retention,
                 max_segment_bytes,
                 state: Mutex::new(LogState {
-                    dir,
-                    segments,
+                    directory,
                     writer: WriterSlot::Free,
                     retention_error: None,
                 }),
@@ -213,7 +212,7 @@ impl EventLog {
         }
         let state = self.inner.lock();
         state
-            .segments
+            .segments()?
             .iter()
             .find(|(_, info)| info.turn_id == turn_id)
             .map(|(segment, _)| *segment)

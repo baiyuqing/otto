@@ -11,7 +11,7 @@ use super::error::ReadError;
 use super::naming::is_turn_id;
 use super::offset::Offset;
 use super::scan::{build_index, collect};
-use super::state::{INDEX_STRIDE, LogState, SparseIndex};
+use super::state::{Directory, INDEX_STRIDE, LogState, SparseIndex};
 
 /// Whole records read by [`EventLog::read`].
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -125,7 +125,7 @@ impl EventLog {
     /// segment is not retained. Needs no file access.
     pub fn segment_end(&self, segment: u64) -> Option<SegmentEnd> {
         let state = self.inner.lock();
-        let info = state.segments.get(&segment)?;
+        let info = state.segment(segment)?;
         Some(SegmentEnd {
             end: Offset::new(segment, info.end),
             ended: state.is_ended(segment),
@@ -149,7 +149,10 @@ impl EventLog {
     ) -> Result<SegmentChunk, ReadError> {
         let (dir, name, end, ended) = {
             let state = self.inner.lock();
-            let info = state.segments.get(&segment).ok_or(ReadError::NotFound)?;
+            let Directory::Present { root, segments } = &state.directory else {
+                return Err(ReadError::NotFound);
+            };
+            let info = segments.get(&segment).ok_or(ReadError::NotFound)?;
             if from.segment != segment || from.position > info.end {
                 return Err(ReadError::Invalid);
             }
@@ -163,11 +166,7 @@ impl EventLog {
                     ended,
                 });
             }
-            let dir = state
-                .dir
-                .clone()
-                .ok_or_else(|| ReadError::Corrupt("segments exist without a directory".into()))?;
-            (dir, info.name.clone(), info.end, ended)
+            (Arc::clone(root), info.name.clone(), info.end, ended)
         };
         let mut file = dir
             .open_journal(&name, JournalOpen::ReadOnly)
@@ -201,7 +200,9 @@ impl EventLog {
     fn plan_read(&self, from: Offset) -> Result<Result<Plan, ReadChunk>, ReadError> {
         let state = self.inner.lock();
         let tail = tail_of(&state);
-        let Some(oldest) = state.oldest() else {
+        let (Directory::Present { root, segments }, Some(oldest)) =
+            (&state.directory, state.oldest())
+        else {
             // An empty log accepts position 0 of segment 1.
             return match from {
                 Offset { segment: 0, .. } => Err(ReadError::Expired),
@@ -219,7 +220,7 @@ impl EventLog {
         if from.segment > newest {
             return Err(ReadError::Invalid);
         }
-        let Some(first) = state.segments.get(&from.segment) else {
+        let Some(first) = segments.get(&from.segment) else {
             // Deleted by retention while later segments remain.
             return Err(ReadError::Expired);
         };
@@ -234,7 +235,7 @@ impl EventLog {
                 break;
             };
             segment = next;
-            info = &state.segments[&next];
+            info = &segments[&next];
             start = 0;
         }
         if start == info.end {
@@ -245,12 +246,8 @@ impl EventLog {
                 up_to_date: true,
             }));
         }
-        let dir = state
-            .dir
-            .clone()
-            .ok_or_else(|| ReadError::Corrupt("segments exist without a directory".into()))?;
         Ok(Ok(Plan {
-            dir,
+            dir: Arc::clone(root),
             name: info.name.clone(),
             start,
             end: info.end,
@@ -325,11 +322,11 @@ impl EventLog {
                         .map_err(ReadError::io("scan segment"))
                         .map_err(not_found_after_delete)?;
                     let mut state = self.inner.lock();
-                    if let Some(info) = state
-                        .segments
-                        .values_mut()
-                        .find(|info| info.turn_id == turn_id && info.end == end)
-                    {
+                    if let Some(info) = state.segments_mut().and_then(|segments| {
+                        segments
+                            .values_mut()
+                            .find(|info| info.turn_id == turn_id && info.end == end)
+                    }) {
                         info.index = SparseIndex::Built(index);
                     }
                 }
@@ -342,16 +339,15 @@ impl EventLog {
 
     fn turn_lookup(&self, turn_id: &str, first_sequence: u64) -> Result<Lookup, ReadError> {
         let state = self.inner.lock();
-        let (segment, info) = state
-            .segments
+        let Directory::Present { root, segments } = &state.directory else {
+            return Err(ReadError::NotFound);
+        };
+        let (segment, info) = segments
             .iter()
             .find(|(_, info)| info.turn_id == turn_id)
             .ok_or(ReadError::NotFound)?;
         let ended = state.is_ended(*segment);
-        let dir = state
-            .dir
-            .clone()
-            .ok_or_else(|| ReadError::Corrupt("segments exist without a directory".into()))?;
+        let dir = Arc::clone(root);
         let index = match &info.index {
             SparseIndex::Unbuilt => {
                 return Ok(Lookup::Build {

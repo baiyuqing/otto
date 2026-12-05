@@ -35,6 +35,37 @@ fn an_empty_log_has_one_valid_offset_and_creates_nothing() {
 }
 
 #[test]
+fn a_log_without_a_directory_answers_per_segment_reads_as_empty_and_reads_the_first_segment() {
+    let fixture = Fixture::new();
+    let log = fixture.open();
+    let first = turn(1);
+
+    assert!(log.segment_end(1).is_none());
+    assert_eq!(log.turn_segment(&first), None);
+    assert!(matches!(
+        log.read_segment(1, Offset::new(1, 0), 1024),
+        Err(ReadError::NotFound)
+    ));
+    assert!(matches!(
+        log.read_turn(&first, 0, 1024),
+        Err(ReadError::NotFound)
+    ));
+
+    let mut writer = log.begin_segment(&first).expect("begin");
+    let end = writer.append(&[delta("a")]).expect("append");
+    assert!(fixture.events_dir().is_dir(), "begin creates the directory");
+    assert_eq!(log.turn_segment(&first), Some(1));
+    assert_eq!(log.segment_end(1).expect("segment").end, end);
+    let chunk = log
+        .read_segment(1, Offset::new(1, 0), 1024)
+        .expect("read segment");
+    assert_eq!(split(&chunk.bytes), vec![delta("a")]);
+    let turn_chunk = log.read_turn(&first, 0, 1024).expect("read turn");
+    assert_eq!(turn_chunk.count, 1);
+    assert_eq!(log.read(Offset::new(1, 0), 1024).expect("read").records, 1);
+}
+
+#[test]
 fn open_succeeds_when_the_session_directory_is_missing_and_begin_reports_it() {
     let fixture = Fixture::new();
     let session = fixture.dir.path().join("missing").join("s.jsonl");

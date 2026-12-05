@@ -1,5 +1,6 @@
 //! Starting a segment: the retention rule, the number and the new file.
 
+use std::collections::BTreeMap;
 use std::io;
 use std::sync::Arc;
 use std::time::SystemTime;
@@ -9,7 +10,7 @@ use otto_platform::fsops::files::{FileRoot, JournalOpen};
 use super::EventLog;
 use super::error::EventLogError;
 use super::naming::{is_turn_id, segment_file_name};
-use super::state::{RecordIndex, SegmentInfo, SegmentPhase, SparseIndex, WriterSlot};
+use super::state::{Directory, RecordIndex, SegmentInfo, SegmentPhase, SparseIndex, WriterSlot};
 use super::writer::SegmentWriter;
 
 /// The largest segment number whose 16-digit text still sorts as a number.
@@ -53,7 +54,10 @@ impl EventLog {
         {
             let mut state = self.inner.lock();
             state.retention_error = retention_error.map(|error| error.to_string());
-            if state.segments.values().any(|info| info.turn_id == turn_id) {
+            if state
+                .segments()
+                .is_some_and(|segments| segments.values().any(|info| info.turn_id == turn_id))
+            {
                 return Err(EventLogError::DuplicateTurn);
             }
         }
@@ -80,7 +84,8 @@ impl EventLog {
             return Err(error);
         }
         let mut state = self.inner.lock();
-        state.segments.insert(
+        state.insert_segment(
+            &dir,
             segment,
             SegmentInfo {
                 turn_id: turn_id.to_owned(),
@@ -97,8 +102,8 @@ impl EventLog {
 
     /// The pinned event log directory, created on first use.
     fn ensure_directory(&self) -> Result<Arc<dyn FileRoot>, EventLogError> {
-        if let Some(dir) = self.inner.lock().dir.clone() {
-            return Ok(dir);
+        if let Directory::Present { root, .. } = &self.inner.lock().directory {
+            return Ok(Arc::clone(root));
         }
         let parent = self
             .inner
@@ -117,8 +122,26 @@ impl EventLog {
                 .open_directory(&self.inner.dir_name)
                 .map_err(EventLogError::io("open directory"))?,
         );
-        self.inner.lock().dir = Some(Arc::clone(&dir));
-        Ok(dir)
+        let mut state = self.inner.lock();
+        match &state.directory {
+            // Another caller published the directory first; keep its table.
+            Directory::Present { root, .. } => Ok(Arc::clone(root)),
+            Directory::Absent => {
+                state.directory = Directory::Present {
+                    root: Arc::clone(&dir),
+                    segments: BTreeMap::new(),
+                };
+                Ok(dir)
+            }
+        }
+    }
+
+    /// Removes `segment` from the table after retention deleted its file or
+    /// found it gone.
+    fn forget_segment(&self, segment: u64) {
+        if let Some(segments) = self.inner.lock().segments_mut() {
+            segments.remove(&segment);
+        }
     }
 
     /// The error text of the retention pass of the last
@@ -140,8 +163,9 @@ impl EventLog {
             let state = self.inner.lock();
             let newest = state.newest().map(|(segment, _)| segment);
             state
-                .segments
-                .iter()
+                .segments()
+                .into_iter()
+                .flatten()
                 .filter(|(segment, _)| Some(**segment) != newest)
                 .map(|(segment, info)| (*segment, info.name.clone()))
                 .collect()
@@ -158,7 +182,7 @@ impl EventLog {
                     }
                 },
                 Err(error) if error.kind() == io::ErrorKind::NotFound => {
-                    self.inner.lock().segments.remove(&segment);
+                    self.forget_segment(segment);
                     continue;
                 }
                 Err(error) => {
@@ -180,7 +204,7 @@ impl EventLog {
                     continue;
                 }
             }
-            self.inner.lock().segments.remove(&segment);
+            self.forget_segment(segment);
         }
         if removed && let Err(error) = dir.sync_all() {
             first_error.get_or_insert(EventLogError::io("sync directory")(error));

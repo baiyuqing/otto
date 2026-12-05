@@ -314,10 +314,11 @@ capability.
   session can recall its own, and switching sessions with `/resume`, `/fork`
   or `/new` replaces it with the new session's prompts. It is not persisted
   across runs.
-- The composer starts as one `❯` input line below a dim divider. Wrapped or
-  multiline drafts grow up to 12 text rows, then scroll. During a turn, the
-  composer divider describes what Enter will do with the draft and what Esc
-  will interrupt. In an approval panel, Esc goes back without deciding the
+- The composer starts as one `❯` input line between two dim horizontal rules,
+  with no side borders. A blank row separates the lower rule from the status
+  bar when space permits. Wrapped or multiline drafts grow up to 12 text rows,
+  then scroll. During a turn, the upper rule describes what Enter will do with
+  the draft and what Esc will interrupt. In an approval panel, Esc goes back without deciding the
   request. The divider stays visually quiet when there
   is no hint; local queued inputs can be withdrawn while still queued, while
   attached sessions show server-accepted guidance and do not provide the local

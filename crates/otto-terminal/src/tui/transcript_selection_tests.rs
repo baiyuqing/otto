@@ -100,7 +100,7 @@ async fn drag_in_multiline_draft_copies_text_and_a_plain_click_copies_nothing() 
     let mut terminal = Terminal::new(TestBackend::new(40, 8)).unwrap();
     redraw(&mut terminal, &mut app).unwrap();
     // Last editable row above the footer, aligned with the first line after `❯ `.
-    let (x, y) = (layout::SIDE_MARGIN + 2, 6);
+    let (x, y) = (layout::SIDE_MARGIN + 2, 4);
     let mut drag = |phase, col| apply_selection(&mut app, &mut terminal, phase, col, y).unwrap();
     assert_eq!(drag(DragPhase::Start, x), None);
     assert_eq!(drag(DragPhase::Extend, x + 6), None);

@@ -7,6 +7,8 @@ commit ledger; Git and release tags retain the full history. See the
 
 ## Unreleased
 
+- The terminal input area now sits between two horizontal rules, with a blank
+  row separating it from the status bar.
 - The terminal shows where input goes during a running turn and what Esc will
   do, including when an approval would remain pending.
 

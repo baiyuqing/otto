@@ -99,24 +99,25 @@ fn draw_shell(frame: &mut Frame, app: &App, area: Rect) {
     let suggestion_height = (suggestions.len() as u16).min(
         content_area
             .height
-            .saturating_sub(composer_height + panel_height + composer_banner_height + 2),
+            .saturating_sub(composer_height + panel_height + composer_banner_height + 3),
     );
     let chunks = Layout::default()
         .direction(Direction::Vertical)
         .constraints([
             Constraint::Min(1),
+            Constraint::Length(panel_height),
             Constraint::Length(suggestion_height),
             Constraint::Length(composer_banner_height),
             Constraint::Length(composer_height),
-            Constraint::Length(panel_height),
+            Constraint::Length(1),
             Constraint::Length(1),
         ])
         .split(content_area);
     draw_transcript(frame, app, chunks[0]);
-    draw_suggestions(frame, app, &suggestions, chunks[1]);
-    draw_composer_banner(frame, app, chunks[2]);
-    draw_composer(frame, app, chunks[3]);
-    let mut panel_area = chunks[4];
+    draw_suggestions(frame, app, &suggestions, chunks[2]);
+    draw_composer_banner(frame, app, chunks[3]);
+    draw_composer(frame, app, chunks[4]);
+    let mut panel_area = chunks[1];
     if let Some(plan) = plan
         && panel_area.height > 0
     {
@@ -134,7 +135,7 @@ fn draw_shell(frame: &mut Frame, app: &App, area: Rect) {
         panel_area.height -= 1;
     }
     draw_panel(frame, &panel_tasks, panel_area);
-    draw_footer(frame, app, chunks[5]);
+    draw_footer(frame, app, chunks[6]);
     if let Some(selection) = &app.selection {
         selection.highlight(frame.buffer_mut());
     }
@@ -166,14 +167,14 @@ fn side_margin(area: Rect) -> Rect {
 /// Reserve `❯ ` on the first visible line and align continuation lines with the text.
 const COMPOSER_GUTTER: u16 = 2;
 
-/// One divider plus the visible wrapped draft.
+/// Two dividers plus the visible wrapped draft.
 fn composer_height(app: &App, width: u16) -> u16 {
     let (lines, _, _) = composer_lines(
         &app.input,
         app.cursor,
         width.saturating_sub(COMPOSER_GUTTER),
     );
-    1 + lines.len().clamp(1, usize::from(INPUT_BOX_THRESHOLD)) as u16
+    2 + lines.len().clamp(1, usize::from(INPUT_BOX_THRESHOLD)) as u16
 }
 
 /// Splits the height the transcript's guaranteed row and the status line's
@@ -192,9 +193,9 @@ fn composer_and_panel_height(
     composer_banner_rows: u16,
 ) -> (u16, u16) {
     let budget = height.saturating_sub(
-        1 /* transcript */ + composer_banner_rows + 1, /* status line */
+        1 /* transcript */ + composer_banner_rows + 1 /* blank gap */ + 1, /* status */
     );
-    let composer = composer_height(app, width).min(budget).max(2);
+    let composer = composer_height(app, width).min(budget).max(3);
     (
         composer,
         panel_rows_wanted.min(budget.saturating_sub(composer)),
@@ -513,7 +514,9 @@ fn composer_title(app: &App) -> (String, Style) {
 fn draw_composer(frame: &mut Frame, app: &App, area: Rect) {
     let (title, style) = composer_title(app);
     let dim = Style::default().add_modifier(Modifier::DIM);
-    let mut divider = Block::default().borders(Borders::TOP).border_style(dim);
+    let mut divider = Block::default()
+        .borders(Borders::TOP | Borders::BOTTOM)
+        .border_style(dim);
     if !title.is_empty() {
         divider = divider.title(Span::styled(title, style));
     }

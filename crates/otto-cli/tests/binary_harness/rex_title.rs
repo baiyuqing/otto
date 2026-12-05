@@ -11,7 +11,7 @@ pub fn configure(command: &mut Command, home: &Path) {
     std::fs::write(
         &rex,
         r#"#!/bin/sh
-[ "$#" -eq 10 ] && [ "$*" = '--autostart=false --timeout=500ms block call -s session:test -b block:test title {}' ] || exit 1
+[ "$#" -eq 8 ] && [ "$*" = '--autostart=false --timeout=500ms block call -b block:test title {}' ] || exit 1
 if [ -f "$HOME/rex-title-read" ]; then
     printf '%s\n' '{"title":"shell title"}'
 else
@@ -28,7 +28,8 @@ fi
             "PATH",
             format!("{}:/usr/bin:/bin:/usr/sbin:/sbin", home.display()),
         )
-        .env("REX_SESSION", "session:test")
+        // Rex sets `REX_BLOCK` only; the title must not depend on a session ID.
+        .env_remove("REX_SESSION")
         .env("REX_BLOCK", "block:test");
 }
 

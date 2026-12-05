@@ -494,6 +494,10 @@ commit ledger; Git and release tags retain the full history. See the
 
 ### Fixed
 
+- The temporary `Otto` title in a Rex terminal no longer requires
+  `REX_SESSION`. Rex sets only `REX_BLOCK` in a terminal, so the title was never
+  set there; Otto now reads the previous title using the pane ID alone.
+
 - A released session lease is no longer fenced by a watchdog decision that raced
   the release, which exited the process with status 75. The lost-lease error
   always names its reason.

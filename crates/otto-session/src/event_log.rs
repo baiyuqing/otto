@@ -176,6 +176,7 @@ impl EventLog {
                     dir,
                     segments,
                     writer: WriterSlot::Free,
+                    retention_error: None,
                 }),
             }),
         })

@@ -66,6 +66,8 @@ pub(super) struct LogState {
     pub(super) dir: Option<Arc<dyn FileRoot>>,
     pub(super) segments: BTreeMap<u64, SegmentInfo>,
     pub(super) writer: WriterSlot,
+    /// The first error of the last retention pass, until it is taken.
+    pub(super) retention_error: Option<String>,
 }
 
 impl LogState {

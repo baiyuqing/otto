@@ -17,6 +17,10 @@ pub enum EventLogError {
     InvalidTurnId,
     #[error("an event segment writer is already open")]
     WriterActive,
+    /// A retained segment already belongs to the turn id. Reads by turn id
+    /// would return the older segment, so a second one is not created.
+    #[error("the turn already has an event segment")]
+    DuplicateTurn,
     /// The directory or a segment does not have the shape the writer
     /// produces.
     #[error("event log is inconsistent: {0}")]

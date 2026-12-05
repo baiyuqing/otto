@@ -216,3 +216,25 @@ fn only_a_32_character_lowercase_hexadecimal_turn_id_names_a_segment() {
     );
     assert!(log.begin_segment(&turn(1)).is_ok(), "the slot is not taken");
 }
+
+#[test]
+fn a_turn_id_that_already_has_a_segment_is_rejected_and_the_slot_stays_free() {
+    let fixture = Fixture::new();
+    let log = fixture.open();
+    finished_turn(&log, 1, &[delta("a")]);
+
+    let again = log.begin_segment(&turn(1));
+
+    assert!(
+        matches!(again, Err(EventLogError::DuplicateTurn)),
+        "{again:?}"
+    );
+    assert!(
+        !fixture.segment_path(2, &turn(1)).exists(),
+        "no second segment was created for the turn"
+    );
+    let chunk = log.read_turn(&turn(1), 0, 1 << 20).expect("read turn");
+    assert_eq!(split(&chunk.bytes), [delta("a"), turn_end("ok")]);
+    let next = log.begin_segment(&turn(2)).expect("another turn begins");
+    assert_eq!(next.segment(), 2);
+}

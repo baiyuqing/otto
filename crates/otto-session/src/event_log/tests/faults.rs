@@ -219,3 +219,49 @@ fn a_failed_sync_while_recovering_is_an_error_and_the_next_open_recovers() {
     assert_eq!(records.len(), 2);
     assert_eq!(records[0], delta("a"));
 }
+
+#[test]
+fn a_segment_that_retention_cannot_delete_does_not_stop_the_next_turn() {
+    let fixture = Fixture::new();
+    {
+        let log = fixture.open();
+        finished_turn(&log, 1, &[delta("old")]);
+        finished_turn(&log, 2, &[delta("new")]);
+    }
+    age(&fixture.segment_path(1, &turn(1)), 2 * 24 * 3600);
+    let plan = FaultPlan::new(vec![segment_rule(
+        FileOp::RemoveJournal,
+        Trigger::Nth(1),
+        Fault::Before(EIO),
+    )]);
+    let driver = FaultyFileDriver::new(Arc::new(PosixDriver), Arc::clone(&plan));
+    let log = EventLog::open_with_driver(
+        Arc::new(driver),
+        &fixture.session,
+        None,
+        Some(Duration::from_secs(24 * 3600)),
+    )
+    .expect("open");
+
+    let mut writer = log
+        .begin_segment(&turn(3))
+        .expect("the turn begins although the delete failed");
+
+    assert_eq!(writer.segment(), 3);
+    assert!(
+        fixture.segment_path(1, &turn(1)).exists(),
+        "the segment that could not be deleted is kept"
+    );
+    assert_eq!(log.oldest(), Offset::new(1, 0));
+    let error = log.take_retention_error().expect("the failure is reported");
+    assert!(error.contains("remove segment"), "{error}");
+    assert_eq!(log.take_retention_error(), None, "reported once");
+    plan.assert_all_fired();
+
+    // The next turn deletes it.
+    writer.append(&[turn_end("ok")]).expect("end");
+    let _next = log.begin_segment(&turn(4)).expect("begin");
+    assert!(!fixture.segment_path(1, &turn(1)).exists());
+    assert_eq!(log.take_retention_error(), None);
+    assert_eq!(log.oldest(), Offset::new(2, 0));
+}

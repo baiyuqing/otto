@@ -7,6 +7,20 @@ commit ledger; Git and release tags retain the full history. See the
 
 ## Unreleased
 
+- `otto serve` stores the events of each turn in `<session-id>.events/` beside
+  the session file. `GET /v1/sessions/{id}/turns/{turn_id}/events` now answers
+  for earlier turns and after a session eviction, a server restart or a
+  takeover by another host, not only for the most recent turn in memory. An
+  event reaches readers after it was written and `fsync`ed; a turn the
+  previous process did not finish ends with `turn_end` status `interrupted`.
+  New settings `[server].event_sync_interval` (default `"50ms"`) and
+  `[server].event_retention` (default `"168h"`), a log event
+  `event_log_failed` and a counter `otto_event_log_failures_total`; see
+  [Turn event log](docs/manual/http-api.md#turn-event-log). Memory held for a
+  running turn's events no longer grows with the length of the turn.
+  `otto acp --attach` answers the prompt of an `interrupted` turn with a
+  JSON-RPC error, and the attached terminal UI reports the turn as failed.
+
 - The TUI and `otto --attach` report the number of queued or running sub-agent
   tasks to the terminal as a child status record (`id=subagents`), so the
   terminal can show that sub-agents still run after the root record reached

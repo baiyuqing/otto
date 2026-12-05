@@ -164,7 +164,15 @@ zeros, for example `0000000000000002_0000000000004096`.
 4. The writer starts at most one `sync_all` per `[server].event_sync_interval`
    (default `"50ms"`). Events that arrive in between are written by the next
    one.
-5. After the `turn_end` record is durable the writer closes the file.
+5. The batch that holds the `turn_end` record is written without waiting for
+   the interval. After the `turn_end` record is durable the writer closes the
+   file.
+6. The writer thread holds the pending queue, not the `Turn` value: a finished
+   turn that the session no longer references (the next turn replaced it) is
+   still written to its end. A session with a turn whose `turn_end` record is
+   not yet durable is not idle: the idle sweep skips it, and archive, delete
+   and server shutdown wait up to 5 s for the record before they close the
+   session.
 
 Readers are served only `fsync`ed data because the protocol requires an offset
 to stay valid until the stream is deleted or expires (section 8, "Persistent").
@@ -317,6 +325,9 @@ protocol client and no knowledge of `turn_end`.
   `410 offset_expired`, and the turn's event route answers `404`.
 - A session that starts no further turn keeps its segments until it is deleted
   or archived.
+- A segment that cannot be deleted does not fail the turn's segment: the file
+  is kept, the server logs `event_log_retention_failed`, and the next turn
+  tries again.
 
 ### Session operations
 
@@ -329,7 +340,9 @@ protocol client and no knowledge of `turn_end`.
 ### Wire and document changes
 
 - `turn_end` gains the status `interrupted` (existing: `ok`, `error`,
-  `canceled`). It is written only by recovery.
+  `canceled`). It is written only by recovery. `otto acp --attach` answers
+  the prompt of such a turn with a JSON-RPC error, and the attached terminal
+  UI reports the turn as failed.
 - `docs/manual/http-api.md`: the new routes, the offset format, the retained
   turns, the removal of "only the most recent turn" from the event route.
 - `docs/manual/sessions.md`: the event log layout, recovery and takeover.

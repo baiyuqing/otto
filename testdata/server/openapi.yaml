@@ -1622,8 +1622,11 @@ components:
           description: user_message only; the input's origin, absent for inputs recorded without provenance.
         status:
           type: string
-          enum: [ok, error, canceled]
-          description: turn_end only; the turn's terminal status.
+          enum: [ok, error, canceled, interrupted]
+          description: >
+            turn_end only; the turn's terminal status. interrupted is written
+            when the session is opened again after the otto serve process
+            that ran the turn stopped before the turn ended.
         approval_id:
           type: string
           description: approval_requested and approval_decided.
@@ -3708,7 +3711,13 @@ paths:
       - $ref: "#/components/parameters/after"
     get:
       summary: Stream (or resume streaming) a turn's events over SSE
-      description: Also honors the Last-Event-ID header as an alternative to ?after=.
+      description: >
+        Also honors the Last-Event-ID header as an alternative to ?after=.
+        The events of a turn of a session with a file are read from the
+        session's event log, so the route also answers for a turn that is no
+        longer in memory while its events are retained
+        ([server].event_retention); that stream returns the stored events
+        and ends. An event is delivered after it was written and synced.
       responses:
         "200":
           description: text/event-stream of WireEvent frames

@@ -1,14 +1,19 @@
-use super::super::backend::{Command, Reply, Request};
+use super::super::backend::{Command, Reply, Request, WORKSPACE_MEMORY_LOCAL_ONLY};
 use super::super::interaction::{Action, Activation, Field, View};
 use super::approval::Approvals;
 use super::choice::{Choice, ChoiceKind};
 use super::collection::Agents;
 use super::context::Context;
 use super::review::Reviews;
+use super::workspace_memory::WorkspaceMemory;
 use super::{Document, Presenter, Run, Transition};
 use otto::app::Info;
 
 type Factory = fn(&str, &Info, &Catalog) -> Result<Transition, String>;
+
+pub(crate) const WORKSPACE_MEMORY_COMMAND: &str = "/memory workspace";
+pub(crate) const WORKSPACE_MEMORY_DESCRIPTION: &str =
+    "inspect project memory and the most recent sent request (local TUI)";
 
 fn memory_trend(_: &str, _: &Info, _: &Catalog) -> Result<Transition, String> {
     Err("/memory-trend is handled by the local TUI".into())
@@ -97,8 +102,17 @@ impl Catalog {
         } else if name == "/auto" {
             name = "/permissions";
         }
-        if attached && name == "/memory" && args == "review" {
-            return management("memory", args);
+        if name == "/memory" {
+            match args.split_whitespace().next() {
+                Some("workspace") if attached => return Err(WORKSPACE_MEMORY_LOCAL_ONLY.into()),
+                Some("workspace") if args != "workspace" => {
+                    return Err(format!("usage: {WORKSPACE_MEMORY_COMMAND}"));
+                }
+                Some("review") if attached && args == "review" => {
+                    return management("memory", args);
+                }
+                _ => {}
+            }
         }
         let entry = self
             .entries
@@ -330,6 +344,11 @@ fn help_text(entries: &[Entry]) -> String {
         }
         let section = sections.last_mut().expect("heading pushed above");
         section.push_str(&format!("\n{}  {}", entry.name, entry.description));
+        if entry.name == "/memory" {
+            section.push_str(&format!(
+                "\n{WORKSPACE_MEMORY_COMMAND}  {WORKSPACE_MEMORY_DESCRIPTION}"
+            ));
+        }
     }
     #[cfg(unix)]
     sections
@@ -459,10 +478,10 @@ fn task(args: &str, _: &Info, _: &Catalog) -> Result<Transition, String> {
 }
 
 fn memory(args: &str, _: &Info, _: &Catalog) -> Result<Transition, String> {
-    if args == "review" {
-        push(Reviews::default())
-    } else {
-        management("memory", args)
+    match args {
+        "workspace" => push(WorkspaceMemory::default()),
+        "review" => push(Reviews::default()),
+        _ => management("memory", args),
     }
 }
 fn remember(args: &str, _: &Info, _: &Catalog) -> Result<Transition, String> {

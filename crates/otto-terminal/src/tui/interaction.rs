@@ -17,6 +17,8 @@ pub(crate) struct View {
     pub description: String,
     pub columns: Vec<String>,
     pub rows: Vec<Row>,
+    /// Wrap list rows so metadata after the leading label remains readable.
+    pub wrap_rows: bool,
     pub collection: bool,
     pub search: Option<String>,
     pub default_row: Option<String>,

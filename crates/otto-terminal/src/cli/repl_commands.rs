@@ -174,6 +174,10 @@ pub(crate) fn repl_memory_command(
     stdout: &mut (dyn Write + Send),
     stderr: &mut (dyn Write + Send),
 ) -> Result<(), Error> {
+    if args.split_whitespace().next() == Some("workspace") {
+        let _ = writeln!(stderr, "/memory workspace: only available in the local TUI");
+        return Ok(());
+    }
     match controller.memory_command("memory", args) {
         Ok(otto::app::management::Reply::Usage(message)) => {
             let _ = writeln!(stderr, "{message}");

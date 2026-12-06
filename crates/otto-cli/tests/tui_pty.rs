@@ -291,6 +291,26 @@ fn the_tui_renders_a_prompt_reply_and_restores_the_terminal_on_exit() {
     wait_for_screen_text(&shared, "Inputs for session");
     wait_for_screen_text(&shared, "Tui / Direct / delivered");
 
+    master
+        .write_all(b"/memory workspace\r")
+        .expect("inspect the project inventory");
+    wait_for_screen_text(&shared, "Project memory");
+    master.write_all(b"v").expect("inspect the last request");
+    wait_for_screen_text(&shared, "Most recent sent request");
+    wait_for_screen_text(&shared, "[q] Reveal");
+    master.write_all(b"q").expect("reveal the recall query");
+    wait_for_screen_text(&shared, "Recall query");
+    wait_for_screen_text(&shared, PROMPT);
+    master.write_all(b"\x1b").expect("fold the query");
+    wait_for_screen_text_gone(&shared, "Recall query");
+    master.write_all(b"\x1b").expect("close the inspector");
+    wait_for_screen_text_gone(&shared, "Most recent sent request");
+    assert_eq!(
+        server_count.load(Ordering::SeqCst),
+        1,
+        "read-only inspector sent a model request"
+    );
+
     master.write_all(b"/rename\r").expect("open rename form");
     wait_for_screen_text(&shared, "Rename session");
     master

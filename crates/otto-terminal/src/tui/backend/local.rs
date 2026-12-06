@@ -52,6 +52,23 @@ pub(super) async fn local(
             })
             .await
         }
+        request @ (Request::WorkspaceMemoryPage(_)
+        | Request::WorkspaceMemoryDetail { .. }
+        | Request::WorkspaceMemoryQuery { .. }) => {
+            let reply = blocking(controller, move |c| {
+                check_workspace_memory_scope(c, &observer_scope)?;
+                let reply = workspace_memory(c, request);
+                check_workspace_memory_scope(c, &observer_scope)?;
+                Ok(reply)
+            })
+            .await
+            .unwrap_or(WorkspaceMemoryReply::Unavailable(
+                "Workspace memory is unavailable for this session. Reopen /memory workspace to try again.",
+            ));
+            // This is a surface-local read, including failures; never report it
+            // through command receipts or transcript feedback after dismissal.
+            Ok(Reply::WorkspaceMemory(reply))
+        }
         request => {
             blocking(controller, move |c| match request {
                 Request::LocalStatus => {
@@ -225,10 +242,59 @@ pub(super) async fn local(
                         .map(Reply::ApprovalActivity)
                         .map_err(|error| error.to_string())
                 }
-                Request::Command(_) | Request::Management(_) => unreachable!(),
+                Request::Command(_)
+                | Request::Management(_)
+                | Request::WorkspaceMemoryPage(_)
+                | Request::WorkspaceMemoryDetail { .. }
+                | Request::WorkspaceMemoryQuery { .. } => unreachable!(),
             })
             .await
         }
+    }
+}
+
+fn check_workspace_memory_scope(controller: &Controller, ticket: &Ticket) -> Result<(), String> {
+    let session = controller.current_session_opt().ok_or("no local session")?;
+    let header = session.header();
+    if header.workspace == ticket.workspace && header.id == ticket.session {
+        Ok(())
+    } else {
+        Err("session changed".into())
+    }
+}
+
+fn workspace_memory(controller: &Controller, request: Request) -> WorkspaceMemoryReply {
+    match request {
+        Request::WorkspaceMemoryPage(cursor) => {
+            match controller.workspace_memory_page(cursor.as_deref()) {
+                Ok(mut page) => {
+                    let query_available = page
+                        .recent
+                        .as_mut()
+                        .and_then(|recent| recent.query.take())
+                        .is_some();
+                    WorkspaceMemoryReply::Page {
+                        page,
+                        query_available,
+                    }
+                }
+                Err(_) => WorkspaceMemoryReply::Unavailable(
+                    "Could not read workspace memory. Press r to refresh.",
+                ),
+            }
+        }
+        Request::WorkspaceMemoryQuery { sent_at } => {
+            WorkspaceMemoryReply::Text(controller.workspace_memory_query(sent_at))
+        }
+        Request::WorkspaceMemoryDetail { id, revision } => {
+            match controller.workspace_memory_detail(&id, &revision) {
+                Ok(detail) => WorkspaceMemoryReply::Text(detail),
+                Err(_) => WorkspaceMemoryReply::Unavailable(
+                    "Could not verify this record. Go back and refresh to try again.",
+                ),
+            }
+        }
+        _ => unreachable!(),
     }
 }
 

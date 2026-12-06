@@ -10,6 +10,7 @@ use tokio::task::JoinHandle;
 use tokio_util::sync::CancellationToken;
 
 use super::attach::Remote;
+use otto::app::workspace_memory::WorkspaceMemoryPage;
 use otto::app::{Controller, Info, ModelSummary};
 use otto::memory::{Candidate, ReviewDecision};
 use otto::sandbox::config_edit::SandboxChange;
@@ -61,6 +62,14 @@ pub(crate) enum Request {
     ForkPoints,
     Models,
     Context,
+    WorkspaceMemoryPage(Option<String>),
+    WorkspaceMemoryQuery {
+        sent_at: i64,
+    },
+    WorkspaceMemoryDetail {
+        id: String,
+        revision: String,
+    },
     SandboxPath(String),
     Agents(ListQuery),
     ObserverSnapshot,
@@ -161,6 +170,25 @@ pub(crate) struct SessionChoice {
     pub label: String,
 }
 
+pub(super) const WORKSPACE_MEMORY_LOCAL_ONLY: &str =
+    "/memory workspace: only available in the local TUI, not with --attach";
+
+pub(crate) enum WorkspaceMemoryReply {
+    Page {
+        page: WorkspaceMemoryPage,
+        query_available: bool,
+    },
+    Text(Option<String>),
+    Unavailable(&'static str),
+}
+
+// A disclosure is for a live local surface only, not diagnostic output.
+impl std::fmt::Debug for WorkspaceMemoryReply {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("WorkspaceMemoryReply(..)")
+    }
+}
+
 #[derive(Debug)]
 pub(crate) enum Reply {
     LocalStatus(LocalStatus),
@@ -171,6 +199,7 @@ pub(crate) enum Reply {
     Sessions(Vec<SessionChoice>),
     Models(Vec<ModelSummary>),
     Context(ContextReport),
+    WorkspaceMemory(WorkspaceMemoryReply),
     SandboxPath(String),
     Agents(ListResult),
     ObserverSnapshot(otto::subagent::tasks::observed::ObserverSnapshot),

@@ -101,6 +101,7 @@ mod task_observer;
 pub mod tasks;
 mod trace;
 pub mod wake;
+pub mod workspace_memory;
 
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Condvar, Mutex, MutexGuard};

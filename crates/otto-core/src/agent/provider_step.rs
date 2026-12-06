@@ -1,6 +1,8 @@
 //! `Agent` provider step: proactive and overflow compaction, request building, attempt settlement.
 
 use super::attempt_failure::AttemptFailure;
+use super::provider_request::OrdinaryRequest;
+use super::workspace_recall::{MemoryMessageEvidence, TurnRecallEvidence};
 use super::*;
 
 impl<P: Provider, T: ToolExecutor, S: Session> Agent<P, T, S> {
@@ -11,6 +13,7 @@ impl<P: Provider, T: ToolExecutor, S: Session> Agent<P, T, S> {
         &self,
         emit: EventSink<'_>,
         state: &mut RunDispatchState,
+        recall: &mut TurnRecallEvidence,
         system_context: &str,
         control: &dyn OperationControl,
     ) -> Result<Response, AgentError> {
@@ -41,12 +44,14 @@ impl<P: Provider, T: ToolExecutor, S: Session> Agent<P, T, S> {
         // The recalled set is re-filtered and the notices re-selected for
         // every step, so a forget or retirement inside the tool loop reaches
         // the next request (#591 §5).
-        self.refresh_memory_context(emit, state, control).await;
+        self.refresh_memory_context(emit, state, recall, control)
+            .await;
         state
             .sent_record_ids
             .extend(state.memory_record_ids.iter().cloned());
-        let (mut request, mut estimate) = self.build_normal_provider_request(state, system_context);
-        let mut estimate_complete = context_estimate::estimate_complete(&request);
+        let mut built = self.build_normal_provider_request(state, system_context);
+        let estimate = built.estimate;
+        let estimate_complete = context_estimate::estimate_complete(&built.request);
         let triggers = automatic_compaction_triggers(&self.options.compaction);
 
         let proactive_reason = triggers.and_then(|(soft_trigger, _)| {
@@ -76,9 +81,10 @@ impl<P: Provider, T: ToolExecutor, S: Session> Agent<P, T, S> {
                     )
                     .await?
                 {
-                    (request, estimate) = self.build_normal_provider_request(state, system_context);
-                    estimate_complete = context_estimate::estimate_complete(&request);
-                    if estimate_complete && estimate > hard_trigger {
+                    built = self.build_normal_provider_request(state, system_context);
+                    if context_estimate::estimate_complete(&built.request)
+                        && built.estimate > hard_trigger
+                    {
                         return Err(automatic_dispatch_error(
                             AUTOMATIC_COMPACTION_STILL_TOO_LARGE_MESSAGE,
                             Vec::new(),
@@ -98,7 +104,7 @@ impl<P: Provider, T: ToolExecutor, S: Session> Agent<P, T, S> {
             error: original_overflow,
             visible_output,
         } = match self
-            .complete_normal_provider_attempt(request, state, emit, control)
+            .complete_normal_provider_attempt(built, state, recall, emit, control)
             .await
         {
             Ok(response) => {
@@ -124,10 +130,9 @@ impl<P: Provider, T: ToolExecutor, S: Session> Agent<P, T, S> {
             return Err(AgentError::Provider(error));
         }
 
-        let (retry_request, retry_estimate) =
-            self.build_normal_provider_request(state, system_context);
+        let retry = self.build_normal_provider_request(state, system_context);
         if let Some((_, hard_trigger)) = automatic_compaction_triggers(&self.options.compaction)
-            && retry_estimate > hard_trigger
+            && retry.estimate > hard_trigger
         {
             return Err(automatic_dispatch_error(
                 AUTOMATIC_COMPACTION_STILL_TOO_LARGE_MESSAGE,
@@ -136,7 +141,7 @@ impl<P: Provider, T: ToolExecutor, S: Session> Agent<P, T, S> {
         }
         self.admit_shared()?;
         match self
-            .complete_normal_provider_attempt(retry_request, state, emit, control)
+            .complete_normal_provider_attempt(retry, state, recall, emit, control)
             .await
         {
             Ok(response) => {
@@ -308,8 +313,9 @@ impl<P: Provider, T: ToolExecutor, S: Session> Agent<P, T, S> {
         system_context: &str,
         followup: bool,
     ) -> Result<(), AgentError> {
-        let (mut request, _) =
-            self.build_normal_provider_request(&RunDispatchState::default(), system_context);
+        let mut request = self
+            .build_normal_provider_request(&RunDispatchState::default(), system_context)
+            .request;
         for entry in self.options.mailbox.queued() {
             let notification = entry.notification;
             let user_message = notification.kind == Some(inbox::NotificationKind::UserMessage);
@@ -365,117 +371,24 @@ impl<P: Provider, T: ToolExecutor, S: Session> Agent<P, T, S> {
         self.redactor.guard_provider_request(&request).map(|_| ())
     }
 
-    /// Builds the request for one ordinary provider step and estimates it.
-    ///
-    /// The messages are clones, so the overlay substitution and the memory
-    /// message never reach the session.
-    pub(super) fn build_normal_provider_request(
-        &self,
-        state: &RunDispatchState,
-        system_context: &str,
-    ) -> (Request, i64) {
-        let remote_compaction = matches!(
-            self.provider.capabilities().remote_compaction,
-            RemoteCompactionSupport::ResponsesV2
-        )
-        .then(|| self.session.remote_compaction())
-        .flatten()
-        .filter(|checkpoint| checkpoint.provider == self.options.provider_name);
-        let mut messages = if remote_compaction.is_some() {
-            self.session.post_remote_compaction_messages()
-        } else {
-            self.session.model_messages()
-        };
-        let projected_history = bash_history::summarize(&mut messages);
-        apply_tool_result_overlay(&mut messages, &state.tool_result_overlay);
-        state.apply_next_step_results(&mut messages);
-        messages = crate::model::project_input_provenance(messages);
-        // Message counts before the request-local memory message is inserted:
-        // the prefixes ending before the last two user messages recur in the
-        // next requests, which lack that message and any overlay text.
-        let mut cache_boundaries: Vec<usize> = messages
-            .iter()
-            .enumerate()
-            .rev()
-            .filter(|(_, message)| message.role == Role::User)
-            .map(|(index, _)| {
-                index
-                    .checked_sub(1)
-                    .filter(|previous| messages[*previous].context_type == "input_origin")
-                    .unwrap_or(index)
-            })
-            .filter(|index| *index > 0)
-            .take(2)
-            .collect();
-        cache_boundaries.reverse();
-        let memory_message = super::memory_retraction::memory_request_text(
-            &state.memory_context,
-            &state.retraction_context,
-        );
-        if !memory_message.is_empty() {
-            let current_user = messages
-                .iter()
-                .rposition(|message| message.role == Role::User)
-                .unwrap_or(messages.len());
-            // Keep the provider-only label immediately adjacent to its input.
-            // The request-local runtime memory must not inherit human attribution.
-            let insertion = current_user
-                .checked_sub(1)
-                .filter(|index| messages[*index].context_type == "input_origin")
-                .unwrap_or(current_user);
-            messages.insert(
-                insertion,
-                Message {
-                    role: Role::User,
-                    blocks: vec![Block::text(memory_message)],
-                    ..Message::default()
-                },
-            );
-        }
-        let tools = self.tools.definitions();
-        let goals_enabled = tools.iter().any(|tool| tool.name == "manage_goal");
-        if let Some(context) = self.goal_context(state.goal_correction.is_queued(), goals_enabled) {
-            messages.push(context);
-        }
-        let request = Request {
-            model: self.options.model.clone(),
-            system_prompt: append_system_context(
-                &append_system_context(&self.options.system_prompt, system_context),
-                Self::goal_policy(goals_enabled),
-            ),
-            thinking: self.options.thinking.clone(),
-            messages,
-            tools,
-            cache_key: self.options.cache_key.clone(),
-            remote_compaction,
-            request_remote_compaction: false,
-            cache_boundaries,
-        };
-        // A remote checkpoint supersedes any older local one, and the request
-        // carries only its tail, so the local checkpoint's first message id
-        // cannot anchor the estimate there.
-        let latest = request
-            .remote_compaction
-            .is_none()
-            .then(|| self.session.latest_compaction())
-            .flatten();
-        let estimate = if projected_history && request.remote_compaction.is_none() {
-            context_estimate::estimate_unanchored_request(&request)
-        } else {
-            context_estimate::estimate_request(&request, latest.as_ref())
-        };
-        (request, estimate)
-    }
-
     /// Runs one provider call with hooks. A failure reports whether output
     /// reached the user, deciding whether an overflow may be retried.
     pub(super) async fn complete_normal_provider_attempt(
         &self,
-        request: Request,
+        built: OrdinaryRequest,
         state: &RunDispatchState,
+        recall: &TurnRecallEvidence,
         emit: EventSink<'_>,
         control: &dyn OperationControl,
     ) -> Result<Response, AttemptFailure> {
+        let OrdinaryRequest {
+            request,
+            memory_index,
+            ..
+        } = built;
+        let original_memory = memory_index
+            .and_then(|index| request.messages.get(index))
+            .cloned();
         let redactor = &self.redactor;
         let mut stream = redactor.new_stream();
         // Reasoning has its own redaction stream; it is flushed before the
@@ -510,7 +423,6 @@ impl<P: Provider, T: ToolExecutor, S: Session> Agent<P, T, S> {
         hooked
             .check_hard_input_limit(&guarded_request, &self.options.compaction)
             .map_err(AttemptFailure::before_output)?;
-        self.record_sent_request(&guarded_request, state);
         let mut diagnostic = crate::diagnostics::Observation::start(
             self.options.diagnostics.as_ref(),
             crate::diagnostics::Kind::Provider,
@@ -568,6 +480,19 @@ impl<P: Provider, T: ToolExecutor, S: Session> Agent<P, T, S> {
                     }
                 }
             };
+            let memory = MemoryMessageEvidence::verify(
+                memory_index,
+                original_memory.as_ref(),
+                request,
+                &guarded_request,
+            );
+            self.record_sent_request(
+                &guarded_request,
+                state,
+                recall,
+                memory,
+                started.timestamp_millis(),
+            );
             self.provider
                 .complete_observed(
                     &guarded_request,

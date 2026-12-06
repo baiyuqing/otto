@@ -16,6 +16,17 @@ Dependencies are `otto`, `otto-core`, and `otto-client` (plus terminal/rendering
 
 For a user action, trace terminal input → interaction/app state → backend or `otto` controller → events/state → presenter/rendering. For attach mode, follow the backend into the attach transport and then back into the same UI interaction/render path.
 
+## Workspace memory
+
+In the local TUI, `/memory workspace` opens project inventory and its comparison
+with the most recent sent request for this session. Press `v` to switch views,
+`n` for the next inventory page, `r` to refresh, or `c` to inspect repository
+instructions via `/context`. Select a project record and press Enter to verify
+and reveal its current revision. In the sent-request view, `q` reveals the
+recall input when available; that input does not prove keyword matching.
+Escape closes a disclosure. The command is read-only and unavailable in
+attach mode and the line REPL. Recent send evidence is not restored on restart.
+
 ## Session Inspector
 
 F5 opens/closes the read-only Session Inspector from Chat without touching the

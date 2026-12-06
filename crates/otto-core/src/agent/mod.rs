@@ -47,6 +47,7 @@ pub mod overflow;
 pub mod progress;
 mod provider_call;
 mod provider_hooks;
+mod provider_request;
 mod provider_step;
 pub mod redactor;
 mod sent_request;
@@ -57,6 +58,7 @@ pub mod summary_details;
 pub mod summary_validate;
 mod tool_dispatch;
 mod turn_run;
+mod workspace_recall;
 
 /// The built-in task `/init` submits through the ordinary agent turn.
 pub const INIT_PROMPT: &str = "Create an AGENTS.md contributor guide for this repository. First \
@@ -213,9 +215,8 @@ pub struct Agent<P, T, S> {
     pub(super) redactor: Redactor,
     /// The memory block the last user turn recalled, for the context report.
     last_memory_context: std::sync::Mutex<String>,
-    /// The last ordinary request handed to the provider, for the context
-    /// report. Set from the guarded request only; see `sent_request`.
-    last_sent_request: std::sync::Mutex<Option<Arc<context_report::SentRequest>>>,
+    /// Context sections and local recall evidence from the same guarded handoff.
+    last_sent_request: std::sync::Mutex<Option<sent_request::SentOrdinaryRequest>>,
     hook_turn_id: std::sync::Mutex<String>,
     /// Messages appended during the current hooked run; `None` when no hooks are active.
     hook_turn_messages: std::sync::Mutex<Option<Vec<Message>>>,
@@ -305,8 +306,11 @@ impl<P: Provider, T: ToolExecutor, S: Session> Agent<P, T, S> {
     /// session file fills it with
     /// [`context_exclusion::not_in_request_for_entries`].
     pub fn context_report(&self) -> context_report::ContextReport {
-        let (request, estimated_total) =
-            self.build_normal_provider_request(&RunDispatchState::default(), "");
+        let provider_request::OrdinaryRequest {
+            request,
+            estimate: estimated_total,
+            ..
+        } = self.build_normal_provider_request(&RunDispatchState::default(), "");
         let estimate_complete = context_estimate::estimate_complete(&request);
         let memory = self
             .last_memory_context
@@ -317,8 +321,8 @@ impl<P: Provider, T: ToolExecutor, S: Session> Agent<P, T, S> {
             .last_sent_request
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner)
-            .as_deref()
-            .cloned();
+            .as_ref()
+            .map(|entry| Arc::clone(&entry.context));
         let settings = &self.options.compaction;
         let compaction_threshold = match automatic_compaction_triggers(settings) {
             Some((working, _)) if settings.auto => working,
@@ -344,7 +348,7 @@ impl<P: Provider, T: ToolExecutor, S: Session> Agent<P, T, S> {
                 &self.options.system_prompt_parts,
                 &memory,
             ),
-            last_sent,
+            last_sent: last_sent.as_deref().cloned(),
             not_in_request: None,
         }
     }

@@ -367,6 +367,13 @@ impl Runner {
         self.agent.context_report()
     }
 
+    /// Automatic memory recall evidence for this runner's latest sent request.
+    pub fn workspace_recall_snapshot(
+        &self,
+    ) -> Option<Arc<otto_core::agent::context_report::WorkspaceRecallSnapshot>> {
+        self.agent.workspace_recall_snapshot()
+    }
+
     /// The session mailbox shared with notification producers.
     pub fn mailbox(&self) -> &Arc<dyn otto_core::mailbox::Mailbox> {
         self.agent.mailbox()

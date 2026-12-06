@@ -792,6 +792,7 @@ fn core_record(record: Record, standing: bool) -> core_memory::Record {
 }
 
 mod binding_lifecycle;
+mod inspector;
 
 #[cfg(test)]
 mod tests;

@@ -171,6 +171,8 @@ command after the turn driver finishes cleanup.
 
 TUI-only commands:
 
+- `/memory workspace` opens the [local workspace memory inspector](memory-and-extensions.md#inspect-this-workspace-and-the-last-sent-request).
+  Compare current project records with the memory returned for this session's last sent request.
 - `/context` opens a centered panel that lists what a provider request contains:
   the system prompt parts (core instructions, capability guidance, environment,
   workspace instructions, skills and agents), built-in and MCP tool definitions, the compaction summary, the
@@ -178,7 +180,9 @@ TUI-only commands:
   request is the last ordinary request this session handed to the provider,
   after provider hooks and the redaction guard; its notice line shows the send
   time and estimated tokens, and its memory recall is the request-local memory
-  message at its position in the request. It is shown first when a request has
+  message at its position in the request. If that message was rewritten, or an
+  identical copy makes its origin ambiguous, it is not attributed to the memory section.
+  The last sent request is shown first when a request has
   been sent. The next request is projected from the current session; it has no
   recall for the next turn yet, and it lists the previous turn's recall and
   [retraction notices](memory-and-extensions.md#retraction-notices) as a

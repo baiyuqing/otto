@@ -3,6 +3,38 @@
 use super::*;
 
 #[test]
+fn prompt_busy_command_failure_is_transient_and_unlocks_the_surface() {
+    let (mut app, _) = app();
+    app.transition(
+        0,
+        Transition::Push(probe(
+            "writer",
+            View::default(),
+            Arc::new(AtomicUsize::new(0)),
+        )),
+    );
+    let id = app.surfaces.top().unwrap().id;
+    app.enqueue(
+        id,
+        Request::Command(backend::Command::Rename("name".into())),
+    );
+    let ticket = app.requests.last().unwrap().0.clone();
+    let entries = app.entries.len();
+
+    app.apply_completion(Completion {
+        mutation: true,
+        ticket,
+        result: Err(otto::app::PROMPT_ACTIVE.into()),
+    });
+
+    let surface = app.surfaces.top().unwrap();
+    assert!(!surface.state.pending);
+    assert!(surface.state.error.is_none());
+    assert_eq!(app.composer_notice_lines(), [otto::app::PROMPT_ACTIVE]);
+    assert_eq!(app.entries.len(), entries);
+}
+
+#[test]
 fn unknown_mutation_outcome_keeps_submission_locked() {
     let (mut app, _) = app();
     let view = View {

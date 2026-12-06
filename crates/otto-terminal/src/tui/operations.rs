@@ -160,7 +160,7 @@ pub(super) async fn run_compact<B: Backend>(
                 return Ok(());
             }
             if !error_rendered {
-                app.push_system(error.to_string());
+                app.report_error(error.to_string());
             }
             Err(ReplError::Turn {
                 fatal: is_fatal_persistence(&error),

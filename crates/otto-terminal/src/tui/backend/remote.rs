@@ -459,7 +459,15 @@ fn sandbox_change_message(outcome: &otto_client::SandboxChangeOutcome) -> String
     format!("Sandbox: {} ({})", outcome.sandbox_summary, outcome.summary)
 }
 
+pub(in crate::tui) fn is_remote_prompt_busy(error: &otto_client::Error) -> bool {
+    matches!(error, otto_client::Error::Http { status: 409, code, message }
+        if code == "turn_active" || message == otto::app::PROMPT_ACTIVE)
+}
+
 fn mutation_error(error: otto_client::Error) -> String {
+    if is_remote_prompt_busy(&error) {
+        return otto::app::PROMPT_ACTIVE.to_owned();
+    }
     match error {
         otto_client::Error::Unreachable(_) => {
             format!("{error}; outcome unknown, reconcile state before retrying")

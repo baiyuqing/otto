@@ -305,7 +305,7 @@ pub(super) async fn run_turn<B: Backend>(
             }
             Ok(None) => {}
             Err(message) => {
-                app.push_system(message);
+                app.report_error(message);
                 return Ok(());
             }
         }
@@ -355,7 +355,7 @@ pub(super) async fn run_turn<B: Backend>(
     };
     app.finish_turn(completion);
     if !error_rendered && let Err(error) = &result {
-        app.push_system(error.to_string());
+        app.report_error(error.to_string());
     }
     if parent_cancelled {
         return Err(ReplError::Cancelled);

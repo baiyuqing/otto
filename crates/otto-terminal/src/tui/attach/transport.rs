@@ -6,6 +6,8 @@ impl<'a> Ui<'a> {
     pub(super) fn report(&mut self, what: &str, error: Error) {
         if matches!(error, Error::Unreachable(_)) {
             self.disconnect();
+        } else if crate::tui::backend::is_remote_prompt_busy(&error) {
+            self.app.report_error(otto::app::PROMPT_ACTIVE);
         } else {
             self.app.push_system(format!("{what}: {error}"));
         }

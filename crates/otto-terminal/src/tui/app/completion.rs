@@ -47,6 +47,7 @@ impl App {
         if t.workspace != self.info.workspace || t.session != self.info.session_id {
             if mutation {
                 match completion.result {
+                    Err(error) if error == otto::app::PROMPT_ACTIVE => {}
                     Err(error) => self.push_system(format!(
                         "Previous session operation ({}): {error}",
                         t.session
@@ -116,13 +117,21 @@ impl App {
                         self.apply_receipt(receipt, composer_feedback)
                     }
                 }
-                Err(error) if mutation => self.push_system(error),
+                Err(message) if mutation => self.report_error(message),
                 _ => {}
             }
             return;
         }
         self.pending.remove(&(t.surface, t.generation));
         if !mutation && self.generations.get(&t.surface) != Some(&t.generation) {
+            return;
+        }
+        if let Err(message) = &completion.result
+            && self.show_prompt_busy(message)
+        {
+            if let Some(surface) = self.surfaces.find_mut(t.surface) {
+                surface.state.pending = false;
+            }
             return;
         }
         let management_notice = if mutation {

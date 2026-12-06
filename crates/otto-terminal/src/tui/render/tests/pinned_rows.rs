@@ -43,6 +43,41 @@ async fn model_feedback_is_pinned_in_a_banded_row_above_the_composer() {
     }
 }
 
+#[tokio::test(start_paused = true)]
+async fn streamed_prompt_busy_appears_once_and_expires_without_a_transcript_entry() {
+    let (_workspace, _sessions, mut app) = app_fixture().await;
+    let entries = app.entries.len();
+    let busy = otto::app::PROMPT_ACTIVE;
+    let mut event = otto_core::wire::events::WireEvent {
+        event_type: "agent_error".into(),
+        error: busy.into(),
+        ..Default::default()
+    };
+    assert!(app.apply_event(&event));
+    assert!(app.apply_event(&event));
+    let rows = screen_rows(&mut app, 80, 24);
+    assert_eq!(rows.iter().filter(|row| row.contains(busy)).count(), 1);
+    assert!(
+        rows.iter()
+            .any(|row| row.contains(&format!("◆ BUSY  {busy}")))
+    );
+    assert_eq!(app.entries.len(), entries);
+
+    tokio::time::advance(std::time::Duration::from_secs(5)).await;
+    assert!(crate::tui::render::animation_tick(&mut app));
+    assert!(
+        !screen_rows(&mut app, 80, 24)
+            .iter()
+            .any(|row| row.contains(busy))
+    );
+    assert_eq!(app.entries.len(), entries);
+
+    event.error = format!("session save failed: {busy}; reconcile before retrying");
+    assert!(app.apply_event(&event));
+    assert!(app.composer_notice_lines().is_empty());
+    assert_eq!(app.entries.last().unwrap().raw, event.error);
+}
+
 #[tokio::test]
 async fn multiline_model_feedback_uses_one_banded_row_per_message() {
     let (_workspace, _sessions, mut app) = app_fixture().await;

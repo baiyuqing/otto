@@ -7,6 +7,8 @@ commit ledger; Git and release tags retain the full history. See the
 
 ## Unreleased
 
+- The TUI shows a temporary notice when a prompt is already active. Repeated attempts no longer add busy messages to the workspace.
+
 - Agents that exchange messages through Rex panes now mark them with an
   `[agent-message …]` header that names the sender, its pane, a message `id`
   and, in a reply, `in-reply-to`. The new bundled `agent-message` skill writes

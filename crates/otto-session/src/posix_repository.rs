@@ -13,6 +13,17 @@ use otto_core::session::{Header, ListResult, PiError, SessionInfo, Warning};
 use otto_platform::fsops::files::FileDriver;
 
 impl SessionHandle for Store {
+    fn supports_recall(&self) -> bool {
+        true
+    }
+    fn recall(
+        &self,
+        query: crate::recall::Query<'_>,
+        redactor: &otto_core::agent::redactor::Redactor,
+    ) -> crate::recall::RecallResult {
+        Store::recall(self, query, redactor)
+    }
+
     fn append_input_submissions(&self, encoded: &str) -> Result<(), String> {
         self.append_custom_entry("otto.input_submissions", encoded)
             .map_err(|error| error.to_string())

@@ -79,6 +79,12 @@ impl Builder {
             tools.push(Box::new(tool));
         }
         let redactor = self.boundary_redactor(Some(runtime));
+        if session.handle().supports_recall() && redactor.allows_dynamic_content() {
+            tools.push(Box::new(crate::tool::SessionRecall {
+                session: Arc::clone(session.handle()),
+                redactor: redactor.clone(),
+            }));
+        }
         let plugins =
             crate::plugin::Snapshot::load(Path::new(&self.home), &self.config, &self.environment);
         let extensions = self.plugin_runtime(&plugins, &redaction_values)?;

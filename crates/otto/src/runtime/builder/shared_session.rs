@@ -213,6 +213,30 @@ impl Session for SharedSession {
         self.0.transcript.append_compaction(checkpoint).await
     }
 
+    fn local_compaction_revision(&self) -> Option<String> {
+        self.0.transcript.local_compaction_revision()
+    }
+
+    fn citation_sources(
+        &self,
+        ids: &[String],
+        refs: &[otto_core::session::recall::SourceRef],
+        redactor: &otto_core::agent::redactor::Redactor,
+    ) -> Option<otto_core::session::recall::CitationSources> {
+        self.0.transcript.citation_sources(ids, refs, redactor)
+    }
+
+    async fn append_local_compaction(
+        &self,
+        checkpoint: CompactionCheckpoint,
+        revision: Option<&str>,
+    ) -> Result<CompactionMetadata, SessionError> {
+        self.0
+            .transcript
+            .append_local_compaction(checkpoint, revision)
+            .await
+    }
+
     async fn append_operation_fact(
         &self,
         fact: otto_core::session::OperationFact,

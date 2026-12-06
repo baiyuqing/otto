@@ -87,6 +87,14 @@ pub fn append_compaction_blocks(
         complete.push_str(&crate::session::plan_checklist(plan));
         complete.push_str("\n</plan>");
     }
+    // Present checked locators as untrusted hints, not as verified facts. Quote
+    // the JSON so arbitrary scope/text cannot create a second tagged block.
+    if !details.claims.is_empty() {
+        let claims = serde_json::to_string(&details.claims).map_err(|_| "encode source claims")?;
+        complete.push_str("\n\n<untrusted-source-claims>\n");
+        complete.push_str(&encode_block_line(&claims));
+        complete.push_str("\n</untrusted-source-claims>");
+    }
     let suffix = compaction_file_blocks(details);
     if !suffix.is_empty() {
         complete.push_str("\n\n");
@@ -258,6 +266,7 @@ fn trailing_compaction_block_start(summary: &str) -> Option<usize> {
     for tag in [
         "user-messages",
         "capability-updates",
+        "untrusted-source-claims",
         "plan",
         "read-files",
         "modified-files",

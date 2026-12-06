@@ -3,16 +3,19 @@ use otto::app::Info;
 use otto_core::model::Usage;
 use ratatui::buffer::Buffer;
 use ratatui::layout::Rect;
-use ratatui::style::{Modifier, Style};
+use ratatui::style::{Color, Color::Rgb, Modifier, Style};
+use ratatui::text::{Line, Span};
 use ratatui::widgets::{Paragraph, Widget};
 use unicode_width::{UnicodeWidthChar, UnicodeWidthStr};
 
 use crate::tui::app::{App, workflow::Activity};
 use crate::tui::layout::{
-    escape_single_line_text, footer_workspace, format_cache_hit_rate, format_context_percentage,
-    format_token_count,
+    escape_single_line_text, footer_workspace, format_cache_hit_rate, format_token_count,
 };
+use otto::sandbox::info::SandboxMode;
 use otto::subagent::tasks::TaskStatus;
+
+mod context_bar;
 
 /// The status row: workspace, model, context use, warnings and token totals.
 pub(super) struct Footer<'a> {
@@ -64,8 +67,9 @@ impl<'a> Footer<'a> {
         }
     }
 
-    /// The essential fields occupy the first columns; optional status only uses spare room.
-    pub(super) fn text(&self, width: u16) -> String {
+    /// The row as ordered segments. The essential fields occupy the first
+    /// columns; optional fields are appended whole while they fit `width`.
+    pub(super) fn segments(&self, width: u16) -> Vec<Segment> {
         let model = escape_single_line_text(&self.info.model);
         let model = if model.is_empty() { "unknown" } else { &model };
         let workspace = escape_single_line_text(&footer_workspace(&self.info.workspace));
@@ -74,24 +78,18 @@ impl<'a> Footer<'a> {
         } else {
             &workspace
         };
-        let context = if self.info.context_input_tokens_pending {
-            "ctx ?%".to_string()
-        } else if self.info.context_input_tokens_present && self.info.context_window > 0 {
-            format!(
-                "ctx {}",
-                format_context_percentage(self.info.context_input_tokens, self.info.context_window)
-            )
-        } else {
-            "ctx —".to_string()
-        };
-        let warnings = &self.warnings;
-        let mut text = format!("project {workspace} | {model} | {context}");
-        if !warnings.is_empty() {
+        let mut row = Vec::new();
+        row.extend(pill(workspace, Rgb(19, 78, 74), Rgb(153, 246, 228)));
+        row.push(Segment::plain(" "));
+        row.extend(pill(model, Rgb(46, 16, 101), Rgb(221, 214, 254)));
+        row.push(Segment::plain(" "));
+        row.extend(context_bar::segments(self.info));
+        if !self.warnings.is_empty() {
             // Keep the most urgent warning before the identity, but let the model and
-            // context remain visible even when a diagnostic is verbose.
-            let warning = warnings.join(" · ");
-            let essential_width = UnicodeWidthStr::width(text.as_str());
-            let allowance = usize::from(width).saturating_sub(essential_width + 3);
+            // context remain visible even when a diagnostic is verbose. The pill adds
+            // 2 columns of padding and 1 separating space.
+            let warning = self.warnings.join(" · ");
+            let allowance = usize::from(width).saturating_sub(row_width(&row) + 3);
             let mut short = String::new();
             for ch in warning.chars() {
                 if UnicodeWidthStr::width(short.as_str()) + UnicodeWidthChar::width(ch).unwrap_or(0)
@@ -102,9 +100,24 @@ impl<'a> Footer<'a> {
                 short.push(ch);
             }
             if !short.is_empty() {
-                text = format!("{short} | {text}");
+                let mut with_warning = pill(&short, Rgb(120, 53, 15), Rgb(253, 230, 138));
+                with_warning.push(Segment::plain(" "));
+                with_warning.append(&mut row);
+                row = with_warning;
             }
         }
+        for extra in self.extras() {
+            // Do not show partial fields when the footer has little room.
+            if row_width(&row) + row_width(&extra) > usize::from(width) {
+                break;
+            }
+            row.extend(extra);
+        }
+        row
+    }
+
+    /// The optional fields in priority order; each is shown whole or not at all.
+    fn extras(&self) -> Vec<Vec<Segment>> {
         let recorded = self.info.recorded_usage;
         let (label, input, output, cached) = match recorded {
             Some(r) => (
@@ -145,55 +158,108 @@ impl<'a> Footer<'a> {
             }
             usage.push(')');
         }
-        let mode =
-            if self.info.approval_settings.policy == otto_core::approval::ApprovalPolicy::Never {
-                "NEVER"
+        let never =
+            self.info.approval_settings.policy == otto_core::approval::ApprovalPolicy::Never;
+        let mode = if never {
+            "NEVER"
+        } else {
+            self.info.approval_mode.label()
+        };
+        let mode_style =
+            if never || self.info.approval_mode == otto_core::approval::ApprovalMode::Yolo {
+                Style::default().fg(Color::Red).add_modifier(Modifier::BOLD)
             } else {
-                self.info.approval_mode.label()
+                dim()
             };
-        let extras = [
-            format!(" | {mode}"),
-            format!(
-                " | {}",
-                escape_single_line_text(self.info.sandbox.status_summary())
+        let sandbox_style = match self.info.sandbox.mode {
+            SandboxMode::Off | SandboxMode::Unavailable => Style::default().fg(Color::Red),
+            SandboxMode::Seatbelt => dim(),
+        };
+        let thinking = if self.info.thinking.is_empty() {
+            "default".into()
+        } else {
+            escape_single_line_text(&self.info.thinking)
+        };
+        vec![
+            field(mode, mode_style),
+            field(
+                &escape_single_line_text(self.info.sandbox.status_summary()),
+                sandbox_style,
             ),
-            format!(" | {total}"),
-            usage,
-            format!(
-                " | thinking {}",
-                if self.info.thinking.is_empty() {
-                    "default".into()
-                } else {
-                    escape_single_line_text(&self.info.thinking)
-                }
+            field(&total, dim()),
+            vec![Segment::new(usage, dim())],
+            field(&format!("thinking {thinking}"), dim()),
+            field(
+                &format!(
+                    "/session · {}",
+                    escape_single_line_text(&self.info.session_id)
+                ),
+                dim(),
             ),
-            format!(
-                " | /session · {}",
-                escape_single_line_text(&self.info.session_id)
-            ),
-        ];
-        for extra in extras {
-            // Do not show partial fields when the footer has little room.
-            if UnicodeWidthStr::width(text.as_str()) + UnicodeWidthStr::width(extra.as_str())
-                > usize::from(width)
-            {
-                break;
-            }
-            text.push_str(&extra);
-        }
-        text
+        ]
     }
+}
+
+/// One styled run of the row.
+pub(super) struct Segment {
+    text: String,
+    style: Style,
+}
+
+impl Segment {
+    fn new(text: impl Into<String>, style: Style) -> Self {
+        Self {
+            text: text.into(),
+            style,
+        }
+    }
+
+    fn plain(text: &str) -> Self {
+        Self::new(text, Style::default())
+    }
+
+    fn width(&self) -> usize {
+        UnicodeWidthStr::width(self.text.as_str())
+    }
+}
+
+fn row_width(segments: &[Segment]) -> usize {
+    segments.iter().map(Segment::width).sum()
+}
+
+pub(super) fn dim() -> Style {
+    Style::default().add_modifier(Modifier::DIM)
+}
+
+/// ` text ` with one column of padding on each side.
+fn pill(text: &str, bg: Color, fg: Color) -> Vec<Segment> {
+    vec![Segment::new(
+        format!(" {text} "),
+        Style::default().bg(bg).fg(fg),
+    )]
+}
+
+/// A dim ` | ` separator followed by the field text in `style`.
+fn field(text: &str, style: Style) -> Vec<Segment> {
+    vec![Segment::new(" | ", dim()), Segment::new(text, style)]
 }
 
 impl Widget for Footer<'_> {
     fn render(self, area: Rect, buf: &mut Buffer) {
-        Paragraph::new(self.text(area.width))
-            .style(Style::default().add_modifier(Modifier::DIM))
-            .render(area, buf);
+        let spans: Vec<Span> = self
+            .segments(area.width)
+            .into_iter()
+            .map(|segment| Span::styled(segment.text, segment.style))
+            .collect();
+        Paragraph::new(Line::from(spans)).render(area, buf);
     }
 }
 
 #[cfg(test)]
 pub(crate) fn footer_text(app: &App) -> String {
-    Footer::new(app).text(u16::MAX)
+    Footer::new(app)
+        .segments(u16::MAX)
+        .into_iter()
+        .map(|segment| segment.text)
+        .collect()
 }

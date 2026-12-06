@@ -45,8 +45,6 @@ pub(crate) const MAX_INPUT_BYTES: usize = 1 << 20;
 /// one column even where ambiguous-width characters render double.
 pub(crate) const USER_MARK: &str = "\u{276f} ";
 
-const LOGO: &str = "     ____  __  __\n    / __ \\/ /_/ /____\n   / /_/ / __/ __/ __ \\\n   \\____/\\__/\\__/\\____/\n";
-
 const HELP: &str = concat!(
     "Help\n",
     "/help     show commands\n",
@@ -193,7 +191,7 @@ impl<'a> Repl<'a> {
         input: R,
         cancel: &CancellationToken,
     ) -> Result<(), Error> {
-        let _ = write!(self.stdout, "{LOGO}");
+        let _ = write!(self.stdout, "{}", super::wordmark::plain_banner());
         let info = self.controller.info();
         if !info.session_id.is_empty() {
             let _ = writeln!(self.stdout, "Session: {}", info.session_id);

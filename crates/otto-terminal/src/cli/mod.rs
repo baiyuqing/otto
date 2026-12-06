@@ -11,3 +11,4 @@ pub use otto::runtime::sandbox_switch;
 pub mod login;
 pub mod repl;
 pub mod repl_commands;
+pub(crate) mod wordmark;

@@ -486,8 +486,14 @@ capability.
 - The task panel shows up to four rows for this session's queued/running
   children; `/agents` includes other sessions and completed tasks.
 - The responsive footer prioritizes warnings, project/workspace, model and
-  context. Approval mode, sandbox, token totals/cache share, effort and session
-  ID appear as space allows. The token total can fit without its breakdown.
+  context. Warnings, the project name and the model name are shown as colored
+  labels. Context use is an 8-cell bar with the percentage next to it; the bar
+  is green below 70%, yellow from 70% to below 90% and red from 90%. It shows
+  empty cells with `?%` while the count is recomputed and with `—` before the
+  first report. Approval mode `YOLO` or `NEVER` and a sandbox that is off or
+  unavailable are shown in red. Approval mode, sandbox, token totals/cache
+  share, effort and session ID appear as space allows. The token total can fit
+  without its breakdown.
   `recorded` shows input/output from the last usage-ledger snapshot for this
   session and workspace. `main`, `sub` (native child tasks) and `other` (e.g.
   approval review) partition that total. It includes recorded child calls before

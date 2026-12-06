@@ -11,7 +11,10 @@ async fn the_banner_reports_the_session_and_the_sandbox() {
     let (stdout, stderr, result) = session("/exit\n", &controller).await;
 
     assert!(result.is_ok(), "{result:?}");
-    assert!(stdout.starts_with("     ____  __  __"), "{stdout}");
+    assert!(
+        stdout.starts_with("          ██    ██\n  ▄█▀▀█▄ ▀██▀▀ ▀██▀▀ ▄█▀▀█▄\n"),
+        "{stdout}"
+    );
     assert!(
         stdout.contains(&format!("Session: {}\n", controller.info().session_id)),
         "{stdout}"
@@ -24,6 +27,7 @@ async fn the_banner_reports_the_session_and_the_sandbox() {
         "{stdout}"
     );
     assert!(stdout.contains(crate::cli::repl::USER_MARK), "{stdout}");
+    assert!(!stdout.contains('\x1b'), "{stdout}");
     assert_eq!(stderr, "");
 }
 

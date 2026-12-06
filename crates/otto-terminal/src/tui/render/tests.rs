@@ -163,11 +163,13 @@ fn cursor(app: &mut App, width: u16, height: u16) -> (u16, u16) {
 
 mod action_hints;
 mod composer_and_scroll;
+mod footer_style;
 mod layout;
 mod panels;
 mod pinned_input_rows;
 mod pinned_rows;
 mod queued_input;
+mod startup_logo;
 mod status_line;
 mod task_panel;
 mod transcript_bands;

@@ -45,6 +45,13 @@ async fn empty_composer_has_two_rules_and_one_blank_row_before_status() {
 async fn a_finished_task_leaves_no_panel_row() {
     let (_workspace, _sessions, mut app) = app_fixture().await;
     app.info.workspace = "/tmp/t9-workspace".to_string();
+    // A non-empty transcript replaces the start screen, which also shows the
+    // workspace path above the status line.
+    app.entries.push(Entry {
+        kind: Some(EntryKind::User),
+        raw: "hello".into(),
+        ..Entry::default()
+    });
     app.tasks = vec![Task {
         id: "t9".into(),
         status: TaskStatus::Succeeded,

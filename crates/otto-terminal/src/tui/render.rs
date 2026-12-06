@@ -14,6 +14,7 @@ use super::layout::{MIN_TERMINAL_HEIGHT, MIN_TERMINAL_WIDTH, SIDE_MARGIN};
 mod composer_view;
 mod footer;
 mod pinned_input_view;
+mod startup_logo;
 mod suggestions;
 mod task_panel;
 mod transcript_view;
@@ -221,6 +222,7 @@ fn draw_transcript(frame: &mut Frame, app: &mut App, area: Rect) {
         pending: pending_messages(app),
         thinking: app.thinking(),
         scroll: app.scroll,
+        workspace: &app.info.workspace,
     };
     let mut state = TranscriptState {
         cache: &mut app.transcript_cache,
@@ -281,8 +283,6 @@ pub(crate) use footer::footer_text;
 use ratatui::style::Modifier;
 #[cfg(test)]
 use task_panel::{panel_columns, panel_marker, panel_row_line};
-#[cfg(test)]
-use transcript_view::STARTUP_LOGO;
 #[cfg(test)]
 use unicode_width::UnicodeWidthStr;
 #[cfg(test)]

@@ -70,7 +70,8 @@ async fn the_system_prompt_carries_the_workspace_context_and_hides_the_api_key()
     assert_eq!(
         labels,
         [
-            "Base",
+            "Core instructions",
+            "Capability context",
             "Environment",
             "Workspace instructions",
             "Document end",
@@ -78,7 +79,15 @@ async fn the_system_prompt_carries_the_workspace_context_and_hides_the_api_key()
         ],
         "the dynamic suffix must not erase the static prompt breakdown"
     );
-    assert!(parts[2].text.contains("house rules"));
+    assert!(parts[3].text.contains("house rules"));
+    let costs =
+        otto_core::agent::context_cost::ContextCostBreakdown::from_sections(&report.sections);
+    assert!(costs.core_tokens > 0);
+    assert!(costs.workspace_tokens > 0);
+    assert!(costs.capability_tokens > 0);
+    let encoded = serde_json::to_string(&costs).expect("cost summary");
+    assert!(!encoded.contains("house rules"));
+    assert!(!encoded.contains(&dir.path().to_string_lossy().to_string()));
 }
 
 #[tokio::test]

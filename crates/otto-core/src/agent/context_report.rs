@@ -11,7 +11,9 @@ use crate::model::{BlockType, Message, Role};
 use crate::provider::Request;
 use crate::session::COMPACTION_CONTEXT_TYPE;
 
-use super::context_estimate::{estimate_message, estimate_string, estimate_tool_definition};
+use super::context_estimate::{
+    estimate_bytes, estimate_message, estimate_string, estimate_tool_definition,
+};
 use super::context_exclusion::NotInRequest;
 
 /// The prefix the native crate gives every MCP tool name.
@@ -83,8 +85,42 @@ pub struct ContextSection {
     pub items: Vec<ContextItem>,
 }
 
+/// Typed attribution of static prompt content; labels are presentation only.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum PromptPartKind {
+    CoreInstructions,
+    WorkspaceInstructions,
+    CapabilityContext,
+    ProjectMemory,
+    SubagentModels,
+    Environment,
+    Skills,
+    Agents,
+    DocumentEnd,
+}
+
+impl PromptPartKind {
+    pub fn label(self) -> &'static str {
+        match self {
+            Self::CoreInstructions => "Core instructions",
+            Self::WorkspaceInstructions => "Workspace instructions",
+            Self::CapabilityContext => "Capability context",
+            Self::ProjectMemory => "Project memory",
+            Self::SubagentModels => "Sub-agent models",
+            Self::Environment => "Environment",
+            Self::Skills => "Skills",
+            Self::Agents => "Agents",
+            Self::DocumentEnd => "Document end",
+        }
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ContextItem {
+    /// Absent for non-prompt items and legacy/unattributed content.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub prompt_kind: Option<PromptPartKind>,
     pub label: String,
     pub tokens: i64,
     /// The text sent to the provider for this item.
@@ -117,7 +153,7 @@ enum MemorySource<'a> {
 /// `memory` is the previous turn's rendered recall.
 pub fn sections(
     request: &Request,
-    parts: &[(String, String)],
+    parts: &[(PromptPartKind, String)],
     memory: &str,
 ) -> Vec<ContextSection> {
     build_sections(request, parts, &MemorySource::Projected(memory))
@@ -127,7 +163,7 @@ pub fn sections(
 /// the request-local memory message, empty when the step had none.
 pub(super) fn sent_sections(
     request: &Request,
-    parts: &[(String, String)],
+    parts: &[(PromptPartKind, String)],
     memory_text: &str,
 ) -> Vec<ContextSection> {
     build_sections(request, parts, &MemorySource::InRequest(memory_text))
@@ -135,7 +171,7 @@ pub(super) fn sent_sections(
 
 fn build_sections(
     request: &Request,
-    parts: &[(String, String)],
+    parts: &[(PromptPartKind, String)],
     memory: &MemorySource<'_>,
 ) -> Vec<ContextSection> {
     let prefix: String = parts.iter().map(|(_, text)| text.as_str()).collect();
@@ -143,17 +179,26 @@ fn build_sections(
         .then(|| request.system_prompt.strip_prefix(&prefix))
         .flatten();
     let prompt_items = if let Some(suffix) = suffix {
+        let mut bytes = 0usize;
+        let mut allocated = 0i64;
         let mut items: Vec<_> = parts
             .iter()
             .enumerate()
             .map(|(index, (label, text))| {
-                item(label.clone(), estimate_string(text), text.clone(), index)
+                bytes = bytes.saturating_add(text.len());
+                let cumulative = estimate_bytes(bytes);
+                let tokens = cumulative - allocated;
+                allocated = cumulative;
+                ContextItem {
+                    prompt_kind: Some(*label),
+                    ..item(label.label().into(), tokens, text.clone(), index)
+                }
             })
             .collect();
         if !suffix.is_empty() {
             items.push(item(
                 "Request context".into(),
-                estimate_string(suffix),
+                estimate_string(&request.system_prompt) - allocated,
                 suffix.into(),
                 items.len(),
             ));
@@ -196,6 +241,7 @@ fn build_sections(
     };
     let mut memory_items = match memory {
         MemorySource::Projected(text) if !text.is_empty() => vec![ContextItem {
+            prompt_kind: None,
             label: "Memory (last turn)".into(),
             tokens: estimate_string(text),
             text: (*text).to_owned(),
@@ -250,6 +296,7 @@ fn build_sections(
 
 fn item(label: String, tokens: i64, text: String, position: usize) -> ContextItem {
     ContextItem {
+        prompt_kind: None,
         label,
         tokens,
         text,

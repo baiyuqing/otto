@@ -54,14 +54,20 @@ fn positions_follow_request_order_across_prompt_parts_tools_summary_and_messages
         request_remote_compaction: false,
     };
     let parts = [
-        ("A".to_owned(), "A".to_owned()),
-        ("B".to_owned(), "B".to_owned()),
+        (
+            crate::agent::context_report::PromptPartKind::CoreInstructions,
+            "A".to_owned(),
+        ),
+        (
+            crate::agent::context_report::PromptPartKind::CapabilityContext,
+            "B".to_owned(),
+        ),
     ];
     let sections = crate::agent::context_report::sections(&request, &parts, "last recall");
     let by_position: Vec<(String, Option<u32>)> = positions(&sections);
     let expected: Vec<(String, Option<u32>)> = [
-        ("A", 0),
-        ("B", 1),
+        ("Core instructions", 0),
+        ("Capability context", 1),
         ("Request context", 2),
         ("read", 3),
         ("mcp__github__search", 4),
@@ -288,6 +294,7 @@ fn a_report_with_last_sent_round_trips_and_an_older_report_still_decodes() {
         kind: SectionKind::Messages,
         tokens: 4,
         items: vec![ContextItem {
+            prompt_kind: None,
             label: "#1 user".into(),
             tokens: 4,
             text: "hi".into(),

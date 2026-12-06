@@ -89,10 +89,12 @@ fn estimate_block(block: &Block) -> i64 {
 
 /// Three bytes per token, rounded up, and zero for an empty string.
 pub(crate) fn estimate_string(value: &str) -> i64 {
-    if value.is_empty() {
-        return 0;
-    }
-    1 + (value.len() as i64 - 1) / 3
+    estimate_bytes(value.len())
+}
+
+/// Shared cumulative byte estimator, saturating before conversion.
+pub(crate) fn estimate_bytes(bytes: usize) -> i64 {
+    i64::try_from(bytes.div_ceil(3)).unwrap_or(i64::MAX)
 }
 
 pub(crate) fn estimate_tool_definition(definition: &ToolDefinition) -> i64 {

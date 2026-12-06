@@ -1,5 +1,7 @@
 //! Builder composition of one runner from resolved configuration.
 
+use otto_core::agent::context_report::PromptPartKind;
+
 use super::*;
 
 impl Builder {
@@ -447,13 +449,15 @@ impl Builder {
         let registry = with_lease_guard(registry, session, &self.workspace_path)
             .with_authorization_run(authorization_run.clone());
         let definitions = registry.definitions();
-        let mut base_prompt = system_prompt_for(
+        let mut base_parts = system_prompt_parts_for(
             &definitions,
             self.effective_sandbox_info(),
             &runtime.provider_type,
             &endpoint_host,
             &runtime.model,
         );
+        let mut base_prompt: String = base_parts.iter().map(|(_, text)| text.as_str()).collect();
+        let base_length = base_prompt.len();
         if learn_project {
             base_prompt.push_str("\n<project_memory>When the current user states or corrects a lasting convention for this project, \
                 call remember with project_correction=true, workspace scope, a stable key and the exact applicable words from this user turn. \
@@ -556,22 +560,39 @@ impl Builder {
                 )
                 .map_err(|error| error.to_string())?;
         }
-        let system_prompt_parts: Vec<(String, String)> = [
-            ("Base", base_prompt),
-            ("Sub-agent models", model_guidance),
-            ("Environment", redactor.redact_string(environment)),
-            (
-                "Workspace instructions",
-                redactor.redact_string(instructions),
-            ),
-            ("Skills", redactor.redact_string(&catalogs.skill_section)),
-            ("Agents", parent_agent_section),
-            ("Document end", "</otto_system_prompt>".to_string()),
-        ]
-        .into_iter()
-        .filter(|(_, text)| !text.is_empty())
-        .map(|(label, text)| (label.to_string(), text))
-        .collect();
+        if base_prompt.len() > base_length {
+            base_parts.push((
+                PromptPartKind::ProjectMemory,
+                base_prompt[base_length..].into(),
+            ));
+        }
+        let system_prompt_parts: Vec<(PromptPartKind, String)> = base_parts
+            .into_iter()
+            .chain(
+                [
+                    (PromptPartKind::SubagentModels, model_guidance),
+                    (
+                        PromptPartKind::Environment,
+                        redactor.redact_string(environment),
+                    ),
+                    (
+                        PromptPartKind::WorkspaceInstructions,
+                        redactor.redact_string(instructions),
+                    ),
+                    (
+                        PromptPartKind::Skills,
+                        redactor.redact_string(&catalogs.skill_section),
+                    ),
+                    (PromptPartKind::Agents, parent_agent_section),
+                    (
+                        PromptPartKind::DocumentEnd,
+                        "</otto_system_prompt>".to_string(),
+                    ),
+                ]
+                .into_iter(),
+            )
+            .filter(|(_, text)| !text.is_empty())
+            .collect();
 
         let request_sizer = match &client {
             ProviderClient::Compat { client, .. } => {

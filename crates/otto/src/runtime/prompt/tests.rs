@@ -30,6 +30,28 @@ fn off() -> SandboxInfo {
     }
 }
 
+#[test]
+fn aggregate_parts_preserve_prompt_and_attribute_capability_guidance() {
+    let tools = definitions(&["session_info", "remember", "agent"]);
+    let parts = system_prompt_parts_for(&tools, off(), "", "", "");
+    assert_eq!(
+        parts
+            .iter()
+            .map(|(_, text)| text.as_str())
+            .collect::<String>(),
+        system_prompt_for(&tools, off(), "", "", "")
+    );
+    assert!(parts.iter().all(|(label, _)| matches!(
+        label,
+        otto_core::agent::context_report::PromptPartKind::CoreInstructions
+            | otto_core::agent::context_report::PromptPartKind::CapabilityContext
+    )));
+    assert!(parts[0].1.contains("<identity>"));
+    assert!(!parts[0].1.contains("<memory_policy>"));
+    assert!(parts[1].1.contains("<memory_policy>"));
+    assert!(parts[1].1.contains("<session_identity_policy>"));
+}
+
 const CONTROL_CHARACTERS: [char; 5] = ['\r', '\t', '\0', '\u{1b}', '\u{7}'];
 
 #[test]
@@ -340,8 +362,9 @@ fn seatbelt_policies_state_the_read_only_git_metadata() {
             prompt.contains("`.git/hooks` are read-only in the sandbox")
                 && prompt.contains("`git config` without `--global`")
                 && prompt.contains("`require_escalated`")
-                && prompt.contains("`sandbox_denied:` list")
-                && prompt.contains("denied read on the read denylist"),
+                && prompt.contains("`sandbox_denied:` operations")
+                && prompt.contains("a listed denial alone does not prove the cause of failure")
+                && prompt.contains("denied read on the denylist"),
             "{prompt}"
         );
     }

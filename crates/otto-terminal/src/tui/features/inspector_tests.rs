@@ -22,6 +22,7 @@ fn inspector_reuses_context_basis_search_and_full_preview() {
             text: text.into(),
             tokens,
             position: Some(0),
+            prompt_kind: None,
         }],
     };
     let mut inspector = Inspector::new(&[]);

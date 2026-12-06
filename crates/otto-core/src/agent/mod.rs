@@ -30,6 +30,7 @@ pub mod budget;
 mod capabilities;
 pub mod compaction;
 pub mod compaction_select;
+pub mod context_cost;
 pub mod context_estimate;
 pub mod context_exclusion;
 pub mod context_report;
@@ -118,9 +119,9 @@ pub struct Options {
     pub model: String,
     pub provider_name: String,
     pub system_prompt: String,
-    /// Labeled pieces of `system_prompt`, for the context report only. They
-    /// are ignored unless they concatenate to `system_prompt` exactly.
-    pub system_prompt_parts: Vec<(String, String)>,
+    /// Typed pieces of the static `system_prompt`, for the context report only.
+    /// Ignored unless they concatenate to a prefix of the final request prompt.
+    pub system_prompt_parts: Vec<(context_report::PromptPartKind, String)>,
     pub thinking: String,
     /// Conversation identifier sent as `Request::cache_key`; empty means none.
     pub cache_key: String,

@@ -16,8 +16,14 @@ async fn the_context_report_lists_what_the_next_request_sends() {
         Options {
             system_prompt: "base\n## Skills\nnone".into(),
             system_prompt_parts: vec![
-                ("Base".into(), "base\n".into()),
-                ("Skills".into(), "## Skills\nnone".into()),
+                (
+                    crate::agent::context_report::PromptPartKind::CoreInstructions,
+                    "base\n".into(),
+                ),
+                (
+                    crate::agent::context_report::PromptPartKind::Skills,
+                    "## Skills\nnone".into(),
+                ),
             ],
             memory: Some(Arc::new(FakeMemory::with_records(one_record()))),
             compaction: CompactionSettings {
@@ -49,7 +55,7 @@ async fn the_context_report_lists_what_the_next_request_sends() {
     };
     let prompt = section(SectionKind::SystemPrompt);
     let labels: Vec<&str> = prompt.items.iter().map(|i| i.label.as_str()).collect();
-    assert_eq!(labels, ["Base", "Skills"]);
+    assert_eq!(labels, ["Core instructions", "Skills"]);
     let text: String = prompt.items.iter().map(|i| i.text.as_str()).collect();
     assert_eq!(text, "base\n## Skills\nnone");
 
@@ -86,7 +92,10 @@ async fn prompt_parts_that_do_not_match_the_prompt_fall_back_to_one_part() {
         MemorySession::new(),
         Options {
             system_prompt: "the real prompt".into(),
-            system_prompt_parts: vec![("Base".into(), "something else".into())],
+            system_prompt_parts: vec![(
+                crate::agent::context_report::PromptPartKind::CoreInstructions,
+                "something else".into(),
+            )],
             ..options()
         },
     );

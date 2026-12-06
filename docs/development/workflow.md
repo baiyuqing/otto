@@ -107,8 +107,8 @@ confirmation; opening it ends the task.
 
 ### Code limits
 
-`scripts/code-limits.mjs` enforces the size and file-name rules of
-[AGENTS.md](../../AGENTS.md#code-size-and-naming) on code files (`.rs`, `.go`,
+[The code-limits checker](../../scripts/code-limits.mjs) enforces size and
+file-name rules on code files (`.rs`, `.go`,
 `.js`, `.mjs`, `.py`, `.sh`): at most 800 lines per file, at most 200 Unicode
 code points per line, and no file or Rust module named `utils`, `util`,
 `helpers`, `helper`, `common`, `misc`, `types` or `config`. A Rust `mod.rs`

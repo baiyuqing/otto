@@ -102,13 +102,13 @@ fn drawn(app: &mut App, width: u16, height: u16) -> ratatui::buffer::Buffer {
     terminal.backend().buffer().clone()
 }
 
-/// The first row whose leftmost transcript cell carries the prompt band.
-fn banded_row(buffer: &ratatui::buffer::Buffer, width: u16, height: u16) -> Option<u16> {
+/// Find the row displaying the prompt marker in the rendered frame.
+fn prompt_row(buffer: &ratatui::buffer::Buffer, width: u16, height: u16) -> Option<u16> {
     (0..height).find(|y| {
         (SIDE_MARGIN..width - SIDE_MARGIN).any(|x| {
             buffer
                 .cell((x, *y))
-                .is_some_and(|cell| cell.bg == transcript::PROMPT_BACKGROUND)
+                .is_some_and(|cell| cell.symbol() == "❯")
         })
     })
 }

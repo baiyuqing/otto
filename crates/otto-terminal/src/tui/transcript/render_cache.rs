@@ -125,6 +125,28 @@ impl RenderCache {
         window
     }
 
+    pub(crate) fn width(&self) -> usize {
+        self.width
+    }
+
+    pub(crate) fn entry_len(&self, index: usize) -> usize {
+        self.entries[index].lines.len()
+    }
+
+    /// Entry and row within its rendered block, excluding separator rows.
+    pub(crate) fn entry_at(&self, row: usize) -> Option<(usize, usize)> {
+        let mut position = 0;
+        for block in &self.blocks {
+            position += usize::from(block.separator);
+            let end = position + self.entries[block.index].lines.len();
+            if row >= position && row < end {
+                return Some((block.index, row - position));
+            }
+            position = end;
+        }
+        None
+    }
+
     /// Number of entry renders `sync` has performed so far.
     #[cfg(test)]
     pub(crate) fn rendered_count(&self) -> usize {

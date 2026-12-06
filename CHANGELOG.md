@@ -10,6 +10,10 @@ commit ledger; Git and release tags retain the full history. See the
 - Open the read-only Session Inspector with `F5` to compare request context
   with the conversation timeline without leaving the current draft.
 
+- In the terminal UI, draft and sent prompts use the terminal’s default background.
+  Click the tool detail hint to expand or collapse output, just as with `Ctrl+O`;
+  dragging still selects text.
+
 - The terminal UI start screen shows a colored half-block `otto` wordmark with
   the version, the workspace and a help hint beside it (the hint column is
   omitted below 57 columns); the line REPL prints the same wordmark without

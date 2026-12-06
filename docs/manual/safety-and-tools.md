@@ -578,7 +578,10 @@ result within the current connection, refreshing when that connection changes.
 Explicit user choices and named-agent defaults do not require catalog selection.
 
 ChatGPT catalog requests use a separately maintained Codex catalog compatibility
-version, not Otto's release version. Successful nonempty results are saved to
+version, not Otto's release version. The service can return different model IDs
+for different client versions. Upgrading Otto to a build with a newer catalog
+version refreshes discovery without editing model configuration or deleting the cache.
+Successful nonempty results are saved to
 `~/.otto/cache/chatgpt-models.json` for three days, so later sessions can reuse
 them without a request. The cache is scoped to the endpoint, signed-in account
 and compatibility version; a change to any of these requires a fresh request.

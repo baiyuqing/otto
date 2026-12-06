@@ -64,7 +64,7 @@ const BETA_HEADER: &str = "responses=experimental";
 const ORIGINATOR: &str = "codex_cli_rs";
 /// Codex catalog compatibility version, independent of Otto's release version.
 /// Keep this aligned with the upstream catalog protocol Otto supports.
-const CATALOG_CLIENT_VERSION: &str = "0.163.0";
+const CATALOG_CLIENT_VERSION: &str = "0.174.0";
 
 /// Longest wait for the TCP connect and TLS handshake.
 const CONNECT_TIMEOUT: Duration = Duration::from_secs(30);

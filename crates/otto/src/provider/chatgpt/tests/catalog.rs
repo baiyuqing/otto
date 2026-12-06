@@ -21,7 +21,7 @@ async fn catalog_uses_subscription_auth_and_official_models_shape() {
     assert_eq!(catalog.models[0].metadata["description"], "[REDACTED]");
     let requests = server.requests();
     assert_eq!(requests.len(), 1);
-    assert_eq!(requests[0].target, "/models?client_version=0.163.0");
+    assert_eq!(requests[0].target, "/models?client_version=0.174.0");
     assert_eq!(
         requests[0].header("authorization"),
         "Bearer catalog-access-secret"
@@ -29,6 +29,38 @@ async fn catalog_uses_subscription_auth_and_official_models_shape() {
     assert_eq!(
         requests[0].header("chatgpt-account-id"),
         "catalog-account-secret"
+    );
+}
+
+#[tokio::test]
+async fn discovery_refreshes_a_fresh_previous_version_cache() {
+    let server = testserver::spawn(|req| {
+        if req.target == "/models?client_version=0.163.0" {
+            testserver::json_response(r#"{"models":[{"slug":"fixture-old"}]}"#)
+        } else {
+            testserver::json_response(r#"{"models":[{"slug":"fixture-new","visibility":"list","input_modalities":["text"]}]}"#)
+        }
+    }).await;
+    let directory = tempfile::tempdir().unwrap();
+    let path = directory.path().join("models.json");
+    let client = trusted_test_client(&server.url, static_tokens("access"), "account")
+        .with_catalog_cache(path.clone());
+    let old_identity =
+        crate::provider::catalog_cache::identity(&client.base_url, "account", "0.163.0");
+    let old_catalog = serde_json::from_value(
+        serde_json::json!({"models":[{"id":"fixture-old","metadata":{}}],"omitted":0}),
+    )
+    .unwrap();
+    crate::provider::catalog_cache::store(&path, old_identity.clone(), &old_catalog);
+    assert!(crate::provider::catalog_cache::load(&path, &old_identity).is_some());
+    for _ in 0..2 {
+        let catalog = client.catalog(&CancellationToken::new()).await.unwrap();
+        assert_eq!(catalog.models[0].id, "fixture-new");
+    }
+    assert_eq!(
+        server.count(),
+        1,
+        "replace the old catalog once, then reuse the new one"
     );
 }
 

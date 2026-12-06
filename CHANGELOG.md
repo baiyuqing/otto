@@ -7,6 +7,9 @@ commit ledger; Git and release tags retain the full history. See the
 
 ## Unreleased
 
+- ChatGPT model discovery now requests the newer Codex catalog. On first discovery
+  after upgrading, Otto refreshes the previous version's cache automatically.
+
 - Workflow guidance now uses concise selection rules instead of six always-loaded
   examples. It recommends delegation only when available and keeps status checks,
   human gate handoffs and no-session notification limits explicit.

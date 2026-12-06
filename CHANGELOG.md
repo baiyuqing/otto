@@ -9,9 +9,10 @@ commit ledger; Git and release tags retain the full history. See the
 
 - Agents that exchange messages through Rex panes now mark them with an
   `[agent-message …]` header that names the sender, its pane, a message `id`
-  and, in a reply, `in-reply-to`. Otto's `rex` skill writes the header and the
-  system prompt reads such input as the other agent's message, not as the
-  user's instruction. The header is an unverified convention; see
+  and, in a reply, `in-reply-to`. The new bundled `agent-message` skill writes
+  the header, and the system prompt reads such input as the other agent's
+  message, not as the user's instruction. The `rex` skill is unchanged. The
+  header is an unverified convention; see
   [Messages between agents in Rex panes](docs/manual/interactive-use.md#messages-between-agents-in-rex-panes).
 
 - The local chat now shows which memories automatic recall returned before the

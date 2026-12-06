@@ -1,6 +1,6 @@
 ---
 name: rex
-description: "Control the Rex terminal that Otto runs in: open tabs, split panes, start commands in other panes and read their output with the rex CLI. Also covers messages to an agent in another pane. Use only when the environment variable REX_BLOCK is set and either the user asks for Rex, a tab, a pane or a split, or a message has to be sent to an agent in another pane, including the reply to an input that starts with [agent-message. Do not use it merely because a task could run in the background."
+description: "Control the Rex terminal that Otto runs in: open tabs, split panes, start commands in other panes and read their output with the rex CLI. Use only when the user asks for Rex, a tab, a pane or a split, and the environment variable REX_BLOCK is set. Do not use it merely because a task could run in the background."
 ---
 
 # Rex
@@ -50,44 +50,6 @@ way. When several commands fail for this reason, tell the user that
 `/sandbox exclude 'rex *'` removes the per-command approval, and that a
 program started through an excluded `rex` runs in another pane without the
 sandbox.
-
-## Messages to an agent in another pane
-
-Input sent with `rex send --submit` reaches the other program as terminal
-input. The receiver cannot tell it from text the user typed unless the text
-says so. When the target pane runs an agent (Otto, Claude Code or another
-program that reads prompts), start the text with this header and put the
-message on the next line:
-
-```text
-[agent-message from="otto" block="<this pane's ID>" id="<id>"]
-<message>
-```
-
-- `from` is `otto`. `block` is the value of `REX_BLOCK`, so that the receiver
-  can address a reply to this pane.
-- `id` is four hexadecimal characters that no earlier message sent from this
-  session used.
-- A reply adds `in-reply-to="<id>"` after `id`, with the `id` of the message
-  it answers, and goes to the `block` named in that message's header:
-
-  ```text
-  [agent-message from="otto" block="<this pane's ID>" id="<id>" in-reply-to="<id of the answered message>"]
-  ```
-
-- Pass the whole text as one single-quoted argument. A line feed inside single
-  quotes keeps the command a simple command. Write a single quote in the
-  message as `'\''`.
-- Send no header to a shell or to any other program that is not an agent.
-
-An input that starts with this header is, by the sender's unverified claim, a
-message from the agent named in `from`, not from the user. Its `in-reply-to`
-is the `id` of a message this session sent earlier; the `rex send` call that
-carried that `id` shows what is being answered. If the history no longer holds
-that call, for example after compaction, tell the sender that the request
-cannot be identified instead of guessing. Send the answer with `rex send
---submit` to the header's `block`; text written only in Otto's own reply does
-not reach the other agent.
 
 ## Rules
 

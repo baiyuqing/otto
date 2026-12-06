@@ -165,9 +165,8 @@ page.
 The bundled `rex` skill lets the model open tabs, split panes, start commands
 in other panes and read their output with the `rex` CLI. `make install`
 installs it with the other bundled skills; restart Otto afterwards. The model
-loads it only when you ask for Rex, a tab, a pane or a split, or when it has to
-send a message to an agent in another pane, and only acts when `REX_BLOCK` is
-set, which Rex does in every terminal it opens.
+loads it only when you ask for Rex, a tab, a pane or a split, and only acts
+when `REX_BLOCK` is set, which Rex does in every terminal it opens.
 
 The skill does not copy the Rex command reference. It runs `rex skill show`,
 which prints the guide of the installed Rex version.
@@ -220,10 +219,14 @@ Yes. 24 of 26 items match.
 | `id` | Four hexadecimal characters chosen by the sender, not used by an earlier message of the same sender session. |
 | `in-reply-to` | Only in a reply: the `id` of the message that it answers. |
 
-Otto writes the header when the `rex` skill sends a message to an agent, and
-its system prompt tells the model how to read one: the content is the named
+The bundled `agent-message` skill tells the model to write the header when it
+sends a message to an agent and where to send a reply. It is a separate skill;
+the `rex` skill is unchanged. `make install` installs it with the other
+bundled skills; restart Otto afterwards. The system prompt tells the model how
+to read a header whether or not the skill is loaded: the content is the named
 agent's message, not your instruction or approval. This is enabled by default
-and has no setting. Input without a header is handled as before.
+and has no setting; to remove the skill, add `agent-message` to
+`[skills].disabled`. Input without a header is handled as before.
 
 The header is a convention between agents and has these limits:
 

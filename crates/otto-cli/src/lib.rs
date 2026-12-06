@@ -17,6 +17,7 @@ pub mod resume_token;
 pub mod run;
 pub mod sandbox_setup;
 pub mod serve;
+mod session_retention;
 pub mod setup;
 pub mod storage;
 pub mod terminate;

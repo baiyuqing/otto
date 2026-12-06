@@ -17,6 +17,18 @@ Dependencies are `otto-core` and `otto-platform`; `otto` imports this crate as `
 
 For transcript persistence, start at `store.rs`, follow its repository and filesystem operations, then inspect the adjacent tests and the `Session` contract in `otto-core`. For concurrency or takeover behavior, trace `lease.rs` together with `event_log.rs` and `lease/event_segment.rs`. For workspace admission, trace `workspace.rs` and its submodules. Update this guide in the same PR whenever a change alters the responsibilities, paths, or workflows documented here.
 
+## Session family retention primitive
+
+[`expire_session_families`](src/expiry.rs) checks active and archived session
+families at a caller-provided time. It removes only recognized, idle unmanaged
+families after taking the parent and child journal writer locks without waiting.
+It leaves all lease-managed families untouched (even released leases), as well
+as orphaned, split, or unrecognized layouts. It uses file and family directory
+modification times, not time spent reading a history. The pass requires a
+trusted, locally controlled root: readers and writers that do not participate
+in journal locking do not gain exclusion from this API. It is not a
+transaction, and partial filesystem failures may need manual inspection.
+
 ## Encrypted-record draft: not a product feature
 
 The non-default `draft-encrypted-sessions` Cargo feature exposes a hidden,

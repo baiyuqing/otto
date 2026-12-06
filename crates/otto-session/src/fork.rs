@@ -92,6 +92,8 @@ pub(crate) fn fork_with(
     publish: &dyn PublishOps,
 ) -> Result<Forked, ForkError> {
     let mut file = open_path_journal(driver, source, JournalOpen::ReadOnly)?;
+    use crate::expiry::admission::{admission_error, admit_read};
+    admit_read(source, &file.metadata().map_err(admission_error)?)?;
     reject_oversized_session_file(file.as_ref())?;
     let decoded = decode_pi_file_read_only(file.as_mut())?;
     drop(file);

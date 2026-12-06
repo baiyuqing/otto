@@ -12,6 +12,27 @@ keeps its own storage root, separate from Pi:
 ~/.otto/sessions/<workspace-key>/<session-id>.jsonl
 ```
 
+### Seven-day history retention
+
+Normal and manually archived histories expire after **168 hours of inactivity**.
+The parent and its child journals form one family: recent activity in a child
+keeps the parent, and a running writer protects the family. Merely listing or
+reading an idle history does not restart the clock. An expired history cannot
+be resumed, even between cleanup passes. Archiving is not a backup; export any
+history you need to keep before upgrading.
+
+**Shared session directories:** stop every Otto instance that can access the
+same session root, upgrade all of them, and only then restart them. Do not run an
+older binary on that root afterward: it does not honor the new deletion claim.
+The first startup may permanently remove histories already older than seven days.
+
+The local TUI, REPL, server and stdio ACP check their session root at startup
+and again one minute after each completed pass. If Otto is stopped, files may
+remain on disk until the next pass. Cleanup never assumes an unknown owner is
+dead merely because its heartbeat is old. Ambiguous ownership, unexpected files
+or a split family are left alone rather than deleted. This policy concerns the
+session history, not saved memories, exports or backups.
+
 For record types, payloads and model-context visibility, see the
 [Session JSONL reference](#session-jsonl-reference). The lifecycle sections below
 cover opening, archiving, forking and recovering sessions.

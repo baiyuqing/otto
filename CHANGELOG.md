@@ -7,6 +7,10 @@ commit ledger; Git and release tags retain the full history. See the
 
 ## Unreleased
 
+- Local session history, including archives, expires after seven days of family
+  inactivity. Stop and upgrade all instances sharing a session directory before
+  restarting; older versions must not access it afterward.
+
 - Agents can search earlier messages on the current conversation branch with
   `session_recall` and read matching records to check details after compaction.
 

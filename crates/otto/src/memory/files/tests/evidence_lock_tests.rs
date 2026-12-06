@@ -41,12 +41,12 @@ fn automatic_reconcile_distinguishes_lock_failure_write_and_clean_read() {
     };
     let held = acquire(store.root(), Duration::ZERO).unwrap();
     assert_eq!(
-        store.retrieve_for_turn(&query, &observe).unwrap_err().kind,
+        store.recall(&query, Some(&observe)).unwrap_err().kind,
         ErrorKind::Busy
     );
     drop(held);
-    store.retrieve_for_turn(&query, &observe).unwrap();
-    store.retrieve_for_turn(&query, &observe).unwrap();
+    store.recall(&query, Some(&observe)).unwrap();
+    store.recall(&query, Some(&observe)).unwrap();
     assert_eq!(
         *observations.lock().unwrap(),
         [
@@ -80,12 +80,12 @@ fn automatic_reconcile_fixture_latency_distribution() {
 
         let held = acquire(store.root(), Duration::ZERO).unwrap();
         assert_eq!(
-            store.retrieve_for_turn(&query, &observe).unwrap_err().kind,
+            store.recall(&query, Some(&observe)).unwrap_err().kind,
             ErrorKind::Busy
         );
         drop(held);
-        store.retrieve_for_turn(&query, &observe).unwrap();
-        store.retrieve_for_turn(&query, &observe).unwrap();
+        store.recall(&query, Some(&observe)).unwrap();
+        store.recall(&query, Some(&observe)).unwrap();
     }
 
     let samples = samples.lock().unwrap();

@@ -180,8 +180,11 @@ impl MemoryRecall for FixedRecall {
                 key: RECORD_KEY_MARKER.into(),
                 text: RECORD_TEXT_MARKER.into(),
                 standing: false,
+                topic: String::new(),
+                in_project_file: false,
             }],
             used_tokens: 10,
+            project: None,
         })
     }
 }

@@ -32,6 +32,16 @@ pub(super) struct RetrievalCandidate {
     lexical: usize,
 }
 
+impl RetrievalCandidate {
+    pub(super) fn is_workspace(&self) -> bool {
+        self.workspace
+    }
+
+    pub(super) fn is_standing(&self) -> bool {
+        self.baseline
+    }
+}
+
 fn corrupt() -> Error {
     Error::new(ErrorKind::Corrupt)
 }
@@ -52,7 +62,7 @@ fn make_candidate(record: Record, baseline: bool, lexical: usize) -> RetrievalCa
 
 /// Splits the validated scope set into its single user scope and its optional
 /// workspace scope.
-fn retrieval_scopes(scopes: &[Scope]) -> (Scope, Option<Scope>) {
+pub(super) fn retrieval_scopes(scopes: &[Scope]) -> (Scope, Option<Scope>) {
     let mut user = Scope::default();
     let mut workspace = None;
     for scope in scopes {
@@ -276,21 +286,13 @@ fn estimate_tokens(estimator: Option<TokenEstimator>, text: &str) -> usize {
 impl FileStore {
     /// Ranks the records one recall should see, paging by an opaque cursor.
     pub fn retrieve(&self, request: &RetrievalRequest) -> Result<RetrievalResult> {
-        self.retrieve_inner(request, None)
-    }
-
-    pub(super) fn retrieve_inner(
-        &self,
-        request: &RetrievalRequest,
-        observer: Option<&otto_core::agent::memory::MemoryObserver>,
-    ) -> Result<RetrievalResult> {
         validate_retrieval_request(request)?;
         let terms = query_terms(&request.query)?;
         let fingerprint = fingerprint_retrieval(request);
         let cursor = decode_retrieval_cursor(&request.cursor, &fingerprint)?;
         let start = cursor.as_ref().map_or(0, |cursor| cursor.ordinal);
 
-        let snapshot = self.snapshot_inner(observer)?;
+        let snapshot = self.snapshot()?;
         let (candidates, _) = rank_snapshot(&snapshot, request, &terms);
         if start > candidates.len()
             || (start > 0
@@ -352,6 +354,7 @@ pub(super) fn select_page(
             result.matches.push(RetrievalMatch {
                 record: candidate.record.clone(),
                 standing: true,
+                in_project_file: false,
             });
             continue;
         }
@@ -375,6 +378,7 @@ pub(super) fn select_page(
         result.matches.push(RetrievalMatch {
             record: candidate.record.clone(),
             standing: false,
+            in_project_file: false,
         });
         plain += 1;
         result.used_tokens += estimate;

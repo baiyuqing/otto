@@ -7,6 +7,13 @@ commit ledger; Git and release tags retain the full history. See the
 
 ## Unreleased
 
+- Automatic memory recall now sends the project's `MEMORY.md` to the model: all
+  active workspace records, one line each, grouped by topic and ordered by
+  creation time, byte-identical to the file when the recall token budget is not
+  exceeded. `max_results` now limits only user-scope records; `recall_tokens`
+  cuts the project text at a record boundary and a notice states how many
+  records were not sent. `MEMORY.md` no longer contains source or record links.
+
 - Local diagnostics and Prometheus metrics distinguish automatic memory recall
   latency from rendering and per-provider-step lifecycle checks. No record
   identifiers or content are included in these measurements.

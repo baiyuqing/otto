@@ -132,9 +132,10 @@ impl<P: Provider, T: ToolExecutor, S: Session> Agent<P, T, S> {
         match result {
             Ok(result) => {
                 let started = self.memory_started();
-                let rendered = render_memory_context(&result.records);
+                let rendered = render_memory_context(&result.records, result.project.as_ref());
                 state.memory_context = self.redactor.redact_string(&rendered);
                 self.memory_sample(MemoryStage::Render, MemoryOutcome::Success, started);
+                state.memory_project = result.project;
                 state.memory_record_ids = result
                     .records
                     .iter()
@@ -262,7 +263,7 @@ impl<P: Provider, T: ToolExecutor, S: Session> Agent<P, T, S> {
                 active.push(record.clone());
             }
         }
-        let rendered = render_memory_context(&active);
+        let rendered = render_memory_context(&active, state.memory_project.as_ref());
         state.memory_context = self.redactor.redact_string(&rendered);
         recall.bodies_redacted = state.memory_context != rendered;
         state.memory_record_ids = active.iter().map(|record| record.id.clone()).collect();

@@ -229,7 +229,9 @@ async fn recall_injects_every_standing_record_outside_the_limit() {
 
     let records = agent_recall(&binding, "cargo", 12).await;
     assert_eq!(records.iter().filter(|r| r.standing).count(), 20);
-    assert_eq!(records.iter().filter(|r| !r.standing).count(), 12);
+    // `limit` bounds user-scope records only; the 15 workspace records are
+    // all project records. See `project_recall`.
+    assert_eq!(records.iter().filter(|r| !r.standing).count(), 15);
     assert!(records[..20].iter().all(|r| r.standing), "standing leads");
 }
 

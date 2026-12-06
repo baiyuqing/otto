@@ -27,11 +27,12 @@ pub(crate) fn valid_evidence_id(id: &str) -> bool {
 mod history;
 mod inspector;
 mod lifecycle;
+mod recall_select;
 pub(super) mod recall_trial;
 mod records;
 mod retrieve;
 mod workspace_index;
-pub(crate) use workspace_index::scope_directory;
+pub(crate) use workspace_index::{project_display_path, scope_directory};
 #[cfg(test)]
 mod tests;
 
@@ -646,19 +647,19 @@ impl crate::memory::MemoryStore for FileStore {
         FileStore::list_candidates(self, request)
     }
 
-    fn retrieve_for_turn(
-        &self,
-        request: &crate::memory::RetrievalRequest,
-        observer: &otto_core::agent::memory::MemoryObserver,
-    ) -> Result<crate::memory::RetrievalResult> {
-        self.retrieve_inner(request, Some(observer))
-    }
-
     fn retrieve(
         &self,
         request: &crate::memory::RetrievalRequest,
     ) -> Result<crate::memory::RetrievalResult> {
         FileStore::retrieve(self, request)
+    }
+
+    fn recall(
+        &self,
+        request: &crate::memory::RetrievalRequest,
+        observer: Option<&otto_core::agent::memory::MemoryObserver>,
+    ) -> Result<crate::memory::RecallRetrieval> {
+        FileStore::recall(self, request, observer)
     }
 
     fn upsert_within_standing_budget(

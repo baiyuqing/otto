@@ -43,7 +43,7 @@ fn workspace_index_rebuilds_on_open_and_ignores_finder_metadata() {
 }
 
 #[test]
-fn workspace_index_links_to_local_records_and_removes_forgotten_text() {
+fn workspace_index_lists_one_line_per_record_and_removes_forgotten_text() {
     let (_dir, store) = open_temp();
     let scope = Scope::new(NAMESPACE_WORKSPACE, "example");
     put(
@@ -64,9 +64,15 @@ fn workspace_index_links_to_local_records_and_removes_forgotten_text() {
     let content = fs::read_to_string(&index).expect("workspace memory index");
     assert!(content.contains("Edit the template first."));
     assert!(!content.contains("Private user note"));
-    let target = "../../records/note.md";
-    assert!(content.contains(&format!("({target})")));
-    assert!(index.parent().unwrap().join(target).is_file());
+    assert!(content.contains("\n## style\n\n- Edit the template first. (note)\n"));
+    assert!(!content.contains("Source:") && !content.contains("[record]"));
+    assert!(
+        index
+            .parent()
+            .unwrap()
+            .join("../../records/note.md")
+            .is_file()
+    );
     assert_eq!(
         fs::metadata(&index).unwrap().permissions().mode() & 0o777,
         0o600

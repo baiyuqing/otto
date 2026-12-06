@@ -60,14 +60,19 @@ pub trait MemoryStore: Send + Sync {
     fn get_candidate(&self, reference: &CandidateRef) -> Result<Candidate>;
     fn list_candidates(&self, request: &CandidateListRequest) -> Result<CandidatePage>;
     fn retrieve(&self, request: &RetrievalRequest) -> Result<RetrievalResult>;
-    /// Retrieve for an automatic agent turn. The file store adds local evidence timing.
-    #[doc(hidden)]
-    fn retrieve_for_turn(
+    /// Selects the records of one recall. A store without a generated
+    /// project memory file keeps the default: the ranking of `retrieve`, with
+    /// no project selection. `observer` is given for an automatic agent turn;
+    /// the file store reports its local evidence timing to it.
+    fn recall(
         &self,
         request: &RetrievalRequest,
-        _observer: &otto_core::agent::memory::MemoryObserver,
-    ) -> Result<RetrievalResult> {
-        self.retrieve(request)
+        _observer: Option<&otto_core::agent::memory::MemoryObserver>,
+    ) -> Result<super::RecallRetrieval> {
+        Ok(super::RecallRetrieval {
+            page: self.retrieve(request)?,
+            project: None,
+        })
     }
     fn upsert_within_standing_budget(&self, request: &UpsertRequest) -> Result<Record>;
     fn standing_usage(&self, user_scope: &Scope, now: DateTime<Utc>) -> Result<StandingUsage>;

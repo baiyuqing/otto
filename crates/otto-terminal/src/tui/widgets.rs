@@ -93,6 +93,13 @@ pub(crate) fn draw_surface(frame: &mut Frame, area: Rect, view: &View, state: &S
         chunks[0],
     );
 
+    let selected_style = if view.inspector.is_some() {
+        Style::default()
+            .fg(Color::Cyan)
+            .add_modifier(Modifier::BOLD)
+    } else {
+        SELECTED
+    };
     let body = chunks[1];
     let has_rows = !view.rows.is_empty();
     let selected_detail = view
@@ -148,7 +155,7 @@ pub(crate) fn draw_surface(frame: &mut Frame, area: Rect, view: &View, state: &S
             frame.render_stateful_widget(
                 Table::new(rows, widths)
                     .header(headers.style(header_style))
-                    .row_highlight_style(SELECTED)
+                    .row_highlight_style(selected_style)
                     .highlight_symbol(if focused { "› " } else { "  " }),
                 rect,
                 &mut TableState::default().with_selected(selected),
@@ -183,11 +190,15 @@ pub(crate) fn draw_surface(frame: &mut Frame, area: Rect, view: &View, state: &S
                             Style::default().fg(MUTED),
                         )));
                     }
-                    ListItem::new(lines).style(if selected { SELECTED } else { Style::default() })
+                    ListItem::new(lines).style(if selected {
+                        selected_style
+                    } else {
+                        Style::default()
+                    })
                 })
                 .collect();
             frame.render_stateful_widget(
-                List::new(items).highlight_style(SELECTED),
+                List::new(items).highlight_style(selected_style),
                 rect,
                 &mut ListState::default().with_selected(selected),
             );

@@ -7,6 +7,10 @@ mod collection;
 mod command_order_tests;
 mod commands;
 mod context;
+mod inspector;
+#[cfg(test)]
+mod inspector_tests;
+pub(crate) use inspector::Inspector;
 mod context_excluded;
 #[cfg(test)]
 mod context_tests;
@@ -26,6 +30,8 @@ use super::interaction::{Activation, View};
 
 pub(crate) trait Presenter: Send {
     fn key(&self) -> String;
+    /// Refresh the read-only current-transcript projection.
+    fn transcript(&mut self, _: &[crate::tui::entries::Entry]) {}
     /// Identifies nested surfaces that form one interaction and close together.
     fn flow_key(&self) -> String {
         self.key()

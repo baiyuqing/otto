@@ -13,6 +13,7 @@ use super::layout::{MIN_TERMINAL_HEIGHT, MIN_TERMINAL_WIDTH, SIDE_MARGIN};
 
 mod composer_view;
 mod footer;
+mod inspector_view;
 mod pinned_input_view;
 mod startup_logo;
 mod suggestions;
@@ -53,6 +54,9 @@ pub(crate) fn draw(frame: &mut Frame, app: &mut App) {
         );
         return;
     }
+    for surface in app.surfaces.iter_mut() {
+        surface.model.transcript(&app.entries);
+    }
     let connected = app.connected;
     match &mut app.screen {
         super::app::Screen::Workflow(page) => page.render(frame, area),
@@ -61,14 +65,22 @@ pub(crate) fn draw(frame: &mut Frame, app: &mut App) {
     }
     let active = app.active_view().zip(app.surfaces.top());
     if let Some((view, surface)) = active {
-        let panel = surface_panel_area(area);
+        let panel = if surface.model.flow_key() == "session-inspector" {
+            area
+        } else {
+            surface_panel_area(area)
+        };
         frame.render_widget(Clear, panel);
         frame.render_widget(
             Block::default()
                 .borders(Borders::ALL)
                 .border_type(BorderType::Rounded)
                 .border_style(Style::default().fg(Color::Cyan))
-                .style(Style::default().bg(Color::Black)),
+                .style(if surface.model.flow_key() == "session-inspector" {
+                    Style::default()
+                } else {
+                    Style::default().bg(Color::Black)
+                }),
             panel,
         );
         let inner = Rect {
@@ -77,7 +89,11 @@ pub(crate) fn draw(frame: &mut Frame, app: &mut App) {
             width: panel.width.saturating_sub(2),
             height: panel.height.saturating_sub(2),
         };
-        let geometry = super::widgets::draw_surface(frame, inner, &view, &surface.state);
+        let geometry = if view.inspector.is_some() {
+            inspector_view::draw(frame, inner, &view, &surface.state)
+        } else {
+            super::widgets::draw_surface(frame, inner, &view, &surface.state)
+        };
         app.geometry = geometry;
     }
 }

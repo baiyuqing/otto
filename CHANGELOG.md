@@ -7,6 +7,9 @@ commit ledger; Git and release tags retain the full history. See the
 
 ## Unreleased
 
+- Open the read-only Session Inspector with `F5` to compare request context
+  with the conversation timeline without leaving the current draft.
+
 - In the terminal UI, draft and sent prompts use the terminal’s default background.
   Click the tool detail hint to expand or collapse output, just as with `Ctrl+O`;
   dragging still selects text.

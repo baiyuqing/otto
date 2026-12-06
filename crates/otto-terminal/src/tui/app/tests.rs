@@ -1,3 +1,4 @@
+mod inspector;
 use super::*;
 mod workflow;
 mod workflow_detail;

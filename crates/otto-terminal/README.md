@@ -16,6 +16,25 @@ Dependencies are `otto`, `otto-core`, and `otto-client` (plus terminal/rendering
 
 For a user action, trace terminal input → interaction/app state → backend or `otto` controller → events/state → presenter/rendering. For attach mode, follow the backend into the attach transport and then back into the same UI interaction/render path.
 
+## Session Inspector
+
+F5 opens/closes the read-only Session Inspector from Chat without touching the
+composer draft or images. Tab and Shift+Tab switch Context/Timeline; arrows
+select, Enter expands a section or opens a scrollable detail document, and Esc
+returns. F5 also closes nested inspector details, but never covers an existing
+modal or observer. `/help` includes these bindings; `/context` remains unchanged.
+
+[`features/inspector.rs`](src/tui/features/inspector.rs) reuses the Context
+presenter's report, basis, search, order and excluded-item behavior. Its segmented
+bar shows selected-basis section estimates, not provider usage or capacity.
+[`render/inspector_view.rs`](src/tui/render/inspector_view.rs) adds foreground-only
+selection, tabs, and a split detail preview at 100 inner columns; narrower views
+use Enter drilldown. Timeline is rebuilt from the current TUI transcript, grouping
+entries by user turn and showing tools/results; it is not a historical provider
+request archive. Folded tool results are adjacent to their call, not independently
+timestamped events. Reopen to fetch a fresh Context report; Timeline updates live.
+No new runtime configuration, dependencies, persistence format or backend API.
+
 ## Verification
 
 Run `cargo test -p otto-terminal` for the crate, including its boundary test. The terminal PTY integration tests are owned by `otto-cli`: run `cargo test -p otto-cli --test tui_pty`, `cargo test -p otto-cli --test tui_attach_pty`, or `make test-tui` for both PTY targets. Use the focused test module nearest a changed interaction, presenter, or renderer before broader verification.

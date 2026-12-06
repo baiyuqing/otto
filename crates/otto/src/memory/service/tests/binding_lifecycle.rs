@@ -174,7 +174,7 @@ async fn lifecycle_on_a_closed_binding_fails_like_recall() {
         .await
         .expect_err("closed");
 
-    assert_eq!(error.0, ErrorKind::Closed.message());
+    assert_eq!(error.to_string(), ErrorKind::Closed.message());
 }
 
 /// Fails when a null service errors or reports a status other than `Unknown`.

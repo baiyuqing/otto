@@ -130,6 +130,7 @@ impl ServiceTool {
                     return Err(Error {
                         kind: ErrorKind::InvalidInput,
                         detail: "use either id or query, not both",
+                        diagnostic: None,
                     });
                 }
                 let items = if let Some(id) = id {

@@ -595,6 +595,12 @@ impl<P: Provider, T: ToolExecutor, S: Session> Agent<P, T, S> {
                 recall = self
                     .recall_for_turn(redacted, &mut state, emit, control)
                     .await;
+            } else {
+                self.memory_sample(
+                    super::memory::MemoryStage::Recall,
+                    super::memory::MemoryOutcome::Skipped,
+                    None,
+                );
             }
             if let (Some(sink), Some(message_id)) = (local_recall, recall_message) {
                 self.publish_local_recall(sink, message_id, recall.status, &state.recalled);

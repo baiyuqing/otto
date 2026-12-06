@@ -205,7 +205,7 @@ async fn port_lifecycle_fails_the_call_on_a_service_error() {
         .expect_err("service error");
 
     assert_eq!(
-        error.0,
+        error.to_string(),
         port::Error::new(port::ErrorKind::Unavailable).to_string()
     );
 }
@@ -244,7 +244,7 @@ async fn port_lifecycle_on_a_closed_binding_fails_with_the_closed_error() {
         .expect_err("closed");
 
     assert_eq!(
-        error.0,
+        error.to_string(),
         port::Error::new(port::ErrorKind::Closed).to_string()
     );
     assert_eq!(table.calls.load(Ordering::SeqCst), 0);

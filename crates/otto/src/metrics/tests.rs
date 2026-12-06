@@ -1,6 +1,9 @@
 use super::*;
 use std::sync::Arc;
 
+#[path = "memory_telemetry_tests.rs"]
+mod memory_telemetry;
+
 #[derive(Clone)]
 struct CapturedLog(Arc<Mutex<Vec<u8>>>);
 

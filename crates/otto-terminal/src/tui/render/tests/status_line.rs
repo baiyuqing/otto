@@ -65,7 +65,7 @@ async fn observer_hint_uses_the_configured_entry_key_not_the_back_key() {
         .expect("valid observer bindings");
         let footer = footer_text(&app);
         assert!(
-            footer.starts_with(&format!("Press {expected} to view sub-agent observer | ")),
+            footer.starts_with(&format!(" Press {expected} to view sub-agent observer  ")),
             "{footer}"
         );
         assert!(!footer.contains(back), "{footer}");
@@ -134,7 +134,7 @@ async fn footer_keeps_workspace_model_context_and_warnings_on_narrow_terminals()
         .pop()
         .unwrap();
     assert!(
-        row.contains("Disconnected | project sample | deepseek-v4-flash | ctx 50.0%"),
+        row.contains(" Disconnected   sample   deepseek-v4-flash  ▰▰▰▰▱▱▱▱ 50.0%"),
         "{row}"
     );
     assert!(!row.contains("tokens"), "{row}");
@@ -237,7 +237,6 @@ async fn footer_shows_runtime_and_session_status() {
     let narrow_rows = screen_rows(&mut app, MIN_TERMINAL_WIDTH, MIN_TERMINAL_HEIGHT);
     let narrow = narrow_rows.last().expect("narrow footer row");
     assert!(narrow.contains("gpt-alpha"), "{narrow}");
-    assert!(narrow.contains("project "), "{narrow}");
-    assert!(narrow.contains("ctx —"), "{narrow}");
+    assert!(narrow.contains("▱▱▱▱▱▱▱▱ —"), "{narrow}");
     assert!(!narrow.contains("tokens"), "{narrow}");
 }

@@ -11,6 +11,9 @@ commit ledger; Git and release tags retain the full history. See the
   the version, the workspace and a help hint beside it (the hint column is
   omitted below 57 columns); the line REPL prints the same wordmark without
   color.
+- The terminal UI footer shows the project and model as colored labels and
+  context use as an 8-cell bar (green below 70%, yellow from 70%, red from 90%);
+  approval mode `YOLO`/`NEVER` and an off or unavailable sandbox are red.
 - Bash no longer treats a shell lookup such as `command -v gh` as an external
   write. A subsequent command that actually creates a PR still requires review.
 

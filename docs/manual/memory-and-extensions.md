@@ -388,6 +388,18 @@ the [HTTP memory routes](http-api.md#memory-management). `show` reads an exact r
 `/remember` and `/memory forget <id>` apply immediately. Model writes create
 candidates; `/memory review <id> accept|reject` decides pending human reviews.
 
+### See recall as it happens
+
+In local terminal chat, send an ordinary message. As soon as automatic recall
+finishes, **Memory recall** shows what it returned, before the assistant's
+reply. Standing preferences and other returned records are listed separately.
+For built-in records, the short redacted preview helps distinguish entries
+with similar names. Use `Ctrl+O` for recall details. An empty result, a failed
+lookup, and recall not running are different states.
+No command or configuration switch is needed. These are recall results, not
+proof that the provider received a record or that the assistant followed it.
+The live display is local and is not replayed from session history.
+
 ### Inspect this workspace and the last sent request
 
 In a **local terminal** open `/memory workspace`. The project view lists the

@@ -51,8 +51,12 @@ pub struct Entry {
     /// Runtime-owned human-input identity; never part of user text.
     pub input_label: String,
     pub input_id: String,
+    /// Underlying user message ID, shared by all of its historical rows.
+    pub(crate) user_message_id: String,
     /// Live TUI projection only; never written into session history.
     pub approval: Option<otto_core::approval::Request>,
+    /// Local-only recall projection, never reconstructed from history.
+    pub recall: Option<otto_core::agent::memory::live::LiveRecall>,
     pub checkpoint_id: String,
     pub tokens_before: i64,
     pub tool_call_id: String,
@@ -222,6 +226,7 @@ pub(crate) fn entries_from_history(history: &[Message]) -> (Vec<Entry>, Usage) {
             let entry = entries.last_mut().expect("just pushed");
             entry.raw = std::mem::take(text);
             if message.role == Role::User {
+                entry.user_message_id.clone_from(&message.id);
                 let identity = if message.input_id.is_empty() {
                     "unknown"
                 } else {
@@ -265,6 +270,11 @@ pub(crate) fn entries_from_history(history: &[Message]) -> (Vec<Entry>, Usage) {
                     flush_text(&mut entries, &mut text, &mut text_ordinal, false);
                     entries.push(Entry {
                         raw: "[image]".into(),
+                        user_message_id: if message.role == Role::User {
+                            message.id.clone()
+                        } else {
+                            String::new()
+                        },
                         ..Entry::new(format!("{base_id}-image-{block_index}"), EntryKind::User)
                     });
                 }

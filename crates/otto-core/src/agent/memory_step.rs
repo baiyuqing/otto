@@ -5,16 +5,18 @@
 
 use std::collections::BTreeSet;
 
+use super::budget::BudgetScope;
 use super::context_report::WorkspaceRecallStatus;
-use super::memory::{RecallRequest, RecordLifecycle, RecordStatus, render_memory_context};
+use super::memory::live::{LiveRecall, RecallOutcome, RecallRow, RecallSink, RecallText};
+use super::memory::{RecallRequest, Record, RecordLifecycle, RecordStatus, render_memory_context};
 use super::memory_retraction::{
     RetractionReason, SummaryNotice, memory_request_text, render_retraction_block,
     select_retraction_notices, select_summary_notices,
 };
 use super::overflow::RunDispatchState;
 use super::workspace_recall::TurnRecallEvidence;
-use super::{Agent, Event, EventSink};
-use crate::model::Role;
+use super::{Agent, AgentError, Event, EventSink};
+use crate::model::{Block, Role};
 use crate::operation::OperationControl;
 use crate::provider::Provider;
 use crate::session::{MemoryRecordRef, Session};
@@ -54,6 +56,31 @@ fn summary_warning(notices: &[SummaryNotice]) -> String {
 }
 
 impl<P: Provider, T: ToolExecutor, S: Session> Agent<P, T, S> {
+    /// Runs a foreground turn with an optional local-only recall observer.
+    #[allow(clippy::too_many_arguments)]
+    pub async fn run_with_local_recall(
+        &self,
+        scope: BudgetScope,
+        user_text: &str,
+        images: Vec<Block>,
+        system_context: &str,
+        emit: EventSink<'_>,
+        control: &dyn OperationControl,
+        local_recall: Option<RecallSink<'_>>,
+    ) -> Result<(), AgentError> {
+        self.run_with_image_system_context_control_kind(
+            scope,
+            user_text,
+            images,
+            system_context,
+            emit,
+            control,
+            false,
+            local_recall,
+        )
+        .await
+    }
+
     pub(super) async fn recall_for_turn(
         &self,
         redacted: String,
@@ -96,9 +123,10 @@ impl<P: Provider, T: ToolExecutor, S: Session> Agent<P, T, S> {
                 state.recalled = result.records;
                 recall
             }
-            Err(error) => {
+            Err(_) => {
+                // Error details can contain a private query or backend payload.
                 emit(Event::MemoryWarning {
-                    message: error.to_string(),
+                    message: "Automatic memory recall failed".into(),
                 });
                 TurnRecallEvidence {
                     query: Some(request.query),
@@ -107,6 +135,43 @@ impl<P: Provider, T: ToolExecutor, S: Session> Agent<P, T, S> {
                 }
             }
         }
+    }
+
+    pub(super) fn publish_local_recall(
+        &self,
+        sink: RecallSink<'_>,
+        message_id: String,
+        status: WorkspaceRecallStatus,
+        records: &[Record],
+    ) {
+        let outcome = match status {
+            WorkspaceRecallStatus::NotRun => RecallOutcome::NotRun,
+            WorkspaceRecallStatus::Failed => RecallOutcome::Failed,
+            WorkspaceRecallStatus::Returned => {
+                let show_text = self
+                    .options
+                    .memory
+                    .as_ref()
+                    .is_some_and(|b| b.allows_local_recall_text());
+                RecallOutcome::Returned(
+                    records
+                        .iter()
+                        .map(|record| RecallRow {
+                            standing: record.standing,
+                            text: if show_text {
+                                RecallText::from_record(record, &self.redactor)
+                            } else {
+                                None
+                            },
+                        })
+                        .collect(),
+                )
+            }
+        };
+        sink(LiveRecall {
+            message_id,
+            outcome,
+        });
     }
 
     /// Refreshes `state.memory_context` and `state.retraction_context` for the

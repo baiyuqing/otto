@@ -50,33 +50,16 @@ impl Runner {
         emit: EventSink<'_>,
         cancel: &CancellationToken,
     ) -> Result<(), AgentError> {
-        let _output_lease = self.retain_temporary_outputs();
-        let control = Control::new(self.turn_deadline());
-        if cancel.is_cancelled() {
-            control.stop(OperationStopReason::UserCancellation);
-        }
-        let (events, received) = tokio::sync::mpsc::unbounded_channel();
-        let mut send = |event| {
-            let _ = events.send(event);
-        };
-        let mut collecting = self.collecting(&mut send);
-        let run = self.agent.run_with_budget(
-            scope,
+        self.run_with_local_recall(
             user_text,
-            None,
+            Vec::new(),
             system_context,
-            &mut collecting,
-            &control,
-        );
-        let result = self
-            .monitor_approvals(
-                drive_with_control(run, cancel, &control),
-                received,
-                &mut *emit,
-            )
-            .await;
-        self.report_lost_steering(&mut *emit).await;
-        result
+            scope,
+            emit,
+            cancel,
+            None,
+        )
+        .await
     }
 
     /// Runs one model-originated follow-up as display-only context.

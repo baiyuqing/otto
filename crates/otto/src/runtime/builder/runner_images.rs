@@ -36,6 +36,21 @@ impl Runner {
         emit: EventSink<'_>,
         cancel: &CancellationToken,
     ) -> Result<(), AgentError> {
+        self.run_with_local_recall(user_text, images, system_context, scope, emit, cancel, None)
+            .await
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    pub(crate) async fn run_with_local_recall(
+        &self,
+        user_text: &str,
+        images: Vec<Block>,
+        system_context: &str,
+        scope: BudgetScope,
+        emit: EventSink<'_>,
+        cancel: &CancellationToken,
+        recall: Option<otto_core::agent::memory::live::RecallSink<'_>>,
+    ) -> Result<(), AgentError> {
         self.validate_images(&images)?;
         let _output_lease = self.retain_temporary_outputs();
         let control = Control::new(self.turn_deadline());
@@ -47,13 +62,14 @@ impl Runner {
             let _ = events.send(event);
         };
         let mut collecting = self.collecting(&mut send);
-        let run = self.agent.run_with_images_budget(
+        let run = self.agent.run_with_local_recall(
             scope,
             user_text,
             images,
             system_context,
             &mut collecting,
             &control,
+            recall,
         );
         let result = self
             .monitor_approvals(

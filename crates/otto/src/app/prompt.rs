@@ -1,6 +1,7 @@
 //! Prompt turns, follow-ups, compaction entry points.
 
 use super::*;
+use otto_core::agent::memory::live::RecallSink;
 
 /// Why a follow-up was discarded when its turn ended while an approval waits.
 const APPROVAL_SKIP_NOTICE: &str = "An agent-scheduled follow-up was not run because this terminal turn ended while approval is pending. Retry it after resolving the approval.";
@@ -60,6 +61,29 @@ impl Controller {
             emit,
             cancel,
             images,
+            None,
+        )
+        .await
+    }
+
+    /// Runs the local TUI's foreground turn. Recall display is delivered only
+    /// through this call's private sink, not through ordinary events.
+    pub async fn prompt_with_local_recall(
+        &self,
+        text: &str,
+        emit: EventSink<'_>,
+        cancel: &CancellationToken,
+        images: Vec<otto_core::model::Block>,
+        recall: RecallSink<'_>,
+    ) -> Result<(), AgentError> {
+        self.prompt_with_images_system_context(
+            text,
+            "",
+            Some(otto_session::origin::Origin::terminal()),
+            emit,
+            cancel,
+            images,
+            Some(recall),
         )
         .await
     }
@@ -79,10 +103,12 @@ impl Controller {
             emit,
             cancel,
             Vec::new(),
+            None,
         )
         .await
     }
 
+    #[allow(clippy::too_many_arguments)]
     async fn prompt_with_images_system_context(
         &self,
         text: &str,
@@ -91,6 +117,7 @@ impl Controller {
         emit: EventSink<'_>,
         cancel: &CancellationToken,
         images: Vec<otto_core::model::Block>,
+        recall: Option<RecallSink<'_>>,
     ) -> Result<(), AgentError> {
         self.validate_images(&images)?;
         let _admission = self.begin_operation().map_err(AgentError::Other)?;
@@ -111,17 +138,26 @@ impl Controller {
             .as_ref()
             .map(|input| input.begin(runner.session().handle().as_ref()));
         if images.is_empty() {
-            self.run_prompt_step(&runner, text, system_context, &budget, &mut *emit, cancel)
-                .await?;
+            self.run_prompt_step_with_recall(
+                &runner,
+                text,
+                system_context,
+                &budget,
+                &mut *emit,
+                cancel,
+                recall,
+            )
+            .await?;
         } else {
             runner
-                .run_with_images_system_context(
+                .run_with_local_recall(
                     text,
                     images,
                     system_context,
                     BudgetScope::Shared(budget.clone()),
                     &mut *emit,
                     cancel,
+                    recall,
                 )
                 .await?;
         }
@@ -142,6 +178,21 @@ impl Controller {
         emit: EventSink<'_>,
         cancel: &CancellationToken,
     ) -> Result<(), AgentError> {
+        self.run_prompt_step_with_recall(runner, text, system_context, budget, emit, cancel, None)
+            .await
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    async fn run_prompt_step_with_recall(
+        &self,
+        runner: &Runner,
+        text: &str,
+        system_context: &str,
+        budget: &TurnBudget,
+        emit: EventSink<'_>,
+        cancel: &CancellationToken,
+        recall: Option<RecallSink<'_>>,
+    ) -> Result<(), AgentError> {
         let reporter = self.herdr_reporter();
         // Read the metadata only inside a Herdr pane: the read takes the
         // controller lock and loads the approval settings.
@@ -158,12 +209,14 @@ impl Controller {
             },
         };
         runner
-            .run_with_system_context(
+            .run_with_local_recall(
                 text,
+                Vec::new(),
                 system_context,
                 BudgetScope::Shared(budget.clone()),
                 &mut otto_platform::herdr::observing(emit, reporter.as_deref(), &session),
                 cancel,
+                recall,
             )
             .await
     }

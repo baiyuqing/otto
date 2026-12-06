@@ -397,7 +397,12 @@ fn the_workspace_root_is_searched_after_the_home_root() {
 fn bundled_skills_pass_discovery() {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../.otto/skills");
     let (catalog, warnings) = Catalog::discover(&[root]);
-    for name in ["rex", "rust-best-practices", "sandbox-setup"] {
+    for name in [
+        "agent-message",
+        "rex",
+        "rust-best-practices",
+        "sandbox-setup",
+    ] {
         assert!(
             catalog.lookup(name).is_some(),
             "bundled skill {name} was not discovered; warnings: {warnings:?}"

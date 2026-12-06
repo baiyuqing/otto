@@ -7,6 +7,8 @@ commit ledger; Git and release tags retain the full history. See the
 
 ## Unreleased
 
+- The TUI shows a temporary notice when a prompt is already active. Repeated attempts no longer add busy messages to the workspace.
+
 - Local session history, including archives, expires after seven days of family
   inactivity. Stop and upgrade all instances sharing a session directory before
   restarting; older versions must not access it afterward.

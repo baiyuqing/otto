@@ -88,7 +88,7 @@ impl<'a> Ui<'a> {
         self.app.finish_turn(turn_completion(&event.status));
         match event.status.as_str() {
             "error" if !followed.error_rendered => {
-                self.app.push_system(if event.error.is_empty() {
+                self.app.report_error(if event.error.is_empty() {
                     "turn failed"
                 } else {
                     &event.error

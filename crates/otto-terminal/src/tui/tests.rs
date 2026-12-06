@@ -295,6 +295,37 @@ async fn a_turn_scrolls_on_the_wheel_and_still_cancels_on_esc() {
 }
 
 #[tokio::test]
+async fn local_prompt_busy_does_not_append_to_the_transcript() {
+    let workspace = tempfile::tempdir().expect("workspace");
+    let sessions = tempfile::tempdir().expect("sessions");
+    let controller = otto::fixtures::controller(workspace.path(), sessions.path()).await;
+    let mut app = App::new(&app::Backend::Local(&controller));
+    let entries = app.entries.len();
+    let _active = controller.begin_operation().expect("hold prompt admission");
+    let mut terminal = Terminal::new(ratatui::backend::TestBackend::new(80, 24)).unwrap();
+    let (_send, mut keys) = mpsc::channel(4);
+    let cancel = CancellationToken::new();
+
+    for _ in 0..3 {
+        let result = run_turn(
+            &mut app,
+            &mut terminal,
+            &mut keys,
+            &controller,
+            &cancel,
+            "new prompt".into(),
+            None,
+            Vec::new(),
+        )
+        .await;
+        assert!(matches!(result, Err(ReplError::Turn { fatal: false, .. })));
+        assert!(!app.busy());
+        assert_eq!(app.composer_notice_lines(), [otto::app::PROMPT_ACTIVE]);
+        assert_eq!(app.entries.len(), entries);
+    }
+}
+
+#[tokio::test]
 async fn active_turn_commands_remain_queued_after_canceling_the_turn() {
     let workspace = tempfile::tempdir().expect("workspace");
     let sessions = tempfile::tempdir().expect("sessions");

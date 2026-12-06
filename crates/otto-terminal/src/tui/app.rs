@@ -103,6 +103,7 @@ pub(crate) enum Action {
 }
 
 struct ComposerNotice {
+    heading: &'static str,
     lines: Vec<String>,
     deadline: tokio::time::Instant,
 }
@@ -204,16 +205,43 @@ fn skill_state_completions(name: &str, prefix: &str) -> Vec<Suggestion> {
 
 impl App {
     pub(super) fn show_composer_notice(&mut self, message: &str) {
+        self.set_composer_notice("◆ UPDATED  ", message);
+    }
+
+    fn set_composer_notice(&mut self, heading: &'static str, message: &str) {
         self.composer_notice = Some(ComposerNotice {
+            heading,
             lines: message.lines().map(str::to_owned).collect(),
             deadline: tokio::time::Instant::now() + COMPOSER_NOTICE_LIFETIME,
         });
+    }
+
+    /// Route only the canonical admission rejection away from the transcript.
+    pub(super) fn show_prompt_busy(&mut self, message: &str) -> bool {
+        if message != otto::app::PROMPT_ACTIVE {
+            return false;
+        }
+        self.set_composer_notice("◆ BUSY  ", message);
+        true
+    }
+
+    pub(super) fn report_error(&mut self, message: impl Into<String>) {
+        let message = message.into();
+        if !self.show_prompt_busy(&message) {
+            self.push_system(message);
+        }
     }
 
     pub(super) fn composer_notice_lines(&self) -> &[String] {
         self.composer_notice
             .as_ref()
             .map_or(&[], |notice| &notice.lines)
+    }
+
+    pub(super) fn composer_notice_heading(&self) -> &'static str {
+        self.composer_notice
+            .as_ref()
+            .map_or("", |notice| notice.heading)
     }
 
     pub(super) fn expire_composer_notice(&mut self) -> bool {

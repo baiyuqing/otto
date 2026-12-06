@@ -111,7 +111,7 @@ impl App {
             }
             "compaction_warning" | "memory_warning" => self.push_system(event.error.clone()),
             "agent_error" => {
-                self.push_system(event.error.clone());
+                self.report_error(event.error.clone());
                 return true;
             }
             USER_MESSAGE => {

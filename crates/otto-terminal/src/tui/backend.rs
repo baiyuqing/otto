@@ -37,6 +37,7 @@ mod remote;
 pub(crate) use local::*;
 use local_command::*;
 pub(crate) use local_status::{LocalStatus, local_status};
+pub(super) use remote::is_remote_prompt_busy;
 use remote::*;
 
 #[derive(Clone)]

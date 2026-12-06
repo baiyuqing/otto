@@ -36,6 +36,7 @@ struct AttachedServer {
     requests: Arc<Mutex<Vec<String>>>,
     resumed_session: Arc<Mutex<String>>,
     unknown_send: bool,
+    send_conflict: Option<(&'static str, &'static str)>,
     wrong_metadata_session: bool,
     fail_history: bool,
 }
@@ -69,6 +70,11 @@ impl AttachedServer {
                     "/v1/sessions/s1/approvals/message" => axum::Json(serde_json::Value::Null).into_response(),
                     "/v1/sessions/s1/turns" => {
                         server.send.hold().await;
+                        if let Some((code, message)) = server.send_conflict {
+                            return (axum::http::StatusCode::CONFLICT, axum::Json(serde_json::json!({
+                                "error": {"code": code, "message": message}
+                            }))).into_response();
+                        }
                         let mut response = axum::response::Response::builder()
                             .header("content-type", "text/event-stream");
                         if !server.unknown_send {
@@ -279,6 +285,41 @@ async fn deferred_cancel_targets_accepted_turn_once_and_does_not_leak_to_next_se
     );
     assert_eq!(server.count("/turns"), 2);
     assert_eq!(server.count("/cancel"), 1);
+}
+
+#[tokio::test]
+async fn attached_prompt_busy_is_transient_but_other_conflicts_remain_visible() {
+    for (code, message) in [
+        ("turn_active", "a turn is already active for this session"),
+        (
+            "duplicate_input",
+            "input already admitted; reconcile before retrying",
+        ),
+    ] {
+        let server = AttachedServer {
+            send_conflict: Some((code, message)),
+            ..AttachedServer::default()
+        };
+        let remote = server.remote();
+        let cancellation = CancellationToken::new();
+        let mut ui = attached_ui(&remote, &cancellation).await;
+        let entries = ui.app.entries.len();
+        prompt(&mut ui, "new prompt");
+        server.send.reached(&mut ui).await;
+        server.send.release.notify_one();
+        settle(&mut ui).await;
+        assert!(ui.transport.is_idle());
+        assert!(ui.connection.is_connected());
+        assert!(!ui.app.busy());
+        if code == "turn_active" {
+            assert_eq!(ui.app.entries.len(), entries);
+            assert_eq!(ui.app.composer_notice_lines(), [otto::app::PROMPT_ACTIVE]);
+        } else {
+            assert!(ui.app.composer_notice_lines().is_empty());
+            assert_eq!(ui.app.entries.len(), entries + 1);
+            assert!(ui.app.entries.last().unwrap().raw.contains(message));
+        }
+    }
 }
 
 #[tokio::test]

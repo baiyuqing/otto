@@ -41,7 +41,7 @@ pub(super) fn composer_banner_lines(app: &App, width: u16, max_rows: u16) -> Vec
         .iter()
         .map(|text| {
             Line::from(vec![
-                Span::styled("◆ UPDATED  ", style),
+                Span::styled(app.composer_notice_heading(), style),
                 Span::styled(escape_single_line_text(text), style),
             ])
             .style(style)

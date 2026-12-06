@@ -143,6 +143,8 @@ pub(crate) struct App {
     pub selection: Option<Selection>,
     pub transcript_selection: super::transcript_selection::TranscriptSelection,
     pub show_details: bool,
+    /// Pressed hint cell; cleared on drag or unrelated input.
+    pub hint_press: Option<(u16, u16)>,
     pub tasks: Vec<Task>,
     pub(crate) screen: Screen,
     pub observer: super::observer::Observer,
@@ -261,6 +263,7 @@ impl App {
             selection: None,
             transcript_selection: Default::default(),
             show_details: false,
+            hint_press: None,
             tasks: Vec::new(),
             screen: Screen::Chat,
             observer: Default::default(),

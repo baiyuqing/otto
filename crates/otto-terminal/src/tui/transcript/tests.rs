@@ -14,6 +14,10 @@ fn rows(lines: &[Line<'_>]) -> Vec<String> {
     lines.iter().map(row_text).collect()
 }
 
+fn column_of(text: &str, needle: &str) -> usize {
+    text[..text.find(needle).expect("text contains needle")].width()
+}
+
 fn entry(kind: EntryKind, raw: &str) -> Entry {
     Entry {
         id: "e1".to_string(),
@@ -34,6 +38,53 @@ fn tool_entry(name: &str, args: &str, output: &str) -> Entry {
         tool_done: true,
         ..Entry::default()
     }
+}
+
+#[test]
+fn only_renderer_authored_tool_hints_are_clickable() {
+    let fake = entry(EntryKind::Assistant, "… +4 lines (Ctrl+O)");
+    let tool = tool_entry("bash", "{}", "one\ntwo\nthree\nfour\nfive\nsix\nseven");
+    let entries = vec![fake, tool];
+    let mut cache = render_cache::RenderCache::default();
+    cache.sync(&entries, false, 80);
+    let hint = (0..cache.row_count())
+        .find_map(|row| {
+            let line = cache.rows(row..row + 1);
+            let text = row_text(&line[0]);
+            text.find("(Ctrl+O)")
+                .map(|_| (row, column_of(&text, "(Ctrl+O)")))
+        })
+        .unwrap();
+    assert!(!tool_hint_at(&cache, &entries, false, hint.0, hint.1));
+    let real = (0..cache.row_count())
+        .find_map(|row| {
+            let line = cache.rows(row..row + 1);
+            let text = row_text(&line[0]);
+            text.rfind("(Ctrl+O)")
+                .filter(|_| row > hint.0)
+                .map(|byte| (row, text[..byte].width()))
+        })
+        .unwrap();
+    assert!(tool_hint_at(&cache, &entries, false, real.0, real.1));
+    assert!(!tool_hint_at(&cache, &entries, false, real.0, real.1 - 1));
+    assert!(!tool_hint_at(&cache, &entries, false, real.0, real.1 + 8));
+    cache.sync(&entries, true, 80);
+    let collapse = (0..cache.row_count())
+        .find_map(|row| {
+            let line = cache.rows(row..row + 1);
+            let text = row_text(&line[0]);
+            text.find("(Ctrl+O to collapse)")
+                .map(|_| (row, column_of(&text, "(Ctrl+O to collapse)")))
+        })
+        .unwrap();
+    assert!(tool_hint_at(&cache, &entries, true, collapse.0, collapse.1));
+    assert!(!tool_hint_at(
+        &cache,
+        &entries,
+        true,
+        collapse.0,
+        collapse.1 - 1
+    ));
 }
 
 #[test]
@@ -85,44 +136,40 @@ fn a_multi_line_prompt_keeps_its_own_line_breaks_under_one_marker() {
 }
 
 #[test]
-fn a_prompt_is_one_full_width_band_on_every_row() {
+fn prompts_have_no_background_on_wrapped_or_empty_padding_rows() {
     let rendered = entry_lines(&entry(EntryKind::User, "alpha bravo charlie"), false, 12);
     assert!(rendered.len() > 1, "expected a wrapped prompt");
     for line in &rendered {
-        assert_eq!(
-            row_text(line).width(),
-            12,
-            "a row short of the width breaks the band: {:?}",
-            row_text(line)
-        );
         for span in &line.spans {
-            assert_eq!(
-                span.style.bg,
-                Some(PROMPT_BACKGROUND),
-                "{:?} is not part of the band",
-                span.content
-            );
+            assert_eq!(span.style.bg, None, "{:?} has a background", span.content);
         }
+        assert!(line.style.bg.is_none());
+    }
+
+    let rendered = entry_lines(&entry(EntryKind::User, "集群数量极多"), false, 9);
+    assert_eq!(rows(&rendered).len(), 2);
+    for line in &rendered {
+        assert_eq!(line.width(), 9);
+        assert!(line.spans.iter().all(|span| span.style.bg.is_none()));
     }
 }
 
 #[test]
-fn a_cjk_prompt_row_is_banded_to_the_last_column() {
-    // Width 9 leaves a column no wide character fits into, which only
-    // the padding can close.
-    let rendered = entry_lines(&entry(EntryKind::User, "集群数量极多"), false, 9);
-    let visible = rows(&rendered);
+fn an_empty_prompt_line_keeps_its_marker_without_background() {
+    let rendered = entry_lines(&entry(EntryKind::User, "one\n\ntwo"), false, 40);
     assert_eq!(
-        visible.iter().map(|row| row.trim_end()).collect::<Vec<_>>(),
-        ["❯ 集群数", "  量极多"],
-        "the CJK prompt must render both rows"
+        rows(&rendered)
+            .iter()
+            .map(|row| row.trim_end())
+            .collect::<Vec<_>>(),
+        ["❯ one", "", "  two"]
     );
-    for line in &rendered {
-        assert_eq!(row_text(line).width(), 9, "{:?}", row_text(line));
-        for span in &line.spans {
-            assert_eq!(span.style.bg, Some(PROMPT_BACKGROUND));
-        }
-    }
+    assert!(
+        rendered
+            .iter()
+            .flat_map(|line| &line.spans)
+            .all(|span| span.style.bg.is_none())
+    );
 }
 
 #[test]
@@ -596,8 +643,8 @@ fn expanded_details_show_the_call_id_and_every_output_line() {
     let output: Vec<_> = rows[2..].iter().map(|row| row.trim()).collect();
     assert_eq!(
         output,
-        ["⎿ l1", "l2", "l3", "l4"],
-        "expanded output must retain every line in order"
+        ["⎿ l1", "l2", "l3", "l4", "(Ctrl+O to collapse)"],
+        "expanded output must retain every line in order before its renderer hint"
     );
     assert!(
         !rows.iter().any(|row| row.contains("ctrl+o")),

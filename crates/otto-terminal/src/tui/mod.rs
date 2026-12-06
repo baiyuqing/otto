@@ -546,6 +546,7 @@ async fn apply_input<B: Backend>(
             Ok(None)
         }
         TuiEvent::Key(key) => {
+            app.hint_press = None;
             app.selection = None;
             Ok(app.handle_key(key, backend, cancel))
         }
@@ -569,10 +570,30 @@ async fn apply_input<B: Backend>(
                 if phase == DragPhase::Start && !app.observer.toggle_at(col, row) {
                     app.observer.focus_at(col, row);
                 }
-            } else if let Some(text) = apply_selection(app, terminal, phase, col, row)?
-                && let Err(error) = selection::copy(&text)
-            {
-                app.push_system(format!("copy: {error}"));
+            } else {
+                // Only a completed click on the same real hint activates it;
+                // any movement keeps the normal selection and copy behavior.
+                let hint_press = phase == DragPhase::Start
+                    && app.transcript_selection.tool_hint_at(app, col, row);
+                if hint_press {
+                    app.hint_press = Some((col, row));
+                } else if phase == DragPhase::Start {
+                    app.hint_press = None;
+                } else if phase == DragPhase::Extend {
+                    app.hint_press = None;
+                }
+                let activated = phase == DragPhase::End
+                    && app.hint_press.take() == Some((col, row))
+                    && app.transcript_selection.tool_hint_at(app, col, row);
+                if activated {
+                    app.transcript_selection.reset();
+                    app.selection = None;
+                    app.show_details = !app.show_details;
+                } else if let Some(text) = apply_selection(app, terminal, phase, col, row)?
+                    && let Err(error) = selection::copy(&text)
+                {
+                    app.push_system(format!("copy: {error}"));
+                }
             }
             Ok(None)
         }

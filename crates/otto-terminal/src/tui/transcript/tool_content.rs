@@ -73,6 +73,7 @@ impl Outcome {
 struct Row {
     text: String,
     style: Style,
+    hint: bool,
 }
 
 /// The header and the result rows of a tool call in the default view.
@@ -85,6 +86,26 @@ pub(super) fn compact_lines(entry: &Entry, width: usize) -> Vec<Line<'static>> {
         width,
     ));
     lines
+}
+
+/// Offsets of actual overflow hints; output text with the same glyphs is not a hint.
+pub(super) fn hint_rows(entry: &Entry, width: usize) -> Vec<(usize, usize, usize)> {
+    let (marker, base) = tool_styles(entry);
+    let header = header_lines(entry, marker, width).len();
+    let columns = width.saturating_sub(gutter::RESULT_MARK.width()).max(1);
+    result_rows(entry, Outcome::of(entry), base)
+        .into_iter()
+        .enumerate()
+        .filter(|(_, row)| row.hint)
+        .filter_map(|(index, row)| {
+            let displayed = fit(&escape_single_line_text(&row.text), columns);
+            let hint = "(Ctrl+O)";
+            displayed.ends_with(hint).then(|| {
+                let start = gutter::RESULT_MARK.width() + displayed.width() - hint.width();
+                (header + index, start, start + hint.width())
+            })
+        })
+        .collect()
 }
 
 /// `⏺ name(argument)`, at most [`HEADER_ROWS`] rows. A longer argument is
@@ -157,7 +178,11 @@ fn main_argument(entry: &Entry) -> Option<String> {
 }
 
 fn result_rows(entry: &Entry, outcome: Outcome, base: Style) -> Vec<Row> {
-    let row = |text: String| Row { text, style: base };
+    let row = |text: String| Row {
+        text,
+        style: base,
+        hint: false,
+    };
     match outcome {
         Outcome::Running => vec![row("running".into())],
         Outcome::Succeeded => succeeded_rows(entry, base),
@@ -175,7 +200,13 @@ fn result_rows(entry: &Entry, outcome: Outcome, base: Style) -> Vec<Row> {
 
 fn succeeded_rows(entry: &Entry, base: Style) -> Vec<Row> {
     let output = entry.tool_output.as_str();
-    let summary = |text: String| vec![Row { text, style: base }];
+    let summary = |text: String| {
+        vec![Row {
+            text,
+            style: base,
+            hint: false,
+        }]
+    };
     match entry.tool_name.as_str() {
         "edit" | "write" => edit_rows(output, base),
         "bash" => {
@@ -216,6 +247,7 @@ fn edit_rows(output: &str, base: Style) -> Vec<Row> {
     let mut rows = vec![Row {
         text: diff_rows::summary(diff.added, diff.removed),
         style: base,
+        hint: false,
     }];
     for (kind, text) in diff_rows::format_rows(&diff.rows[..shown]) {
         let style = match kind {
@@ -223,7 +255,11 @@ fn edit_rows(output: &str, base: Style) -> Vec<Row> {
             RowKind::Removed => Style::default().fg(Color::Red),
             RowKind::Context | RowKind::Separator | RowKind::Note => base,
         };
-        rows.push(Row { text, style });
+        rows.push(Row {
+            text,
+            style,
+            hint: false,
+        });
     }
     if diff.rows.len() > shown {
         rows.push(overflow(diff.rows.len() - shown, base));
@@ -249,13 +285,18 @@ fn capped(lines: Vec<String>, cap: usize, style: Style) -> Vec<Row> {
         return vec![Row {
             text: NO_OUTPUT.into(),
             style,
+            hint: false,
         }];
     }
     let rest = lines.len().saturating_sub(cap);
     let mut rows: Vec<Row> = lines
         .into_iter()
         .take(cap)
-        .map(|text| Row { text, style })
+        .map(|text| Row {
+            text,
+            style,
+            hint: false,
+        })
         .collect();
     if rest > 0 {
         rows.push(overflow(rest, style));
@@ -270,6 +311,7 @@ fn overflow(count: usize, style: Style) -> Row {
             if count == 1 { "line" } else { "lines" }
         ),
         style,
+        hint: true,
     }
 }
 

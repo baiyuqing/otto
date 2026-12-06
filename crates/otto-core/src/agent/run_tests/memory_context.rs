@@ -17,6 +17,8 @@ pub(super) fn one_record() -> Vec<Record> {
         key: "editor".into(),
         text: "prefers vim".into(),
         standing: false,
+        topic: String::new(),
+        in_project_file: false,
     }]
 }
 

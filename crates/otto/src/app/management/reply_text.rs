@@ -19,8 +19,8 @@ fn memory_files(record: &crate::memory::Record) -> String {
     {
         let _ = write!(
             paths,
-            "\nProject index: ~/.otto/memory/workspaces/{}/MEMORY.md",
-            crate::memory::files::scope_directory(&record.scope.id)
+            "\nProject index: {}",
+            crate::memory::files::project_display_path(&record.scope.id)
         );
     }
     paths

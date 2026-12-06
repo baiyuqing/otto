@@ -9,7 +9,8 @@ use chrono::{DateTime, Utc};
 use otto_platform::fsops::{self, Dir};
 
 use super::evidence::evidence_status;
-use super::retrieve::{rank_snapshot, select_page};
+use super::recall_select::{Admit, RecallSelection, select_recall};
+use super::retrieve::rank_snapshot;
 use super::{FileStore, IdentityWire, Snapshot, check_identity_ids, parse_record, parse_tombstone};
 use crate::memory::Result as TrialResult;
 use crate::memory::guard::{DefaultGuard, guard_record};
@@ -20,6 +21,7 @@ use crate::memory::validate::validate_retrieval_request;
 use crate::memory::{
     Error, ErrorKind, NAMESPACE_USER, NAMESPACE_WORKSPACE, RetrievalRequest, Scope,
 };
+use otto_core::agent::memory::ProjectIndex;
 
 pub(in crate::memory) const FILE_BYTES: u64 = super::MAX_FILE_BYTES;
 pub(in crate::memory) const DIRECTORY_ENTRY_LIMIT: usize = 4096;
@@ -148,6 +150,7 @@ fn run_with_observer(
     let evidence = reconcile_in_memory(&mut snapshot, now)?;
     let mut measurements = Vec::new();
     for workspace in workspaces {
+        let workspace_id = workspace.id.clone();
         let request = RetrievalRequest {
             scopes: vec![user.clone(), workspace],
             include_baseline: true,
@@ -163,9 +166,15 @@ fn run_with_observer(
         };
         validate_retrieval_request(&request).map_err(unavailable)?;
         let (ranked, ranking) = rank_snapshot(&snapshot, &request, &[]);
-        let current = select_page(&request, &guard, &ranked, 0, false).map_err(unavailable)?;
-        observe(&current.page.matches);
-        let all_fit = select_page(&request, &guard, &ranked, 0, true).map_err(unavailable)?;
+        let current = select_recall(&snapshot, &request, &guard, &ranked, Admit::Within)
+            .map_err(unavailable)?;
+        observe(&current.matches());
+        let all_fit =
+            select_recall(&snapshot, &request, &guard, &ranked, Admit::All).map_err(unavailable)?;
+        let index = |selected: &RecallSelection| ProjectIndex {
+            path: super::workspace_index::project_display_path(&workspace_id),
+            omitted: selected.project_omitted,
+        };
         let incomplete = ranking.standing_rows_truncated
             || ranking.candidates_truncated
             || unreadable_record_files > 0
@@ -175,8 +184,20 @@ fn run_with_observer(
             candidates_truncated: ranking.candidates_truncated,
             workspace_replacements: (!incomplete).then_some(ranking.workspace_replacements),
             text_duplicates: (!incomplete).then_some(ranking.text_duplicates),
-            current: admission(&identity.database_id, current, limit, token_budget)?,
-            all_fit: admission(&identity.database_id, all_fit, usize::MAX, usize::MAX)?,
+            current: admission(
+                &identity.database_id,
+                &current,
+                Some(index(&current)),
+                limit,
+                token_budget,
+            )?,
+            all_fit: admission(
+                &identity.database_id,
+                &all_fit,
+                Some(index(&all_fit)),
+                usize::MAX,
+                usize::MAX,
+            )?,
             ..WorkspaceMeasurement::default()
         };
         for (record, status) in snapshot.records.iter().zip(&evidence) {
@@ -210,14 +231,17 @@ fn run_with_observer(
 
 fn admission(
     identity: &str,
-    selection: super::retrieve::Selection,
+    selected: &RecallSelection,
+    project: Option<ProjectIndex>,
     limit: usize,
     token_budget: usize,
 ) -> TrialResult<Admission> {
+    let selection = &selected.selection;
     let (native, adapter) = measure(
         identity,
-        selection.page.matches,
-        selection.page.used_tokens,
+        selected.matches(),
+        project,
+        selected.used_tokens(),
         limit,
         token_budget,
     )?;

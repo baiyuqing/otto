@@ -36,10 +36,18 @@ impl core_memory::MemoryRecall for Binding {
                 .into_iter()
                 .map(|record| {
                     let standing = result.standing.contains(&record.id);
-                    core_record(record, standing)
+                    let in_project_file = result.in_project_file.contains(&record.id);
+                    core_memory::Record {
+                        in_project_file,
+                        ..core_record(record, standing)
+                    }
                 })
                 .collect(),
             used_tokens: result.used_tokens as i64,
+            project: result.project.map(|project| core_memory::ProjectIndex {
+                path: crate::memory::files::project_display_path(&project.scope.id),
+                omitted: project.omitted,
+            }),
         })
     }
 
@@ -71,9 +79,11 @@ pub(in crate::memory) fn core_record(record: Record, standing: bool) -> core_mem
             namespace: record.scope.namespace,
             id: record.scope.id,
         },
+        topic: record.labels.first().unwrap_or(&record.kind).clone(),
         kind: record.kind,
         key: record.key,
         text: record.text,
         standing,
+        in_project_file: false,
     }
 }

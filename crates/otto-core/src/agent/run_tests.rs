@@ -88,6 +88,7 @@ mod manual_compaction;
 mod memory_compaction;
 mod memory_context;
 mod memory_observation;
+mod memory_project;
 mod memory_references;
 mod memory_retraction;
 mod memory_summary;
@@ -433,6 +434,8 @@ struct FakeMemory {
     lifecycle_overrides: Mutex<BTreeMap<String, RecordLifecycle>>,
     lifecycle_error: Option<String>,
     lifecycle_calls: AtomicUsize,
+    /// The project memory file the fake reports, if any.
+    project: Option<super::memory::ProjectIndex>,
 }
 
 impl FakeMemory {
@@ -446,6 +449,17 @@ impl FakeMemory {
             lifecycle_overrides: Mutex::new(BTreeMap::new()),
             lifecycle_error: None,
             lifecycle_calls: AtomicUsize::new(0),
+            project: None,
+        }
+    }
+
+    fn with_project(records: Vec<Record>, path: &str, omitted: usize) -> Self {
+        Self {
+            project: Some(super::memory::ProjectIndex {
+                path: path.into(),
+                omitted,
+            }),
+            ..Self::with_records(records)
         }
     }
 
@@ -507,6 +521,7 @@ impl MemoryRecall for FakeMemory {
             None => Ok(RecallResult {
                 records: self.records.lock().expect("records").clone(),
                 used_tokens: 1,
+                project: self.project.clone(),
             }),
         }
     }

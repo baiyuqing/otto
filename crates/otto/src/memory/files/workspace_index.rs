@@ -1,14 +1,17 @@
-//! Generated Markdown for people browsing project memory. Never an input to recall.
+//! The generated `workspaces/<dir>/MEMORY.md` of each workspace scope. It lists
+//! the records of [`project_set`]. Automatic recall sends the same text to the
+//! model (the first records of it when the recall token budget is smaller), so
+//! hand edits to the file are overwritten and never read back.
 use std::collections::BTreeMap;
-use std::fmt::Write;
 use std::io::ErrorKind;
 
 use chrono::Utc;
 use otto_platform::fsops::{self, Dir, PosixPublish, Publish, PublishMode};
 use sha2::{Digest, Sha256};
 
+use super::recall_select::{project_set, project_text};
 use super::{FileStore, Result, Scope, Snapshot, unavailable};
-use crate::memory::{NAMESPACE_WORKSPACE, Record};
+use crate::memory::NAMESPACE_WORKSPACE;
 
 const INDEX: &str = "MEMORY.md";
 
@@ -28,6 +31,14 @@ pub(crate) fn scope_directory(id: &str) -> String {
     )
 }
 
+/// The path of a workspace scope's index file as shown to people and the model.
+pub(crate) fn project_display_path(scope_id: &str) -> String {
+    format!(
+        "~/.otto/memory/workspaces/{}/MEMORY.md",
+        scope_directory(scope_id)
+    )
+}
+
 fn child_dir(parent: &Dir, name: &str) -> Result<Dir> {
     match fsops::mkdir_at(parent, name, 0o700) {
         Err(e) if e.kind() != ErrorKind::AlreadyExists => return Err(unavailable(e)),
@@ -41,51 +52,6 @@ fn clear(dir: &Dir) -> Result<()> {
         Err(e) if e.kind() != ErrorKind::NotFound => Err(unavailable(e)),
         _ => Ok(()),
     }
-}
-
-fn markdown(value: &str) -> String {
-    let mut out = String::new();
-    for ch in value.chars() {
-        if matches!(
-            ch,
-            '\\' | '`' | '*' | '_' | '[' | ']' | '<' | '>' | '&' | '|' | '~' | '#'
-        ) {
-            out.push('\\');
-        }
-        out.push(if ch.is_control() { ' ' } else { ch });
-    }
-    out
-}
-
-fn render(records: &[&Record]) -> String {
-    let mut groups = BTreeMap::new();
-    for &record in records {
-        let topic = record.labels.first().unwrap_or(&record.kind);
-        groups.entry(topic).or_insert_with(Vec::new).push(record);
-    }
-    let mut text = "# Project memory\n\nGenerated from the linked record files.\n".to_string();
-    for (topic, records) in groups {
-        writeln!(text, "\n## {}\n", markdown(topic)).unwrap();
-        for record in records {
-            writeln!(
-                text,
-                "- {} ([record](../../records/{}.md))",
-                markdown(&record.text),
-                record.id
-            )
-            .unwrap();
-            if !record.source.session_id.is_empty() {
-                writeln!(
-                    text,
-                    "  Source: {} {}",
-                    markdown(&record.source.session_id),
-                    markdown(&record.source.message_ids.join(", "))
-                )
-                .unwrap();
-            }
-        }
-    }
-    text
 }
 
 impl FileStore {
@@ -105,12 +71,16 @@ impl FileStore {
     pub(super) fn refresh_workspace_indexes(&self, snapshot: &Snapshot) -> Result<()> {
         let mut projects = BTreeMap::new();
         let now = Utc::now();
-        for record in &snapshot.records {
-            if record.scope.namespace == NAMESPACE_WORKSPACE && record.effective(now) {
-                projects
-                    .entry(scope_directory(&record.scope.id))
-                    .or_insert_with(Vec::new)
-                    .push(record);
+        let scopes: std::collections::BTreeSet<&Scope> = snapshot
+            .records
+            .iter()
+            .map(|record| &record.scope)
+            .filter(|scope| scope.namespace == NAMESPACE_WORKSPACE)
+            .collect();
+        for scope in scopes {
+            let records = project_set(snapshot, scope, now);
+            if !records.is_empty() {
+                projects.insert(scope_directory(&scope.id), records);
             }
         }
         let root = self.indexes_dir()?;
@@ -126,7 +96,7 @@ impl FileStore {
         }
         for (name, records) in projects {
             let dir = child_dir(&root, &name)?;
-            let contents = render(&records);
+            let contents = project_text(&records);
             if let Ok(file) =
                 fsops::open_at_no_follow(&dir, INDEX, libc::O_RDONLY | libc::O_NONBLOCK)
                 && file

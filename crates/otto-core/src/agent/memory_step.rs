@@ -98,7 +98,8 @@ impl<P: Provider, T: ToolExecutor, S: Session> Agent<P, T, S> {
         };
         match binding.recall(&request, control.cancellation_token()).await {
             Ok(result) => {
-                let rendered = render_memory_context(&result.records);
+                let rendered = render_memory_context(&result.records, result.project.as_ref());
+                state.memory_project = result.project;
                 state.memory_context = self.redactor.redact_string(&rendered);
                 state.memory_record_ids = result
                     .records
@@ -218,7 +219,7 @@ impl<P: Provider, T: ToolExecutor, S: Session> Agent<P, T, S> {
                 active.push(record.clone());
             }
         }
-        let rendered = render_memory_context(&active);
+        let rendered = render_memory_context(&active, state.memory_project.as_ref());
         state.memory_context = self.redactor.redact_string(&rendered);
         recall.bodies_redacted = state.memory_context != rendered;
         state.memory_record_ids = active.iter().map(|record| record.id.clone()).collect();

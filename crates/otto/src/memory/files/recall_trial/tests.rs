@@ -161,7 +161,10 @@ async fn trial_matches_native_binding_and_secondary_adapter_without_touching_dir
     assert_eq!(row["evidence_unknown_records"], 1);
     assert_eq!(row["workspace_replacements"], 1);
     assert_eq!(row["text_duplicates"], 1);
-    assert_eq!(row["current"]["native_oversized_examined"], 1, "{json}");
+    // Project records stop at the first one that does not fit the budget
+    // ("oversized" in file order), so no record is skipped individually.
+    assert_eq!(row["current"]["native_oversized_examined"], 0, "{json}");
+    assert_eq!(row["current"]["native_stopped_by_budget"], true, "{json}");
     assert_eq!(row["current"]["native_standing_budget_omitted"], 2);
     assert_eq!(row["all_fit"]["native"]["standing_records"], 3);
     assert_eq!(row["all_fit"]["native"]["plain_records"], 3);
@@ -197,13 +200,13 @@ async fn trial_matches_native_binding_and_secondary_adapter_without_touching_dir
     assert_eq!(ids, sampled);
     assert_eq!(
         ids.iter().map(|e| e.0.as_str()).collect::<Vec<_>>(),
-        ["replacement", "labels-heavy", "unknown"]
+        ["replacement", "labels-heavy"]
     );
     assert_eq!(
         row["current"]["native"]["budget_tokens"],
         actual.used_tokens
     );
-    let text = agent::render_memory_context(&actual.records);
+    let text = agent::render_memory_context(&actual.records, actual.project.as_ref());
     let expected =
         otto_core::agent::context_estimate::estimate_message(&otto_core::model::Message {
             role: otto_core::model::Role::User,
@@ -261,7 +264,7 @@ async fn trial_matches_native_binding_and_secondary_adapter_without_touching_dir
         .into_iter()
         .filter(|record| admitted.contains(&record.id.as_str()))
         .collect();
-    let adapter_text = agent::render_memory_context(&adapter_records);
+    let adapter_text = agent::render_memory_context(&adapter_records, None);
     assert_eq!(
         row["current"]["adapter"]["rendered_message_tokens"],
         otto_core::agent::context_estimate::estimate_message(&otto_core::model::Message {
@@ -296,8 +299,11 @@ fn trial_does_not_guess_past_rank_caps_or_create_missing_store() {
     assert_eq!(row["candidates_truncated"], true);
     assert!(row["workspace_replacements"].is_null());
     assert!(row["text_duplicates"].is_null());
-    assert_eq!(row["all_fit"]["native"]["plain_records"], 256);
-    assert_eq!(row["current"]["native_stopped_by_limit"], true);
+    // Every effective workspace record is a project record: neither the rank
+    // cap nor the result limit bounds them.
+    assert_eq!(row["all_fit"]["native"]["plain_records"], 260);
+    assert_eq!(row["current"]["native_stopped_by_limit"], false);
+    assert_eq!(row["current"]["native_stopped_by_budget"], true);
     let budget = super::super::retrieve::record_cost(
         None,
         &record("row-260", &project, "", "synthetic record 260"),

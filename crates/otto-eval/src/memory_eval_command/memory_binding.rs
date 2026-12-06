@@ -102,6 +102,8 @@ fn eval_record(
         key: key.to_owned(),
         text: text.to_owned(),
         standing: false,
+        topic: String::new(),
+        in_project_file: false,
     }
 }
 
@@ -136,6 +138,7 @@ impl MemoryRecall for EvalMemory {
         Ok(RecallResult {
             records: self.recalled.clone(),
             used_tokens: 0,
+            project: None,
         })
     }
 

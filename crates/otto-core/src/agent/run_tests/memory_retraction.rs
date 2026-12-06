@@ -20,6 +20,8 @@ fn record(id: &str, revision: &str, text: &str) -> Record {
         key: id.into(),
         text: text.into(),
         standing: false,
+        topic: String::new(),
+        in_project_file: false,
     }
 }
 

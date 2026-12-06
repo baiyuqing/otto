@@ -3,7 +3,7 @@
 use std::path::Path;
 
 use otto_core::agent::context_estimate::estimate_message;
-use otto_core::agent::memory::render_memory_context;
+use otto_core::agent::memory::{ProjectIndex, render_memory_context};
 use otto_core::model::{Block, Message, Role};
 use serde::Serialize;
 
@@ -133,6 +133,7 @@ pub(super) struct TokenMeasurement {
 pub(super) fn measure(
     identity: &str,
     selection: Vec<super::RetrievalMatch>,
+    project: Option<ProjectIndex>,
     budget_tokens: usize,
     limit: usize,
     token_budget: usize,
@@ -141,9 +142,12 @@ pub(super) fn measure(
 
     let native: Vec<_> = selection
         .iter()
-        .map(|entry| core_record(entry.record.clone(), entry.standing))
+        .map(|entry| otto_core::agent::memory::Record {
+            in_project_file: entry.in_project_file,
+            ..core_record(entry.record.clone(), entry.standing)
+        })
         .collect();
-    let native_measurement = token_measurement(&native, budget_tokens);
+    let native_measurement = token_measurement(&native, project.as_ref(), budget_tokens);
     let by_id: BTreeMap<_, _> = native.into_iter().map(|r| (r.id.clone(), r)).collect();
     let projected = project_recall(
         identity,
@@ -166,16 +170,17 @@ pub(super) fn measure(
         .collect::<super::Result<Vec<_>>>()?;
     Ok((
         native_measurement,
-        token_measurement(&admitted, projected.used_tokens.unwrap_or_default()),
+        token_measurement(&admitted, None, projected.used_tokens.unwrap_or_default()),
     ))
 }
 
 fn token_measurement(
     records: &[otto_core::agent::memory::Record],
+    project: Option<&ProjectIndex>,
     budget_tokens: usize,
 ) -> TokenMeasurement {
     let standing_records = records.iter().filter(|record| record.standing).count();
-    let text = render_memory_context(records);
+    let text = render_memory_context(records, project);
     let rendered_message_tokens = if text.is_empty() {
         0
     } else {

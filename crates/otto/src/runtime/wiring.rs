@@ -268,6 +268,8 @@ impl otto_core::agent::memory::MemoryRecall for ServiceBinding {
                         }
                     },
                     standing: false,
+                    topic: String::new(),
+                    in_project_file: false,
                 }
             })
             .collect();
@@ -279,14 +281,15 @@ impl otto_core::agent::memory::MemoryRecall for ServiceBinding {
             .min(port::MAX_TOKEN_BUDGET);
         for record in records {
             admitted.push(record);
-            if agent::render_memory_context(&admitted).len() > budget {
+            if agent::render_memory_context(&admitted, None).len() > budget {
                 admitted.pop();
             }
         }
-        let used_tokens = agent::render_memory_context(&admitted).len() as i64;
+        let used_tokens = agent::render_memory_context(&admitted, None).len() as i64;
         Ok(agent::RecallResult {
             records: admitted,
             used_tokens,
+            project: None,
         })
     }
 

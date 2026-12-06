@@ -681,9 +681,10 @@ impl Binding {
             query: normalize_query(&request.query),
             ..request.clone()
         })?;
-        // Recall does not match on the message text; the store lists every
-        // in-scope record, workspace first and newest first, within the budget.
-        let result = store.retrieve(&RetrievalRequest {
+        // Recall does not match on the message text. The workspace-scope
+        // records are the project's MEMORY.md records, bounded by the token
+        // budget only; `limit` bounds the user-scope records.
+        let selected = store.recall(&RetrievalRequest {
             query: String::new(),
             scopes: self.scopes.clone(),
             kinds: request.kinds.clone(),
@@ -696,10 +697,17 @@ impl Binding {
             now: (self.now)(),
             estimate_tokens: self.estimate_tokens,
         })?;
+        let result = selected.page;
         let standing = result
             .matches
             .iter()
             .filter(|entry| entry.standing)
+            .map(|entry| entry.record.id.clone())
+            .collect();
+        let in_project_file = result
+            .matches
+            .iter()
+            .filter(|entry| entry.in_project_file)
             .map(|entry| entry.record.id.clone())
             .collect();
         Ok(RecallResult {
@@ -709,7 +717,9 @@ impl Binding {
                 .map(|entry| entry.record)
                 .collect(),
             standing,
+            in_project_file,
             used_tokens: result.used_tokens,
+            project: selected.project,
         })
     }
 

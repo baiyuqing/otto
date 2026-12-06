@@ -1,5 +1,8 @@
 //! Subcommands whose argument grammar is their own and that run before flag parsing.
 
+use std::ffi::OsStr;
+use std::os::unix::ffi::OsStrExt;
+
 use super::*;
 
 /// Runs the subcommand named by `args[0]` and returns its exit code, or `None` when `args[0]`
@@ -18,6 +21,22 @@ pub(super) async fn run_subcommand(
         return Some(fail(
             stderr,
             "memory operation is unsupported by the native record management interface; use the Rust memory service API",
+        ));
+    }
+    if let [command, subcommand, rest @ ..] = args
+        && command == "memory"
+        && subcommand == "recall-trial"
+    {
+        let home = environment_entries
+            .iter()
+            .rev()
+            .find_map(|entry| entry.strip_prefix(b"HOME="))
+            .map(OsStr::from_bytes);
+        return Some(crate::memory_command::recall_trial::run(
+            !rest.is_empty(),
+            home,
+            stdout,
+            stderr,
         ));
     }
     if args

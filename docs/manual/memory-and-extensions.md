@@ -388,6 +388,26 @@ the [HTTP memory routes](http-api.md#memory-management). `show` reads an exact r
 `/remember` and `/memory forget <id>` apply immediately. Model writes create
 candidates; `/memory review <id> accept|reject` decides pending human reviews.
 
+### Measure the built-in recall budget
+
+`otto memory recall-trial` prints a local, anonymous budget comparison for the
+built-in file store. Compare the ordinary records eligible for a workspace
+with those actually selected under the configured limits, then compare the
+estimated size of the resulting memory message with the all-fit estimate.
+Each row represents a workspace scope present in storage, not necessarily a
+reachable checkout. Independently initialized Git worktrees have separate
+workspace memory scopes by default; user-scope records can be shared. The
+trial does not scan directories or resolve scope IDs back to repositories.
+Several rows may belong to different directories of the same repository.
+Increasing a budget cannot retrieve records outside the selected scope.
+Standing preferences are counted separately. These estimates describe recall,
+not a billable provider token count or the relevance of a record to a task.
+
+The trial uses no query, prints no record bodies or workspace names, and does
+not change memory or budgets. It does not contact a plugin backend. Only the
+aggregate output is intended for inspection; no live inventory is a test
+fixture.
+
 ### See recall as it happens
 
 In local terminal chat, send an ordinary message. As soon as automatic recall

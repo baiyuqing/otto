@@ -7,6 +7,9 @@ commit ledger; Git and release tags retain the full history. See the
 
 ## Unreleased
 
+- `otto memory recall-trial` compares configured and all-fit memory budgets
+  locally, reporting anonymous counts and estimated memory-message tokens.
+
 - The local chat now shows which memories automatic recall returned before the
   assistant replies. No command is needed; standing preferences are shown
   separately from the other records returned for the turn.

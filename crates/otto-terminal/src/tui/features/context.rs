@@ -180,37 +180,42 @@ impl Context {
         }
     }
 
-    fn cost_description(&self) -> String {
+    /// Stable, privacy-safe summary rows; unlike a title these scroll with the list.
+    fn cost_rows(&self) -> Vec<Row> {
         let cost = ContextCostBreakdown::from_sections(self.sections());
-        let mut text = format!(
-            "Prompt estimates · core {} · workspace {} · capabilities {} · other {} tokens. Section total ~{} (not usage-anchored).",
-            cost.core_tokens,
-            cost.workspace_tokens,
-            cost.capability_tokens,
-            cost.other_prompt_tokens,
+        let partial = self.report.as_ref().is_some_and(|r| !r.estimate_complete);
+        let mut rows = Vec::new();
+        let mut push = |label: &str, tokens: i64| {
+            rows.push(Row {
+                id: format!("cost:{}", rows.len()),
+                cells: vec![format!("{label}  ~{} tokens", format_token_count(tokens))],
+                detail: String::new(),
+            });
+        };
+        push(
+            if partial {
+                "Section sum (partial; opaque prefix)"
+            } else {
+                "Section sum (not usage)"
+            },
             cost.section_tokens,
         );
-        if !cost.largest_tools.is_empty() {
-            text.push_str(" Largest tool schemas (names withheld): ");
-            text.push_str(
-                &cost
-                    .largest_tools
-                    .iter()
-                    .map(|tool| {
-                        format!(
-                            "{} ~{}",
-                            if tool.mcp { "MCP" } else { "built-in" },
-                            tool.tokens
-                        )
-                    })
-                    .collect::<Vec<_>>()
-                    .join(", "),
+        push("Core instructions", cost.core_tokens);
+        push("Workspace instructions", cost.workspace_tokens);
+        push("Capability context", cost.capability_tokens);
+        push("Other prompt", cost.other_prompt_tokens);
+        for (rank, tool) in cost.largest_tools.iter().enumerate() {
+            push(
+                &format!(
+                    "Tool schema #{} ({})",
+                    rank + 1,
+                    if tool.mcp { "MCP" } else { "built-in" }
+                ),
+                tool.tokens,
             );
-            text.push('.');
         }
-        text
+        rows
     }
-
     fn actions(&self, report: &ContextReport) -> Vec<Action> {
         let has_sent = report.last_sent.is_some();
         vec![
@@ -279,6 +284,7 @@ impl Context {
                 rows.extend(excluded::item_rows(not_in_request));
             }
         }
+        rows.extend(self.cost_rows());
         rows
     }
 
@@ -416,7 +422,8 @@ impl Presenter for Context {
         };
         match &self.mode {
             Mode::Browse(Layout::BySection { expanded }) => View {
-                description: self.cost_description(),
+                description: "Section estimates · not provider usage · Enter expands sections"
+                    .into(),
                 rows: self.section_rows(*expanded),
                 actions: self.actions(report),
                 ..frame

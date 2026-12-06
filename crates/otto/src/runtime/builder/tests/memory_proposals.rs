@@ -3,7 +3,7 @@ use super::*;
 #[tokio::test]
 async fn runner_with_a_usable_native_memory_store_has_a_proposal_generator() {
     let dir = tempfile::tempdir().expect("temp dir");
-    let mut builder = builder(dir.path());
+    let mut builder = builder_for(shared_with_no_session(dir.path(), false), dir.path());
     let memory_runtime = otto_core::config::MemoryRuntime {
         enabled: true,
         backend: "files".into(),
@@ -26,6 +26,37 @@ async fn runner_with_a_usable_native_memory_store_has_a_proposal_generator() {
         .await
         .expect("runner");
     assert!(runner.memory_proposals.is_some());
+    let report = runner.context_report();
+    let parts = &report.sections[0].items;
+    assert_eq!(
+        parts
+            .iter()
+            .filter(|p| p.label == "Capability context")
+            .count(),
+        1
+    );
+    let project = parts
+        .iter()
+        .find(|p| p.label == "Project memory")
+        .expect("project memory attribution");
+    assert_eq!(
+        project.prompt_kind,
+        Some(otto_core::agent::context_report::PromptPartKind::ProjectMemory)
+    );
+    assert!(project.text.contains("<project_memory>"));
+    assert_eq!(
+        parts.iter().map(|p| p.tokens).sum::<i64>(),
+        report.sections[0].tokens
+    );
+    assert_eq!(
+        parts.iter().map(|p| p.text.as_str()).collect::<String>(),
+        runner.system_prompt().to_string()
+            + &parts
+                .last()
+                .filter(|p| p.label == "Request context")
+                .map(|p| p.text.as_str())
+                .unwrap_or("")
+    );
 }
 
 #[tokio::test]

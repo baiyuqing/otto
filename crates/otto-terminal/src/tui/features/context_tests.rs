@@ -17,6 +17,7 @@ fn item(label: &str, tokens: i64, text: &str, position: Option<u32>) -> ContextI
         tokens,
         text: text.into(),
         position,
+        prompt_kind: None,
     }
 }
 
@@ -97,8 +98,18 @@ fn search(context: &mut Context, query: &str) {
     });
 }
 
+fn request_rows(view: &View) -> Vec<&crate::tui::interaction::Row> {
+    view.rows
+        .iter()
+        .filter(|row| !row.id.starts_with("cost:"))
+        .collect()
+}
+
 fn cells(view: &View) -> Vec<Vec<String>> {
-    view.rows.iter().map(|row| row.cells.clone()).collect()
+    request_rows(view)
+        .iter()
+        .map(|row| row.cells.clone())
+        .collect()
 }
 
 fn row(cells: &[&str]) -> Vec<String> {
@@ -112,19 +123,42 @@ fn action_enabled(view: &View, id: &str) -> bool {
 #[test]
 fn cost_summary_tracks_basis_without_tool_names_or_prompt_text() {
     let mut context = open(report(true));
-    let sent = context.view().description;
-    assert!(sent.contains("Section total ~142"));
-    assert!(sent.contains("built-in ~20"));
-    assert!(!sent.contains("echo"));
-    assert!(!sent.contains("base prompt"));
+    let sent = context.view();
+    assert!(
+        sent.rows
+            .iter()
+            .any(|r| r.cells == row(&["Section sum (not usage)  ~142 tokens"]))
+    );
+    assert!(
+        sent.rows
+            .iter()
+            .any(|r| r.cells == row(&["Tool schema #1 (built-in)  ~20 tokens"]))
+    );
+    assert!(
+        sent.rows
+            .iter()
+            .filter(|r| r.id.starts_with("cost:"))
+            .all(|r| !r.cells.join(" ").contains("echo")
+                && !r.cells.join(" ").contains("base prompt"))
+    );
     context.activate(Activation::Action {
         id: "basis".into(),
         row: None,
         fields: Default::default(),
     });
-    let projected = context.view().description;
-    assert!(projected.contains("Section total ~13"));
-    assert!(!projected.contains("built-in ~20"));
+    let projected = context.view();
+    assert!(
+        projected
+            .rows
+            .iter()
+            .any(|r| r.cells == row(&["Section sum (not usage)  ~13 tokens"]))
+    );
+    assert!(
+        !projected
+            .rows
+            .iter()
+            .any(|r| r.cells[0].contains("built-in"))
+    );
 }
 
 #[test]
@@ -159,7 +193,7 @@ fn the_basis_action_switches_between_sent_and_next_and_is_inert_without_a_sent_r
     act(&mut context, "basis");
     let view = context.view();
     assert!(view.notice.unwrap().starts_with("Next request"));
-    assert_eq!(view.rows.len(), 2);
+    assert_eq!(view.rows.len(), 7);
     act(&mut context, "basis");
     assert!(context.view().notice.unwrap().starts_with("Last sent"));
 
@@ -312,7 +346,7 @@ fn enter_on_an_item_opens_its_text_in_every_mode() {
         Transition::Stay
     ));
     let rows = context.view().rows;
-    assert_eq!(rows.len(), 5, "the first section expands to its one item");
+    assert_eq!(rows.len(), 11, "the first section expands to its one item");
     assert_eq!(text_of(&mut context, &rows[1].id), "base prompt");
 }
 
@@ -373,10 +407,11 @@ fn document_text(context: &mut Context, id: &str) -> (String, String) {
 }
 
 #[test]
-fn the_by_section_layout_ends_with_the_excluded_section_in_both_bases() {
+fn the_by_section_request_rows_end_with_the_excluded_section_in_both_bases() {
     for with_sent in [true, false] {
         let view = open(with_excluded(report(with_sent), 3)).view();
-        let last = view.rows.last().expect("rows");
+        let rows = request_rows(&view);
+        let last = rows.last().expect("rows");
         assert_eq!(
             last.cells,
             row(&["Not in next request (4)", "360", "—"]),
@@ -389,7 +424,7 @@ fn the_by_section_layout_ends_with_the_excluded_section_in_both_bases() {
             last.detail
         );
         assert!(
-            view.rows[..view.rows.len() - 1]
+            rows[..rows.len() - 1]
                 .iter()
                 .all(|row| row.cells[2].ends_with('%')),
             "the request sections keep their share"
@@ -397,7 +432,7 @@ fn the_by_section_layout_ends_with_the_excluded_section_in_both_bases() {
     }
     let view = open(with_excluded(report(false), 1)).view();
     assert!(
-        view.rows
+        request_rows(&view)
             .last()
             .unwrap()
             .detail
@@ -414,7 +449,7 @@ fn no_excluded_section_without_excluded_items() {
     });
     for report in [empty, report(true)] {
         let view = open(report).view();
-        assert_eq!(view.rows.len(), 4);
+        assert_eq!(request_rows(&view).len(), 4);
         assert!(
             view.rows
                 .iter()
@@ -427,10 +462,16 @@ fn no_excluded_section_without_excluded_items() {
 fn expanding_the_excluded_section_lists_label_tokens_and_reason_and_closes_other_sections() {
     let mut context = open(with_excluded(report(true), 0));
     let sections = context.view().rows;
-    assert_eq!(sections.len(), 5);
+    assert_eq!(
+        sections
+            .iter()
+            .filter(|row| !row.id.starts_with("cost:"))
+            .count(),
+        5
+    );
     context.activate(Activation::Open(sections[0].id.clone()));
     assert_eq!(
-        context.view().rows.len(),
+        request_rows(&context.view()).len(),
         6,
         "the first section lists its item"
     );
@@ -438,7 +479,7 @@ fn expanding_the_excluded_section_lists_label_tokens_and_reason_and_closes_other
     context.activate(Activation::Open(sections[4].id.clone()));
     let view = context.view();
     assert_eq!(
-        view.rows.len(),
+        request_rows(&view).len(),
         9,
         "the request section closed, the excluded one opened"
     );
@@ -469,7 +510,11 @@ fn expanding_the_excluded_section_lists_label_tokens_and_reason_and_closes_other
     );
 
     context.activate(Activation::Open(sections[4].id.clone()));
-    assert_eq!(context.view().rows.len(), 5, "a second Enter collapses it");
+    assert_eq!(
+        request_rows(&context.view()).len(),
+        5,
+        "a second Enter collapses it"
+    );
 }
 
 #[test]

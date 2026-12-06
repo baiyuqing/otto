@@ -282,7 +282,12 @@ async fn a_denied_write_renders_no_read_hint() {
     assert!(
         result
             .content
-            .contains("file-write-create /x/out\nexit_code: 1"),
+            .lines()
+            .any(|line| line.contains("file-write-create /x/out")),
+        "{result:?}"
+    );
+    assert!(
+        result.content.lines().any(|line| line == "exit_code: 1"),
         "{result:?}"
     );
     assert!(!result.content.contains("hint:"), "{result:?}");

@@ -41,11 +41,11 @@ fn aggregate_parts_preserve_prompt_and_attribute_capability_guidance() {
             .collect::<String>(),
         system_prompt_for(&tools, off(), "", "", "")
     );
-    assert!(
-        parts
-            .iter()
-            .all(|(label, _)| matches!(label.as_str(), "Core instructions" | "Capability context"))
-    );
+    assert!(parts.iter().all(|(label, _)| matches!(
+        label,
+        otto_core::agent::context_report::PromptPartKind::CoreInstructions
+            | otto_core::agent::context_report::PromptPartKind::CapabilityContext
+    )));
     assert!(parts[0].1.contains("<identity>"));
     assert!(!parts[0].1.contains("<memory_policy>"));
     assert!(parts[1].1.contains("<memory_policy>"));
@@ -362,8 +362,9 @@ fn seatbelt_policies_state_the_read_only_git_metadata() {
             prompt.contains("`.git/hooks` are read-only in the sandbox")
                 && prompt.contains("`git config` without `--global`")
                 && prompt.contains("`require_escalated`")
-                && prompt.contains("`sandbox_denied:` list")
-                && prompt.contains("denied read on the read denylist"),
+                && prompt.contains("`sandbox_denied:` operations")
+                && prompt.contains("a listed denial alone does not prove the cause of failure")
+                && prompt.contains("denied read on the denylist"),
             "{prompt}"
         );
     }

@@ -10,6 +10,12 @@ fn section(kind: SectionKind, values: &[(&str, i64)]) -> ContextSection {
             .iter()
             .map(|(label, tokens)| ContextItem {
                 label: (*label).into(),
+                prompt_kind: match *label {
+                    "Core instructions" => Some(PromptPartKind::CoreInstructions),
+                    "Workspace instructions" => Some(PromptPartKind::WorkspaceInstructions),
+                    "Capability context" => Some(PromptPartKind::CapabilityContext),
+                    _ => None,
+                },
                 tokens: *tokens,
                 text: "PRIVATE CONTENT".into(),
                 position: Some(0),
@@ -82,8 +88,8 @@ fn splitting_prompt_preserves_total_and_prefix_mismatch_is_unattributed() {
     let split = sections(
         &request,
         &[
-            ("Core instructions".into(), "a".into()),
-            ("Capability context".into(), "b".into()),
+            (PromptPartKind::CoreInstructions, "a".into()),
+            (PromptPartKind::CapabilityContext, "b".into()),
         ],
         "",
     );
@@ -98,10 +104,78 @@ fn splitting_prompt_preserves_total_and_prefix_mismatch_is_unattributed() {
     );
     let mismatched = sections(
         &request,
-        &[("Workspace instructions".into(), "private".into())],
+        &[(PromptPartKind::WorkspaceInstructions, "private".into())],
         "",
     );
     let costs = ContextCostBreakdown::from_sections(&mismatched);
     assert_eq!(costs.workspace_tokens, 0);
     assert_eq!(costs.other_prompt_tokens, unsplit[0].tokens);
+}
+
+#[test]
+fn typed_attribution_ignores_labels_and_distinguishes_project_memory() {
+    let mut section = section(SectionKind::SystemPrompt, &[("Core instructions", 3)]);
+    section.items[0].prompt_kind = None;
+    assert_eq!(
+        ContextCostBreakdown::from_sections(&[section.clone()]).other_prompt_tokens,
+        3
+    );
+    section.items[0].prompt_kind = Some(PromptPartKind::ProjectMemory);
+    section.items[0].label = "arbitrary private label".into();
+    let cost = ContextCostBreakdown::from_sections(&[section]);
+    assert_eq!(cost.workspace_tokens, 3);
+    assert_eq!(cost.core_tokens, 0);
+    assert_eq!(cost.capability_tokens, 0);
+    assert_eq!(PromptPartKind::ProjectMemory.label(), "Project memory");
+}
+
+#[test]
+fn cumulative_estimates_preserve_rounding_for_unicode_empty_parts_and_suffixes() {
+    for text in ["", "a", "ab", "abc", "abcd", "记忆🙂abc"] {
+        let parts: Vec<_> = text
+            .chars()
+            .enumerate()
+            .map(|(i, c)| {
+                (
+                    if i % 2 == 0 {
+                        PromptPartKind::CoreInstructions
+                    } else {
+                        PromptPartKind::CapabilityContext
+                    },
+                    c.to_string(),
+                )
+            })
+            .chain([(PromptPartKind::ProjectMemory, String::new())])
+            .collect();
+        for suffix in ["", "a", "记忆"] {
+            let request = Request {
+                system_prompt: format!("{text}{suffix}"),
+                ..Request::default()
+            };
+            let split = sections(&request, &parts, "");
+            let unsplit = sections(&request, &[], "");
+            assert_eq!(split[0].tokens, unsplit[0].tokens);
+            assert_eq!(
+                split[0].items.iter().map(|i| i.tokens).sum::<i64>(),
+                split[0].tokens
+            );
+            assert!(split[0].items.iter().all(|i| i.tokens >= 0));
+            assert_eq!(
+                split[0]
+                    .items
+                    .iter()
+                    .map(|i| i.text.as_str())
+                    .collect::<String>(),
+                request.system_prompt
+            );
+        }
+    }
+}
+
+#[test]
+fn legacy_items_deserialize_without_inventing_attribution() {
+    let item: ContextItem =
+        serde_json::from_str(r#"{"label":"Core instructions","tokens":2,"text":"private"}"#)
+            .unwrap();
+    assert_eq!(item.prompt_kind, None);
 }

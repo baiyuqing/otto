@@ -1,5 +1,7 @@
 //! Builder composition of one runner from resolved configuration.
 
+use otto_core::agent::context_report::PromptPartKind;
+
 use super::*;
 
 impl Builder {
@@ -560,26 +562,34 @@ impl Builder {
         }
         if base_prompt.len() > base_length {
             base_parts.push((
-                "Capability context".into(),
+                PromptPartKind::ProjectMemory,
                 base_prompt[base_length..].into(),
             ));
         }
-        let system_prompt_parts: Vec<(String, String)> = base_parts
+        let system_prompt_parts: Vec<(PromptPartKind, String)> = base_parts
             .into_iter()
             .chain(
                 [
-                    ("Sub-agent models", model_guidance),
-                    ("Environment", redactor.redact_string(environment)),
+                    (PromptPartKind::SubagentModels, model_guidance),
                     (
-                        "Workspace instructions",
+                        PromptPartKind::Environment,
+                        redactor.redact_string(environment),
+                    ),
+                    (
+                        PromptPartKind::WorkspaceInstructions,
                         redactor.redact_string(instructions),
                     ),
-                    ("Skills", redactor.redact_string(&catalogs.skill_section)),
-                    ("Agents", parent_agent_section),
-                    ("Document end", "</otto_system_prompt>".to_string()),
+                    (
+                        PromptPartKind::Skills,
+                        redactor.redact_string(&catalogs.skill_section),
+                    ),
+                    (PromptPartKind::Agents, parent_agent_section),
+                    (
+                        PromptPartKind::DocumentEnd,
+                        "</otto_system_prompt>".to_string(),
+                    ),
                 ]
-                .into_iter()
-                .map(|(label, text)| (label.to_string(), text)),
+                .into_iter(),
             )
             .filter(|(_, text)| !text.is_empty())
             .collect();

@@ -40,24 +40,25 @@ inaccurate by a change, and for ownership transfers update both affected guides
 and this map. Internal edits leaving guidance accurate need no README-only
 churn.
 
-Release and compatibility rules: version files change only in release PRs via
-`make bump VERSION=X.Y.Z`; ship requested features enabled by default unless
-required input is absent. The developer-only
-`otto-session/draft-encrypted-sessions` stays out of default builds until format
-review, signed-Mac authorization and persistence/forwarding review are complete;
-test it explicitly and revisit for user-facing rollout. Worktree, design
-approval, sign-off, privacy, secret scanning, history rewrite and verification
-requirements remain in root [`AGENTS.md`](../AGENTS.md) and the canonical
-[workflow guide](development/workflow.md).
+For release boundaries, feature defaults and publication requirements, see
+[root repository rules](../AGENTS.md) and the [workflow guide](development/workflow.md).
 
 ---
-
-## Repository map
 
 Root `AGENTS.md` carries cross-repository rules. The Rust crates and `docs/`
 have scoped `AGENTS.md` files; read the ones on the path being edited.
 Detailed inventories and contracts stay on this page and in the development
 guide rather than being copied into those instruction files.
+
+Crate dependency edges: `otto-platform` → `otto-core`; `otto-session` →
+`otto-core`, `otto-platform`; `otto` → `otto-core`, `otto-platform`,
+`otto-storage`, `otto-session`; `otto-client`, `otto-server`, and `otto-eval`
+→ `otto` and lower crates; `otto-acp` → `otto-server`, `otto-client`;
+`otto-terminal` → `otto`, `otto-client`; `otto-cli` → all crates, with
+`otto-eval` only through its `eval` feature. `otto-faults` is test support,
+depending on `otto-platform` and `otto-storage`; it is linked only in tests or
+through `otto`'s `fault-injection` feature, never a shipped build. `otto-core`
+and `otto-storage` have no workspace dependencies.
 
 ## Repository map
 

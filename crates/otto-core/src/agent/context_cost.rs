@@ -3,7 +3,7 @@
 
 use serde::{Deserialize, Serialize};
 
-use super::context_report::{ContextSection, SectionKind};
+use super::context_report::{ContextSection, PromptPartKind, SectionKind};
 
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ContextCostBreakdown {
@@ -25,8 +25,8 @@ pub struct ToolCost {
 }
 
 impl ContextCostBreakdown {
-    /// Build from either projected or last-sent sections. Recognize only fixed
-    /// aggregate prompt labels, never interpreting arbitrary labels or text.
+    /// Build from projected or last-sent sections using typed attribution only.
+    /// Legacy or unattributed items never acquire a category from their label.
     pub fn from_sections(sections: &[ContextSection]) -> Self {
         let mut result = Self::default();
         for section in sections {
@@ -35,14 +35,21 @@ impl ContextCostBreakdown {
                 let tokens = item.tokens.max(0);
                 match section.kind {
                     SectionKind::SystemPrompt => {
-                        let bucket = match item.label.as_str() {
-                            "Core instructions" | "Document end" => &mut result.core_tokens,
-                            "Workspace instructions" | "Environment" => {
-                                &mut result.workspace_tokens
-                            }
-                            "Capability context" | "Sub-agent models" | "Skills" | "Agents" => {
-                                &mut result.capability_tokens
-                            }
+                        let bucket = match item.prompt_kind {
+                            Some(
+                                PromptPartKind::CoreInstructions | PromptPartKind::DocumentEnd,
+                            ) => &mut result.core_tokens,
+                            Some(
+                                PromptPartKind::WorkspaceInstructions
+                                | PromptPartKind::Environment
+                                | PromptPartKind::ProjectMemory,
+                            ) => &mut result.workspace_tokens,
+                            Some(
+                                PromptPartKind::CapabilityContext
+                                | PromptPartKind::SubagentModels
+                                | PromptPartKind::Skills
+                                | PromptPartKind::Agents,
+                            ) => &mut result.capability_tokens,
                             _ => &mut result.other_prompt_tokens,
                         };
                         *bucket = bucket.saturating_add(tokens);

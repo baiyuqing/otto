@@ -325,7 +325,7 @@ async fn fake_provider_conversation_discovers_inspects_starts_and_preserves_huma
     runner.close();
 }
 #[test]
-fn policy_is_conditional_and_contains_six_schema_correct_examples() {
+fn workflow_guidance_tracks_available_tools_and_preserves_run_handoffs() {
     let parent = Parent::new(
         ControllerSlot::Unavailable(Box::new(Composer {
             calls: Arc::default(),
@@ -337,33 +337,53 @@ fn policy_is_conditional_and_contains_six_schema_correct_examples() {
         untimed_budget(),
         Default::default(),
     );
-    let definitions = parent
+    let mut definitions = parent
         .tools()
         .iter()
         .map(|t| t.definition())
         .collect::<Vec<_>>();
-    let prompt = crate::runtime::prompt::system_prompt_for(
-        &definitions,
-        Default::default(),
-        "openai-compatible",
-        "",
-        "",
-    );
-    assert!(prompt.contains("<workflow_selection>"));
-    for number in 1..=6 {
+    let policy = |tools: &[otto_core::model::ToolDefinition]| {
+        let prompt = crate::runtime::prompt::system_prompt_for(
+            tools,
+            Default::default(),
+            "openai-compatible",
+            "",
+            "",
+        );
+        prompt
+            .split_once("<workflow_selection>")
+            .and_then(|(_, rest)| rest.split_once("</workflow_selection>"))
+            .map(|(policy, _)| policy.to_owned())
+    };
+    for missing in 0..definitions.len() {
+        let mut partial = definitions.clone();
+        partial.remove(missing);
+        assert!(policy(&partial).is_none());
+    }
+    let without_agent = policy(&definitions).expect("workflow tools enable guidance");
+    for required in [
+        "inspect before starting",
+        "returned run_id",
+        "request_id",
+        "human approval route",
+        "workflow_status once",
+        "do not poll",
+        "no-session runs get no durable asynchronous notices",
+    ] {
         assert!(
-            prompt.contains(&format!("{number}. User:"))
-                || (number == 5 && prompt.contains("5. Tool"))
+            without_agent.contains(required),
+            "missing workflow guidance: {required}"
         );
     }
-    let absent = crate::runtime::prompt::system_prompt_for(
-        &definitions[..3],
-        Default::default(),
-        "openai-compatible",
-        "",
-        "",
+    assert!(!without_agent.contains("Delegate"));
+    let mut agent = definitions[0].clone();
+    agent.name = "agent".into();
+    definitions.push(agent);
+    assert!(
+        policy(&definitions)
+            .unwrap()
+            .contains("Delegate independent exploratory work")
     );
-    assert!(!absent.contains("<workflow_selection>"));
 }
 
 /// A composer that fails its first `failures` calls with the lock error and

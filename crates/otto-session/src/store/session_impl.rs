@@ -95,6 +95,29 @@ impl Session for Store {
             .map_err(|error| SessionError::Persist(error.to_string()))
     }
 
+    fn local_compaction_revision(&self) -> Option<String> {
+        let state = self.lock().ok()?;
+        crate::recall::revision(&state).map(str::to_owned)
+    }
+
+    fn citation_sources(
+        &self,
+        ids: &[String],
+        inherited: &[otto_core::session::recall::SourceRef],
+        redactor: &otto_core::agent::redactor::Redactor,
+    ) -> Option<otto_core::session::recall::CitationSources> {
+        self.recall_citation_sources(ids, inherited, redactor)
+    }
+
+    async fn append_local_compaction(
+        &self,
+        checkpoint: CompactionCheckpoint,
+        revision: Option<&str>,
+    ) -> Result<CompactionMetadata, SessionError> {
+        self.append_compaction_at(&checkpoint, revision)
+            .map_err(|error| SessionError::Persist(error.to_string()))
+    }
+
     async fn append_operation_fact(&self, fact: OperationFact) -> Result<(), SessionError> {
         Store::append_operation_fact(self, fact)
             .map_err(|error| SessionError::Persist(error.to_string()))

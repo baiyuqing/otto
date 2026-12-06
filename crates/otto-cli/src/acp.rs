@@ -16,6 +16,8 @@ use tokio_util::sync::CancellationToken;
 use otto::sandbox::control::SandboxControl;
 use otto_acp as acp;
 
+use crate::session_retention::SessionRetention;
+
 use super::terminate::Terminate;
 use otto::runtime::builder::Builder;
 use otto::runtime::sandbox_switch::{SandboxReloader, SandboxSwitch};
@@ -55,6 +57,13 @@ pub async fn run(
         terminate,
     } = options;
     terminate.set_serve();
+    let retention = SessionRetention::start(
+        &builder.session_root,
+        &builder.logger,
+        builder.no_session,
+        cancel,
+    )
+    .await;
     let config = acp::Config {
         builder,
         runtime,
@@ -63,6 +72,9 @@ pub async fn run(
     };
     let controllers = acp::serve(config, stdin, stdout, cancel).await;
     cancel.cancel();
+    if let Some(retention) = retention {
+        retention.stop().await;
+    }
 
     let mut close_error = None;
     for controller in controllers {

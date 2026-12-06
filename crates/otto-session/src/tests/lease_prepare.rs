@@ -78,6 +78,39 @@ pub(super) fn read_lease_heartbeat(dir: &Path) -> serde_json::Value {
 // R1 (`[failover]` config resolution) is covered by
 // `otto_core::config::failover`'s own tests, not here.
 
+#[test]
+fn resume_removed_journal_does_not_create_lease_state() {
+    let temp = TempDir::new();
+    let path = seeded_session(&temp);
+    let path = Path::new(&path);
+    fs::remove_file(path).expect("remove synthetic journal");
+    Prepared::prepare(path, Some(30)).expect_err("removed session must not resume");
+    assert!(!path.exists());
+    assert!(!crate::lease::lease_dir(path).exists());
+    Prepared::prepare_listed(
+        &temp.join("root"),
+        temp.join("workspace")
+            .to_str()
+            .expect("synthetic workspace"),
+        path,
+        Some(30),
+    )
+    .expect_err("removed listed session must not resume");
+    assert!(!path.exists());
+    assert!(!crate::lease::lease_dir(path).exists());
+}
+
+#[test]
+fn failover_resume_cannot_create_a_lease_behind_an_existing_writer() {
+    let temp = TempDir::new();
+    let path = seeded_session(&temp);
+    let path = Path::new(&path);
+    let (writer, _) = Store::open(path).expect("open synthetic writer");
+    Prepared::prepare(path, Some(30)).expect_err("writer holds journal");
+    assert!(!crate::lease::lease_dir(path).exists());
+    writer.close().expect("close synthetic writer");
+}
+
 // R2: lease-managed open.
 
 #[test]

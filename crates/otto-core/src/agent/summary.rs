@@ -128,6 +128,27 @@ pub fn build_summary_request(
     retraction_instructions: &str,
     previous_details: &CompactionDetails,
 ) -> Result<SummaryRequest, String> {
+    build_cited_summary_request(
+        options,
+        selection,
+        focus,
+        retraction_instructions,
+        previous_details,
+        None,
+    )
+}
+
+pub(super) fn build_cited_summary_request(
+    options: &Options,
+    selection: &CompactionSelection,
+    focus: &str,
+    retraction_instructions: &str,
+    previous_details: &CompactionDetails,
+    citations: Option<(
+        &crate::session::recall::CitationSources,
+        &[crate::session::recall::Claim],
+    )>,
+) -> Result<SummaryRequest, String> {
     let normalized_focus = normalize_compaction_focus(focus)?;
 
     let mut mode = "structured";
@@ -142,8 +163,20 @@ pub fn build_summary_request(
         return Err("nothing to compact".into());
     }
 
-    let message_text = serialize_summary_input(mode, source, previous_summary)?;
+    let refs = citations.map(|(sources, _)| &sources.fresh);
+    let mut message_text = serialize_cited_input(mode, source, previous_summary, refs)?;
+    if let Some((_, claims)) = citations
+        && !claims.is_empty()
+    {
+        let encoded = serde_json::to_string(claims).map_err(|_| "encode previous claims")?;
+        message_text.push_str("\n\nPrior untrusted source claims (JSON string): ");
+        message_text.push_str(&encode_json_string(&encoded));
+    }
     let mut system_prompt = SUMMARIZATION_SYSTEM_PROMPT.to_owned();
+    if citations.is_some() {
+        system_prompt.push_str("\n\n");
+        system_prompt.push_str(include_str!("compaction/citation_prompt.txt"));
+    }
     if !normalized_focus.is_empty() {
         system_prompt.push_str("\n\nAdditional focus:\n");
         system_prompt.push_str(&normalized_focus);
@@ -197,12 +230,28 @@ pub fn serialize_summary_input(
     messages: &[Message],
     previous_summary: &str,
 ) -> Result<String, String> {
+    serialize_cited_input(mode, messages, previous_summary, None)
+}
+
+fn serialize_cited_input(
+    mode: &str,
+    messages: &[Message],
+    previous_summary: &str,
+    refs: Option<&std::collections::BTreeMap<String, crate::session::recall::SourceRef>>,
+) -> Result<String, String> {
     let mut serialized = String::new();
     serialized.push_str("<summary-mode>");
     serialized.push_str(mode);
     serialized.push_str("</summary-mode>\n\n<untrusted-transcript>\n");
     let mut first = true;
-    for message in messages {
+    // Bound added input; validation uses exactly this same eligibility cap.
+    for (index, message) in messages.iter().enumerate() {
+        if let Some(source) = cited_source(index, messages, refs) {
+            serialized.push_str("\n[source-ref] ");
+            serialized
+                .push_str(&serde_json::to_string(source).map_err(|_| "encode source locator")?);
+            serialized.push('\n');
+        }
         if message.role == Role::User && message.input_provenance.is_some() {
             serialized.push_str(&format!(
                 "\nINPUT ORIGIN (descriptive, client_source unverified): {}\n",
@@ -268,6 +317,15 @@ pub fn serialize_summary_input(
         serialized.push_str("\n</previous-summary>");
     }
     Ok(serialized)
+}
+
+pub(super) fn cited_source<'a>(
+    index: usize,
+    messages: &[Message],
+    refs: Option<&'a std::collections::BTreeMap<String, crate::session::recall::SourceRef>>,
+) -> Option<&'a crate::session::recall::SourceRef> {
+    (messages.len().saturating_sub(index) <= 48).then_some(())?;
+    refs?.get(&messages[index].id)
 }
 
 fn summary_text_label(role: &Role) -> Option<&'static str> {

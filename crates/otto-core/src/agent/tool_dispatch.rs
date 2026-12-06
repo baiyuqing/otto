@@ -103,7 +103,9 @@ impl<P: Provider, T: ToolExecutor, S: Session> Agent<P, T, S> {
                         } else {
                             let replacement =
                                 RawValue::from_string(value.to_string()).expect("serialized JSON");
-                            if replacement.get() != arguments.get() {
+                            if replacement.get() != arguments.get()
+                                && block.tool_name != crate::session::recall::TOOL_NAME
+                            {
                                 let audit = serde_json::json!({
                                     "version": 1,
                                     "tool": block.tool_name,
@@ -127,8 +129,8 @@ impl<P: Provider, T: ToolExecutor, S: Session> Agent<P, T, S> {
                                             },
                                         )
                                     })?;
-                                arguments = replacement;
                             }
+                            arguments = replacement;
                         }
                     }
                 }
@@ -138,6 +140,13 @@ impl<P: Provider, T: ToolExecutor, S: Session> Agent<P, T, S> {
             admission_denial =
                 crate::tool::redaction::argument_error(&block.tool_name, arguments.get())
                     .map(str::to_owned);
+        }
+        if block.tool_name == crate::session::recall::TOOL_NAME && admission_denial.is_none() {
+            if state.session_recall_calls >= 4 {
+                admission_denial = Some("session_recall budget exhausted for this turn".into());
+            } else {
+                state.session_recall_calls += 1;
+            }
         }
         let admission_blocked = admission_denial.is_some();
         let mut execution = if let Some(reason) = control.admission_stop_reason() {
@@ -179,6 +188,7 @@ impl<P: Provider, T: ToolExecutor, S: Session> Agent<P, T, S> {
                 .await
         };
         if self.options.hooks.is_some()
+            && block.tool_name != crate::session::recall::TOOL_NAME
             && execution.outcome.effect_certainty != EffectCertainty::NotStarted
         {
             // After hooks have their own bounded cleanup budget, even after cancellation.

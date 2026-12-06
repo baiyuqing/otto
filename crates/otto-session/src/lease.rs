@@ -51,6 +51,8 @@ use crate::fsops;
 use otto_platform::child_fence::Children;
 
 mod acquire;
+mod retention;
+pub(crate) use retention::{fenced_member, retention_member, retention_released};
 mod event_segment;
 mod fence;
 mod heartbeat;
@@ -111,6 +113,8 @@ pub(crate) fn is_lease_managed(session_path: &Path) -> std::io::Result<bool> {
 /// `Ok(())`: the other caller's `lease.json` stays as the lease directory's
 /// metadata.
 pub fn create_lease_dir(session_path: &Path, lease_seconds: u64) -> std::io::Result<()> {
+    let _gate = crate::expiry::writer_gate(session_path)?;
+    crate::expiry::admission::admit_writer(session_path)?;
     if lease_seconds == 0 {
         return Err(std::io::Error::new(
             std::io::ErrorKind::InvalidInput,

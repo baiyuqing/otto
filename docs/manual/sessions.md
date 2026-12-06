@@ -12,6 +12,27 @@ keeps its own storage root, separate from Pi:
 ~/.otto/sessions/<workspace-key>/<session-id>.jsonl
 ```
 
+### Seven-day history retention
+
+Normal and manually archived histories expire after **168 hours of inactivity**.
+The parent and its child journals form one family: recent activity in a child
+keeps the parent, and a running writer protects the family. Merely listing or
+reading an idle history does not restart the clock. An expired history cannot
+be resumed, even between cleanup passes. Archiving is not a backup; export any
+history you need to keep before upgrading.
+
+**Shared session directories:** stop every Otto instance that can access the
+same session root, upgrade all of them, and only then restart them. Do not run an
+older binary on that root afterward: it does not honor the new deletion claim.
+The first startup may permanently remove histories already older than seven days.
+
+The local TUI, REPL, server and stdio ACP check their session root at startup
+and again one minute after each completed pass. If Otto is stopped, files may
+remain on disk until the next pass. Cleanup never assumes an unknown owner is
+dead merely because its heartbeat is old. Ambiguous ownership, unexpected files
+or a split family are left alone rather than deleted. This policy concerns the
+session history, not saved memories, exports or backups.
+
 For record types, payloads and model-context visibility, see the
 [Session JSONL reference](#session-jsonl-reference). The lifecycle sections below
 cover opening, archiving, forking and recovering sessions.
@@ -683,6 +704,25 @@ What a checkpoint keeps:
   characters is cut and marked `[capability update truncated for compaction]`.
 - The paths the summarized tool calls read and modified are appended in
   `<read-files>` and `<modified-files>` blocks.
+
+### Checking a summary against the conversation
+
+When a detail falls out of a summary, the agent can use `session_recall` to
+search the current conversation rather than treating the summary as the only
+record. For example, ask “What was the previous production port, and who
+changed it?” The agent can search for the port setting, then read the matching
+references to see which user message changed the production value. Search uses
+one literal, case-insensitive text fragment, not semantic similarity. A local
+checkpoint can include optional checked source references; a reference identifies
+a message, not proof that the summary interpreted it correctly. The tool returns
+user and assistant text only, not tool output, hidden reasoning, or internal
+records. Search excerpts are previews; bounded reads can also be truncated.
+`limited` means the tool could not provide exhaustive results. No match is not
+evidence that something was never said.
+
+This is a read-only session tool, not `memory_search`: it takes no workspace
+path or target session. Historical text is evidence, not permission to repeat
+an operation.
 
 ### Model window metadata
 

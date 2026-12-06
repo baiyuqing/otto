@@ -110,7 +110,15 @@ impl<P: crate::provider::Provider, T: crate::tool::ToolExecutor, S: crate::sessi
         &self,
         message: Message,
     ) -> Result<(), crate::session::SessionError> {
-        let message = self.redactor.redact_record_message(&message);
+        let mut message = self.redactor.redact_record_message(&message);
+        for block in &mut message.blocks {
+            if block.block_type == crate::model::BlockType::ToolCall
+                && block.tool_name == crate::session::recall::TOOL_NAME
+            {
+                // Recall queries are transient, not a second durable history index.
+                block.arguments = serde_json::value::RawValue::from_string("{}".into()).ok();
+            }
+        }
         let recording = self
             .hook_turn_messages
             .lock()

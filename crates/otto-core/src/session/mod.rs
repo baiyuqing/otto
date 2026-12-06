@@ -74,6 +74,8 @@ pub use remote_compaction::{
     REMOTE_COMPACTION_SCHEMA_VERSION, RemoteCompaction, decode_remote_compaction,
     encode_remote_compaction, validate_remote_compaction,
 };
+pub mod recall;
+
 pub use session_types::{
     CURRENT_VERSION, CompactionCheckpoint, CompactionDetails, CompactionMetadata, Header,
     ListResult, RuntimeMetadata, SessionInfo, Snapshot, Warning,
@@ -261,6 +263,34 @@ pub trait Session: SessionBounds {
         &self,
         checkpoint: CompactionCheckpoint,
     ) -> Result<CompactionMetadata, SessionError>;
+
+    /// Current journal revision for compare-and-append, when supported.
+    fn local_compaction_revision(&self) -> Option<String> {
+        None
+    }
+
+    fn citation_sources(
+        &self,
+        _ids: &[String],
+        _inherited: &[recall::SourceRef],
+        _redactor: &crate::agent::redactor::Redactor,
+    ) -> Option<recall::CitationSources> {
+        None
+    }
+
+    /// Compatibility stores without revisions retain their existing behavior.
+    async fn append_local_compaction(
+        &self,
+        checkpoint: CompactionCheckpoint,
+        revision: Option<&str>,
+    ) -> Result<CompactionMetadata, SessionError> {
+        if revision.is_some() {
+            return Err(SessionError::Sequence(
+                "local compaction revision checks unavailable",
+            ));
+        }
+        self.append_compaction(checkpoint).await
+    }
 
     /// Appends one typed operation fact after strict history validation.
     async fn append_operation_fact(&self, fact: OperationFact) -> Result<(), SessionError>;

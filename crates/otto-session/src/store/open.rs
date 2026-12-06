@@ -26,7 +26,8 @@ impl Store {
 
     /// Reads a session file's full message transcript without opening it for
     /// writing: no incomplete-line or dangling-tool-call repair, so it never
-    /// touches disk. For a transcript this process does not own, where
+    /// refreshes retention or writes disk. Expired families are unavailable.
+    /// For a transcript this process does not own, where
     /// [`Store::open`]'s repair-and-append behavior would be wrong.
     pub fn read_transcript(path: impl AsRef<Path>) -> Result<Vec<Message>, PiError> {
         Ok(Self::read_entries(path)?.1)
@@ -36,11 +37,15 @@ impl Store {
     /// message transcript, with the same read-only behavior as
     /// [`Store::read_transcript`]. For callers that need custom entries.
     pub fn read_entries(path: impl AsRef<Path>) -> Result<(Vec<PiEntry>, Vec<Message>), PiError> {
+        use crate::expiry::admission::{admission_error, admit_read};
+
+        let path = path.as_ref();
         let mut file = open_path_journal(
             &otto_platform::fsops::PosixDriver,
-            path.as_ref(),
+            path,
             JournalOpen::ReadOnly,
         )?;
+        admit_read(path, &file.metadata().map_err(admission_error)?)?;
         reject_oversized_session_file(file.as_ref())?;
         let decoded = decode_pi_file_read_only(file.as_mut())?;
         let messages = resolve_pi_store_state(&decoded)?.messages;

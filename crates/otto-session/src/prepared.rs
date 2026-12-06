@@ -8,16 +8,19 @@
 //! preparation and activation is rejected rather than used.
 
 mod contention;
+mod journal_open;
 mod sidecars;
 use contention::{lease_error, lock_error};
+use journal_open::{open_listed_prepared_session_file, open_prepared_session_file_no_follow};
 use std::fs::Metadata;
 use std::path::Path;
 use std::sync::{Arc, Mutex};
 
 use otto_core::session::{PiError, SessionInfo, Warning};
 
+use crate::expiry::admission::{admission_error, admit_locked, admit_writer};
 use crate::lease::{self, Keeper};
-use otto_platform::fsops::files::{FileDriver, JournalFile, JournalOpen};
+use otto_platform::fsops::files::{FileDriver, JournalFile};
 
 use super::list::{
     inspect_opened_session, open_session_root_no_follow, open_workspace_session_directory_no_follow,
@@ -44,11 +47,25 @@ fn acquire_lease_if_managed(
     path: &Path,
     create_lease: Option<u64>,
     keeper: &Arc<Keeper>,
+    open_journal: impl Fn() -> Result<(Box<dyn JournalFile>, Metadata), PiError>,
 ) -> Result<Option<AcquiredLease>, PiError> {
+    admit_writer(path).map_err(admission_error)?;
     if let Some(lease_seconds) = create_lease
         && !lease::is_lease_managed(path)
             .map_err(|error| PiError::other(format!("check session lease directory: {error}")))?
     {
+        // Resume must not manufacture a lease for an already removed journal.
+        // Existing managed sessions still acquire before open: takeover may
+        // replace the journal, so a pre-takeover descriptor cannot be reused.
+        let (journal, expected) = open_journal()?;
+        journal.lock_exclusive().map_err(lock_error)?;
+        // A deleter may have won the lock and unlinked the name before
+        // our lock succeeded. Verify the name while holding the lock.
+        let (_, current) = open_journal()?;
+        if fsops::file_identity(&expected) != fsops::file_identity(&current) {
+            return Err(PiError::invalid("session replaced before lease creation"));
+        }
+        admit_locked(path, &expected).map_err(admission_error)?;
         lease::create_lease_dir(path, lease_seconds)
             .map_err(|error| PiError::other(format!("create session lease directory: {error}")))?;
     }
@@ -64,6 +81,34 @@ fn acquire_lease_if_managed(
             PiError::invalid(format!("open session: {error}")),
         )),
     }
+}
+
+/// Pins the current journal before exposing it for use. Managed retention
+/// was checked by lease acquisition under the collector's workspace lock;
+/// unmanaged retention is checked again under the journal flock.
+fn lock_for_resume(
+    path: &Path,
+    lease: &Option<AcquiredLease>,
+    open: impl Fn() -> Result<(Box<dyn JournalFile>, Metadata), PiError>,
+) -> Result<(Box<dyn JournalFile>, Metadata), PiError> {
+    let (file, expected) = open()?;
+    file.lock_exclusive().map_err(lock_error)?;
+    let (_, current) = open()?;
+    if fsops::file_identity(&expected) != fsops::file_identity(&current) {
+        return Err(PiError::invalid("session replaced before resume"));
+    }
+    if lease.is_none() {
+        // A concurrent failover opener can create the lease while this
+        // opener is between classifying the path and locking the journal.
+        // It cannot create the lease after this check while we hold the lock.
+        if lease::is_lease_managed(path)
+            .map_err(|error| PiError::other(format!("check session lease directory: {error}")))?
+        {
+            return Err(PiError::other("session became lease-managed; retry resume"));
+        }
+        admit_locked(path, &expected).map_err(admission_error)?;
+    }
+    Ok((file, expected))
 }
 
 /// Releases a lease acquired earlier in `prepare`/`prepare_listed` when a
@@ -131,12 +176,9 @@ impl Prepared {
         driver: Arc<dyn FileDriver>,
         keeper: Arc<Keeper>,
     ) -> Result<Self, PiError> {
-        let lease = acquire_lease_if_managed(path, create_lease, &keeper)?;
-        let (file, metadata) = match open_prepared_session_file_no_follow(driver.as_ref(), path)
-            .and_then(|(file, metadata)| {
-                file.lock_exclusive().map_err(lock_error)?;
-                Ok((file, metadata))
-            }) {
+        let open = || open_prepared_session_file_no_follow(driver.as_ref(), path);
+        let lease = acquire_lease_if_managed(path, create_lease, &keeper, open)?;
+        let (file, metadata) = match lock_for_resume(path, &lease, open) {
             Ok(value) => value,
             Err(error) => {
                 release_on_prepare_failure(&lease);
@@ -171,17 +213,17 @@ impl Prepared {
     ) -> Result<Self, PiError> {
         let (root_path, workspace_canonical, basename, candidate_path) =
             validate_listed_candidate_path(root, workspace, path)?;
-        let lease = acquire_lease_if_managed(Path::new(&candidate_path), create_lease, &keeper)?;
-        let (file, metadata) = match open_listed_prepared_session_file(
-            driver.as_ref(),
-            &root_path,
-            &workspace_canonical,
-            &basename,
-        )
-        .and_then(|(file, metadata)| {
-            file.lock_exclusive().map_err(lock_error)?;
-            Ok((file, metadata))
-        }) {
+        let open = || {
+            open_listed_prepared_session_file(
+                driver.as_ref(),
+                &root_path,
+                &workspace_canonical,
+                &basename,
+            )
+        };
+        let path = Path::new(&candidate_path);
+        let lease = acquire_lease_if_managed(path, create_lease, &keeper, open)?;
+        let (file, metadata) = match lock_for_resume(path, &lease, open) {
             Ok(value) => value,
             Err(error) => {
                 release_on_prepare_failure(&lease);
@@ -672,119 +714,6 @@ fn absolute(path: &Path) -> Result<String, PiError> {
     let working = std::env::current_dir()
         .map_err(|error| PiError::other(format!("resolve session root path: {error}")))?;
     Ok(working.join(path).to_string_lossy().into_owned())
-}
-
-fn open_listed_prepared_session_file(
-    driver: &dyn FileDriver,
-    root: &str,
-    workspace: &str,
-    basename: &str,
-) -> Result<(Box<dyn JournalFile>, Metadata), PiError> {
-    let root_dir = driver.open_root(Path::new(root)).map_err(|error| {
-        map_path_open_error(
-            error,
-            "open session root",
-            "session root is a symlink",
-            "session root is not a directory",
-        )
-    })?;
-    let key = crate::workspace::session_key(workspace)?;
-    let workspace_dir = root_dir.open_directory(&key).map_err(|error| {
-        if error.kind() == std::io::ErrorKind::NotFound {
-            PiError::invalid("listed session directory no longer exists")
-        } else {
-            map_path_open_error(
-                error,
-                "open listed session directory",
-                "session directory is a symlink",
-                "session directory is not a directory",
-            )
-        }
-    })?;
-    let (workspace_dir, basename) = if let Some(basename) = basename.strip_prefix("archive/") {
-        let archive = workspace_dir.open_directory("archive").map_err(|error| {
-            map_path_open_error(
-                error,
-                "open listed archive directory",
-                "archive directory is a symlink",
-                "archive path is not a directory",
-            )
-        })?;
-        (archive, basename)
-    } else {
-        (workspace_dir, basename)
-    };
-    let file = workspace_dir
-        .open_journal(basename, JournalOpen::ReadWrite)
-        .map_err(|error| {
-            map_path_open_error(
-                error,
-                "open listed session file",
-                "listed session file is a symlink",
-                "listed session file is not a regular file",
-            )
-        })?;
-    let metadata = file
-        .metadata()
-        .map_err(|error| PiError::other(format!("stat listed session file: {error}")))?;
-    if !metadata.is_file() {
-        return Err(PiError::invalid(
-            "listed session file is not a regular file",
-        ));
-    }
-    Ok((file, metadata))
-}
-
-fn open_prepared_session_file_no_follow(
-    driver: &dyn FileDriver,
-    path: &Path,
-) -> Result<(Box<dyn JournalFile>, Metadata), PiError> {
-    let parent = path
-        .parent()
-        .ok_or_else(|| PiError::invalid("session file has no parent"))?;
-    let name = path
-        .file_name()
-        .and_then(|name| name.to_str())
-        .ok_or_else(|| PiError::invalid("session file name is not a valid component"))?;
-    let root = driver.open_root(parent).map_err(|error| {
-        map_path_open_error(
-            error,
-            "open session directory",
-            "session directory is a symlink",
-            "session directory is not a directory",
-        )
-    })?;
-    let file = root
-        .open_journal(name, JournalOpen::ReadWrite)
-        .map_err(|error| {
-            map_path_open_error(
-                error,
-                "open session file",
-                "session file is a symlink",
-                "session file is not a regular file",
-            )
-        })?;
-    let metadata = file
-        .metadata()
-        .map_err(|error| PiError::other(format!("stat session file: {error}")))?;
-    if !metadata.is_file() {
-        return Err(PiError::invalid("session file is not a regular file"));
-    }
-    Ok((file, metadata))
-}
-
-fn map_path_open_error(
-    error: std::io::Error,
-    operation: &str,
-    symlink: &str,
-    non_regular: &str,
-) -> PiError {
-    match error.raw_os_error() {
-        Some(libc::ELOOP) => PiError::invalid(symlink),
-        Some(libc::EISDIR) | Some(libc::ENOTDIR) => PiError::invalid(non_regular),
-        _ if error.kind() == std::io::ErrorKind::InvalidInput => PiError::invalid(non_regular),
-        _ => PiError::other(format!("{operation}: {error}")),
-    }
 }
 
 fn same_prepared_metadata(prepared: &SessionInfo, current: &SessionInfo) -> bool {

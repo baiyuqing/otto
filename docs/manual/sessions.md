@@ -738,8 +738,8 @@ Previous: [Getting started](getting-started.md) · [Documentation index](../READ
 
 ## Per-message input origin
 
-Otto records source metadata for each new human input, independently of the
-session's scheduling origin. Local TUI input is `source=tui`, `transport=local`;
+Otto records source metadata for each new input that arrives through a user
+frontend, independently of the session's scheduling origin. Local TUI input is `source=tui`, `transport=local`;
 line REPL and one-shot CLI input use `repl` and `one_shot`. Delivery is recorded
 separately as `direct`, `steering`, or `queued`; delivery does not change source.
 This is enabled by default and requires no configuration. The model receives a
@@ -755,6 +755,13 @@ confirms `source=acp`, `transport=acp`; Otto Connect advertises the optional
 application claim unverified. Origins never grant permissions, change instruction
 priority, authenticate a human, or make user-written origin markers authoritative.
 Task/tool notifications and agent followups are not human TUI messages.
+
+`source` names the frontend that accepted the input, not its author. Text that
+another program writes to the terminal, such as `rex send --submit` from an
+agent in another pane, is recorded as `source=tui` like typed text. Agents that
+exchange messages this way mark them with an unverified
+[`[agent-message …]` header](interactive-use.md#messages-between-agents-in-rex-panes)
+in the message body; the header does not change the recorded origin.
 
 Metadata follows the input's stable identity through durable queues, delivery,
 history and resume. Compaction receives source labels associated with their

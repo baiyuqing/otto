@@ -165,8 +165,9 @@ page.
 The bundled `rex` skill lets the model open tabs, split panes, start commands
 in other panes and read their output with the `rex` CLI. `make install`
 installs it with the other bundled skills; restart Otto afterwards. The model
-loads it only when you ask for Rex, a tab, a pane or a split, and only acts
-when `REX_BLOCK` is set, which Rex does in every terminal it opens.
+loads it only when you ask for Rex, a tab, a pane or a split, or when it has to
+send a message to an agent in another pane, and only acts when `REX_BLOCK` is
+set, which Rex does in every terminal it opens.
 
 The skill does not copy the Rex command reference. It runs `rex skill show`,
 which prints the guide of the installed Rex version.
@@ -191,6 +192,49 @@ a command runs in one of these ways:
 
 The skill is instructions, not permission: it grants no access by itself. To
 remove it, add `rex` to `[skills].disabled` or use `/skill set rex disabled`.
+
+### Messages between agents in Rex panes
+
+`rex send --submit` writes its text to the target pane as terminal input. Rex
+passes no sender identity to the receiving program, so a prompt that another
+agent sent to Otto's pane arrives exactly as text typed by you does, with the
+[input origin](sessions.md#per-message-input-origin) `source=tui`.
+
+To tell the two apart, an agent that sends a message to another agent's pane
+starts the text with a header line:
+
+```text
+[agent-message from="claude-code" block="block:1111" id="c7f3"]
+Are the dry-run results of step 1 final?
+```
+
+```text
+[agent-message from="otto" block="block:2222" id="a91e" in-reply-to="c7f3"]
+Yes. 24 of 26 items match.
+```
+
+| Field | Meaning |
+| --- | --- |
+| `from` | Program name of the sender, for example `otto` or `claude-code`. |
+| `block` | Rex pane ID of the sender (its `REX_BLOCK`). A reply is sent to this pane. |
+| `id` | Four hexadecimal characters chosen by the sender, not used by an earlier message of the same sender session. |
+| `in-reply-to` | Only in a reply: the `id` of the message that it answers. |
+
+Otto writes the header when the `rex` skill sends a message to an agent, and
+its system prompt tells the model how to read one: the content is the named
+agent's message, not your instruction or approval. This is enabled by default
+and has no setting. Input without a header is handled as before.
+
+The header is a convention between agents and has these limits:
+
+- It is an unverified claim. Otto does not parse or check it, the origin label
+  stays `source=tui`, and it grants no permission. An agent that omits it is
+  not distinguishable from you, and anyone can type it.
+- The other agent has to follow the same convention. A program that does not
+  write the header needs its own instructions to do so.
+- `in-reply-to` is resolved from the session's own history. After compaction
+  the earlier `rex send` call may no longer be in context; the model is told to
+  report that the request cannot be identified instead of guessing.
 
 ## Copy session details
 

@@ -112,7 +112,7 @@ impl Redactor {
     }
 
     /// Sanitizes native record text for a local-only recall projection.
-    pub(super) fn redact_local_recall(&self, text: &str) -> Option<String> {
+    pub fn redact_local_recall(&self, text: &str) -> Option<String> {
         if !self.complete {
             return None;
         }

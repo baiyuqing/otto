@@ -44,6 +44,21 @@ pub trait SessionHandle: Session + Send + Sync {
     fn update_runtime(&self, runtime: &RuntimeMetadata) -> Result<(), String>;
     fn close(&self) -> Result<(), String>;
 
+    /// Local-only projection; implementations without a durable journal fail closed.
+    fn supports_recall(&self) -> bool {
+        false
+    }
+    fn recall(
+        &self,
+        _query: crate::recall::Query<'_>,
+        _redactor: &otto_core::agent::redactor::Redactor,
+    ) -> crate::recall::RecallResult {
+        crate::recall::RecallResult {
+            limited: true,
+            ..Default::default()
+        }
+    }
+
     /// Latest native custom record on the complete active path, including
     /// records before compaction. Unsupported repositories return no evidence.
     fn custom_data(&self, _custom_type: &str) -> Option<String> {

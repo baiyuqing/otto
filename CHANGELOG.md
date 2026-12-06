@@ -11,6 +11,17 @@ commit ledger; Git and release tags retain the full history. See the
   inactivity. Stop and upgrade all instances sharing a session directory before
   restarting; older versions must not access it afterward.
 
+- Agents can search earlier messages on the current conversation branch with
+  `session_recall` and read matching records to check details after compaction.
+
+- Agents that exchange messages through Rex panes now mark them with an
+  `[agent-message …]` header that names the sender, its pane, a message `id`
+  and, in a reply, `in-reply-to`. The new bundled `agent-message` skill writes
+  the header, and the system prompt reads such input as the other agent's
+  message, not as the user's instruction. The `rex` skill is unchanged. The
+  header is an unverified convention; see
+  [Messages between agents in Rex panes](docs/manual/interactive-use.md#messages-between-agents-in-rex-panes).
+  
 - Automatic memory recall now sends the project's `MEMORY.md` to the model: all
   active workspace records, one line each, grouped by topic and ordered by
   creation time, byte-identical to the file when the recall token budget is not

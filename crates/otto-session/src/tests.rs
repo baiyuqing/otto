@@ -45,6 +45,7 @@ mod local_commands;
 mod open_repair;
 mod permanent_delete;
 mod prepare_archive;
+mod recall;
 mod recording;
 mod turn_recovery;
 

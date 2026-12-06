@@ -13,11 +13,36 @@ impl Store {
         &self,
         checkpoint: &CompactionCheckpoint,
     ) -> Result<CompactionMetadata, PiError> {
+        self.append_compaction_at(checkpoint, None)
+    }
+
+    pub(crate) fn append_compaction_at(
+        &self,
+        checkpoint: &CompactionCheckpoint,
+        revision: Option<&str>,
+    ) -> Result<CompactionMetadata, PiError> {
         let mut state = self.lock()?;
         state.writable()?;
+        if revision.is_some() && crate::recall::revision(&state) != revision {
+            return Err(PiError::invalid(
+                "local compaction source changed before commit",
+            ));
+        }
         validate_compaction_checkpoint(checkpoint)?;
 
         let first_kept_entry_id = state.compaction_anchor(&checkpoint.first_kept_entry_id)?;
+        if !checkpoint.details.claims.is_empty()
+            && (revision.is_none()
+                || !crate::recall::claims_visible(
+                    &state,
+                    &checkpoint.details.claims,
+                    &first_kept_entry_id,
+                ))
+        {
+            return Err(PiError::invalid(
+                "local compaction claim source is unavailable",
+            ));
+        }
         let timestamp = format_persisted_timestamp(checkpoint.created_at, "compaction")?;
         let entry_id = state.new_entry_id("compaction")?;
         let usage = compaction_usage_to_pi(checkpoint.usage.as_ref())?;

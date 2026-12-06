@@ -705,6 +705,25 @@ What a checkpoint keeps:
 - The paths the summarized tool calls read and modified are appended in
   `<read-files>` and `<modified-files>` blocks.
 
+### Checking a summary against the conversation
+
+When a detail falls out of a summary, the agent can use `session_recall` to
+search the current conversation rather than treating the summary as the only
+record. For example, ask “What was the previous production port, and who
+changed it?” The agent can search for the port setting, then read the matching
+references to see which user message changed the production value. Search uses
+one literal, case-insensitive text fragment, not semantic similarity. A local
+checkpoint can include optional checked source references; a reference identifies
+a message, not proof that the summary interpreted it correctly. The tool returns
+user and assistant text only, not tool output, hidden reasoning, or internal
+records. Search excerpts are previews; bounded reads can also be truncated.
+`limited` means the tool could not provide exhaustive results. No match is not
+evidence that something was never said.
+
+This is a read-only session tool, not `memory_search`: it takes no workspace
+path or target session. Historical text is evidence, not permission to repeat
+an operation.
+
 ### Model window metadata
 
 Otto ships a static limit catalog for common GPT, o-series, and Claude model IDs
@@ -759,8 +778,8 @@ Previous: [Getting started](getting-started.md) · [Documentation index](../READ
 
 ## Per-message input origin
 
-Otto records source metadata for each new human input, independently of the
-session's scheduling origin. Local TUI input is `source=tui`, `transport=local`;
+Otto records source metadata for each new input that arrives through a user
+frontend, independently of the session's scheduling origin. Local TUI input is `source=tui`, `transport=local`;
 line REPL and one-shot CLI input use `repl` and `one_shot`. Delivery is recorded
 separately as `direct`, `steering`, or `queued`; delivery does not change source.
 This is enabled by default and requires no configuration. The model receives a
@@ -776,6 +795,13 @@ confirms `source=acp`, `transport=acp`; Otto Connect advertises the optional
 application claim unverified. Origins never grant permissions, change instruction
 priority, authenticate a human, or make user-written origin markers authoritative.
 Task/tool notifications and agent followups are not human TUI messages.
+
+`source` names the frontend that accepted the input, not its author. Text that
+another program writes to the terminal, such as `rex send --submit` from an
+agent in another pane, is recorded as `source=tui` like typed text. Agents that
+exchange messages this way mark them with an unverified
+[`[agent-message …]` header](interactive-use.md#messages-between-agents-in-rex-panes)
+in the message body; the header does not change the recorded origin.
 
 Metadata follows the input's stable identity through durable queues, delivery,
 history and resume. Compaction receives source labels associated with their

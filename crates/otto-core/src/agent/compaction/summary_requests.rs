@@ -80,6 +80,7 @@ impl<P: Provider, T: ToolExecutor, S: Session> Agent<P, T, S> {
             memory_records: details.memory_records.clone(),
             memory_coverage: details.memory_coverage,
             memory_retracted: details.memory_retracted.clone(),
+            claims: Vec::new(),
         }
     }
 
@@ -93,6 +94,10 @@ impl<P: Provider, T: ToolExecutor, S: Session> Agent<P, T, S> {
         focus: &str,
         retraction_instructions: &str,
         previous_details: &CompactionDetails,
+        citations: Option<(
+            &crate::session::recall::CitationSources,
+            &[crate::session::recall::Claim],
+        )>,
     ) -> Result<(SummaryRequest, Option<SummaryRequest>), String> {
         let turn_prefix_only = CompactionSelection {
             historical_source: selection.turn_prefix_source.clone(),
@@ -106,12 +111,13 @@ impl<P: Provider, T: ToolExecutor, S: Session> Agent<P, T, S> {
         } else {
             selection
         };
-        let prepared = build_summary_request(
+        let prepared = build_cited_summary_request(
             &self.options,
             request_selection,
             focus,
             retraction_instructions,
             previous_details,
+            citations,
         )?;
         if !selection.split_turn
             || selection.historical_source.is_empty()
@@ -123,12 +129,13 @@ impl<P: Provider, T: ToolExecutor, S: Session> Agent<P, T, S> {
             turn_prefix_source: selection.turn_prefix_source.clone(),
             ..CompactionSelection::default()
         };
-        let turn_prepared = build_summary_request(
+        let turn_prepared = build_cited_summary_request(
             &self.options,
             &turn_selection,
             focus,
             retraction_instructions,
             &prepared.details,
+            citations,
         )?;
         Ok((prepared, Some(turn_prepared)))
     }

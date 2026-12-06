@@ -23,15 +23,6 @@ mod tool_content;
 #[cfg(test)]
 mod tool_content_tests;
 
-/// The band behind a prompt, which is what a reader scrolling back looks for
-/// to find where a turn started.
-///
-/// An ANSI colour, like every other colour the transcript uses, so it follows
-/// the terminal's own theme instead of fixing an RGB value that only suits
-/// one: bright black is a step off the background in a dark theme and a grey
-/// in a light one, and the prompt's own green stays legible on both.
-pub(super) const PROMPT_BACKGROUND: Color = Color::DarkGray;
-
 /// The whole transcript: every visible entry under its own gutter, with a
 /// blank row between consecutive entries.
 pub(crate) fn lines(entries: &[Entry], details: bool, width: usize) -> Vec<Line<'static>> {
@@ -81,7 +72,6 @@ pub(super) fn entry_lines(entry: &Entry, details: bool, width: usize) -> Vec<Lin
         Some(EntryKind::User) => {
             let style = Style::default()
                 .fg(Color::Green)
-                .bg(PROMPT_BACKGROUND)
                 .add_modifier(Modifier::BOLD);
             let mut text: Vec<Line<'static>> = escape_plain_text(&entry.raw)
                 .split('\n')
@@ -251,7 +241,41 @@ fn tool_lines(entry: &Entry, details: bool, width: usize) -> Vec<Line<'static>> 
             );
         }
     }
+    let collapse = "(Ctrl+O to collapse)";
+    if width >= RESULT_MARK.len() + collapse.len() {
+        lines.push(Line::from(vec![
+            Span::raw(gutter::continuation(RESULT_MARK)),
+            Span::styled(collapse, dim),
+        ]));
+    }
     lines
+}
+
+/// True only for the visible, renderer-authored tool overflow hint.
+pub(crate) fn tool_hint_at(
+    cache: &render_cache::RenderCache,
+    entries: &[Entry],
+    details: bool,
+    row: usize,
+    col: usize,
+) -> bool {
+    let Some((entry_index, offset)) = cache.entry_at(row) else {
+        return false;
+    };
+    let entry = &entries[entry_index];
+    if entry.kind != Some(EntryKind::Tool) {
+        return false;
+    }
+    if details {
+        let hint = "(Ctrl+O to collapse)";
+        let gutter_width = unicode_width::UnicodeWidthStr::width(RESULT_MARK);
+        return cache.width() >= gutter_width + hint.len()
+            && offset + 1 == cache.entry_len(entry_index)
+            && (gutter_width..gutter_width + hint.len()).contains(&col);
+    }
+    tool_content::hint_rows(entry, cache.width())
+        .into_iter()
+        .any(|(line, from, to)| line == offset && (from..to).contains(&col))
 }
 
 #[cfg(test)]

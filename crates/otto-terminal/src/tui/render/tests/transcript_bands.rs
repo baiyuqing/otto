@@ -64,12 +64,9 @@ async fn a_wrapped_prompt_is_marked_once_and_stays_aligned() {
     assert!(!prompt[1].trim_start().starts_with('\u{276f}'), "{rows:?}");
 }
 
-/// The band is the thing a reader scrolls back to find, so it has to
-/// survive the drawn frame: `Paragraph` colours only the cells a span
-/// covers, and it stops at the transcript's own width, never running
-/// into the side margin.
+/// User prompts retain their marker without introducing a background band.
 #[tokio::test]
-async fn a_drawn_prompt_is_banded_across_the_content_width() {
+async fn a_drawn_prompt_uses_the_default_background() {
     let (_workspace, _sessions, mut app) = app_fixture().await;
     app.entries = vec![Entry {
         kind: Some(EntryKind::User),
@@ -77,62 +74,57 @@ async fn a_drawn_prompt_is_banded_across_the_content_width() {
         ..Default::default()
     }];
     let (width, height) = (40u16, 10u16);
-
     let buffer = drawn(&mut app, width, height);
-    let row = banded_row(&buffer, width, height).expect("the prompt row is on screen");
+    let row = prompt_row(&buffer, width, height).expect("the prompt row is on screen");
     for x in SIDE_MARGIN..width - SIDE_MARGIN {
         let cell = buffer.cell((x, row)).expect("cell in bounds");
         assert_eq!(
             cell.bg,
-            transcript::PROMPT_BACKGROUND,
-            "column {x} is not banded"
-        );
-    }
-    for x in [0, width - 1] {
-        let cell = buffer.cell((x, row)).expect("cell in bounds");
-        assert_ne!(
-            cell.bg,
-            transcript::PROMPT_BACKGROUND,
-            "the band ran into the margin"
+            ratatui::style::Color::Reset,
+            "column {x} is banded"
         );
     }
 }
 
-/// The same band under wide glyphs.
-///
-/// The walk steps by display width, as [`super::super::super::selection`] does:
-/// `ratatui` writes a wide character into the first of the cells it
-/// covers and its frame diff never sends the rest, so `TestBackend` holds
-/// a default-coloured cell where a terminal paints the glyph's own
-/// background. Reading those cells back would assert on an artifact of
-/// the test backend rather than on what the reader sees.
+/// Even with wide glyphs the prompt has no coloured background, and the
+/// composer below it also uses the default background for text and padding.
 #[tokio::test]
-async fn a_drawn_cjk_prompt_is_banded_too() {
+async fn wide_prompt_and_composer_use_default_background() {
     let (_workspace, _sessions, mut app) = app_fixture().await;
     app.entries = vec![Entry {
         kind: Some(EntryKind::User),
         raw: "集群数量极多".to_string(),
         ..Default::default()
     }];
+    app.input = "draft".chars().collect();
     let (width, height) = (44u16, 12u16);
-
     let buffer = drawn(&mut app, width, height);
-    let row = banded_row(&buffer, width, height).expect("the prompt row is on screen");
+    let row = prompt_row(&buffer, width, height).expect("the prompt row is on screen");
     let mut text = String::new();
     let mut x = SIDE_MARGIN;
     while x < width - SIDE_MARGIN {
         let cell = buffer.cell((x, row)).expect("cell in bounds");
         assert_eq!(
             cell.bg,
-            transcript::PROMPT_BACKGROUND,
-            "column {x} breaks the band"
+            ratatui::style::Color::Reset,
+            "column {x} is banded"
         );
         text.push_str(cell.symbol());
         x += cell.symbol().width().max(1) as u16;
     }
-    assert_eq!(
-        text.trim_end(),
-        "❯ 集群数量极多",
-        "the banded row must retain the CJK glyphs"
-    );
+    assert_eq!(text.trim_end(), "❯ 集群数量极多");
+    let composer = (row + 1..height)
+        .find(|&y| {
+            (SIDE_MARGIN + 2..width - SIDE_MARGIN)
+                .any(|x| buffer.cell((x, y)).is_some_and(|cell| cell.symbol() == "d"))
+        })
+        .expect("draft is visible");
+    for x in SIDE_MARGIN..width - SIDE_MARGIN {
+        let cell = buffer.cell((x, composer)).expect("cell in bounds");
+        assert_eq!(
+            cell.bg,
+            ratatui::style::Color::Reset,
+            "composer column {x} is banded"
+        );
+    }
 }

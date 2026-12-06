@@ -1,6 +1,73 @@
 //! Regression through the same animation callback used by all TUI event loops.
 use super::*;
+use crossterm::event::{KeyModifiers, MouseEvent};
 use ratatui::{backend::TestBackend, style::Modifier};
+use unicode_width::UnicodeWidthStr;
+
+/// Exercise the terminal mouse mapping and the event handler, not just the
+/// transcript hit-test: only a press/release on one authored hint toggles.
+#[tokio::test]
+async fn clicking_a_real_tool_hint_expands_and_collapses_but_lookalikes_do_not() {
+    let workspace = tempfile::tempdir().unwrap();
+    let sessions = tempfile::tempdir().unwrap();
+    let controller = otto::fixtures::controller(workspace.path(), sessions.path()).await;
+    let backend = app::Backend::Local(&controller);
+    let mut app = App::new(&backend);
+    app.entries = vec![
+        entries::Entry {
+            kind: Some(entries::EntryKind::Assistant),
+            raw: "fake (Ctrl+O)".into(),
+            ..Default::default()
+        },
+        entries::Entry {
+            kind: Some(entries::EntryKind::Tool),
+            tool_name: "bash".into(),
+            tool_done: true,
+            tool_output: "fake (Ctrl+O)\ntwo\nthree\nfour\nfive\nsix".into(),
+            ..Default::default()
+        },
+    ];
+    let mut terminal = Terminal::new(TestBackend::new(80, 24)).unwrap();
+    let cancel = CancellationToken::new();
+
+    for (needle, expected) in [
+        ("fake (Ctrl+O)", false),
+        ("… +2 lines (Ctrl+O)", true),
+        ("(Ctrl+O to collapse)", false),
+    ] {
+        redraw(&mut terminal, &mut app).unwrap();
+        let area = app.transcript_selection.area();
+        let buffer = terminal.backend().buffer();
+        let (col, row) = (area.top()..area.bottom())
+            .find_map(|row| {
+                let text: String = (area.left()..area.right())
+                    .filter_map(|col| buffer.cell((col, row)))
+                    .map(|cell| cell.symbol())
+                    .collect();
+                text.find(needle).map(|byte| {
+                    let hint = needle.find("(Ctrl+O").expect("hint in needle");
+                    (area.x + text[..byte + hint].width() as u16, row)
+                })
+            })
+            .expect("hint visible in transcript");
+        for kind in [
+            MouseEventKind::Down(MouseButton::Left),
+            MouseEventKind::Up(MouseButton::Left),
+        ] {
+            let event = map_terminal_event(TermEvent::Mouse(MouseEvent {
+                kind,
+                column: col,
+                row,
+                modifiers: KeyModifiers::NONE,
+            }))
+            .expect("mouse selection event");
+            apply_input(&mut app, &mut terminal, event, &cancel, &backend)
+                .await
+                .unwrap();
+        }
+        assert_eq!(app.show_details, expected, "click on {needle}");
+    }
+}
 
 #[tokio::test]
 async fn stationary_transcript_drag_ticks_copy_offscreen_and_stop() {

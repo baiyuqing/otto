@@ -49,6 +49,23 @@ impl TranscriptSelection {
         self.viewport.area
     }
 
+    /// Hit-test the last rendered viewport, never arbitrary transcript/output text.
+    pub(crate) fn tool_hint_at(&self, app: &App, col: u16, row: u16) -> bool {
+        let view = self.viewport;
+        if !view.area.contains((col, row).into()) || view.rows == 0 {
+            return false;
+        }
+        let index = view.top + usize::from(row - view.area.y);
+        index < view.rows
+            && super::transcript::tool_hint_at(
+                &app.transcript_cache,
+                &app.entries,
+                view.details,
+                index,
+                usize::from(col - view.area.x),
+            )
+    }
+
     pub(crate) fn reset(&mut self) {
         self.drag = None;
     }

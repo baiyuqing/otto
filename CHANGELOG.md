@@ -7,6 +7,10 @@ commit ledger; Git and release tags retain the full history. See the
 
 ## Unreleased
 
+- In the terminal UI, draft and sent prompts use the terminal’s default background.
+  Click the tool detail hint to expand or collapse output, just as with `Ctrl+O`;
+  dragging still selects text.
+
 - The terminal UI start screen shows a colored half-block `otto` wordmark with
   the version, the workspace and a help hint beside it (the hint column is
   omitted below 57 columns); the line REPL prints the same wordmark without

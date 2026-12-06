@@ -37,7 +37,7 @@ use super::compaction_select::{
 use super::context_estimate::estimate_request;
 use super::memory_retraction::{render_summary_instructions, retracted_union};
 use super::summary::{
-    SUMMARY_MAXIMUM_BYTES, SummaryRequest, TURN_SUMMARY_MAXIMUM_BYTES, build_summary_request,
+    SUMMARY_MAXIMUM_BYTES, SummaryRequest, TURN_SUMMARY_MAXIMUM_BYTES, build_cited_summary_request,
 };
 use super::summary_details::{
     append_compaction_blocks, carry_capability_updates, carry_user_messages,
@@ -164,11 +164,19 @@ impl<P: Provider, T: ToolExecutor, S: Session> Agent<P, T, S> {
                 .await;
         }
 
+        let revision = self.session.local_compaction_revision();
         let mut messages = self.session.model_messages();
         bash_history::summarize(&mut messages);
         if let Some(state) = request_state {
             super::apply_tool_result_overlay(&mut messages, &state.tool_result_overlay);
             state.apply_next_step_results(&mut messages);
+        }
+        for block in messages.iter_mut().flat_map(|message| &mut message.blocks) {
+            if block.block_type == BlockType::ToolResult
+                && block.tool_name == crate::session::recall::TOOL_NAME
+            {
+                block.text = "Historical session recall output omitted.".into();
+            }
         }
         let latest = self.session.latest_compaction();
         let tools = self.tools.definitions();
@@ -213,16 +221,59 @@ impl<P: Provider, T: ToolExecutor, S: Session> Agent<P, T, S> {
         let retractions = self
             .compaction_retractions(&memory_records, emit, control)
             .await;
-        let (prepared, turn_prepared) = self
-            .prepare_summary_requests(
+        let old = latest
+            .as_ref()
+            .map_or(&[][..], |latest| latest.details.claims.as_slice());
+        let inherited: Vec<_> = old
+            .iter()
+            .flat_map(|claim| claim.refs.iter().chain(&claim.supersedes))
+            .cloned()
+            .collect();
+        let ids: Vec<_> = selection
+            .historical_source
+            .iter()
+            .chain(&selection.turn_prefix_source)
+            .map(|message| message.id.clone())
+            .collect();
+        let sources = self
+            .session
+            .citation_sources(&ids, &inherited, &self.redactor);
+        if self.session.local_compaction_revision() != revision
+            || sources
+                .as_ref()
+                .is_some_and(|sources| Some(&sources.revision) != revision.as_ref())
+        {
+            return Err(AgentError::CompactionBoundary {
+                message: "local compaction source changed".into(),
+                cause: "retry on the new active context".into(),
+            });
+        }
+        let previous_claims = sources.as_ref().map_or_else(Vec::new, |sources| {
+            citations::previous_claims(old, sources, &self.redactor)
+        });
+        let request_citations = sources
+            .as_ref()
+            .filter(|sources| !sources.fresh.is_empty())
+            .map(|sources| (sources, previous_claims.as_slice()));
+        let safe_focus = self.redactor.redact_string(&focus);
+        let notices = self
+            .redactor
+            .redact_string(&render_summary_instructions(&retractions));
+        let prepare = |citations| {
+            self.prepare_summary_requests(
                 &prepared_selection,
-                &self.redactor.redact_string(&focus),
-                &self
-                    .redactor
-                    .redact_string(&render_summary_instructions(&retractions)),
+                &safe_focus,
+                &notices,
                 &previous_details,
+                citations,
             )
-            .map_err(AgentError::InvalidCompactionSummary)?;
+        };
+        let (requests, cited) = match prepare(request_citations) {
+            Ok(requests) => (Ok(requests), request_citations.is_some()),
+            Err(_) if request_citations.is_some() => (prepare(None), false),
+            Err(error) => (Err(error), false),
+        };
+        let (prepared, turn_prepared) = requests.map_err(AgentError::InvalidCompactionSummary)?;
 
         let guarded_request = self.redactor.guard_provider_request(&prepared.request)?;
         let guarded_turn_request = turn_prepared
@@ -274,11 +325,22 @@ impl<P: Provider, T: ToolExecutor, S: Session> Agent<P, T, S> {
                 control,
             )
             .await?;
-        let mut final_summary = generated.clone();
+        let mut candidates = Vec::new();
+        let (generated, claims) = citations::split(&generated);
+        if cited && let Some(sources) = &sources {
+            let source = if selection.historical_source.is_empty() {
+                &selection.turn_prefix_source
+            } else {
+                &selection.historical_source
+            };
+            let allowed = citations::allowed_for(source, sources);
+            candidates.extend(claims.into_iter().map(|claim| (claim, allowed.clone())));
+        }
+        let mut final_summary = generated.to_owned();
         if prepared_selection.historical_source.is_empty()
             && !prepared_selection.previous_summary.is_empty()
         {
-            final_summary = combine_summary(&prepared_selection.previous_summary, &generated)
+            final_summary = combine_summary(&prepared_selection.previous_summary, generated)
                 .map_err(AgentError::InvalidCompactionSummary)?;
         }
         let mut details = prepared.details;
@@ -296,8 +358,13 @@ impl<P: Provider, T: ToolExecutor, S: Session> Agent<P, T, S> {
                     control,
                 )
                 .await?;
+            let (turn, claims) = citations::split(&turn);
+            if cited && let Some(sources) = &sources {
+                let allowed = citations::allowed_for(&selection.turn_prefix_source, sources);
+                candidates.extend(claims.into_iter().map(|claim| (claim, allowed.clone())));
+            }
             final_summary =
-                combine_summary(&generated, &turn).map_err(AgentError::InvalidCompactionSummary)?;
+                combine_summary(generated, turn).map_err(AgentError::InvalidCompactionSummary)?;
             cached_input_tokens_present = (usage_present || turn_usage_present)
                 && (!usage_present || cached_input_tokens_present)
                 && (!turn_usage_present || turn_cached_input_tokens_present);
@@ -305,6 +372,7 @@ impl<P: Provider, T: ToolExecutor, S: Session> Agent<P, T, S> {
                 combine_compaction_usage(usage, usage_present, turn_usage, turn_usage_present);
             details = turn_prepared.details;
         }
+        details.claims = citations::collect(previous_claims, candidates, &self.redactor);
         details.memory_records = memory_records;
         details.memory_coverage = memory_coverage;
         details.memory_retracted =
@@ -332,15 +400,24 @@ impl<P: Provider, T: ToolExecutor, S: Session> Agent<P, T, S> {
         )
         .map_err(AgentError::InvalidCompactionSummary)?;
 
+        let estimated_after =
+            estimate_compacted_context(&self.options, &tools, &final_summary, &selection.retained);
+        let settings = &self.options.compaction;
+        if settings.hard_input_window > 0
+            && estimated_after
+                > settings
+                    .hard_input_window
+                    .saturating_sub(settings.reserve_tokens.max(0))
+        {
+            return Err(AgentError::InvalidCompactionSummary(
+                "complete checkpoint and retained messages exceed the available input budget"
+                    .into(),
+            ));
+        }
         let mut result = CompactionResult {
             reason,
             tokens_before: Some(tokens_before),
-            estimated_tokens_after: Some(estimate_compacted_context(
-                &self.options,
-                &tools,
-                &final_summary,
-                &selection.retained,
-            )),
+            estimated_tokens_after: Some(estimated_after),
             automatic,
             usage,
             usage_present,
@@ -360,7 +437,7 @@ impl<P: Provider, T: ToolExecutor, S: Session> Agent<P, T, S> {
         stopped(control)?;
         let metadata = self
             .session
-            .append_compaction(checkpoint)
+            .append_local_compaction(checkpoint, revision.as_deref())
             .await
             .map_err(|error| AgentError::CompactionBoundary {
                 message: "persist compaction checkpoint failed".into(),
@@ -529,6 +606,7 @@ impl OperationControl for SummaryControl<'_> {
     }
 }
 
+mod citations;
 mod memory_references;
 mod remote;
 mod summary_requests;

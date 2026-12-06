@@ -58,6 +58,9 @@ pub struct CompactionDetails {
     /// the summary as affected. Sorted and unique.
     #[serde(rename = "memoryRetracted", skip_serializing_if = "Vec::is_empty")]
     pub memory_retracted: Vec<MemoryRecordRef>,
+    /// Model-asserted, locally checked source locators (not semantic proof).
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub claims: Vec<super::recall::Claim>,
 }
 
 fn is_zero(value: &i64) -> bool {

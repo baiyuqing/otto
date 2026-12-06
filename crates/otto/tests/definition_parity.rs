@@ -74,6 +74,7 @@ fn every_tool_schema_matches_the_recorded_schema() {
         forget_definition(),
         list_models_definition(),
         verification_definition(),
+        otto::tool::session_recall_definition(),
         fetch_definition(),
         search_definition(),
     ];

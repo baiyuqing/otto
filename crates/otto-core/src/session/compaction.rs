@@ -102,7 +102,13 @@ pub fn validate_compaction_details(details: &CompactionDetails) -> Result<(), Pi
         path_bytes += path.len();
     }
     validate_compaction_memory_records(&details.memory_records)?;
-    validate_compaction_memory_records(&details.memory_retracted)
+    validate_compaction_memory_records(&details.memory_retracted)?;
+    if details.claims.len() > super::recall::MAX_CLAIMS
+        || !details.claims.iter().all(super::recall::Claim::valid_shape)
+    {
+        return Err(PiError::invalid("invalid local compaction claim details"));
+    }
+    Ok(())
 }
 
 /// Rejects memory references that are too many, malformed, or repeated.
@@ -227,6 +233,7 @@ pub fn compaction_details_present(details: &CompactionDetails) -> bool {
         || !details.memory_records.is_empty()
         || !details.memory_retracted.is_empty()
         || !details.memory_coverage.is_unknown()
+        || !details.claims.is_empty()
 }
 
 /// True for the entry types that count as real context on the active path.
@@ -423,9 +430,18 @@ pub fn decode_compaction_details(raw: Option<&RawValue>) -> CompactionDetails {
     {
         return CompactionDetails::default();
     }
-    let Ok(details) = serde_json::from_str::<CompactionDetails>(text) else {
+    // Malformed optional local claims must not discard otherwise valid legacy details.
+    let mut object = object;
+    let claims = object
+        .remove("claims")
+        .and_then(|raw| serde_json::from_str::<Vec<super::recall::Claim>>(raw.get()).ok())
+        .unwrap_or_default();
+    let Ok(mut details) = serde_json::from_value::<CompactionDetails>(
+        serde_json::to_value(object).unwrap_or_default(),
+    ) else {
         return CompactionDetails::default();
     };
+    details.claims = claims;
     sanitize_compaction_details(&details)
 }
 
@@ -483,6 +499,14 @@ pub fn sanitize_compaction_details(details: &CompactionDetails) -> CompactionDet
     let mut memory_retracted = normalize_memory_records(&details.memory_retracted);
     memory_retracted.truncate(MEMORY_RECALL_MAXIMUM_RECORDS);
     result.memory_retracted = memory_retracted;
+    result.claims.extend(
+        details
+            .claims
+            .iter()
+            .filter(|claim| claim.valid_shape())
+            .take(super::recall::MAX_CLAIMS)
+            .cloned(),
+    );
     result
 }
 

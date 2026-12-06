@@ -20,6 +20,7 @@ pub mod origin;
 mod permanent_delete;
 mod posix_repository;
 pub(crate) mod prepared;
+pub mod recall;
 mod repository;
 pub(crate) mod store;
 pub mod workspace;

@@ -86,9 +86,9 @@ pub struct RunDispatchState {
     /// Whether this turn already warned that the compaction summary in force
     /// is affected by retired records; the warning is emitted once per turn.
     pub summary_warning_sent: bool,
-    /// The full redacted tool-result text, keyed by tool-call id, for results
-    /// whose stored text is a placeholder. It is substituted into provider
-    /// requests only, never into the session.
+    /// Recall attempt budget shared across tools and steering in this run.
+    pub session_recall_calls: usize,
+    /// Full redacted tool text, substituted into provider requests only.
     pub tool_result_overlay: HashMap<String, String>,
     /// Excerpts available only to the next ordinary model step. They are
     /// removed by [`Self::settle_next_step_results`] when an ordinary provider

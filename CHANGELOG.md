@@ -7,6 +7,9 @@ commit ledger; Git and release tags retain the full history. See the
 
 ## Unreleased
 
+- Agents can search earlier messages on the current conversation branch with
+  `session_recall` and read matching records to check details after compaction.
+
 - Agents that exchange messages through Rex panes now mark them with an
   `[agent-message …]` header that names the sender, its pane, a message `id`
   and, in a reply, `in-reply-to`. The new bundled `agent-message` skill writes

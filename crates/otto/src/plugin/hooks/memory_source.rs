@@ -120,11 +120,18 @@ async fn run_command<Res: DeserializeOwned>(
         )
         .await
         .map_err(|error: CommandError| {
-            if error.interrupted && is_effectful(operation) {
-                Error::new(ErrorKind::OutcomeUnknown)
+            use otto_core::memory::ErrorDiagnostic;
+            let mut mapped = Error::new(if error.stop.is_some() && is_effectful(operation) {
+                ErrorKind::OutcomeUnknown
             } else {
-                Error::new(ErrorKind::Unavailable)
-            }
+                ErrorKind::Unavailable
+            });
+            mapped.diagnostic = match error.stop {
+                Some(super::CommandStop::Deadline) => Some(ErrorDiagnostic::Timeout),
+                Some(super::CommandStop::Cancelled) => Some(ErrorDiagnostic::Cancelled),
+                _ => None,
+            };
+            mapped
         })?;
     match serde_json::from_str::<Reply>(&runtime.redact_json(&output)) {
         Ok(Reply::Result(value)) => {

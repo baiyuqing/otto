@@ -216,6 +216,53 @@ gives one call's duration. A `/config` command's error reply quotes its
 `request_id`. With plain `otto acp` (no `otto serve`), only the connector's
 events carry the ID.
 
+### Automatic memory latency
+
+Use the local diagnostics log for individual measurements, or the running
+server's Prometheus endpoint for aggregates. These observations measure time,
+not relevance. They add nothing to the recalled message and require no new
+configuration. Root and child turns using the same recall path are counted
+together. The memory measurements carry no record IDs, keys, text, scope IDs
+or filesystem paths. With a standalone local TUI and no running server, there
+is no Prometheus endpoint; read the JSONL events directly:
+
+```sh
+rg --no-filename 'automatic_memory_operation' ~/.otto/logs/diagnostic-*.jsonl*
+```
+
+Each `automatic_memory_operation` event reports `stage` and `outcome`.
+`duration_seconds` measures elapsed time and is absent for skipped operations.
+
+`otto_memory_operations_total{stage,outcome}` counts operations.
+`otto_memory_operation_duration_seconds{stage,outcome}` is a histogram of
+elapsed seconds measured with a monotonic clock. Read the stages separately:
+
+| Stage | What one sample measures |
+| --- | --- |
+| `recall` | One automatic backend call per turn, including file snapshot reads, lock waits and any evidence reconciliation, or the wait for the plugin's reply. Returning no records is still a success. |
+| `reconcile` | Evidence reconciliation inside native automatic recall: `unchanged`, `written`, or `failure`. Its time is already included in `recall`; do not add them. |
+| `render` | Initial rendering and redaction of the recalled message, not backend access or provider execution. |
+| `lifecycle` | One actual lifecycle lookup before a provider step. A tool loop can produce multiple samples per turn. Any reconciliation it triggers is included here, not reported as a separate `reconcile` sample. |
+
+A skipped recall increments the counter without adding a zero-duration sample.
+Filter latency by outcome: `success`, `failure`, `timeout` and `cancelled`
+are not interchangeable. `timeout` includes both an operation deadline that
+expires before plugin admission and a deadline reached while the plugin command
+is running. The former can produce a near-zero sample: the histogram measures
+the caller's wait, not plugin execution time alone. Revocation of the plugin's
+source or trust is a failure. Native reads are synchronous once started:
+`cancelled` indicates cancellation before the read, not a lock wait interrupted
+in flight. For example, to inspect successful recall latency separately from
+skips, use:
+
+```promql
+histogram_quantile(0.95, sum by (le) (rate(otto_memory_operation_duration_seconds_bucket{stage="recall",outcome="success"}[5m])))
+```
+
+```promql
+increase(otto_memory_operations_total{stage="recall",outcome="skipped"}[5m])
+```
+
 ### Prometheus
 
 Prometheus cannot read a Unix socket, so start `otto serve` with a loopback

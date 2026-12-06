@@ -276,13 +276,21 @@ fn estimate_tokens(estimator: Option<TokenEstimator>, text: &str) -> usize {
 impl FileStore {
     /// Ranks the records one recall should see, paging by an opaque cursor.
     pub fn retrieve(&self, request: &RetrievalRequest) -> Result<RetrievalResult> {
+        self.retrieve_inner(request, None)
+    }
+
+    pub(super) fn retrieve_inner(
+        &self,
+        request: &RetrievalRequest,
+        observer: Option<&otto_core::agent::memory::MemoryObserver>,
+    ) -> Result<RetrievalResult> {
         validate_retrieval_request(request)?;
         let terms = query_terms(&request.query)?;
         let fingerprint = fingerprint_retrieval(request);
         let cursor = decode_retrieval_cursor(&request.cursor, &fingerprint)?;
         let start = cursor.as_ref().map_or(0, |cursor| cursor.ordinal);
 
-        let snapshot = self.snapshot()?;
+        let snapshot = self.snapshot_inner(observer)?;
         let (candidates, _) = rank_snapshot(&snapshot, request, &terms);
         if start > candidates.len()
             || (start > 0

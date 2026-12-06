@@ -575,6 +575,7 @@ impl Service {
             estimate_tokens: options.estimate_tokens,
             now: options.now.unwrap_or(now_utc),
             closed: AtomicBool::new(false),
+            reconcile_observer: None,
         })
     }
 
@@ -633,6 +634,7 @@ pub struct Binding {
     estimate_tokens: Option<TokenEstimator>,
     now: fn() -> DateTime<Utc>,
     closed: AtomicBool,
+    reconcile_observer: Option<Arc<core_memory::MemoryObserver>>,
 }
 
 impl std::fmt::Debug for Binding {
@@ -672,7 +674,19 @@ impl Binding {
 
     /// The turn-scoped read. A null service recalls nothing rather than
     /// failing, so a disabled memory never fails a turn.
+    pub(crate) fn with_reconcile_observer(
+        mut self,
+        observer: Arc<core_memory::MemoryObserver>,
+    ) -> Self {
+        self.reconcile_observer = Some(observer);
+        self
+    }
+
     pub fn recall(&self, request: &RecallRequest) -> Result<RecallResult> {
+        self.recall_inner(request, false)
+    }
+
+    fn recall_inner(&self, request: &RecallRequest, automatic: bool) -> Result<RecallResult> {
         self.check_open()?;
         let Some(store) = self.service.store.as_deref() else {
             return Ok(RecallResult::default());
@@ -683,7 +697,7 @@ impl Binding {
         })?;
         // Recall does not match on the message text; the store lists every
         // in-scope record, workspace first and newest first, within the budget.
-        let result = store.retrieve(&RetrievalRequest {
+        let retrieval = RetrievalRequest {
             query: String::new(),
             scopes: self.scopes.clone(),
             kinds: request.kinds.clone(),
@@ -695,7 +709,11 @@ impl Binding {
             cursor: String::new(),
             now: (self.now)(),
             estimate_tokens: self.estimate_tokens,
-        })?;
+        };
+        let result = match (automatic, self.reconcile_observer.as_deref()) {
+            (true, Some(observer)) => store.retrieve_for_turn(&retrieval, observer)?,
+            _ => store.retrieve(&retrieval)?,
+        };
         let standing = result
             .matches
             .iter()

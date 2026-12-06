@@ -197,7 +197,9 @@ impl Builder {
     ) -> Result<Option<Arc<dyn otto_core::agent::memory::MemoryRecall + Send + Sync>>, BuildError>
     {
         if !self.memory.external() {
-            return Ok(Some(Arc::new(self.bind_memory()?)));
+            return Ok(Some(Arc::new(self.bind_memory()?.with_reconcile_observer(
+                crate::metrics::memory_observer(self.logger.clone()),
+            ))));
         }
         Ok(client.map(|client| {
             let observes = client.mode() == otto_core::memory::AuthorizationMode::DelegatedLearning

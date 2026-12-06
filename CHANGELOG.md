@@ -7,6 +7,10 @@ commit ledger; Git and release tags retain the full history. See the
 
 ## Unreleased
 
+- Local diagnostics and Prometheus metrics distinguish automatic memory recall
+  latency from rendering and per-provider-step lifecycle checks. No record
+  identifiers or content are included in these measurements.
+
 - `otto memory recall-trial` compares configured and all-fit memory budgets
   locally, reporting anonymous counts and estimated memory-message tokens.
 

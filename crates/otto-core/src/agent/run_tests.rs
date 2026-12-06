@@ -87,6 +87,7 @@ mod input_provenance;
 mod manual_compaction;
 mod memory_compaction;
 mod memory_context;
+mod memory_latency;
 mod memory_observation;
 mod memory_references;
 mod memory_retraction;
@@ -503,7 +504,7 @@ impl MemoryRecall for FakeMemory {
             .expect("queries")
             .push(request.query.clone());
         match &self.error {
-            Some(message) => Err(MemoryError(message.clone())),
+            Some(message) => Err(MemoryError::failure(message.clone())),
             None => Ok(RecallResult {
                 records: self.records.lock().expect("records").clone(),
                 used_tokens: 1,
@@ -518,7 +519,7 @@ impl MemoryRecall for FakeMemory {
     ) -> Result<Vec<RecordLifecycle>, MemoryError> {
         self.lifecycle_calls.fetch_add(1, Ordering::SeqCst);
         if let Some(message) = &self.lifecycle_error {
-            return Err(MemoryError(message.clone()));
+            return Err(MemoryError::failure(message.clone()));
         }
         let overrides = self.lifecycle_overrides.lock().expect("lifecycle");
         let records = self.records.lock().expect("records");
@@ -546,7 +547,7 @@ impl MemoryRecall for FakeMemory {
 
     fn close(&self) -> Result<(), MemoryError> {
         match &self.close_error {
-            Some(message) => Err(MemoryError(message.clone())),
+            Some(message) => Err(MemoryError::failure(message.clone())),
             None => Ok(()),
         }
     }

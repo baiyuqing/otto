@@ -25,6 +25,14 @@ pub enum ErrorKind {
 pub struct Error {
     pub kind: ErrorKind,
     pub detail: &'static str,
+    /// Local diagnostic only; does not change the neutral result kind.
+    pub diagnostic: Option<ErrorDiagnostic>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ErrorDiagnostic {
+    Timeout,
+    Cancelled,
 }
 
 impl Error {
@@ -41,7 +49,11 @@ impl Error {
             ErrorKind::Canceled => "memory operation canceled",
             ErrorKind::Closed => "memory service closed",
         };
-        Self { kind, detail }
+        Self {
+            kind,
+            detail,
+            diagnostic: None,
+        }
     }
 }
 

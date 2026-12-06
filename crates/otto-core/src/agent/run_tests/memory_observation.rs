@@ -44,7 +44,7 @@ impl MemoryRecall for ObservingMemory {
             .push((turn_id.to_owned(), turn.clone()));
         self.error
             .clone()
-            .map_or(Ok(()), |message| Err(MemoryError(message)))
+            .map_or(Ok(()), |message| Err(MemoryError::failure(message)))
     }
 }
 

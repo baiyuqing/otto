@@ -152,6 +152,8 @@ pub struct Options {
     pub memory: Option<Arc<dyn MemoryRecall + Send + Sync>>,
     /// How many records one recall may return.
     pub memory_recall_limit: i64,
+    /// Local, non-wire memory timing observer.
+    pub memory_telemetry: Option<memory::MemoryTelemetry>,
     /// How many tokens one recall may spend.
     pub memory_recall_token_budget: i64,
     /// Notifications waiting to be delivered as context messages. Shared with
@@ -194,6 +196,7 @@ impl Default for Options {
             budget: BudgetPolicy::default(),
             memory: None,
             memory_recall_limit: DEFAULT_RECALL_LIMIT,
+            memory_telemetry: None,
             memory_recall_token_budget: DEFAULT_RECALL_TOKEN_BUDGET,
             mailbox: Arc::new(InMemoryMailbox::default()),
             steering: Arc::new(steering::Steering::default()),

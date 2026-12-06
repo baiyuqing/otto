@@ -381,16 +381,38 @@ impl FileStore {
     }
 
     fn snapshot(&self) -> Result<Snapshot> {
+        self.snapshot_inner(None)
+    }
+
+    fn snapshot_inner(
+        &self,
+        observer: Option<&otto_core::agent::memory::MemoryObserver>,
+    ) -> Result<Snapshot> {
         self.ensure_open()?;
         let snapshot = self.snapshot_raw()?;
+        let timing = observer.map(|observe| (observe, std::time::Instant::now()));
+        let result = self.reconcile_snapshot(snapshot);
+        if let Some((observe, start)) = timing {
+            use otto_core::agent::memory::{MemoryOutcome, MemoryStage};
+            let outcome = match &result {
+                Ok((_, true)) => MemoryOutcome::Written,
+                Ok((_, false)) => MemoryOutcome::Unchanged,
+                Err(_) => MemoryOutcome::Failure,
+            };
+            observe(MemoryStage::Reconcile, outcome, Some(start.elapsed()));
+        }
+        result.map(|(snapshot, _)| snapshot)
+    }
+
+    fn reconcile_snapshot(&self, snapshot: Snapshot) -> Result<(Snapshot, bool)> {
         if !evidence::needs_reconcile(&snapshot)? {
-            return Ok(snapshot);
+            return Ok((snapshot, false));
         }
         let _lock = acquire(&self.root, self.busy_timeout)?;
         let mut snapshot = self.snapshot_raw()?;
-        self.reconcile_evidence(&mut snapshot)?;
-        self.refresh_workspace_indexes(&snapshot)?;
-        Ok(snapshot)
+        let records_written = self.reconcile_evidence(&mut snapshot)?;
+        let indexes_written = self.refresh_workspace_indexes(&snapshot)?;
+        Ok((snapshot, records_written || indexes_written))
     }
 
     fn snapshot_raw(&self) -> Result<Snapshot> {
@@ -565,7 +587,7 @@ impl crate::memory::MemoryStore for FileStore {
         let _lock = acquire(&self.root, self.busy_timeout)?;
         let mut snapshot = self.snapshot_raw()?;
         self.reconcile_evidence(&mut snapshot)?;
-        self.refresh_workspace_indexes(&snapshot)
+        self.refresh_workspace_indexes(&snapshot).map(|_| ())
     }
     fn directory(&self) -> Option<&Path> {
         Some(self.root())
@@ -635,8 +657,9 @@ impl crate::memory::MemoryStore for FileStore {
     fn recall(
         &self,
         request: &crate::memory::RetrievalRequest,
+        observer: Option<&otto_core::agent::memory::MemoryObserver>,
     ) -> Result<crate::memory::RecallRetrieval> {
-        FileStore::recall(self, request)
+        FileStore::recall(self, request, observer)
     }
 
     fn upsert_within_standing_budget(

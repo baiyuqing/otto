@@ -16,20 +16,22 @@ impl core_memory::MemoryRecall for Binding {
         cancel: &CancellationToken,
     ) -> std::result::Result<core_memory::RecallResult, core_memory::MemoryError> {
         if cancel.is_cancelled() {
-            return Err(core_memory::MemoryError(
+            return Err(core_memory::MemoryError::new(
+                core_memory::MemoryErrorKind::Cancelled,
                 ErrorKind::Canceled.message().into(),
             ));
         }
-        let result = Binding::recall(
-            self,
-            &RecallRequest {
-                query: request.query.clone(),
-                kinds: Vec::new(),
-                limit: request.limit.max(0) as usize,
-                token_budget: request.token_budget.max(0) as usize,
-            },
-        )
-        .map_err(|error| core_memory::MemoryError(error.to_string()))?;
+        let result = self
+            .recall_inner(
+                &RecallRequest {
+                    query: request.query.clone(),
+                    kinds: Vec::new(),
+                    limit: request.limit.max(0) as usize,
+                    token_budget: request.token_budget.max(0) as usize,
+                },
+                true,
+            )
+            .map_err(|error| core_memory::MemoryError::failure(error.to_string()))?;
         Ok(core_memory::RecallResult {
             records: result
                 .records
@@ -57,7 +59,8 @@ impl core_memory::MemoryRecall for Binding {
         cancel: &CancellationToken,
     ) -> std::result::Result<Vec<core_memory::RecordLifecycle>, core_memory::MemoryError> {
         if cancel.is_cancelled() {
-            return Err(core_memory::MemoryError(
+            return Err(core_memory::MemoryError::new(
+                core_memory::MemoryErrorKind::Cancelled,
                 ErrorKind::Canceled.message().into(),
             ));
         }

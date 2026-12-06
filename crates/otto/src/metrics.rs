@@ -14,7 +14,10 @@ use std::fmt::Write as _;
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
+mod memory;
 mod process;
+
+pub(crate) use memory::{memory_observer, observe_memory};
 
 const PROCESS_SAMPLE_WARNING_INTERVAL: Duration = Duration::from_secs(300);
 
@@ -611,6 +614,7 @@ impl Metrics {
                 quote_label(outcome)
             );
         }
+        memory::render(&mut out);
         out
     }
 }

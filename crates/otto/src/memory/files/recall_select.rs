@@ -190,10 +190,16 @@ pub(super) fn select_recall(
 }
 
 impl FileStore {
-    /// Selects the records of one automatic recall; see [`select_recall`].
-    pub fn recall(&self, request: &RetrievalRequest) -> Result<RecallRetrieval> {
+    /// Selects the records of one recall; see [`select_recall`]. With
+    /// `observer` (an automatic agent turn) the snapshot reports its evidence
+    /// reconcile timing.
+    pub fn recall(
+        &self,
+        request: &RetrievalRequest,
+        observer: Option<&otto_core::agent::memory::MemoryObserver>,
+    ) -> Result<RecallRetrieval> {
         validate_retrieval_request(request)?;
-        let snapshot = self.snapshot()?;
+        let snapshot = self.snapshot_inner(observer)?;
         let (ranked, _) = rank_snapshot(&snapshot, request, &[]);
         let selected = select_recall(&snapshot, request, self.guard(), &ranked, Admit::Within)?;
         let project = retrieval_scopes(&request.scopes)

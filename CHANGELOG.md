@@ -14,6 +14,10 @@ commit ledger; Git and release tags retain the full history. See the
   cuts the project text at a record boundary and a notice states how many
   records were not sent. `MEMORY.md` no longer contains source or record links.
 
+- Local diagnostics and Prometheus metrics distinguish automatic memory recall
+  latency from rendering and per-provider-step lifecycle checks. No record
+  identifiers or content are included in these measurements.
+
 - `otto memory recall-trial` compares configured and all-fit memory budgets
   locally, reporting anonymous counts and estimated memory-message tokens.
 

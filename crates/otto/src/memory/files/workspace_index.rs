@@ -47,10 +47,11 @@ fn child_dir(parent: &Dir, name: &str) -> Result<Dir> {
     fsops::open_dir_at_no_follow(parent, name).map_err(unavailable)
 }
 
-fn clear(dir: &Dir) -> Result<()> {
+fn clear(dir: &Dir) -> Result<bool> {
     match fsops::unlink_at(dir, INDEX) {
-        Err(e) if e.kind() != ErrorKind::NotFound => Err(unavailable(e)),
-        _ => Ok(()),
+        Ok(()) => Ok(true),
+        Err(e) if e.kind() == ErrorKind::NotFound => Ok(false),
+        Err(e) => Err(unavailable(e)),
     }
 }
 
@@ -68,7 +69,8 @@ impl FileStore {
         Ok(())
     }
 
-    pub(super) fn refresh_workspace_indexes(&self, snapshot: &Snapshot) -> Result<()> {
+    pub(super) fn refresh_workspace_indexes(&self, snapshot: &Snapshot) -> Result<bool> {
+        let mut written = false;
         let mut projects = BTreeMap::new();
         let now = Utc::now();
         let scopes: std::collections::BTreeSet<&Scope> = snapshot
@@ -91,7 +93,7 @@ impl FileStore {
                     .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == b'-')
                 && let Ok(dir) = fsops::open_dir_at_no_follow(&root, &name)
             {
-                clear(&dir)?;
+                written |= clear(&dir)?;
             }
         }
         for (name, records) in projects {
@@ -130,7 +132,8 @@ impl FileStore {
                 &PosixPublish,
             )
             .map_err(unavailable)?;
+            written = true;
         }
-        Ok(())
+        Ok(written)
     }
 }

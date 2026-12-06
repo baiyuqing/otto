@@ -69,7 +69,8 @@ impl FileStore {
 
     /// Called only under the exclusive file-store lock. Every invalidated
     /// record gets a new revision, so restoration cannot revive old bindings.
-    pub(super) fn reconcile_evidence(&self, snapshot: &mut Snapshot) -> Result<()> {
+    pub(super) fn reconcile_evidence(&self, snapshot: &mut Snapshot) -> Result<bool> {
+        let mut written = false;
         loop {
             let mut changed = false;
             let now = Utc::now();
@@ -93,8 +94,9 @@ impl FileStore {
                 changed = true;
             }
             if !changed {
-                return Ok(());
+                return Ok(written);
             }
+            written = true;
         }
     }
 }

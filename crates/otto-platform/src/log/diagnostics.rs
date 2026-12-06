@@ -241,7 +241,7 @@ impl Log {
             })?;
         Ok(log)
     }
-    fn write(&self, record: Value) {
+    pub(super) fn write(&self, record: Value) {
         let _ = self
             .writer
             .lock()

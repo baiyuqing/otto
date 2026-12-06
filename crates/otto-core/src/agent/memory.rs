@@ -117,8 +117,66 @@ pub struct ProjectIndex {
 /// A recall failure. The text reaches the user through a memory warning
 /// event, so an implementation must not put credentials in it.
 #[derive(Debug, thiserror::Error)]
-#[error("{0}")]
-pub struct MemoryError(pub String);
+#[error("{message}")]
+pub struct MemoryError {
+    message: String,
+    pub kind: MemoryErrorKind,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum MemoryErrorKind {
+    Failure,
+    Timeout,
+    Cancelled,
+}
+
+impl MemoryError {
+    pub fn failure(message: String) -> Self {
+        Self::new(MemoryErrorKind::Failure, message)
+    }
+    pub fn new(kind: MemoryErrorKind, message: String) -> Self {
+        Self { kind, message }
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub enum MemoryStage {
+    Recall,
+    Lifecycle,
+    Render,
+    Reconcile,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub enum MemoryOutcome {
+    Success,
+    Failure,
+    Timeout,
+    Cancelled,
+    Skipped,
+    Unchanged,
+    Written,
+}
+
+impl From<MemoryErrorKind> for MemoryOutcome {
+    fn from(kind: MemoryErrorKind) -> Self {
+        match kind {
+            MemoryErrorKind::Failure => Self::Failure,
+            MemoryErrorKind::Timeout => Self::Timeout,
+            MemoryErrorKind::Cancelled => Self::Cancelled,
+        }
+    }
+}
+
+pub type MemoryObserver =
+    dyn Fn(MemoryStage, MemoryOutcome, Option<std::time::Duration>) + Send + Sync;
+
+/// Local-only telemetry. No record data or transport errors cross this seam.
+#[derive(Clone)]
+pub struct MemoryTelemetry {
+    pub clock: super::budget::SharedClock,
+    pub observe: std::sync::Arc<MemoryObserver>,
+}
 
 /// The lifecycle status of one record as the store reports it now. Only ids,
 /// revisions and the replacement id travel here: no record text.

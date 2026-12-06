@@ -122,13 +122,23 @@ impl Client {
         if self.is_closed() {
             return Err(err(ErrorKind::Closed));
         }
-        if control.admission_stop_reason().is_some()
-            || control.cancellation_token().is_cancelled()
-            || control
-                .remaining()
-                .is_some_and(|remaining| remaining.is_zero())
-        {
-            return Err(err(ErrorKind::Canceled));
+        let stop = control.admission_stop_reason();
+        let expired = control
+            .remaining()
+            .is_some_and(|remaining| remaining.is_zero());
+        if stop.is_some() || control.cancellation_token().is_cancelled() || expired {
+            use otto_core::{memory::ErrorDiagnostic, model::OperationStopReason};
+            let diagnostic = match stop {
+                Some(OperationStopReason::Deadline) => ErrorDiagnostic::Timeout,
+                None if expired && !control.cancellation_token().is_cancelled() => {
+                    ErrorDiagnostic::Timeout
+                }
+                _ => ErrorDiagnostic::Cancelled,
+            };
+            return Err(Error {
+                diagnostic: Some(diagnostic),
+                ..err(ErrorKind::Canceled)
+            });
         }
         self.description.capability(operation).map_err(safe)
     }
@@ -510,7 +520,11 @@ fn err(kind: ErrorKind) -> Error {
     Error::new(kind)
 }
 fn safe(error: Error) -> Error {
-    Error::new(error.kind)
+    // Preserve the content-free local diagnostic, not the service's message.
+    Error {
+        diagnostic: error.diagnostic,
+        ..Error::new(error.kind)
+    }
 }
 fn input_class(source: &SourceRef) -> Result<&'static str> {
     match source.role.as_str() {

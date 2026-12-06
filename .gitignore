@@ -21,6 +21,9 @@
 !/.otto/skills/rex/
 /.otto/skills/rex/*
 !/.otto/skills/rex/SKILL.md
+!/.otto/skills/agent-message/
+/.otto/skills/agent-message/*
+!/.otto/skills/agent-message/SKILL.md
 *.test
 
 # Rust build artifacts.

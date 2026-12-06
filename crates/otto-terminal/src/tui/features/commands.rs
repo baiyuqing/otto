@@ -306,7 +306,16 @@ fn help(args: &str, _: &Info, catalog: &Catalog) -> Result<Transition, String> {
     push(Document {
         key: "help".into(),
         title: "Commands".into(),
-        text: help_text(catalog.entries()),
+        text: format!(
+            concat!(
+                "{}\n\nSession Inspector\n",
+                "F5 toggles the read-only inspector without changing the draft.\n",
+                "Tab / Shift+Tab switch Context and Timeline; arrows select, Enter opens details, Esc returns.\n",
+                "Context retains /context basis, order and search shortcuts. ",
+                "Timeline is the current transcript, not historical requests."
+            ),
+            help_text(catalog.entries())
+        ),
     })
 }
 /// One heading per group followed by its `name  description` lines; groups are

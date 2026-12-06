@@ -648,6 +648,7 @@ still running.
 | `Shift+Enter` / `Alt+Enter` | Insert a newline in the composer |
 | `?` | Open the help overlay when the composer is empty |
 | `Ctrl+O` | Toggle the tool calls between the default view (main argument and bounded result) and full arguments/output |
+| `F5` | Open or close the read-only Session Inspector without submitting the draft. `Tab` / `Shift+Tab` switches between Context (request contents) and Timeline (conversation turns, not historical request snapshots). |
 | `F6` (configurable) | Toggle the read-only sub-agent observer; `[ui.observer]` customizes toggle/open/back bindings |
 | `F8` / `F9` (local macOS TUI) | Paste an image from the clipboard / remove the last draft image |
 | Left-button drag | Select text and copy it on release; hold at a transcript edge to scroll and extend the selection |

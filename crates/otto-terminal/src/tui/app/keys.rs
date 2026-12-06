@@ -9,6 +9,45 @@ impl App {
         backend: &Backend<'_>,
         cancel: &CancellationToken,
     ) -> Option<Action> {
+        if key.code == KeyCode::F(5) {
+            let inspector_id = self
+                .surfaces
+                .iter()
+                .find(|surface| surface.model.key() == "session-inspector")
+                .map(|surface| surface.id);
+            if let Some(id) = inspector_id {
+                if self
+                    .surfaces
+                    .top()
+                    .is_some_and(|surface| surface.model.flow_key() == "session-inspector")
+                {
+                    self.transition(id, Transition::CloseFlow);
+                }
+            } else if !self.has_surface() && matches!(self.screen, Screen::Chat) {
+                self.transition(
+                    0,
+                    Transition::Push(Box::new(features::Inspector::new(&self.entries))),
+                );
+            }
+            return None;
+        }
+        if self
+            .surfaces
+            .top()
+            .is_some_and(|surface| surface.model.key() == "session-inspector")
+            && matches!(key.code, KeyCode::Tab | KeyCode::BackTab)
+        {
+            let id = self.top_id()?;
+            let transition = self.surfaces.top_mut()?.model.activate(Activation::Action {
+                id: "inspector:tab".into(),
+                row: None,
+                fields: Default::default(),
+            });
+            self.transition(id, transition);
+            let view = self.active_view()?;
+            self.surfaces.top_mut()?.state = interaction::State::new(&view);
+            return None;
+        }
         if matches!(&self.screen, Screen::Workflow(_)) && !self.has_surface() {
             // Observer entry keys and cancellation retain their meaning while
             // the workflow page is open.
@@ -25,6 +64,15 @@ impl App {
                 }
                 return None;
             }
+        }
+        if self
+            .surfaces
+            .top()
+            .is_some_and(|surface| surface.model.flow_key() == "session-inspector")
+            && super::super::input::is_ctrl_c(key)
+            && !self.busy()
+        {
+            return None;
         }
         self.selection = None;
         self.transcript_selection.reset();

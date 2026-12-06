@@ -112,7 +112,12 @@ pub(crate) fn hints(view: &View, state: &State) -> String {
     {
         return "↑/↓ select · Enter copy · Esc close".into();
     }
-    let mut hints = vec!["Tab focus", "↑/↓ navigate", "Enter select", "Esc back"]
+    let tab_hint = if view.inspector.is_some() {
+        "Tab/Shift+Tab switch tabs"
+    } else {
+        "Tab focus"
+    };
+    let mut hints = vec![tab_hint, "↑/↓ navigate", "Enter select", "Esc back"]
         .into_iter()
         .map(str::to_string)
         .collect::<Vec<_>>();

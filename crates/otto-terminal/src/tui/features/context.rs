@@ -533,6 +533,38 @@ impl Context {
         }
     }
 
+    pub(super) fn token_segments(&self) -> Vec<(String, i64)> {
+        self.sections()
+            .iter()
+            .map(|section| {
+                (
+                    section_name(section.kind, section.items.len(), self.basis),
+                    section.tokens.max(0),
+                )
+            })
+            .collect()
+    }
+
+    /// Read item details without changing expansion or search state.
+    pub(super) fn preview(&self, id: &str) -> Option<Document> {
+        let key = serde_json::from_str::<(String, usize, Option<usize>)>(id).ok()?;
+        if key.0 == excluded::ITEM_TAG {
+            return Some(excluded::document(
+                key.1,
+                self.not_in_request()?.items.get(key.1)?,
+            ));
+        }
+        if key.0 != "item" {
+            return None;
+        }
+        let item = self.sections().get(key.1)?.items.get(key.2?)?;
+        Some(Document {
+            key: format!("context:{id}"),
+            title: item.label.clone(),
+            text: item.text.clone(),
+        })
+    }
+
     /// Opens the group, or closes it when it is open. A search has no groups.
     fn toggle(&mut self, group: Expanded) {
         if let Mode::Browse(Layout::BySection { expanded }) = &mut self.mode {

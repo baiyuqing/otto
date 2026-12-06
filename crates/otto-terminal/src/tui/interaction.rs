@@ -5,7 +5,14 @@ pub(crate) mod composer;
 use std::collections::BTreeMap;
 
 #[derive(Clone, Debug, Default, Eq, PartialEq)]
+pub(crate) struct InspectorHeader {
+    pub timeline: bool,
+    pub segments: Vec<(String, i64)>,
+}
+
+#[derive(Clone, Debug, Default, Eq, PartialEq)]
 pub(crate) struct View {
+    pub inspector: Option<InspectorHeader>,
     pub title: String,
     pub description: String,
     pub columns: Vec<String>,

@@ -30,6 +30,7 @@ pub mod budget;
 mod capabilities;
 pub mod compaction;
 pub mod compaction_select;
+pub mod context_cost;
 pub mod context_estimate;
 pub mod context_exclusion;
 pub mod context_report;

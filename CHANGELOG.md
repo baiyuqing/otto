@@ -7,6 +7,9 @@ commit ledger; Git and release tags retain the full history. See the
 
 ## Unreleased
 
+- `/context` breaks down the estimated cost of the system prompt and highlights
+  the largest tool definitions without adding those costs to the total twice.
+
 - Open the read-only Session Inspector with `F5` to compare request context
   with the conversation timeline without leaving the current draft.
 

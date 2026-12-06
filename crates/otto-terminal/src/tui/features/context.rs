@@ -7,6 +7,7 @@
 //! sections and after the search matches; see [`super::context_excluded`].
 
 use chrono::{Local, TimeZone};
+use otto_core::agent::context_cost::ContextCostBreakdown;
 use otto_core::agent::context_exclusion::NotInRequest;
 use otto_core::agent::context_report::{ContextItem, ContextReport, ContextSection, SectionKind};
 
@@ -177,6 +178,37 @@ impl Context {
             }
             _ => "Next request (projected; no recall for the next turn yet)".into(),
         }
+    }
+
+    fn cost_description(&self) -> String {
+        let cost = ContextCostBreakdown::from_sections(self.sections());
+        let mut text = format!(
+            "Prompt estimates · core {} · workspace {} · capabilities {} · other {} tokens. Section total ~{} (not usage-anchored).",
+            cost.core_tokens,
+            cost.workspace_tokens,
+            cost.capability_tokens,
+            cost.other_prompt_tokens,
+            cost.section_tokens,
+        );
+        if !cost.largest_tools.is_empty() {
+            text.push_str(" Largest tool schemas (names withheld): ");
+            text.push_str(
+                &cost
+                    .largest_tools
+                    .iter()
+                    .map(|tool| {
+                        format!(
+                            "{} ~{}",
+                            if tool.mcp { "MCP" } else { "built-in" },
+                            tool.tokens
+                        )
+                    })
+                    .collect::<Vec<_>>()
+                    .join(", "),
+            );
+            text.push('.');
+        }
+        text
     }
 
     fn actions(&self, report: &ContextReport) -> Vec<Action> {
@@ -384,6 +416,7 @@ impl Presenter for Context {
         };
         match &self.mode {
             Mode::Browse(Layout::BySection { expanded }) => View {
+                description: self.cost_description(),
                 rows: self.section_rows(*expanded),
                 actions: self.actions(report),
                 ..frame

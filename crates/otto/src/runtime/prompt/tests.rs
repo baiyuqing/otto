@@ -30,6 +30,28 @@ fn off() -> SandboxInfo {
     }
 }
 
+#[test]
+fn aggregate_parts_preserve_prompt_and_attribute_capability_guidance() {
+    let tools = definitions(&["session_info", "remember", "agent"]);
+    let parts = system_prompt_parts_for(&tools, off(), "", "", "");
+    assert_eq!(
+        parts
+            .iter()
+            .map(|(_, text)| text.as_str())
+            .collect::<String>(),
+        system_prompt_for(&tools, off(), "", "", "")
+    );
+    assert!(
+        parts
+            .iter()
+            .all(|(label, _)| matches!(label.as_str(), "Core instructions" | "Capability context"))
+    );
+    assert!(parts[0].1.contains("<identity>"));
+    assert!(!parts[0].1.contains("<memory_policy>"));
+    assert!(parts[1].1.contains("<memory_policy>"));
+    assert!(parts[1].1.contains("<session_identity_policy>"));
+}
+
 const CONTROL_CHARACTERS: [char; 5] = ['\r', '\t', '\0', '\u{1b}', '\u{7}'];
 
 #[test]

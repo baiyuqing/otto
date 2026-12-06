@@ -242,6 +242,15 @@ an investigation's next steps depend on findings. Prefer an existing durable
 workflow for a known process that needs ordered stages, restart recovery or
 human approval gates. A multi-step task does not automatically need a workflow.
 
+| Request or event | What to do |
+| --- | --- |
+| Fix one typo | Edit directly. |
+| Investigate an unknown failure | Delegate independent checks when useful, then integrate the findings. |
+| Run the standard review | List definitions, inspect the matching review, start it within the authorized scope and report its run ID. |
+| Run an unspecified process | List definitions. Explain setup if none exist; ask which process if more than one plausibly matches. |
+| A human gate is pending | Report the run and request IDs and the approval route; leave the decision to the human. |
+| How is the run doing? | Check status once. Report progress or the supported recovery step; do not retry an uncertain effect automatically. |
+
 Parent conversations expose four native workflow tools:
 
 | Tool | Purpose |

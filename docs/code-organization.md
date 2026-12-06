@@ -3,7 +3,56 @@
 This page is a map for contributors: where a behavior lives, which layer owns
 it, and which entry point to start from. It complements the detailed contracts
 in the [development guide](development.md); that guide is the canonical source
-for invariants and implementation constraints.
+for invariants and implementation constraints. Before broad searches or edits,
+route work through the [contributor quickstart](development/quickstart.md) and
+use this map for the owning crate, entry point and dependency direction.
+
+## Crate routing
+
+| Change | Owner and starting point |
+| --- | --- |
+| I/O-free contracts, formats, agent loop | [`otto-core`](../crates/otto-core/AGENTS.md) |
+| Process-wide primitives: file driver, log, retry, URL parsing | [`otto-platform`](../crates/otto-platform/AGENTS.md), `src/lib.rs` |
+| SQL layer and SQLite driver | [`otto-storage`](../crates/otto-storage/AGENTS.md), `src/lib.rs` |
+| Fault-injection doubles for tests | [`otto-faults`](../crates/otto-faults/AGENTS.md), `src/lib.rs` |
+| Session files, writer lease, workspace identity | [`otto-session`](../crates/otto-session/AGENTS.md), `src/lib.rs` |
+| Native services, tools, persistence, sandbox | [`otto`](../crates/otto/AGENTS.md), `src/runtime/startup.rs` |
+| Terminal UI, REPL, login commands | [`otto-terminal`](../crates/otto-terminal/AGENTS.md), `src/tui/mod.rs` |
+| HTTP client of `otto serve` | [`otto-client`](../crates/otto-client/AGENTS.md), `src/lib.rs` |
+| HTTP routes and `otto serve` | [`otto-server`](../crates/otto-server/AGENTS.md), `src/lib.rs` |
+| ACP stdio and attach | [`otto-acp`](../crates/otto-acp/AGENTS.md), `src/lib.rs` |
+| `otto eval` development evaluations | [`otto-eval`](../crates/otto-eval/AGENTS.md), `src/lib.rs` |
+| Binary, commands, composition root | [`otto-cli`](../crates/otto-cli/AGENTS.md), `src/run.rs` |
+| User/contributor documentation | [`docs`](../docs/AGENTS.md) |
+
+Crates import only dependencies lower in the Rust layers below. A crate using
+a lower crate's module imports that crate directly; crates do not re-export
+one another. The full dependency list is reflected by the layer map below.
+Browser client `otto-plus` is separate; `chat-connector/` is an independent Go
+ACP client, not a Cargo crate. Supported providers: `claude`,
+`openai-compatible`, `chatgpt`.
+
+## Contributor and release rules
+
+Each Cargo crate README documents its responsibility, boundaries, entry points,
+source layout and verification. Add one with a crate; update guides made
+inaccurate by a change, and for ownership transfers update both affected guides
+and this map. Internal edits leaving guidance accurate need no README-only
+churn.
+
+Release and compatibility rules: version files change only in release PRs via
+`make bump VERSION=X.Y.Z`; ship requested features enabled by default unless
+required input is absent. The developer-only
+`otto-session/draft-encrypted-sessions` stays out of default builds until format
+review, signed-Mac authorization and persistence/forwarding review are complete;
+test it explicitly and revisit for user-facing rollout. Worktree, design
+approval, sign-off, privacy, secret scanning, history rewrite and verification
+requirements remain in root [`AGENTS.md`](../AGENTS.md) and the canonical
+[workflow guide](development/workflow.md).
+
+---
+
+## Repository map
 
 Root `AGENTS.md` carries cross-repository rules. The Rust crates and `docs/`
 have scoped `AGENTS.md` files; read the ones on the path being edited.

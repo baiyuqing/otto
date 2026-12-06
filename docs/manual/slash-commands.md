@@ -172,8 +172,8 @@ command after the turn driver finishes cleanup.
 TUI-only commands:
 
 - `/context` opens a centered panel that lists what a provider request contains:
-  the system prompt parts (base, environment, workspace instructions, skills,
-  agents), built-in and MCP tool definitions, the compaction summary, the
+  the system prompt parts (core instructions, capability guidance, environment,
+  workspace instructions, skills and agents), built-in and MCP tool definitions, the compaction summary, the
   memory recall, and each message. The panel has two bases. The last sent
   request is the last ordinary request this session handed to the provider,
   after provider hooks and the redaction guard; its notice line shows the send
@@ -187,7 +187,18 @@ TUI-only commands:
   of the next request against the context window, the last provider-reported
   input tokens, and the automatic compaction threshold. Token numbers are
   estimates (about 3 bytes per token), not tokenizer counts. The report is
-  taken when the panel opens.
+  taken when the panel opens. Grouped-by-section view also shows aggregate
+  prompt costs for core instructions, workspace context (including environment),
+  capability guidance and unattributed prompt text, plus the five largest tool
+  schema costs. This summary withholds tool/server names, paths and prompt text;
+  existing request inspection and search still contain sensitive request data.
+  Its section total is the sum of section estimates, not the usage-anchored title
+  estimate; the projected total includes the previous recall shown in the panel.
+  Prompt attribution preserves the unsplit prompt estimate (rounding is assigned
+  in request order). If a provider hook replaces the prompt, unmatched content
+  remains unattributed rather than guessed. No settings, credentials or new
+  permissions are required. Reopen `/context` to refresh; after upgrading,
+  restart both server and attached client to use the updated presentation.
   Keys: `↑`/`↓` select; `Enter` expands a section or opens an item's full text
   (`↑`/`↓`/`PgUp`/`PgDn` scroll it); `r` switches the basis; `o` switches between
   grouping by section and request order; `/` starts a search; `Esc` returns

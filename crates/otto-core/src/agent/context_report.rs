@@ -143,17 +143,27 @@ fn build_sections(
         .then(|| request.system_prompt.strip_prefix(&prefix))
         .flatten();
     let prompt_items = if let Some(suffix) = suffix {
+        let mut bytes = 0usize;
+        let mut allocated = 0i64;
         let mut items: Vec<_> = parts
             .iter()
             .enumerate()
             .map(|(index, (label, text))| {
-                item(label.clone(), estimate_string(text), text.clone(), index)
+                bytes = bytes.saturating_add(text.len());
+                let cumulative = if bytes == 0 {
+                    0
+                } else {
+                    1 + (bytes as i64 - 1) / 3
+                };
+                let tokens = cumulative - allocated;
+                allocated = cumulative;
+                item(label.clone(), tokens, text.clone(), index)
             })
             .collect();
         if !suffix.is_empty() {
             items.push(item(
                 "Request context".into(),
-                estimate_string(suffix),
+                estimate_string(&request.system_prompt) - allocated,
                 suffix.into(),
                 items.len(),
             ));

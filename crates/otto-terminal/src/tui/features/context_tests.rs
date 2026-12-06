@@ -110,6 +110,24 @@ fn action_enabled(view: &View, id: &str) -> bool {
 }
 
 #[test]
+fn cost_summary_tracks_basis_without_tool_names_or_prompt_text() {
+    let mut context = open(report(true));
+    let sent = context.view().description;
+    assert!(sent.contains("Section total ~142"));
+    assert!(sent.contains("built-in ~20"));
+    assert!(!sent.contains("echo"));
+    assert!(!sent.contains("base prompt"));
+    context.activate(Activation::Action {
+        id: "basis".into(),
+        row: None,
+        fields: Default::default(),
+    });
+    let projected = context.view().description;
+    assert!(projected.contains("Section total ~13"));
+    assert!(!projected.contains("built-in ~20"));
+}
+
+#[test]
 fn the_basis_defaults_to_the_last_sent_request_when_there_is_one() {
     let clock = Local
         .timestamp_millis_opt(SENT_AT)

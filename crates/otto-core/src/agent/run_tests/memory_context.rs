@@ -206,11 +206,41 @@ async fn recall_runs_once_across_the_tool_loop() {
             ..options()
         },
     );
+    use crate::agent::budget::BudgetScope;
+    use crate::agent::memory::live::RecallOutcome;
+
+    let mut views = Vec::new();
     agent
-        .run("hello", &mut |_| {}, &CancellationToken::new())
+        .run_with_local_recall(
+            BudgetScope::Fresh(Default::default()),
+            "hello",
+            Vec::new(),
+            "",
+            &mut |_| {},
+            &CancellationToken::new(),
+            Some(&mut |view| {
+                assert!(agent.provider().normal_requests().is_empty());
+                views.push(view);
+            }),
+        )
         .await
         .expect("run");
     assert_eq!(memory.calls.load(Ordering::SeqCst), 1);
+    let [view] = views.as_slice() else {
+        panic!("expected one live view")
+    };
+    let RecallOutcome::Returned(rows) = &view.outcome else {
+        panic!("expected returned records")
+    };
+    assert_eq!(rows.len(), 1);
+    assert!(
+        rows[0].text.is_none(),
+        "unclassified binding must withhold contents"
+    );
+    assert_eq!(
+        view.message_id,
+        agent.session().memory_references()[0].user_message_id
+    );
     for request in agent.provider().normal_requests() {
         assert!(
             request.messages[0].text().contains("prefers vim"),
@@ -242,7 +272,7 @@ async fn a_failed_recall_warns_and_the_turn_continues() {
         .await
         .expect("the turn continues");
     assert!(collect(&events).contains(&Event::MemoryWarning {
-        message: "store unavailable".into()
+        message: "Automatic memory recall failed".into()
     }));
 }
 

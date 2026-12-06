@@ -26,6 +26,7 @@
 
 use std::io::{Read as _, Write as _};
 use std::net::TcpListener;
+use std::path::Path;
 use std::process::Command;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, mpsc};
@@ -37,6 +38,9 @@ use binary_harness::pty::{
     wait_until,
 };
 use otto::fixtures::scripted_provider;
+use otto::memory::RememberRequest;
+use otto::runtime::wiring::open_memory_service;
+use otto_core::config::memory::MemoryRuntime;
 
 /// The end of the composer action hint while a turn runs (`composer_title` in
 /// `crates/otto-terminal/src/tui/render.rs`): "Enter no action · Esc cancels
@@ -46,13 +50,42 @@ use otto::fixtures::scripted_provider;
 /// This test never queues an input, so the guidance hint does not occur here.
 const BUSY_HINT: &str = "Esc cancels turn";
 
-/// Returns the usual complete reply first, then holds the second provider
-/// stream after its first text delta until the test releases it.
+const STANDING_PREVIEW: &str = "Use a copper bookmark.";
+const RETURNED_PREVIEW: &str = "Use an indigo bookmark.";
+
+fn seed_recall_memories(home: &Path) {
+    let runtime = MemoryRuntime {
+        enabled: true,
+        required: true,
+        backend: "files".into(),
+        dir: home.join(".otto/memory").to_str().unwrap().into(),
+        ..MemoryRuntime::default()
+    };
+    let (service, user_scope, usable) =
+        open_memory_service(&runtime, &[], &mut Vec::new()).expect("open native memory store");
+    assert!(usable, "native memory store must be usable");
+    // A keyed user preference is standing; a fact with the same key is an
+    // ordinary lexical match. Using the same kind too would upsert one record.
+    for (kind, preview) in [("preference", STANDING_PREVIEW), ("fact", RETURNED_PREVIEW)] {
+        service
+            .remember(&RememberRequest {
+                scope: user_scope.clone(),
+                kind: kind.into(),
+                key: "bookmark".into(),
+                text: preview.into(),
+                ..RememberRequest::default()
+            })
+            .expect("seed native memory record");
+    }
+}
+
+/// Holds the first provider response until the test releases it, then holds
+/// the second stream after its first text delta until a separate release.
 fn serve_with_held_second_turn(
     first_reply: &str,
     held_text: &str,
     released_text: &str,
-) -> (String, Arc<AtomicUsize>, mpsc::Sender<()>) {
+) -> (String, Arc<AtomicUsize>, mpsc::Sender<()>, mpsc::Sender<()>) {
     let listener = TcpListener::bind("127.0.0.1:0").expect("bind provider");
     let base_url = format!("http://{}", listener.local_addr().expect("address"));
     let served = Arc::new(AtomicUsize::new(0));
@@ -68,6 +101,7 @@ fn serve_with_held_second_turn(
         serde_json::json!({"choices": [{"delta": {}, "finish_reason": "stop"}]})
     );
     let (release, gate) = mpsc::channel();
+    let (allow_first, first_gate) = mpsc::channel();
 
     thread::spawn(move || {
         for incoming in listener.incoming() {
@@ -101,6 +135,9 @@ fn serve_with_held_second_turn(
             }
             match received.fetch_add(1, Ordering::SeqCst) {
                 0 => {
+                    if first_gate.recv().is_err() {
+                        break;
+                    }
                     let response = format!(
                         "HTTP/1.1 200 OK\r\nContent-Type: text/event-stream\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{first_reply}",
                         first_reply.len()
@@ -128,7 +165,7 @@ fn serve_with_held_second_turn(
             }
         }
     });
-    (base_url, served, release)
+    (base_url, served, release, allow_first)
 }
 
 #[test]
@@ -196,14 +233,16 @@ fn the_tui_renders_a_prompt_reply_and_restores_the_terminal_on_exit() {
     // so don't synchronize on workspace text here.
     const STARTUP_MARKER: &str = "❯";
 
-    const PROMPT: &str = "send the scripted prompt";
+    const PROMPT: &str = "continue the bookmark task";
     const REPLY: &str = "reply visible over the pty smoke test";
     const SECOND_PROMPT: &str = "keep the live turn running";
     const HELD_TEXT: &str = "stream held";
     const RELEASED_SUFFIX: &str = " then released";
     const RELEASED_TEXT: &str = "stream held then released";
-    let (base_url, server_count, release_provider) =
+    let (base_url, server_count, release_provider, allow_first) =
         serve_with_held_second_turn(REPLY, HELD_TEXT, RELEASED_SUFFIX);
+
+    seed_recall_memories(home.path());
 
     // Seatbelt's private state directory must pre-exist even though this
     // smoke test issues no tool calls (see binary_e2e.rs for the same
@@ -256,6 +295,29 @@ fn the_tui_renders_a_prompt_reply_and_restores_the_terminal_on_exit() {
     master
         .write_all(format!("{PROMPT}\r").as_bytes())
         .expect("type the prompt");
+    // Observe both body previews in the same automatic chat screen, under
+    // their respective headings, without typing a recall command. The first
+    // provider response is still blocked even after the request reaches it.
+    wait_until(
+        &shared,
+        "first provider request and both live recall previews",
+        |shared| {
+            if server_count.load(Ordering::SeqCst) != 1 {
+                return false;
+            }
+            let screen = shared.screen.lock().unwrap().dump();
+            let mut lines = screen.lines();
+            lines.any(|line| line.contains("Memory recall"))
+                && lines.any(|line| line.contains("Standing (1)"))
+                && lines.any(|line| line.contains(STANDING_PREVIEW))
+                && lines.any(|line| line.contains("Returned (1)"))
+                && lines.any(|line| line.contains(RETURNED_PREVIEW))
+                && !screen.contains(REPLY)
+        },
+    );
+    allow_first
+        .send(())
+        .expect("release provider after seeing both recall previews");
     eprintln!("[tui_pty] waiting for reply {REPLY:?}");
     wait_for_screen_text(&shared, REPLY);
     wait_for_raw_bytes(&shared, b"\x1b]7501;state=working:app=otto\x1b\\");
@@ -270,6 +332,16 @@ fn the_tui_renders_a_prompt_reply_and_restores_the_terminal_on_exit() {
     // `finish_turn` clears the busy state before it queues `done`; the
     // screen wait then covers the frame that replaces the busy hint.
     wait_for_screen_text_gone(&shared, BUSY_HINT);
+    wait_until(
+        &shared,
+        "completed turn retains both recall previews",
+        |shared| {
+            let screen = shared.screen.lock().unwrap().dump();
+            screen.contains(REPLY)
+                && screen.contains(STANDING_PREVIEW)
+                && screen.contains(RETURNED_PREVIEW)
+        },
+    );
     eprintln!("[tui_pty] turn finished");
     // The composer was cleared on Enter, so the only thing that can still
     // put the prompt on screen is the transcript entry the submission

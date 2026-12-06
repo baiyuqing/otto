@@ -111,6 +111,15 @@ impl Redactor {
         redact_heuristic_text(self, text).ok_or(AgentError::ProviderEgressSecret)
     }
 
+    /// Sanitizes native record text for a local-only recall projection.
+    pub(super) fn redact_local_recall(&self, text: &str) -> Option<String> {
+        if !self.complete {
+            return None;
+        }
+        redact_provider_text_value(self, Some(&mut PiiRedactor::default()), text)
+            .filter(|text| protected_text_is_safe(self, text, true))
+    }
+
     /// Clones a provider request, redacting known/high-confidence secrets and
     /// PII only in free text and JSON values. Structural and opaque fields are
     /// preserved byte-for-byte or cause a local refusal.

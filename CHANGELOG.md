@@ -7,6 +7,10 @@ commit ledger; Git and release tags retain the full history. See the
 
 ## Unreleased
 
+- The local chat now shows which memories automatic recall returned before the
+  assistant replies. No command is needed; standing preferences are shown
+  separately from the other records returned for the turn.
+
 - In the local terminal, `/memory workspace` compares this project's memory with
   the last request sent in the current session. It distinguishes a returned
   record from a revision whose inclusion can actually be verified.

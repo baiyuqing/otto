@@ -1,6 +1,7 @@
 //! Turn execution and restored prompts.
 
 use super::*;
+use otto_core::agent::memory::live::LiveRecall;
 
 /// A non-fatal turn failure (already shown in the transcript by
 /// [`run_turn`]/[`run_compact`]/[`run_wake`]) is swallowed so the session
@@ -34,7 +35,24 @@ pub(super) fn drive_turn<B: Backend, T, E>(
     turn: &CancellationToken,
     backend: &app::Backend<'_>,
     future: impl Future<Output = Result<T, E>>,
+    apply: impl FnMut(&mut App, &WireEvent),
+) -> impl Future<Output = Result<T, E>> {
+    drive_turn_with_recall(
+        app, terminal, keys, events, turn, backend, future, apply, None,
+    )
+}
+
+#[allow(clippy::too_many_arguments)]
+fn drive_turn_with_recall<B: Backend, T, E>(
+    app: &mut App,
+    terminal: &mut Terminal<B>,
+    keys: &mut mpsc::Receiver<TuiEvent>,
+    events: &mut mpsc::UnboundedReceiver<WireEvent>,
+    turn: &CancellationToken,
+    backend: &app::Backend<'_>,
+    future: impl Future<Output = Result<T, E>>,
     mut apply: impl FnMut(&mut App, &WireEvent),
+    mut recall: Option<tokio::sync::oneshot::Receiver<LiveRecall>>,
 ) -> impl Future<Output = Result<T, E>> {
     // Allocate before constructing the driver future: otherwise the controller's
     // large future is embedded in every enclosing TUI future, including restored
@@ -49,11 +67,22 @@ pub(super) fn drive_turn<B: Backend, T, E>(
         loop {
             let redraw = tokio::select! {
                 result=&mut future=>{
+                    apply_ready_recall(app, terminal, &mut recall);
                     while let Ok(event)=events.try_recv(){apply(app,&event);}
                     let _ = super::redraw(terminal, app);
                     return result;
                 }
+                outcome=receive_recall(&mut recall)=>{
+                    recall = None;
+                    if let Ok(outcome) = outcome {
+                        live_recall::apply(&mut app.entries, outcome);
+                        frame_gate::Redraw::Immediate
+                    } else {
+                        frame_gate::Redraw::None
+                    }
+                }
                 Some(event)=events.recv()=>{
+                    apply_ready_recall(app, terminal, &mut recall);
                     let redraw=frame_gate::wire_redraw(&event);
                     apply(app,&event);
                     redraw
@@ -102,6 +131,31 @@ pub(super) fn drive_turn<B: Backend, T, E>(
                 frame_gate.drew(now);
             }
         }
+    }
+}
+
+async fn receive_recall(
+    receiver: &mut Option<tokio::sync::oneshot::Receiver<LiveRecall>>,
+) -> Result<LiveRecall, tokio::sync::oneshot::error::RecvError> {
+    match receiver {
+        Some(receiver) => receiver.await,
+        None => std::future::pending().await,
+    }
+}
+
+// Both the provider and the recall callback can complete in the same poll.
+// Draw ready recall before applying any already-queued assistant output.
+fn apply_ready_recall<B: Backend>(
+    app: &mut App,
+    terminal: &mut Terminal<B>,
+    receiver: &mut Option<tokio::sync::oneshot::Receiver<LiveRecall>>,
+) {
+    if let Some(channel) = receiver
+        && let Ok(recall) = channel.try_recv()
+    {
+        *receiver = None;
+        live_recall::apply(&mut app.entries, recall);
+        let _ = super::redraw(terminal, app);
     }
 }
 
@@ -267,30 +321,31 @@ pub(super) async fn run_turn<B: Backend>(
         let mut sink = |event: Event| {
             let _ = events.send(wire_frame(&event));
         };
-        drive_local_turn(
+        let (send_recall, recv_recall) = tokio::sync::oneshot::channel();
+        let mut send_recall = Some(send_recall);
+        let mut recall = |outcome| {
+            if let Some(sender) = send_recall.take() {
+                let _ = sender.send(outcome);
+            }
+        };
+        drive_turn_with_recall(
             app,
             terminal,
             keys,
             &mut received,
             &turn,
-            controller,
-            async {
-                if images.is_empty() {
-                    controller.prompt(&line, &mut sink, &turn).await
-                } else {
-                    controller
-                        .prompt_with_images(&line, &mut sink, &turn, images)
-                        .await
-                }
-            },
+            &app::Backend::Local(controller),
+            controller.prompt_with_local_recall(&line, &mut sink, &turn, images, &mut recall),
             |app, event| {
                 if app.apply_event(event) {
                     error_rendered = true;
                 }
             },
+            Some(recv_recall),
         )
         .await
     };
+    app.memory_trend.record(controller, app.entries.len());
     let parent_cancelled = cancel.is_cancelled();
     let turn_cancelled = result.as_ref().err().is_some_and(AgentError::is_cancelled);
     let completion = if parent_cancelled || turn_cancelled {

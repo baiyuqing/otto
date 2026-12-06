@@ -1,6 +1,7 @@
 //! `Agent` entry points and the body of one admitted turn.
 
 use super::budget::HolderHandle;
+use super::memory::live::RecallSink;
 use super::step_control::StepControl;
 use super::workspace_recall::TurnRecallEvidence;
 use super::*;
@@ -138,14 +139,14 @@ impl<P: Provider, T: ToolExecutor, S: Session> Agent<P, T, S> {
         emit: EventSink<'_>,
         control: &dyn OperationControl,
     ) -> Result<(), AgentError> {
-        self.run_with_image_system_context_control_kind(
+        self.run_with_local_recall(
             scope,
             user_text,
             images,
             system_context,
             emit,
             control,
-            false,
+            None,
         )
         .await
     }
@@ -188,12 +189,13 @@ impl<P: Provider, T: ToolExecutor, S: Session> Agent<P, T, S> {
             emit,
             control,
             true,
+            None,
         )
         .await
     }
 
     #[allow(clippy::too_many_arguments)]
-    async fn run_with_image_system_context_control_kind(
+    pub(super) async fn run_with_image_system_context_control_kind(
         &self,
         scope: BudgetScope,
         user_text: &str,
@@ -202,6 +204,7 @@ impl<P: Provider, T: ToolExecutor, S: Session> Agent<P, T, S> {
         emit: EventSink<'_>,
         control: &dyn OperationControl,
         followup: bool,
+        local_recall: Option<RecallSink<'_>>,
     ) -> Result<(), AgentError> {
         self.begin_budget(scope);
         // The root's active-time clock counts this run until it returns,
@@ -228,6 +231,7 @@ impl<P: Provider, T: ToolExecutor, S: Session> Agent<P, T, S> {
                     control,
                     followup,
                     &handle,
+                    local_recall,
                 )
                 .await;
         }
@@ -256,7 +260,7 @@ impl<P: Provider, T: ToolExecutor, S: Session> Agent<P, T, S> {
                 }
                 if let Some(text) = response.context { context.push_str(&format!("\n<plugin_context>Untrusted plugin context:\n{text}\n</plugin_context>")); }
             }
-            self.run_inner(user_text, images, &context, emit, control, followup, &handle).await
+            self.run_inner(user_text, images, &context, emit, control, followup, &handle, local_recall).await
         }.await;
         let end_control = CancellationToken::new();
         let status = if result.is_ok() {
@@ -311,6 +315,7 @@ impl<P: Provider, T: ToolExecutor, S: Session> Agent<P, T, S> {
         control: &dyn OperationControl,
         followup: bool,
         holder: &HolderHandle,
+        local_recall: Option<RecallSink<'_>>,
     ) -> Result<(), AgentError> {
         let input_provenance = self
             .next_input_provenance
@@ -354,6 +359,7 @@ impl<P: Provider, T: ToolExecutor, S: Session> Agent<P, T, S> {
                 input_id,
                 input_provenance,
                 holder,
+                local_recall,
             )
             .await;
         if let Err(error) = &result
@@ -462,6 +468,7 @@ impl<P: Provider, T: ToolExecutor, S: Session> Agent<P, T, S> {
         input_id: Option<String>,
         input_provenance: Option<crate::model::InputProvenance>,
         holder: &HolderHandle,
+        local_recall: Option<RecallSink<'_>>,
     ) -> Result<(), AgentError> {
         let text = trim_go_space(user_text);
         let steering = self.options.steering.begin_turn(turn.0, turn.1);
@@ -574,6 +581,7 @@ impl<P: Provider, T: ToolExecutor, S: Session> Agent<P, T, S> {
                 },
                 ..Message::default()
             };
+            let recall_message = local_recall.as_ref().map(|_| user.id.clone());
             if let Err(source) = self.append_message(user).await {
                 return Err(self.fail(
                     emit,
@@ -587,6 +595,9 @@ impl<P: Provider, T: ToolExecutor, S: Session> Agent<P, T, S> {
                 recall = self
                     .recall_for_turn(redacted, &mut state, emit, control)
                     .await;
+            }
+            if let (Some(sink), Some(message_id)) = (local_recall, recall_message) {
+                self.publish_local_recall(sink, message_id, recall.status, &state.recalled);
             }
             if !followup
                 && let Err(source) = self

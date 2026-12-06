@@ -56,7 +56,7 @@ async fn a_failed_recall_writes_an_empty_record_and_still_warns() {
         .await
         .expect("run");
     assert!(collect(&events).contains(&Event::MemoryWarning {
-        message: "store unavailable".into()
+        message: "Automatic memory recall failed".into()
     }));
     assert_eq!(
         agent.session().memory_references(),

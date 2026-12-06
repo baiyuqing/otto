@@ -25,6 +25,7 @@ mod interaction;
 #[cfg(unix)]
 mod job_control;
 mod layout;
+mod live_recall;
 mod markdown;
 mod memory_trend;
 mod program_status;

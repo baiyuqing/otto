@@ -719,78 +719,9 @@ impl Binding {
     }
 }
 
-/// The agent seam. The agent knows only the neutral record shape in
-/// `otto_core`, so the conversion lives here rather than in the agent.
-#[async_trait::async_trait]
-impl core_memory::MemoryRecall for Binding {
-    async fn recall(
-        &self,
-        request: &core_memory::RecallRequest,
-        cancel: &CancellationToken,
-    ) -> std::result::Result<core_memory::RecallResult, core_memory::MemoryError> {
-        if cancel.is_cancelled() {
-            return Err(core_memory::MemoryError(
-                ErrorKind::Canceled.message().into(),
-            ));
-        }
-        let result = Binding::recall(
-            self,
-            &RecallRequest {
-                query: request.query.clone(),
-                kinds: Vec::new(),
-                limit: request.limit.max(0) as usize,
-                token_budget: request.token_budget.max(0) as usize,
-            },
-        )
-        .map_err(|error| core_memory::MemoryError(error.to_string()))?;
-        Ok(core_memory::RecallResult {
-            records: result
-                .records
-                .into_iter()
-                .map(|record| {
-                    let standing = result.standing.contains(&record.id);
-                    core_record(record, standing)
-                })
-                .collect(),
-            used_tokens: result.used_tokens as i64,
-        })
-    }
-
-    async fn lifecycle(
-        &self,
-        ids: &[String],
-        cancel: &CancellationToken,
-    ) -> std::result::Result<Vec<core_memory::RecordLifecycle>, core_memory::MemoryError> {
-        if cancel.is_cancelled() {
-            return Err(core_memory::MemoryError(
-                ErrorKind::Canceled.message().into(),
-            ));
-        }
-        self.record_lifecycles(ids)
-            .map_err(binding_lifecycle::memory_error)
-    }
-
-    fn close(&self) -> std::result::Result<(), core_memory::MemoryError> {
-        self.release();
-        Ok(())
-    }
-}
-
-fn core_record(record: Record, standing: bool) -> core_memory::Record {
-    core_memory::Record {
-        id: record.id,
-        revision: Some(record.revision.to_string()),
-        scope: core_memory::Scope {
-            namespace: record.scope.namespace,
-            id: record.scope.id,
-        },
-        kind: record.kind,
-        key: record.key,
-        text: record.text,
-        standing,
-    }
-}
-
+mod binding_recall;
+#[cfg(test)]
+use binding_recall::core_record;
 mod binding_lifecycle;
 mod inspector;
 

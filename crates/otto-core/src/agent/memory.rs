@@ -25,6 +25,8 @@
 
 use tokio_util::sync::CancellationToken;
 
+pub mod live;
+
 pub const DEFAULT_RECALL_LIMIT: i64 = 12;
 pub const DEFAULT_RECALL_TOKEN_BUDGET: i64 = 2000;
 
@@ -118,6 +120,12 @@ pub struct RecordLifecycle {
 /// The long-term memory binding the agent consults once per turn.
 #[async_trait::async_trait]
 pub trait MemoryRecall {
+    /// Opt in only for native store bindings whose text may be projected
+    /// locally after redaction. External/unclassified bindings are opaque.
+    fn allows_local_recall_text(&self) -> bool {
+        false
+    }
+
     /// Returns the records that are relevant to `request`, or an error the
     /// agent reports as a warning.
     async fn recall(

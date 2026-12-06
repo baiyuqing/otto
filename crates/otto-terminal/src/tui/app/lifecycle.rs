@@ -263,6 +263,7 @@ impl App {
         }
         if same_session {
             crate::tui::approval_display::retain(&mut entries, &self.entries);
+            crate::tui::live_recall::retain(&mut entries, &self.entries);
             // Recovery records are not canonical history, but their complete
             // bodies must remain visible until the scope changes. Reconcile by
             // identity, never by text (identical submissions are distinct).

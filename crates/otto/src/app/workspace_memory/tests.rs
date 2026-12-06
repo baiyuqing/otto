@@ -6,6 +6,69 @@ use crate::memory::{ForgetRequest, Origin, Provenance, Record, RememberRequest, 
 const BODY: &str = "synthetic project memory body";
 const QUERY: &str = "synthetic private recall input";
 
+#[tokio::test]
+async fn native_live_recall_preserves_distinct_records_with_the_same_key() {
+    use otto_core::agent::memory::live::RecallOutcome;
+
+    let workspace = tempfile::tempdir().unwrap();
+    let sessions = tempfile::tempdir().unwrap();
+    let store = tempfile::tempdir().unwrap();
+    let controller =
+        crate::fixtures::controller_with_memory(workspace.path(), sessions.path(), store.path())
+            .await;
+    let (service, user, workspace) = controller.memory_manager().unwrap();
+    let titles = ["Use the small editor", "Keep workspace notes short"];
+    for (scope, title) in [(user, titles[0]), (workspace, titles[1])] {
+        service
+            .remember(&RememberRequest {
+                kind: if scope.namespace == "user" {
+                    "preference"
+                } else {
+                    "fact"
+                }
+                .into(),
+                key: "same-key".into(),
+                text: format!("{title} — Synthetic local detail."),
+                ..remember_request(&scope)
+            })
+            .unwrap();
+    }
+    let mut views = Vec::new();
+    let mut events = Vec::new();
+    // Provider completion is not needed for the local observation.
+    let _ = controller
+        .prompt_with_local_recall(
+            QUERY,
+            &mut |event| events.push(otto_core::wire::events::to_wire(&event)),
+            &tokio_util::sync::CancellationToken::new(),
+            Vec::new(),
+            &mut |view| views.push(view),
+        )
+        .await;
+    let [view] = views.as_slice() else {
+        panic!("expected one recall display")
+    };
+    let RecallOutcome::Returned(rows) = &view.outcome else {
+        panic!("expected recall records")
+    };
+    assert_eq!(rows.len(), 2);
+    for title in titles {
+        assert!(rows.iter().any(|row| {
+            row.text
+                .as_ref()
+                .is_some_and(|text| text.title().starts_with(title))
+        }));
+    }
+    let wire = serde_json::to_string(&events).unwrap();
+    assert!(!wire.contains("Synthetic local detail"));
+    assert!(
+        !controller
+            .history()
+            .iter()
+            .any(|message| message.text().contains("Synthetic local detail"))
+    );
+}
+
 fn remember(service: &Service, scope: &Scope) -> Record {
     service
         .remember(&RememberRequest {

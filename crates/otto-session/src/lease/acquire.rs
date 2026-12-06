@@ -76,6 +76,8 @@ pub(super) fn acquire_with_mode(
     deleting: bool,
     host: &LocalHost,
 ) -> Result<(Arc<Lease>, Acquired), AcquireError> {
+    let _gate = crate::expiry::writer_gate(session_path)?;
+    crate::expiry::admission::admit_writer(session_path)?;
     let dir_path = lease_dir(session_path);
     let dir = fsops::open_dir_no_follow(&dir_path).map_err(|e| {
         if e.kind() == std::io::ErrorKind::NotFound {

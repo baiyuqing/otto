@@ -13,6 +13,7 @@ use otto_core::session::context::preview_text;
 use otto_core::session::{ListResult, PiError, SessionInfo, Warning, build_context};
 
 use super::store::{decode_pi_file_read_only, reject_oversized_session_file, validate_pi_header};
+use crate::expiry::admission::admit_read;
 use crate::fsops::{self, Dir};
 use otto_platform::fsops::files::JournalFile;
 
@@ -28,6 +29,7 @@ pub fn session_directory(root: &Path, workspace: &str) -> Result<PathBuf, PiErro
 /// Reads one session file's listing row without opening a store.
 pub fn inspect(path: &Path) -> Result<(SessionInfo, Vec<Warning>), PiError> {
     let (mut file, metadata) = open_session_file_read_only_no_follow(path)?;
+    admit_read(path, &metadata)?;
     inspect_opened_session(&path.to_string_lossy(), &mut file, &metadata)
 }
 
@@ -37,7 +39,8 @@ pub fn inspect(path: &Path) -> Result<(SessionInfo, Vec<Warning>), PiError> {
 /// identity when it can be stat'ed and by canonical path otherwise. A
 /// candidate that cannot be opened, changed between the two opens, belongs to
 /// a different workspace, or shares a header id with a row already listed
-/// (kept from the newest-modified file) is counted as skipped.
+/// (kept from the newest-modified file) is counted as skipped. Expired
+/// families are skipped before collection; resume checks admission again.
 pub fn list(
     root: &Path,
     workspace: &str,
@@ -93,7 +96,9 @@ pub fn list(
             result.skipped = increment_skipped(result.skipped);
             continue;
         };
-        if !same_list_candidate_metadata(expected, &metadata) {
+        if !same_list_candidate_metadata(expected, &metadata)
+            || admit_read(Path::new(&path), &metadata).is_err()
+        {
             result.skipped = increment_skipped(result.skipped);
             continue;
         }

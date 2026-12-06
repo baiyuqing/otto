@@ -1,6 +1,7 @@
 //! The process composition flow: `run_with_extensions`.
 
 use super::*;
+use crate::session_retention::SessionRetention;
 
 /// Process entry point for host-provided memory services.
 #[allow(clippy::too_many_arguments)]
@@ -618,6 +619,18 @@ pub async fn run_with_extensions(
     if let Some(reporter) = &herdr {
         controller.install_herdr(Arc::clone(reporter));
     }
+    let retention = if matches!(frontend, Frontend::Tui | Frontend::Repl) {
+        let builder = controller.builder();
+        SessionRetention::start(
+            &builder.session_root,
+            &builder.logger,
+            builder.no_session,
+            cancel,
+        )
+        .await
+    } else {
+        None
+    };
     let schedule_worker = match (&frontend, controller.builder().schedule.clone()) {
         (Frontend::Repl | Frontend::Tui, Some(store)) => Some(tokio::spawn(
             otto::schedule::worker::Worker {
@@ -694,6 +707,9 @@ pub async fn run_with_extensions(
     cancel.cancel();
     if let Some(task) = mcp_swap {
         task.abort();
+    }
+    if let Some(retention) = retention {
+        retention.stop().await;
     }
     if let Some(task) = schedule_worker {
         let _ = task.await;

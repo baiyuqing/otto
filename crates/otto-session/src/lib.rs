@@ -10,6 +10,8 @@
 #[doc(hidden)]
 pub mod encrypted;
 pub mod event_log;
+mod expiry;
+pub use expiry::{ExpiryReport, expire_session_families};
 mod fork;
 pub(crate) mod fsops;
 pub mod lease;

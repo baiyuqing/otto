@@ -7,6 +7,10 @@ commit ledger; Git and release tags retain the full history. See the
 
 ## Unreleased
 
+- Local session history, including archives, expires after seven days of family
+  inactivity. Stop and upgrade all instances sharing a session directory before
+  restarting; older versions must not access it afterward.
+
 - Automatic memory recall now sends the project's `MEMORY.md` to the model: all
   active workspace records, one line each, grouped by topic and ordered by
   creation time, byte-identical to the file when the recall token budget is not

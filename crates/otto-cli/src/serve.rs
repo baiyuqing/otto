@@ -29,6 +29,8 @@ use otto_server::tls::{TlsListener, load_acceptor};
 use otto_server::{self, Factory, Info, Options, SESSION_NOT_FOUND, Server};
 use otto_session::{self as sessionfs, MAX_LIST_SESSIONS};
 
+use crate::session_retention::SessionRetention;
+
 use otto::runtime::builder::Builder;
 use otto::runtime::sandbox_switch::{SandboxReloader, SandboxSwitch};
 use otto::runtime::startup::load_workspace;
@@ -230,6 +232,13 @@ pub async fn run(
         let workspaces = Arc::clone(&workspaces);
         Arc::new(move |workspace: &str| workspaces.admit(workspace).is_ok())
     };
+    let retention = SessionRetention::start(
+        &builder.session_root,
+        &builder.logger,
+        builder.no_session,
+        &serve_cancel,
+    )
+    .await;
     let schedule_worker = builder.schedule.clone().map(|store| {
         tokio::spawn(
             otto::schedule::worker::Worker {
@@ -253,6 +262,9 @@ pub async fn run(
     let serve_error = serve_listeners(&server, tcp, socket, &serve_cancel).await;
     serve_cancel.cancel();
     server.cancel_token().cancel();
+    if let Some(retention) = retention {
+        retention.stop().await;
+    }
     if let Some(worker) = schedule_worker {
         let _ = worker.await;
     }

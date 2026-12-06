@@ -89,7 +89,7 @@ fn positions_follow_request_order_across_prompt_parts_tools_summary_and_messages
 }
 
 #[test]
-fn the_memory_item_is_the_last_message_that_carries_the_memory_text() {
+fn the_memory_item_uses_the_verified_message_index() {
     let user = |text: &str| Message {
         role: Role::User,
         blocks: vec![Block::text(text)],
@@ -101,13 +101,12 @@ fn the_memory_item_is_the_last_message_that_carries_the_memory_text() {
         model: "m".into(),
         system_prompt: "S".into(),
         thinking: String::new(),
-        // An earlier user message has the same text as the memory message.
-        messages: vec![user("recall"), user("earlier"), user("recall"), user("now")],
+        messages: vec![user("first"), user("earlier"), user("recall"), user("now")],
         tools: Vec::new(),
         remote_compaction: None,
         request_remote_compaction: false,
     };
-    let sections = crate::agent::context_report::sent_sections(&request, &[], "recall");
+    let sections = crate::agent::context_report::sent_sections(&request, &[], Some(2));
     let memory = find(&sections, SectionKind::Memory).unwrap();
     assert_eq!(memory.items.len(), 1);
     // Position 0 is the system prompt; the messages start at 1.

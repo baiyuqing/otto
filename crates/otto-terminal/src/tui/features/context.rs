@@ -646,7 +646,7 @@ fn section_name(kind: SectionKind, count: usize, basis: Basis) -> String {
 }
 
 /// Local time of day of a Unix-millisecond timestamp.
-fn clock(unix_ms: i64) -> String {
+pub(super) fn clock(unix_ms: i64) -> String {
     Local.timestamp_millis_opt(unix_ms).single().map_or_else(
         || "unknown time".into(),
         |time| time.format("%H:%M:%S").to_string(),

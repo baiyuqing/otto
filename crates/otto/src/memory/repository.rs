@@ -41,6 +41,21 @@ pub trait MemoryStore: Send + Sync {
     fn get(&self, reference: &RecordRef) -> Result<Record>;
     fn get_by_key(&self, key: &RecordKey) -> Result<Record>;
     fn list(&self, request: &ListRequest) -> Result<RecordPage>;
+    /// Inspector-only view: implementations must not write or reconcile on disk.
+    /// `selected` contains references from the same session's recall snapshot.
+    #[doc(hidden)]
+    fn workspace_inventory(
+        &self,
+        _request: &ListRequest,
+        _selected: &[RecordRef],
+    ) -> Result<(RecordPage, Vec<otto_core::agent::memory::RecordLifecycle>)> {
+        Err(super::Error::new(super::ErrorKind::Unsupported))
+    }
+    /// Inspector-only read of a guarded, currently effective revision.
+    #[doc(hidden)]
+    fn workspace_detail(&self, _reference: &RecordRef, _revision: &str) -> Result<Option<String>> {
+        Err(super::Error::new(super::ErrorKind::Unsupported))
+    }
     fn get_tombstone(&self, reference: &RecordRef) -> Result<Tombstone>;
     fn get_candidate(&self, reference: &CandidateRef) -> Result<Candidate>;
     fn list_candidates(&self, request: &CandidateListRequest) -> Result<CandidatePage>;

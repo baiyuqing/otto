@@ -11,7 +11,7 @@ type BeforeResponder = Box<dyn Fn(&Value) -> Result<HookResponse, String> + Send
 /// Records every hook call. `before_provider_call` answers from `before`,
 /// which sees the event data; `after_provider_call` answers with `after`.
 #[derive(Default)]
-struct ProviderHooks {
+pub(super) struct ProviderHooks {
     calls: Mutex<Vec<(String, Value)>>,
     before: Option<BeforeResponder>,
     after: Option<Result<HookResponse, String>>,
@@ -20,7 +20,7 @@ struct ProviderHooks {
 }
 
 impl ProviderHooks {
-    fn answering(
+    pub(super) fn answering(
         before: impl Fn(&Value) -> Result<HookResponse, String> + Send + Sync + 'static,
     ) -> Self {
         Self {

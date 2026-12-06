@@ -9,6 +9,7 @@ use ratatui::widgets::{
 };
 use unicode_width::UnicodeWidthStr;
 
+use super::gutter::wrap_spans;
 use super::input::hints;
 use super::interaction::{Focus, State, View};
 use super::layout::{escape_plain_text, escape_single_line_text};
@@ -181,7 +182,14 @@ pub(crate) fn draw_surface(frame: &mut Frame, area: Rect, view: &View, state: &S
                         }
                         spans.push(Span::raw(escape_single_line_text(cell)));
                     }
-                    let mut lines = vec![Line::from(spans)];
+                    let mut lines = if view.wrap_rows {
+                        wrap_spans(&spans, usize::from(rect.width))
+                            .into_iter()
+                            .map(Line::from)
+                            .collect::<Vec<_>>()
+                    } else {
+                        vec![Line::from(spans)]
+                    };
                     if selected && !row.detail.is_empty() && view.document != row.detail {
                         let preview =
                             escape_single_line_text(row.detail.lines().next().unwrap_or(""));

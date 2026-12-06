@@ -102,6 +102,7 @@ mod turn_budget;
 mod turn_duration;
 mod turn_end_turn;
 mod turn_records;
+mod workspace_recall;
 mod yield_provider_calls;
 
 use auto_compaction::{seeded_session, seeded_session_with_echo_capabilities, tight_compaction};
@@ -426,6 +427,7 @@ struct FakeMemory {
     records: Mutex<Vec<Record>>,
     error: Option<String>,
     calls: AtomicUsize,
+    queries: Mutex<Vec<String>>,
     close_error: Option<String>,
     /// Lifecycle answers that replace the default for an id.
     lifecycle_overrides: Mutex<BTreeMap<String, RecordLifecycle>>,
@@ -439,6 +441,7 @@ impl FakeMemory {
             records: Mutex::new(records),
             error: None,
             calls: AtomicUsize::new(0),
+            queries: Mutex::new(Vec::new()),
             close_error: None,
             lifecycle_overrides: Mutex::new(BTreeMap::new()),
             lifecycle_error: None,
@@ -491,10 +494,14 @@ impl FakeMemory {
 impl MemoryRecall for FakeMemory {
     async fn recall(
         &self,
-        _request: &RecallRequest,
+        request: &RecallRequest,
         _cancel: &CancellationToken,
     ) -> Result<RecallResult, MemoryError> {
         self.calls.fetch_add(1, Ordering::SeqCst);
+        self.queries
+            .lock()
+            .expect("queries")
+            .push(request.query.clone());
         match &self.error {
             Some(message) => Err(MemoryError(message.clone())),
             None => Ok(RecallResult {

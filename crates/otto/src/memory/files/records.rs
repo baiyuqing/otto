@@ -191,6 +191,14 @@ impl FileStore {
     }
 
     pub fn list(&self, request: &ListRequest) -> Result<RecordPage> {
+        Self::list_from(request, || Ok(self.snapshot()?.records))
+    }
+
+    /// Share order, validation and cursor handling with the no-write inspector.
+    pub(super) fn list_from(
+        request: &ListRequest,
+        records: impl FnOnce() -> Result<Vec<Record>>,
+    ) -> Result<RecordPage> {
         validate_list_request(request)?;
         let fingerprint = fingerprint_list(request);
         let cursor = decode_record_cursor(&request.cursor, &fingerprint)?;
@@ -202,12 +210,11 @@ impl FileStore {
             )),
             None => None,
         };
-        let snapshot = self.snapshot()?;
+        let records = records()?;
         if !request.all_scopes && request.scopes.is_empty() {
             return Ok(RecordPage::default());
         }
-        let mut records: Vec<Record> = snapshot
-            .records
+        let mut records: Vec<Record> = records
             .into_iter()
             .filter(|record| {
                 (request.all_scopes || request.scopes.contains(&record.scope))

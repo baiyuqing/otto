@@ -4,6 +4,7 @@ mod history;
 mod lifecycle;
 mod lifecycle_candidates;
 mod workspace_index;
+mod workspace_inspector;
 
 use std::fs;
 use std::time::Duration;

@@ -15,6 +15,7 @@ use super::context_estimate::{
     estimate_bytes, estimate_message, estimate_string, estimate_tool_definition,
 };
 use super::context_exclusion::NotInRequest;
+use super::memory;
 
 /// The prefix the native crate gives every MCP tool name.
 const MCP_TOOL_PREFIX: &str = "mcp__";
@@ -63,6 +64,60 @@ pub struct SentRequest {
     /// Its parts. The request-local memory message is in the
     /// [`SectionKind::Memory`] section, not in [`SectionKind::Messages`].
     pub sections: Vec<ContextSection>,
+}
+
+/// Local-only evidence for the automatic recall associated with one ordinary
+/// provider handoff. It contains no record bodies or keys and is not part of
+/// the serialized context report.
+#[derive(Clone)]
+pub struct WorkspaceRecallSnapshot {
+    /// The same Unix millisecond timestamp as [`SentRequest::sent_at`].
+    pub sent_at: i64,
+    /// Exact redacted input supplied to the recall binding, not a claim about
+    /// how it selected records. `None` when recall was not run.
+    pub query: Option<String>,
+    pub status: WorkspaceRecallStatus,
+    /// All rows returned by the binding, in return order, before lifecycle filtering.
+    pub records: Vec<WorkspaceRecallItem>,
+    /// The position of the verified memory message in the sent context report.
+    pub position: Option<u32>,
+}
+
+impl std::fmt::Debug for WorkspaceRecallSnapshot {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("WorkspaceRecallSnapshot")
+            .field("sent_at", &self.sent_at)
+            .field("status", &self.status)
+            .field("records", &self.records)
+            .field("position", &self.position)
+            .finish_non_exhaustive()
+    }
+}
+
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum WorkspaceRecallStatus {
+    #[default]
+    NotRun,
+    Failed,
+    /// The binding responded successfully, including an empty result.
+    Returned,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct WorkspaceRecallItem {
+    /// Empty if the binding did not provide a record identity.
+    pub id: String,
+    pub revision: Option<String>,
+    pub scope: memory::Scope,
+    pub standing: bool,
+    /// Whether the recalled revision's body was in the runtime memory message.
+    /// `None` means the association could not be proved. This does not
+    /// attest to other messages or to the model using the record.
+    pub sent: Option<bool>,
+    /// Whether that message carried an update notice for this recalled revision.
+    /// `None` means the association could not be proved. This is independent
+    /// of whether the body was sent.
+    pub updated_notice: Option<bool>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -138,12 +193,8 @@ enum MemorySource<'a> {
     /// The previous turn's rendered recall, which the next request does not
     /// contain. Its item has no position.
     Projected(&'a str),
-    /// The text of the request-local memory message that the request contains,
-    /// as the run loop inserted it. The message that carries this text moves
-    /// from the messages to the memory section and keeps its position. Nothing
-    /// moves when no message carries it, for example when a hook or the
-    /// redaction guard changed its text.
-    InRequest(&'a str),
+    /// The verified request-local memory message's runtime index, if any.
+    InRequest(Option<usize>),
 }
 
 /// Breaks `request` into sections, dropping empty ones.
@@ -159,14 +210,13 @@ pub fn sections(
     build_sections(request, parts, &MemorySource::Projected(memory))
 }
 
-/// Breaks a request that was sent into sections. `memory_text` is the text of
-/// the request-local memory message, empty when the step had none.
+/// Breaks a guarded request into sections using its verified memory index.
 pub(super) fn sent_sections(
     request: &Request,
     parts: &[(PromptPartKind, String)],
-    memory_text: &str,
+    memory_index: Option<usize>,
 ) -> Vec<ContextSection> {
-    build_sections(request, parts, &MemorySource::InRequest(memory_text))
+    build_sections(request, parts, &MemorySource::InRequest(memory_index))
 }
 
 fn build_sections(
@@ -231,13 +281,8 @@ fn build_sections(
     }
 
     let memory_index = match memory {
-        MemorySource::InRequest(text) if !text.is_empty() => request
-            .messages
-            .iter()
-            // The memory message is inserted before the current user message,
-            // so it is the last message that carries the text.
-            .rposition(|message| message.role == Role::User && message.text() == *text),
-        _ => None,
+        MemorySource::InRequest(index) => *index,
+        MemorySource::Projected(_) => None,
     };
     let mut memory_items = match memory {
         MemorySource::Projected(text) if !text.is_empty() => vec![ContextItem {

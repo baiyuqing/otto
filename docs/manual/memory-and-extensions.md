@@ -388,9 +388,40 @@ the [HTTP memory routes](http-api.md#memory-management). `show` reads an exact r
 `/remember` and `/memory forget <id>` apply immediately. Model writes create
 candidates; `/memory review <id> accept|reject` decides pending human reviews.
 
+### Inspect this workspace and the last sent request
+
+In a **local terminal** open `/memory workspace`. The project view lists the
+active records of the current workspace, rather than a keyword search or the
+user's standing preferences. Check the scope shown in the panel: independent
+Git worktrees may have different memory scopes. Use `/context` to inspect
+repository instructions such as `AGENTS.md`; they are not memory records.
+
+Press `v` to switch between the project and recent-request views. Use `n` for
+the next inventory page, `Enter` to inspect a current record, `q` in the recent
+view to reveal the redacted recall query, and `Esc` to go back. Press `r` to
+refresh or `c` to open `/context`.
+
+The recent-request view describes the last ordinary request handed to the
+provider in **this session**. The built-in files backend receives the redacted
+turn input, but selects records by scope, freshness and budgets, not keyword
+matches. A plugin's internal selection policy may be unknown. A record being
+returned by memory does not establish that its text was sent, and sending it
+does not establish that the model followed it. When an entry changes during a
+turn, compare the current revision with the sent revision; an update notice is
+not itself the old or new record text. If a request was rewritten or a revision
+cannot be identified, the panel reports uncertainty instead of guessing.
+
+This read-only inspector needs no feature flag and does not send a model
+request. It does not export your records into the checkout or create a new
+persistent history of recall queries or bodies. After restarting, old session
+references are not a substitute for a live sent-request snapshot. An unavailable
+inventory is not an empty inventory. Use the local terminal for this view rather
+than an attached or web client.
+
 ### Local command history
 
-Every `/memory` subcommand and `/remember` records a **LOCAL COMMAND** receipt
+Except for the local `/memory workspace` inspector, every `/memory`
+subcommand and `/remember` records a **LOCAL COMMAND** receipt
 in the current workspace conversation. The terminal timeline uses a distinct
 `›_` gutter, not a user, assistant or tool bubble: `✓` means success, `✗` means
 failure and `!` means the outcome is pending. Full memory IDs, scope and revision

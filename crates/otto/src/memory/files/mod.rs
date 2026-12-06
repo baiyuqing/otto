@@ -25,6 +25,7 @@ pub(crate) fn valid_evidence_id(id: &str) -> bool {
     format::valid_file_id(id)
 }
 mod history;
+mod inspector;
 mod lifecycle;
 mod records;
 mod retrieve;
@@ -575,6 +576,25 @@ impl crate::memory::MemoryStore for FileStore {
 
     fn list(&self, request: &crate::memory::ListRequest) -> Result<crate::memory::RecordPage> {
         FileStore::list(self, request)
+    }
+
+    fn workspace_inventory(
+        &self,
+        request: &crate::memory::ListRequest,
+        selected: &[crate::memory::RecordRef],
+    ) -> Result<(
+        crate::memory::RecordPage,
+        Vec<otto_core::agent::memory::RecordLifecycle>,
+    )> {
+        FileStore::workspace_inventory(self, request, selected)
+    }
+
+    fn workspace_detail(
+        &self,
+        reference: &crate::memory::RecordRef,
+        revision: &str,
+    ) -> Result<Option<String>> {
+        FileStore::workspace_detail(self, reference, revision)
     }
 
     fn get_tombstone(&self, reference: &crate::memory::RecordRef) -> Result<Tombstone> {

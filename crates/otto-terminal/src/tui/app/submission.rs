@@ -12,15 +12,26 @@ impl App {
     ) -> Option<Action> {
         self.composer_notice = None;
         if line.starts_with('/') {
-            if !self.connected {
-                self.push_system("TUI disconnected");
-                return None;
-            }
             let (name, args) = line
                 .trim()
                 .split_once(char::is_whitespace)
                 .map(|(name, args)| (name, args.trim()))
                 .unwrap_or((line.trim(), ""));
+            let workspace_memory =
+                name == "/memory" && args.split_whitespace().next() == Some("workspace");
+            if !self.connected {
+                if workspace_memory {
+                    let message = if self.attached {
+                        backend::WORKSPACE_MEMORY_LOCAL_ONLY
+                    } else {
+                        "TUI disconnected"
+                    };
+                    self.show_composer_notice(message);
+                } else {
+                    self.push_system("TUI disconnected");
+                }
+                return None;
+            }
             if name == "/memory-trend" && !self.attached {
                 match self.memory_trend.display(args) {
                     Ok(text) => self.transition(
@@ -76,6 +87,7 @@ impl App {
             }
             match self.catalog.open(line, &self.info, self.attached) {
                 Ok(t) => self.transition(self.top_id().unwrap_or(0), t),
+                Err(e) if workspace_memory => self.show_composer_notice(&e),
                 Err(e) => self.push_system(e),
             }
         } else if self.busy() {
@@ -352,14 +364,24 @@ impl App {
             return self.skill_completions(argument);
         }
         let prefix = line.as_str();
+        let workspace_memory = !self.attached
+            && (features::WORKSPACE_MEMORY_COMMAND.starts_with(prefix)
+                || prefix.strip_prefix("/memory").is_some_and(|argument| {
+                    argument.starts_with(char::is_whitespace)
+                        && "workspace".starts_with(argument.trim_start())
+                }));
         self.catalog
             .entries()
             .iter()
             .filter(|entry| entry.name.starts_with(prefix))
-            .map(|entry| super::super::commands::Completion {
+            .map(|entry| Suggestion {
                 replacement: entry.name.into(),
                 description: entry.description.into(),
             })
+            .chain(workspace_memory.then(|| Suggestion {
+                replacement: features::WORKSPACE_MEMORY_COMMAND.into(),
+                description: features::WORKSPACE_MEMORY_DESCRIPTION.into(),
+            }))
             .collect()
     }
 }

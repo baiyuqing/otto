@@ -21,9 +21,10 @@ mod session_details;
 pub(super) mod skills;
 #[cfg(test)]
 mod tests;
+mod workspace_memory;
 
 pub(crate) use approval::Approval;
-pub(crate) use commands::Catalog;
+pub(crate) use commands::{Catalog, WORKSPACE_MEMORY_COMMAND, WORKSPACE_MEMORY_DESCRIPTION};
 
 use super::backend::{Reply, Request};
 use super::interaction::{Activation, View};

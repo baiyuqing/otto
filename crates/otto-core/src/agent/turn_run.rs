@@ -2,8 +2,9 @@
 
 use super::budget::HolderHandle;
 use super::step_control::StepControl;
+use super::workspace_recall::TurnRecallEvidence;
 use super::*;
-use crate::session::{MEMORY_RECALL_CUSTOM_TYPE, MemoryRecordRef, encode_memory_recall};
+use crate::session::{MEMORY_RECALL_CUSTOM_TYPE, encode_memory_recall};
 
 impl<P: Provider, T: ToolExecutor, S: Session> Agent<P, T, S> {
     /// Runs one turn: appends `user_text`, then alternates provider calls and
@@ -507,6 +508,7 @@ impl<P: Provider, T: ToolExecutor, S: Session> Agent<P, T, S> {
             progress: ProgressGuard::new(self.options.progress),
             ..RunDispatchState::default()
         };
+        let mut recall = TurnRecallEvidence::default();
         self.replay_pending_calls(emit, &mut state, control).await?;
         if let Some(stall) = state.progress.take_stall() {
             return Err(self.stop_stalled(emit, stall));
@@ -581,38 +583,10 @@ impl<P: Provider, T: ToolExecutor, S: Session> Agent<P, T, S> {
                     },
                 ));
             }
-            if !text.is_empty()
-                && let Some(binding) = &self.options.memory
-            {
-                let request = memory::RecallRequest {
-                    query: redacted,
-                    limit: self.options.memory_recall_limit,
-                    token_budget: self.options.memory_recall_token_budget,
-                };
-                match binding.recall(&request, control.cancellation_token()).await {
-                    Ok(result) => {
-                        state.memory_context = self
-                            .redactor
-                            .redact_string(&memory::render_memory_context(&result.records));
-                        state.memory_record_ids = result
-                            .records
-                            .iter()
-                            .map(|record| record.id.clone())
-                            .collect();
-                        state.memory_records = result
-                            .records
-                            .iter()
-                            .map(|record| MemoryRecordRef {
-                                id: record.id.clone(),
-                                revision: record.revision.clone(),
-                            })
-                            .collect();
-                        state.recalled = result.records;
-                    }
-                    Err(error) => emit(Event::MemoryWarning {
-                        message: error.to_string(),
-                    }),
-                }
+            if !text.is_empty() {
+                recall = self
+                    .recall_for_turn(redacted, &mut state, emit, control)
+                    .await;
             }
             if !followup
                 && let Err(source) = self
@@ -651,7 +625,13 @@ impl<P: Provider, T: ToolExecutor, S: Session> Agent<P, T, S> {
             let step = StepControl::new(control, holder.clone());
             steering.arm(step.cancellation_token());
             let provider_step = self
-                .dispatch_normal_provider_step(emit, &mut state, &system_context, &step)
+                .dispatch_normal_provider_step(
+                    emit,
+                    &mut state,
+                    &mut recall,
+                    &system_context,
+                    &step,
+                )
                 .await;
             steering.disarm();
             let response = match provider_step {

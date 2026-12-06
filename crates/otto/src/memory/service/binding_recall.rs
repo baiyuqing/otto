@@ -63,7 +63,7 @@ impl core_memory::MemoryRecall for Binding {
     }
 }
 
-pub(super) fn core_record(record: Record, standing: bool) -> core_memory::Record {
+pub(in crate::memory) fn core_record(record: Record, standing: bool) -> core_memory::Record {
     core_memory::Record {
         id: record.id,
         revision: Some(record.revision.to_string()),

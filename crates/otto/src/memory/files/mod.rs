@@ -27,6 +27,7 @@ pub(crate) fn valid_evidence_id(id: &str) -> bool {
 mod history;
 mod inspector;
 mod lifecycle;
+pub(super) mod recall_trial;
 mod records;
 mod retrieve;
 mod workspace_index;
@@ -396,7 +397,7 @@ impl FileStore {
         let mut invalid = Vec::new();
         let tombstones = self.read_entries("tombstones", "json", &parse_tombstone, &mut invalid)?;
         let guard = self.guard.as_ref();
-        let mut found = self.read_entries(
+        let found = self.read_entries(
             "records",
             "md",
             &|id, content| {
@@ -417,7 +418,24 @@ impl FileStore {
             &mut invalid,
         )?;
 
-        found.retain(|record| !tombstones.iter().any(|tombstone| tombstone.id == record.id));
+        let records = Self::resolve_records(found, &tombstones, &mut invalid, &self.root);
+        invalid.sort_by(|left, right| left.path.cmp(&right.path));
+        Ok(Snapshot {
+            records,
+            tombstones,
+            candidates,
+            invalid,
+        })
+    }
+
+    fn resolve_records(
+        mut found: Vec<Record>,
+        tombstones: &[Tombstone],
+        invalid: &mut Vec<InvalidFile>,
+        root: &Path,
+    ) -> Vec<Record> {
+        let deleted: std::collections::BTreeSet<_> = tombstones.iter().map(|row| &row.id).collect();
+        found.retain(|record| !deleted.contains(&record.id));
         // Duplicate active (scope, kind, non-empty key): the later updated_at
         // wins, then the larger id; the others are reported.
         let mut winners: BTreeMap<(Scope, String, String), usize> = BTreeMap::new();
@@ -453,20 +471,14 @@ impl FileStore {
                         && record.state() == RecordState::Active =>
                 {
                     invalid.push(InvalidFile {
-                        path: self.path("records", &record.id, "md"),
+                        path: root.join("records").join(format!("{}.md", record.id)),
                         reason: format!("duplicate key, superseded by record {}", found[winner].id),
                     });
                 }
                 _ => records.push(record.clone()),
             }
         }
-        invalid.sort_by(|left, right| left.path.cmp(&right.path));
-        Ok(Snapshot {
-            records,
-            tombstones,
-            candidates,
-            invalid,
-        })
+        records
     }
 
     /// Reads and parses every `*.<extension>` file of `dir`, ordered by id.

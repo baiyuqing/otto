@@ -720,8 +720,7 @@ impl Binding {
 }
 
 mod binding_recall;
-#[cfg(test)]
-use binding_recall::core_record;
+pub(super) use binding_recall::core_record;
 mod binding_lifecycle;
 mod inspector;
 

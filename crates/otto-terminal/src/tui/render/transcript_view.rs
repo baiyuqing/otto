@@ -9,8 +9,6 @@ use crate::tui::entries::{Entry, EntryKind};
 use crate::tui::transcript::{self, render_cache::RenderCache};
 use crate::tui::transcript_selection::TranscriptSelection;
 
-pub(super) const STARTUP_LOGO: &str = "     ____  __  __\n    / __ \\/ /_/ /____\n   / /_/ / __/ __/ __ \\\n   \\____/\\__/\\__/\\____/";
-
 /// The transcript rows of one frame.
 pub(super) struct TranscriptView<'a> {
     pub(super) entries: &'a [Entry],
@@ -20,6 +18,8 @@ pub(super) struct TranscriptView<'a> {
     pub(super) thinking: Option<TurnStatus>,
     /// `None` follows the bottom of the transcript.
     pub(super) scroll: Option<u16>,
+    /// The workspace path shown beside the startup wordmark.
+    pub(super) workspace: &'a str,
 }
 
 /// State the renderer writes while laying the transcript out.
@@ -58,10 +58,7 @@ impl<'a> StatefulWidget for TranscriptView<'a> {
         let cache = &*state.cache;
         // An empty transcript shows the logo in place of the cached rows.
         let logo: Vec<Line<'static>> = if cache.row_count() == 0 {
-            STARTUP_LOGO
-                .lines()
-                .map(|line| Line::from(line.to_string()))
-                .collect()
+            super::startup_logo::lines(self.workspace, std::env::var("HOME").ok().as_deref(), width)
         } else {
             Vec::new()
         };

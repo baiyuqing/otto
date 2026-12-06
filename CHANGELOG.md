@@ -7,6 +7,10 @@ commit ledger; Git and release tags retain the full history. See the
 
 ## Unreleased
 
+- The terminal UI start screen shows a colored half-block `otto` wordmark with
+  the version, the workspace and a help hint beside it (the hint column is
+  omitted below 57 columns); the line REPL prints the same wordmark without
+  color.
 - Bash no longer treats a shell lookup such as `command -v gh` as an external
   write. A subsequent command that actually creates a PR still requires review.
 

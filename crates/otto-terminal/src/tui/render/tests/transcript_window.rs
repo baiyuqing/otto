@@ -154,7 +154,10 @@ async fn empty_transcript_draws_the_startup_logo_and_scrolls_it() {
     let (width, height) = (40u16, 3u16);
     app.scroll = None;
     let drawn = transcript_rows_on_screen(&mut app, width, height);
-    let logo: Vec<String> = STARTUP_LOGO.lines().map(str::to_string).collect();
+    let logo: Vec<String> = crate::cli::wordmark::ROWS
+        .iter()
+        .map(|row| format!("{}{row}", crate::cli::wordmark::INDENT))
+        .collect();
     assert_eq!(
         drawn,
         padded(logo[logo.len() - 3..].to_vec(), width, height)

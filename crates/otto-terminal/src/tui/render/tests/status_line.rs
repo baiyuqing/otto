@@ -147,10 +147,9 @@ async fn empty_startup_transcript_shows_the_otto_logo() {
 
     let screen = screen_rows(&mut app, 80, 20).join("\n");
 
-    assert!(screen.contains("____  __  __"), "{screen}");
-    assert!(screen.contains("/ __ \\/ /_/ /____"), "{screen}");
-    assert!(screen.contains("/ /_/ / __/ __/ __ \\"), "{screen}");
-    assert!(screen.contains("\\____/\\__/\\__/\\____/"), "{screen}");
+    for row in crate::cli::wordmark::ROWS {
+        assert!(screen.contains(row.trim_end()), "{screen}");
+    }
 }
 
 /// The spinner advances, but model phases never expose elapsed duration.

@@ -168,6 +168,7 @@ mod panels;
 mod pinned_input_rows;
 mod pinned_rows;
 mod queued_input;
+mod startup_logo;
 mod status_line;
 mod task_panel;
 mod transcript_bands;

@@ -25,11 +25,21 @@ use crate::memory::{
 /// number of query terms the record matches, so a smaller value ranks first;
 /// it is `usize::MAX` for a record that matched no term.
 #[derive(Debug, Clone)]
-struct RetrievalCandidate {
+pub(super) struct RetrievalCandidate {
     record: Record,
     baseline: bool,
     workspace: bool,
     lexical: usize,
+}
+
+impl RetrievalCandidate {
+    pub(super) fn is_workspace(&self) -> bool {
+        self.workspace
+    }
+
+    pub(super) fn is_standing(&self) -> bool {
+        self.baseline
+    }
 }
 
 fn corrupt() -> Error {
@@ -52,7 +62,7 @@ fn make_candidate(record: Record, baseline: bool, lexical: usize) -> RetrievalCa
 
 /// Splits the validated scope set into its single user scope and its optional
 /// workspace scope.
-fn retrieval_scopes(scopes: &[Scope]) -> (Scope, Option<Scope>) {
+pub(super) fn retrieval_scopes(scopes: &[Scope]) -> (Scope, Option<Scope>) {
     let mut user = Scope::default();
     let mut workspace = None;
     for scope in scopes {
@@ -148,8 +158,9 @@ fn apply_workspace_replacements(
     workspace: &Scope,
     snapshot: &Snapshot,
     request: &RetrievalRequest,
-) -> Vec<RetrievalCandidate> {
+) -> (Vec<RetrievalCandidate>, usize) {
     let mut result = Vec::with_capacity(candidates.len());
+    let mut replacements = 0;
     for candidate in candidates {
         let replacement = if candidate.record.scope.namespace == NAMESPACE_USER
             && !candidate.record.key.is_empty()
@@ -164,15 +175,18 @@ fn apply_workspace_replacements(
             None
         };
         match replacement {
-            Some(replacement) => result.push(make_candidate(
-                replacement.clone(),
-                candidate.baseline,
-                candidate.lexical,
-            )),
+            Some(replacement) => {
+                replacements += 1;
+                result.push(make_candidate(
+                    replacement.clone(),
+                    candidate.baseline,
+                    candidate.lexical,
+                ));
+            }
             None => result.push(candidate),
         }
     }
-    merge_candidates(Vec::new(), result)
+    (merge_candidates(Vec::new(), result), replacements)
 }
 
 fn has_all_labels(record: &Record, required: &[String]) -> bool {
@@ -278,7 +292,8 @@ impl FileStore {
         let cursor = decode_retrieval_cursor(&request.cursor, &fingerprint)?;
         let start = cursor.as_ref().map_or(0, |cursor| cursor.ordinal);
 
-        let candidates = self.ranked(request, &terms)?;
+        let snapshot = self.snapshot()?;
+        let (candidates, _) = rank_snapshot(&snapshot, request, &terms);
         if start > candidates.len()
             || (start > 0
                 && candidates[start - 1].record.id
@@ -286,120 +301,166 @@ impl FileStore {
         {
             return Err(invalid_cursor());
         }
-        self.page(request, &fingerprint, &candidates, start)
+        let mut result = select_page(request, self.guard(), &candidates, start, false)?;
+        if let Some(index) = result.resume_after {
+            result.page.next_cursor =
+                encode_retrieval_cursor(&fingerprint, index + 1, &candidates[index].record.id)?;
+        }
+        Ok(result.page)
     }
+}
 
-    fn page(
-        &self,
-        request: &RetrievalRequest,
-        fingerprint: &str,
-        candidates: &[RetrievalCandidate],
-        start: usize,
-    ) -> Result<RetrievalResult> {
-        let mut result = RetrievalResult::default();
-        let mut last_examined = start;
-        // Standing records lead the snapshot and do not count against
-        // `limit` or `token_budget`; they have their own budget, filled
-        // oldest first, and the first one that does not fit closes it.
-        let mut standing_used = 0;
-        let mut standing_closed = false;
-        let mut plain = 0;
-        for (index, candidate) in candidates.iter().enumerate().skip(start) {
-            guard_record(self.guard(), &candidate.record)?;
-            let estimate = record_cost(request.estimate_tokens, &candidate.record);
-            if candidate.baseline {
-                last_examined = index + 1;
-                if standing_closed || standing_used + estimate > MAX_STANDING_TOKENS {
-                    standing_closed = true;
-                    continue;
-                }
-                standing_used += estimate;
-                result.matches.push(RetrievalMatch {
-                    record: candidate.record.clone(),
-                    standing: true,
-                });
+pub(super) struct Selection {
+    pub page: RetrievalResult,
+    pub oversized_examined: usize,
+    pub stopped_by_limit: bool,
+    pub stopped_by_budget: bool,
+    pub standing_budget_omitted: usize,
+    pub standing_budget_tokens: usize,
+    resume_after: Option<usize>,
+}
+
+pub(super) fn select_page(
+    request: &RetrievalRequest,
+    guard: &dyn crate::memory::guard::ContentGuard,
+    candidates: &[RetrievalCandidate],
+    start: usize,
+    all_fit: bool,
+) -> Result<Selection> {
+    let mut result = RetrievalResult::default();
+    let mut oversized_examined = 0;
+    let mut stopped_by_limit = false;
+    let mut stopped_by_budget = false;
+    let mut standing_budget_omitted = 0;
+    let mut resume_after = None;
+    let mut last_examined = start;
+    // Standing records lead the snapshot and do not count against
+    // `limit` or `token_budget`; they have their own budget, filled
+    // oldest first, and the first one that does not fit closes it.
+    let mut standing_used = 0;
+    let mut standing_closed = false;
+    let mut plain = 0;
+    for (index, candidate) in candidates.iter().enumerate().skip(start) {
+        guard_record(guard, &candidate.record)?;
+        let estimate = record_cost(request.estimate_tokens, &candidate.record);
+        if candidate.baseline {
+            last_examined = index + 1;
+            if !all_fit && (standing_closed || standing_used + estimate > MAX_STANDING_TOKENS) {
+                standing_closed = true;
+                standing_budget_omitted += 1;
                 continue;
             }
-            if estimate > request.token_budget {
-                // An individually oversized record is examined and permanently
-                // skipped rather than blocking the page behind it.
-                last_examined = index + 1;
-                continue;
-            }
-            if plain >= request.limit
-                || (plain > 0 && estimate > request.token_budget - result.used_tokens)
-            {
-                if last_examined == 0 {
-                    return Err(corrupt());
-                }
-                result.next_cursor = encode_retrieval_cursor(
-                    fingerprint,
-                    last_examined,
-                    &candidates[last_examined - 1].record.id,
-                )?;
-                return Ok(result);
-            }
+            standing_used += estimate;
             result.matches.push(RetrievalMatch {
                 record: candidate.record.clone(),
-                standing: false,
+                standing: true,
+                in_project_file: false,
             });
-            plain += 1;
-            result.used_tokens += estimate;
+            continue;
+        }
+        if !all_fit && estimate > request.token_budget {
+            oversized_examined += 1;
+            // An individually oversized record is examined and permanently
+            // skipped rather than blocking the page behind it.
             last_examined = index + 1;
+            continue;
         }
-        Ok(result)
+        if !all_fit {
+            stopped_by_limit = plain >= request.limit;
+            stopped_by_budget = !stopped_by_limit
+                && plain > 0
+                && estimate > request.token_budget - result.used_tokens;
+            if stopped_by_limit || stopped_by_budget {
+                resume_after = Some(last_examined.checked_sub(1).ok_or_else(corrupt)?);
+                break;
+            }
+        }
+        result.matches.push(RetrievalMatch {
+            record: candidate.record.clone(),
+            standing: false,
+            in_project_file: false,
+        });
+        plain += 1;
+        result.used_tokens += estimate;
+        last_examined = index + 1;
     }
+    Ok(Selection {
+        page: result,
+        oversized_examined,
+        stopped_by_limit,
+        stopped_by_budget,
+        standing_budget_omitted,
+        standing_budget_tokens: standing_used,
+        resume_after,
+    })
+}
 
-    fn ranked(
-        &self,
-        request: &RetrievalRequest,
-        terms: &[String],
-    ) -> Result<Vec<RetrievalCandidate>> {
-        let snapshot = self.snapshot()?;
-        let (user, workspace) = retrieval_scopes(&request.scopes);
-        let mut candidates: Vec<RetrievalCandidate> = Vec::new();
-        if request.include_baseline {
-            let standing = standing_set(
-                &snapshot,
-                &user,
-                &request.kinds,
-                request.include_expired,
-                request.now,
-            );
-            for record in standing.into_iter().take(STANDING_ROW_GUARD) {
-                candidates.push(make_candidate(record, true, usize::MAX));
-            }
+#[derive(Default)]
+pub(super) struct Ranking {
+    pub standing_rows_truncated: bool,
+    pub candidates_truncated: bool,
+    pub workspace_replacements: usize,
+    pub text_duplicates: usize,
+}
+
+pub(super) fn rank_snapshot(
+    snapshot: &Snapshot,
+    request: &RetrievalRequest,
+    terms: &[String],
+) -> (Vec<RetrievalCandidate>, Ranking) {
+    let mut ranking = Ranking::default();
+    let (user, workspace) = retrieval_scopes(&request.scopes);
+    let mut candidates: Vec<RetrievalCandidate> = Vec::new();
+    if request.include_baseline {
+        let standing = standing_set(
+            snapshot,
+            &user,
+            &request.kinds,
+            request.include_expired,
+            request.now,
+        );
+        ranking.standing_rows_truncated = standing.len() > STANDING_ROW_GUARD;
+        for record in standing.into_iter().take(STANDING_ROW_GUARD) {
+            candidates.push(make_candidate(record, true, usize::MAX));
         }
-        let mut matched = Vec::new();
-        for record in &snapshot.records {
-            if !request.scopes.contains(&record.scope) || !passes_filters(record, request) {
-                continue;
-            }
-            let hits = matching_terms(record, terms);
-            let project_convention = request.include_baseline
-                && record.scope.namespace == NAMESPACE_WORKSPACE
-                && record
-                    .metadata
-                    .get(crate::memory::PROJECT_CORRECTION)
-                    .is_some_and(|mark| mark == "1");
-            if terms.is_empty() || (hits == 0 && project_convention) {
-                matched.push(make_candidate(record.clone(), false, usize::MAX));
-            } else if hits > 0 {
-                matched.push(make_candidate(record.clone(), false, usize::MAX - hits));
-            }
-        }
-        candidates = merge_candidates(candidates, matched);
-        sort_candidates(&mut candidates);
-        candidates.truncate(MAX_RETRIEVAL_CANDIDATES);
-        if let Some(workspace) = &workspace {
-            candidates = apply_workspace_replacements(candidates, workspace, &snapshot, request);
-        }
-        if !request.labels.is_empty() {
-            candidates.retain(|candidate| has_all_labels(&candidate.record, &request.labels));
-        }
-        candidates = dedupe_candidates(candidates);
-        sort_candidates(&mut candidates);
-        candidates.truncate(MAX_RETRIEVAL_CANDIDATES);
-        Ok(candidates)
     }
+    let mut matched = Vec::new();
+    for record in &snapshot.records {
+        if !request.scopes.contains(&record.scope) || !passes_filters(record, request) {
+            continue;
+        }
+        let hits = if terms.is_empty() {
+            0
+        } else {
+            matching_terms(record, terms)
+        };
+        let project_convention = request.include_baseline
+            && record.scope.namespace == NAMESPACE_WORKSPACE
+            && record
+                .metadata
+                .get(crate::memory::PROJECT_CORRECTION)
+                .is_some_and(|mark| mark == "1");
+        if terms.is_empty() || (hits == 0 && project_convention) {
+            matched.push(make_candidate(record.clone(), false, usize::MAX));
+        } else if hits > 0 {
+            matched.push(make_candidate(record.clone(), false, usize::MAX - hits));
+        }
+    }
+    candidates = merge_candidates(candidates, matched);
+    sort_candidates(&mut candidates);
+    ranking.candidates_truncated = candidates.len() > MAX_RETRIEVAL_CANDIDATES;
+    candidates.truncate(MAX_RETRIEVAL_CANDIDATES);
+    if let Some(workspace) = &workspace {
+        (candidates, ranking.workspace_replacements) =
+            apply_workspace_replacements(candidates, workspace, snapshot, request);
+    }
+    if !request.labels.is_empty() {
+        candidates.retain(|candidate| has_all_labels(&candidate.record, &request.labels));
+    }
+    let before = candidates.len();
+    candidates = dedupe_candidates(candidates);
+    ranking.text_duplicates = before - candidates.len();
+    sort_candidates(&mut candidates);
+    candidates.truncate(MAX_RETRIEVAL_CANDIDATES);
+    (candidates, ranking)
 }

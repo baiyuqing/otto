@@ -22,7 +22,7 @@ impl ServiceBinding {
         cancel: &tokio_util::sync::CancellationToken,
     ) -> Result<Vec<RecordLifecycle>, MemoryError> {
         if self.closed.load(std::sync::atomic::Ordering::SeqCst) {
-            return Err(MemoryError(
+            return Err(MemoryError::failure(
                 port::Error::new(port::ErrorKind::Closed).to_string(),
             ));
         }
@@ -56,7 +56,7 @@ impl ServiceBinding {
                 // A service without the Inspect operation has no lifecycle
                 // data: answer Unknown instead of a warning on every step.
                 Err(error) if error.kind == port::ErrorKind::Unsupported => break,
-                Err(error) => return Err(MemoryError(error.to_string())),
+                Err(error) => return Err(agent_memory_error(error)),
             };
             let Some(item) = result.items.into_iter().next() else {
                 continue;
@@ -86,4 +86,15 @@ impl ServiceBinding {
             status: RecordStatus::Unknown,
         })
     }
+}
+
+pub(super) fn agent_memory_error(error: port::Error) -> MemoryError {
+    use otto_core::agent::memory::MemoryErrorKind;
+    let kind = match error.diagnostic {
+        Some(port::ErrorDiagnostic::Timeout) => MemoryErrorKind::Timeout,
+        Some(port::ErrorDiagnostic::Cancelled) => MemoryErrorKind::Cancelled,
+        None if error.kind == port::ErrorKind::Canceled => MemoryErrorKind::Cancelled,
+        None => MemoryErrorKind::Failure,
+    };
+    MemoryError::new(kind, error.to_string())
 }

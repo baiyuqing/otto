@@ -3,6 +3,7 @@
 //! to, drops recalled records that are no longer active (no re-retrieval),
 //! and renders retraction notices for records that left the active state.
 
+use super::memory::{MemoryOutcome, MemoryStage};
 use std::collections::BTreeSet;
 
 use super::budget::BudgetScope;
@@ -81,6 +82,28 @@ impl<P: Provider, T: ToolExecutor, S: Session> Agent<P, T, S> {
         .await
     }
 
+    pub(super) fn memory_sample(
+        &self,
+        stage: super::memory::MemoryStage,
+        outcome: super::memory::MemoryOutcome,
+        start: Option<std::time::Duration>,
+    ) {
+        if let Some(telemetry) = &self.options.memory_telemetry {
+            (telemetry.observe)(
+                stage,
+                outcome,
+                start.map(|start| telemetry.clock.elapsed().saturating_sub(start)),
+            );
+        }
+    }
+
+    fn memory_started(&self) -> Option<std::time::Duration> {
+        self.options
+            .memory_telemetry
+            .as_ref()
+            .map(|t| t.clock.elapsed())
+    }
+
     pub(super) async fn recall_for_turn(
         &self,
         redacted: String,
@@ -89,6 +112,7 @@ impl<P: Provider, T: ToolExecutor, S: Session> Agent<P, T, S> {
         control: &dyn OperationControl,
     ) -> TurnRecallEvidence {
         let Some(binding) = &self.options.memory else {
+            self.memory_sample(MemoryStage::Recall, MemoryOutcome::Skipped, None);
             return TurnRecallEvidence::default();
         };
         let request = RecallRequest {
@@ -96,10 +120,22 @@ impl<P: Provider, T: ToolExecutor, S: Session> Agent<P, T, S> {
             limit: self.options.memory_recall_limit,
             token_budget: self.options.memory_recall_token_budget,
         };
-        match binding.recall(&request, control.cancellation_token()).await {
+        let started = self.memory_started();
+        let result = binding.recall(&request, control.cancellation_token()).await;
+        self.memory_sample(
+            MemoryStage::Recall,
+            result
+                .as_ref()
+                .map_or_else(|e| e.kind.into(), |_| MemoryOutcome::Success),
+            started,
+        );
+        match result {
             Ok(result) => {
-                let rendered = render_memory_context(&result.records);
+                let started = self.memory_started();
+                let rendered = render_memory_context(&result.records, result.project.as_ref());
                 state.memory_context = self.redactor.redact_string(&rendered);
+                self.memory_sample(MemoryStage::Render, MemoryOutcome::Success, started);
+                state.memory_project = result.project;
                 state.memory_record_ids = result
                     .records
                     .iter()
@@ -198,7 +234,16 @@ impl<P: Provider, T: ToolExecutor, S: Session> Agent<P, T, S> {
         if ids.is_empty() {
             return;
         }
-        let lifecycle = match binding.lifecycle(&ids, control.cancellation_token()).await {
+        let started = self.memory_started();
+        let result = binding.lifecycle(&ids, control.cancellation_token()).await;
+        self.memory_sample(
+            MemoryStage::Lifecycle,
+            result
+                .as_ref()
+                .map_or_else(|e| e.kind.into(), |_| MemoryOutcome::Success),
+            started,
+        );
+        let lifecycle = match result {
             Ok(lifecycle) => lifecycle,
             Err(error) => {
                 emit(Event::MemoryWarning {
@@ -218,7 +263,7 @@ impl<P: Provider, T: ToolExecutor, S: Session> Agent<P, T, S> {
                 active.push(record.clone());
             }
         }
-        let rendered = render_memory_context(&active);
+        let rendered = render_memory_context(&active, state.memory_project.as_ref());
         state.memory_context = self.redactor.redact_string(&rendered);
         recall.bodies_redacted = state.memory_context != rendered;
         state.memory_record_ids = active.iter().map(|record| record.id.clone()).collect();

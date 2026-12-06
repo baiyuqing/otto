@@ -14,6 +14,20 @@ commit ledger; Git and release tags retain the full history. See the
   message, not as the user's instruction. The `rex` skill is unchanged. The
   header is an unverified convention; see
   [Messages between agents in Rex panes](docs/manual/interactive-use.md#messages-between-agents-in-rex-panes).
+  
+- Automatic memory recall now sends the project's `MEMORY.md` to the model: all
+  active workspace records, one line each, grouped by topic and ordered by
+  creation time, byte-identical to the file when the recall token budget is not
+  exceeded. `max_results` now limits only user-scope records; `recall_tokens`
+  cuts the project text at a record boundary and a notice states how many
+  records were not sent. `MEMORY.md` no longer contains source or record links.
+
+- Local diagnostics and Prometheus metrics distinguish automatic memory recall
+  latency from rendering and per-provider-step lifecycle checks. No record
+  identifiers or content are included in these measurements.
+
+- `otto memory recall-trial` compares configured and all-fit memory budgets
+  locally, reporting anonymous counts and estimated memory-message tokens.
 
 - The local chat now shows which memories automatic recall returned before the
   assistant replies. No command is needed; standing preferences are shown

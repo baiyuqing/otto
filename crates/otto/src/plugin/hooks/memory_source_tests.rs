@@ -239,17 +239,46 @@ async fn failing_and_mistyped_commands_are_unavailable() {
 #[tokio::test]
 async fn a_timeout_is_unknown_for_effects_and_unavailable_for_reads() {
     let f = MemoryFixture::new();
-    f.install_memory("mem", &f.script("sleep 5", "sleep 5"));
+    let capability = otto_core::memory::Capability::new(otto_core::memory::Operation::Recall);
+    let describe =
+        json!({"result": {"identity": "fixture", "version": 1, "capabilities": [capability]}});
+    let script = f
+        .script("sleep 5", "sleep 5")
+        .replace(DESCRIBE_REPLY, &describe.to_string());
+    f.install_memory("mem", &script);
     let service = f.source("mem").await.unwrap();
     let token = CancellationToken::new();
     assert_eq!(
         kind(service.remember(&remember_request(), &token).await),
         ErrorKind::OutcomeUnknown
     );
-    assert_eq!(
-        kind(service.recall(&recall_request(), &token).await),
-        ErrorKind::Unavailable
-    );
+    let client = crate::memory::client::Client::new(Arc::new(service)).expect("valid plugin");
+    for reason in [
+        otto_core::memory::ErrorDiagnostic::Timeout,
+        otto_core::memory::ErrorDiagnostic::Cancelled,
+    ] {
+        let request = recall_request();
+        let result = client.recall(&request, &token);
+        let result = if reason == otto_core::memory::ErrorDiagnostic::Cancelled {
+            let before = f.log_lines().len();
+            let cancel_after_dispatch = async {
+                while f.log_lines().len() == before {
+                    tokio::time::sleep(std::time::Duration::from_millis(5)).await;
+                }
+                token.cancel();
+            };
+            tokio::time::timeout(std::time::Duration::from_secs(3), async {
+                tokio::join!(result, cancel_after_dispatch).0
+            })
+            .await
+            .expect("recall dispatched")
+        } else {
+            result.await
+        };
+        let error = result.expect_err("read fails safely");
+        assert_eq!(error.kind, ErrorKind::Unavailable);
+        assert_eq!(error.diagnostic, Some(reason));
+    }
 }
 
 #[tokio::test]

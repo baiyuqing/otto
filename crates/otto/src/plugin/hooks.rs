@@ -465,11 +465,11 @@ impl Runtime {
                 tokio::select! {
                     biased;
                     result=&mut run => break result,
-                    _=&mut deadline => { token.cancel(); let _=run.await; return Err(CommandError::interrupted("plugin command timed out")); },
+                    _=&mut deadline => { token.cancel(); let _=run.await; return Err(CommandError::stopped(CommandStop::Deadline, "plugin command timed out")); },
                     _=tokio::time::sleep(Duration::from_millis(500)) => if guard.is_some_and(|g|g.before(event).is_err()) || !self.valid(package) {
                         token.cancel();
                         let _=run.await;
-                        return Err(CommandError::interrupted("plugin source changed or project trust revoked"));
+                        return Err(CommandError::stopped(CommandStop::Revoked, "plugin source changed or project trust revoked"));
                     },
                 }
             }
@@ -485,7 +485,7 @@ impl Runtime {
                     CommandError::from("plugin command unavailable")
                 }
                 crate::sandbox::Error::Cancelled => {
-                    CommandError::interrupted("plugin command cancelled")
+                    CommandError::stopped(CommandStop::Cancelled, "plugin command cancelled")
                 }
                 _ => CommandError::started("plugin command failed"),
             });
@@ -531,24 +531,36 @@ impl Runtime {
     }
 }
 
+#[derive(Debug)]
+enum CommandStop {
+    Deadline,
+    Cancelled,
+    Revoked,
+    Other,
+}
+
+#[derive(Debug)]
 struct CommandError {
     message: String,
     started: bool,
     /// Set where `command` cancels a running process: the outcome of the
     /// operation inside it is unknown.
-    interrupted: bool,
+    stop: Option<CommandStop>,
 }
 impl CommandError {
     fn started(message: &str) -> Self {
         Self {
             message: message.into(),
             started: true,
-            interrupted: false,
+            stop: None,
         }
     }
     fn interrupted(message: &str) -> Self {
+        Self::stopped(CommandStop::Other, message)
+    }
+    fn stopped(reason: CommandStop, message: &str) -> Self {
         Self {
-            interrupted: true,
+            stop: Some(reason),
             ..Self::started(message)
         }
     }
@@ -558,7 +570,7 @@ impl From<&str> for CommandError {
         Self {
             message: message.into(),
             started: false,
-            interrupted: false,
+            stop: None,
         }
     }
 }
@@ -567,7 +579,7 @@ impl From<String> for CommandError {
         Self {
             message,
             started: false,
-            interrupted: false,
+            stop: None,
         }
     }
 }

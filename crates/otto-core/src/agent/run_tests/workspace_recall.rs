@@ -22,6 +22,8 @@ fn record(revision: &str, body: &str) -> Record {
         key: "fixture title".into(),
         text: body.into(),
         standing: false,
+        topic: String::new(),
+        in_project_file: false,
     }
 }
 
@@ -93,7 +95,7 @@ async fn same_turn_update_hands_off_old_revision_body_and_update_notice() {
         *memory.queries.lock().expect("queries"),
         ["review the workspace"]
     );
-    let recalled = render_memory_context(std::slice::from_ref(&old));
+    let recalled = render_memory_context(std::slice::from_ref(&old), None);
     let update = r#"<memory_retraction id="workspace-rule" revision="1" current_revision="2" reason="updated"/>"#;
     assert!(requests[0].messages.iter().any(|m| m.text() == recalled));
     assert!(
@@ -208,7 +210,7 @@ fn assert_unverified(snapshot: &WorkspaceRecallSnapshot) {
 #[tokio::test]
 async fn a_hook_cannot_reassign_evidence_to_a_copy() {
     let old = record("1", OLD_BODY);
-    let recalled = render_memory_context(std::slice::from_ref(&old));
+    let recalled = render_memory_context(std::slice::from_ref(&old), None);
     for rewrite in [false, true] {
         let copied = recalled.clone();
         let hook = ProviderHooks::answering(move |data| {

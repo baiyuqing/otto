@@ -157,13 +157,14 @@ A one-time exception or pasted example is not a project rule.
 
 After a confirmed save, the terminal shows the text and two locations:
 `~/.otto/memory/records/<id>.md` contains the note;
-`~/.otto/memory/workspaces/<scope-directory>/MEMORY.md` groups the project's
-active notes by topic and links to each record. A served session identifies
+`~/.otto/memory/workspaces/<scope-directory>/MEMORY.md` lists the project's
+active notes by topic, one line per note (see
+[the project's MEMORY.md](#the-projects-memorymd-in-automatic-recall)). A served session identifies
 the server location. Ask “What do you remember about this project?” to list
 the notes, or ask to correct or forget one. Forgetting does not delete the
-original conversation. New sessions in this workspace can recall these
-conventions within the configured recall limits, including on differently
-worded tasks.
+original conversation. New sessions in this workspace receive these
+conventions through automatic recall, within the recall token budget,
+including on differently worded tasks.
 
 To stop learning new conventions while keeping recall and explicit memory
 requests, set `auto_learn_project = false` in the user or managed `[memory]`
@@ -197,6 +198,13 @@ busy_timeout = "5s"
 [memory.workspace_ids]
 "/canonical/path/to/project" = "stable-id"
 ```
+
+`recall_tokens` is the token budget of one automatic recall, in estimated
+tokens (default 2000, valid range 1 to 8192). `max_results` is the most
+user-scope records one recall returns besides standing preferences (default 12,
+valid range 1 to 64). A value of 0 or less, or above the range, is a
+configuration error and Otto does not start with it. What each limit bounds is described under
+[the project's MEMORY.md](#the-projects-memorymd-in-automatic-recall).
 
 `required = true` makes an unavailable store fatal rather than disabling memory.
 `require_encryption = true` cannot be satisfied by the files backend.
@@ -374,10 +382,59 @@ compaction summaries or logs. The IDs and revisions of injected records are
 recorded, without text, in the turn's `otto.memory_recall` session entry and in
 compaction checkpoints (`memoryRecords`, `memoryCoverage`). A turn or
 checkpoint written before these entries existed has unknown coverage.
-Standing preferences have their own budget; other active/unexpired
-user/workspace records are untrusted reference material, bounded by
-`max_results`/`recall_tokens`. Workspace records replace same-kind/key user
-records and identical text is deduplicated. Recall is not a complete inventory.
+Standing preferences have their own budget. The workspace records and the
+other user records are untrusted reference material; the next subsection says
+how `max_results` and `recall_tokens` bound them. Workspace records replace
+same-kind/key user records and identical text is deduplicated. Recall is not a
+complete inventory.
+
+#### The project's MEMORY.md in automatic recall
+
+With the files backend, automatic recall sends the content of the current
+workspace's `~/.otto/memory/workspaces/<scope-directory>/MEMORY.md` as one
+block of the request-local memory message. The block names the file, is marked
+as untrusted reference material (not instructions) and is delimited by
+`<project_memory path="...">` and `</project_memory>`. The file lists the
+workspace-scope records that are active, not expired and not due for review,
+keeping one of several records with identical text (the most recently updated).
+The file writer does not run the content guard. Recall runs the content guard
+on each of these records first; a record the guard rejects fails the recall,
+which is reported as a warning and the turn continues without memory. The
+model receives the same text as the file. Without a recall token cut, the two
+are byte-identical.
+
+- Format: the header `# Project memory`, then for each topic (the record's
+  first label, else its kind) a `## <topic>` heading, then one line per record,
+  `- <text> (<record id>)`. The characters backslash, backtick, `*`, `_`, `[`,
+  `]`, `<`, `>`, `&`, `|`, `~` and `#` in a text or topic are
+  backslash-escaped and control characters, including line feeds, become a
+  space, so one record is exactly one line and a record text cannot
+  produce a heading, a link or a tag.
+- Order: topic ascending, then creation time ascending, then record id
+  ascending. Rewriting a record does not move it.
+- Message order: standing preferences, the project block, then the other
+  user-scope records as `<memory>` entries.
+- `recall_tokens` (default 2000, estimated tokens, 0 is not allowed) bounds the
+  project block and the other user-scope records together. Project records are
+  added in file order and stop at the first record that does not fit, so the
+  text is cut at a record boundary and the last topics are omitted. A line
+  after the block states how many project records were not sent because of this
+  budget. User-scope records get the tokens that remain. Standing preferences
+  are outside this budget.
+- `max_results` (default 12, a count of records, 0 is not allowed) bounds only
+  the non-standing user-scope records. It does not limit project records.
+- A workspace record that replaces a standing preference with the same kind
+  and key is itself standing. It is returned once (and referenced once) and is
+  rendered in the standing block, and also as its line in the project block when
+  it is within the project budget. If the budget cuts it from the project block
+  it is still sent in the standing block. The standing budget applies to it as
+  to any standing record.
+- Limitations: the file is regenerated whenever a record changes or the store
+  opens, so hand edits to it are overwritten and are never read back (edit the
+  record files or use `/memory`). Recall sends the file as it is; it does not
+  choose records by relevance to the message. User-scope records have no index
+  file and are sent as `<memory>` entries. A plugin memory backend has no
+  `MEMORY.md`; its records are sent as before.
 
 Use `/memory list` or `otto memory list` to page active records (see
 [record states](#record-states-and-times)); the current user and workspace
@@ -387,6 +444,28 @@ explicitly inventories all stored workspaces. Pass returned `next_cursor` as
 the [HTTP memory routes](http-api.md#memory-management). `show` reads an exact record in the selected scopes. Human
 `/remember` and `/memory forget <id>` apply immediately. Model writes create
 candidates; `/memory review <id> accept|reject` decides pending human reviews.
+
+### Measure the built-in recall budget
+
+`otto memory recall-trial` prints a local, anonymous budget comparison for the
+built-in file store. Compare the ordinary records eligible for a workspace
+with those actually selected under the configured limits, then compare the
+estimated size of the resulting memory message with the all-fit estimate.
+Each row represents a workspace scope present in storage, not necessarily a
+reachable checkout. Independently initialized Git worktrees have separate
+workspace memory scopes by default; user-scope records can be shared. The
+trial does not scan directories or resolve scope IDs back to repositories.
+Several rows may belong to different directories of the same repository.
+Increasing a budget cannot retrieve records outside the selected scope. The
+`max_results` limit applies to user-scope records only; the workspace records
+are limited by `recall_tokens`.
+Standing preferences are counted separately. These estimates describe recall,
+not a billable provider token count or the relevance of a record to a task.
+
+The trial uses no query, prints no record bodies or workspace names, and does
+not change memory or budgets. It does not contact a plugin backend. Only the
+aggregate output is intended for inspection; no live inventory is a test
+fixture.
 
 ### See recall as it happens
 
@@ -415,7 +494,7 @@ refresh or `c` to open `/context`.
 
 The recent-request view describes the last ordinary request handed to the
 provider in **this session**. The built-in files backend receives the redacted
-turn input, but selects records by scope, freshness and budgets, not keyword
+turn input, but selects records by scope, state and budgets, not keyword
 matches. A plugin's internal selection policy may be unknown. A record being
 returned by memory does not establish that its text was sent, and sending it
 does not establish that the model followed it. When an entry changes during a

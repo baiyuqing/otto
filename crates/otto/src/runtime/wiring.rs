@@ -217,7 +217,7 @@ impl otto_core::agent::memory::MemoryRecall for ServiceBinding {
     ) -> Result<otto_core::agent::memory::RecallResult, otto_core::agent::memory::MemoryError> {
         use otto_core::{agent::memory as agent, memory as port};
         if self.closed.load(Ordering::SeqCst) {
-            return Err(agent::MemoryError(
+            return Err(agent::MemoryError::failure(
                 port::Error::new(port::ErrorKind::Closed).to_string(),
             ));
         }
@@ -238,7 +238,7 @@ impl otto_core::agent::memory::MemoryRecall for ServiceBinding {
                 cancel,
             )
             .await
-            .map_err(|error| agent::MemoryError(error.to_string()))?;
+            .map_err(lifecycle::agent_memory_error)?;
         let records: Vec<_> = result
             .items
             .into_iter()
@@ -268,6 +268,8 @@ impl otto_core::agent::memory::MemoryRecall for ServiceBinding {
                         }
                     },
                     standing: false,
+                    topic: String::new(),
+                    in_project_file: false,
                 }
             })
             .collect();
@@ -279,14 +281,15 @@ impl otto_core::agent::memory::MemoryRecall for ServiceBinding {
             .min(port::MAX_TOKEN_BUDGET);
         for record in records {
             admitted.push(record);
-            if agent::render_memory_context(&admitted).len() > budget {
+            if agent::render_memory_context(&admitted, None).len() > budget {
                 admitted.pop();
             }
         }
-        let used_tokens = agent::render_memory_context(&admitted).len() as i64;
+        let used_tokens = agent::render_memory_context(&admitted, None).len() as i64;
         Ok(agent::RecallResult {
             records: admitted,
             used_tokens,
+            project: None,
         })
     }
 
@@ -302,7 +305,7 @@ impl otto_core::agent::memory::MemoryRecall for ServiceBinding {
     ) -> Result<(), otto_core::agent::memory::MemoryError> {
         use otto_core::{agent::memory as agent, memory as port};
         if self.closed.load(Ordering::SeqCst) {
-            return Err(agent::MemoryError(
+            return Err(agent::MemoryError::failure(
                 port::Error::new(port::ErrorKind::Closed).to_string(),
             ));
         }
@@ -314,14 +317,16 @@ impl otto_core::agent::memory::MemoryRecall for ServiceBinding {
             let request = port::ObserveRequest {
                 context: self.context.clone(),
                 request_id: crate::memory::new_id()
-                    .map_err(|error| agent::MemoryError(error.to_string()))?,
+                    .map_err(|error| agent::MemoryError::failure(error.to_string()))?,
                 observations: batch,
                 mode: port::ObserveMode::Learn,
             };
             self.client
                 .observe(&request, cancel)
                 .await
-                .map_err(|error| agent::MemoryError(format!("memory observe failed: {error}")))?;
+                .map_err(|error| {
+                    agent::MemoryError::failure(format!("memory observe failed: {error}"))
+                })?;
         }
         Ok(())
     }

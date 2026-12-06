@@ -17,6 +17,13 @@ This crate is the last workspace dependency layer. It composes `otto`, `otto-cor
 
 A useful trace is `main` → `run` → flag/command dispatch → the owning crate's API → exit/diagnostic handling. For `otto eval`, trace [`src/run/eval_gate.rs`](src/run/eval_gate.rs) into the feature-gated `otto-eval` crate. Integration tests can be run individually with `cargo test -p otto-cli --test <name>`.
 
+`otto memory recall-trial` takes no arguments and runs before the runtime starts.
+It reads only user and managed configuration and evaluates the existing built-in
+memory store, without initializing or modifying it. It prints anonymized
+JSON aggregates for stored workspace scopes; it does not check which current
+directories map to those scopes. Disabled memory, plugin backends, invalid
+configuration, and unavailable stores produce a short diagnostic instead.
+
 ## Verification
 
 Run `cargo test -p otto-cli` for this crate, or focus a boundary test such as `cargo test -p otto-cli --test binary_e2e`. Build with `cargo build -p otto-cli`. To verify the optional evaluation path use `cargo test -p otto-cli --features eval` and the eval crate's focused instructions. PTY coverage is in `tests/tui_pty.rs` and `tests/tui_attach_pty.rs`; the repository also provides `make test-tui`.

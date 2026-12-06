@@ -677,6 +677,10 @@ impl Builder {
                 false => None,
             },
             memory_recall_limit: self.memory.recall_limit,
+            memory_telemetry: Some(otto_core::agent::memory::MemoryTelemetry {
+                clock: otto_platform::clock::process_clock(),
+                observe: crate::metrics::memory_observer(self.logger.clone()),
+            }),
             memory_recall_token_budget: self.memory.recall_token_budget,
             mailbox: Arc::clone(resources.notifications()) as Arc<dyn otto_core::mailbox::Mailbox>,
             steering: task_control.steering(),

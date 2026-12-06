@@ -1,4 +1,4 @@
-//! The standalone `otto memory status|list|show|forget|history|diff|restore|state|verify` CLI.
+//! Standalone memory record management. The read-only recall trial dispatches separately.
 //!
 //! It is dispatched before the main flag set is parsed, because its argument
 //! grammar is its own, and it builds only the memory service: no provider,
@@ -133,7 +133,10 @@ pub fn run(
     stderr: &mut (dyn Write + Send),
     lookup: &HashMap<String, String>,
 ) -> i32 {
-    run_with_storage(
+    if let Some(code) = run_recall_trial(args, stdout, stderr, lookup) {
+        return code;
+    }
+    run_record_management(
         args,
         stdout,
         stderr,
@@ -150,13 +153,44 @@ pub fn run_with_storage(
     lookup: &HashMap<String, String>,
     storage: &otto::runtime::storage::Storage,
 ) -> i32 {
+    if let Some(code) = run_recall_trial(args, stdout, stderr, lookup) {
+        return code;
+    }
+    run_record_management(args, stdout, stderr, lookup, storage)
+}
+
+fn run_recall_trial(
+    args: &[String],
+    stdout: &mut (dyn Write + Send),
+    stderr: &mut (dyn Write + Send),
+    lookup: &HashMap<String, String>,
+) -> Option<i32> {
+    let (command, rest) = args.split_first()?;
+    (command == "recall-trial").then(|| {
+        recall_trial::run(
+            !rest.is_empty(),
+            lookup.get("HOME").map(std::ffi::OsStr::new),
+            stdout,
+            stderr,
+        )
+    })
+}
+
+fn run_record_management(
+    args: &[String],
+    stdout: &mut (dyn Write + Send),
+    stderr: &mut (dyn Write + Send),
+    lookup: &HashMap<String, String>,
+    storage: &otto::runtime::storage::Storage,
+) -> i32 {
     let Some(subcommand) = args.first().cloned() else {
         return fail(
             stderr,
             concat!(
                 "usage: otto memory status|list|show <id>|forget <id>|history <id>|diff <id> <from> [<to>]|restore <id> <revision>|",
                 "state <id> <state> [<replacement>]|verify <id> ",
-                "[--scope current|user|workspace|all] [--limit N] [--cursor CURSOR] [--config PATH] [--cwd PATH]"
+                "[--scope current|user|workspace|all] [--limit N] [--cursor CURSOR] [--config PATH] [--cwd PATH]\n",
+                "       otto memory recall-trial"
             ),
         );
     };
@@ -657,6 +691,8 @@ fn forget_record(
 
 mod history;
 mod lifecycle;
+#[doc(hidden)]
+pub mod recall_trial;
 
 #[cfg(test)]
 mod history_tests;

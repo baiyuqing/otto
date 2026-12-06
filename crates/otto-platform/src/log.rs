@@ -79,6 +79,29 @@ impl Logger {
             .map(|log| log.scope(session, task, redactor, Arc::clone(&self.stops)))
     }
 
+    /// Content-free timing message, available even when ordinary TUI stderr is suppressed.
+    pub fn memory_timing(
+        &self,
+        stage: &'static str,
+        outcome: &'static str,
+        duration: Option<std::time::Duration>,
+    ) {
+        let seconds = duration.map(|duration| duration.as_secs_f64());
+        if let Some(log) = self.diagnostics.get() {
+            let mut event = serde_json::json!({"schema_version": 1, "event": "automatic_memory_operation", "stage": stage, "outcome": outcome});
+            if let Some(seconds) = seconds {
+                event["duration_seconds"] = serde_json::json!(seconds);
+            }
+            log.write(event);
+        } else {
+            let mut fields = vec![("stage", stage.to_owned()), ("outcome", outcome.to_owned())];
+            if let Some(seconds) = seconds {
+                fields.push(("duration_seconds", seconds.to_string()));
+            }
+            self.info("automatic_memory_operation", &fields);
+        }
+    }
+
     pub fn info(&self, message: &str, fields: &[(&str, String)]) {
         self.write("INFO", message, fields);
     }

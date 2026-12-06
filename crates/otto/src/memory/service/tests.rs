@@ -128,5 +128,6 @@ mod binding;
 mod binding_lifecycle;
 mod history;
 mod lifecycle;
+mod project_recall;
 mod recall;
 mod records;

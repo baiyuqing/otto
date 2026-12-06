@@ -79,5 +79,5 @@ fn live_lifecycle(record: &Record, now: chrono::DateTime<chrono::Utc>) -> Record
 }
 
 pub(super) fn memory_error(error: Error) -> MemoryError {
-    MemoryError(error.to_string())
+    MemoryError::failure(error.to_string())
 }

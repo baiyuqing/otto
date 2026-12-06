@@ -69,7 +69,8 @@ impl FileStore {
 
     /// Called only under the exclusive file-store lock. Every invalidated
     /// record gets a new revision, so restoration cannot revive old bindings.
-    pub(super) fn reconcile_evidence(&self, snapshot: &mut Snapshot) -> Result<()> {
+    pub(super) fn reconcile_evidence(&self, snapshot: &mut Snapshot) -> Result<bool> {
+        let mut written = false;
         loop {
             let mut changed = false;
             let now = Utc::now();
@@ -93,8 +94,9 @@ impl FileStore {
                 changed = true;
             }
             if !changed {
-                return Ok(());
+                return Ok(written);
             }
+            written = true;
         }
     }
 }
@@ -117,22 +119,40 @@ pub(super) fn needs_reconcile(snapshot: &Snapshot) -> Result<bool> {
 /// absent with a tombstone. An absent source without a tombstone only logs a
 /// warning.
 fn evidence_invalidated(snapshot: &Snapshot, record: &Record, now: DateTime<Utc>) -> Result<bool> {
-    let mut invalid = false;
+    let status = evidence_status(snapshot, record, now)?;
+    if status.unknown {
+        otto_platform::log::Logger::stderr().warn(
+            "memory evidence source unavailable; dependency validity is unknown",
+            &[],
+        );
+    }
+    Ok(status.invalid)
+}
+
+#[derive(Default)]
+pub(super) struct EvidenceStatus {
+    pub invalid: bool,
+    pub unknown: bool,
+}
+
+pub(super) fn evidence_status(
+    snapshot: &Snapshot,
+    record: &Record,
+    now: DateTime<Utc>,
+) -> Result<EvidenceStatus> {
+    let mut status = EvidenceStatus::default();
     for anchor in evidence::read(&record.metadata)? {
         let Evidence::Record { id, revision, .. } = anchor else {
             continue;
         };
         if let Some(source) = snapshot.record(&record.scope, &id) {
-            invalid |= source.revision != revision || !source.effective(now);
+            status.invalid |= source.revision != revision || !source.effective(now);
         } else if snapshot.tombstone(&record.scope, &id).is_some() {
-            invalid = true;
+            status.invalid = true;
         } else {
             // Absence alone may be a temporary read/parse failure.
-            otto_platform::log::Logger::stderr().warn(
-                "memory evidence source unavailable; dependency validity is unknown",
-                &[],
-            );
+            status.unknown = true;
         }
     }
-    Ok(invalid)
+    Ok(status)
 }

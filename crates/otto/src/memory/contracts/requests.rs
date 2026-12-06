@@ -143,6 +143,10 @@ pub struct RetrievalMatch {
     /// True when the record is in the standing set, including a workspace
     /// record that replaced its user-scope twin by key.
     pub standing: bool,
+    /// True when the record's line is in the project memory text of an
+    /// automatic recall. Only `FileStore::recall` sets it. A standing record
+    /// can also be in the project text.
+    pub in_project_file: bool,
 }
 
 #[derive(Debug, Clone, Default)]
@@ -150,6 +154,24 @@ pub struct RetrievalResult {
     pub matches: Vec<RetrievalMatch>,
     pub used_tokens: usize,
     pub next_cursor: String,
+}
+
+/// The result of one automatic recall selection.
+#[derive(Debug, Clone, Default)]
+pub struct RecallRetrieval {
+    /// Standing records, then project records, then the other user-scope
+    /// records.
+    pub page: RetrievalResult,
+    pub project: Option<ProjectSelection>,
+}
+
+/// The workspace-scope records of a recall are the records of that scope's
+/// generated `MEMORY.md`.
+#[derive(Debug, Clone)]
+pub struct ProjectSelection {
+    pub scope: Scope,
+    /// Records of the file not selected because of the token budget.
+    pub omitted: usize,
 }
 
 #[derive(Debug, Clone)]
@@ -381,7 +403,13 @@ pub struct RecallResult {
     pub records: Vec<Record>,
     /// IDs of the entries in `records` the store selected from its standing set.
     pub standing: std::collections::BTreeSet<String>,
+    /// IDs of the entries in `records` whose line is in the project memory
+    /// text (see `project`).
+    pub in_project_file: std::collections::BTreeSet<String>,
     pub used_tokens: usize,
+    /// Set when the store keeps a `MEMORY.md` for the binding's workspace
+    /// scope.
+    pub project: Option<ProjectSelection>,
 }
 
 /// What one [`crate::memory::Binding`] reads and writes.

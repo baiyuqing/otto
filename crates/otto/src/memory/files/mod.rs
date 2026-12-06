@@ -27,10 +27,12 @@ pub(crate) fn valid_evidence_id(id: &str) -> bool {
 mod history;
 mod inspector;
 mod lifecycle;
+mod recall_select;
+pub(super) mod recall_trial;
 mod records;
 mod retrieve;
 mod workspace_index;
-pub(crate) use workspace_index::scope_directory;
+pub(crate) use workspace_index::{project_display_path, scope_directory};
 #[cfg(test)]
 mod tests;
 
@@ -379,16 +381,38 @@ impl FileStore {
     }
 
     fn snapshot(&self) -> Result<Snapshot> {
+        self.snapshot_inner(None)
+    }
+
+    fn snapshot_inner(
+        &self,
+        observer: Option<&otto_core::agent::memory::MemoryObserver>,
+    ) -> Result<Snapshot> {
         self.ensure_open()?;
         let snapshot = self.snapshot_raw()?;
+        let timing = observer.map(|observe| (observe, std::time::Instant::now()));
+        let result = self.reconcile_snapshot(snapshot);
+        if let Some((observe, start)) = timing {
+            use otto_core::agent::memory::{MemoryOutcome, MemoryStage};
+            let outcome = match &result {
+                Ok((_, true)) => MemoryOutcome::Written,
+                Ok((_, false)) => MemoryOutcome::Unchanged,
+                Err(_) => MemoryOutcome::Failure,
+            };
+            observe(MemoryStage::Reconcile, outcome, Some(start.elapsed()));
+        }
+        result.map(|(snapshot, _)| snapshot)
+    }
+
+    fn reconcile_snapshot(&self, snapshot: Snapshot) -> Result<(Snapshot, bool)> {
         if !evidence::needs_reconcile(&snapshot)? {
-            return Ok(snapshot);
+            return Ok((snapshot, false));
         }
         let _lock = acquire(&self.root, self.busy_timeout)?;
         let mut snapshot = self.snapshot_raw()?;
-        self.reconcile_evidence(&mut snapshot)?;
-        self.refresh_workspace_indexes(&snapshot)?;
-        Ok(snapshot)
+        let records_written = self.reconcile_evidence(&mut snapshot)?;
+        let indexes_written = self.refresh_workspace_indexes(&snapshot)?;
+        Ok((snapshot, records_written || indexes_written))
     }
 
     fn snapshot_raw(&self) -> Result<Snapshot> {
@@ -396,7 +420,7 @@ impl FileStore {
         let mut invalid = Vec::new();
         let tombstones = self.read_entries("tombstones", "json", &parse_tombstone, &mut invalid)?;
         let guard = self.guard.as_ref();
-        let mut found = self.read_entries(
+        let found = self.read_entries(
             "records",
             "md",
             &|id, content| {
@@ -417,7 +441,24 @@ impl FileStore {
             &mut invalid,
         )?;
 
-        found.retain(|record| !tombstones.iter().any(|tombstone| tombstone.id == record.id));
+        let records = Self::resolve_records(found, &tombstones, &mut invalid, &self.root);
+        invalid.sort_by(|left, right| left.path.cmp(&right.path));
+        Ok(Snapshot {
+            records,
+            tombstones,
+            candidates,
+            invalid,
+        })
+    }
+
+    fn resolve_records(
+        mut found: Vec<Record>,
+        tombstones: &[Tombstone],
+        invalid: &mut Vec<InvalidFile>,
+        root: &Path,
+    ) -> Vec<Record> {
+        let deleted: std::collections::BTreeSet<_> = tombstones.iter().map(|row| &row.id).collect();
+        found.retain(|record| !deleted.contains(&record.id));
         // Duplicate active (scope, kind, non-empty key): the later updated_at
         // wins, then the larger id; the others are reported.
         let mut winners: BTreeMap<(Scope, String, String), usize> = BTreeMap::new();
@@ -453,20 +494,14 @@ impl FileStore {
                         && record.state() == RecordState::Active =>
                 {
                     invalid.push(InvalidFile {
-                        path: self.path("records", &record.id, "md"),
+                        path: root.join("records").join(format!("{}.md", record.id)),
                         reason: format!("duplicate key, superseded by record {}", found[winner].id),
                     });
                 }
                 _ => records.push(record.clone()),
             }
         }
-        invalid.sort_by(|left, right| left.path.cmp(&right.path));
-        Ok(Snapshot {
-            records,
-            tombstones,
-            candidates,
-            invalid,
-        })
+        records
     }
 
     /// Reads and parses every `*.<extension>` file of `dir`, ordered by id.
@@ -552,7 +587,7 @@ impl crate::memory::MemoryStore for FileStore {
         let _lock = acquire(&self.root, self.busy_timeout)?;
         let mut snapshot = self.snapshot_raw()?;
         self.reconcile_evidence(&mut snapshot)?;
-        self.refresh_workspace_indexes(&snapshot)
+        self.refresh_workspace_indexes(&snapshot).map(|_| ())
     }
     fn directory(&self) -> Option<&Path> {
         Some(self.root())
@@ -617,6 +652,14 @@ impl crate::memory::MemoryStore for FileStore {
         request: &crate::memory::RetrievalRequest,
     ) -> Result<crate::memory::RetrievalResult> {
         FileStore::retrieve(self, request)
+    }
+
+    fn recall(
+        &self,
+        request: &crate::memory::RetrievalRequest,
+        observer: Option<&otto_core::agent::memory::MemoryObserver>,
+    ) -> Result<crate::memory::RecallRetrieval> {
+        FileStore::recall(self, request, observer)
     }
 
     fn upsert_within_standing_budget(

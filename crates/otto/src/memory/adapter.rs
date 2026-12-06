@@ -125,6 +125,37 @@ fn reference(service: &str, scope: &Scope, id: String, revision: u64) -> port::M
         revision: Some(revision.to_string()),
     }
 }
+/// Native adapter admission, before any client-side redaction or validation.
+pub(super) fn project_recall(
+    service: &str,
+    matches: impl IntoIterator<Item = (Record, bool)>,
+    limit: usize,
+    token_budget: usize,
+) -> port::Result<port::RecallResult> {
+    let mut items = Vec::new();
+    let mut used = 0;
+    for (record, standing) in matches {
+        let projected = item(service, record, standing);
+        // Include reference, provenance and metadata bytes in admission,
+        // using the built-in conservative three-bytes-per-token estimate.
+        let cost = serde_json::to_vec(&projected)
+            .map_err(|_| error(port::ErrorKind::InvalidInput))?
+            .len()
+            .div_ceil(3)
+            .max(1);
+        if items.len() == limit || cost > token_budget - used {
+            continue;
+        }
+        used += cost;
+        items.push(projected);
+    }
+    Ok(port::RecallResult {
+        items,
+        used_tokens: Some(used),
+        coverage: port::Coverage::Partial,
+    })
+}
+
 fn revision(reference: &port::MemoryRef) -> port::Result<u64> {
     reference
         .revision
@@ -416,30 +447,15 @@ impl port::MemoryService for BuiltinAdapter {
                     })
                     .map_err(domain_error)?;
                 binding.release();
-                let mut items = Vec::new();
-                let mut used = 0;
-                for record in recalled.records {
-                    let standing = recalled.standing.contains(&record.id);
-                    let projected = item(&identity, record, standing);
-                    // Include reference, provenance and metadata bytes in admission,
-                    // using the built-in conservative three-bytes-per-token estimate.
-                    let cost = serde_json::to_vec(&projected)
-                        .map_err(|_| error(port::ErrorKind::InvalidInput))?
-                        .len()
-                        .div_ceil(3)
-                        .max(1);
-                    if items.len() == request_copy.limit || used + cost > request_copy.token_budget
-                    {
-                        continue;
-                    }
-                    used += cost;
-                    items.push(projected);
-                }
-                Ok(port::RecallResult {
-                    items,
-                    used_tokens: Some(used),
-                    coverage: port::Coverage::Partial,
-                })
+                project_recall(
+                    &identity,
+                    recalled.records.into_iter().map(|record| {
+                        let standing = recalled.standing.contains(&record.id);
+                        (record, standing)
+                    }),
+                    request_copy.limit,
+                    request_copy.token_budget,
+                )
             })
             .await?;
         result.validate(request, &self.identity)?;

@@ -64,7 +64,9 @@ impl ContextCostBreakdown {
                 }
             }
         }
-        result.largest_tools.sort_by(|a, b| b.tokens.cmp(&a.tokens));
+        result
+            .largest_tools
+            .sort_by_key(|tool| std::cmp::Reverse(tool.tokens));
         result.largest_tools.truncate(5);
         result
     }

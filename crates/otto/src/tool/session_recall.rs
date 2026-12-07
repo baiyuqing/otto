@@ -1,6 +1,6 @@
 //! Model entry point for bounded, untrusted local evidence.
 
-use super::{Tool, definition, preflight_error, text_result};
+use super::{Tool, definition, empty_as_none, preflight_error, text_result};
 use otto_core::agent::redactor::Redactor;
 use otto_core::model::{RetrySafety, ToolDefinition};
 use otto_core::session::recall::{SourceRef, TOOL_NAME};
@@ -22,6 +22,7 @@ pub(crate) struct SessionRecall {
 struct Args {
     action: Action,
     query: Option<String>,
+    #[serde(default, deserialize_with = "empty_as_none")]
     refs: Option<Vec<SourceRef>>,
 }
 
@@ -103,3 +104,7 @@ pub fn session_recall_definition() -> ToolDefinition {
 }
 
 pub(crate) const SESSION_RECALL_RETRY: (&str, RetrySafety) = (TOOL_NAME, RetrySafety::ReadOnly);
+
+#[cfg(test)]
+#[path = "session_recall_tests.rs"]
+mod tests;

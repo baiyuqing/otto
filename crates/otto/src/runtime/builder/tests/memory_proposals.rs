@@ -51,7 +51,7 @@ async fn runner_with_a_usable_native_memory_store_has_a_proposal_generator() {
     assert_eq!(
         parts.iter().map(|p| p.text.as_str()).collect::<String>(),
         runner.system_prompt().to_string()
-            + &parts
+            + parts
                 .last()
                 .filter(|p| p.label == "Request context")
                 .map(|p| p.text.as_str())

@@ -419,6 +419,7 @@ mod tests {
                     tokens: 100,
                     text: "SECRET-BODY".into(),
                     position: Some(0),
+                    prompt_kind: None,
                 }],
             }],
             last_sent: None,

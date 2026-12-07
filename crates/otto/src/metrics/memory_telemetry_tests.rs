@@ -12,7 +12,8 @@ use otto_platform::log::Logger;
 use serde_json::Value;
 use tokio_util::sync::CancellationToken;
 
-use super::{Metrics, memory_observer, observe_memory};
+use super::memory::observe_memory;
+use super::{Metrics, memory_observer};
 use crate::memory::client::Client;
 
 const QUERY: &str = "synthetic-recall-query-sentinel";

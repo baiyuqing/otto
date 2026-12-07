@@ -578,9 +578,7 @@ async fn apply_input<B: Backend>(
                     && app.transcript_selection.tool_hint_at(app, col, row);
                 if hint_press {
                     app.hint_press = Some((col, row));
-                } else if phase == DragPhase::Start {
-                    app.hint_press = None;
-                } else if phase == DragPhase::Extend {
+                } else if matches!(phase, DragPhase::Start | DragPhase::Extend) {
                     app.hint_press = None;
                 }
                 let activated = phase == DragPhase::End

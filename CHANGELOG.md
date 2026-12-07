@@ -7,6 +7,9 @@ commit ledger; Git and release tags retain the full history. See the
 
 ## Unreleased
 
+- `session_recall` accepts an empty `refs` list when searching; reading still
+  requires at least one reference.
+
 - The TUI shows a temporary notice when a prompt is already active. Repeated attempts no longer add busy messages to the workspace.
 
 - Local session history, including archives, expires after seven days of family

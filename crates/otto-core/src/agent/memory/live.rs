@@ -28,6 +28,23 @@ pub struct RecallRow {
     pub text: Option<RecallText>,
 }
 
+impl RecallRow {
+    pub(in crate::agent) fn for_local_display(
+        record: &Record,
+        redactor: &Redactor,
+        show_text: bool,
+    ) -> Self {
+        Self {
+            standing: record.standing,
+            text: if show_text {
+                RecallText::from_record(record, redactor)
+            } else {
+                None
+            },
+        }
+    }
+}
+
 #[derive(Clone, PartialEq, Eq)]
 pub struct RecallText {
     title: String,

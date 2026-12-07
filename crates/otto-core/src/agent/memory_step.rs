@@ -8,7 +8,7 @@ use std::collections::BTreeSet;
 
 use super::budget::BudgetScope;
 use super::context_report::WorkspaceRecallStatus;
-use super::memory::live::{LiveRecall, RecallOutcome, RecallRow, RecallSink, RecallText};
+use super::memory::live::{LiveRecall, RecallOutcome, RecallRow, RecallSink};
 use super::memory::{RecallRequest, Record, RecordLifecycle, RecordStatus, render_memory_context};
 use super::memory_retraction::{
     RetractionReason, SummaryNotice, memory_request_text, render_retraction_block,
@@ -192,13 +192,8 @@ impl<P: Provider, T: ToolExecutor, S: Session> Agent<P, T, S> {
                 RecallOutcome::Returned(
                     records
                         .iter()
-                        .map(|record| RecallRow {
-                            standing: record.standing,
-                            text: if show_text {
-                                RecallText::from_record(record, &self.redactor)
-                            } else {
-                                None
-                            },
+                        .map(|record| {
+                            RecallRow::for_local_display(record, &self.redactor, show_text)
                         })
                         .collect(),
                 )

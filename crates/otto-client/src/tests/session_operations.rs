@@ -204,6 +204,7 @@ async fn context_decodes_the_report() {
             tokens: 120,
             text: "hello".into(),
             position: Some(3),
+            prompt_kind: None,
         }],
     };
     let report = ContextReport {

@@ -574,29 +574,26 @@ impl Builder {
         }
         let system_prompt_parts: Vec<(PromptPartKind, String)> = base_parts
             .into_iter()
-            .chain(
-                [
-                    (PromptPartKind::SubagentModels, model_guidance),
-                    (
-                        PromptPartKind::Environment,
-                        redactor.redact_string(environment),
-                    ),
-                    (
-                        PromptPartKind::WorkspaceInstructions,
-                        redactor.redact_string(instructions),
-                    ),
-                    (
-                        PromptPartKind::Skills,
-                        redactor.redact_string(&catalogs.skill_section),
-                    ),
-                    (PromptPartKind::Agents, parent_agent_section),
-                    (
-                        PromptPartKind::DocumentEnd,
-                        "</otto_system_prompt>".to_string(),
-                    ),
-                ]
-                .into_iter(),
-            )
+            .chain([
+                (PromptPartKind::SubagentModels, model_guidance),
+                (
+                    PromptPartKind::Environment,
+                    redactor.redact_string(environment),
+                ),
+                (
+                    PromptPartKind::WorkspaceInstructions,
+                    redactor.redact_string(instructions),
+                ),
+                (
+                    PromptPartKind::Skills,
+                    redactor.redact_string(&catalogs.skill_section),
+                ),
+                (PromptPartKind::Agents, parent_agent_section),
+                (
+                    PromptPartKind::DocumentEnd,
+                    "</otto_system_prompt>".to_string(),
+                ),
+            ])
             .filter(|(_, text)| !text.is_empty())
             .collect();
 

@@ -24,7 +24,6 @@ fn reads_take_no_lock_while_all_evidence_is_current() {
 
 #[test]
 fn automatic_reconcile_distinguishes_lock_failure_write_and_clean_read() {
-    use crate::memory::repository::MemoryStore;
     use otto_core::agent::memory::{MemoryOutcome, MemoryStage};
     let (_dir, store) = open_without_wait();
     let scope = user(&store);
@@ -59,7 +58,6 @@ fn automatic_reconcile_distinguishes_lock_failure_write_and_clean_read() {
 
 #[test]
 fn automatic_reconcile_fixture_latency_distribution() {
-    use crate::memory::repository::MemoryStore;
     use otto_core::agent::memory::{MemoryOutcome, MemoryStage};
     use std::sync::{Arc, Mutex};
 

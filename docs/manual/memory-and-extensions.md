@@ -549,8 +549,7 @@ prevents command execution, while
 a failed terminal append can leave an executed command pending.
 The in-repo chat connector displays live receipts
 as plain-text `›_ LOCAL COMMAND` results without prompting the model and suppresses
-historical replay broadcasts. The separate `otto-plus` browser client needs its
-own receipt rendering; Otto does not turn receipts into chat bubbles for it.
+historical replay broadcasts.
 
 A candidate has one action. Accepting it with `/memory review <id> accept`
 does the following:

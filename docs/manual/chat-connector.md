@@ -93,8 +93,8 @@ listen = "127.0.0.1:9465"          # the default; "" turns the endpoint off
 
 With `command = ["otto", "acp", "--attach"]`, the agent process is the
 relay described in [`--attach` forwards requests to `otto serve`](acp.md#--attach-forwards-requests-to-otto-serve):
-sessions, models, and tools run in the `otto serve` on the socket, and the
-web UI of that serve shows the same sessions.
+sessions, models, and tools run in `otto serve`. Other clients connected to
+that server can open the same sessions.
 
 ```toml
 [agent]
@@ -104,11 +104,11 @@ workspace = "/Users/me/work"            # the same workspace the serve clients u
 
 - Start `otto serve` before `otto-connect`. The relay reads no provider
   credentials; the serve process needs them.
-- A chat's message and a web UI message on the same session wait in serve's
-  turn queue and run one after the other. The chat gets the reply of its own
-  turns only; turns started in the web UI are not sent to the chat. A wake
-  turn that serve runs for the session, such as a fired `remind` timer, is
-  sent to the chat while the connector has the session open.
+- Turns submitted by the chat and by other clients of the same session wait
+  in the server's turn queue and run one after the other. The chat gets
+  replies to its own turns. A wake turn that serve runs for the session, such
+  as a fired `remind` timer, is sent to the chat while the connector has the
+  session open.
 - Use `/sessions` and `/use` (see [Commands](#commands)) to bind a chat to a
   session that was started in another client.
 
@@ -140,7 +140,7 @@ and shell limits are shared with the terminal frontends:
 | `OTTO_SERVE_CONNECT_SOCKET` | absolute path of the Unix socket serve binds (`--socket`); empty uses `~/.otto/otto.sock`. A different path must also appear in `connect.toml` as `command = ["otto", "acp", "--attach", "--socket", "<path>"]` |
 | `OTTO_CONNECT_CONFIG` | `connect.toml` to run; empty uses `~/.config/otto/connect.toml` |
 | `OTTO_CWD` | workspace serve starts in; empty uses `[agent].workspace` from `connect.toml` |
-| `OTTO_LISTEN` | optional HTTP listener for serve (`--listen`), for `otto --attach` over TCP and the web UI |
+| `OTTO_LISTEN` | optional TCP address for the `otto serve` HTTP API (`--listen`) |
 | `OTTO_SERVE_EXTRA_ARGS` | extra `otto serve` options, appended verbatim |
 | `OTTO_SERVE_CONNECT_HOME` | state and log directory; empty uses `~/.local/state/otto-serve-connect` |
 | `OTTO_UI`, `OTTO_EXTRA_ARGS` | not used: `otto serve` accepts neither `--ui` nor `--prompt` |
@@ -402,7 +402,7 @@ cancels it. With no answer after 10 minutes the request is denied and the
 chat gets "Permission request timed out; denied." `/allow` or `/deny` with
 no pending request gets "No pending request."
 
-With `--attach`, the same request is also shown in the web UI of
+With `--attach`, other clients can see the same request through
 `otto serve`. When another client decides it first, serve's own
 10-minute timeout denies it, or the turn ends before an answer, the relay
 withdraws the request (`$/cancel_request`) and the chat gets "permission

@@ -50,7 +50,7 @@ Canonical targets (see root `Makefile`):
 | `make lint-encrypted-sessions test-encrypted-sessions` | Lint and test `otto-session` with the opt-in draft enabled, including integration tests |
 | `make test-keychain-acceptance` | Run the offline Python checks; on macOS also run the Swift state tests and compile the acceptance app (no signing or UI launch) |
 
-The gates do not build a release binary or browser frontend. `connect-check`
+The gates do not build a release binary. `connect-check`
 resolves the test binary under `CARGO_TARGET_DIR` when set (relative paths are
 resolved from the checkout), otherwise under `target/`. Keep the host test
 `TMPDIR` outside every admitted Git checkout/worktree: Seatbelt rejects private
@@ -138,13 +138,6 @@ untracked, not ignored, code file in the worktree.
 harnesses. Scenario modules under their matching directories cover protocol,
 memory, approvals, commands, tasks and relay behavior. Add cases to the owning
 scenario module rather than duplicating harnesses.
-
-## Web UI workflow
-
-The browser frontend is in
-[otto-plus](https://github.com/baiyuqing/otto-plus), not this checkout. Native
-build/install and verification do not require a web bundle. Keep shared API
-contracts in Otto and client implementation/tests in the frontend repository.
 
 ## Secret scanning
 

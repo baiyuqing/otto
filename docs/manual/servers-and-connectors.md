@@ -70,9 +70,8 @@ procedure described in the installation guide.
 ### Listener
 
 With both `--socket` and `--listen` on the command line, Otto opens both
-listeners and serves the same sessions on each: requests on the socket carry
-no token, requests on the TCP port need the token. A browser uses the TCP
-URL; local clients can use the socket at the same time. Otherwise one
+listeners and serves the same sessions on each. Socket clients connect without
+a token, and TCP clients authenticate with a token. Otherwise one
 listener is opened, resolved in this order: `--listen` > `--socket` >
 `[server].listen` > `[server].socket` > the built-in default
 `~/.otto/otto.sock`. The config file cannot select both.
@@ -102,16 +101,15 @@ line to stdout before serving:
 otto serve: http://127.0.0.1:PORT/?token=<token>
 ```
 
-Use the printed host/port and token to connect API clients or the separate
-otto-plus frontend. The printed URL itself no longer serves a page.
+Use the printed host, port and token to connect an HTTP API client.
 
 Every `/v1/` request must then carry `Authorization: Bearer <token>`; a
 missing or wrong token returns `401` with `WWW-Authenticate: Bearer`. The
 token is accepted from that header only, never from a query parameter. On a
 loopback listener `/healthz` and `/metrics` need no token; `/` and `/assets/`
 are not served. The random token is never logged and is not persisted;
-restarting the process issues a new one. There is no CORS: a loopback port is
-meant for a browser or client on the same machine.
+restarting the process issues a new one. The loopback port is for clients on
+the same machine and provides no CORS headers.
 
 **Token from the environment.** When `OTTO_SERVER_TOKEN` is set in the
 environment of `otto serve`, that value is the access token instead of a
@@ -206,8 +204,7 @@ for every workspace.
   `403 WORKSPACE_NOT_ADMITTED` is first recorded as trusted in the config
   file, as `otto trust` does, and then loaded; an already admitted path
   records nothing. A path that is not an existing directory is still `400`.
-- `GET /v1/fs/dirs?path=...` lists the subdirectories of an absolute
-  directory for the web UI's folder picker:
+- `GET /v1/fs/dirs?path=...` lists the subdirectories of an absolute directory:
   `{"path", "parent", "roots": [path...], "dirs": [{"name", "path"}...]}`.
   Listing is limited to the home directory, the `workspace_roots`, and their
   descendants, checked after resolving symlinks; without `path` it lists the
@@ -487,14 +484,3 @@ or `{"decision":"deny"}` decides it, from any client:
 The neutral `/v1/approvals` API also exposes scoped queues, decisions with
 feedback, withdrawal, and application outcomes. Approval does not imply that
 the operation succeeded.
-
-### Web UI
-
-The browser frontend now lives in
-[otto-plus](https://github.com/baiyuqing/otto-plus). Follow its README for
-setup, building, and hosting; the [UI guide](https://github.com/baiyuqing/otto-plus/blob/main/docs/web-ui.md)
-describes the migrated features. Otto retains the authenticated HTTP API.
-It no longer embeds static files: `/` and `/assets/` return `404`, and
-`serve --open` is removed. Start `otto serve --listen 127.0.0.1:8787`, then
-open the separate frontend URL with the token from Otto's startup output.
-The frontend's same-origin proxy forwards `/v1` with bearer authentication.

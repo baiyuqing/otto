@@ -5,9 +5,8 @@
 Otto is a personal AI agent I built for fun. I use it to try things out, like
 resuming a session or having the agent ask before running a command.
 
-You can try it in a terminal, in the
-[otto-plus](https://github.com/baiyuqing/otto-plus) browser client, or in Telegram
-through `otto-connect`. Clients connected to `otto serve` can share sessions.
+You can try it in a terminal or in Telegram through `otto-connect`. Clients
+connected to `otto serve` can share sessions.
 
 The runtime, session history and default memory store are local. For model
 requests, you can use the Claude API, an OpenAI-compatible endpoint, or ChatGPT.
@@ -72,7 +71,7 @@ one-off CLI flags, the launcher script and Docker setup.
 | --- | --- |
 | Terminal interaction, sessions and headless scripts | [Interactive use](docs/manual/interactive-use.md) |
 | Approvals, sandboxing, tools and sub-agents | [Safety and tools](docs/manual/safety-and-tools.md) |
-| Browser/API server, ACP or Telegram | [Servers and connectors](docs/manual/servers-and-connectors.md) |
+| HTTP API, ACP or Telegram | [Servers and connectors](docs/manual/servers-and-connectors.md) |
 | Durable workflows and workspace identity | [Automation](docs/manual/automation.md) |
 | Memory, skills, MCP and extensions | [Memory and extensions](docs/manual/memory-and-extensions.md) |
 | Diagnose failures | [Troubleshooting](docs/manual/troubleshooting.md) |

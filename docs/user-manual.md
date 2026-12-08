@@ -14,7 +14,7 @@ for commands available in your installed version.
 | [Safety and tools](manual/safety-and-tools.md) | Approvals, sandbox, tools and sub-agents |
 | [Shell sandbox and endpoint trust](manual/shell-sandbox.md) | Shell access, approvals and provider endpoints |
 | [Limits and deadlines](manual/limits.md) | Timeouts, output and progress limits, parallelism, removed keys |
-| [Servers and connectors](manual/servers-and-connectors.md) | HTTP/API, ACP, browser and chat clients, diagnostics |
+| [Servers and connectors](manual/servers-and-connectors.md) | HTTP API, ACP, chat clients and diagnostics |
 | [HTTP API reference](manual/http-api.md) | Routes, events, memory and errors |
 | [ACP](manual/acp.md) | Stdio and Unix socket attach |
 | [Chat connector guide](manual/chat-connector.md) | Telegram setup and operation |

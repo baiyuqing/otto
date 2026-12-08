@@ -6,7 +6,7 @@ Read this file and every `AGENTS.md` along the path you change before operating.
 
 - Every Cargo crate under `crates/` must have a `README.md` describing responsibility, boundaries, entry points, source layout and verification. Add one with a new crate. Crate dependency direction and test-only versus feature-linked support crates are mapped in [code organization](docs/code-organization.md#repository-map).
 - When a change makes a guide inaccurate, update it in the same change; ownership transfers update both affected guides and [the ownership map](docs/code-organization.md). Internal edits that leave guidance accurate need no README-only churn.
-- Follow crate ownership and dependency direction in the ownership map. Browser client `otto-plus` is separate; `chat-connector/` is an independent Go ACP client. Supported providers are only `claude`, `openai-compatible` and `chatgpt`.
+- Follow crate ownership and dependency direction in the ownership map. `chat-connector/` is an independent Go ACP client. Supported providers are only `claude`, `openai-compatible` and `chatgpt`.
 
 ## Safety and release constraints
 

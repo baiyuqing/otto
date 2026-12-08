@@ -320,7 +320,7 @@ accept optional `client_source`: `unknown`, `tui`, `repl`, `one_shot`, `http`,
 `acp`, `connector`, `runtime`, or `agent`. These are descriptive claims only.
 The server always supplies confirmed HTTP source/transport and actual delivery;
 a client cannot supply trusted `tui`, `local`, or security authority. Omitting the
-field preserves existing API behavior; external browser clients need no changes.
+field preserves existing API behavior.
 Unknown enum values are rejected. Turn creation also accepts `queued_input: true`
 for explicit follow-up intent (ACP `/queue`); unlike `queue: true`, which only
 permits waiting behind an active turn, this preserves queued delivery even when

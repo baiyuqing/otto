@@ -735,11 +735,10 @@ otto --attach [--socket PATH] [--resume ID | --continue]
 ```
 
 `otto --attach` runs the TUI as a client of a running `otto serve`. Sessions,
-models, and tools run in the serve process, so one session can be open in
-this terminal, in the web UI, in other `otto --attach` terminals, and in
-`otto acp --attach` (the process `otto-connect` starts for chats) at the same
-time. The attached process runs no model or tool and reads no provider
-credentials. The socket defaults to `[server].socket`, then
+models, and tools run in the serve process. One session can be open in multiple
+`otto --attach` terminals and in `otto acp --attach` (the process `otto-connect`
+starts for chats) at the same time. The attached process runs no model or tool
+and reads no provider credentials. The socket defaults to `[server].socket`, then
 `~/.otto/otto.sock`; TCP is not supported. stdin and stdout must be
 terminals.
 
@@ -747,8 +746,7 @@ terminals.
   which `otto serve` must admit (see [Workspaces](servers-and-connectors.md#workspaces)).
 - `--continue` opens the newest session of that workspace, or a new one when
   the workspace has none.
-- `--resume ID` opens the session with that id, as `/session` and the web UI
-  show it.
+- `--resume ID` opens the session with the ID shown by `/session`.
 - `--attach` cannot be combined with `serve`, `--prompt`, `--no-session`,
   `--archive`, or `--ui repl`.
 
@@ -775,8 +773,8 @@ Turns:
   a new turn; when an approval is pending, resolve that approval first. Use an
   explicit `/queue` command when the text is a separate follow-up task. Slash
   commands submitted while a turn runs retain their command-specific behavior.
-- A turn started by another client of the session (the web UI, a chat, or
-  another terminal) is shown while it runs: the transcript is reloaded up to
+- A turn started by another client of the session, such as a chat or another
+  terminal, is shown while it runs: the transcript is reloaded up to
   that turn, then its prompt and events follow. A turn that started and
   finished between two status updates is shown by reloading the history.
 - `Esc` with no guidance queued, and `Ctrl+C` at any time, cancel the turn

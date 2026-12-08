@@ -37,7 +37,6 @@ stopping every Otto process (including `otto serve` and connectors), rerunning
 `make install`, and starting them again. Old and new binaries must not use the
 same `~/.otto/` databases at the same time; the [changelog](../../CHANGELOG.md)
 lists breaking changes that need extra steps.
-Browser UI development/hosting is separate: [otto-plus](https://github.com/baiyuqing/otto-plus).
 
 For Claude or an OpenAI-compatible connection, keep the API key in the
 environment, not TOML, a command-line argument, or a prompt:
@@ -103,7 +102,7 @@ docker compose up -d
 docker compose logs otto
 ```
 
-Use the printed endpoint/token with an API client or otto-plus. The image serves
+Use the printed endpoint and token with an HTTP API client. The image serves
 the API and builds on Apple Silicon and Intel Macs. A named volume retains
 configuration and sessions; `OTTO_WORKSPACE` selects the host directory mounted
 into the container. Review `compose.yaml` and `otto.env.example` before changing

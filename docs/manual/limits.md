@@ -335,9 +335,8 @@ ask the model to continue.
   - Terminal UI and line REPL: a line in the transcript or on the terminal.
   - `otto serve`: the same text as one entry of
     `GET /v1/sessions/{id}/wake-replies`, the route that already carries the text
-    of finished wake turns (`{notices:[{id,text}],last}`). No new route or field
-    exists; a client that reads wake replies shows it, and the browser client
-    shows it only if it renders wake replies.
+    of finished wake turns (`{notices:[{id,text}],last}`). Clients that read
+    wake replies can display the notice.
   - `otto acp`: one agent message chunk with `_meta.otto.wakeReply: true`. With
     `otto acp --attach` the chunk comes from the same `wake-replies` route.
   - `otto --prompt` has no next input, so it ends with exit status 1 and prints

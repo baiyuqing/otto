@@ -588,9 +588,7 @@ read and write tokens have different prices, and failed/canceled calls may
 provide no usage.
 
 `GET /v1/usage/daily` returns the same metrics grouped by UTC date and fills
-days without provider calls with zeroes. The Web UI uses the existing
-MIT-licensed Mermaid dependency for its chart; no separate analytics or chart
-backend is involved.
+days without provider calls with zeroes.
 
 `GET /metrics` exposes `otto_http_requests_total{route,method,status}`,
 `otto_http_request_duration_seconds{route}`,

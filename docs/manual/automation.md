@@ -153,8 +153,8 @@ session does not reserve the workspace: you can leave it open and start a
 workflow from another local session, including after the first session's run
 finishes. A running step or pending human gate still needs its owner. Do not
 delete the lock file to take over an active run. `otto serve` exposes
-the same controller through the Web UI and `/v1/workflows` routes. While the
-server owns the workspace lock, use those surfaces rather than a second
+the same controller through the `/v1/workflows` routes. While the
+server owns the workspace lock, use those routes rather than a second
 `otto workflow` CLI process. `otto workflow --help` lists the commands. The
 global flags that select the workspace and runtime (`--cwd`, `--config`,
 `--model`) go before the command, as in `otto workflow --model PROVIDER/ID

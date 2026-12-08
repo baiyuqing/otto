@@ -74,7 +74,7 @@
   Inject domain ports there. CLI-only flag/frontend steps stay in
   `otto_cli::run`.
 - `chat-connector/` is an independent Go ACP client; it links no Otto runtime
-  code. The browser UI lives in [otto-plus](https://github.com/baiyuqing/otto-plus).
+  code.
 
 ### Layers inside `otto`
 

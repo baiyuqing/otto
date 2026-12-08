@@ -429,7 +429,7 @@ An item belongs to the origin of the turn that created it:
 | Origin | Turns | Delivered by |
 | --- | --- | --- |
 | terminal | the TUI, the REPL, `otto --prompt`, `otto --attach` | one running TUI or REPL on this host, as a system line; the TUI also rings the terminal bell |
-| web | the browser UI | an open browser UI page, as a notice |
+| web | HTTP turns assigned the `web` origin | HTTP clients that read scheduled notices |
 | a chat | a Telegram chat through `otto-connect` | that chat, through `otto-connect` (see [Messages and replies](chat-connector.md#messages-and-replies)) |
 
 Turns from an editor ACP client, scheduled runs, sub-agents, and workflows
@@ -458,8 +458,8 @@ most recent one, if that is less than 24 hours old.
 At the start of the next user turn from the same origin, the delivered text is
 added to the conversation before the user message, as a context entry
 `[scheduled s7, due ...]`, so a follow-up question can refer to it. For a chat
-this is the session the chat uses at that time; for the terminal and the web
-UI it is the session that created the item.
+this is the session the chat uses at that time. For `terminal` and `web`
+origins, it is the session that created the item.
 
 ### Web tools
 

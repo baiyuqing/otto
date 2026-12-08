@@ -1584,8 +1584,7 @@ commit ledger; Git and release tags retain the full history. See the
   CDLA-Permissive-2.0 for webpki-root-certs, a wasm32-only dependency of the
   verifier. Rebuild with `make install`; no configuration change is needed.
 - The repository has no CI. Run focused checks locally; full `make` gates are
-  opt-in. The macOS gate includes PTY and core WASM tests; browser UI development
-  remains in the separate [otto-plus](https://github.com/baiyuqing/otto-plus) repository.
+  opt-in. The macOS gate includes PTY and core WASM tests.
 
 ## 0.4.8 - 2026-10-08
 

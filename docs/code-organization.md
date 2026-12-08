@@ -28,8 +28,7 @@ use this map for the owning crate, entry point and dependency direction.
 Crates import only dependencies lower in the Rust layers below. A crate using
 a lower crate's module imports that crate directly; crates do not re-export
 one another. The full dependency list is reflected by the layer map below.
-Browser client `otto-plus` is separate; `chat-connector/` is an independent Go
-ACP client, not a Cargo crate. Supported providers: `claude`,
+`chat-connector/` is an independent Go ACP client. Supported providers: `claude`,
 `openai-compatible`, `chatgpt`.
 
 ## Contributor and release rules
@@ -112,12 +111,6 @@ crates/otto: app, native services
               │
               ▼
  crates/otto-core: I/O-free contracts, formats and agent loop
-              ▲
-              │
-otto-plus (separate repository): browser UI
-              ▲
-              │
-        React/TypeScript browser client
 ```
 
 The diagram is a partial order, not one chain. `otto-platform` depends on
@@ -428,15 +421,11 @@ draw immediately. The terminal reader batches ready wheel steps in one direction
 collapses ready resize redraws and keeps only the latest consecutive drag-extend
 coordinate. Direction changes, keys, paste, and drag start/end retain exact order.
 
-### Browser and chat clients
+### Chat connector
 
-- [otto-plus](https://github.com/baiyuqing/otto-plus) owns the browser UI and
-  WASM bindings over `otto-core` at a pinned revision, and calls Otto HTTP
-  APIs; Otto does not depend on it. Since 2026-11-15 `otto-core` is not
-  built or tested for `wasm32-unknown-unknown`.
-- `chat-connector/` does not link Otto code. It starts `otto acp` over stdio,
-  either a local agent or `otto acp --attach` to reach `otto serve` through its
-  Unix socket. Both use ACP v1; see [ACP guide](manual/acp.md#acp-agent-server).
+`chat-connector/` starts `otto acp` over stdio, either a local agent or
+`otto acp --attach` to reach `otto serve` through its Unix socket. Both use
+ACP v1. See the [ACP guide](manual/acp.md#acp-agent-server).
 
 ## Common change paths
 
@@ -452,10 +441,10 @@ coordinate. Direction changes, keys, paste, and drag start/end retain exact orde
 | Web fetch and search tools, destination policy | `tool/web/` (`policy.rs` is the SSRF boundary) | `runtime/builder/runner_entry.rs` (`web_tools`) |
 | Native tool execution or sandbox behavior | `crates/otto/src/tool/` or `sandbox/` | Workspace and sandbox contract tests |
 | Bash command parsing for approval rules, review facts and effect classification | `crates/otto/src/approval/shell.rs` | `tool/bash.rs`, `approval/policy.rs`, `otto-core/src/approval/rules.rs` |
-| Web API or browser behavior | `crates/otto-server/src/` or external otto-plus | `otto-core` for shared wire codecs |
+| HTTP API behavior | `crates/otto-server/src/` | `otto-core` for shared wire codecs |
 | ACP integrations | `crates/otto-acp/src/` | `crates/otto-client/` for attach mode; `chat-connector/` for chat connector behavior |
 | Wake-turn replies sent outside a prompt | `app/approval.rs` (`run_with_channel`), `crates/otto-acp/src/lib.rs` wake loop | the `wake-replies` HTTP route, `crates/otto-client/`, `chat-connector/internal/bridge` |
-| Scheduled deliveries (`schedule` tools, due runs, delivery and write-back) | `crates/otto/src/schedule/`, `app/scheduled.rs` | turn origin in `app/approval.rs`, the worker spawn in `otto-cli/src/run/process.rs` and `serve.rs`, HTTP schedule routes, ACP `_otto/schedule/deliver`, `chat-connector/internal/bridge`, external otto-plus |
+| Scheduled deliveries (`schedule` tools, due runs, delivery and write-back) | `crates/otto/src/schedule/`, `app/scheduled.rs` | turn origin in `app/approval.rs`, the worker spawn in `otto-cli/src/run/process.rs` and `serve.rs`, HTTP schedule routes, ACP `_otto/schedule/deliver`, `chat-connector/internal/bridge` |
 | Persistent memories, sessions, workflow runs, or token aggregates | The matching native state module | Its store and lifecycle tests |
 | Cross-workspace delivery tasks (target admission, approval, worktree setup, handoff) | `crates/otto/src/delivery.rs`, then `crates/otto-cli/src/serve/delivery.rs` (`DeliveryManager`, `DeliveryBroker`, `DeliveryToolFactory`) | [user manual](manual/servers-and-connectors.md#cross-workspace-deliveries), `runtime/workspace_admission.rs`, `ParentToolSlot` in `runtime/builder.rs`, the receipt/task ledger tests |
 
@@ -463,7 +452,7 @@ coordinate. Direction changes, keys, paste, and drag start/end retain exact orde
 
 - Keep dependencies pointed toward shared contracts: frontends and native
   integrations depend on `otto-core`; `otto-core` does not depend on native
-  services or browser UI code.
+  services or frontends.
 - Keep HTTP/SSE DTOs in `crates/otto-server/src` separate from internal types;
   share only the wire types that genuinely cross frontend boundaries.
 - `docs/specs/` retains only still-useful contracts, rationale and decision gates;

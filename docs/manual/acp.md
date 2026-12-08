@@ -170,10 +170,9 @@ otto acp --attach [--socket PATH]
 ```
 
 `otto acp --attach` holds no session: it forwards each ACP method to a
-running `otto serve` over its Unix socket, so the session it uses can be open
-in the web UI, in another `otto acp --attach` process, and in `otto serve`'s
-other clients at the same time. It runs no model or tool and reads no
-provider credentials. The socket defaults to `[server].socket`, then
+running `otto serve` over its Unix socket. Other clients connected to the
+same server can open the session at the same time. The relay runs no model or
+tool and reads no provider credentials. The socket defaults to `[server].socket`, then
 `~/.otto/otto.sock`; TCP is not supported. The `initialize` response, the
 memory-review capabilities are those of attach mode. Unlike local ACP,
 `session/new` and `session/load` select an admitted workspace using each

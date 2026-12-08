@@ -161,13 +161,16 @@ revoke/rotate any exposed credential immediately; later deletion is insufficient
 
 ## Changelog
 
-[CHANGELOG.md](../../CHANGELOG.md) summarizes notable resulting user/contributor
-impacts, not commits, implementation stages or a complete historical archive.
-Git and release tags are the archive. No parallel historical index is required.
+[CHANGELOG.md](../../CHANGELOG.md) shows the current week's pending changes and
+links to the [weekly archive](../../CHANGELOG.md#weekly-archive) and release notes.
+Weeks start on Monday. Git and release tags retain the full history.
 
 - Add concise pending entries under `Unreleased` for observable features,
   fixes, security, compatibility, performance or development/setup changes.
   Internal refactors, typo fixes and changelog maintenance need no entry.
+- When adding an entry in a new week, move the prior week's entries to
+  `docs/changelog/YYYY-MM-DD.md` using the Monday date, link that page under
+  `Weekly archive`, and add the new week under `Unreleased`.
 - Group related changes into one resulting outcome; remove superseded claims
   instead of accumulating intermediate behavior. Use categories only when useful;
   omit empty categories and avoid repeating one impact under several headings.
@@ -176,13 +179,13 @@ Git and release tags are the archive. No parallel historical index is required.
   still matters; link current manuals instead of copying configuration/protocols.
 - Link a PR (or commit) where useful. Do not copy commit lists, add a per-PR
   ledger or claim unmeasured speedups.
-- Keep recent release summaries, not indefinitely expanding release detail.
-  Older entries may be condensed or removed when superseded; retain only
-  still-relevant compatibility guidance. No requirement preserves every prior
-  entry or historical index. Editorial pruning itself needs no changelog entry.
-- In a release PR, move pending outcomes into `## X.Y.Z - YYYY-MM-DD`, newest
-  first, leaving `## Unreleased` above. Use the intended release date.
-  `make bump` changes version files only; this editorial step is manual.
+- Keep release summaries brief. Older entries may be condensed when superseded.
+  Retain still-relevant compatibility guidance.
+- In a release PR, summarize the weekly entries since the previous release under
+  `## X.Y.Z - YYYY-MM-DD` in [release notes](../changelog/releases.md), newest first.
+  Add the matching heading and link in the root changelog. Archive any entries
+  still under `Unreleased` on their weekly page. Use the intended release date.
+  `make bump` changes version files only.
 
 ## Releases
 
@@ -197,8 +200,8 @@ changes; 1.0.0 is a maintainer decision.
 1. On a branch, run `make bump VERSION=X.Y.Z`. `scripts/release.mjs` requires
    a plain greater version, rewrites exact manifest/lockfile locations without
    network access, and rejects missing or ambiguous matches.
-2. Summarize `Unreleased` under the release heading, commit, open a PR titled
-   `Release vX.Y.Z`, and merge.
+2. Update the [changelog](#changelog), commit, open a PR titled `Release vX.Y.Z`,
+   and merge.
 3. On up-to-date `main`, run `make release-tag`. It requires HEAD equal to
    `origin/main`, a clean tree and an absent local/remote tag; it creates and
    pushes annotated `vX.Y.Z`, then runs `gh release create` (requires `gh`).

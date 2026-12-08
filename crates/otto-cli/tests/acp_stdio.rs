@@ -319,6 +319,11 @@ fn assert_task_queue_capability(body: &str) {
         queue["function"]["parameters"]["properties"]["prompt"]["maxLength"],
         32000
     );
+    let description = queue["function"]["description"]
+        .as_str()
+        .expect("task_queue description");
+    assert!(description.contains("Up to 16 follow-ups run in FIFO order"));
+    assert!(description.contains("saved follow-ups run only if the task resumes"));
     let system = request["messages"]
         .as_array()
         .expect("messages")
@@ -326,11 +331,7 @@ fn assert_task_queue_capability(body: &str) {
         .find(|message| message["role"] == "system")
         .and_then(|message| message["content"].as_str())
         .expect("system prompt");
-    assert!(system.contains("<task_control_policy>"), "{system}");
-    assert!(
-        system.contains("at most 16 follow-ups run in FIFO order"),
-        "{system}"
-    );
+    assert!(!system.contains("<task_control_policy>"), "{system}");
 }
 
 /// Reads frames until a wake reply update arrives and returns its text.

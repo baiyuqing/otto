@@ -2,7 +2,7 @@
 
 use std::sync::Arc;
 
-use super::{ControlRoute, TaskControl, checked_text};
+use super::{ControlRoute, MAX_FOLLOWUPS, MAX_TEXT_BYTES, TaskControl, checked_text};
 use crate::tool::{Tool, definition, error_result, text_result};
 use otto_core::agent::redactor::Redactor;
 use otto_core::model::ToolDefinition;
@@ -69,18 +69,27 @@ impl Tool for TaskQueue {
         }
         definition(
             "task_queue",
-            "Schedule a separate, agent-originated follow-up prompt to run after the \
-                current logical task ends. Use only for work subordinate to the user's \
-                current objective, not for new authority or approvals. Prompt must be \
-                nonblank and at most 32000 UTF-8 bytes. At most 16 follow-ups run in \
-                FIFO order per logical task, and are discarded if the task is cancelled \
-                or fails. If a direct terminal turn ends while approval is pending, \
-                remaining follow-ups are discarded with a notice. Follow-ups are saved \
-                with the session: if Otto stops during the task, they run after the \
-                task is automatically resumed, otherwise they are discarded with a \
-                notice. Returns an error, and queues nothing, when the follow-up cannot \
-                be saved.",
-            json!({"type":"object","additionalProperties":false,"properties":{"prompt":{"type":"string","minLength":1,"maxLength":32000}},"required":["prompt"]}),
+            &format!(
+                "Queue a distinct, agent-originated follow-up after the current task, within the user's objective. It grants no \
+                authority. Avoid busywork and recursive expansion. Up to {MAX_FOLLOWUPS} follow-ups run in FIFO \
+                order per logical task. Failure or cancellation clears them. Ending a direct terminal turn with \
+                approval pending also clears them with a notice. After restart, saved follow-ups run only if the \
+                task resumes. Otherwise they are discarded with a notice. Returns a scheduling confirmation or an \
+                error. If a save is uncertain, the follow-up may still run. Do not queue a replacement."
+            ),
+            json!({
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                    "prompt": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": MAX_TEXT_BYTES,
+                        "description": format!("Follow-up prompt. Nonblank and at most {MAX_TEXT_BYTES} UTF-8 bytes after trimming.")
+                    }
+                },
+                "required": ["prompt"]
+            }),
         )
     }
 

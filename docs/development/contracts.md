@@ -174,10 +174,11 @@ adversarial regression coverage.
 
 ### Capability descriptions
 
-The model learns capabilities from tool descriptions/schema fields, conditional
-policy in `runtime/prompt.rs`, the embedded user manual and child exclusions in
-`subagent/runner.rs`. Do not add a separate catalog. `<available_tools>`,
-`otto_help` capabilities and `capability_update` notices are registry-generated.
+The registry supplies the model's tool inventory and definitions. Put each
+tool's usage, arguments and results in its definition. Use conditional guidance
+in `runtime/prompt.rs` for rules spanning tools. `otto_help` capabilities and
+`capability_update` notices also use the registry. Child exclusions are defined
+in `subagent/runner.rs`, and the embedded user manual documents current behavior.
 
 Descriptions must be short, unambiguous and concrete: capability/when to use it;
 input meaning/type/range/default/requiredness; success/failure output; limits,
@@ -191,7 +192,7 @@ Adding/changing/removing/renaming a capability updates in the **same PR**:
 4. Canonical user manual, including examples; `otto_help` uses it.
 
 Tool names must pass `otto_core::tool::safe_prompt_tool_name` to appear in
-available-tool/update guidance. Removing a capability removes every active
+capability update notices. Removing a capability removes every active
 reference; renaming is removal plus addition. Check `git grep -w <name> --
 crates docs`: remaining matches must be historical specs, absence tests,
 compatibility code or unrelated words. The PR lists changed tool names and

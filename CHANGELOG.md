@@ -8,8 +8,8 @@ See the [user manual](docs/user-manual.md) for current behavior and the
 
 ### Week of 2026-12-07
 
-- Otto sends shorter built-in instructions for tasks, tools and permissions,
-  reducing the fixed context a model receives.
+- Shorter instructions and tool definitions reduce the fixed context Otto sends.
+  Plan and follow-up guidance now lives in the corresponding tool definitions.
 
 - `session_recall` accepts an empty `refs` list when searching; reading still
   requires at least one reference.

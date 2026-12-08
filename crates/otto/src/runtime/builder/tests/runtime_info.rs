@@ -49,22 +49,48 @@ async fn the_system_prompt_carries_the_workspace_context_and_hides_the_api_key()
         .expect("runner");
     let prompt = runner.system_prompt();
     assert!(prompt.starts_with("<otto_system_prompt version=\"1\">"));
-    assert!(prompt.contains(
-        "<available_tools>read, grep, find, ls, write, edit, \
-                session_info, submit_verification, web_fetch, web_search, list_models, agent, \
-                agent_status, agent_yield, agent_send, agent_cancel, remind, \
-                remind_status, remind_cancel, request_approval, approval_pending, \
-                approval_revoke, schedule, schedule_list, schedule_cancel, task_queue, \
-                update_plan, manage_goal, workflow_list, workflow_inspect, workflow_start, \
-                workflow_status, otto_help</available_tools>"
-    ));
-    assert!(prompt.contains("<task_control_policy>"));
+    for repeated in [
+        "<available_tools>",
+        "<plan_policy>",
+        "<task_control_policy>",
+    ] {
+        assert!(!prompt.contains(repeated), "{prompt}");
+    }
     assert!(prompt.contains("<workspace_instructions"), "{prompt}");
     assert!(prompt.ends_with("</otto_system_prompt>"), "{prompt}");
     assert!(prompt.contains("house rules"), "{prompt}");
     assert!(!prompt.contains("sk-secret-value"), "{prompt}");
 
     let report = runner.context_report();
+    let tools = report
+        .sections
+        .iter()
+        .find(|section| section.kind == otto_core::agent::context_report::SectionKind::Tools)
+        .expect("request tool definitions");
+    let names = tools
+        .items
+        .iter()
+        .map(|item| item.label.as_str())
+        .collect::<Vec<_>>()
+        .join(", ");
+    assert_eq!(
+        names,
+        "read, grep, find, ls, write, edit, session_info, submit_verification, web_fetch, web_search, \
+         list_models, agent, agent_status, agent_yield, agent_send, agent_cancel, remind, remind_status, \
+         remind_cancel, request_approval, approval_pending, approval_revoke, schedule, schedule_list, \
+         schedule_cancel, task_queue, update_plan, manage_goal, workflow_list, workflow_inspect, \
+         workflow_start, workflow_status, otto_help"
+    );
+    let plan = tools
+        .items
+        .iter()
+        .find(|item| item.label == "update_plan")
+        .unwrap();
+    assert!(plan.text.contains("start with a complete plan"));
+    assert!(
+        plan.text
+            .contains("Finish with all steps completed or clear the plan")
+    );
     let parts = &report.sections[0].items;
     let labels: Vec<&str> = parts.iter().map(|part| part.label.as_str()).collect();
     assert_eq!(

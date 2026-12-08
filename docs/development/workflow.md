@@ -4,19 +4,18 @@
 
 ## Development isolation and ownership
 
-Use a development branch and dedicated `.worktree/<name>` under the primary
-checkout for every feature/fix; never implement on `main`:
+Use a development branch for features and fixes. You can use the current
+checkout or a separate worktree.
 
 ```bash
-git worktree add .worktree/<name> -b feat/<name>
+git switch -c feat/my-change
 ```
 
-Track multi-step work in ignored `.worktree/<name>.plan.md`: problem, dated
-user decisions, completed/open work, limitations and agreed follow-ups.
-Delegation needs bounded file ownership; preserve other workers' changes.
+Track multi-step work in a local plan with the problem, dated user decisions,
+completed and remaining work, limitations and agreed follow-ups.
+Delegation needs bounded file ownership. Preserve other workers' changes.
 When a design/spec is needed, obtain explicit approval before production code
 or tests, then complete the agreed scope without repeated confirmation.
-After merge, remove the worktree and its local branch.
 
 ## Rust workflow
 

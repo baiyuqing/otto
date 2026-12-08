@@ -10,7 +10,7 @@ Read this file and every `AGENTS.md` along the path you change before operating.
 
 ## Safety and release constraints
 
-- Features/fixes belong in a dedicated `.worktree/<name>` under the primary checkout, never on `main`. Track multi-step work in ignored `.worktree/<name>.plan.md` with decisions, progress and limitations. Obtain explicit design approval when a design/spec is needed before code or tests.
+- Use a development branch for features and fixes. Track decisions, progress and limitations for multi-step work in a local plan. Obtain explicit design approval when a design/spec is needed before code or tests.
 - Keep session history append-only and compatible. Use shared pinned filesystem operations for workspace/skill paths. Native Bash runs through `sandbox`; only explicit `off` is unsandboxed. Follow [implementation contracts](docs/development/contracts.md#agent-implementation-contracts).
 - Changes to model-callable capabilities update short input/output descriptions and affected code, schemas, tests and canonical docs together; notable impacts go under `Unreleased`. See [capability descriptions](docs/development/contracts.md#capability-descriptions) and [changelog rules](docs/development/workflow.md#changelog).
 - Version files change only in release PRs via `make bump VERSION=X.Y.Z`. Ship requested features enabled by default unless required user input is absent. The developer-only `otto-session/draft-encrypted-sessions` remains out of default builds until format review, signed-Mac authorization, and review of persistence/forwarding sites are complete; test it explicitly and revisit for user-facing rollout.

@@ -9,9 +9,8 @@ live in the linked development contracts.
 
 ## First 10 minutes
 
-1. **Confirm the checkout and isolation.** Run `git status --short --branch`.
-   Feature and fix work belongs on a dedicated branch in
-   `.worktree/<name>`, never on `main`; see
+1. **Confirm the checkout and branch.** Run `git status --short --branch`.
+   Use a development branch for features and fixes. See
    [development isolation](workflow.md#development-isolation-and-ownership).
 2. **Read the instructions in scope.** Start with root [`AGENTS.md`](../../AGENTS.md),
    then read every `AGENTS.md` from the repository root to the directory you
@@ -40,10 +39,9 @@ live in the linked development contracts.
    behavior and note its command before changing code. Use
    [Testing](testing.md) and [Local verification](workflow.md#local-verification)
    for test ownership and command examples.
-7. **Plan multi-step work.** Record the problem, decisions, progress and open
-   limitations in the ignored `.worktree/<name>.plan.md`. Obtain explicit
-   design approval before production code or tests when the change needs a new
-   design or specification.
+7. **Plan multi-step work.** Keep a local plan with the problem, decisions,
+   progress and open limitations. Obtain explicit design approval before
+   production code or tests when the change needs a new design or specification.
 
 At this point you should be able to name the owner, entry point, invariant,
 nearest test and focused verification command. If not, continue tracing before

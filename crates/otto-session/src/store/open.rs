@@ -2,6 +2,12 @@
 
 use super::*;
 
+pub(super) struct OpenedJournal {
+    pub(super) path: String,
+    pub(super) file: StoreJournal,
+    pub(super) file_bytes: i64,
+}
+
 impl Store {
     /// The file [`Store::create_child_lazy`] writes for `parent` and `name`.
     pub fn child_path(parent: impl AsRef<Path>, name: &str) -> PathBuf {
@@ -124,45 +130,18 @@ impl Store {
             None => (None, None),
         };
         let interrupted_turn = state.interrupted_turn.clone();
-        let owns_lease = lease_value.is_some();
-        let writer_ownership = lease_value
-            .as_ref()
-            .map(|lease| Arc::clone(lease) as Arc<dyn crate::WriterOwnership>);
-
-        let store = Self {
-            state: Mutex::new(StoreState {
-                header: state.header,
-                root: PathBuf::new(),
-                messages: state.messages,
-                input_ids: state.input_ids,
-                operation_ledger: state.operation_ledger,
-                aggregate_usage: state.aggregate_usage,
-                usage_present: state.usage_present,
-                latest_compaction: state.latest_compaction,
-                thinking_level: state.thinking_level,
-                session_name: state.session_name,
-                forked_from: otto_core::session::fork_origin(&decoded.entries),
-                plan: state.plan,
-                entries: decoded.entries.clone(),
-                entry_ids: state.entry_ids,
-                leaf_id: state.leaf_id,
+        let store = Self::from_resolved_state(
+            state,
+            decoded.entries,
+            OpenedJournal {
                 path: path.to_owned(),
-                file: Some(file),
-                file_driver: FileDriverRef(driver),
-                keeper: KeeperRef(keeper),
+                file: StoreJournal::Plaintext(file),
                 file_bytes: position as i64,
-                fatal: None,
-                closed: false,
-                file_path: None,
-                parent_session: None,
-                lease: lease_value,
-                writer_ownership,
-                owns_lease,
-                enable_failover: None,
-                recovery: None,
-                deferred_custom_entries: Vec::new(),
-            }),
-        };
+            },
+            driver,
+            keeper,
+            lease_value,
+        );
         let mut recovery = Recovery {
             cause: RecoveryCause::ProcessLost,
             repaired: Vec::new(),
@@ -194,11 +173,61 @@ impl Store {
         }
         let mut guard = store.lock()?;
         if let Some(file) = guard.file.as_mut() {
-            file.seek(SeekFrom::End(0)).map_err(|error| {
-                PiError::other(format!("seek session file after repair: {error}"))
-            })?;
+            file.plaintext_mut()?
+                .seek(SeekFrom::End(0))
+                .map_err(|error| {
+                    PiError::other(format!("seek session file after repair: {error}"))
+                })?;
         }
         drop(guard);
         Ok((store, warnings))
+    }
+
+    pub(super) fn from_resolved_state(
+        state: ResolvedStoreState,
+        entries: Vec<PiEntry>,
+        journal: OpenedJournal,
+        driver: Arc<dyn FileDriver>,
+        keeper: Arc<Keeper>,
+        lease: Option<Arc<lease::Lease>>,
+    ) -> Self {
+        let owns_lease = lease.is_some();
+        let writer_ownership = lease
+            .as_ref()
+            .map(|lease| Arc::clone(lease) as Arc<dyn crate::WriterOwnership>);
+        Self {
+            state: Mutex::new(StoreState {
+                header: state.header,
+                root: PathBuf::new(),
+                messages: state.messages,
+                input_ids: state.input_ids,
+                operation_ledger: state.operation_ledger,
+                aggregate_usage: state.aggregate_usage,
+                usage_present: state.usage_present,
+                latest_compaction: state.latest_compaction,
+                thinking_level: state.thinking_level,
+                session_name: state.session_name,
+                forked_from: otto_core::session::fork_origin(&entries),
+                plan: state.plan,
+                entries,
+                entry_ids: state.entry_ids,
+                leaf_id: state.leaf_id,
+                path: journal.path,
+                file: Some(journal.file),
+                file_driver: FileDriverRef(driver),
+                keeper: KeeperRef(keeper),
+                file_bytes: journal.file_bytes,
+                fatal: None,
+                closed: false,
+                file_path: None,
+                parent_session: None,
+                lease,
+                writer_ownership,
+                owns_lease,
+                enable_failover: None,
+                recovery: None,
+                deferred_custom_entries: Vec::new(),
+            }),
+        }
     }
 }

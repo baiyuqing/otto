@@ -267,6 +267,11 @@ fn mode(path: &Path) -> u32 {
 fn assert_close_on_exec(store: &Store) {
     let guard = store.lock().expect("lock store");
     let file = guard.file.as_ref().expect("open session file");
+    let file = match file {
+        crate::store::StoreJournal::Plaintext(file) => file,
+        #[cfg(feature = "draft-encrypted-sessions")]
+        crate::store::StoreJournal::Passphrase(_) => panic!("expected plaintext session"),
+    };
     assert!(file.is_close_on_exec().expect("check CLOEXEC"));
 }
 

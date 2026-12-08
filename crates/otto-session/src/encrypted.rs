@@ -19,13 +19,14 @@ use zeroize::{Zeroize, Zeroizing};
 
 mod framing;
 pub mod journal;
+mod passphrase;
 mod reader;
 #[cfg(test)]
 mod tests;
 
 pub use reader::{Verification, VerifiedContainer, VerifiedPrefix, verify};
 
-use framing::{FILE_PREFIX, FRAME_BYTES, FrameKind, aad, frame_prefix, header_plaintext};
+use framing::{FRAME_BYTES, FilePrefix, FrameKind, aad, frame_prefix, header_plaintext};
 
 /// Draft limits, not a frozen production wire contract.
 pub const MAX_RECORD_BYTES: usize = 1024 * 1024;
@@ -50,6 +51,10 @@ pub enum CodecError {
     InvalidState,
     #[error("operating-system secure randomness is unavailable")]
     RandomUnavailable,
+    #[error("encrypted draft passphrase must contain 1 to 1024 bytes")]
+    InvalidPassphrase,
+    #[error("encrypted draft passphrase key derivation is unavailable")]
+    KeyDerivation,
 }
 
 /// Owns only a 256-bit key. No serialization, cloning or key-revealing Debug.
@@ -213,15 +218,21 @@ impl WriterState {
 /// I/O; do not reuse a writer after an uncertain I/O outcome. Nonce generation
 /// is independent of this state, including abandoned writes/crash retries.
 pub struct Writer<'key> {
-    key: &'key SessionKey,
+    key: WriterKey<'key>,
+    file_prefix: FilePrefix,
     context: Context,
     state: WriterState,
 }
 
 impl<'key> Writer<'key> {
     pub fn new(key: &'key SessionKey, context: Context) -> Self {
+        Self::with_key(WriterKey::Borrowed(key), FilePrefix::RawKey, context)
+    }
+
+    fn with_key(key: WriterKey<'key>, file_prefix: FilePrefix, context: Context) -> Self {
         Self {
             key,
+            file_prefix,
             context,
             state: WriterState::AwaitingHeader,
         }
@@ -278,11 +289,13 @@ impl<'key> Writer<'key> {
         if plaintext.len() > MAX_RECORD_BYTES || chain.next_sequence > MAX_RECORDS {
             return Err(CodecError::LimitExceeded);
         }
-        let prefix_len = if matches!(state, WriterState::AwaitingHeader) {
-            FILE_PREFIX.len()
+        let file_prefix = self.file_prefix.as_bytes();
+        let initial_prefix = if matches!(state, WriterState::AwaitingHeader) {
+            file_prefix
         } else {
-            0
+            &[]
         };
+        let prefix_len = initial_prefix.len();
         let bytes = self
             .committed_bytes()
             .checked_add(prefix_len + FRAME_BYTES + TAG_BYTES + plaintext.len())
@@ -290,18 +303,17 @@ impl<'key> Writer<'key> {
             .ok_or(CodecError::LimitExceeded)?;
         let nonce = nonce_source()?;
         let prefix = frame_prefix(kind, &self.context, chain, plaintext.len(), nonce);
-        let associated = aad(&self.context, &prefix);
+        let associated = aad(file_prefix, &self.context, &prefix);
         let mut ciphertext = Zeroizing::new(plaintext.to_vec());
         let tag = self
             .key
+            .as_key()
             .cipher()?
             .encrypt_in_place_detached(XNonce::from_slice(&nonce), &associated, &mut ciphertext)
             .map_err(|_| CodecError::Invalid)?;
         let mut encoded =
             Vec::with_capacity(prefix_len + FRAME_BYTES + plaintext.len() + TAG_BYTES);
-        if prefix_len != 0 {
-            encoded.extend_from_slice(&FILE_PREFIX);
-        }
+        encoded.extend_from_slice(initial_prefix);
         encoded.extend_from_slice(&prefix);
         encoded.extend_from_slice(&ciphertext);
         encoded.extend_from_slice(&tag);
@@ -312,6 +324,20 @@ impl<'key> Writer<'key> {
             encoded,
             next,
         })
+    }
+}
+
+enum WriterKey<'key> {
+    Borrowed(&'key SessionKey),
+    Derived(SessionKey),
+}
+
+impl WriterKey<'_> {
+    fn as_key(&self) -> &SessionKey {
+        match self {
+            Self::Borrowed(key) => key,
+            Self::Derived(key) => key,
+        }
     }
 }
 

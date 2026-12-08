@@ -15,6 +15,13 @@ use tokio_util::sync::CancellationToken;
 use otto_cli::terminate::{Action, Terminate, die_by_sigterm};
 
 fn main() -> std::process::ExitCode {
+    // Block before collecting the environment or starting any child process.
+    if std::env::var_os("OTTO_TRANSCRIPT_KEY").is_some() {
+        eprintln!(
+            "otto: transcript encryption is not available in this build; refusing to write plaintext"
+        );
+        return std::process::ExitCode::from(1);
+    }
     // First, while the process has one thread: no child may inherit the token.
     otto_cli::resume_token::capture();
     // The read-only trial must not construct a runtime or start signal tasks.

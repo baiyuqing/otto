@@ -36,7 +36,12 @@ independently testable API, **not** an encrypted-chat entry point or a frozen
 production wire format. Signed-Mac authorization/packaging acceptance and the
 full content-egress review are still required before any end-user rollout.
 There is no configuration switch, automatic migration, plaintext compatibility
-cache, key backend or frontend authorization in this codec.
+cache, Keychain or frontend authorization in this draft. The experimental native
+`Store` can create and reopen Pi transcripts with an explicit passphrase using
+`create_passphrase_transcript` and `open_passphrase_transcript`. Reopen validates
+the encrypted journal before parsing Pi records in memory and never falls back
+to plaintext. No frontend selects this path, and it does not support recovery
+replay, child transcripts or session failover.
 
 `SessionKey` imports exactly 32 bytes from a caller-owned authorized source (or
 uses OS randomness); its owned bytes, RustCrypto cipher keys and owned decrypted
@@ -44,6 +49,17 @@ records are zeroized on drop. Debug representations redact keys, attribution
 and bodies. This is best-effort memory hygiene, not protection from swap,
 process inspection, caller copies or machine snapshots. No key serialization
 or cloning API is provided.
+
+`Journal::create_with_passphrase` and `Journal::open_with_passphrase` exclusively
+select `<id>.jsonl.ottoenc` under the pinned root. They take caller-owned
+passphrase bytes (1–1024 bytes), retain only a derived key, and perform a
+synchronous Argon2id derivation with fixed RFC 9106 second-recommendation
+parameters (64 MiB, 3 iterations, 4 lanes, 32-byte output). Draft v2 stores a
+distinct marker and a fresh 16-byte OS-random salt per file; both are bound to
+every frame's authentication. The file cannot choose its work factors. Wrong
+passphrases and salt tampering release no records or append handle. Missing or
+invalid encrypted files never select plaintext or raw-key storage. The raw-key
+`Journal::create` / `open` still select the unchanged `<id>.ottoenc` draft v1.
 
 `Context::new` validates an independently expected 32-lowercase-hex session ID,
 workspace ID and stream purpose. `Writer::prepare_header` authenticates that
@@ -92,10 +108,10 @@ the codec intentionally does not deserialize them or run tools. Wire bytes,
 limits and fixture encodings require separate review before production freeze.
 
 Exact dependency pins reuse locked `getrandom` 0.3.4 and `zeroize` 1.9.1; new
-AEAD dependencies are optional and absent from the normal crate dependency
-selection. The independently tested implementation uses the vetted library,
-not custom cryptography. The draft scratch-file test uses only synthetic keys
-and records; no real credentials, provider or live Keychain is needed.
+Argon2id and AEAD dependencies are optional and absent from the normal crate
+dependency selection. This draft uses RustCrypto implementations, not custom
+cryptography. Tests use only synthetic keys, passphrases and records; no real
+credentials, provider or live Keychain is needed.
 
 ## Verification
 

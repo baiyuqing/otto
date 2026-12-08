@@ -14,6 +14,10 @@ See the [user manual](docs/user-manual.md) for current behavior and the
 - `session_recall` accepts an empty `refs` list when searching; reading still
   requires at least one reference.
 
+- The developer-only encrypted session draft can create and reopen
+  passphrase-protected Pi transcripts as `.jsonl.ottoenc`. Normal Otto
+  sessions do not use it yet.
+
 ## Weekly archive
 
 - [2026-11-30](docs/changelog/2026-11-30.md)

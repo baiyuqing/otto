@@ -149,7 +149,9 @@ impl StoreState {
             .lock_exclusive()
             .map_err(|error| PiError::other(format!("lock session file: {error}")))
             .and_then(|_| self.check_lease())
-            .and_then(|_| self.write_initial_records(file.as_mut()))
+            .and_then(|_| {
+                self.write_initial_records(|encoded| write_pi_record(file.as_mut(), &encoded))
+            })
             .and_then(|value| {
                 // A process exit before the publish leaves only the temporary
                 // file, which no session scan reads.
@@ -186,14 +188,14 @@ impl StoreState {
             .collect();
         self.entries = written_entries;
         self.deferred_custom_entries.clear();
-        self.file = Some(file);
+        self.file = Some(StoreJournal::Plaintext(file));
         self.file_bytes = file_bytes;
         Ok(())
     }
 
     pub(super) fn write_initial_records(
         &self,
-        file: &mut dyn JournalFile,
+        mut write: impl FnMut(Vec<u8>) -> Result<i64, PiError>,
     ) -> Result<(i64, Vec<PiEntry>), PiError> {
         use otto_core::session::pi::{PI_SESSION_VERSION, PiHeader};
         let timestamp = format_rfc3339_nano(self.header.created_at);
@@ -206,7 +208,7 @@ impl StoreState {
             parent_session: self.parent_session.clone(),
             raw: Vec::new(),
         };
-        let mut file_bytes = write_pi_record(file, &encode_pi_record(PiRecord::Header(&header))?)
+        let mut file_bytes = write(encode_pi_record(PiRecord::Header(&header))?)
             .map_err(|error| error.context("write session header"))?;
 
         let runtime_id = fsops::new_pi_entry_id(&HashSet::new())
@@ -222,7 +224,7 @@ impl StoreState {
             custom_type: OTTO_RUNTIME_CUSTOM_TYPE.to_owned(),
             data: Some(raw_value(runtime_json)?),
         });
-        file_bytes += write_pi_record(file, &encode_pi_record(PiRecord::Entry(&entry))?)
+        file_bytes += write(encode_pi_record(PiRecord::Entry(&entry))?)
             .map_err(|error| error.context("write runtime metadata"))?;
         let mut written_entries = vec![entry];
         for deferred in &self.deferred_custom_entries {
@@ -238,9 +240,8 @@ impl StoreState {
                 custom_type: deferred.custom_type.clone(),
                 data: Some(deferred.data.clone()),
             });
-            file_bytes +=
-                write_pi_record(file, &encode_pi_record(PiRecord::Entry(&deferred_entry))?)
-                    .map_err(|error| error.context("write deferred custom entry"))?;
+            file_bytes += write(encode_pi_record(PiRecord::Entry(&deferred_entry))?)
+                .map_err(|error| error.context("write deferred custom entry"))?;
             written_entries.push(deferred_entry);
         }
         Ok((file_bytes, written_entries))
@@ -349,12 +350,33 @@ impl StoreState {
     /// Writes one record and `fsync`s it, poisoning the store on failure.
     pub(crate) fn write_record(&mut self, encoded: &[u8]) -> Result<(), PiError> {
         self.check_lease()?;
-        let Some(file) = self.file.as_mut() else {
-            let fatal = PiError::fatal("write session record: session file is not open");
-            self.fatal = Some(fatal.clone());
-            return Err(fatal);
+        let result = match self.file.as_mut() {
+            Some(StoreJournal::Plaintext(file)) => {
+                write_pi_record(file.as_mut(), encoded).map(|_| ())
+            }
+            #[cfg(feature = "draft-encrypted-sessions")]
+            Some(StoreJournal::Passphrase(journal)) => match journal.append_redacted(encoded) {
+                Ok(()) => Ok(()),
+                Err(crate::encrypted::journal::JournalError::TooLarge) => {
+                    return Err(PiError::size(
+                        PiErrorKind::FileTooLarge,
+                        crate::encrypted::MAX_CONTAINER_BYTES,
+                    ));
+                }
+                Err(crate::encrypted::journal::JournalError::Codec(
+                    crate::encrypted::CodecError::LimitExceeded,
+                )) => {
+                    return Err(PiError::invalid(
+                        "encrypted journal record or count limit exceeded",
+                    ));
+                }
+                Err(error) => Err(PiError::other(error.to_string())),
+            },
+            None => Err(PiError::other(
+                "write session record: session file is not open",
+            )),
         };
-        if let Err(error) = write_pi_record(file.as_mut(), encoded) {
+        if let Err(error) = result {
             let fatal = PiError::fatal(error);
             self.fatal = Some(fatal.clone());
             return Err(fatal);

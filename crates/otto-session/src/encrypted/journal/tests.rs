@@ -66,6 +66,116 @@ fn durable_records_reopen_and_append_without_plaintext_files() {
     }
 }
 
+// Deliberately synthetic input; never use a real passphrase in a test.
+const TEST_PASSPHRASE: &[u8] = b"synthetic journal test input";
+const PASSPHRASE_MARKER: &[u8] = b"OTTOENC-DRAFT\0\x02\0";
+
+#[test]
+fn passphrase_journal_reopens_under_lock_and_keeps_transcript_off_disk() {
+    let tmp = tempdir().unwrap();
+    let root = PosixDriver.open_root(tmp.path()).unwrap();
+    let mut journal = Journal::create_with_passphrase(&*root, ID, WS, TEST_PASSPHRASE).unwrap();
+    journal.append_redacted(TEXT).unwrap();
+    assert!(Journal::open_with_passphrase(&*root, ID, WS, TEST_PASSPHRASE).is_err());
+    drop(journal);
+
+    let (mut journal, records) =
+        Journal::open_with_passphrase(&*root, ID, WS, TEST_PASSPHRASE).unwrap();
+    assert_eq!(records.len(), 1);
+    assert_eq!(records[0].as_bytes(), TEXT);
+    journal.append_redacted(b"a synthetic reply").unwrap();
+    drop(journal);
+
+    let (_journal, records) =
+        Journal::open_with_passphrase(&*root, ID, WS, TEST_PASSPHRASE).unwrap();
+    assert_eq!(records.len(), 2);
+    assert_eq!(records[1].as_bytes(), b"a synthetic reply");
+    assert_eq!(fs::read_dir(tmp.path()).unwrap().count(), 1);
+    let disk = fs::read(tmp.path().join(format!("{ID}.jsonl.ottoenc"))).unwrap();
+    assert!(disk.starts_with(PASSPHRASE_MARKER));
+    for secret in [TEST_PASSPHRASE, TEXT, records[1].as_bytes()] {
+        assert!(!disk.windows(secret.len()).any(|bytes| bytes == secret));
+    }
+}
+
+#[test]
+fn passphrase_journal_rejects_wrong_passphrase_and_mutated_salt() {
+    let tmp = tempdir().unwrap();
+    let root = PosixDriver.open_root(tmp.path()).unwrap();
+    let mut journal = Journal::create_with_passphrase(&*root, ID, WS, TEST_PASSPHRASE).unwrap();
+    journal.append_redacted(TEXT).unwrap();
+    drop(journal);
+
+    let path = tmp.path().join(format!("{ID}.jsonl.ottoenc"));
+    let original = fs::read(&path).unwrap();
+    assert!(matches!(
+        Journal::open_with_passphrase(&*root, ID, WS, b"different synthetic input"),
+        Err(JournalError::Codec(CodecError::Invalid))
+    ));
+    assert_eq!(fs::read(&path).unwrap(), original);
+
+    // Re-creating in a separate root with the same identity and passphrase
+    // must choose a fresh 16-byte salt, not one derived from that identity.
+    let other = tempdir().unwrap();
+    let other_root = PosixDriver.open_root(other.path()).unwrap();
+    let _other = Journal::create_with_passphrase(&*other_root, ID, WS, TEST_PASSPHRASE).unwrap();
+    let other_bytes = fs::read(other.path().join(format!("{ID}.jsonl.ottoenc"))).unwrap();
+    let salt = PASSPHRASE_MARKER.len()..PASSPHRASE_MARKER.len() + 16;
+    assert_ne!(original[salt.clone()], other_bytes[salt.clone()]);
+
+    let mut tampered = original;
+    tampered[salt.start] ^= 1;
+    fs::write(&path, &tampered).unwrap();
+    assert!(matches!(
+        Journal::open_with_passphrase(&*root, ID, WS, TEST_PASSPHRASE),
+        Err(JournalError::Codec(CodecError::Invalid))
+    ));
+    assert_eq!(fs::read(&path).unwrap(), tampered);
+}
+
+#[test]
+fn passphrase_open_never_falls_back_to_plaintext_or_raw_key() {
+    let tmp = tempdir().unwrap();
+    let root = PosixDriver.open_root(tmp.path()).unwrap();
+    let key = key();
+    let raw = Journal::create(&*root, ID, WS, &key).unwrap();
+    drop(raw);
+    let plaintext = tmp.path().join(format!("{ID}.jsonl"));
+    fs::write(&plaintext, TEXT).unwrap();
+    assert!(matches!(
+        Journal::open_with_passphrase(&*root, ID, WS, TEST_PASSPHRASE),
+        Err(JournalError::Access(std::io::ErrorKind::NotFound))
+    ));
+
+    let encrypted = tmp.path().join(format!("{ID}.jsonl.ottoenc"));
+    for incompatible in [
+        TEXT.to_vec(),
+        fs::read(tmp.path().join(format!("{ID}.ottoenc"))).unwrap(),
+    ] {
+        fs::write(&encrypted, &incompatible).unwrap();
+        assert!(matches!(
+            Journal::open_with_passphrase(&*root, ID, WS, TEST_PASSPHRASE),
+            Err(JournalError::Codec(CodecError::Invalid))
+        ));
+        assert_eq!(fs::read(&encrypted).unwrap(), incompatible);
+    }
+    assert_eq!(fs::read(plaintext).unwrap(), TEXT);
+    assert_eq!(fs::read_dir(tmp.path()).unwrap().count(), 3);
+}
+
+#[test]
+fn invalid_passphrase_create_does_not_publish_or_leave_a_temporary() {
+    let tmp = tempdir().unwrap();
+    let root = PosixDriver.open_root(tmp.path()).unwrap();
+    for invalid in [&[][..], &[b'x'; 1025]] {
+        assert!(matches!(
+            Journal::create_with_passphrase(&*root, ID, WS, invalid),
+            Err(JournalError::Codec(CodecError::InvalidPassphrase))
+        ));
+    }
+    assert_eq!(fs::read_dir(tmp.path()).unwrap().count(), 0);
+}
+
 // A published link can exist even though create could not acknowledge its
 // directory sync. Reopen must sync the authenticated header's file AND link.
 #[test]

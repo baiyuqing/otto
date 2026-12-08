@@ -24,6 +24,11 @@ JSON aggregates for stored workspace scopes; it does not check which current
 directories map to those scopes. Disabled memory, plugin backends, invalid
 configuration, and unavailable stores produce a short diagnostic instead.
 
+The binary rejects `OTTO_TRANSCRIPT_KEY` before runtime startup while encrypted
+transcript storage is not wired into normal sessions. This prevents a requested
+encrypted session from silently writing plaintext. Do not put the value in CLI
+arguments or config files.
+
 ## Verification
 
 Run `cargo test -p otto-cli` for this crate, or focus a boundary test such as `cargo test -p otto-cli --test binary_e2e`. Build with `cargo build -p otto-cli`. To verify the optional evaluation path use `cargo test -p otto-cli --features eval` and the eval crate's focused instructions. PTY coverage is in `tests/tui_pty.rs` and `tests/tui_attach_pty.rs`; the repository also provides `make test-tui`.

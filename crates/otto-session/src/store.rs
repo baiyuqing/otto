@@ -1,7 +1,7 @@
 //! The native, file-backed session store.
 //!
-//! One [`Store`] owns one Pi v3 JSONL file: line 1 is the session header, every
-//! later line is one entry.
+//! One [`Store`] owns one Pi v3 session journal: the first record is the
+//! session header, every later record is one entry. The default is JSONL.
 //!
 //! Ownership: a `Store` owns its file descriptor and closes it in
 //! [`Store::close`] or on drop. The descriptor holds an exclusive advisory
@@ -55,6 +55,8 @@ use otto_platform::fsops::files::{FileDriver, FileRoot, JournalFile, JournalOpen
 mod deferred;
 mod lifecycle;
 mod open;
+#[cfg(feature = "draft-encrypted-sessions")]
+mod passphrase;
 mod pi_file;
 mod recording;
 mod session_impl;
@@ -165,7 +167,7 @@ pub(crate) struct StoreState {
     pub(crate) entry_ids: HashSet<String>,
     pub(crate) leaf_id: Option<String>,
     pub(crate) path: String,
-    pub(crate) file: Option<Box<dyn JournalFile>>,
+    pub(crate) file: Option<StoreJournal>,
     pub(crate) file_driver: FileDriverRef,
     pub(crate) keeper: KeeperRef,
     pub(crate) file_bytes: i64,
@@ -198,6 +200,25 @@ pub(crate) struct StoreState {
     /// while the file did not exist; written by [`StoreState::ensure_file`]
     /// right after the runtime entry.
     pub(crate) deferred_custom_entries: Vec<deferred::DeferredCustomEntry>,
+}
+
+#[derive(Debug)]
+pub(crate) enum StoreJournal {
+    Plaintext(Box<dyn JournalFile>),
+    #[cfg(feature = "draft-encrypted-sessions")]
+    Passphrase(Box<crate::encrypted::journal::Journal<'static>>),
+}
+
+impl StoreJournal {
+    fn plaintext_mut(&mut self) -> Result<&mut dyn JournalFile, PiError> {
+        match self {
+            Self::Plaintext(file) => Ok(file.as_mut()),
+            #[cfg(feature = "draft-encrypted-sessions")]
+            Self::Passphrase(_) => Err(PiError::other(
+                "plaintext file lifecycle is unavailable for passphrase journals",
+            )),
+        }
+    }
 }
 
 /// An append-only session file.
@@ -444,7 +465,8 @@ impl Store {
         let file = state
             .file
             .as_mut()
-            .ok_or_else(|| PiError::other("session file is not open"))?;
+            .ok_or_else(|| PiError::other("session file is not open"))?
+            .plaintext_mut()?;
         let metadata = file
             .metadata()
             .map_err(|error| PiError::other(error.to_string()))?;
@@ -453,7 +475,7 @@ impl Store {
                 root,
                 workspace,
                 Path::new(&path),
-                file.as_mut(),
+                file,
                 &metadata,
             )
         };
@@ -479,17 +501,12 @@ impl Store {
         let file = state
             .file
             .as_mut()
-            .ok_or_else(|| PiError::other("session file is not open"))?;
+            .ok_or_else(|| PiError::other("session file is not open"))?
+            .plaintext_mut()?;
         let metadata = file
             .metadata()
             .map_err(|error| PiError::other(format!("stat session file: {error}")))?;
-        super::prepared::archive_open_file(
-            root,
-            workspace,
-            Path::new(&path),
-            file.as_mut(),
-            &metadata,
-        )
+        super::prepared::archive_open_file(root, workspace, Path::new(&path), file, &metadata)
     }
 
     /// The compaction currently in force on the active path.

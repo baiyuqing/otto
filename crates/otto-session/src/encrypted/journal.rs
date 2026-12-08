@@ -6,7 +6,8 @@ use otto_platform::fsops::files::{FileRoot, JournalFile, JournalOpen};
 use thiserror::Error;
 
 use super::{
-    CodecError, Context, PlaintextRecord, SessionKey, StreamPurpose, Verification, Writer, verify,
+    CodecError, Context, PlaintextRecord, SessionKey, StreamPurpose, Verification, Writer,
+    WriterKey, framing::FilePrefix, passphrase::PassphrasePrefix, reader::verify_with_key, verify,
 };
 
 #[cfg(test)]
@@ -34,14 +35,17 @@ fn access(e: io::Error) -> JournalError {
     JournalError::Access(e.kind())
 }
 
+const RAW_KEY_SUFFIX: &str = ".ottoenc";
+pub(crate) const PASSPHRASE_SUFFIX: &str = ".jsonl.ottoenc";
+
 /// The root is the caller's already-pinned private directory, not a pathname
 /// supplied by the container. A file name is always derived from its expected ID.
-fn identity(id: &str, workspace: &str) -> Result<(String, Context), JournalError> {
+fn identity(id: &str, workspace: &str, suffix: &str) -> Result<(String, Context), JournalError> {
     if !crate::is_session_id(id) {
         return Err(JournalError::InvalidIdentity);
     }
     Ok((
-        format!("{id}.ottoenc"),
+        format!("{id}{suffix}"),
         Context::new(id, workspace, StreamPurpose::Transcript)?,
     ))
 }
@@ -80,6 +84,12 @@ pub struct Journal<'key> {
     permission: AppendPermission,
 }
 
+impl std::fmt::Debug for Journal<'_> {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("Journal([REDACTED])")
+    }
+}
+
 impl<'key> Journal<'key> {
     pub fn create(
         root: &dyn FileRoot,
@@ -87,16 +97,25 @@ impl<'key> Journal<'key> {
         workspace: &str,
         key: &'key SessionKey,
     ) -> Result<Self, JournalError> {
-        let (name, ctx) = identity(id, workspace)?;
+        let (name, ctx) = identity(id, workspace, RAW_KEY_SUFFIX)?;
+        Self::create_encrypted(root, &name, &[], || Ok(Writer::new(key, ctx)))
+    }
+
+    fn create_encrypted(
+        root: &dyn FileRoot,
+        name: &str,
+        records: &[Vec<u8>],
+        make_writer: impl FnOnce() -> Result<Writer<'key>, CodecError>,
+    ) -> Result<Self, JournalError> {
         // Avoid allocating an orphan for an already-published ID. This check
         // is only a fast rejection: publish_journal still excludes a racing
         // creator. Do not delete temporaries by a possibly replaced name.
-        match root.open_journal(&name, JournalOpen::ReadOnly) {
+        match root.open_journal(name, JournalOpen::ReadOnly) {
             Ok(_) => return Err(JournalError::Access(io::ErrorKind::AlreadyExists)),
             Err(e) if e.kind() == io::ErrorKind::NotFound => {}
             Err(e) => return Err(access(e)),
         }
-        let mut writer = Writer::new(key, ctx);
+        let mut writer = make_writer()?;
         let header = writer.prepare_header()?;
         let len = header.as_bytes().len();
         let tmp = format!(
@@ -107,11 +126,21 @@ impl<'key> Journal<'key> {
             .open_journal(&tmp, JournalOpen::CreateNew)
             .map_err(access)?;
         file.lock_exclusive().map_err(access)?;
-        file.write_all(header.as_bytes())
-            .and_then(|()| file.sync_all())
-            .map_err(access)?;
+        file.write_all(header.as_bytes()).map_err(access)?;
+        header.commit();
+        let mut len = len;
+        for record in records {
+            let pending = writer.prepare_record(record)?;
+            len = len
+                .checked_add(pending.as_bytes().len())
+                .filter(|n| *n <= super::MAX_CONTAINER_BYTES)
+                .ok_or(JournalError::TooLarge)?;
+            file.write_all(pending.as_bytes()).map_err(access)?;
+            pending.commit();
+        }
+        file.sync_all().map_err(access)?;
         // An uncertain publish must never remove the possible final link.
-        root.publish_journal(&tmp, &name).map_err(|err| {
+        root.publish_journal(&tmp, name).map_err(|err| {
             if err.kind() == io::ErrorKind::AlreadyExists {
                 access(err)
             } else {
@@ -119,7 +148,6 @@ impl<'key> Journal<'key> {
             }
         })?;
         root.sync_all().map_err(|_| JournalError::CommitUnknown)?;
-        header.commit();
         Ok(Self {
             file,
             writer,
@@ -134,9 +162,17 @@ impl<'key> Journal<'key> {
         workspace: &str,
         key: &'key SessionKey,
     ) -> Result<(Self, Vec<PlaintextRecord>), JournalError> {
-        let (name, ctx) = identity(id, workspace)?;
+        let (name, ctx) = identity(id, workspace, RAW_KEY_SUFFIX)?;
+        Self::open_encrypted(root, &name, |input| verify(key, &ctx, input))
+    }
+
+    fn open_encrypted(
+        root: &dyn FileRoot,
+        name: &str,
+        authenticate: impl FnOnce(&[u8]) -> Result<Verification<'key>, CodecError>,
+    ) -> Result<(Self, Vec<PlaintextRecord>), JournalError> {
         let mut file = root
-            .open_journal(&name, JournalOpen::ReadWrite)
+            .open_journal(name, JournalOpen::ReadWrite)
             .map_err(access)?;
         file.lock_exclusive().map_err(access)?;
         let limit = super::MAX_CONTAINER_BYTES;
@@ -152,7 +188,7 @@ impl<'key> Journal<'key> {
         if len > limit {
             return Err(JournalError::TooLarge);
         }
-        let Verification::Complete(verified) = verify(key, &ctx, &ciphertext)? else {
+        let Verification::Complete(verified) = authenticate(&ciphertext)? else {
             return Err(JournalError::Incomplete);
         };
         // Under the lifetime lock, confirm durability of both the authenticated
@@ -190,5 +226,62 @@ impl<'key> Journal<'key> {
         pending.commit();
         self.permission.confirmed(end);
         Ok(())
+    }
+}
+
+impl Journal<'static> {
+    /// Creates `<id>.jsonl.ottoenc` in the caller's pinned root, exclusively.
+    /// The passphrase must contain 1–1024 bytes and is not retained; the journal
+    /// owns a derived key. Key derivation is synchronous and uses 64 MiB per call.
+    /// Does not read, write, or migrate a plaintext or raw-key transcript.
+    pub fn create_with_passphrase(
+        root: &dyn FileRoot,
+        id: &str,
+        workspace: &str,
+        passphrase: &[u8],
+    ) -> Result<Self, JournalError> {
+        Self::create_with_passphrase_records(root, id, workspace, passphrase, &[])
+    }
+
+    /// Seeds the unpublished file so a crash cannot expose an incomplete Pi bootstrap.
+    pub(crate) fn create_with_passphrase_records(
+        root: &dyn FileRoot,
+        id: &str,
+        workspace: &str,
+        passphrase: &[u8],
+        records: &[Vec<u8>],
+    ) -> Result<Self, JournalError> {
+        let (name, ctx) = identity(id, workspace, PASSPHRASE_SUFFIX)?;
+        Self::create_encrypted(root, &name, records, || {
+            let prefix = PassphrasePrefix::generate()?;
+            let key = prefix.derive_key(passphrase)?;
+            Ok(Writer::with_key(
+                WriterKey::Derived(key),
+                FilePrefix::Passphrase(prefix),
+                ctx,
+            ))
+        })
+    }
+
+    /// Opens only `<id>.jsonl.ottoenc`. Returns no history or append handle on
+    /// authentication or durability failure, and never falls back to plaintext
+    /// or raw-key storage. As for create, the passphrase is not retained.
+    pub fn open_with_passphrase(
+        root: &dyn FileRoot,
+        id: &str,
+        workspace: &str,
+        passphrase: &[u8],
+    ) -> Result<(Self, Vec<PlaintextRecord>), JournalError> {
+        let (name, ctx) = identity(id, workspace, PASSPHRASE_SUFFIX)?;
+        Self::open_encrypted(root, &name, |input| {
+            let prefix = PassphrasePrefix::parse(input)?;
+            let key = prefix.derive_key(passphrase)?;
+            verify_with_key(
+                WriterKey::Derived(key),
+                FilePrefix::Passphrase(prefix),
+                &ctx,
+                input,
+            )
+        })
     }
 }

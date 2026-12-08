@@ -1,5 +1,5 @@
 //! Canonical draft framing, deliberately private and not a frozen format.
-use super::{ChainState, Context};
+use super::{ChainState, Context, passphrase::PassphrasePrefix};
 
 pub(super) const FILE_PREFIX: [u8; 16] = *b"OTTOENC-DRAFT\0\x01\0";
 pub(super) const FRAME_BYTES: usize = 56;
@@ -7,6 +7,20 @@ pub(super) const LENGTH: std::ops::Range<usize> = 4..8;
 pub(super) const SEQUENCE: std::ops::Range<usize> = 8..16;
 pub(super) const PREVIOUS_TAG: std::ops::Range<usize> = 16..32;
 pub(super) const NONCE: std::ops::Range<usize> = 32..56;
+
+pub(super) enum FilePrefix {
+    RawKey,
+    Passphrase(PassphrasePrefix),
+}
+
+impl FilePrefix {
+    pub(super) fn as_bytes(&self) -> &[u8] {
+        match self {
+            Self::RawKey => &FILE_PREFIX,
+            Self::Passphrase(prefix) => prefix.as_bytes(),
+        }
+    }
+}
 
 #[derive(Clone, Copy)]
 #[repr(u8)]
@@ -34,10 +48,10 @@ pub(super) fn frame_prefix(
     out
 }
 
-pub(super) fn aad(context: &Context, prefix: &[u8]) -> Vec<u8> {
-    let mut out = Vec::with_capacity(128 + context.workspace_id.len());
+pub(super) fn aad(file_prefix: &[u8], context: &Context, prefix: &[u8]) -> Vec<u8> {
+    let mut out = Vec::with_capacity(128 + file_prefix.len() + context.workspace_id.len());
     out.extend_from_slice(b"otto-session-draft-frame\0");
-    out.extend_from_slice(&FILE_PREFIX);
+    out.extend_from_slice(file_prefix);
     out.extend_from_slice(context.session_id.as_bytes());
     out.push(context.purpose as u8);
     out.extend_from_slice(&(context.workspace_id.len() as u16).to_be_bytes());

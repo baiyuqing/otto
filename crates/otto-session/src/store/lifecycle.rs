@@ -123,9 +123,13 @@ impl Store {
         }
         state.closed = true;
         let sync_result = match state.file.take() {
-            Some(file) => file
+            Some(StoreJournal::Plaintext(file)) => file
                 .sync_all()
                 .map_err(|error| PiError::other(format!("close session file: {error}"))),
+            // Passphrase appends sync every frame. Drop releases the lock;
+            // do not try to resolve an uncertain append by syncing on close.
+            #[cfg(feature = "draft-encrypted-sessions")]
+            Some(StoreJournal::Passphrase(_)) => state.fatal.clone().map_or(Ok(()), Err),
             None => Ok(()),
         };
         let release_result = if !state.owns_lease {

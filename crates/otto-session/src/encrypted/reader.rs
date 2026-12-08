@@ -5,9 +5,9 @@ use zeroize::Zeroizing;
 
 use super::{
     CodecError, Context, MAX_CONTAINER_BYTES, MAX_RECORD_BYTES, MAX_RECORDS, PlaintextRecord,
-    SessionKey, TAG_BYTES, Writer, WriterState,
+    SessionKey, TAG_BYTES, Writer, WriterKey, WriterState,
     framing::{
-        FILE_PREFIX, FRAME_BYTES, LENGTH, NONCE, PREVIOUS_TAG, SEQUENCE, aad, frame_prefix,
+        FRAME_BYTES, FilePrefix, LENGTH, NONCE, PREVIOUS_TAG, SEQUENCE, aad, frame_prefix,
         header_plaintext,
     },
 };
@@ -89,13 +89,28 @@ pub fn verify<'key>(
     expected: &Context,
     input: &[u8],
 ) -> Result<Verification<'key>, CodecError> {
+    verify_with_key(
+        WriterKey::Borrowed(key),
+        FilePrefix::RawKey,
+        expected,
+        input,
+    )
+}
+
+pub(super) fn verify_with_key<'key>(
+    key: WriterKey<'key>,
+    file_prefix: FilePrefix,
+    expected: &Context,
+    input: &[u8],
+) -> Result<Verification<'key>, CodecError> {
     if input.len() > MAX_CONTAINER_BYTES {
         return Err(CodecError::LimitExceeded);
     }
-    if !input.starts_with(&FILE_PREFIX) {
+    let associated_prefix = file_prefix.as_bytes();
+    if !input.starts_with(associated_prefix) {
         return Err(CodecError::Invalid);
     }
-    let mut offset = FILE_PREFIX.len();
+    let mut offset = associated_prefix.len();
     let mut state = WriterState::AwaitingHeader;
     let mut records = Vec::new();
     while offset < input.len() {
@@ -122,10 +137,11 @@ pub fn verify<'key>(
         // verifies the tag before decrypting; Zeroizing also erases on failure.
         let mut plaintext = Zeroizing::new(remaining[FRAME_BYTES..FRAME_BYTES + length].to_vec());
         let tag = &remaining[FRAME_BYTES + length..frame_length];
-        key.cipher()?
+        key.as_key()
+            .cipher()?
             .decrypt_in_place_detached(
                 XNonce::from_slice(&prefix[NONCE]),
-                &aad(expected, prefix),
+                &aad(associated_prefix, expected, prefix),
                 &mut plaintext,
                 Tag::from_slice(tag),
             )
@@ -147,6 +163,7 @@ pub fn verify<'key>(
     Ok(Verification::Complete(VerifiedContainer {
         writer: Writer {
             key,
+            file_prefix,
             context: expected.clone(),
             state,
         },

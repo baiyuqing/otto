@@ -14,9 +14,10 @@ See the [user manual](docs/user-manual.md) for current behavior and the
 - `session_recall` accepts an empty `refs` list when searching; reading still
   requires at least one reference.
 
-- The developer-only encrypted session draft can create and reopen
-  passphrase-protected Pi transcripts as `.jsonl.ottoenc`. Normal Otto
-  sessions do not use it yet.
+- Set `OTTO_TRANSCRIPT_KEY` to encrypt a new local TUI or REPL transcript as
+  `.jsonl.ottoenc`. Reopen it with the same passphrase and `--resume <path>`;
+  a missing or wrong passphrase never falls back to plaintext. Encrypted mode
+  is chat-only, and existing plaintext sessions are unchanged.
 
 ## Weekly archive
 

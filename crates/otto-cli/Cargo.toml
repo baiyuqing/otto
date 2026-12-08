@@ -9,6 +9,8 @@ publish.workspace = true
 workspace = true
 
 [features]
+default = ["env-encrypted-transcripts"]
+env-encrypted-transcripts = ["otto-session/draft-encrypted-sessions"]
 # `otto eval memory-retraction`. Off by default: the default binary does not contain it.
 eval = ["dep:otto-eval"]
 
@@ -21,10 +23,12 @@ path = "src/main.rs"
 doc = false
 
 [dependencies]
+nix.workspace = true
 otto.workspace = true
 otto-core.workspace = true
 otto-platform.workspace = true
 otto-session.workspace = true
+zeroize.workspace = true
 otto-storage.workspace = true
 otto-server.workspace = true
 otto-client.workspace = true

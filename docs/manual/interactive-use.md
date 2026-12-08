@@ -335,6 +335,35 @@ from generated context. The local pre-clear recovery journal does not apply to
 external ACP/HTTP editors; see [servers and connectors](servers-and-connectors.md)
 for their admission/queue semantics and client-visible receipts.
 
+## Encrypt a local transcript
+
+Set `OTTO_TRANSCRIPT_KEY` when starting Otto to create a local encrypted
+transcript. Read the passphrase without echoing it or typing it into a command
+that your shell saves. For example, in Bash:
+
+```bash
+read -rs -p 'Transcript passphrase: ' otto_passphrase; printf '\n'
+OTTO_TRANSCRIPT_KEY="$otto_passphrase" otto
+unset otto_passphrase
+```
+
+Otto prints the path to the `.jsonl.ottoenc` file. To resume, run the same
+sequence from the same workspace, replacing `otto` with
+`otto --resume "/path/to/session.jsonl.ottoenc"`. Use the same passphrase and
+provider/model selector. Keep the passphrase separately: Otto does not save it
+or use Keychain, and cannot recover a forgotten passphrase. Use a long, unique
+passphrase. A missing or incorrect passphrase stops the resume; Otto does not
+replace the transcript or start a plaintext session. With no passphrase set,
+ordinary `.jsonl` sessions work as before; existing files are not converted.
+
+This is local **at-rest** encryption, not end-to-end encryption. Otto decrypts
+history in memory and sends relevant context to the configured model provider
+as usual. Verify the provider endpoint before resuming. Encrypted mode supports
+chat in the local TUI or `--ui repl`, with `/quit` to exit. Tools, slash-command
+session management, TUI clipboard export, automatic session lookup, headless
+prompts, `serve`, ACP and remote attach are unavailable in this mode. Start a
+new process to change the transcript or its encryption setting.
+
 ## Frontends
 
 Selection:

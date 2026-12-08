@@ -2076,6 +2076,7 @@ dependencies = [
  "tokio-util",
  "toml",
  "unicode-width",
+ "zeroize",
 ]
 
 [[package]]

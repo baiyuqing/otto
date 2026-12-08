@@ -11,6 +11,13 @@ impl App {
         _cancel: &CancellationToken,
     ) -> Option<Action> {
         self.composer_notice = None;
+        if self.transcript_only && line.starts_with('/') {
+            if matches!(line.trim(), "/exit" | "/quit") {
+                return Some(Action::Exit);
+            }
+            self.push_system("command unavailable for encrypted transcripts (use /quit to exit)");
+            return None;
+        }
         if line.starts_with('/') {
             let (name, args) = line
                 .trim()
@@ -163,7 +170,8 @@ impl App {
         cancel: &CancellationToken,
     ) -> Option<Action> {
         let current = self.composer.input.iter().collect::<String>();
-        if let Backend::Local(controller) = backend
+        if !self.transcript_only
+            && let Backend::Local(controller) = backend
             && self.attach_image_command(controller, &current)
         {
             return None;
@@ -171,7 +179,9 @@ impl App {
         if !self.draft_images.is_empty() && !current.starts_with('/') {
             return self.submit_image_draft();
         }
-        if let Backend::Local(controller) = backend {
+        if !self.transcript_only
+            && let Backend::Local(controller) = backend
+        {
             if current.trim() == "/inputs" {
                 match controller.input_submissions() {
                     Ok(records) => {

@@ -1,3 +1,5 @@
+#![cfg(not(feature = "env-encrypted-transcripts"))]
+
 use std::process::Command;
 
 #[test]

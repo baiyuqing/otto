@@ -208,6 +208,31 @@ impl<'key> Journal<'key> {
         ))
     }
 
+    /// Checks room for an append and, optionally, one subsequent record, without
+    /// preparing a frame or changing writer state. Lengths are encoded plaintext.
+    pub(crate) fn check_append(
+        &self,
+        record_len: usize,
+        reserve_record_len: Option<usize>,
+    ) -> Result<(), JournalError> {
+        let mut end = self.permission.committed_len()?;
+        let mut records = self.writer.committed_records();
+        for len in std::iter::once(record_len).chain(reserve_record_len) {
+            records += 1;
+            if len > super::MAX_RECORD_BYTES {
+                return Err(CodecError::LimitExceeded.into());
+            }
+            if records > super::MAX_RECORDS {
+                return Err(JournalError::TooLarge);
+            }
+            end += super::FRAME_BYTES + super::TAG_BYTES + len;
+            if end > super::MAX_CONTAINER_BYTES {
+                return Err(JournalError::TooLarge);
+            }
+        }
+        Ok(())
+    }
+
     /// Input is a *recording copy* after redaction, not a live provider request.
     pub fn append_redacted(&mut self, record: &[u8]) -> Result<(), JournalError> {
         let len = self.permission.committed_len()?;

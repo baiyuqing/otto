@@ -15,8 +15,15 @@ use tokio_util::sync::CancellationToken;
 use otto_cli::terminate::{Action, Terminate, die_by_sigterm};
 
 fn main() -> std::process::ExitCode {
-    // Block before collecting the environment or starting any child process.
-    if std::env::var_os("OTTO_TRANSCRIPT_KEY").is_some() {
+    // SAFETY: main has not started any threads or children.
+    #[cfg(feature = "env-encrypted-transcripts")]
+    #[allow(unsafe_code)] // This call runs before the runtime starts.
+    let passphrase = unsafe { otto_cli::run::encrypted::take() };
+    #[cfg(not(feature = "env-encrypted-transcripts"))]
+    let passphrase = None;
+    if !cfg!(feature = "env-encrypted-transcripts")
+        && std::env::var_os(otto_cli::run::encrypted::ENV).is_some()
+    {
         eprintln!(
             "otto: transcript encryption is not available in this build; refusing to write plaintext"
         );
@@ -26,7 +33,8 @@ fn main() -> std::process::ExitCode {
     otto_cli::resume_token::capture();
     // The read-only trial must not construct a runtime or start signal tasks.
     let mut args = std::env::args_os().skip(1);
-    if args.next().is_some_and(|arg| arg == "memory")
+    if passphrase.is_none()
+        && args.next().is_some_and(|arg| arg == "memory")
         && args.next().is_some_and(|arg| arg == "recall-trial")
     {
         let home = std::env::var_os("HOME");
@@ -50,11 +58,11 @@ fn main() -> std::process::ExitCode {
             return std::process::ExitCode::from(1);
         }
     };
-    let code = runtime.block_on(async_main());
+    let code = runtime.block_on(async_main(passphrase));
     std::process::ExitCode::from(u8::try_from(code).unwrap_or(1))
 }
 
-async fn async_main() -> i32 {
+async fn async_main(passphrase: Option<zeroize::Zeroizing<Vec<u8>>>) -> i32 {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let environment = std::env::vars_os()
         .map(|(name, value)| {
@@ -102,7 +110,7 @@ async fn async_main() -> i32 {
 
     let mut stdout = std::io::stdout();
     let mut stderr = std::io::stderr();
-    let code = otto_cli::run::run(
+    let code = otto_cli::run::run_process(
         &args,
         Box::new(std::io::BufReader::new(std::io::stdin())),
         &mut stdout,
@@ -111,6 +119,8 @@ async fn async_main() -> i32 {
         terminal,
         &cancel,
         &terminate,
+        None,
+        passphrase,
     )
     .await;
     // A migration cancels the running turn through the same path SIGINT

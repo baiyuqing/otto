@@ -445,6 +445,7 @@ pub struct Builder {
     /// or the legacy path/configured id (`workspace_memory_scope`). The service
     /// itself and the user scope are process-wide and live on `Shared`.
     pub workspace_scope: crate::memory::Scope,
+    transcript_only: bool,
     /// Host grants and the HTTP client of the `web_fetch` and `web_search`
     /// tools, shared by every runner built for this workspace.
     pub web: Arc<crate::tool::web::Runtime>,
@@ -500,8 +501,21 @@ impl Builder {
             sandbox_secrets,
             sandbox_secrets_complete,
             workspace_scope: Default::default(),
+            transcript_only: false,
             mcp,
         }
+    }
+
+    /// Restricts local encrypted sessions to provider chat without tools and
+    /// disables transcript-derived runtime integrations.
+    pub fn restrict_to_transcript(&mut self) {
+        debug_assert!(self.no_session);
+        self.transcript_only = true;
+    }
+
+    /// Whether this process uses only its startup-selected transcript.
+    pub fn transcript_only(&self) -> bool {
+        self.transcript_only
     }
 
     /// Mutable access to this `Builder`'s `Shared`, valid only while it is
@@ -538,6 +552,7 @@ impl Builder {
             sandbox_secrets: self.sandbox_secrets.clone(),
             sandbox_secrets_complete: self.sandbox_secrets_complete,
             workspace_scope: self.workspace_scope.clone(),
+            transcript_only: self.transcript_only,
             web: Arc::clone(&self.web),
             mcp: self.mcp.clone(),
         }

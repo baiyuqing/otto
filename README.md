@@ -1,20 +1,16 @@
-# otto 
+# otto
 
-[简体中文](README.zh-CN.md) · [Documentation](docs/README.md) · [Changelog](CHANGELOG.md)
+[Documentation](docs/README.md) · [Changelog](CHANGELOG.md)
 
-Otto helps with research, writing, planning, coding and practical tasks. Use it
-from a terminal, [otto-plus](https://github.com/baiyuqing/otto-plus) browser client,
-or Telegram through `otto-connect`. Connecting to `otto serve` lets
-clients share server-side sessions.
+Otto is a personal AI agent I built for fun. I use it to try things out, like
+resuming a session or having the agent ask before running a command.
 
-- **Keep context:** persistent sessions, memory and reusable skills.
-- **Delegate and automate:** sub-agents, scheduled tasks and recoverable workflows.
-- **Control access:** workspace-confined file tools, approvals and macOS shell sandboxing.
+You can try it in a terminal, in the
+[otto-plus](https://github.com/baiyuqing/otto-plus) browser client, or in Telegram
+through `otto-connect`. Clients connected to `otto serve` can share sessions.
 
-Otto supports the first-party **Claude API**, **OpenAI-compatible** endpoints,
-and **ChatGPT** sign-in. Model requests go to the selected provider;
-“local-first” describes the runtime, session history and default memory storage,
-not a local model.
+The runtime, session history and default memory store are local. For model
+requests, you can use the Claude API, an OpenAI-compatible endpoint, or ChatGPT.
 
 ## Architecture
 

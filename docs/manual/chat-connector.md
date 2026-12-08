@@ -14,10 +14,8 @@ connector process when it connects to an existing server. Restart the Otto
 runtime after changing its model configuration or credentials; restarting only the
 connector does not update a running server.
 
-Otto is a general-purpose personal agent for research, writing, planning,
-coding, and practical tasks, using the tools and permissions available in
-the session. The connector sends the current channel separately from the
-user's text, including after a session is resumed or shared. Otto adds fixed
+The connector sends the current channel separately from the user's text,
+including after a session is resumed or shared. Otto adds fixed
 Telegram guidance to that turn's system context, so it can adapt
 replies without assuming you can see its local terminal. This context does
 not change tool availability or permissions and does not carry over to a

@@ -2,7 +2,7 @@
 
 | Goal | Start here |
 | --- | --- |
-| Install and try Otto | [Root README](../README.md) · [简体中文](../README.zh-CN.md) |
+| Install and try Otto | [README](../README.md) |
 | Use and configure Otto | [User manual](user-manual.md) |
 | Inspect session logs | [Session JSONL reference](manual/sessions.md#session-jsonl-reference) |
 | Find code and understand crate boundaries | [Code organization](code-organization.md) |

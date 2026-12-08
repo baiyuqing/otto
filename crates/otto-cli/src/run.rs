@@ -50,6 +50,8 @@ pub(crate) use otto::runtime::startup::{
 
 mod attach;
 mod delete;
+#[doc(hidden)]
+pub mod encrypted;
 mod eval_gate;
 mod process;
 mod program_resume;

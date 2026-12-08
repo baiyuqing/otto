@@ -2,12 +2,164 @@
 
 use super::open::OpenedJournal;
 use super::*;
-use crate::encrypted::journal::{Journal, PASSPHRASE_SUFFIX};
+use crate::encrypted::journal::{Journal, JournalError, PASSPHRASE_SUFFIX};
+use crate::encrypted::{CodecError, MAX_CONTAINER_BYTES, MAX_RECORD_BYTES};
+use otto_core::session::{
+    TURN_CUSTOM_TYPE, TurnOutcome, TurnRecord, decode_turn_record, encode_turn_record,
+};
 use otto_platform::fsops::PosixDriver;
 use zeroize::Zeroizing;
 
 #[cfg(test)]
 mod tests;
+
+#[derive(Debug)]
+pub(crate) struct PassphraseJournal {
+    journal: Journal<'static>,
+    active: Option<TerminalReservation>,
+}
+
+struct TerminalReservation {
+    turn_id: String,
+    encoded_len: usize,
+}
+
+impl std::fmt::Debug for TerminalReservation {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("TerminalReservation([REDACTED])")
+    }
+}
+
+impl PassphraseJournal {
+    fn new(journal: Journal<'static>) -> Self {
+        Self {
+            journal,
+            active: None,
+        }
+    }
+
+    pub(super) fn append(&mut self, encoded: &[u8]) -> Result<(), PiError> {
+        let reserved = self.active.as_ref().map(|turn| turn.encoded_len);
+        self.journal
+            .check_append(encoded.len(), reserved)
+            .map_err(append_error)?;
+        self.journal.append_redacted(encoded).map_err(append_error)
+    }
+
+    /// Reservation state changes only after the corresponding frame is durable.
+    pub(super) fn append_turn(&mut self, entry: &mut PiEntry) -> Result<i64, PiError> {
+        let record = entry
+            .custom
+            .as_ref()
+            .and_then(|custom| custom.data.as_deref())
+            .and_then(|data| decode_turn_record(data.get()))
+            .ok_or_else(|| PiError::invalid("malformed encrypted otto.turn data"))?;
+        let encoded = match record {
+            TurnRecord::Started { turn_id, .. } => {
+                if self.active.is_some() {
+                    return Err(PiError::invalid("an encrypted turn is already active"));
+                }
+                let reserve = TerminalReservation::new(turn_id)?;
+                let encoded = encode_pi_record(PiRecord::Entry(entry))?;
+                self.journal
+                    .check_append(encoded.len(), Some(reserve.encoded_len))
+                    .map_err(append_error)?;
+                self.journal
+                    .append_redacted(&encoded)
+                    .map_err(append_error)?;
+                self.active = Some(reserve);
+                encoded
+            }
+            TurnRecord::Ended {
+                turn_id, outcome, ..
+            } => {
+                if !self
+                    .active
+                    .as_ref()
+                    .is_some_and(|turn| turn.turn_id == turn_id)
+                {
+                    return Err(PiError::invalid(
+                        "encrypted turn end does not match an active turn",
+                    ));
+                }
+                // Prefer the original entry. On pre-I/O capacity rejection,
+                // fall back to the existing outcome without optional data.
+                let encoded = match self.encode_end(entry) {
+                    Err(err)
+                        if matches!(
+                            err.kind(),
+                            PiErrorKind::EntryTooLarge | PiErrorKind::FileTooLarge
+                        ) =>
+                    {
+                        entry.custom = Some(terminal_custom(turn_id, outcome)?);
+                        self.encode_end(entry)?
+                    }
+                    result => result?,
+                };
+                self.journal
+                    .append_redacted(&encoded)
+                    .map_err(append_error)?;
+                self.active = None;
+                encoded
+            }
+        };
+        Ok(encoded.len() as i64 + 1)
+    }
+
+    fn encode_end(&self, entry: &PiEntry) -> Result<Vec<u8>, PiError> {
+        let encoded = encode_pi_record(PiRecord::Entry(entry))?;
+        self.journal
+            .check_append(encoded.len(), None)
+            .map_err(append_error)?;
+        Ok(encoded)
+    }
+}
+
+impl TerminalReservation {
+    fn new(turn_id: String) -> Result<Self, PiError> {
+        // A Start and all subsequent store-generated Pi IDs are eight hex
+        // digits; UTC RFC3339 timestamps are at most 30 ASCII bytes. Encode
+        // every outcome to account for the Pi envelope and turn-ID escaping.
+        let mut template = PiEntry::new(
+            "custom",
+            "00000000",
+            Some("00000001".into()),
+            "2000-01-01T00:00:00.123456789Z",
+        );
+        let mut encoded_len = 0;
+        for outcome in [
+            TurnOutcome::Completed,
+            TurnOutcome::Failed,
+            TurnOutcome::Cancelled,
+        ] {
+            template.custom = Some(terminal_custom(turn_id.clone(), outcome)?);
+            encoded_len = encoded_len.max(encode_pi_record(PiRecord::Entry(&template))?.len());
+        }
+        Ok(Self {
+            turn_id,
+            encoded_len,
+        })
+    }
+}
+
+fn terminal_custom(turn_id: String, outcome: TurnOutcome) -> Result<PiCustom, PiError> {
+    Ok(PiCustom {
+        custom_type: TURN_CUSTOM_TYPE.into(),
+        data: Some(raw_value(encode_turn_record(&TurnRecord::ended(
+            turn_id, outcome,
+        )))?),
+    })
+}
+
+fn append_error(error: JournalError) -> PiError {
+    match error {
+        JournalError::TooLarge => PiError::size(PiErrorKind::FileTooLarge, MAX_CONTAINER_BYTES),
+        JournalError::Codec(CodecError::LimitExceeded) => {
+            PiError::size(PiErrorKind::EntryTooLarge, MAX_RECORD_BYTES)
+        }
+        error => PiError::fatal(error),
+    }
+}
 
 impl Store {
     /// Creates an encrypted Pi transcript in an existing pinned directory.
@@ -48,7 +200,9 @@ impl Store {
             state.entry_ids = entries.iter().map(|entry| entry.id.clone()).collect();
             state.entries = entries;
             state.file_bytes = file_bytes;
-            state.file = Some(StoreJournal::Passphrase(Box::new(journal)));
+            state.file = Some(StoreJournal::Passphrase(Box::new(PassphraseJournal::new(
+                journal,
+            ))));
         }
         Ok(store)
     }
@@ -90,7 +244,7 @@ impl Store {
             decoded.entries,
             OpenedJournal {
                 path: encrypted_path(directory, id),
-                file: StoreJournal::Passphrase(Box::new(journal)),
+                file: StoreJournal::Passphrase(Box::new(PassphraseJournal::new(journal))),
                 file_bytes: bytes.len() as i64,
             },
             driver,

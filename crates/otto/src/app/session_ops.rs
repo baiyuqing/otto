@@ -26,6 +26,9 @@ impl Controller {
 
     /// Session replacement shares the ordinary operation's admission rule.
     pub(super) fn begin_replacement(&self) -> Result<Admission<'_>, String> {
+        if self.builder.transcript_only() {
+            return Err("session management is unavailable for encrypted transcripts".into());
+        }
         self.begin_operation()
     }
 

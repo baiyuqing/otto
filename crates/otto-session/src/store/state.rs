@@ -308,14 +308,33 @@ impl StoreState {
 
     /// Encodes, size-checks, durably writes and records one entry.
     pub(crate) fn append_entry(&mut self, entry: PiEntry, entry_id: String) -> Result<(), PiError> {
-        let encoded = encode_pi_record(PiRecord::Entry(&entry))?;
-        let record_bytes = self.reserve(&encoded)?;
-        self.write_record(&encoded)?;
+        let mut entry = entry;
+        let record_bytes = self.write_entry(&mut entry)?;
         self.entries.push(entry);
         self.entry_ids.insert(entry_id.clone());
         self.leaf_id = Some(entry_id);
         self.file_bytes += record_bytes;
         Ok(())
+    }
+
+    fn write_entry(&mut self, entry: &mut PiEntry) -> Result<i64, PiError> {
+        #[cfg(feature = "draft-encrypted-sessions")]
+        if matches!(self.file, Some(StoreJournal::Passphrase(_)))
+            && entry
+                .custom
+                .as_ref()
+                .is_some_and(|custom| custom.custom_type == otto_core::session::TURN_CUSTOM_TYPE)
+        {
+            self.check_lease()?;
+            if let Some(StoreJournal::Passphrase(journal)) = self.file.as_mut() {
+                let result = journal.append_turn(entry);
+                return self.record_write_result(result);
+            }
+        }
+        let encoded = encode_pi_record(PiRecord::Entry(entry))?;
+        let record_bytes = self.reserve(&encoded)?;
+        self.write_record(&encoded)?;
+        Ok(record_bytes)
     }
 
     /// Rejects a record that would push the file past its cap.
@@ -351,36 +370,24 @@ impl StoreState {
     pub(crate) fn write_record(&mut self, encoded: &[u8]) -> Result<(), PiError> {
         self.check_lease()?;
         let result = match self.file.as_mut() {
-            Some(StoreJournal::Plaintext(file)) => {
-                write_pi_record(file.as_mut(), encoded).map(|_| ())
-            }
+            Some(StoreJournal::Plaintext(file)) => write_pi_record(file.as_mut(), encoded)
+                .map(|_| ())
+                .map_err(PiError::fatal),
             #[cfg(feature = "draft-encrypted-sessions")]
-            Some(StoreJournal::Passphrase(journal)) => match journal.append_redacted(encoded) {
-                Ok(()) => Ok(()),
-                Err(crate::encrypted::journal::JournalError::TooLarge) => {
-                    return Err(PiError::size(
-                        PiErrorKind::FileTooLarge,
-                        crate::encrypted::MAX_CONTAINER_BYTES,
-                    ));
-                }
-                Err(crate::encrypted::journal::JournalError::Codec(
-                    crate::encrypted::CodecError::LimitExceeded,
-                )) => {
-                    return Err(PiError::invalid(
-                        "encrypted journal record or count limit exceeded",
-                    ));
-                }
-                Err(error) => Err(PiError::other(error.to_string())),
-            },
-            None => Err(PiError::other(
+            Some(StoreJournal::Passphrase(journal)) => journal.append(encoded),
+            None => Err(PiError::fatal(
                 "write session record: session file is not open",
             )),
         };
-        if let Err(error) = result {
-            let fatal = PiError::fatal(error);
-            self.fatal = Some(fatal.clone());
-            return Err(fatal);
+        self.record_write_result(result)
+    }
+
+    fn record_write_result<T>(&mut self, result: Result<T, PiError>) -> Result<T, PiError> {
+        if let Err(error) = &result
+            && error.kind() == PiErrorKind::FatalPersistence
+        {
+            self.fatal = Some(error.clone());
         }
-        Ok(())
+        result
     }
 }

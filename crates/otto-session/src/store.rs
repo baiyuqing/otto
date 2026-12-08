@@ -206,7 +206,7 @@ pub(crate) struct StoreState {
 pub(crate) enum StoreJournal {
     Plaintext(Box<dyn JournalFile>),
     #[cfg(feature = "draft-encrypted-sessions")]
-    Passphrase(Box<crate::encrypted::journal::Journal<'static>>),
+    Passphrase(Box<passphrase::PassphraseJournal>),
 }
 
 impl StoreJournal {

@@ -20,14 +20,15 @@ impl Builder {
         let client = self.provider_client(runtime)?;
         // Disabling conversational delegation must not disable named workflow
         // execution: the internal workflow runner always has sub-agents.
-        let agents_enabled = !include_parent_tools
-            || otto_core::config::resolve_agents(
-                &self.config,
-                &self.environment,
-                &self.workspace_path,
-            )
-            .map_err(|error| error.to_string())?
-            .enabled;
+        let agents_enabled = !self.transcript_only
+            && (!include_parent_tools
+                || otto_core::config::resolve_agents(
+                    &self.config,
+                    &self.environment,
+                    &self.workspace_path,
+                )
+                .map_err(|error| error.to_string())?
+                .enabled);
         // Resource creation depends on configuration only, not on whether this
         // runner's provider is available: the first runner of a session may
         // have a closed redaction boundary while a later model does not.
@@ -85,8 +86,11 @@ impl Builder {
                 redactor: redactor.clone(),
             }));
         }
-        let plugins =
-            crate::plugin::Snapshot::load(Path::new(&self.home), &self.config, &self.environment);
+        let plugins = if self.transcript_only {
+            crate::plugin::Snapshot::default()
+        } else {
+            crate::plugin::Snapshot::load(Path::new(&self.home), &self.config, &self.environment)
+        };
         let extensions = self.plugin_runtime(&plugins, &redaction_values)?;
         let memory_client = self
             .runner_memory_client(&plugins, &extensions, runtime, warnings)
@@ -208,7 +212,9 @@ impl Builder {
         }
         mark_build_trace(&mut trace, "runner/catalogs");
         let (mcp_connected, connecting_mcp): (&[crate::runtime::wiring::ConnectedServer], _) =
-            if connect_mcp {
+            if self.transcript_only {
+                (&[][..], None)
+            } else if connect_mcp {
                 let session_mcp = self
                     .session_mcp(
                         &resources,
@@ -261,7 +267,6 @@ impl Builder {
             _ => {}
         }
         mark_build_trace(&mut trace, "runner/provider");
-
         // The workspace context runs `git status` through the sandbox, so it
         // may only reach the executor when both the boundary is open and a
         // bash tool exists to hold it.
@@ -305,20 +310,24 @@ impl Builder {
         ) {
             child_tools = guard.tools(child_tools);
         }
-        let subagents = self.build_subagents(
-            &mut tools,
-            &catalogs,
-            &client,
-            &redaction_values,
-            &redactor,
-            runtime,
-            session,
-            self.child_prompt_for(runtime, &endpoint_host, &prompt_tail),
-            child_tools,
-            Some(extensions.clone()),
-            Some(hook_guard.clone()),
-            warnings,
-        )?;
+        let subagents = if self.transcript_only {
+            None
+        } else {
+            self.build_subagents(
+                &mut tools,
+                &catalogs,
+                &client,
+                &redaction_values,
+                &redactor,
+                runtime,
+                session,
+                self.child_prompt_for(runtime, &endpoint_host, &prompt_tail),
+                child_tools,
+                Some(extensions.clone()),
+                Some(hook_guard.clone()),
+                warnings,
+            )?
+        };
         if let Some(runner) = &subagents {
             runner.bind_output_logs(Arc::clone(&output_logs));
             runner.bind_scratch_root(
@@ -348,7 +357,7 @@ impl Builder {
         if let Some(journal) = self.session_journal(session, "turns.json", warnings) {
             task_control.set_turn_queue_journal(journal);
         }
-        if self.boundary_allows_dynamic(Some(runtime)) {
+        if !self.transcript_only && self.boundary_allows_dynamic(Some(runtime)) {
             tools.push(Box::new(crate::tool::approval::RequestApproval {
                 service: self.approvals.clone(),
                 scope: otto_core::approval::Scope {
@@ -439,6 +448,9 @@ impl Builder {
         ) {
             tools = guard.tools(tools);
         }
+        if self.transcript_only {
+            tools.clear();
+        }
         let authorization_run = Arc::new(Mutex::new(String::new()));
         let registry =
             Registry::new(tools).map_err(|error| format!("create tool registry: {error}"))?;
@@ -499,7 +511,7 @@ impl Builder {
             .set_managed_policy(&self.workspace_path, forced)
             .map_err(|error| error.to_string())?;
         let mut review_provider: Option<Arc<dyn crate::approval::reviewer::ReviewProvider>> = None;
-        if !session.header().id.is_empty() {
+        if !self.transcript_only && !session.header().id.is_empty() {
             let review_runtime = match self.config.approval.reviewer_model.as_deref() {
                 Some(selector) => self
                     .resolve_model(selector)
@@ -557,7 +569,7 @@ impl Builder {
             &serde_json::to_string(&self.config.approval).map_err(|error| error.to_string())?,
         );
         review_context.refresh_digest();
-        if !session.header().id.is_empty() {
+        if !self.transcript_only && !session.header().id.is_empty() {
             self.approvals
                 .set_review_context(
                     &self.workspace_path,

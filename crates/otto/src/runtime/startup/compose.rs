@@ -6,6 +6,8 @@ pub struct ComposeOptions {
     pub memory_extension: Option<super::super::wiring::MemoryExtension>,
     pub sandbox_driver_override: Option<String>,
     pub no_session: bool,
+    /// Do not create secondary diagnostic or conversation-derived stores.
+    pub transcript_only: bool,
     /// `otto --prompt`: every turn is unattended.
     pub headless: bool,
     pub overrides: Overrides,
@@ -38,10 +40,11 @@ pub fn compose(
     let config_file = &loaded.config;
     let environment = &configured.environment;
     let home = &loaded.home;
-    if options
-        .logger
-        .enable_diagnostics(Path::new(home), crate::VERSION)
-        .is_err()
+    if !options.transcript_only
+        && options
+            .logger
+            .enable_diagnostics(Path::new(home), crate::VERSION)
+            .is_err()
     {
         let _ = writeln!(stderr, "warning: diagnostic file logging unavailable");
     }
@@ -64,28 +67,42 @@ pub fn compose(
         Ok(config) => config,
         Err(error) => return Err(error.to_string()),
     };
-    let usage = match storage.usage(&Path::new(home).join(".otto/usage.db")) {
-        Ok(store) => Some(store),
-        Err(_) => {
-            let _ = writeln!(
-                stderr,
-                "warning: usage store unavailable, continuing without usage history"
-            );
-            None
+    let usage = if options.transcript_only {
+        None
+    } else {
+        match storage.usage(&Path::new(home).join(".otto/usage.db")) {
+            Ok(store) => Some(store),
+            Err(_) => {
+                let _ = writeln!(
+                    stderr,
+                    "warning: usage store unavailable, continuing without usage history"
+                );
+                None
+            }
         }
     };
-    let task_recorder = match storage.tasks(&Path::new(home).join(".otto/tasks.db")) {
-        Ok(store) => Some(store),
-        Err(_) => {
-            let _ = writeln!(
-                stderr,
-                "warning: task history store unavailable, continuing without task recording"
-            );
-            None
+    let task_recorder = if options.transcript_only {
+        None
+    } else {
+        match storage.tasks(&Path::new(home).join(".otto/tasks.db")) {
+            Ok(store) => Some(store),
+            Err(_) => {
+                let _ = writeln!(
+                    stderr,
+                    "warning: task history store unavailable, continuing without task recording"
+                );
+                None
+            }
         }
     };
-    let schedule = open_schedule(storage, home, &mut *stderr);
-    let skill_checker = skill_checker(storage, config_file, environment, home, &mut *stderr);
+    let (schedule, skill_checker) = if options.transcript_only {
+        (None, None)
+    } else {
+        (
+            open_schedule(storage, home, &mut *stderr),
+            skill_checker(storage, config_file, environment, home, &mut *stderr),
+        )
+    };
     let approvals = match storage
         .approvals(&Path::new(home).join(".otto/approvals.db"))
         .and_then(crate::approval::Service::from_store)
@@ -126,12 +143,15 @@ pub fn compose(
         logger: options.logger,
         parent_tool_factory: crate::runtime::builder::ParentToolSlot::default(),
     });
-    let builder = Builder::for_workspace(
+    let mut builder = Builder::for_workspace(
         shared,
         Arc::clone(&prepared.workspace),
         workspace_path.to_string(),
         mcp_config,
     );
+    if options.transcript_only {
+        builder.restrict_to_transcript();
+    }
     Ok(Composed {
         builder,
         sandbox_settings,

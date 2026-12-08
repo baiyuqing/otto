@@ -588,7 +588,8 @@ async fn apply_input<B: Backend>(
                     app.transcript_selection.reset();
                     app.selection = None;
                     app.show_details = !app.show_details;
-                } else if let Some(text) = apply_selection(app, terminal, phase, col, row)?
+                } else if !app.transcript_only
+                    && let Some(text) = apply_selection(app, terminal, phase, col, row)?
                     && let Err(error) = selection::copy(&text)
                 {
                     app.push_system(format!("copy: {error}"));

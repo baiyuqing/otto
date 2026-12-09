@@ -166,7 +166,7 @@ impl App {
             }
             return self.actions.pop_front();
         }
-        if !self.transcript_only && self.observer.bindings.workflow(key) {
+        if self.observer.bindings.workflow(key) {
             if !self.has_surface() {
                 if matches!(&self.screen, Screen::Workflow(_)) {
                     self.workflow_close();
@@ -216,7 +216,7 @@ impl App {
             self.handle_scroll_key(&key);
             return None;
         }
-        if !self.transcript_only && self.image_draft_key(key) {
+        if self.image_draft_key(key) {
             return None;
         }
         let suggestions = self.suggestions();

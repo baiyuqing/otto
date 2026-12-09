@@ -11,20 +11,6 @@ impl App {
         _cancel: &CancellationToken,
     ) -> Option<Action> {
         self.composer_notice = None;
-        if self.transcript_only && line.starts_with('/') {
-            let name = line.split_whitespace().next().unwrap_or_default();
-            if matches!(name, "/exit" | "/quit") && line.trim() == name {
-                return Some(Action::Exit);
-            }
-            // `/resume` reopens another encrypted transcript with the process
-            // passphrase; the controller rejects any other target.
-            if name != "/resume" {
-                self.push_system(
-                    "command unavailable for encrypted transcripts (use /resume or /quit)",
-                );
-                return None;
-            }
-        }
         if line.starts_with('/') {
             let (name, args) = line
                 .trim()
@@ -177,8 +163,7 @@ impl App {
         cancel: &CancellationToken,
     ) -> Option<Action> {
         let current = self.composer.input.iter().collect::<String>();
-        if !self.transcript_only
-            && let Backend::Local(controller) = backend
+        if let Backend::Local(controller) = backend
             && self.attach_image_command(controller, &current)
         {
             return None;
@@ -186,9 +171,7 @@ impl App {
         if !self.draft_images.is_empty() && !current.starts_with('/') {
             return self.submit_image_draft();
         }
-        if !self.transcript_only
-            && let Backend::Local(controller) = backend
-        {
+        if let Backend::Local(controller) = backend {
             if current.trim() == "/inputs" {
                 match controller.input_submissions() {
                     Ok(records) => {

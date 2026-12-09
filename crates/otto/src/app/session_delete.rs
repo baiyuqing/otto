@@ -12,6 +12,8 @@ impl Controller {
     }
 
     pub async fn delete_session_classified(&self, path: &str) -> Result<(), PiError> {
+        self.refuse_with_passphrase_transcripts()
+            .map_err(PiError::other)?;
         let requested = canonical_session_path(path);
         let is_current = {
             let state = self.lock();
@@ -60,6 +62,8 @@ impl Controller {
     }
 
     async fn delete_current_classified(&self) -> Result<(), PiError> {
+        self.refuse_with_passphrase_transcripts()
+            .map_err(PiError::other)?;
         let admission = self.admit_session_operation()?;
         if !self.dynamic_content {
             return Err(PiError::other(PERSISTENCE_DISABLED));

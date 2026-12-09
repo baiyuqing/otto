@@ -6,8 +6,9 @@ pub struct ComposeOptions {
     pub memory_extension: Option<super::super::wiring::MemoryExtension>,
     pub sandbox_driver_override: Option<String>,
     pub no_session: bool,
-    /// Do not create secondary diagnostic or conversation-derived stores.
-    pub transcript_only: bool,
+    /// Write passphrase-encrypted transcripts; see
+    /// [`Builder::use_passphrase_transcripts`].
+    pub passphrase_transcripts: bool,
     /// `otto --prompt`: every turn is unattended.
     pub headless: bool,
     pub overrides: Overrides,
@@ -40,11 +41,10 @@ pub fn compose(
     let config_file = &loaded.config;
     let environment = &configured.environment;
     let home = &loaded.home;
-    if !options.transcript_only
-        && options
-            .logger
-            .enable_diagnostics(Path::new(home), crate::VERSION)
-            .is_err()
+    if options
+        .logger
+        .enable_diagnostics(Path::new(home), crate::VERSION)
+        .is_err()
     {
         let _ = writeln!(stderr, "warning: diagnostic file logging unavailable");
     }
@@ -67,42 +67,30 @@ pub fn compose(
         Ok(config) => config,
         Err(error) => return Err(error.to_string()),
     };
-    let usage = if options.transcript_only {
-        None
-    } else {
-        match storage.usage(&Path::new(home).join(".otto/usage.db")) {
-            Ok(store) => Some(store),
-            Err(_) => {
-                let _ = writeln!(
-                    stderr,
-                    "warning: usage store unavailable, continuing without usage history"
-                );
-                None
-            }
+    let usage = match storage.usage(&Path::new(home).join(".otto/usage.db")) {
+        Ok(store) => Some(store),
+        Err(_) => {
+            let _ = writeln!(
+                stderr,
+                "warning: usage store unavailable, continuing without usage history"
+            );
+            None
         }
     };
-    let task_recorder = if options.transcript_only {
-        None
-    } else {
-        match storage.tasks(&Path::new(home).join(".otto/tasks.db")) {
-            Ok(store) => Some(store),
-            Err(_) => {
-                let _ = writeln!(
-                    stderr,
-                    "warning: task history store unavailable, continuing without task recording"
-                );
-                None
-            }
+    let task_recorder = match storage.tasks(&Path::new(home).join(".otto/tasks.db")) {
+        Ok(store) => Some(store),
+        Err(_) => {
+            let _ = writeln!(
+                stderr,
+                "warning: task history store unavailable, continuing without task recording"
+            );
+            None
         }
     };
-    let (schedule, skill_checker) = if options.transcript_only {
-        (None, None)
-    } else {
-        (
-            open_schedule(storage, home, &mut *stderr),
-            skill_checker(storage, config_file, environment, home, &mut *stderr),
-        )
-    };
+    let (schedule, skill_checker) = (
+        open_schedule(storage, home, &mut *stderr),
+        skill_checker(storage, config_file, environment, home, &mut *stderr),
+    );
     let approvals = match storage
         .approvals(&Path::new(home).join(".otto/approvals.db"))
         .and_then(crate::approval::Service::from_store)
@@ -149,8 +137,8 @@ pub fn compose(
         workspace_path.to_string(),
         mcp_config,
     );
-    if options.transcript_only {
-        builder.restrict_to_transcript();
+    if options.passphrase_transcripts {
+        builder.use_passphrase_transcripts();
     }
     Ok(Composed {
         builder,

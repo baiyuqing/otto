@@ -1,4 +1,4 @@
-//! Port through which a transcript-only controller opens and lists
+//! Port through which an encrypted-transcript controller opens and lists
 //! passphrase-encrypted transcripts. The composition root implements it and
 //! holds the passphrase; the controller receives no key material.
 
@@ -11,17 +11,15 @@ use crate::runtime::builder::SharedSession;
 pub const ENCRYPTED_RESUME_REQUIRES_KEY: &str =
     "encrypted transcript resume requires OTTO_TRANSCRIPT_KEY";
 
-/// `resume_session` error for a path without the encrypted suffix in a
-/// transcript-only process: such a process never opens a plaintext session.
+/// `resume_session` error for a path without the encrypted suffix in an
+/// encrypted-transcript process: such a process never opens a plaintext session.
 pub const ENCRYPTED_RESUME_TARGET: &str =
     "an encrypted session can resume only another .jsonl.ottoenc transcript";
 
-/// The resumed transcript was created for another provider, profile or model.
-pub const ENCRYPTED_RUNTIME_MISMATCH: &str =
-    "encrypted transcript requires its original provider and model configuration";
-
+/// Creating, forking, archiving or deleting a session would write or move a
+/// plaintext transcript file, so an encrypted-transcript process refuses it.
 pub(crate) const ENCRYPTED_SESSION_MANAGEMENT_UNAVAILABLE: &str =
-    "session management is unavailable for encrypted transcripts";
+    "new, fork, archive and delete are unavailable for encrypted transcripts";
 
 /// Whether `path` names a passphrase-encrypted transcript, by its file suffix.
 pub fn is_encrypted_transcript(path: &str) -> bool {

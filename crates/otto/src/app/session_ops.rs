@@ -26,13 +26,20 @@ impl Controller {
 
     /// Session replacement shares the ordinary operation's admission rule.
     pub(super) fn begin_replacement(&self) -> Result<Admission<'_>, String> {
-        if self.builder.transcript_only() {
-            return Err(encrypted_transcripts::ENCRYPTED_SESSION_MANAGEMENT_UNAVAILABLE.into());
-        }
         self.begin_operation()
     }
 
-    /// The passphrase holder a transcript-only process resumes through.
+    /// Refuses an operation that would create, fork, archive or delete a
+    /// transcript file while transcripts are encrypted: those paths would
+    /// write or move plaintext session files.
+    pub(super) fn refuse_with_passphrase_transcripts(&self) -> Result<(), String> {
+        if self.builder.passphrase_transcripts() {
+            return Err(encrypted_transcripts::ENCRYPTED_SESSION_MANAGEMENT_UNAVAILABLE.into());
+        }
+        Ok(())
+    }
+
+    /// The passphrase holder an encrypted-transcript process resumes through.
     fn encrypted_transcripts(&self) -> Result<Arc<dyn EncryptedTranscripts>, String> {
         self.encrypted_transcripts.clone().ok_or_else(|| {
             encrypted_transcripts::ENCRYPTED_SESSION_MANAGEMENT_UNAVAILABLE.to_string()
@@ -40,6 +47,7 @@ impl Controller {
     }
 
     pub async fn new_session(&self) -> Result<(), String> {
+        self.refuse_with_passphrase_transcripts()?;
         let admission = self.begin_replacement()?;
         let runtime = self.current_runtime()?;
         let replacement = self.fresh_replacement(&runtime).await?;
@@ -103,7 +111,7 @@ impl Controller {
             .as_ref()
             .map(|current| current.session.path())
             .unwrap_or_default();
-        if self.builder.transcript_only() {
+        if self.builder.passphrase_transcripts() {
             let mut result = self.encrypted_transcripts()?.list(limit)?;
             let current = canonical_session_path(&current_path);
             for row in &mut result.sessions {
@@ -125,10 +133,11 @@ impl Controller {
     }
 
     /// Resuming the session already in force is a no-op that reports its path.
-    /// The `.jsonl.ottoenc` suffix selects the encrypted path: a transcript-only
-    /// process resumes only such files, and any other process rejects them.
+    /// The `.jsonl.ottoenc` suffix selects the encrypted path: an
+    /// encrypted-transcript process resumes only such files, and any other
+    /// process rejects them.
     pub async fn resume_session(&self, path: &str) -> Result<ResumeResult, String> {
-        let encrypted = if self.builder.transcript_only() {
+        let encrypted = if self.builder.passphrase_transcripts() {
             if !is_encrypted_transcript(path) {
                 return Err(ENCRYPTED_RESUME_TARGET.to_string());
             }
@@ -139,10 +148,7 @@ impl Controller {
             None
         };
         let requested = canonical_session_path(path);
-        let admission = match encrypted {
-            Some(_) => self.begin_operation()?,
-            None => self.begin_replacement()?,
-        };
+        let admission = self.begin_replacement()?;
         if !self.dynamic_content {
             return Err(PERSISTENCE_DISABLED.to_string());
         }
@@ -191,6 +197,7 @@ impl Controller {
     /// The places the current session can be forked, oldest first. A session
     /// with no file yet has none.
     pub fn fork_points(&self) -> Result<Vec<otto_core::session::ForkPoint>, String> {
+        self.refuse_with_passphrase_transcripts()?;
         let path = {
             let state = self.lock();
             if state.is_closed() {
@@ -226,6 +233,8 @@ impl Controller {
         id: Option<&str>,
         request_id: Option<&str>,
     ) -> Result<otto_session::Forked, ForkFailure> {
+        self.refuse_with_passphrase_transcripts()
+            .map_err(ForkFailure::Failed)?;
         let path = {
             let state = self.lock();
             if state.is_closed() {
@@ -283,6 +292,8 @@ impl Controller {
     }
 
     pub async fn archive_session_classified(&self, path: &str) -> Result<ArchiveResult, PiError> {
+        self.refuse_with_passphrase_transcripts()
+            .map_err(PiError::other)?;
         let requested = canonical_session_path(path);
         let is_current = {
             let state = self.lock();
@@ -329,6 +340,7 @@ impl Controller {
     /// runs before the swap, so a timer that fires between the two cannot write
     /// the sidecar back.
     pub async fn archive_current_session(&self) -> Result<ArchiveResult, String> {
+        self.refuse_with_passphrase_transcripts()?;
         self.archive_admitted(self.begin_replacement()?).await
     }
 

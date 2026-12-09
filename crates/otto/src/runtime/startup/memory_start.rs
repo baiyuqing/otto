@@ -160,7 +160,7 @@ pub async fn start(
             memory_extension: options.memory_extension,
             sandbox_driver_override: None,
             no_session: false,
-            transcript_only: false,
+            passphrase_transcripts: false,
             headless: false,
             overrides: options.overrides.clone(),
             explicit_config: options.explicit_config,

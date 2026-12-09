@@ -136,7 +136,6 @@ pub async fn run_process(
             || options.prompt_set
             || options.no_session
             || options.continue_last
-            || options.yolo
             || options.delete_target.is_some()
             || !options.archive_path.is_empty()
             || (!options.resume_path.is_empty() && !resume_encrypted))
@@ -351,7 +350,7 @@ pub async fn run_process(
             memory_extension,
             sandbox_driver_override: sandbox_driver_override.clone(),
             no_session: options.no_session || encrypted,
-            transcript_only: encrypted,
+            passphrase_transcripts: encrypted,
             // serve, acp and workflow commands also keep `Frontend::Once`.
             headless: frontend == Frontend::Once
                 && !options.serve
@@ -388,6 +387,8 @@ pub async fn run_process(
             .map(|transcripts| transcripts.open(&session_path))
         {
             Some(Ok(session)) => {
+                // The store's header carries the runtime the transcript
+                // recorded last, as a plaintext listing row does.
                 let header = session.header();
                 metadata = Some(RuntimeMetadata {
                     profile: header.profile,
@@ -447,16 +448,6 @@ pub async fn run_process(
         Err(message) => return fail(stderr, &message),
     };
 
-    if resume_encrypted
-        && metadata.as_ref().is_some_and(|saved| {
-            saved.provider != resolved.provider_type
-                || saved.profile != resolved.model_selector.to_string()
-                || saved.model != resolved.model
-        })
-    {
-        return fail(stderr, otto::app::ENCRYPTED_RUNTIME_MISMATCH);
-    }
-
     // The evaluation needs the provider and the redactor only: no sandbox and no memory.
     if let (Some(command), Some(roots)) = (&eval_command, &eval_roots) {
         return eval_gate::run(command, &builder, &resolved, roots, stdout, stderr, cancel).await;
@@ -466,7 +457,7 @@ pub async fn run_process(
     // server both need `/approve`); `load_workspace` always passes `true`,
     // because every workspace `otto serve` loads at runtime needs the same
     // support the startup workspace gets.
-    let elevate = !encrypted && (options.serve || options.acp || frontend != Frontend::Once);
+    let elevate = options.serve || options.acp || frontend != Frontend::Once;
     let composed = startup::compose_workspace_sandbox(
         &mut builder,
         &sandbox_settings,
@@ -503,16 +494,14 @@ pub async fn run_process(
         let _ = control.close().await;
         return fail(stderr, SESSION_OPERATION_UNAVAILABLE);
     }
-    if !encrypted
-        && let Err(message) = startup::open_memory(
-            &mut builder,
-            &prepared.memory_config,
-            &resolved,
-            dynamic_content,
-            &loaded.home,
-            stderr,
-        )
-    {
+    if let Err(message) = startup::open_memory(
+        &mut builder,
+        &prepared.memory_config,
+        &resolved,
+        dynamic_content,
+        &loaded.home,
+        stderr,
+    ) {
         let _ = control.close().await;
         return fail(stderr, &message);
     }
@@ -680,13 +669,12 @@ pub async fn run_process(
         return 130;
     }
 
-    let background_mcp = !encrypted
-        && frontend != Frontend::Once
+    let background_mcp = frontend != Frontend::Once
         && dynamic_content
         && builder.mcp.enabled
         && builder.mcp.servers.iter().any(|server| server.enabled);
     let trace_runner_build = startup_trace.is_enabled();
-    let runner_result = if encrypted || background_mcp {
+    let runner_result = if background_mcp {
         builder
             .build_runner_without_mcp_with_trace(&initial_session, &resolved, trace_runner_build)
             .await
@@ -761,7 +749,6 @@ pub async fn run_process(
     terminal::run(
         controller,
         frontend,
-        encrypted,
         background_mcp,
         &resolved,
         &lookup,

@@ -208,11 +208,20 @@ impl Compose for SessionComposer {
     }
 }
 
+/// Workflow step transcripts are written with the plaintext store
+/// (`AgentExecutor::execute`). A process that encrypts transcripts refuses
+/// workflows until those transcripts are encrypted too.
+pub const WORKFLOWS_UNAVAILABLE_FOR_ENCRYPTED_TRANSCRIPTS: &str =
+    "workflows are unavailable for encrypted transcripts";
+
 async fn compose_controller(
     builder: &Builder,
     runtime: &Runtime,
     stderr: &mut (dyn Write + Send),
 ) -> Result<Arc<Controller>, String> {
+    if builder.passphrase_transcripts() {
+        return Err(WORKFLOWS_UNAVAILABLE_FOR_ENCRYPTED_TRANSCRIPTS.to_string());
+    }
     let lock = lock_workspace(&builder.home, &builder.workspace_path)?;
     let definitions = disk_definitions(builder)?;
     let id = random_id().map_err(|error| format!("create workflow runtime id: {error}"))?;

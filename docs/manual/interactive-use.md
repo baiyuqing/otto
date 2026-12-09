@@ -347,51 +347,65 @@ OTTO_TRANSCRIPT_KEY="$otto_passphrase" otto
 unset otto_passphrase
 ```
 
-Otto prints the path to the `.jsonl.ottoenc` file. To resume, run the same
-sequence from the same workspace, replacing `otto` with
-`otto --resume "/path/to/session.jsonl.ottoenc"` with the same passphrase. As
-for a plaintext session, the resumed transcript continues with the model it
-recorded last. Keep the passphrase separately: Otto does not save it
-or use Keychain, and cannot recover a forgotten passphrase. Use a long, unique
-passphrase. A missing or incorrect passphrase stops the resume; Otto does not
-replace the transcript or start a plaintext session. With no passphrase set,
-ordinary `.jsonl` sessions work as before; existing files are not converted.
+Otto creates the `.jsonl.ottoenc` file with the first message and prints its
+path to stderr when it exits. To resume, run the same sequence from the same
+workspace, replacing `otto` with
+`otto --resume "/path/to/session.jsonl.ottoenc"` or `otto --continue`, with the
+same passphrase. As for a plaintext session, the resumed transcript continues
+with the model it recorded last. Keep the passphrase separately: Otto does not
+save it or use Keychain, and cannot recover a forgotten passphrase. Use a long,
+unique passphrase. A missing or incorrect passphrase stops the resume; Otto
+does not replace the transcript or start a plaintext session. With no
+passphrase set, ordinary `.jsonl` sessions work as before; existing files are
+not converted.
 
 This is local **at-rest** encryption, not end-to-end encryption. Otto decrypts
 history in memory and sends relevant context to the configured model provider
 as usual. Verify the provider endpoint before resuming.
 
-Only transcripts are encrypted. The local TUI and `--ui repl` otherwise work as
-without a passphrase: tools (including Bash, `write` and `edit`), MCP servers,
-plugins, sub-agents, memory, approvals, scheduled tasks, model switches, `/exit`
-and the other slash commands are available. Files that are not transcripts are
-written in plaintext as without a passphrase: Bash output logs under
-`.otto/tool-output/`, sub-agent reports under `.otto/reports/`,
-`~/.otto/approvals.db`, `~/.otto/tasks.db`, `~/.otto/usage.db` and the memory
-store.
+Only transcripts are encrypted. The local TUI, `--ui repl` and headless
+`--prompt` otherwise work as without a passphrase: tools (including Bash,
+`write` and `edit`), MCP servers, plugins, sub-agents, memory, approvals,
+scheduled tasks, model switches and the slash commands are available. `/new`,
+`/clear`, `--continue`, `/archive`, `--archive`, `/delete` and `otto delete`
+operate on `.jsonl.ottoenc` files; archive and delete open the file with the
+passphrase first, so a file encrypted with another passphrase is not moved or
+removed. Scheduled-task runs write encrypted transcripts too.
 
-Some parts are not yet persisted or available in this mode, so that no
-transcript is written in plaintext:
+Files that are not transcripts are written in plaintext, as without a
+passphrase:
 
-- Sub-agent and scheduled-task transcripts stay in memory and are lost when
-  Otto exits. A scheduled task created in this mode runs without the
-  authorization it was created with.
-- The session's queued-input, follow-up, inbox and reminder files are not
-  written, so queued inputs and sub-agent notifications do not survive a
-  restart.
+- The session sidecars beside the transcript: `<id>.inputs.json`,
+  `<id>.followups.json` and `<id>.turns.json` hold queued prompts,
+  `<id>.inbox.json` holds sub-agent results and other notifications, and
+  `<id>.reminders.json` holds reminders, each until it is delivered. These
+  can contain prompt and model text.
+- Bash output logs under `.otto/tool-output/`, sub-agent reports under
+  `.otto/reports/`, `~/.otto/approvals.db`, `~/.otto/tasks.db`,
+  `~/.otto/usage.db` and the memory store.
+
+Some parts are not yet available in this mode, so that no transcript is
+written in plaintext:
+
+- Sub-agent transcripts stay in memory and are lost when Otto exits.
+- `/fork` is refused: "fork is unavailable for encrypted transcripts".
 - Workflows are refused: "workflows are unavailable for encrypted transcripts".
 - `session_recall` lists only plaintext `.jsonl` sessions.
+- A transcript left mid-turn or with unanswered tool calls, for example after
+  Otto was killed while a tool ran, does not reopen: "interrupted encrypted
+  transcript cannot be resumed".
+- Listings show the session ID instead of the session name, because the name
+  is inside the encrypted records, so `otto delete` matches only the ID.
 
 In the TUI, `/resume` switches to another encrypted transcript of the same
 workspace without restarting. `/resume` alone lists the workspace's
-`.jsonl.ottoenc` files by file name, newest first, without decrypting them;
-`/resume <path>` opens the given file. Otto opens the file with the passphrase
-it read at startup and keeps that passphrase in process memory until it exits.
-A transcript encrypted with another passphrase or open in another Otto process
-does not open, and the current transcript stays in use. As in plaintext mode,
-the resumed transcript continues with the model in force. In encrypted mode
-`/resume` accepts only `.jsonl.ottoenc` paths; without `OTTO_TRANSCRIPT_KEY` it
-rejects them.
+`.jsonl.ottoenc` files by session ID, newest first, without decrypting them;
+`/resume <path>` opens the given file. Otto keeps the passphrase it read at
+startup in process memory until it exits. A transcript encrypted with another
+passphrase or open in another Otto process does not open, and the current
+transcript stays in use. As in plaintext mode, the resumed transcript continues
+with the model in force. In encrypted mode `/resume` accepts only
+`.jsonl.ottoenc` paths; without `OTTO_TRANSCRIPT_KEY` it rejects them.
 
 Selecting transcript text with the mouse in the TUI copies it as in plaintext
 mode: Otto passes the decrypted text to the clipboard helper (`pbcopy` on
@@ -399,12 +413,9 @@ macOS, or `wl-copy`, `xclip` or `xsel`), so the clipboard holds plaintext that
 the transcript encryption does not protect. Clipboard managers can keep a
 history of it, and macOS Universal Clipboard can send it to other devices.
 
-Commands that create, fork, archive or delete a transcript file (`/new`,
-`/clear`, `/fork`, `/archive`, `/delete`, `--continue`, `--archive`, `--delete`),
-`--no-session`, headless `--prompt`, and resuming a plaintext `.jsonl` session
-are refused in this mode until they have an encrypted path, so Otto never
-writes a plaintext transcript. `serve`, ACP and remote attach do not support
-encrypted transcripts. Start a new process to change the encryption setting.
+`serve`, ACP, remote attach and other subcommands do not support encrypted
+transcripts, and resuming a plaintext `.jsonl` session is refused in this
+mode. Start a new process to change the encryption setting.
 
 ## Frontends
 

@@ -60,9 +60,14 @@ pub async fn run_process(
             "transcript passphrase must be consumed by the Otto binary",
         );
     }
+    // Subcommands such as `workflow` or `mcp` do not run a transcript
+    // session; `delete` is session cleanup and goes through the encrypted
+    // session repository.
     if encrypted
         && (!cfg!(feature = "env-encrypted-transcripts")
-            || !args.first().is_none_or(|arg| arg.starts_with('-')))
+            || args
+                .first()
+                .is_some_and(|arg| !arg.starts_with('-') && arg != "delete"))
     {
         return fail(stderr, encrypted::UNSUPPORTED);
     }
@@ -129,18 +134,11 @@ pub async fn run_process(
     if resume_encrypted && !encrypted {
         return fail(stderr, otto::app::ENCRYPTED_RESUME_REQUIRES_KEY);
     }
-    if encrypted
-        && (options.attach
-            || options.serve
-            || options.acp
-            || options.prompt_set
-            || options.no_session
-            || options.continue_last
-            || options.delete_target.is_some()
-            || !options.archive_path.is_empty()
-            || (!options.resume_path.is_empty() && !resume_encrypted))
-    {
+    if encrypted && (options.attach || options.serve || options.acp) {
         return fail(stderr, encrypted::UNSUPPORTED);
+    }
+    if encrypted && !options.resume_path.is_empty() && !resume_encrypted {
+        return fail(stderr, otto::app::ENCRYPTED_RESUME_TARGET);
     }
     for warning in options.deprecation_warnings() {
         let _ = stderr.write_all(warning.as_bytes());
@@ -239,6 +237,16 @@ pub async fn run_process(
             Err(message) => return fail(stderr, &message),
         };
     let session_root = &prepared.session_root;
+    // The workspace identity exists from here on; each encrypted transcript
+    // is bound to it.
+    #[cfg(feature = "env-encrypted-transcripts")]
+    let storage = match passphrase {
+        Some(key) => match encrypted::storage(&workspace_path, key) {
+            Ok(storage) => Arc::new(storage),
+            Err(message) => return fail(stderr, message),
+        },
+        None => storage,
+    };
     let eval_roots = eval_command.as_ref().map(|_| {
         eval_gate::roots(
             session_root.clone(),
@@ -320,21 +328,6 @@ pub async fn run_process(
         }
     }
 
-    if encrypted && !matches!(frontend, Frontend::Repl | Frontend::Tui) {
-        return fail(stderr, encrypted::UNSUPPORTED);
-    }
-    #[cfg(feature = "env-encrypted-transcripts")]
-    let transcripts = match passphrase {
-        Some(key) => match encrypted::Location::resolve(session_root, &workspace_path) {
-            Ok(location) => Some(Arc::new(encrypted::Transcripts::new(
-                location,
-                workspace_path.to_string(),
-                key,
-            ))),
-            Err(message) => return fail(stderr, message),
-        },
-        None => None,
-    };
     let sandbox_driver_override = options.sandbox_set.then(|| options.sandbox.clone());
     // Stderr is free for serve, acp and workflow; the REPL, TUI and one-shot
     // frontends own the terminal or already print warnings there.
@@ -349,7 +342,7 @@ pub async fn run_process(
         startup::ComposeOptions {
             memory_extension,
             sandbox_driver_override: sandbox_driver_override.clone(),
-            no_session: options.no_session || encrypted,
+            no_session: options.no_session,
             passphrase_transcripts: encrypted,
             // serve, acp and workflow commands also keep `Frontend::Once`.
             headless: frontend == Frontend::Once
@@ -378,32 +371,7 @@ pub async fn run_process(
 
     let mut prepared_initial: Option<Box<dyn otto_session::PreparedSession>> = None;
     let mut metadata = None;
-    let encrypted_session: Option<SharedSession> = None;
-    #[cfg(feature = "env-encrypted-transcripts")]
-    let encrypted_session = if resume_encrypted {
-        use otto::app::EncryptedTranscripts as _;
-        match transcripts
-            .as_ref()
-            .map(|transcripts| transcripts.open(&session_path))
-        {
-            Some(Ok(session)) => {
-                // The store's header carries the runtime the transcript
-                // recorded last, as a plaintext listing row does.
-                let header = session.header();
-                metadata = Some(RuntimeMetadata {
-                    profile: header.profile,
-                    provider: header.provider,
-                    model: header.model,
-                });
-                Some(session)
-            }
-            Some(Err(message)) => return fail(stderr, &message),
-            None => return fail(stderr, encrypted::UNSUPPORTED),
-        }
-    } else {
-        encrypted_session
-    };
-    if !session_path.is_empty() && !encrypted {
+    if !session_path.is_empty() {
         let create_lease = match builder.create_lease() {
             Ok(create_lease) => create_lease,
             Err(error) => return fail(stderr, &builder.redact_error(&error, None)),
@@ -625,26 +593,8 @@ pub async fn run_process(
         return exit;
     }
 
-    let activated = if let Some(session) = encrypted_session {
-        Ok((session, Vec::new()))
-    } else if encrypted {
-        #[cfg(feature = "env-encrypted-transcripts")]
-        {
-            match transcripts.as_ref() {
-                Some(transcripts) => transcripts
-                    .create(&resolved)
-                    .map(|session| (session, Vec::new()))
-                    .map_err(str::to_owned),
-                None => Err(encrypted::UNSUPPORTED.to_owned()),
-            }
-        }
-        #[cfg(not(feature = "env-encrypted-transcripts"))]
-        {
-            Err(encrypted::UNSUPPORTED.to_owned())
-        }
-    } else {
-        activate_initial_session(&builder, prepared_initial, dynamic_content, &resolved).await
-    };
+    let activated =
+        activate_initial_session(&builder, prepared_initial, dynamic_content, &resolved).await;
     let (initial_session, warnings) = match activated {
         Ok(activated) => activated,
         Err(message) => {
@@ -653,13 +603,6 @@ pub async fn run_process(
         }
     };
     startup_trace.mark("session/activate");
-    if encrypted {
-        let _ = writeln!(
-            stderr,
-            "Encrypted transcript: {}",
-            initial_session.handle().path().escape_debug()
-        );
-    }
     for warning in &warnings {
         let _ = writeln!(stderr, "warning: {warning}");
     }
@@ -719,12 +662,6 @@ pub async fn run_process(
     let tail_redactor = boundary::secret_redactor(&builder.boundary_inputs(), Some(&resolved));
     let info = builder.runtime_info(&resolved);
     let controller = Controller::new(builder, dynamic_content, initial_session, runner, info);
-    #[cfg(feature = "env-encrypted-transcripts")]
-    let controller = match transcripts {
-        Some(transcripts) => controller
-            .with_encrypted_transcripts(transcripts as Arc<dyn otto::app::EncryptedTranscripts>),
-        None => controller,
-    };
     // One process sandbox serves every controller, so each one reports the live
     // state rather than the value captured when it was built.
     let controller = match &reloader {

@@ -227,6 +227,8 @@ impl Store {
                 enable_failover: None,
                 recovery: None,
                 deferred_custom_entries: Vec::new(),
+                #[cfg(feature = "draft-encrypted-sessions")]
+                passphrase_create: None,
             }),
         }
     }

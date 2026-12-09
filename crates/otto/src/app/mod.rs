@@ -124,8 +124,7 @@ use crate::sandbox::info::SandboxInfo;
 use crate::schedule::remind::Reminders;
 pub use channel::Channel;
 pub use encrypted_transcripts::{
-    ENCRYPTED_RESUME_REQUIRES_KEY, ENCRYPTED_RESUME_TARGET, EncryptedTranscripts,
-    is_encrypted_transcript,
+    ENCRYPTED_RESUME_REQUIRES_KEY, ENCRYPTED_RESUME_TARGET, is_encrypted_transcript,
 };
 use otto_session::{ArchiveResult, MAX_LIST_SESSIONS};
 
@@ -377,8 +376,6 @@ pub struct Controller {
     /// persist or display provider identity is then refused.
     dynamic_content: bool,
     sandbox: Option<Arc<dyn SandboxControl>>,
-    /// Set only when transcripts are encrypted; holds the passphrase.
-    encrypted_transcripts: Option<Arc<dyn EncryptedTranscripts>>,
     state: Mutex<State>,
     close_signal: Condvar,
     /// Cancels pending controller operations during close.
@@ -456,7 +453,6 @@ impl Controller {
             builder,
             dynamic_content,
             sandbox: None,
-            encrypted_transcripts: None,
             state: Mutex::new(State::new(Current::build(session, Arc::new(runner), info))),
             close_signal: Condvar::new(),
             close_cancel: CancellationToken::new(),
@@ -477,16 +473,6 @@ impl Controller {
     /// reload.
     pub fn with_sandbox_control(mut self, control: Arc<dyn SandboxControl>) -> Self {
         self.sandbox = Some(control);
-        self
-    }
-
-    /// Wires the passphrase holder an encrypted-transcript process resumes and lists
-    /// encrypted transcripts through.
-    pub fn with_encrypted_transcripts(
-        mut self,
-        transcripts: Arc<dyn EncryptedTranscripts>,
-    ) -> Self {
-        self.encrypted_transcripts = Some(transcripts);
         self
     }
 

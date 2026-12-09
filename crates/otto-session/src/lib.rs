@@ -19,6 +19,8 @@ mod legacy;
 mod list;
 mod list_for_delete;
 pub mod origin;
+#[cfg(feature = "draft-encrypted-sessions")]
+mod passphrase_repository;
 mod permanent_delete;
 mod posix_repository;
 pub(crate) mod prepared;
@@ -34,6 +36,10 @@ pub use fork::Forked;
 pub use fsops::workspace_key;
 pub use legacy::archive;
 pub use list::{MAX_LIST_SESSIONS, inspect, list, session_directory};
+#[cfg(feature = "draft-encrypted-sessions")]
+pub use passphrase_repository::{
+    CHILD_TRANSCRIPTS_UNAVAILABLE, FORK_UNAVAILABLE, OPEN_FAILED, PassphraseSessionRepository,
+};
 pub use posix_repository::PosixSessionRepository;
 pub use prepared::ArchiveResult;
 pub use prepared::Prepared;
@@ -48,6 +54,49 @@ pub use store::{Recovery, RecoveryCause, Store};
 /// File-name suffix of a passphrase-encrypted transcript, `<id>.jsonl.ottoenc`.
 /// Defined without the draft feature so callers can route a path by its name.
 pub const PASSPHRASE_TRANSCRIPT_SUFFIX: &str = ".jsonl.ottoenc";
+
+/// File-name suffix of a plaintext transcript, `<id>.jsonl`.
+pub const PLAINTEXT_TRANSCRIPT_SUFFIX: &str = ".jsonl";
+
+/// Both transcript suffixes, plaintext first.
+pub const TRANSCRIPT_SUFFIXES: [&str; 2] =
+    [PLAINTEXT_TRANSCRIPT_SUFFIX, PASSPHRASE_TRANSCRIPT_SUFFIX];
+
+/// The session stem of a transcript file name: `<id>` for `<id>.jsonl` and
+/// `<id>.jsonl.ottoenc`, `None` for any other name.
+pub fn transcript_stem(file_name: &str) -> Option<&str> {
+    file_name
+        .strip_suffix(PASSPHRASE_TRANSCRIPT_SUFFIX)
+        .or_else(|| file_name.strip_suffix(PLAINTEXT_TRANSCRIPT_SUFFIX))
+}
+
+/// `<directory>/<stem>` for the transcript at `transcript`: the directory of
+/// its sub-agent transcripts. Both transcript suffixes share the stem, so a
+/// sidecar or child directory has the same name in either mode. A path with
+/// another suffix loses only its last extension, as before both suffixes
+/// existed.
+pub fn transcript_stem_path(transcript: &std::path::Path) -> std::path::PathBuf {
+    match transcript
+        .file_name()
+        .and_then(|name| name.to_str())
+        .and_then(transcript_stem)
+    {
+        Some(stem) => transcript.with_file_name(stem),
+        None => transcript.with_extension(""),
+    }
+}
+
+/// `<directory>/<stem>.<extension>` for the transcript at `transcript`, such
+/// as `<id>.inbox.json`. See [`transcript_stem_path`].
+pub fn transcript_sidecar_path(
+    transcript: &std::path::Path,
+    extension: &str,
+) -> std::path::PathBuf {
+    let mut path = transcript_stem_path(transcript).into_os_string();
+    path.push(".");
+    path.push(extension);
+    path.into()
+}
 
 /// A session id is 32 lowercase hexadecimal characters. Checked before an id
 /// from a client becomes `<session directory>/<id>.jsonl`, so it cannot name

@@ -441,7 +441,7 @@ impl Runner {
         if path.is_empty() {
             return Vec::new();
         }
-        let children_dir = Path::new(&path).with_extension("");
+        let children_dir = otto_session::transcript_stem_path(Path::new(&path));
         let max_output_bytes = self
             .subagents
             .as_ref()

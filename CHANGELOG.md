@@ -14,16 +14,17 @@ See the [user manual](docs/user-manual.md) for current behavior and the
 - `session_recall` accepts an empty `refs` list when searching; reading still
   requires at least one reference.
 
-- Set `OTTO_TRANSCRIPT_KEY` to encrypt a new local TUI or REPL transcript as
-  `.jsonl.ottoenc`. Reopen it with the same passphrase and `--resume <path>`;
-  a missing or wrong passphrase never falls back to plaintext. In the TUI,
-  `/resume` switches to another encrypted transcript with the same passphrase,
-  which Otto keeps in memory until exit, and mouse selection copies the
-  decrypted text to the clipboard as plaintext. Only transcripts are
-  encrypted: tools, MCP, plugins, sub-agents, memory, approvals, scheduled
-  tasks and slash commands work as without a passphrase. Creating, forking,
-  archiving and deleting sessions and running workflows are not yet available
-  in this mode, and existing plaintext sessions are unchanged.
+- Set `OTTO_TRANSCRIPT_KEY` to encrypt new local TUI, REPL and `--prompt`
+  transcripts as `.jsonl.ottoenc`. Reopen one with the same passphrase and
+  `--resume <path>` or `--continue`; a missing or wrong passphrase never falls
+  back to plaintext. In the TUI, `/resume` switches to another encrypted
+  transcript with the same passphrase, which Otto keeps in memory until exit,
+  and mouse selection copies the decrypted text to the clipboard as
+  plaintext. Only transcripts are encrypted: tools, MCP, plugins, sub-agents,
+  memory, approvals, scheduled tasks, `/new`, archive, delete and the other
+  slash commands work as without a passphrase, and session sidecar files stay
+  plaintext. Fork, workflows and on-disk sub-agent transcripts are not yet
+  available in this mode, and existing plaintext sessions are unchanged.
 
 ## Weekly archive
 

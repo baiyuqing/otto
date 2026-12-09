@@ -9,7 +9,7 @@
 - [`src/repository.rs`](src/repository.rs) defines the repository contract; [`src/posix_repository.rs`](src/posix_repository.rs) provides its POSIX implementation.
 - [`src/lease.rs`](src/lease.rs) and [`src/event_log.rs`](src/event_log.rs) implement writer leasing and per-turn event logging; supporting modules are in `src/lease/` and `src/event_log/`.
 - [`src/workspace.rs`](src/workspace.rs) and `src/workspace/` manage workspace identity admission and move history.
-- [`src/encrypted.rs`](src/encrypted.rs) and `src/encrypted/` implement a default-off, developer-only encrypted-record draft. The codec is memory-only; its nested `journal` adapter alone performs pinned-filesystem I/O. Only the local TUI and REPL in `otto-cli` select this implementation, when `OTTO_TRANSCRIPT_KEY` is set; no server or remote frontend does.
+- [`src/encrypted.rs`](src/encrypted.rs) and `src/encrypted/` implement a default-off, developer-only encrypted-record draft. The codec is memory-only; its nested `journal` adapter alone performs pinned-filesystem I/O. Only the local TUI, REPL and `--prompt` in `otto-cli` select this implementation, through `PassphraseSessionRepository`, when `OTTO_TRANSCRIPT_KEY` is set; no server or remote frontend does.
 
 Dependencies are `otto-core` and `otto-platform`; `otto` imports this crate as `otto_session::...` without re-exporting it. Do not add provider, runtime, SQL, or `otto` dependencies here. Filesystem access uses `otto_platform::fsops`. Session history is append-only and compatible; the disk layout and lease files are shared across Otto processes. Read [`AGENTS.md`](AGENTS.md) before changing these contracts.
 
@@ -40,11 +40,24 @@ cache, Keychain or frontend authorization in this draft. The experimental native
 `Store` can create and reopen Pi transcripts with an explicit passphrase using
 `create_passphrase_transcript` and `open_passphrase_transcript`. Reopen validates
 the encrypted journal before parsing Pi records in memory and never falls back
-to plaintext. `list_passphrase_transcripts` lists `<id>.jsonl.ottoenc` files
-whose first bytes are the passphrase container marker, without deriving a key.
-The local TUI and REPL in `otto-cli` select this path when
-`OTTO_TRANSCRIPT_KEY` is set. It does not support recovery replay, child
-transcripts or session failover.
+to plaintext. `create_passphrase_lazy` writes nothing until the first durable
+write, as a plaintext lazy store does. `list_passphrase_transcripts` lists
+`<id>.jsonl.ottoenc` files whose first bytes are the passphrase container
+marker, without deriving a key.
+
+[`src/passphrase_repository.rs`](src/passphrase_repository.rs) implements
+`SessionRepository` over these transcripts for one workspace:
+`PassphraseSessionRepository` creates, lists, opens, archives, deletes and reads
+custom data of `.jsonl.ottoenc` files, and refuses plaintext paths, child
+transcripts and forks. Archive and delete share the plaintext implementation in
+`prepared.rs` and `permanent_delete.rs`, which take the expected suffix and the
+transcript identity from the caller; sidecars and the sub-agent directory use the
+session stem from `transcript_stem_path` / `transcript_sidecar_path`, which is
+`<id>` for both suffixes. Custom data is read without the journal lock, so a
+transcript its writer holds open can be read. The local TUI, REPL and `--prompt`
+in `otto-cli` select this repository when `OTTO_TRANSCRIPT_KEY` is set. It does
+not support recovery replay of interrupted turns, child transcripts, forks or
+session failover; the journal's exclusive lock is the single-writer guarantee.
 
 `SessionKey` imports exactly 32 bytes from a caller-owned authorized source (or
 uses OS randomness); its owned bytes, RustCrypto cipher keys and owned decrypted

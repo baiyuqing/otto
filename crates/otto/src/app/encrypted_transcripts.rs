@@ -1,10 +1,7 @@
-//! Port through which an encrypted-transcript controller opens and lists
-//! passphrase-encrypted transcripts. The composition root implements it and
-//! holds the passphrase; the controller receives no key material.
-
-use otto_core::session::ListResult;
-
-use crate::runtime::builder::SharedSession;
+//! Controller rules for passphrase-encrypted transcripts. The session
+//! repository the composition root installs holds the passphrase and
+//! performs every transcript operation; the controller receives no key
+//! material and only routes paths by their suffix.
 
 /// `resume_session` error for an encrypted path in a process started without
 /// a passphrase. Startup reports the same text for `--resume`.
@@ -16,25 +13,11 @@ pub const ENCRYPTED_RESUME_REQUIRES_KEY: &str =
 pub const ENCRYPTED_RESUME_TARGET: &str =
     "an encrypted session can resume only another .jsonl.ottoenc transcript";
 
-/// Creating, forking, archiving or deleting a session would write or move a
-/// plaintext transcript file, so an encrypted-transcript process refuses it.
-pub(crate) const ENCRYPTED_SESSION_MANAGEMENT_UNAVAILABLE: &str =
-    "new, fork, archive and delete are unavailable for encrypted transcripts";
+/// A fork writes a new transcript from another one; encrypted transcripts
+/// have no fork implementation yet.
+pub(crate) const ENCRYPTED_FORK_UNAVAILABLE: &str = "fork is unavailable for encrypted transcripts";
 
 /// Whether `path` names a passphrase-encrypted transcript, by its file suffix.
 pub fn is_encrypted_transcript(path: &str) -> bool {
     path.ends_with(otto_session::PASSPHRASE_TRANSCRIPT_SUFFIX)
-}
-
-/// Opens and lists the current workspace's encrypted transcripts with the
-/// passphrase the process was started with.
-pub trait EncryptedTranscripts: Send + Sync {
-    /// Opens the transcript at `reference` for appending. Derives the key, so
-    /// it blocks; call it off the async workers. Fails on a wrong passphrase,
-    /// a file outside the workspace session directory, or an active writer.
-    fn open(&self, reference: &str) -> Result<SharedSession, String>;
-
-    /// The workspace's encrypted transcripts, newest first, at most `limit`.
-    /// Rows carry only `path`, `id` and `modified`; nothing is decrypted.
-    fn list(&self, limit: usize) -> Result<ListResult, String>;
 }

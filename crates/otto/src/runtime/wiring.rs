@@ -679,7 +679,7 @@ fn child_sessions(parent: SharedSession, storage: Arc<super::storage::Storage>) 
 pub(crate) fn child_mailbox() -> crate::subagent::runner::ChildMailbox {
     Arc::new(|transcript: &str| {
         let mailbox = Arc::new(otto_core::mailbox::InMemoryMailbox::new(None));
-        let sidecar = Path::new(transcript).with_extension("inbox.json");
+        let sidecar = otto_session::transcript_sidecar_path(Path::new(transcript), "inbox.json");
         let warning = super::sidecar_mailbox::load(&mailbox, &sidecar);
         super::sidecar_mailbox::install(&mailbox, ".inbox.json", move || Some(sidecar.clone()));
         if let Some(warning) = warning {

@@ -1,23 +1,26 @@
 //! Irreversible, descriptor-confined session cleanup. Archive semantics stay separate.
 use super::{
-    list::{
-        inspect_opened_session, open_session_root_no_follow,
-        open_workspace_session_directory_no_follow,
-    },
+    list::{open_session_root_no_follow, open_workspace_session_directory_no_follow},
     prepared::validate_listed_candidate_path,
 };
 use otto_core::session::PiError;
-use otto_platform::fsops::{self, files::JournalFile};
+use otto_platform::fsops;
 use std::{fs::Metadata, path::Path};
 
+/// Deletes a transcript whose caller holds its exclusive lock, with its
+/// sidecars, sub-agent directory and lease directory. `suffix` is the
+/// transcript suffix the path must have; `identity` returns the session ID
+/// and recorded workspace of the locked transcript.
 pub(crate) fn delete_open_file(
     root: &Path,
     workspace: &str,
     path: &Path,
-    file: &mut dyn JournalFile,
+    suffix: &str,
     metadata: &Metadata,
+    identity: impl FnOnce(&str) -> Result<(String, String), PiError>,
 ) -> Result<(), PiError> {
-    let (_, workspace, basename, _) = validate_listed_candidate_path(root, workspace, path)?;
+    let (_, workspace, basename, _) =
+        validate_listed_candidate_path(root, workspace, path, suffix)?;
     let root_dir = open_session_root_no_follow(root)?;
     let (directory, _) = open_workspace_session_directory_no_follow(&root_dir, root, &workspace)?
         .ok_or_else(|| PiError::invalid("session directory no longer exists"))?;
@@ -29,8 +32,8 @@ pub(crate) fn delete_open_file(
     } else {
         (directory, basename)
     };
-    let (info, _) = inspect_opened_session(&path.to_string_lossy(), file, metadata)?;
-    if !crate::workspace::owns_session(&workspace, &info.cwd)? {
+    let (_, cwd) = identity(&path.to_string_lossy())?;
+    if !crate::workspace::owns_session(&workspace, &cwd)? {
         return Err(PiError::invalid(
             "session workspace does not match expected workspace",
         ));
@@ -44,8 +47,8 @@ pub(crate) fn delete_open_file(
         ));
     }
     let stem = basename
-        .strip_suffix(".jsonl")
-        .ok_or_else(|| PiError::invalid("session must be JSONL"))?;
+        .strip_suffix(suffix)
+        .ok_or_else(|| PiError::invalid("session must be a transcript file"))?;
     let mut names = vec![stem.to_string()];
     for suffix in [
         "reminders.json",

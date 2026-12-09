@@ -17,11 +17,13 @@ const FIRST_PROMPT: &str = "first turn synthetic plaintext marker";
 const FIRST_REPLY: &str = "first answer synthetic plaintext marker";
 const SECOND_PROMPT: &str = "second turn synthetic plaintext marker";
 const SECOND_REPLY: &str = "second answer synthetic plaintext marker";
+const THIRD_PROMPT: &str = "third turn synthetic plaintext marker";
+const THIRD_REPLY: &str = "third answer synthetic plaintext marker";
 const PASSPHRASE: &str = "synthetic transcript fixture passphrase";
 const WRONG_PASSPHRASE: &str = "different synthetic fixture passphrase";
 const PROVIDER_AUTH_ENV: &str = "OTTO_FIXTURE_PROVIDER_AUTH";
 
-fn command(home: &Path, workspace: &Path, key: Option<&str>, resume: Option<&Path>) -> Command {
+fn base_command(home: &Path, key: Option<&str>) -> Command {
     let mut command = Command::new(env!("CARGO_BIN_EXE_otto"));
     command
         .env_clear()
@@ -29,12 +31,16 @@ fn command(home: &Path, workspace: &Path, key: Option<&str>, resume: Option<&Pat
         .env("TMPDIR", home.join("tmp"))
         .env("PATH", "/usr/bin:/bin:/usr/sbin:/sbin")
         .env("SHELL", "/bin/sh")
-        .env(PROVIDER_AUTH_ENV, "synthetic-loopback-fixture")
-        .arg("--cwd")
-        .arg(workspace);
+        .env(PROVIDER_AUTH_ENV, "synthetic-loopback-fixture");
     if let Some(key) = key {
         command.env("OTTO_TRANSCRIPT_KEY", key);
     }
+    command
+}
+
+fn command(home: &Path, workspace: &Path, key: Option<&str>, resume: Option<&Path>) -> Command {
+    let mut command = base_command(home, key);
+    command.arg("--cwd").arg(workspace);
     if let Some(path) = resume {
         command.arg("--resume").arg(path);
     }
@@ -293,10 +299,8 @@ fn encrypted_repl_appends_context_and_rejects_resume_without_the_correct_key() {
 
 #[cfg(unix)]
 #[test]
-fn encrypted_default_tui_resumes_context_and_rejects_new_session() {
-    use binary_harness::pty::{
-        spawn, wait_for_raw_bytes, wait_for_screen_text, wait_for_screen_text_gone, wait_until,
-    };
+fn encrypted_default_tui_resumes_context() {
+    use binary_harness::pty::{spawn, wait_for_raw_bytes, wait_for_screen_text, wait_until};
 
     let fixture = fixture();
     let session_root = fixture.home.join(".otto/sessions");
@@ -327,14 +331,6 @@ fn encrypted_default_tui_resumes_context_and_rejects_new_session() {
             "\n",
             "Rex startup helper inherited the transcript key"
         );
-        if resume.is_some() {
-            // A new session would need an encrypted create path; the
-            // controller refuses it and the transcript stays in use.
-            master.write_all(b"/new\r").expect("type /new");
-            wait_for_screen_text(&shared, "unavailable for encrypted transcripts");
-            master.write_all(b"\x1b").expect("close the failed /new");
-            wait_for_screen_text_gone(&shared, "Esc back");
-        }
         write!(master, "{prompt}\r").expect("submit prompt");
         wait_for_screen_text(&shared, reply);
         wait_for_screen_text(&shared, "Enter no action · Esc no action");
@@ -371,12 +367,16 @@ fn encrypted_default_tui_resumes_context_and_rejects_new_session() {
 
 #[cfg(unix)]
 #[test]
-fn encrypted_tui_resumes_another_encrypted_transcript_in_session() {
+fn encrypted_tui_creates_new_sessions_and_resumes_another_encrypted_transcript() {
     use binary_harness::pty::{
         spawn, wait_for_raw_bytes, wait_for_screen_text, wait_for_screen_text_gone, wait_until,
     };
 
-    let fixture = fixture();
+    let fixture = fixture_with(vec![
+        text_reply(FIRST_REPLY),
+        text_reply(THIRD_REPLY),
+        text_reply(SECOND_REPLY),
+    ]);
     let Fixture {
         home, workspace, ..
     } = &fixture;
@@ -406,16 +406,34 @@ fn encrypted_tui_resumes_another_encrypted_transcript_in_session() {
     // The failed operation stays on its surface until dismissed.
     master.write_all(b"\x1b").expect("close the failed /resume");
     wait_for_screen_text_gone(&shared, "Esc back");
+    // The first message creates this TUI's encrypted transcript.
+    write!(master, "{THIRD_PROMPT}\r").expect("submit prompt");
+    wait_for_screen_text(&shared, THIRD_REPLY);
+    wait_for_screen_text(&shared, "Enter no action · Esc no action");
+    let written = files(&session_root);
+    let [(created_path, _)] = written
+        .iter()
+        .filter(|(path, bytes)| bytes.is_some() && !before.contains_key(*path))
+        .collect::<Vec<_>>()[..]
+    else {
+        panic!("expected the TUI's first message to create one transcript");
+    };
+    let created_path = created_path.clone();
+    let created_id = created_path
+        .file_name()
+        .and_then(|name| name.to_str())
+        .and_then(|name| name.strip_suffix(".jsonl.ottoenc"))
+        .expect("created encrypted transcript ID")
+        .to_owned();
+    // /new switches to a session that writes nothing until its first message.
     master.write_all(b"/new\r").expect("type /new");
-    wait_for_screen_text(&shared, "unavailable for encrypted transcripts");
-    master.write_all(b"\x1b").expect("close the failed /new");
-    wait_for_screen_text_gone(&shared, "Esc back");
-    // The picker lists both transcripts newest first; the one this TUI
-    // created is current. Select the older one.
+    wait_for_screen_text(&shared, "Session: ");
+    wait_for_screen_text_gone(&shared, "Loading…");
+    // The picker lists both transcripts newest first. Select the older one.
     master
         .write_all(b"/resume\r")
         .expect("open the resume picker");
-    wait_for_screen_text(&shared, "(current)");
+    wait_for_screen_text(&shared, &created_id);
     wait_for_screen_text(&shared, resumed_id);
     master
         .write_all(b"\x1b[B\r")
@@ -438,11 +456,13 @@ fn encrypted_tui_resumes_another_encrypted_transcript_in_session() {
     let added: Vec<_> = after
         .iter()
         .filter(|(path, bytes)| bytes.is_some() && !before.contains_key(*path))
+        .map(|(path, _)| path.clone())
         .collect();
-    let [(created_path, _)] = added.as_slice() else {
-        panic!("expected only the transcript the TUI created to be added");
-    };
-    assert!(created_path.to_string_lossy().ends_with(".jsonl.ottoenc"));
+    assert_eq!(
+        added,
+        [created_path],
+        "the empty /new session wrote a file, or a plaintext file was written"
+    );
     let appended = after[resumed].as_ref().expect("resumed transcript");
     assert!(
         appended.len() > original.len() && appended.starts_with(original),
@@ -454,6 +474,8 @@ fn encrypted_tui_resumes_another_encrypted_transcript_in_session() {
             FIRST_REPLY,
             SECOND_PROMPT,
             SECOND_REPLY,
+            THIRD_PROMPT,
+            THIRD_REPLY,
             PASSPHRASE,
         ] {
             assert!(
@@ -464,12 +486,6 @@ fn encrypted_tui_resumes_another_encrypted_transcript_in_session() {
             );
         }
     }
-    assert_resumed_context(
-        &fixture
-            .requests
-            .lock()
-            .expect("read captured provider requests"),
-    );
 }
 
 #[cfg(unix)]
@@ -629,11 +645,30 @@ fn encrypted_sub_agent_writes_no_plaintext_transcript() {
     );
     drop(requests);
     let entries = files(&session_root);
-    let (_, ciphertext) = only_transcript(&entries);
+    let transcripts: BTreeMap<_, _> = entries
+        .iter()
+        .filter(|(path, _)| path.to_string_lossy().ends_with(".jsonl.ottoenc"))
+        .map(|(path, bytes)| (path.clone(), bytes.clone()))
+        .collect();
+    let (transcript, ciphertext) = only_transcript(&transcripts);
+    let id = transcript
+        .file_name()
+        .and_then(|name| name.to_str())
+        .and_then(|name| name.strip_suffix(".jsonl.ottoenc"))
+        .expect("encrypted transcript ID");
     assert!(
         entries.values().filter(|bytes| bytes.is_none()).count() == 1,
-        "the session tree gained a directory beside the workspace directory"
+        "the session tree gained a sub-agent transcript directory"
     );
+    // The child's transcript stays in memory. Its finished-task notice waits
+    // in the parent's plaintext inbox sidecar until the next turn delivers it.
+    let inbox = transcript.with_file_name(format!("{id}.inbox.json"));
+    for (path, bytes) in &entries {
+        assert!(
+            bytes.is_none() || path == transcript || *path == inbox,
+            "unexpected file beside the encrypted transcript: {path:?}"
+        );
+    }
     for marker in [FIRST_PROMPT, CHILD_PROMPT, PASSPHRASE] {
         assert!(
             !ciphertext
@@ -642,4 +677,121 @@ fn encrypted_sub_agent_writes_no_plaintext_transcript() {
             "plaintext found in the encrypted transcript"
         );
     }
+}
+
+fn run_args(home: &Path, workspace: &Path, key: Option<&str>, args: &[&str]) -> Output {
+    let mut command = if args.first() == Some(&"delete") {
+        // `delete` must be the first argument and takes the workspace from
+        // the working directory.
+        let mut command = base_command(home, key);
+        command.current_dir(workspace);
+        command
+    } else {
+        command(home, workspace, key, None)
+    };
+    command
+        .args(args)
+        .stdin(Stdio::null())
+        .output()
+        .expect("run isolated otto")
+}
+
+#[test]
+fn encrypted_prompt_continue_archive_and_delete_use_encrypted_transcripts() {
+    let fixture = fixture();
+    let Fixture {
+        home, workspace, ..
+    } = &fixture;
+    let session_root = home.join(".otto/sessions");
+
+    let created = run_args(
+        home,
+        workspace,
+        Some(PASSPHRASE),
+        &["--prompt", FIRST_PROMPT],
+    );
+    assert_success(&created, FIRST_REPLY);
+    let before = files(&session_root);
+    let (path, _) = only_transcript(&before);
+    let path = path.to_path_buf();
+    let stderr = String::from_utf8_lossy(&created.stderr);
+    assert!(
+        stderr
+            .lines()
+            .any(|line| line.strip_prefix("Encrypted transcript: ") == path.to_str()),
+        "the transcript path was not reported at exit"
+    );
+
+    let continued = run_args(
+        home,
+        workspace,
+        Some(PASSPHRASE),
+        &["--continue", "--prompt", SECOND_PROMPT],
+    );
+    assert_success(&continued, SECOND_REPLY);
+    assert_encrypted_append(&before, &files(&session_root));
+    assert_resumed_context(
+        &fixture
+            .requests
+            .lock()
+            .expect("read captured provider requests"),
+    );
+
+    let id = path
+        .file_name()
+        .and_then(|name| name.to_str())
+        .and_then(|name| name.strip_suffix(".jsonl.ottoenc"))
+        .expect("encrypted transcript ID")
+        .to_owned();
+    // Archive and delete derive the key to check the transcript, so another
+    // passphrase cannot remove it.
+    for args in [
+        vec!["--archive", path.to_str().expect("UTF-8 path")],
+        vec!["delete", id.as_str(), "--force"],
+    ] {
+        let refused = run_args(home, workspace, Some(WRONG_PASSPHRASE), &args);
+        assert!(
+            !refused.status.success(),
+            "{args:?} succeeded with another passphrase"
+        );
+        assert!(
+            !String::from_utf8_lossy(&refused.stderr).contains("unexpected"),
+            "{args:?} was rejected as a command-line error"
+        );
+    }
+    assert!(path.exists());
+
+    let archived = run_args(
+        home,
+        workspace,
+        Some(PASSPHRASE),
+        &["--archive", path.to_str().expect("UTF-8 path")],
+    );
+    assert!(
+        archived.status.success(),
+        "archive failed: {}",
+        String::from_utf8_lossy(&archived.stderr)
+    );
+    let archived_path = path
+        .parent()
+        .expect("session directory")
+        .join("archive")
+        .join(path.file_name().expect("transcript name"));
+    assert!(!path.exists() && archived_path.exists());
+
+    let deleted = run_args(
+        home,
+        workspace,
+        Some(PASSPHRASE),
+        &["delete", &id, "--force"],
+    );
+    assert!(
+        deleted.status.success(),
+        "delete failed: {}",
+        String::from_utf8_lossy(&deleted.stderr)
+    );
+    assert!(
+        files(&session_root).values().all(Option::is_none),
+        "a session file remained after delete"
+    );
 }

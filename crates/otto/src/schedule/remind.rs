@@ -360,7 +360,7 @@ fn replace_private_typed(
 }
 
 /// Whether the session `sidecar` belongs to still has its own `<id>.jsonl`
-/// beside it, derived by stripping `suffix` (`.reminders.json` or
+/// or `<id>.jsonl.ottoenc` beside it, derived by stripping `suffix` (`.reminders.json` or
 /// `.inbox.json`) from `sidecar`'s file name to recover `id`. `true` when the
 /// name does not have the expected suffix, so a caller that is unsure never
 /// blocks a write on that account.
@@ -377,7 +377,9 @@ pub(crate) fn session_file_exists(sidecar: &Path, suffix: &str) -> bool {
     let Some(id) = name.strip_suffix(suffix) else {
         return true;
     };
-    sidecar.with_file_name(format!("{id}.jsonl")).exists()
+    otto_session::TRANSCRIPT_SUFFIXES
+        .iter()
+        .any(|transcript| sidecar.with_file_name(format!("{id}{transcript}")).exists())
 }
 
 /// The session's outstanding timers: what is armed, what is on disk, and how

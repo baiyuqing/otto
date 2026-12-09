@@ -187,7 +187,7 @@ impl Controller {
             .map_err(|_| Error::unavailable("resolve workflow transcript path failed"))?;
         let transcript_path = attempt_root
             .join(workspace_key)
-            .join(format!("{session_id}.jsonl"))
+            .join(format!("{session_id}{}", self.executor.transcript_suffix()))
             .to_string_lossy()
             .into_owned();
         let attempt_number = self.store.claim_ready(run_id, &step.id, &transcript_path)?;

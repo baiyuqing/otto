@@ -235,5 +235,19 @@ pub fn transcript(
     step: &str,
     attempt: Option<u32>,
 ) -> Result<Option<StepTranscript>, String> {
-    super::observer_transcript_projection::transcript(db, workspace, run, step, attempt)
+    transcript_with(db, workspace, run, step, attempt, None)
+}
+
+/// [`transcript`], also reading an encrypted `.jsonl.ottoenc` step transcript
+/// through `sessions`, the process's session repository. Without one, or with
+/// a repository that cannot decrypt it, such a file is `Missing`.
+pub fn transcript_with(
+    db: &Path,
+    workspace: &str,
+    run: &str,
+    step: &str,
+    attempt: Option<u32>,
+    sessions: Option<&dyn otto_session::SessionRepository>,
+) -> Result<Option<StepTranscript>, String> {
+    super::observer_transcript_projection::transcript(db, workspace, run, step, attempt, sessions)
 }

@@ -24,10 +24,10 @@ See the [user manual](docs/user-manual.md) for current behavior and the
   memory, approvals, scheduled tasks, `/new`, archive, delete and the other
   slash commands work as without a passphrase, and session sidecar files stay
   plaintext. Sub-agent transcripts are written encrypted beside the session
-  transcript, with a key derived from the session's key, and `/fork` writes a
-  new encrypted transcript. Workflows and resuming an interrupted sub-agent are
-  not yet available in this mode, and existing plaintext sessions are
-  unchanged.
+  transcript, with a key derived from the session's key, `/fork` writes a new
+  encrypted transcript, and workflows started from the session write
+  encrypted step transcripts. Resuming an interrupted sub-agent is not yet
+  available in this mode, and existing plaintext sessions are unchanged.
 
 ## Weekly archive
 

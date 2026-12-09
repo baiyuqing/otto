@@ -21,6 +21,7 @@ pub(crate) fn transcript(
     run: &str,
     step: &str,
     attempt: Option<u32>,
+    sessions: Option<&dyn otto_session::SessionRepository>,
 ) -> Result<Option<StepTranscript>, String> {
     let Some(connection) = open(db)? else {
         return Ok(None);
@@ -71,7 +72,7 @@ pub(crate) fn transcript(
     let projected = db
         .parent()
         .map(|parent| parent.join(SESSIONS_DIR))
-        .and_then(|root| project(&root, workspace, run, step, attempt, &stored));
+        .and_then(|root| project(&root, workspace, run, step, attempt, &stored, sessions));
     let (state, entries, truncated) = match projected {
         Some((entries, truncated)) => (TranscriptState::Available, entries, truncated),
         None => (TranscriptState::Missing, Vec::new(), false),
@@ -91,9 +92,9 @@ fn single_component(id: &str) -> bool {
     !matches!(id, "" | "." | "..") && !id.contains(['/', '\0'])
 }
 
-/// `[A-Za-z0-9_-]{1,128}.jsonl`
+/// `[A-Za-z0-9_-]{1,128}` followed by `.jsonl` or `.jsonl.ottoenc`.
 fn session_file_name(name: &str) -> bool {
-    name.strip_suffix(".jsonl").is_some_and(|stem| {
+    otto_session::transcript_stem(name).is_some_and(|stem| {
         (1..=128).contains(&stem.len())
             && stem
                 .bytes()
@@ -112,6 +113,7 @@ fn descend(mut directory: Dir, relative: &Path) -> Option<Dir> {
 }
 
 /// The projected entries and truncation flag, or `None` for any failure.
+/// An encrypted file is decrypted through `sessions`.
 fn project(
     root: &Path,
     workspace: &str,
@@ -119,6 +121,7 @@ fn project(
     step: &str,
     attempt: u32,
     stored: &str,
+    sessions: Option<&dyn otto_session::SessionRepository>,
 ) -> Option<(Vec<ObserverEntry>, bool)> {
     if !single_component(run) || !single_component(step) {
         return None;
@@ -162,9 +165,18 @@ fn project(
     if bytes.len() as u64 > MAX_TRANSCRIPT_BYTES {
         return None;
     }
+    // A plaintext file is parsed as read. Decryption verifies the records and
+    // leaves out an incomplete last one.
+    let jsonl = if file_name.ends_with(otto_session::PLAINTEXT_TRANSCRIPT_SUFFIX) {
+        std::borrow::Cow::Borrowed(bytes.as_slice())
+    } else {
+        sessions?
+            .transcript_jsonl(&directory.join(file_name), &bytes)
+            .ok()?
+    };
     // The writer may be appending: keep only complete lines.
-    let complete = bytes.iter().rposition(|byte| *byte == b'\n')? + 1;
-    let decoded = otto_core::session::decode_pi_file(&bytes[..complete]).ok()?;
+    let complete = jsonl.iter().rposition(|byte| *byte == b'\n')? + 1;
+    let decoded = otto_core::session::decode_pi_file(&jsonl[..complete]).ok()?;
     let leaf = decoded.entries.last().map_or("", |entry| entry.id.as_str());
     let (context, _) = otto_core::session::build_context(&decoded.entries, leaf).ok()?;
     let projection = Projection::transcript(&context.messages);

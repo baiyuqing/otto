@@ -185,12 +185,13 @@ pub(super) async fn local(
                     check_scope(&c.info(), &observer_scope)?;
                     let builder = c.builder();
                     let db = std::path::Path::new(&builder.home).join(".otto/workflows.db");
-                    otto::workflow::observer::transcript(
+                    otto::workflow::observer::transcript_with(
                         &db,
                         &builder.workspace_path,
                         &run,
                         &step,
                         None,
+                        Some(builder.storage.sessions()),
                     )
                     .map(|transcript| Reply::WorkflowTranscript {
                         run,

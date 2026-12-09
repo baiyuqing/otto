@@ -444,7 +444,8 @@ fn child_journal_is_keyed_from_its_parent_and_bound_to_its_name() {
     let name = format!("{stem}{PASSPHRASE_SUFFIX}");
     let bytes = fs::read(tmp.path().join(&name)).unwrap();
     assert!(!bytes.windows(TEXT.len()).any(|window| window == TEXT));
-    let Opened::Complete(_, records) = Journal::open_with_keys(&*root, &stem, WS, &keys).unwrap()
+    let Opened::Complete(_, records) =
+        Journal::open_with_keys(&*root, &stem, WS, &keys, &|_, _| true).unwrap()
     else {
         panic!("expected a complete child journal");
     };
@@ -459,7 +460,7 @@ fn child_journal_is_keyed_from_its_parent_and_bound_to_its_name() {
         &bytes,
     )
     .unwrap();
-    assert!(Journal::open_with_keys(&*root, CHILD_ID, WS, &keys).is_err());
+    assert!(Journal::open_with_keys(&*root, CHILD_ID, WS, &keys, &|_, _| true).is_err());
     assert!(decode_passphrase_bytes(&bytes, &format!("t2-{CHILD_ID}"), WS, &keys).is_ok());
     assert!(decode_passphrase_bytes(&bytes, &format!("t1-{ID}"), WS, &keys).is_err());
     let mut salted = bytes.clone();
@@ -510,7 +511,9 @@ fn a_torn_passphrase_journal_saves_its_suffix_and_appends_after_the_prefix() {
             .len(),
         2
     );
-    let Opened::TornTail(torn) = Journal::open_with_keys(&*root, ID, WS, &keys).unwrap() else {
+    let Opened::TornTail(torn) =
+        Journal::open_with_keys(&*root, ID, WS, &keys, &|_, _| true).unwrap()
+    else {
         panic!("expected a torn tail");
     };
     assert_eq!(torn.records().len(), 2);
@@ -523,7 +526,9 @@ fn a_torn_passphrase_journal_saves_its_suffix_and_appends_after_the_prefix() {
     assert_eq!(fs::read(&path).unwrap(), &full[..at_c]);
     journal.append_redacted(C).unwrap();
     drop(journal);
-    let Opened::Complete(_, rows) = Journal::open_with_keys(&*root, ID, WS, &keys).unwrap() else {
+    let Opened::Complete(_, rows) =
+        Journal::open_with_keys(&*root, ID, WS, &keys, &|_, _| true).unwrap()
+    else {
         panic!("expected a complete journal after the append");
     };
     let rows: Vec<&[u8]> = rows.iter().map(PlaintextRecord::as_bytes).collect();
@@ -538,7 +543,9 @@ fn a_torn_passphrase_journal_saves_its_suffix_and_appends_after_the_prefix() {
     damaged[at_b + length.start..at_b + length.end].copy_from_slice(&claimed.to_be_bytes());
     fs::write(&path, &damaged).unwrap();
     let saved_before = fs::read(&torn_path).unwrap();
-    let Opened::TornTail(torn) = Journal::open_with_keys(&*root, ID, WS, &keys).unwrap() else {
+    let Opened::TornTail(torn) =
+        Journal::open_with_keys(&*root, ID, WS, &keys, &|_, _| true).unwrap()
+    else {
         panic!("expected a torn tail");
     };
     let (journal, rows, _) = torn.discard_tail(&*root).unwrap();

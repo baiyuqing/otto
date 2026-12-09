@@ -467,3 +467,122 @@ fn an_encrypted_transcript_killed_during_a_tool_call_reopens_like_plaintext() {
         }
     }
 }
+
+#[test]
+fn an_encrypted_sub_agent_killed_during_a_tool_call_is_recovered_and_resumed() {
+    use std::time::{Duration, Instant};
+    const CHILD_PROMPT: &str = "synthetic child prompt marker";
+    const RESUME_PROMPT: &str = "synthetic child resume prompt marker";
+    let child_call = format!(r#"{{"prompt":"{CHILD_PROMPT}"}}"#);
+    let resume_call = format!(r#"{{"resume":"t1","prompt":"{RESUME_PROMPT}"}}"#);
+    let sleep = r#"{"command":"echo ran >> ran.txt; sleep 30"}"#;
+    // The parent and the child take the two Bash calls in either order.
+    let mut replies = vec![
+        tool_call_reply("call-agent", "agent", &child_call),
+        tool_call_reply("call-1", "bash", sleep),
+        tool_call_reply("call-2", "bash", sleep),
+        tool_call_reply("call-resume", "agent", &resume_call),
+    ];
+    replies.extend((0..8).map(|_| text_reply(SECOND_REPLY)));
+    let fixture = fixture_with(replies);
+    let Fixture {
+        home, workspace, ..
+    } = &fixture;
+    let mut child = command(home, workspace, Some(PASSPHRASE), None)
+        .args(["--sandbox", "off", "--prompt", FIRST_PROMPT])
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .spawn()
+        .expect("start isolated otto");
+    let evidence = workspace.join("ran.txt");
+    let deadline = Instant::now() + Duration::from_secs(30);
+    while fs::read_to_string(&evidence).map_or(0, |text| text.lines().count()) < 2 {
+        assert!(
+            Instant::now() < deadline,
+            "both bash commands did not start"
+        );
+        std::thread::sleep(Duration::from_millis(30));
+    }
+    child.kill().expect("kill otto");
+    child.wait().expect("wait for the killed otto");
+
+    let written = files(&home.join(".otto/sessions"));
+    let mut transcripts: Vec<_> = written
+        .keys()
+        .filter(|path| path.to_string_lossy().ends_with(".jsonl.ottoenc"))
+        .collect();
+    transcripts.sort_by_key(|path| path.components().count());
+    let [parent, sub_agent] = transcripts.as_slice() else {
+        panic!("expected the session transcript and one sub-agent transcript");
+    };
+
+    let resumed = run_repl(
+        home,
+        workspace,
+        Some(PASSPHRASE),
+        Some(parent),
+        SECOND_PROMPT,
+    );
+    assert_success(&resumed, SECOND_REPLY);
+    let stderr = String::from_utf8_lossy(&resumed.stderr);
+    for failure in ["unavailable", "failed to mark interrupted", "repair failed"] {
+        assert!(!stderr.contains(failure), "{stderr}");
+    }
+    let requests = fixture.requests.lock().expect("read requests");
+    assert!(
+        requests
+            .iter()
+            .skip(4)
+            .any(|body| body.contains(RESUME_PROMPT)),
+        "the interrupted sub-agent task was not resumed"
+    );
+    drop(requests);
+    assert_eq!(
+        fs::read_to_string(&evidence).expect("read evidence"),
+        "ran\nran\n",
+        "no interrupted command ran again"
+    );
+
+    // The child transcript records the interruption and the resumed attempt.
+    let sessions = otto_session::PassphraseSessionRepository::new(
+        &workspace.to_string_lossy(),
+        zeroize::Zeroizing::new(PASSPHRASE.as_bytes().to_vec()),
+    )
+    .expect("passphrase repository");
+    let (entries, messages) =
+        otto_session::SessionRepository::read_transcript(&sessions, sub_agent)
+            .expect("read the sub-agent transcript");
+    let custom = |kind: &str| {
+        entries
+            .iter()
+            .filter_map(|entry| entry.custom.as_ref())
+            .filter(|custom| custom.custom_type == kind)
+            .filter_map(|custom| custom.data.as_ref().map(|data| data.get().to_owned()))
+            .collect::<Vec<_>>()
+    };
+    assert!(
+        custom("otto.task_result")
+            .iter()
+            .any(|data| data.contains("interrupted"))
+    );
+    assert!(
+        custom("otto.task_attempt")
+            .iter()
+            .any(|data| data.contains("resumed"))
+    );
+    assert!(
+        messages
+            .iter()
+            .any(|message| message.text().contains(RESUME_PROMPT))
+    );
+    let bytes = fs::read(sub_agent).expect("read the sub-agent transcript");
+    for marker in [CHILD_PROMPT, RESUME_PROMPT, PASSPHRASE] {
+        assert!(
+            !bytes
+                .windows(marker.len())
+                .any(|window| window == marker.as_bytes()),
+            "plaintext found in the sub-agent transcript"
+        );
+    }
+}

@@ -110,11 +110,6 @@ pub(crate) fn transcript_jsonl<'a>(
     }
 }
 
-/// The error for repairing or resuming an interrupted encrypted child; the
-/// recovery of interrupted encrypted transcripts is not implemented.
-pub(crate) const ENCRYPTED_CHILD_RECOVERY_UNAVAILABLE: &str =
-    "recovery of an interrupted encrypted sub-agent transcript is unavailable";
-
 /// The numeric part of a `t<n>` task id, `0` for anything else, only used to
 /// order [`scan`]'s results.
 fn task_counter(id: &str) -> u64 {
@@ -250,34 +245,33 @@ fn record_from_entries(
 
 /// Opens `path` for writing, which repairs any dangling tool call by
 /// appending a stand-in tool result, and appends an `otto.task_result` entry
-/// with status [`INTERRUPTED_STATUS`] and an empty error.
-pub(crate) fn mark_interrupted(path: &Path) -> Result<(), String> {
-    if path
-        .to_string_lossy()
-        .ends_with(otto_session::PASSPHRASE_TRANSCRIPT_SUFFIX)
-    {
-        return Err(ENCRYPTED_CHILD_RECOVERY_UNAVAILABLE.into());
-    }
-    let parent = path
-        .parent()
-        .ok_or("child has no parent directory")?
-        .with_extension("jsonl");
-    let record = inventory(&parent)
+/// with status [`INTERRUPTED_STATUS`] and an empty error. The child is read
+/// and opened through `sessions`; `None` handles a plaintext `*.jsonl` child.
+pub(crate) fn mark_interrupted(
+    path: &Path,
+    sessions: Option<&dyn otto_session::SessionRepository>,
+) -> Result<(), String> {
+    let parent = otto_session::transcript_path_for_stem(
+        path.parent().ok_or("child has no parent directory")?,
+        transcript_suffix(sessions),
+    );
+    let record = inventory_with(&parent, sessions)
         .records
         .into_iter()
         .find(|record| record.path == path)
         .ok_or("child unavailable in validated inventory")?;
-    mark_interrupted_with_writer(&record, None)
+    mark_interrupted_with_writer(&record, None, sessions)
 }
 
 pub(crate) fn mark_interrupted_with_writer(
     record: &ChildRecord,
     writer: Option<std::sync::Arc<dyn otto_session::WriterOwnership>>,
+    sessions: Option<&dyn otto_session::SessionRepository>,
 ) -> Result<(), String> {
     if let Some(writer) = &writer {
         writer.check()?;
     }
-    let store = inventory::open_validated(record)?;
+    let store = inventory::open_validated(record, sessions)?;
     if let Some(writer) = writer {
         store.set_lease_check(writer);
     }
@@ -513,7 +507,7 @@ mod tests {
             .expect("dangling call");
         store.close().expect("close");
 
-        mark_interrupted(&path).expect("mark interrupted");
+        mark_interrupted(&path, None).expect("mark interrupted");
 
         let records = scan(&children_dir(&parent));
         assert_eq!(

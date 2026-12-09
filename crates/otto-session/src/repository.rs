@@ -268,6 +268,20 @@ pub trait SessionRepository: Send + Sync {
         }
         Ok(std::borrow::Cow::Borrowed(bytes))
     }
+    /// Opens the sub-agent transcript `path` for appending after recovery
+    /// read it as `bytes` from the file with the device and inode `identity`.
+    /// Under the writer lock, before any repair, the file must still have that
+    /// identity and those contents. Its dangling tool calls are then repaired,
+    /// none left for replay. Recovery opens a plaintext `.jsonl` child itself,
+    /// so only the passphrase repository implements this.
+    fn open_recovered_child(
+        &self,
+        _path: &Path,
+        _identity: (u64, u64),
+        _bytes: &[u8],
+    ) -> Result<crate::Store, String> {
+        Err("this repository does not open sub-agent transcripts for recovery".into())
+    }
     /// The messages `reference` held before the turn that the user prompt
     /// named by `prompt` opens (see `fork_point_by_prompt`). `reference` is
     /// only read.

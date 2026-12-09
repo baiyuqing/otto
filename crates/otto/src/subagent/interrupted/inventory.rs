@@ -21,19 +21,25 @@ impl std::fmt::Debug for Evidence {
 
 /// Reopen without following links, acquire the write lock, and compare the
 /// descriptor with the exact validated inventory snapshot before any repair.
-pub(crate) fn open_validated(record: &ChildRecord) -> Result<otto_session::Store, String> {
+/// An encrypted child is opened through `sessions`, which makes the same
+/// comparison under its lock.
+pub(crate) fn open_validated(
+    record: &ChildRecord,
+    sessions: Option<&dyn otto_session::SessionRepository>,
+) -> Result<otto_session::Store, String> {
     use std::io::SeekFrom;
+    let evidence = record
+        .evidence
+        .as_ref()
+        .ok_or("missing pinned recovery evidence")?;
     if record
         .path
         .to_string_lossy()
         .ends_with(otto_session::PASSPHRASE_TRANSCRIPT_SUFFIX)
     {
-        return Err(super::ENCRYPTED_CHILD_RECOVERY_UNAVAILABLE.into());
+        let sessions = sessions.ok_or("an encrypted sub-agent transcript needs its repository")?;
+        return sessions.open_recovered_child(&record.path, evidence.identity, &evidence.bytes);
     }
-    let evidence = record
-        .evidence
-        .as_ref()
-        .ok_or("missing pinned recovery evidence")?;
     let prepared =
         otto_session::Prepared::prepare(&record.path, None).map_err(|error| error.to_string())?;
     let (store, _) = prepared

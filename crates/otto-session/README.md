@@ -65,9 +65,12 @@ in `otto-cli` select this repository when `OTTO_TRANSCRIPT_KEY` is set.
 Activating a prepared transcript runs the plaintext open-time recovery
 (`Store::recover`): dangling tool calls are repaired, or left for replay when
 the caller's `with_replayable` function accepts all of them, and a `Recovery`
-records them and an interrupted turn. It does not support resuming an
-interrupted sub-agent transcript or session failover; the journal's exclusive
-lock is the single-writer guarantee.
+records them and an interrupted turn. `open_recovered_child` opens a
+sub-agent transcript for `otto`'s sub-agent recovery: under the journal lock it
+first compares the file's device, inode and contents with the bytes recovery
+read (`OpenCheck`), then repairs dangling tool calls without replay, as the
+plaintext `Prepared::activate_checked` path does. It does not support session
+failover; the journal's exclusive lock is the single-writer guarantee.
 
 `SessionKey` imports exactly 32 bytes from a caller-owned authorized source (or
 uses OS randomness); its owned bytes, RustCrypto cipher keys and owned decrypted

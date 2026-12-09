@@ -598,6 +598,74 @@ async fn a_torn_final_frame_is_saved_removed_and_reported() {
     assert!(names(&session_directory(&fixture).join("archive")).is_empty());
 }
 
+#[tokio::test]
+async fn a_recovered_child_opens_only_unchanged_and_without_replay() {
+    use std::os::unix::fs::MetadataExt;
+    let fixture = fixture();
+    let repository = open_repository(&fixture, PASSPHRASE);
+    let parent = repository
+        .create_lazy(&fixture.root, header(&fixture, ID), None)
+        .unwrap();
+    parent.append(message(PROMPT)).await.unwrap();
+    let (child, reference) = repository
+        .create_child_lazy(
+            &parent.path(),
+            &format!("t1-{OTHER_ID}"),
+            header(&fixture, OTHER_ID),
+            None,
+        )
+        .unwrap();
+    child
+        .append(message("synthetic child prompt"))
+        .await
+        .unwrap();
+    child.append(tool_call("call-1", "read")).await.unwrap();
+    SessionHandle::close(child.as_ref()).unwrap();
+    let path = Path::new(&reference);
+    let bytes = std::fs::read(path).unwrap();
+    let metadata = std::fs::metadata(path).unwrap();
+    let identity = (metadata.dev(), metadata.ino());
+
+    // Other contents or another file: nothing is changed.
+    let mut other = bytes.clone();
+    other.push(0);
+    assert!(
+        repository
+            .open_recovered_child(path, identity, &other)
+            .is_err()
+    );
+    assert!(
+        repository
+            .open_recovered_child(path, (identity.0, identity.1 + 1), &bytes)
+            .is_err()
+    );
+    assert_eq!(std::fs::read(path).unwrap(), bytes);
+    // A children directory replaced by a link to the same files.
+    let directory = path.parent().unwrap();
+    let saved = directory.with_file_name("saved-children");
+    std::fs::rename(directory, &saved).unwrap();
+    std::os::unix::fs::symlink(&saved, directory).unwrap();
+    assert!(
+        repository
+            .open_recovered_child(path, identity, &bytes)
+            .is_err()
+    );
+    std::fs::remove_file(directory).unwrap();
+    std::fs::rename(&saved, directory).unwrap();
+    assert_eq!(std::fs::read(path).unwrap(), bytes);
+
+    // Even a read-only call is settled, not left for replay.
+    let store = repository
+        .open_recovered_child(path, identity, &bytes)
+        .unwrap();
+    let recovery = store.take_recovery().expect("process loss recorded");
+    assert_eq!(recovery.repaired.len(), 1);
+    assert!(recovery.replayable.is_empty());
+    assert_eq!(store.messages().last().unwrap().role, Role::Tool);
+    store.close().unwrap();
+    SessionHandle::close(parent.as_ref()).unwrap();
+}
+
 #[test]
 fn transcript_stems_are_shared_by_both_suffixes() {
     for name in ["0123.jsonl", "0123.jsonl.ottoenc"] {

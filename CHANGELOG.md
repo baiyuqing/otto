@@ -26,8 +26,10 @@ See the [user manual](docs/user-manual.md) for current behavior and the
   plaintext. Sub-agent transcripts are written encrypted beside the session
   transcript, with a key derived from the session's key, `/fork` writes a new
   encrypted transcript, and workflows started from the session write
-  encrypted step transcripts. Resuming an interrupted sub-agent is not yet
-  available in this mode, and existing plaintext sessions are unchanged.
+  encrypted step transcripts. An encrypted transcript has the plaintext size
+  limits: 256 MiB per file and 16 MiB per entry. Resuming an interrupted
+  sub-agent is not yet available in this mode, and existing plaintext sessions
+  are unchanged.
 
 ## Weekly archive
 

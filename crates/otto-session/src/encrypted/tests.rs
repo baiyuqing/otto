@@ -304,13 +304,6 @@ fn caps_are_enforced_before_untrusted_allocation_or_state_change() {
         writer.prepare_record(b""),
         Err(CodecError::LimitExceeded)
     ));
-    chain.bytes = before.chain().bytes;
-    chain.next_sequence = MAX_RECORDS + 1;
-    writer.state = WriterState::Appending(chain);
-    assert!(matches!(
-        writer.prepare_record(b""),
-        Err(CodecError::LimitExceeded)
-    ));
     writer.state = before;
     assert!(
         writer.prepare_record(BODY_A).is_ok(),
@@ -461,4 +454,21 @@ fn offline_synthetic_file_roundtrip_reopens_without_plaintext_or_tamper_release(
     // Failed verification neither repairs the original nor writes any cache.
     assert_eq!(std::fs::read(&path).unwrap(), damaged);
     assert_eq!(std::fs::read_dir(directory.path()).unwrap().count(), 1);
+}
+
+#[test]
+fn record_count_is_bounded_only_by_the_container_size() {
+    // The earlier draft stopped at 4096 records.
+    let key = key();
+    let bodies: Vec<Vec<u8>> = (0..5000u32).map(|n| n.to_be_bytes().to_vec()).collect();
+    let refs: Vec<&[u8]> = bodies.iter().map(Vec::as_slice).collect();
+    let mut bytes = container(&key, context(), &refs);
+    let (mut writer, records) = complete(&key, &bytes).into_parts();
+    assert_eq!(records.len(), 5000);
+    assert_eq!(records[4999].as_bytes(), 4999u32.to_be_bytes());
+    // The recovered writer continues the chain past the old cap.
+    append(&mut writer, &mut bytes, BODY_A);
+    let records = complete(&key, &bytes).into_parts().1;
+    assert_eq!(records.len(), 5001);
+    assert_eq!(records[5000].as_bytes(), BODY_A);
 }

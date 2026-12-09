@@ -40,52 +40,6 @@ fn reopen(directory: &Path) -> Store {
 }
 
 #[test]
-fn turn_requires_both_frames_before_start_and_only_its_end_can_use_the_last_frame() {
-    use crate::encrypted::MAX_RECORDS;
-
-    let dir = tempfile::tempdir().unwrap();
-    let store = create(dir.path());
-    // Two initial Pi records plus these markers leave exactly two frames.
-    for _ in 0..MAX_RECORDS - 4 {
-        store
-            .append_custom_entry("synthetic.marker", "null")
-            .unwrap();
-    }
-    start(&store).unwrap();
-    for record in [
-        TurnRecord::started("other", TurnTrigger::User, 1, None),
-        TurnRecord::ended("other", TurnOutcome::Completed),
-    ] {
-        assert!(append_turn(&store, record).is_err());
-    }
-    assert!(store.append_custom_entry(TURN_CUSTOM_TYPE, "null").is_err());
-    assert!(
-        store
-            .append_message(&message("cannot take the last frame"))
-            .is_err()
-    );
-    append_turn(&store, TurnRecord::ended(TURN, TurnOutcome::Cancelled)).unwrap();
-    store.close().unwrap();
-    let store = reopen(dir.path());
-    assert!(Session::interrupted_turn(&store).is_none());
-
-    let dir = tempfile::tempdir().unwrap();
-    let store = create(dir.path());
-    for _ in 0..MAX_RECORDS - 3 {
-        store
-            .append_custom_entry("synthetic.marker", "null")
-            .unwrap();
-    }
-    assert!(start(&store).is_err());
-    // Rejected Start did not write or poison the journal.
-    store
-        .append_message(&message("fits in the final frame"))
-        .unwrap();
-    store.close().unwrap();
-    assert_eq!(reopen(dir.path()).messages().len(), 1);
-}
-
-#[test]
 fn turn_reserves_ciphertext_bytes_and_drops_only_the_oversized_diagnostic() {
     use crate::encrypted::{MAX_CONTAINER_BYTES, MAX_RECORD_BYTES};
 

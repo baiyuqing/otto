@@ -137,3 +137,13 @@ strip = "symbols"
 # overrides this manifest profile.
 [profile.dev]
 debug = "line-tables-only"
+
+# Argon2id in dev and test builds. Unoptimized, one 64 MiB derivation took
+# 3.3 s; with these two crates at opt-level 3 it took 0.23 s (measured
+# 2026-12-09, macOS arm64, `child_journal_is_keyed_from_its_parent` in
+# otto-session). Every encrypted-transcript test derives at least one key.
+# Release builds are unaffected.
+[profile.dev.package.argon2]
+opt-level = 3
+[profile.dev.package.blake2]
+opt-level = 3

@@ -506,14 +506,13 @@ impl Builder {
         }
     }
 
-    /// Marks this process as writing passphrase-encrypted transcripts. Only
-    /// transcript storage differs: tools, MCP, plugins, sub-agents, memory and
-    /// the other stores work as without a passphrase. Session operations that
-    /// would create, fork, archive or delete a transcript file are refused
-    /// until they have an encrypted path, so no plaintext transcript is
-    /// written.
+    /// Marks this process as writing passphrase-encrypted transcripts through
+    /// the passphrase session repository its `storage` holds. Only transcript
+    /// storage differs: tools, MCP, plugins, sub-agents, memory and the other
+    /// stores work as without a passphrase. Operations that have no encrypted
+    /// form yet are refused so that no plaintext transcript is written: fork,
+    /// workflows, and sub-agent transcripts, which stay in memory.
     pub fn use_passphrase_transcripts(&mut self) {
-        debug_assert!(self.no_session);
         self.passphrase_transcripts = true;
     }
 

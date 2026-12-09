@@ -134,6 +134,11 @@ impl StoreState {
             self.owns_lease = true;
         }
 
+        #[cfg(feature = "draft-encrypted-sessions")]
+        if let Some(pending) = self.passphrase_create.take() {
+            return self.create_passphrase_file(session_dir.as_ref(), &path, pending);
+        }
+
         // The suffix is not `.jsonl`: session scans read only `*.jsonl`.
         let temp_name = format!(
             "{filename}.{}.tmp",

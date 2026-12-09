@@ -113,6 +113,15 @@ impl Default for Storage {
 }
 
 impl Storage {
+    /// The default domain repositories with `sessions` in place of the POSIX
+    /// session repository, such as the passphrase-encrypted one.
+    pub fn with_sessions(sessions: Arc<dyn SessionRepository>) -> Self {
+        Self {
+            sessions,
+            ..Self::default()
+        }
+    }
+
     pub fn sessions(&self) -> &dyn SessionRepository {
         self.sessions.as_ref()
     }

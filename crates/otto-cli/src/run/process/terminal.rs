@@ -153,6 +153,14 @@ pub(super) async fn run(
             let _ = writeln!(stderr, "warning: {warning}");
         }
     }
+    if controller.builder().passphrase_transcripts() {
+        // A new transcript is created on its first message, so its path is
+        // known only now. Nothing is printed when no message was written.
+        let path = controller.session_file_path();
+        if !path.is_empty() {
+            let _ = writeln!(stderr, "Encrypted transcript: {}", path.escape_debug());
+        }
+    }
     controller.close_resources().await;
     if let Some(reporter) = &herdr {
         // Tell Herdr this pane no longer holds an agent before the session

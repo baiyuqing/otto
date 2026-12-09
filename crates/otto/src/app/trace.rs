@@ -137,7 +137,7 @@ impl Controller {
             .filter(|task| !task.status.final_status())
             .map(|task| task.session_path)
             .collect();
-        let children = child_files(&Path::new(&path).with_extension(""))
+        let children = child_files(&otto_session::transcript_stem_path(Path::new(&path)))
             .into_iter()
             .filter_map(|file| {
                 Some(Loaded {

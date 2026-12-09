@@ -175,19 +175,8 @@ impl<'key> Journal<'key> {
             .open_journal(name, JournalOpen::ReadWrite)
             .map_err(access)?;
         file.lock_exclusive().map_err(access)?;
-        let limit = super::MAX_CONTAINER_BYTES;
-        if file.metadata().map_err(access)?.len() > limit as u64 {
-            return Err(JournalError::TooLarge);
-        }
-        let mut ciphertext = Vec::new();
-        (&mut *file)
-            .take(limit as u64 + 1)
-            .read_to_end(&mut ciphertext)
-            .map_err(access)?;
+        let ciphertext = read_container(file.as_mut())?;
         let len = ciphertext.len();
-        if len > limit {
-            return Err(JournalError::TooLarge);
-        }
         let Verification::Complete(verified) = authenticate(&ciphertext)? else {
             return Err(JournalError::Incomplete);
         };
@@ -206,6 +195,12 @@ impl<'key> Journal<'key> {
             },
             records,
         ))
+    }
+
+    /// The metadata of the locked journal file, for an identity check before
+    /// the file is moved or removed.
+    pub(crate) fn file_metadata(&self) -> io::Result<std::fs::Metadata> {
+        self.file.metadata()
     }
 
     /// Checks room for an append and, optionally, one subsequent record, without
@@ -254,6 +249,22 @@ impl<'key> Journal<'key> {
     }
 }
 
+/// Reads a whole container, refusing one past the supported size.
+fn read_container(file: &mut dyn JournalFile) -> Result<Vec<u8>, JournalError> {
+    let limit = super::MAX_CONTAINER_BYTES;
+    if file.metadata().map_err(access)?.len() > limit as u64 {
+        return Err(JournalError::TooLarge);
+    }
+    let mut ciphertext = Vec::new();
+    file.take(limit as u64 + 1)
+        .read_to_end(&mut ciphertext)
+        .map_err(access)?;
+    if ciphertext.len() > limit {
+        return Err(JournalError::TooLarge);
+    }
+    Ok(ciphertext)
+}
+
 impl Journal<'static> {
     /// Creates `<id>.jsonl.ottoenc` in the caller's pinned root, exclusively.
     /// The passphrase must contain 1–1024 bytes and is not retained; the journal
@@ -286,6 +297,34 @@ impl Journal<'static> {
                 ctx,
             ))
         })
+    }
+
+    /// Reads and authenticates `<id>.jsonl.ottoenc` without locking it and
+    /// without an append handle, so a transcript another handle holds open
+    /// can still be read. Only a complete container is returned: a frame
+    /// that a writer is appending reads as [`JournalError::Incomplete`].
+    pub(crate) fn read_with_passphrase(
+        root: &dyn FileRoot,
+        id: &str,
+        workspace: &str,
+        passphrase: &[u8],
+    ) -> Result<Vec<PlaintextRecord>, JournalError> {
+        let (name, ctx) = identity(id, workspace, PASSPHRASE_SUFFIX)?;
+        let mut file = root
+            .open_journal(&name, JournalOpen::ReadOnly)
+            .map_err(access)?;
+        let ciphertext = read_container(file.as_mut())?;
+        let prefix = PassphrasePrefix::parse(&ciphertext)?;
+        let key = prefix.derive_key(passphrase)?;
+        match verify_with_key(
+            WriterKey::Derived(key),
+            FilePrefix::Passphrase(prefix),
+            &ctx,
+            &ciphertext,
+        )? {
+            Verification::Complete(verified) => Ok(verified.into_parts().1),
+            Verification::IncompleteTail(_) => Err(JournalError::Incomplete),
+        }
     }
 
     /// Opens only `<id>.jsonl.ottoenc`. Returns no history or append handle on

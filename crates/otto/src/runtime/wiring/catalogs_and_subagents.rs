@@ -252,7 +252,7 @@ impl Builder {
                 if path.is_empty() {
                     None
                 } else {
-                    Some(PathBuf::from(path).with_extension(""))
+                    Some(otto_session::transcript_stem_path(Path::new(&path)))
                 }
             })),
             budget,
@@ -290,7 +290,8 @@ impl Builder {
             &format!(".{extension}"),
             move || {
                 let path = for_path.path();
-                (!path.is_empty()).then(|| Path::new(&path).with_extension(extension))
+                (!path.is_empty())
+                    .then(|| otto_session::transcript_sidecar_path(Path::new(&path), extension))
             },
         );
         if let Some(path) = self.sidecar_path(session, extension)
@@ -312,7 +313,10 @@ impl Builder {
         if self.no_session || path.is_empty() {
             return None;
         }
-        Some(Path::new(&path).with_extension(extension))
+        Some(otto_session::transcript_sidecar_path(
+            Path::new(&path),
+            extension,
+        ))
     }
 
     /// A second set of the parent's non-memory tools, for the children. Boxed

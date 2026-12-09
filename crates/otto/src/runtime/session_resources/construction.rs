@@ -1,7 +1,7 @@
 //! Creation of a session's resources by the first runner build.
 
 use std::io::Write;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use std::sync::atomic::AtomicBool;
 use std::sync::{Arc, Mutex};
 
@@ -32,7 +32,7 @@ impl Builder {
         warnings: &mut dyn Write,
     ) -> Arc<SessionResources> {
         session.resources_or_create(|| {
-            let children_dir = PathBuf::from(session.path()).with_extension("");
+            let children_dir = otto_session::transcript_stem_path(Path::new(&session.path()));
             let tasks = (subagents_enabled || !self.no_session).then(|| {
                 Arc::new(
                     self.new_tasks(session)
@@ -145,7 +145,8 @@ impl Builder {
         let source = session.downgrade();
         crate::runtime::sidecar_mailbox::install_lazy(inbox, ".inbox.json", move || {
             let path = source.upgrade()?.path();
-            (!path.is_empty()).then(|| Path::new(&path).with_extension("inbox.json"))
+            (!path.is_empty())
+                .then(|| otto_session::transcript_sidecar_path(Path::new(&path), "inbox.json"))
         });
         if let Some(path) = self.sidecar_path(session, "inbox.json")
             && let Some(warning) = crate::runtime::sidecar_mailbox::load(inbox, &path)

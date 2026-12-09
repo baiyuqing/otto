@@ -58,7 +58,11 @@ mod open;
 #[cfg(feature = "draft-encrypted-sessions")]
 mod passphrase;
 #[cfg(feature = "draft-encrypted-sessions")]
+pub use passphrase::INTERRUPTED_TRANSCRIPT;
+#[cfg(feature = "draft-encrypted-sessions")]
 pub use passphrase::list_passphrase_transcripts;
+#[cfg(feature = "draft-encrypted-sessions")]
+pub(crate) use passphrase::{read_passphrase_entries, scan_passphrase_transcripts};
 mod pi_file;
 mod recording;
 mod session_impl;
@@ -202,6 +206,10 @@ pub(crate) struct StoreState {
     /// while the file did not exist; written by [`StoreState::ensure_file`]
     /// right after the runtime entry.
     pub(crate) deferred_custom_entries: Vec<deferred::DeferredCustomEntry>,
+    /// Set on a lazy passphrase store: [`StoreState::ensure_file`] creates
+    /// the encrypted transcript with it, then drops it.
+    #[cfg(feature = "draft-encrypted-sessions")]
+    pub(crate) passphrase_create: Option<passphrase::PendingPassphrase>,
 }
 
 #[derive(Debug)]
@@ -212,13 +220,47 @@ pub(crate) enum StoreJournal {
 }
 
 impl StoreJournal {
-    fn plaintext_mut(&mut self) -> Result<&mut dyn JournalFile, PiError> {
+    pub(super) fn plaintext_mut(&mut self) -> Result<&mut dyn JournalFile, PiError> {
         match self {
             Self::Plaintext(file) => Ok(file.as_mut()),
             #[cfg(feature = "draft-encrypted-sessions")]
             Self::Passphrase(_) => Err(PiError::other(
                 "plaintext file lifecycle is unavailable for passphrase journals",
             )),
+        }
+    }
+
+    /// The transcript suffix and file metadata of the open, locked journal.
+    fn locked_metadata(&self) -> Result<(&'static str, std::fs::Metadata), PiError> {
+        let (suffix, metadata) = match self {
+            Self::Plaintext(file) => (crate::PLAINTEXT_TRANSCRIPT_SUFFIX, file.metadata()),
+            #[cfg(feature = "draft-encrypted-sessions")]
+            Self::Passphrase(journal) => (crate::PASSPHRASE_TRANSCRIPT_SUFFIX, journal.metadata()),
+        };
+        metadata
+            .map(|metadata| (suffix, metadata))
+            .map_err(|error| PiError::other(format!("stat session file: {error}")))
+    }
+
+    /// The session ID and recorded workspace of the journal at `path`: read
+    /// from a plaintext header, or `recorded` from the decrypted header of a
+    /// passphrase journal, which has no plaintext header to read.
+    fn identity(
+        &mut self,
+        path: &str,
+        metadata: &std::fs::Metadata,
+        recorded: &(String, String),
+    ) -> Result<(String, String), PiError> {
+        match self {
+            Self::Plaintext(file) => {
+                let _ = recorded;
+                super::prepared::inspect_identity(path, file.as_mut(), metadata)
+            }
+            #[cfg(feature = "draft-encrypted-sessions")]
+            Self::Passphrase(_) => {
+                let _ = (path, metadata);
+                Ok(recorded.clone())
+            }
         }
     }
 }
@@ -330,6 +372,8 @@ impl Store {
                 enable_failover: None,
                 recovery: None,
                 deferred_custom_entries: Vec::new(),
+                #[cfg(feature = "draft-encrypted-sessions")]
+                passphrase_create: None,
             }),
         })
     }
@@ -464,21 +508,20 @@ impl Store {
         }
         let lease = state.lease.clone();
         let path = state.path.clone();
+        let recorded = (state.header.id.clone(), state.header.workspace.clone());
         let file = state
             .file
             .as_mut()
-            .ok_or_else(|| PiError::other("session file is not open"))?
-            .plaintext_mut()?;
-        let metadata = file
-            .metadata()
-            .map_err(|error| PiError::other(error.to_string()))?;
+            .ok_or_else(|| PiError::other("session file is not open"))?;
+        let (suffix, metadata) = file.locked_metadata()?;
         let mut action = || {
             super::permanent_delete::delete_open_file(
                 root,
                 workspace,
                 Path::new(&path),
-                file,
+                suffix,
                 &metadata,
+                |candidate| file.identity(candidate, &metadata, &recorded),
             )
         };
         match lease {
@@ -500,15 +543,20 @@ impl Store {
         let mut state = self.lock()?;
         state.writable()?;
         let path = state.path.clone();
+        let recorded = (state.header.id.clone(), state.header.workspace.clone());
         let file = state
             .file
             .as_mut()
-            .ok_or_else(|| PiError::other("session file is not open"))?
-            .plaintext_mut()?;
-        let metadata = file
-            .metadata()
-            .map_err(|error| PiError::other(format!("stat session file: {error}")))?;
-        super::prepared::archive_open_file(root, workspace, Path::new(&path), file, &metadata)
+            .ok_or_else(|| PiError::other("session file is not open"))?;
+        let (suffix, metadata) = file.locked_metadata()?;
+        super::prepared::archive_open_file(
+            root,
+            workspace,
+            Path::new(&path),
+            suffix,
+            &metadata,
+            |candidate| file.identity(candidate, &metadata, &recorded),
+        )
     }
 
     /// The compaction currently in force on the active path.

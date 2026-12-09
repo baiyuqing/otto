@@ -26,13 +26,15 @@ configuration, and unavailable stores produce a short diagnostic instead.
 
 With the default `env-encrypted-transcripts` feature, `main.rs` removes
 `OTTO_TRANSCRIPT_KEY` from the process environment before any thread starts and
-passes the passphrase to `run_process`. `src/run/encrypted.rs` keeps it in a
-zeroized buffer, together with the workspace session directory, until the
-process exits. That holder creates or opens the startup transcript and
-implements `otto::app::EncryptedTranscripts`, so the TUI's `/resume` can list
-and open other `.jsonl.ottoenc` files in the same directory. The holder has no
-`Debug` implementation and no accessor for the passphrase, and child processes
-do not inherit the variable because it was removed first. Without the feature
+passes the passphrase to `run_process`. After the workspace identity exists,
+`src/run/encrypted.rs` moves it into an `otto_session::PassphraseSessionRepository`
+and installs that repository as the process `Storage` session repository, so
+startup, `--continue`, `--prompt`, `--archive`, `otto delete` and the in-session
+`/new`, `/resume`, `/archive` and `/delete` read and write `.jsonl.ottoenc`
+files. The repository keeps the passphrase in a zeroized buffer until the
+process exits; it has no `Debug` output or accessor for it, and child processes
+do not inherit the variable because it was removed first. `serve`, ACP, remote
+attach and other subcommands are rejected with the variable set. Without the feature
 the binary rejects the variable, so a requested encrypted session never writes
 plaintext. Do not put the value in CLI arguments or config files.
 

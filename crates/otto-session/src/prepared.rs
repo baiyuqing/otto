@@ -212,7 +212,12 @@ impl Prepared {
         keeper: Arc<Keeper>,
     ) -> Result<Self, PiError> {
         let (root_path, workspace_canonical, basename, candidate_path) =
-            validate_listed_candidate_path(root, workspace, path)?;
+            validate_listed_candidate_path(
+                root,
+                workspace,
+                path,
+                crate::PLAINTEXT_TRANSCRIPT_SUFFIX,
+            )?;
         let open = || {
             open_listed_prepared_session_file(
                 driver.as_ref(),
@@ -444,8 +449,12 @@ impl Prepared {
         driver: Arc<dyn FileDriver>,
         keeper: Arc<Keeper>,
     ) -> Result<Self, PiError> {
-        let (root_path, workspace, basename, candidate) =
-            validate_listed_candidate_path(root, workspace, path)?;
+        let (root_path, workspace, basename, candidate) = validate_listed_candidate_path(
+            root,
+            workspace,
+            path,
+            crate::PLAINTEXT_TRANSCRIPT_SUFFIX,
+        )?;
         let lease = if lease::is_lease_managed(Path::new(&candidate))
             .map_err(|error| PiError::other(error.to_string()))?
         {
@@ -510,8 +519,9 @@ impl Prepared {
                 root,
                 workspace,
                 Path::new(&self.path),
-                file.as_mut(),
+                crate::PLAINTEXT_TRANSCRIPT_SUFFIX,
                 metadata,
+                |path| inspect_identity(path, file.as_mut(), metadata),
             )
         };
         match lease.as_ref() {
@@ -530,20 +540,42 @@ impl Prepared {
             .take()
             .ok_or_else(|| PiError::other("prepared session is no longer available"))?;
         self.verify_identity(&metadata)?;
-        archive_open_file(root, workspace, Path::new(&path), file.as_mut(), &metadata)
+        archive_open_file(
+            root,
+            workspace,
+            Path::new(&path),
+            crate::PLAINTEXT_TRANSCRIPT_SUFFIX,
+            &metadata,
+            |candidate| inspect_identity(candidate, file.as_mut(), &metadata),
+        )
     }
 }
 
+/// The session ID and recorded workspace of the plaintext transcript open
+/// as `file` at `path`, read from its header.
+pub(crate) fn inspect_identity(
+    path: &str,
+    file: &mut dyn JournalFile,
+    metadata: &Metadata,
+) -> Result<(String, String), PiError> {
+    let (info, _) = inspect_opened_session(path, file, metadata)?;
+    Ok((info.id, info.cwd))
+}
+
 /// Moves a session whose caller already holds its exclusive file lock.
+/// `suffix` is the transcript suffix the path must have; `identity` returns
+/// the session ID and recorded workspace of the locked transcript, given the
+/// verified candidate path.
 pub(crate) fn archive_open_file(
     root: &Path,
     workspace: &str,
     path: &Path,
-    file: &mut dyn JournalFile,
+    suffix: &str,
     metadata: &Metadata,
+    identity: impl FnOnce(&str) -> Result<(String, String), PiError>,
 ) -> Result<ArchiveResult, PiError> {
     let (_, workspace_canonical, basename, _) =
-        validate_listed_candidate_path(root, workspace, path)?;
+        validate_listed_candidate_path(root, workspace, path, suffix)?;
     if basename.starts_with("archive/") {
         return Err(PiError::invalid(
             "listed session candidate is outside the expected workspace directory",
@@ -563,8 +595,8 @@ pub(crate) fn archive_open_file(
         .join(&basename)
         .to_string_lossy()
         .into_owned();
-    let (session_info, _) = inspect_opened_session(&candidate_path, file, metadata)?;
-    match crate::workspace::owns_session(&workspace_canonical, &session_info.cwd)? {
+    let (id, cwd) = identity(&candidate_path)?;
+    match crate::workspace::owns_session(&workspace_canonical, &cwd)? {
         true => {}
         false => {
             return Err(PiError::invalid(
@@ -604,14 +636,16 @@ pub(crate) fn archive_open_file(
     sidecars::remove_archived_sidecars(Path::new(&candidate_path), &workspace_dir, &basename);
     // Sub-agent transcripts live in `<stem>/` beside the session file
     // (`Store::create_child_lazy`) and move with it.
-    let children = Path::new(&candidate_path).with_extension("");
+    let children = crate::transcript_stem_path(Path::new(&candidate_path));
     if children.is_dir() {
-        fsops::rename_excl(&children, &destination.with_extension("")).map_err(|error| {
-            PiError::other(format!(
-                "session archived to {}, but moving its sub-agent transcripts failed: {error}",
-                destination.display()
-            ))
-        })?;
+        fsops::rename_excl(&children, &crate::transcript_stem_path(&destination)).map_err(
+            |error| {
+                PiError::other(format!(
+                    "session archived to {}, but moving its sub-agent transcripts failed: {error}",
+                    destination.display()
+                ))
+            },
+        )?;
     }
     // A lease-managed session's lease directory moves with it, after the
     // session file and its children, so `Lease::release` (called through
@@ -628,7 +662,7 @@ pub(crate) fn archive_open_file(
     }
     Ok(ArchiveResult {
         path: destination.to_string_lossy().into_owned(),
-        id: session_info.id,
+        id,
     })
 }
 
@@ -670,10 +704,12 @@ fn ensure_archive_destination_absent(
 ///
 /// Returns the cleaned root, the canonical workspace, the basename and the
 /// cleaned candidate path.
+/// `suffix` is the one transcript suffix the candidate may have.
 pub(super) fn validate_listed_candidate_path(
     root: &Path,
     workspace: &str,
     path: &Path,
+    suffix: &str,
 ) -> Result<(String, String, String, String), PiError> {
     let root_path = fsops::clean_go_path(&absolute(root)?);
     let workspace_canonical = fsops::canonical_workspace(Path::new(workspace))?;
@@ -692,7 +728,9 @@ pub(super) fn validate_listed_candidate_path(
             .any(|component| matches!(component, std::path::Component::ParentDir))
         || basename == "."
         || basename == ".."
-        || !basename.ends_with(".jsonl")
+        || !basename.ends_with(suffix)
+        || (suffix == crate::PLAINTEXT_TRANSCRIPT_SUFFIX
+            && basename.ends_with(crate::PASSPHRASE_TRANSCRIPT_SUFFIX))
     {
         return Err(PiError::invalid(
             "listed session candidate is outside the expected workspace directory",

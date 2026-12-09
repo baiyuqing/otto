@@ -108,6 +108,13 @@ async fn lazy_create_writes_on_first_append_and_lists_reopens_and_marks_current(
     assert_eq!(listed.sessions.len(), 1);
     assert!(listed.sessions[0].current);
     assert_eq!(listed.sessions[0].id, ID);
+    assert_eq!(listed.sessions[0].name, PROMPT);
+    assert_eq!(listed.sessions[0].last_user_text, PROMPT);
+    assert_eq!(std::fs::read(&path).unwrap(), bytes);
+    assert_eq!(
+        names(&session_directory(&fixture)),
+        [format!("{ID}{PASSPHRASE_TRANSCRIPT_SUFFIX}")],
+    );
 
     // The open writer holds the lock, so a second open is refused.
     let busy = repository
@@ -126,6 +133,51 @@ async fn lazy_create_writes_on_first_append_and_lists_reopens_and_marks_current(
     assert!(warnings.is_empty());
     assert_eq!(reopened.messages().len(), 1);
     SessionHandle::close(reopened.as_ref()).unwrap();
+}
+
+#[tokio::test]
+async fn listing_prefers_the_normalized_session_name_over_the_opening_prompt() {
+    let fixture = fixture();
+    let repository = open_repository(&fixture, PASSPHRASE);
+    let store = Store::create_passphrase_lazy(
+        &fixture.root,
+        header(&fixture, ID),
+        &repository.workspace_id,
+        Arc::clone(&repository.keys),
+    )
+    .unwrap();
+    store.append_message(&message(PROMPT)).unwrap();
+    store.rename("  synthetic\n  title  ").unwrap();
+
+    let rows = repository
+        .list(&fixture.root, &fixture.workspace, "", 1)
+        .unwrap()
+        .sessions;
+    assert_eq!(rows.len(), 1);
+    assert_eq!(rows[0].name, "synthetic title");
+    assert_eq!(rows[0].last_user_text, PROMPT);
+    store.close().unwrap();
+}
+
+#[tokio::test]
+async fn listing_keeps_a_previewless_row_for_a_different_passphrase() {
+    let fixture = fixture();
+    let repository = open_repository(&fixture, PASSPHRASE);
+    let other = open_repository(&fixture, b"another synthetic test passphrase");
+    let first = saved(&fixture, &repository, ID).await;
+    let second = saved(&fixture, &other, OTHER_ID).await;
+
+    let rows = repository
+        .list(&fixture.root, &fixture.workspace, "", 2)
+        .unwrap()
+        .sessions;
+    assert_eq!(rows.len(), 2);
+    let readable = rows.iter().find(|row| row.path == first).unwrap();
+    assert_eq!(readable.name, PROMPT);
+    let unreadable = rows.iter().find(|row| row.path == second).unwrap();
+    assert_eq!(unreadable.id, OTHER_ID);
+    assert!(unreadable.name.is_empty());
+    assert!(unreadable.last_user_text.is_empty());
 }
 
 #[tokio::test]

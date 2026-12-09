@@ -285,7 +285,6 @@ not the Claude transcript format. `permission_mode`, `effort` and
 | `bash` | `Bash` | none |
 | `read`, `write` | `Read`, `Write` | `path` becomes absolute `file_path` |
 | `edit` | `Edit` | `file_path`; `old_text`, `new_text` become `old_string`, `new_string` |
-| `grep` | `Grep` | absolute `path`; `ignore_case` becomes `-i` |
 | `find` | `Glob` | absolute `path` |
 | `mcp_call_tool` | the MCP tool's own name | `tool_input` is the call arguments |
 

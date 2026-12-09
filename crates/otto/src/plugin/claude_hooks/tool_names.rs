@@ -19,7 +19,7 @@ type ToolShape = (
     &'static [(&'static str, &'static str)],
     Option<&'static str>,
 );
-const TOOLS: [ToolShape; 6] = [
+const TOOLS: [ToolShape; 5] = [
     ("bash", "Bash", &[], None),
     ("read", "Read", &[("path", "file_path")], Some("file_path")),
     (
@@ -38,7 +38,6 @@ const TOOLS: [ToolShape; 6] = [
         ],
         Some("file_path"),
     ),
-    ("grep", "Grep", &[("ignore_case", "-i")], Some("path")),
     ("find", "Glob", &[], Some("path")),
 ];
 /// Otto's MCP dispatcher: `arguments.tool` is the `mcp__<server>__<tool>` name.

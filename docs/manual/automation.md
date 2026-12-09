@@ -88,7 +88,7 @@ Agent definitions may declare a write policy in `AGENT.md` frontmatter:
 ---
 name: planner
 description: Propose edits without changing files.
-tools: read, grep, find, ls
+tools: read, find, ls
 write_policy: propose_only
 ---
 ```
@@ -97,7 +97,7 @@ write_policy: propose_only
 ---
 name: executor
 description: Apply approved edits under owned paths.
-tools: read, grep, find, ls, edit, write, bash
+tools: read, find, ls, edit, write, bash
 write_policy: owned_paths
 write_paths: crates/otto/**, docs/**
 ---
@@ -332,7 +332,7 @@ in either file.
 ---
 name: review
 description: Review repository documentation without modifying files.
-tools: read, grep, find
+tools: read, find
 write_policy: read_only
 ---
 Read README.md first. Review the documentation relevant to the run input.

@@ -23,7 +23,7 @@ use serde::de::DeserializeOwned;
 
 use otto_core::tool::ToolResult;
 
-/// Maximum body bytes returned by read, grep and web_fetch per call.
+/// Maximum body bytes returned by read and web_fetch per call.
 pub(crate) const RETRIEVAL_BYTES: usize = 4096;
 
 /// The marker used when no dynamic marker was negotiated.
@@ -367,23 +367,6 @@ pub(crate) fn capped_text_result(content: &str, max_output_bytes: usize) -> Tool
     }
 }
 
-/// Renders a collector as a result, appending `marker` on its own line when
-/// the output was truncated, matching `cappedCollectorResult`.
-pub(crate) fn capped_collector_result(collector: &CappedByteCollector, marker: &str) -> ToolResult {
-    let mut content = String::from_utf8_lossy(valid_utf8_prefix(collector.bytes())).into_owned();
-    if !marker.is_empty() {
-        if !content.is_empty() && !content.ends_with('\n') {
-            content.push('\n');
-        }
-        content.push_str(marker);
-        content.push('\n');
-    }
-    ToolResult {
-        content,
-        ..ToolResult::default()
-    }
-}
-
 /// Decodes tool arguments, rejecting unknown fields, trailing tokens, and
 /// missing required keys. The returned text is the message the model sees, so
 /// it matches `encoding/json`'s wording.
@@ -532,25 +515,6 @@ mod tests {
 
         let nothing_kept = capped_text_result("hello", 0);
         assert_eq!(nothing_kept.content, "[truncated: 5 bytes omitted]");
-    }
-
-    #[test]
-    fn capped_collector_result_puts_the_marker_on_its_own_line() {
-        let mut collector = CappedByteCollector::new(100);
-        collector.write(b"a\n");
-        assert_eq!(
-            capped_collector_result(&collector, "[truncated: result limit reached]").content,
-            "a\n[truncated: result limit reached]\n"
-        );
-
-        let mut unterminated = CappedByteCollector::new(100);
-        unterminated.write(b"a");
-        assert_eq!(
-            capped_collector_result(&unterminated, "[truncated: output limit reached]").content,
-            "a\n[truncated: output limit reached]\n"
-        );
-
-        assert_eq!(capped_collector_result(&unterminated, "").content, "a");
     }
 
     #[derive(Debug, serde::Deserialize)]

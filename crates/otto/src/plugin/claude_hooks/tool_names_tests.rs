@@ -93,27 +93,6 @@ fn edit_edits_array_items_are_renamed_both_ways() {
 }
 
 #[test]
-fn grep_renames_ignore_case_and_absolutizes_path() {
-    let tool = forward(
-        "grep",
-        json!({"pattern": "x", "ignore_case": true, "path": "src"}),
-    );
-    assert_eq!(tool.name, "Grep");
-    assert_eq!(
-        tool.input,
-        json!({"pattern": "x", "-i": true, "path": "/ws/src"})
-    );
-    assert_eq!(
-        reverse(
-            "grep",
-            json!({}),
-            json!({"pattern": "x", "-i": true, "path": "/ws/src"})
-        ),
-        json!({"pattern": "x", "ignore_case": true, "path": "src"})
-    );
-}
-
-#[test]
 fn find_maps_to_glob_with_absolute_path() {
     let tool = forward("find", json!({"pattern": "*.rs", "path": "crates"}));
     assert_eq!(tool.name, "Glob");
@@ -141,7 +120,7 @@ fn workspace_path_reverses_to_dot() {
         json!({"path": "."})
     );
     assert_eq!(
-        reverse("grep", json!({}), json!({"path": "/ws"})),
+        reverse("find", json!({}), json!({"path": "/ws"})),
         json!({"path": "."})
     );
 }
@@ -219,7 +198,6 @@ fn non_object_arguments_do_not_panic() {
             "read",
             "write",
             "edit",
-            "grep",
             "find",
             "mcp_call_tool",
             "skill",

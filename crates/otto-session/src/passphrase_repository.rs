@@ -6,14 +6,15 @@
 //! `<session directory>/<id>.jsonl.ottoenc`, and a session's sub-agent
 //! transcripts are `<session directory>/<id>/<task>-<child id>.jsonl.ottoenc`,
 //! keyed from the session's key. A plaintext `<id>.jsonl` is neither listed
-//! nor opened. Listing reads only file names and the container marker;
-//! opening, forking, archiving, deleting and reading custom data derive the
-//! file's key from the passphrase.
+//! nor opened. Resume listings decrypt previews in memory for the returned
+//! rows only; delete listings read only file names and the container marker.
 
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-use otto_core::session::{ForkError, ForkPoint, Header, ListResult, PiError, SessionInfo, Warning};
+use otto_core::session::{
+    ForkError, ForkPoint, Header, ListResult, PiError, SessionInfo, Warning, build_context,
+};
 use zeroize::Zeroizing;
 
 use crate::encrypted::PassphraseKeys;
@@ -130,6 +131,19 @@ impl PassphraseSessionRepository {
     fn entries(&self, reference: &str) -> Result<Vec<otto_core::session::PiEntry>, PiError> {
         let (directory, id) = locate(reference)?;
         read_passphrase_entries(&directory, &id, &self.workspace_id, &self.keys)
+    }
+
+    fn listing_preview(&self, directory: &Path, id: &str) -> Option<(String, String)> {
+        let decoded = read_passphrase_file(directory, id, &self.workspace_id, &self.keys).ok()?;
+        if !crate::workspace::owns_session(&self.workspace, &decoded.header.cwd).ok()? {
+            return None;
+        }
+        let leaf = decoded.entries.last().map_or("", |entry| entry.id.as_str());
+        let (resolved, _) = build_context(&decoded.entries, leaf).ok()?;
+        Some(crate::list::listing_preview(
+            &resolved.session_name,
+            &resolved.messages,
+        ))
     }
 
     fn candidates(directory: &Path, archived: bool) -> Result<Vec<DeleteCandidate>, PiError> {
@@ -280,6 +294,10 @@ impl SessionRepository for PassphraseSessionRepository {
             .map_err(|error| error.to_string())?;
         for row in &mut result.sessions {
             row.current = !current_reference.is_empty() && row.path == current_reference;
+            if let Some((name, preview)) = self.listing_preview(&directory, &row.id) {
+                row.name = name;
+                row.last_user_text = preview;
+            }
         }
         Ok(result)
     }

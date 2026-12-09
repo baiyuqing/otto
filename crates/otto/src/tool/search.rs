@@ -549,19 +549,16 @@ mod tests {
     }
 }
 
-/// Joint `find` + `grep` coverage for the shared `.git` exclusion rules. The
-/// two tools route every path through [`search_root_inside_git`] and
-/// [`path_has_git_segment`], so the tests exercise them together.
+/// `find` coverage for `.git` exclusion, including lexical and resolved aliases.
 #[cfg(test)]
 mod git_alias_tests {
     use crate::tool::find::FindTool;
-    use crate::tool::grep::GrepTool;
     use crate::tool::testutil::{MAX_OUTPUT_BYTES, run, workspace, write_search_file};
     use std::path::Path;
     use std::sync::Arc;
 
-    /// Runs both tools against `search_path` and asserts Git metadata is excluded.
-    async fn both_are_empty(root: &Path, search_path: &str) {
+    /// Runs find against `search_path` and asserts Git metadata is excluded.
+    async fn find_is_empty(root: &Path, search_path: &str) {
         let workspace = workspace(root);
         let quoted = serde_json::to_string(search_path).unwrap();
         let found = run(
@@ -569,18 +566,9 @@ mod git_alias_tests {
             &format!(r#"{{"pattern":"**","path":{quoted}}}"#),
         )
         .await;
-        let grepped = run(
-            &GrepTool::new(Arc::clone(&workspace), MAX_OUTPUT_BYTES),
-            &format!(r#"{{"pattern":"match","path":{quoted}}}"#),
-        )
-        .await;
         assert!(
             !found.is_error && found.content.is_empty(),
             "find({search_path}) = {found:?}"
-        );
-        assert!(
-            !grepped.is_error && grepped.content == "No matches (.git is excluded).",
-            "grep({search_path}) = {grepped:?}"
         );
     }
 
@@ -600,21 +588,12 @@ mod git_alias_tests {
             !found.is_error && found.content == "normal.txt\n",
             "{found:?}"
         );
-        let grepped = run(
-            &GrepTool::new(Arc::clone(&workspace), MAX_OUTPUT_BYTES),
-            r#"{"pattern":"match"}"#,
-        )
-        .await;
-        assert!(
-            !grepped.is_error && grepped.content == "normal.txt:1:match public\n",
-            "{grepped:?}"
-        );
 
         std::fs::remove_file(root.path().join(".git")).unwrap();
         write_search_file(root.path(), "metadata/config", "match alias\n");
         std::os::unix::fs::symlink(root.path().join("metadata"), root.path().join(".git")).unwrap();
         for search_path in [".git", ".git/config"] {
-            both_are_empty(root.path(), search_path).await;
+            find_is_empty(root.path(), search_path).await;
         }
     }
 
@@ -641,7 +620,7 @@ mod git_alias_tests {
             format!("{}/.git/../metadata", sibling_alias.display()),
         ];
         for search_path in paths {
-            both_are_empty(&alias_root, &search_path).await;
+            find_is_empty(&alias_root, &search_path).await;
         }
     }
 
@@ -668,18 +647,9 @@ mod git_alias_tests {
             r#"{"pattern":"**"}"#,
         )
         .await;
-        let grepped = run(
-            &GrepTool::new(Arc::clone(&workspace), MAX_OUTPUT_BYTES),
-            r#"{"pattern":"match"}"#,
-        )
-        .await;
         assert!(
             !found.is_error && found.content == "normal.txt\n",
             "{found:?}"
-        );
-        assert!(
-            !grepped.is_error && grepped.content == "normal.txt:1:match public\n",
-            "{grepped:?}"
         );
     }
 
@@ -691,13 +661,10 @@ mod git_alias_tests {
         std::os::unix::fs::symlink(".git", root.path().join("alias")).unwrap();
         let workspace = workspace(root.path());
         let find = FindTool::new(Arc::clone(&workspace), MAX_OUTPUT_BYTES);
-        let grep = GrepTool::new(Arc::clone(&workspace), MAX_OUTPUT_BYTES);
 
         let found = run(&find, r#"{"pattern":"**","path":"./dir/"}"#).await;
         assert!(!found.is_error, "find ./dir/: {found:?}");
-        let grepped = run(&grep, r#"{"pattern":"match","path":"./dir/"}"#).await;
-        assert!(!grepped.is_error, "grep ./dir/: {grepped:?}");
 
-        both_are_empty(root.path(), "alias").await;
+        find_is_empty(root.path(), "alias").await;
     }
 }

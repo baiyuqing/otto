@@ -14,6 +14,13 @@ See the [user manual](docs/user-manual.md) for current behavior and the
 - `session_recall` accepts an empty `refs` list when searching; reading still
   requires at least one reference.
 
+- The built-in `grep` tool was removed. Use an installed `rg` (ripgrep)
+  through `bash` to search file contents; Bash sandbox and approval rules
+  still apply.
+
+- The encrypted `/resume` picker displays session names or opening prompt
+  previews decrypted in memory. Unreadable sessions still show their IDs.
+
 - Set `OTTO_TRANSCRIPT_KEY` to encrypt new local TUI, REPL and `--prompt`
   transcripts as `.jsonl.ottoenc`. Reopen one with the same passphrase and
   `--resume <path>` or `--continue`; a missing or wrong passphrase never falls

@@ -86,11 +86,6 @@ fn encrypted_tui_creates_new_sessions_and_resumes_another_encrypted_transcript()
     assert_success(&created, FIRST_REPLY);
     let before = files(&session_root);
     let (resumed, original) = only_transcript(&before);
-    let resumed_id = resumed
-        .file_name()
-        .and_then(|name| name.to_str())
-        .and_then(|name| name.strip_suffix(".jsonl.ottoenc"))
-        .expect("encrypted transcript ID");
 
     let mut command = command(home, workspace, Some(PASSPHRASE), None);
     binary_harness::rex_title::configure(&mut command, home);
@@ -120,12 +115,6 @@ fn encrypted_tui_creates_new_sessions_and_resumes_another_encrypted_transcript()
         panic!("expected the TUI's first message to create one transcript");
     };
     let created_path = created_path.clone();
-    let created_id = created_path
-        .file_name()
-        .and_then(|name| name.to_str())
-        .and_then(|name| name.strip_suffix(".jsonl.ottoenc"))
-        .expect("created encrypted transcript ID")
-        .to_owned();
     // /new switches to a session that writes nothing until its first message.
     master.write_all(b"/new\r").expect("type /new");
     wait_for_screen_text(&shared, "Session: ");
@@ -134,8 +123,8 @@ fn encrypted_tui_creates_new_sessions_and_resumes_another_encrypted_transcript()
     master
         .write_all(b"/resume\r")
         .expect("open the resume picker");
-    wait_for_screen_text(&shared, &created_id);
-    wait_for_screen_text(&shared, resumed_id);
+    wait_for_screen_text(&shared, THIRD_PROMPT);
+    wait_for_screen_text(&shared, FIRST_PROMPT);
     master
         .write_all(b"\x1b[B\r")
         .expect("select the older transcript");

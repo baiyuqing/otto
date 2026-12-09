@@ -137,6 +137,64 @@ async fn bash_history_is_summarized_and_read_excerpts_reach_only_the_next_step()
 }
 
 #[tokio::test]
+async fn remote_compaction_does_not_consume_or_capture_a_pending_excerpt() {
+    let agent = Agent::new(
+        FakeProvider::new(vec![
+            Turn::named_tool_call("read", "r1", r#"{"path":"log"}"#),
+            Turn::overflow(),
+            Turn::remote_compaction("checkpoint", "opaque"),
+            Turn::text("done"),
+            Turn::text("later turn"),
+        ])
+        .with_remote_compaction(),
+        BashAndRead,
+        session_with_legacy_bash_output().await,
+        Options {
+            compaction: CompactionSettings {
+                auto: true,
+                ..CompactionSettings::default()
+            },
+            ..options()
+        },
+    );
+    let cancel = CancellationToken::new();
+    agent.run("begin", &mut |_| {}, &cancel).await.unwrap();
+    agent.run("again", &mut |_| {}, &cancel).await.unwrap();
+
+    let requests = agent.provider().requests();
+    assert_eq!(requests.len(), 5);
+    let has_excerpt = |request: &Request| {
+        request
+            .messages
+            .iter()
+            .flat_map(|message| &message.blocks)
+            .any(|block| block.text.contains("one-time excerpt"))
+    };
+    assert!(has_excerpt(&requests[1]), "failed ordinary handoff");
+    assert!(requests[2].request_remote_compaction);
+    assert!(
+        !has_excerpt(&requests[2]),
+        "checkpoint must see summaries only"
+    );
+    assert!(has_excerpt(&requests[3]), "ordinary retry after checkpoint");
+    let retry = serde_json::to_value(crate::openairesponses::protocol::build_request(
+        &requests[3],
+    ))
+    .expect("Responses wire request");
+    assert!(retry["input"].as_array().unwrap().iter().any(|item| {
+        item["type"] == "message" && item["content"].to_string().contains("one-time excerpt")
+    }));
+    assert!(!has_excerpt(&requests[4]), "later turn");
+    assert!(
+        agent
+            .session()
+            .messages()
+            .iter()
+            .all(|message| !message.text().contains("one-time excerpt"))
+    );
+}
+
+#[tokio::test]
 async fn remote_compaction_only_receives_a_summary_of_legacy_bash_output() {
     let agent = Agent::new(
         FakeProvider::new(vec![Turn::remote_compaction("checkpoint", "opaque")])

@@ -156,6 +156,14 @@ pub trait PrefixSink {
     fn observe_prefix(&self, prefix: PromptPrefix);
 }
 
+/// How pending tool results were projected into the ordinary request before
+/// hooks and redaction. Contains neither output text nor tool call IDs.
+#[derive(Debug, Default, Copy, Clone, PartialEq, Eq, serde::Serialize)]
+pub struct NextStepToolResults {
+    pub tool_results: usize,
+    pub context_messages: usize,
+}
+
 /// All arguments are typed metadata. HTTP adapters may report headers and byte
 /// arrival without changing model-visible stream events.
 pub trait Observer: Send + Sync {
@@ -164,6 +172,7 @@ pub trait Observer: Send + Sync {
     }
     fn activity(&self, _phase: Phase, _bytes: usize, _http_status: Option<u16>) {}
     fn retry(&self, _attempt: u32, _delay_ms: u64, _reason: RetryReason) {}
+    fn next_step_tool_results(&self, _projection: NextStepToolResults) {}
     fn finish(&self, _finish: Finish) {}
     fn abandoned(&self) {}
 }

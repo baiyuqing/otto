@@ -122,6 +122,8 @@ fn shell_output_policy_requires_available_bash_and_only_names_registered_read() 
         "smallest test that reproduces the failure",
         "then required checks",
         "Set return_stdout",
+        "missing after one fallback",
+        "do not rerun equivalent queries",
         "runner's exit status",
         "expected tests completed",
         "Report failures, incomplete runs and parsing errors",

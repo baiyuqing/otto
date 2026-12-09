@@ -115,6 +115,21 @@ fn next_reply(script: &Script, body: &str) -> String {
             .expect("approval ID");
         reply = reply.replace("$EXACT_APPROVAL_ID", id);
     }
+    // Resolve the path produced by the real Bash tool, not a synthetic log.
+    if reply.contains("$BASH_STDOUT_LOG") {
+        let request: serde_json::Value = serde_json::from_str(body).expect("provider request");
+        let path = request["messages"]
+            .as_array()
+            .expect("wire messages")
+            .iter()
+            .rev()
+            .filter(|message| message["role"] == "tool")
+            .filter_map(|message| message["content"].as_str())
+            .flat_map(str::lines)
+            .find_map(|line| line.strip_prefix("stdout_log: .otto/tool-output/"))
+            .expect("Bash stdout log");
+        reply = reply.replace("$BASH_STDOUT_LOG", &format!(".otto/tool-output/{path}"));
+    }
     reply
 }
 

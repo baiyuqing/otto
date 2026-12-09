@@ -8,6 +8,10 @@ See the [user manual](docs/user-manual.md) for current behavior and the
 
 ### Week of 2026-12-07
 
+- Automatic compaction no longer captures one-step Bash stdout or log excerpts.
+  The next ordinary model step still receives them, including after an overflow
+  retry. Provider diagnostics record attachment counts without output text.
+
 - Shorter instructions and tool definitions reduce the fixed context Otto sends.
   Plan and follow-up guidance now lives in the corresponding tool definitions.
 

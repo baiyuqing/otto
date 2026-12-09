@@ -169,7 +169,6 @@ impl<P: Provider, T: ToolExecutor, S: Session> Agent<P, T, S> {
         bash_history::summarize(&mut messages);
         if let Some(state) = request_state {
             super::apply_tool_result_overlay(&mut messages, &state.tool_result_overlay);
-            state.apply_next_step_results(&mut messages);
         }
         for block in messages.iter_mut().flat_map(|message| &mut message.blocks) {
             if block.block_type == BlockType::ToolResult

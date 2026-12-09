@@ -109,7 +109,13 @@ impl RunDispatchState {
         self.next_step_tool_results.clear();
     }
 
-    pub(super) fn apply_next_step_results(&self, messages: &mut Vec<Message>) {
+    /// Attach pending output only to an ordinary request, reporting any excerpt
+    /// that had to be carried as context because its tool result was compacted.
+    pub(super) fn apply_next_step_results(
+        &self,
+        messages: &mut Vec<Message>,
+    ) -> crate::diagnostics::NextStepToolResults {
+        let mut delivery = crate::diagnostics::NextStepToolResults::default();
         for (call_id, text) in &self.next_step_tool_results {
             let result = messages
                 .iter_mut()
@@ -120,7 +126,9 @@ impl RunDispatchState {
                 });
             if let Some(result) = result {
                 result.text.clone_from(text);
+                delivery.tool_results += 1;
             } else {
+                delivery.context_messages += 1;
                 // Compaction can absorb the call into a checkpoint before
                 // this step runs. Retain the pending excerpt once as context.
                 messages.push(Message {
@@ -132,6 +140,7 @@ impl RunDispatchState {
                 });
             }
         }
+        delivery
     }
 }
 

@@ -383,6 +383,7 @@ impl<P: Provider, T: ToolExecutor, S: Session> Agent<P, T, S> {
     ) -> Result<Response, AttemptFailure> {
         let OrdinaryRequest {
             request,
+            next_step_results,
             memory_index,
             ..
         } = built;
@@ -486,6 +487,11 @@ impl<P: Provider, T: ToolExecutor, S: Session> Agent<P, T, S> {
                 request,
                 &guarded_request,
             );
+            if next_step_results != crate::diagnostics::NextStepToolResults::default() {
+                diagnostic
+                    .observer()
+                    .next_step_tool_results(next_step_results);
+            }
             self.record_sent_request(
                 &guarded_request,
                 state,

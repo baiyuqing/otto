@@ -21,34 +21,52 @@ use otto_core::mailbox::Mailbox;
 use otto_platform::deadline::Control;
 use otto_platform::random::random_id;
 
+/// A step transcript's store and the attempt's recorded path disagree.
+const TRANSCRIPT_PATH_MISMATCH: &str = "workflow transcript path mismatch";
+
 struct AgentExecutor {
     owner: Arc<Runner>,
     runner: Arc<SubagentRunner>,
     workspace: String,
     runtime: RuntimeIdentity,
+    /// The passphrase session repository of a process that encrypts
+    /// transcripts: step transcripts are then created through it as
+    /// `.jsonl.ottoenc` files. `None` writes plaintext `.jsonl` files.
+    encrypted: Option<Arc<dyn otto_session::SessionRepository>>,
 }
 
 #[async_trait::async_trait]
 impl Executor for AgentExecutor {
     async fn execute(&self, attempt: Attempt, control: &Control) -> Result<String, String> {
-        let store = Arc::new(
-            otto_session::Store::create(
-                &attempt.transcript_root,
-                Header {
-                    version: CURRENT_VERSION,
-                    id: attempt.session_id,
-                    workspace: self.workspace.clone(),
-                    profile: self.runtime.profile.clone(),
-                    provider: self.runtime.provider.clone(),
-                    model: self.runtime.model.clone(),
-                    created_at: Utc::now(),
-                },
-            )
-            .map_err(|error| error.to_string())?,
-        );
-        if store.path() != attempt.transcript_path {
-            let _ = store.close();
-            return Err("workflow transcript path mismatch".to_string());
+        let header = Header {
+            version: CURRENT_VERSION,
+            id: attempt.session_id,
+            workspace: self.workspace.clone(),
+            profile: self.runtime.profile.clone(),
+            provider: self.runtime.provider.clone(),
+            model: self.runtime.model.clone(),
+            created_at: Utc::now(),
+        };
+        let store: Arc<dyn otto_session::SessionHandle> = match &self.encrypted {
+            // The file is written with the step's first record.
+            Some(sessions) => {
+                sessions.create_lazy(Path::new(&attempt.transcript_root), header, None)?
+            }
+            None => Arc::new(
+                otto_session::Store::create(&attempt.transcript_root, header)
+                    .map_err(|error| error.to_string())?,
+            ),
+        };
+        // An encrypted store is created lazily and has no path before its
+        // first write; the path it writes is checked again after the run.
+        let expected = attempt.transcript_path.clone();
+        let path_matches = |store: &dyn otto_session::SessionHandle| {
+            let path = store.path();
+            path == expected || (self.encrypted.is_some() && path.is_empty())
+        };
+        if !path_matches(store.as_ref()) {
+            let _ = otto_session::SessionHandle::close(store.as_ref());
+            return Err(TRANSCRIPT_PATH_MISMATCH.to_string());
         }
         let transcript: Arc<dyn Session + Send + Sync> = store.clone();
         let definition = crate::subagent::Definition {
@@ -80,9 +98,13 @@ impl Executor for AgentExecutor {
                 attempt.budget,
             )
             .await;
-        let close = store.close().map_err(|error| error.to_string());
+        let written = path_matches(store.as_ref());
+        let close = otto_session::SessionHandle::close(store.as_ref());
         let task = task?;
         close?;
+        if !written {
+            return Err(TRANSCRIPT_PATH_MISMATCH.to_string());
+        }
         match task.status {
             TaskStatus::Succeeded => Ok(task.result),
             TaskStatus::Canceled => Err("context canceled".to_string()),
@@ -96,6 +118,14 @@ impl Executor for AgentExecutor {
                 Err("workflow child did not reach a terminal state".to_string())
             }
         }
+    }
+
+    fn transcript_suffix(&self) -> &'static str {
+        self.encrypted
+            .as_ref()
+            .map_or(otto_session::PLAINTEXT_TRANSCRIPT_SUFFIX, |sessions| {
+                sessions.transcript_suffix()
+            })
     }
 
     async fn close(&self) {
@@ -208,20 +238,11 @@ impl Compose for SessionComposer {
     }
 }
 
-/// Workflow step transcripts are written with the plaintext store
-/// (`AgentExecutor::execute`). A process that encrypts transcripts refuses
-/// workflows until those transcripts are encrypted too.
-pub const WORKFLOWS_UNAVAILABLE_FOR_ENCRYPTED_TRANSCRIPTS: &str =
-    "workflows are unavailable for encrypted transcripts";
-
 async fn compose_controller(
     builder: &Builder,
     runtime: &Runtime,
     stderr: &mut (dyn Write + Send),
 ) -> Result<Arc<Controller>, String> {
-    if builder.passphrase_transcripts() {
-        return Err(WORKFLOWS_UNAVAILABLE_FOR_ENCRYPTED_TRANSCRIPTS.to_string());
-    }
     let lock = lock_workspace(&builder.home, &builder.workspace_path)?;
     let definitions = disk_definitions(builder)?;
     let id = random_id().map_err(|error| format!("create workflow runtime id: {error}"))?;
@@ -289,6 +310,9 @@ fn finish_controller(
                 provider: runtime.provider_name.clone(),
                 model: runtime.model.clone(),
             },
+            encrypted: builder
+                .passphrase_transcripts()
+                .then(|| builder.storage.shared_sessions()),
         }),
         builder.workspace_path.clone(),
         Path::new(&builder.home)

@@ -87,6 +87,7 @@ impl Fixture {
             "run",
             step,
             attempt,
+            None,
         )
         .unwrap()
     }
@@ -252,18 +253,18 @@ fn absent_rows_and_foreign_runs_are_none() {
     assert!(fixture.read("unknown", None).is_none());
     let workspace = fixture.workspace.to_string_lossy().into_owned();
     assert!(
-        transcript(&fixture.db, &workspace, "theirs", "t", None)
+        transcript(&fixture.db, &workspace, "theirs", "t", None, None)
             .unwrap()
             .is_none()
     );
     assert!(
-        transcript(&fixture.db, "/elsewhere", "run", "s", None)
+        transcript(&fixture.db, "/elsewhere", "run", "s", None, None)
             .unwrap()
             .is_none()
     );
     let absent = fixture.db.with_file_name("none").join("workflows.db");
     assert!(
-        transcript(&absent, &workspace, "run", "s", None)
+        transcript(&absent, &workspace, "run", "s", None, None)
             .unwrap()
             .is_none()
     );
@@ -352,4 +353,17 @@ fn oversized_and_undecodable_files_are_missing() {
     assert_missing(&fixture);
     fixture.place("s", 2, "a.jsonl", b"");
     assert_missing(&fixture);
+}
+
+#[test]
+fn encrypted_file_names_are_read_only_through_a_session_repository() {
+    let fixture = fixture();
+    // Without a repository, a `.jsonl.ottoenc` file is never parsed as
+    // plaintext, even when it holds plaintext records.
+    fixture.place("s", 2, "a.jsonl.ottoenc", &conversation());
+    assert_missing(&fixture);
+    for name in [".jsonl.ottoenc", "a b.jsonl.ottoenc", "a.jsonl.jsonl"] {
+        fixture.place("s", 2, name, &conversation());
+        assert_missing(&fixture);
+    }
 }

@@ -380,6 +380,14 @@ writes a new `.jsonl.ottoenc` transcript with its own salt and leaves the
 source unchanged. `session_recall` searches the current session's decrypted
 history in memory, as in plaintext mode.
 
+Workflows started from the session with `workflow_start` write each step
+attempt's transcript as a `.jsonl.ottoenc` file under
+`~/.otto/workflow-sessions`, with its own salt; the TUI workflow view decrypts
+it with the process passphrase. A run started by a process without
+`OTTO_TRANSCRIPT_KEY` keeps its earlier plaintext step transcripts, and a later
+attempt is written in the mode of the process that runs it. The `otto workflow`
+subcommand is not available in this mode.
+
 Files that are not transcripts are written in plaintext, as without a
 passphrase:
 
@@ -391,11 +399,12 @@ passphrase:
 - Bash output logs under `.otto/tool-output/`, sub-agent reports under
   `.otto/reports/`, `~/.otto/approvals.db`, `~/.otto/tasks.db`,
   `~/.otto/usage.db` and the memory store.
+- `~/.otto/workflows.db`, which holds each workflow run's input and each
+  step's result and error text.
 
 Some parts are not yet available in this mode, so that no transcript is
 written in plaintext:
 
-- Workflows are refused: "workflows are unavailable for encrypted transcripts".
 - A sub-agent that was still running when Otto exited is reported after the
   resume, but it cannot be resumed: "recovery of an interrupted encrypted
   sub-agent transcript is unavailable".

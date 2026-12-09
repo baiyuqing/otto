@@ -27,6 +27,12 @@ const MAX_STEPS: usize = 32;
 pub trait Executor: Send + Sync {
     async fn execute(&self, attempt: Attempt, control: &Control) -> Result<String, String>;
 
+    /// The file-name suffix of the step transcripts `execute` writes; the
+    /// attempt's `transcript_path` ends with it.
+    fn transcript_suffix(&self) -> &'static str {
+        otto_session::PLAINTEXT_TRANSCRIPT_SUFFIX
+    }
+
     async fn close(&self) {}
 }
 

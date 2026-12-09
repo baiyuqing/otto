@@ -147,7 +147,9 @@ concurrent planner/reviewer steps produce proposals, an approval gate records
 the human decision, and one executor step applies the approved plan.
 
 State is stored in `~/.otto/workflows.db` with mode `0600`; attempt transcripts
-are append-only Pi v3 files under `~/.otto/workflow-sessions`. Only one Otto
+are append-only Pi v3 files under `~/.otto/workflow-sessions`, encrypted as
+`.jsonl.ottoenc` when the owning process was started with
+[`OTTO_TRANSCRIPT_KEY`](interactive-use.md#encrypt-a-local-transcript). Only one Otto
 process may mutate workflows for one workspace at a time. An idle local
 session does not reserve the workspace: you can leave it open and start a
 workflow from another local session, including after the first session's run

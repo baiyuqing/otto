@@ -12,11 +12,18 @@ impl App {
     ) -> Option<Action> {
         self.composer_notice = None;
         if self.transcript_only && line.starts_with('/') {
-            if matches!(line.trim(), "/exit" | "/quit") {
+            let name = line.split_whitespace().next().unwrap_or_default();
+            if matches!(name, "/exit" | "/quit") && line.trim() == name {
                 return Some(Action::Exit);
             }
-            self.push_system("command unavailable for encrypted transcripts (use /quit to exit)");
-            return None;
+            // `/resume` reopens another encrypted transcript with the process
+            // passphrase; the controller rejects any other target.
+            if name != "/resume" {
+                self.push_system(
+                    "command unavailable for encrypted transcripts (use /resume or /quit)",
+                );
+                return None;
+            }
         }
         if line.starts_with('/') {
             let (name, args) = line

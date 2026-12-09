@@ -9,6 +9,15 @@ const SALT_BYTES: usize = 16;
 const PREFIX_BYTES: usize = MARKER.len() + SALT_BYTES;
 const MAX_PASSPHRASE_BYTES: usize = 1024;
 
+/// Length of the file marker that starts every passphrase container.
+pub(crate) const PASSPHRASE_MARKER_BYTES: usize = MARKER.len();
+
+/// Whether `input` starts with the passphrase container marker. Derives no key
+/// and authenticates nothing: a file with the marker may still fail to open.
+pub(crate) fn has_passphrase_marker(input: &[u8]) -> bool {
+    input.starts_with(&MARKER)
+}
+
 pub(super) struct PassphrasePrefix([u8; PREFIX_BYTES]);
 
 impl PassphrasePrefix {

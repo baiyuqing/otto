@@ -5,7 +5,8 @@ use super::*;
 use crate::encrypted::journal::{Journal, JournalError, PASSPHRASE_SUFFIX};
 use crate::encrypted::{CodecError, MAX_CONTAINER_BYTES, MAX_RECORD_BYTES};
 use otto_core::session::{
-    TURN_CUSTOM_TYPE, TurnOutcome, TurnRecord, decode_turn_record, encode_turn_record,
+    ListResult, SessionInfo, TURN_CUSTOM_TYPE, TurnOutcome, TurnRecord, decode_turn_record,
+    encode_turn_record,
 };
 use otto_platform::fsops::PosixDriver;
 use zeroize::Zeroizing;
@@ -252,6 +253,74 @@ impl Store {
             None,
         ))
     }
+}
+
+/// Upper bound on the directory entries [`list_passphrase_transcripts`] reads.
+const MAX_LISTED_DIRECTORY_ENTRIES: usize = 65_536;
+
+/// The passphrase transcripts in `directory`, newest modified first, capped at
+/// `limit` (1 to [`crate::MAX_LIST_SESSIONS`]).
+///
+/// A file is listed when its name is `<id>.jsonl.ottoenc` with a valid session
+/// ID and its first bytes are the passphrase container marker. No key is
+/// derived and no record is read, so a listed file can still fail to open with
+/// a given passphrase. Each row sets only `path`, `id` and `modified`; `current`
+/// is false. A candidate that cannot be opened or read is counted in `skipped`.
+/// A missing directory lists nothing. Read-only opens take no writer lock.
+pub fn list_passphrase_transcripts(directory: &Path, limit: usize) -> Result<ListResult, PiError> {
+    use std::io::Read;
+
+    if !(1..=crate::MAX_LIST_SESSIONS).contains(&limit) {
+        return Err(PiError::other(format!(
+            "list limit must be between 1 and {}",
+            crate::MAX_LIST_SESSIONS
+        )));
+    }
+    let root = match PosixDriver.open_root(directory) {
+        Ok(root) => root,
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
+            return Ok(ListResult::default());
+        }
+        Err(error) => return Err(storage_error(error)),
+    };
+    let names = root
+        .list_names(MAX_LISTED_DIRECTORY_ENTRIES)
+        .map_err(storage_error)?;
+    let mut result = ListResult::default();
+    for name in names {
+        let Some(id) = name
+            .strip_suffix(PASSPHRASE_SUFFIX)
+            .filter(|id| crate::is_session_id(id))
+        else {
+            continue;
+        };
+        let listed = root
+            .open_journal(&name, JournalOpen::ReadOnly)
+            .and_then(|mut file| {
+                let mut marker = [0; crate::encrypted::PASSPHRASE_MARKER_BYTES];
+                file.read_exact(&mut marker)?;
+                Ok((marker, file.metadata()?))
+            });
+        match listed {
+            Ok((marker, metadata)) if crate::encrypted::has_passphrase_marker(&marker) => {
+                result.sessions.push(SessionInfo {
+                    path: encrypted_path(directory, id),
+                    id: id.to_owned(),
+                    modified: crate::list::modified_time(&metadata),
+                    ..SessionInfo::default()
+                });
+            }
+            Ok(_) | Err(_) => result.skipped = result.skipped.saturating_add(1),
+        }
+    }
+    result.sessions.sort_by(|left, right| {
+        right
+            .modified
+            .cmp(&left.modified)
+            .then_with(|| right.path.cmp(&left.path))
+    });
+    result.sessions.truncate(limit);
+    Ok(result)
 }
 
 fn encrypted_path(directory: &Path, id: &str) -> String {

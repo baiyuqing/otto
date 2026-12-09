@@ -179,4 +179,24 @@ async fn archiving_the_current_session_by_path_starts_a_fresh_one() {
     assert_ne!(controller.info().session_id, before.session_id);
 }
 
+#[tokio::test]
+async fn resuming_an_encrypted_transcript_without_a_passphrase_fails_by_suffix() {
+    let workspace = tempfile::tempdir().expect("workspace");
+    let sessions = tempfile::tempdir().expect("sessions");
+    let controller = controller(workspace.path(), sessions.path()).await;
+    let open = controller.info();
+    // The suffix alone selects the encrypted path; the file need not exist.
+    let encrypted = sessions.path().join(format!(
+        "0123456789abcdef0123456789abcdef{}",
+        otto_session::PASSPHRASE_TRANSCRIPT_SUFFIX
+    ));
+
+    let error = controller
+        .resume_session(&encrypted.to_string_lossy())
+        .await
+        .expect_err("an encrypted transcript needs the process passphrase");
+    assert_eq!(error, crate::app::ENCRYPTED_RESUME_REQUIRES_KEY);
+    assert_eq!(controller.info().session_id, open.session_id);
+}
+
 // ---- tasks and wake ----

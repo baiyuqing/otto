@@ -51,8 +51,6 @@ pub async fn run_process(
     if passphrase.as_ref().is_some_and(|key| key.is_empty()) {
         return fail(stderr, "OTTO_TRANSCRIPT_KEY must not be empty");
     }
-    #[cfg(feature = "env-encrypted-transcripts")]
-    let mut passphrase = passphrase;
     if environment_entries
         .iter()
         .any(|entry| entry.starts_with(b"OTTO_TRANSCRIPT_KEY="))
@@ -129,10 +127,7 @@ pub async fn run_process(
     };
     let resume_encrypted = options.resume_path.ends_with(encrypted::SUFFIX);
     if resume_encrypted && !encrypted {
-        return fail(
-            stderr,
-            "encrypted transcript resume requires OTTO_TRANSCRIPT_KEY",
-        );
+        return fail(stderr, otto::app::ENCRYPTED_RESUME_REQUIRES_KEY);
     }
     if encrypted
         && (options.attach
@@ -330,13 +325,16 @@ pub async fn run_process(
         return fail(stderr, encrypted::UNSUPPORTED);
     }
     #[cfg(feature = "env-encrypted-transcripts")]
-    let location = if encrypted {
-        match encrypted::Location::resolve(session_root, &workspace_path) {
-            Ok(location) => Some(location),
+    let transcripts = match passphrase {
+        Some(key) => match encrypted::Location::resolve(session_root, &workspace_path) {
+            Ok(location) => Some(Arc::new(encrypted::Transcripts::new(
+                location,
+                workspace_path.to_string(),
+                key,
+            ))),
             Err(message) => return fail(stderr, message),
-        }
-    } else {
-        None
+        },
+        None => None,
     };
     let sandbox_driver_override = options.sandbox_set.then(|| options.sandbox.clone());
     // Stderr is free for serve, acp and workflow; the REPL, TUI and one-shot
@@ -384,10 +382,10 @@ pub async fn run_process(
     let encrypted_session: Option<SharedSession> = None;
     #[cfg(feature = "env-encrypted-transcripts")]
     let encrypted_session = if resume_encrypted {
-        match location
+        use otto::app::EncryptedTranscripts as _;
+        match transcripts
             .as_ref()
-            .zip(passphrase.take())
-            .map(|(location, key)| location.open(&session_path, &workspace_path, &key))
+            .map(|transcripts| transcripts.open(&session_path))
         {
             Some(Ok(session)) => {
                 let header = session.header();
@@ -398,7 +396,7 @@ pub async fn run_process(
                 });
                 Some(session)
             }
-            Some(Err(message)) => return fail(stderr, message),
+            Some(Err(message)) => return fail(stderr, &message),
             None => return fail(stderr, encrypted::UNSUPPORTED),
         }
     } else {
@@ -456,10 +454,7 @@ pub async fn run_process(
                 || saved.model != resolved.model
         })
     {
-        return fail(
-            stderr,
-            "encrypted transcript requires its original provider and model configuration",
-        );
+        return fail(stderr, otto::app::ENCRYPTED_RUNTIME_MISMATCH);
     }
 
     // The evaluation needs the provider and the redactor only: no sandbox and no memory.
@@ -646,9 +641,9 @@ pub async fn run_process(
     } else if encrypted {
         #[cfg(feature = "env-encrypted-transcripts")]
         {
-            match location.zip(passphrase) {
-                Some((location, key)) => location
-                    .create(&workspace_path, &resolved, &key)
+            match transcripts.as_ref() {
+                Some(transcripts) => transcripts
+                    .create(&resolved)
                     .map(|session| (session, Vec::new()))
                     .map_err(str::to_owned),
                 None => Err(encrypted::UNSUPPORTED.to_owned()),
@@ -736,6 +731,12 @@ pub async fn run_process(
     let tail_redactor = boundary::secret_redactor(&builder.boundary_inputs(), Some(&resolved));
     let info = builder.runtime_info(&resolved);
     let controller = Controller::new(builder, dynamic_content, initial_session, runner, info);
+    #[cfg(feature = "env-encrypted-transcripts")]
+    let controller = match transcripts {
+        Some(transcripts) => controller
+            .with_encrypted_transcripts(transcripts as Arc<dyn otto::app::EncryptedTranscripts>),
+        None => controller,
+    };
     // One process sandbox serves every controller, so each one reports the live
     // state rather than the value captured when it was built.
     let controller = match &reloader {

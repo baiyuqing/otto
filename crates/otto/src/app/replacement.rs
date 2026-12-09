@@ -54,6 +54,30 @@ impl Controller {
             .map_err(|error| error.to_string())
     }
 
+    /// Opens an encrypted transcript through the passphrase holder and attaches
+    /// a runner. As at startup, the transcript must record the provider,
+    /// profile and model in force.
+    pub(super) async fn encrypted_replacement(
+        &self,
+        transcripts: Arc<dyn EncryptedTranscripts>,
+        path: &str,
+    ) -> Result<Current, String> {
+        let runtime = self.current_runtime()?;
+        let reference = path.to_owned();
+        let session = tokio::task::spawn_blocking(move || transcripts.open(&reference))
+            .await
+            .map_err(|error| format!("encrypted transcript open task panicked: {error}"))??;
+        let header = session.header();
+        if header.provider != runtime.provider_type
+            || header.profile != runtime.model_selector.to_string()
+            || header.model != runtime.model
+        {
+            let _ = session.close();
+            return Err(ENCRYPTED_RUNTIME_MISMATCH.to_string());
+        }
+        attach_runner(&self.builder, session, &runtime).await
+    }
+
     /// Installs the replacement and closes what it displaced. A close that
     /// arrived while the replacement was building closes the replacement too.
     pub(super) fn commit(
@@ -161,6 +185,7 @@ impl Controller {
             builder,
             dynamic_content: true,
             sandbox: None,
+            encrypted_transcripts: None,
             state: Mutex::new(State::new(current)),
             close_signal: Condvar::new(),
             close_cancel: CancellationToken::new(),

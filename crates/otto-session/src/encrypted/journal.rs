@@ -36,7 +36,7 @@ fn access(e: io::Error) -> JournalError {
 }
 
 const RAW_KEY_SUFFIX: &str = ".ottoenc";
-pub(crate) const PASSPHRASE_SUFFIX: &str = ".jsonl.ottoenc";
+pub(crate) const PASSPHRASE_SUFFIX: &str = crate::PASSPHRASE_TRANSCRIPT_SUFFIX;
 
 /// The root is the caller's already-pinned private directory, not a pathname
 /// supplied by the container. A file name is always derived from its expected ID.

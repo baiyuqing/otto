@@ -27,9 +27,16 @@ impl Controller {
     /// Session replacement shares the ordinary operation's admission rule.
     pub(super) fn begin_replacement(&self) -> Result<Admission<'_>, String> {
         if self.builder.transcript_only() {
-            return Err("session management is unavailable for encrypted transcripts".into());
+            return Err(encrypted_transcripts::ENCRYPTED_SESSION_MANAGEMENT_UNAVAILABLE.into());
         }
         self.begin_operation()
+    }
+
+    /// The passphrase holder a transcript-only process resumes through.
+    fn encrypted_transcripts(&self) -> Result<Arc<dyn EncryptedTranscripts>, String> {
+        self.encrypted_transcripts.clone().ok_or_else(|| {
+            encrypted_transcripts::ENCRYPTED_SESSION_MANAGEMENT_UNAVAILABLE.to_string()
+        })
     }
 
     pub async fn new_session(&self) -> Result<(), String> {
@@ -96,6 +103,14 @@ impl Controller {
             .as_ref()
             .map(|current| current.session.path())
             .unwrap_or_default();
+        if self.builder.transcript_only() {
+            let mut result = self.encrypted_transcripts()?.list(limit)?;
+            let current = canonical_session_path(&current_path);
+            for row in &mut result.sessions {
+                row.current = canonical_session_path(&row.path) == current;
+            }
+            return Ok(result);
+        }
         let session_root = self.builder.session_root.clone();
         self.builder
             .storage
@@ -110,9 +125,24 @@ impl Controller {
     }
 
     /// Resuming the session already in force is a no-op that reports its path.
+    /// The `.jsonl.ottoenc` suffix selects the encrypted path: a transcript-only
+    /// process resumes only such files, and any other process rejects them.
     pub async fn resume_session(&self, path: &str) -> Result<ResumeResult, String> {
+        let encrypted = if self.builder.transcript_only() {
+            if !is_encrypted_transcript(path) {
+                return Err(ENCRYPTED_RESUME_TARGET.to_string());
+            }
+            Some(self.encrypted_transcripts()?)
+        } else if is_encrypted_transcript(path) {
+            return Err(ENCRYPTED_RESUME_REQUIRES_KEY.to_string());
+        } else {
+            None
+        };
         let requested = canonical_session_path(path);
-        let admission = self.begin_replacement()?;
+        let admission = match encrypted {
+            Some(_) => self.begin_operation()?,
+            None => self.begin_replacement()?,
+        };
         if !self.dynamic_content {
             return Err(PERSISTENCE_DISABLED.to_string());
         }
@@ -128,7 +158,13 @@ impl Controller {
                 });
             }
         }
-        let (replacement, warnings) = self.resumed_replacement(Path::new(path)).await?;
+        let (replacement, warnings) = match encrypted {
+            Some(transcripts) => (
+                self.encrypted_replacement(transcripts, path).await?,
+                Vec::new(),
+            ),
+            None => self.resumed_replacement(Path::new(path)).await?,
+        };
         let workspace_before = self
             .lock()
             .current

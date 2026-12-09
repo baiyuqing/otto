@@ -647,6 +647,17 @@ pub(crate) fn archive_open_file(
             },
         )?;
     }
+    // The ciphertext an encrypted transcript's open removed as a torn frame
+    // moves with it.
+    let torn = format!("{candidate_path}.torn");
+    if std::fs::symlink_metadata(&torn).is_ok_and(|metadata| metadata.is_file()) {
+        let moved = destination.with_file_name(format!("{basename}.torn"));
+        fsops::rename_excl(Path::new(&torn), &moved).map_err(|error| {
+            PiError::other(format!(
+                "session archived, but moving {torn} failed: {error}"
+            ))
+        })?;
+    }
     // A lease-managed session's lease directory moves with it, after the
     // session file and its children, so `Lease::release` (called through
     // `Store::close` while a caller still holds the lease past this move)

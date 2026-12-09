@@ -36,7 +36,10 @@ fn start(store: &Store) -> Result<(), PiError> {
 }
 
 fn reopen(directory: &Path) -> Store {
-    Store::open_passphrase_transcript(directory, ID, WORKSPACE, PASSPHRASE).unwrap()
+    let (store, warnings) =
+        Store::open_passphrase_transcript(directory, ID, WORKSPACE, PASSPHRASE).unwrap();
+    assert!(warnings.is_empty());
+    store
 }
 
 #[test]
@@ -117,6 +120,7 @@ fn encrypted_pi_transcript_round_trips_and_appends_without_plaintext() {
     };
     let open = |passphrase: &[u8]| {
         Store::open_passphrase_transcript(dir.path(), id, workspace, passphrase)
+            .map(|(store, _)| store)
     };
     let store =
         Store::create_passphrase_transcript(dir.path(), header, workspace, passphrase).unwrap();

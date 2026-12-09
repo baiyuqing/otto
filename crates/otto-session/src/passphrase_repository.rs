@@ -18,8 +18,8 @@ use zeroize::Zeroizing;
 
 use crate::encrypted::PassphraseKeys;
 use crate::store::{
-    INTERRUPTED_TRANSCRIPT, passphrase_jsonl, read_passphrase_entries, read_passphrase_file,
-    scan_passphrase_transcripts, write_passphrase_transcript,
+    passphrase_jsonl, read_passphrase_entries, read_passphrase_file, scan_passphrase_transcripts,
+    write_passphrase_transcript,
 };
 #[cfg(test)]
 mod tests;
@@ -29,9 +29,8 @@ use crate::{
     SessionHandle, SessionRepository, Store, WriterOwnership,
 };
 
-/// The error for every open failure other than an interrupted transcript.
-/// It does not say which check failed, so a caller learns nothing about the
-/// passphrase from it.
+/// The error for every open failure. It does not say which check failed, so
+/// a caller learns nothing about the passphrase from it.
 pub const OPEN_FAILED: &str = "cannot open encrypted transcript: incorrect passphrase, invalid transcript, or writer already active";
 
 /// Passphrase-encrypted transcripts of one workspace.
@@ -73,18 +72,14 @@ impl PassphraseSessionRepository {
     }
 
     /// Opens and locks `<directory>/<id>.jsonl.ottoenc` and checks that its
-    /// recorded workspace is this one.
-    fn open(&self, directory: &Path, id: &str) -> Result<Store, PiError> {
-        let store = Store::open_passphrase_with_keys(directory, id, &self.workspace_id, &self.keys)
-            .map_err(|error| {
-                if error.to_string().contains(INTERRUPTED_TRANSCRIPT) {
-                    error
-                } else {
-                    PiError::other(OPEN_FAILED)
-                }
-            })?;
+    /// recorded workspace is this one. The warnings report a removed final
+    /// frame.
+    fn open(&self, directory: &Path, id: &str) -> Result<(Store, Vec<Warning>), PiError> {
+        let (store, warnings) =
+            Store::open_passphrase_with_keys(directory, id, &self.workspace_id, &self.keys)
+                .map_err(|_| PiError::other(OPEN_FAILED))?;
         match crate::workspace::owns_session(&self.workspace, &store.header().workspace) {
-            Ok(true) => Ok(store),
+            Ok(true) => Ok((store, warnings)),
             _ => {
                 let _ = store.close();
                 Err(PiError::invalid(
@@ -95,7 +90,12 @@ impl PassphraseSessionRepository {
     }
 
     /// Opens a transcript only at `<root>/<workspace key>/` or its `archive/`.
-    fn open_listed(&self, root: &Path, workspace: &str, reference: &str) -> Result<Store, PiError> {
+    fn open_listed(
+        &self,
+        root: &Path,
+        workspace: &str,
+        reference: &str,
+    ) -> Result<(Store, Vec<Warning>), PiError> {
         self.check_workspace(workspace)?;
         let (_, _, _, candidate) = crate::prepared::validate_listed_candidate_path(
             root,
@@ -243,10 +243,10 @@ impl SessionRepository for PassphraseSessionRepository {
         _create_lease: Option<u64>,
     ) -> Result<Box<dyn PreparedSession>, String> {
         let (directory, id) = locate(reference).map_err(|error| error.to_string())?;
-        let store = self
+        let (store, warnings) = self
             .open(&directory, &id)
             .map_err(|error| error.to_string())?;
-        Ok(Box::new(PassphrasePrepared::new(store)))
+        Ok(Box::new(PassphrasePrepared::new(store, warnings)))
     }
 
     fn prepare_listed(
@@ -256,8 +256,8 @@ impl SessionRepository for PassphraseSessionRepository {
         reference: &str,
         _create_lease: Option<u64>,
     ) -> Result<Box<dyn PreparedSession>, PiError> {
-        let store = self.open_listed(root, workspace, reference)?;
-        Ok(Box::new(PassphrasePrepared::new(store)))
+        let (store, warnings) = self.open_listed(root, workspace, reference)?;
+        Ok(Box::new(PassphrasePrepared::new(store, warnings)))
     }
 
     fn list(
@@ -303,7 +303,7 @@ impl SessionRepository for PassphraseSessionRepository {
         workspace: &str,
         reference: &str,
     ) -> Result<ArchiveResult, PiError> {
-        let store = self.open_listed(root, workspace, reference)?;
+        let (store, _) = self.open_listed(root, workspace, reference)?;
         let result = store.archive(root, workspace);
         let closed = store.close();
         let result = result?;
@@ -317,7 +317,7 @@ impl SessionRepository for PassphraseSessionRepository {
         workspace: &str,
         reference: &str,
     ) -> Result<(), PiError> {
-        let store = self.open_listed(root, workspace, reference)?;
+        let (store, _) = self.open_listed(root, workspace, reference)?;
         let result = store.delete_permanently(root, workspace);
         if result.is_err() {
             let _ = store.close();
@@ -419,14 +419,17 @@ impl SessionRepository for PassphraseSessionRepository {
 }
 
 /// An opened, locked passphrase transcript awaiting activation. Opening
-/// already verified every record, so activation does no further I/O.
+/// verified every record and removed a torn final frame; activation repairs
+/// what the previous writer left unfinished, as a plaintext activation does.
 struct PassphrasePrepared {
     store: Store,
     info: SessionInfo,
+    warnings: Vec<Warning>,
+    replayable: fn(&str) -> bool,
 }
 
 impl PassphrasePrepared {
-    fn new(store: Store) -> Self {
+    fn new(store: Store, warnings: Vec<Warning>) -> Self {
         let header = store.header();
         let info = SessionInfo {
             path: store.path(),
@@ -440,7 +443,12 @@ impl PassphrasePrepared {
             model: header.model,
             ..SessionInfo::default()
         };
-        Self { store, info }
+        Self {
+            store,
+            info,
+            warnings,
+            replayable: |_| false,
+        }
     }
 }
 
@@ -449,13 +457,31 @@ impl PreparedSession for PassphrasePrepared {
         self.info.clone()
     }
 
-    fn with_replayable(self: Box<Self>, _replayable: fn(&str) -> bool) -> Box<dyn PreparedSession> {
-        // An interrupted transcript is refused on open, so nothing replays.
+    fn with_replayable(
+        mut self: Box<Self>,
+        replayable: fn(&str) -> bool,
+    ) -> Box<dyn PreparedSession> {
+        self.replayable = replayable;
         self
     }
 
     fn activate(self: Box<Self>) -> Result<(Arc<dyn SessionHandle>, Vec<Warning>), String> {
-        Ok((Arc::new(self.store), Vec::new()))
+        let Self {
+            store,
+            mut warnings,
+            replayable,
+            ..
+        } = *self;
+        match store.recover_passphrase(replayable) {
+            Ok(repaired) => {
+                warnings.extend(repaired);
+                Ok((Arc::new(store), warnings))
+            }
+            Err(error) => {
+                let _ = store.close();
+                Err(error.to_string())
+            }
+        }
     }
 
     fn close(self: Box<Self>) -> Result<(), String> {

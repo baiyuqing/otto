@@ -444,7 +444,10 @@ fn child_journal_is_keyed_from_its_parent_and_bound_to_its_name() {
     let name = format!("{stem}{PASSPHRASE_SUFFIX}");
     let bytes = fs::read(tmp.path().join(&name)).unwrap();
     assert!(!bytes.windows(TEXT.len()).any(|window| window == TEXT));
-    let (_, records) = Journal::open_with_keys(&*root, &stem, WS, &keys).unwrap();
+    let Opened::Complete(_, records) = Journal::open_with_keys(&*root, &stem, WS, &keys).unwrap()
+    else {
+        panic!("expected a complete child journal");
+    };
     assert_eq!(records[0].as_bytes(), TEXT);
     // Another passphrase derives another parent key.
     let other = PassphraseKeys::new(Zeroizing::new(b"another passphrase".to_vec())).unwrap();
@@ -476,4 +479,74 @@ fn child_journal_is_keyed_from_its_parent_and_bound_to_its_name() {
         .is_err()
     );
     drop(parent);
+}
+
+#[test]
+fn a_torn_passphrase_journal_saves_its_suffix_and_appends_after_the_prefix() {
+    const A: &[u8] = b"synthetic record a";
+    const B: &[u8] = b"synthetic record b";
+    const C: &[u8] = b"synthetic record c";
+    let tmp = tempdir().unwrap();
+    let root = PosixDriver.open_root(tmp.path()).unwrap();
+    let keys = PassphraseKeys::new(Zeroizing::new(TEST_PASSPHRASE.to_vec())).unwrap();
+    let path = tmp.path().join(format!("{ID}{PASSPHRASE_SUFFIX}"));
+    let torn_path = tmp.path().join(format!("{ID}{PASSPHRASE_SUFFIX}.torn"));
+    let len = || fs::metadata(&path).unwrap().len() as usize;
+    let mut journal = Journal::create_session(&*root, ID, WS, &keys, &[A.to_vec()]).unwrap();
+    let at_b = len();
+    journal.append_redacted(B).unwrap();
+    let at_c = len();
+    journal.append_redacted(C).unwrap();
+    drop(journal);
+    let full = fs::read(&path).unwrap();
+    let cut = full.len() - 3;
+
+    // An append cut short. Reading leaves its frame out; opening writes
+    // nothing until the suffix is saved and removed.
+    fs::write(&path, &full[..cut]).unwrap();
+    assert_eq!(
+        Journal::read_with_keys(&*root, ID, WS, &keys)
+            .unwrap()
+            .len(),
+        2
+    );
+    let Opened::TornTail(torn) = Journal::open_with_keys(&*root, ID, WS, &keys).unwrap() else {
+        panic!("expected a torn tail");
+    };
+    assert_eq!(torn.records().len(), 2);
+    assert_eq!(len(), cut);
+    assert!(!torn_path.exists());
+    let (mut journal, rows, saved) = torn.discard_tail(&*root).unwrap();
+    assert_eq!(rows[1].as_bytes(), B);
+    assert_eq!(tmp.path().join(saved), torn_path);
+    assert_eq!(fs::read(&torn_path).unwrap(), &full[at_c..cut]);
+    assert_eq!(fs::read(&path).unwrap(), &full[..at_c]);
+    journal.append_redacted(C).unwrap();
+    drop(journal);
+    let Opened::Complete(_, rows) = Journal::open_with_keys(&*root, ID, WS, &keys).unwrap() else {
+        panic!("expected a complete journal after the append");
+    };
+    let rows: Vec<&[u8]> = rows.iter().map(PlaintextRecord::as_bytes).collect();
+    assert_eq!(rows, [A, B, C]);
+
+    // A damaged length field of B hides the intact C. Both frames are
+    // appended to the same `.torn` file before the journal is truncated.
+    let full = fs::read(&path).unwrap();
+    let mut damaged = full.clone();
+    let claimed = u32::try_from(full.len() - at_b).unwrap();
+    let length = super::super::framing::LENGTH;
+    damaged[at_b + length.start..at_b + length.end].copy_from_slice(&claimed.to_be_bytes());
+    fs::write(&path, &damaged).unwrap();
+    let saved_before = fs::read(&torn_path).unwrap();
+    let Opened::TornTail(torn) = Journal::open_with_keys(&*root, ID, WS, &keys).unwrap() else {
+        panic!("expected a torn tail");
+    };
+    let (journal, rows, _) = torn.discard_tail(&*root).unwrap();
+    assert_eq!(rows.len(), 1);
+    assert_eq!(
+        fs::read(&torn_path).unwrap(),
+        [saved_before.as_slice(), &damaged[at_b..]].concat()
+    );
+    assert_eq!(fs::read(&path).unwrap(), &full[..at_b]);
+    drop(journal);
 }

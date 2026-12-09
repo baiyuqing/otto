@@ -2,7 +2,7 @@
 
 use super::open::OpenedJournal;
 use super::*;
-use crate::encrypted::journal::{Journal, JournalError, PASSPHRASE_SUFFIX};
+use crate::encrypted::journal::{Journal, JournalError, Opened, PASSPHRASE_SUFFIX};
 use crate::encrypted::{CodecError, MAX_CONTAINER_BYTES, MAX_RECORD_BYTES, PassphraseKeys};
 use otto_core::session::{
     ListResult, SessionInfo, TURN_CUSTOM_TYPE, TurnOutcome, TurnRecord, decode_turn_record,
@@ -166,10 +166,6 @@ fn append_error(error: JournalError) -> PiError {
     }
 }
 
-/// The error for a transcript left mid-turn or with unanswered tool calls,
-/// which this draft does not reopen.
-pub const INTERRUPTED_TRANSCRIPT: &str = "interrupted encrypted transcript cannot be resumed";
-
 /// What a lazy passphrase store creates its transcript with on its first
 /// durable write: the workspace ID, the process keys and, for a sub-agent
 /// transcript, the parent session transcript it is keyed from.
@@ -295,29 +291,53 @@ impl Store {
     }
 
     /// Opens only the specified encrypted transcript, without plaintext
-    /// fallback or repair. Interrupted turns are not reopened in this draft.
+    /// fallback, as [`Self::open_passphrase_with_keys`].
     pub fn open_passphrase_transcript(
         directory: &Path,
         id: &str,
         workspace_id: &str,
         passphrase: &[u8],
-    ) -> Result<Self, PiError> {
+    ) -> Result<(Self, Vec<Warning>), PiError> {
         let keys = passphrase_keys(passphrase)?;
         Self::open_passphrase_with_keys(directory, id, workspace_id, &keys)
     }
 
     /// Opens and locks the session or sub-agent transcript
-    /// `<directory>/<stem>.jsonl.ottoenc`, as [`Self::open_passphrase_transcript`].
+    /// `<directory>/<stem>.jsonl.ottoenc`. As a plaintext transcript's
+    /// incomplete final line is truncated, a final frame that extends past
+    /// the end of the file is removed, with a warning, once the frames before
+    /// it resolve to a valid session; the removed ciphertext is first
+    /// appended to `<stem>.jsonl.ottoenc.torn`. Dangling tool calls and an
+    /// interrupted turn are left for [`Self::recover_passphrase`].
     pub(crate) fn open_passphrase_with_keys(
         directory: &Path,
         stem: &str,
         workspace_id: &str,
         keys: &PassphraseKeys,
-    ) -> Result<Self, PiError> {
+    ) -> Result<(Self, Vec<Warning>), PiError> {
         let driver = Arc::new(PosixDriver);
         let root = driver.open_root(directory).map_err(storage_error)?;
-        let (journal, records) = Journal::open_with_keys(root.as_ref(), stem, workspace_id, keys)
+        let path = encrypted_path(directory, stem);
+        let opened = Journal::open_with_keys(root.as_ref(), stem, workspace_id, keys)
             .map_err(storage_error)?;
+        let (journal, records, warnings) = match opened {
+            Opened::Complete(journal, records) => (journal, records, Vec::new()),
+            Opened::TornTail(torn) => {
+                // Truncate only a transcript that the checks below accept.
+                let prefix = decode_records(torn.records())?;
+                if !stem.ends_with(&prefix.header.id) {
+                    return Err(PiError::invalid("encrypted Pi session ID mismatch"));
+                }
+                resolve_pi_store_state(&prefix)?;
+                let (journal, records, saved) =
+                    torn.discard_tail(root.as_ref()).map_err(storage_error)?;
+                let warning = Warning::new(format!(
+                    "truncated incomplete final encrypted frame at {path}; the removed bytes were appended to {}",
+                    directory.join(saved).display()
+                ));
+                (journal, records, vec![warning])
+            }
+        };
         let file_bytes = records
             .iter()
             .map(|record| record.as_bytes().len() + 1)
@@ -327,21 +347,31 @@ impl Store {
         if !stem.ends_with(&state.header.id) {
             return Err(PiError::invalid("encrypted Pi session ID mismatch"));
         }
-        if state.interrupted_turn.is_some() || !pending_tool_calls(&state.messages)?.is_empty() {
-            return Err(PiError::invalid(INTERRUPTED_TRANSCRIPT));
-        }
-        Ok(Self::from_resolved_state(
+        let store = Self::from_resolved_state(
             state,
             decoded.entries,
             OpenedJournal {
-                path: encrypted_path(directory, stem),
+                path,
                 file: StoreJournal::Passphrase(Box::new(PassphraseJournal::new(journal))),
                 file_bytes: file_bytes as i64,
             },
             driver,
             lease::new_keeper(),
             None,
-        ))
+        );
+        Ok((store, warnings))
+    }
+
+    /// Settles what the previous writer of an opened encrypted transcript
+    /// left unfinished, as opening a plaintext transcript does: repairs its
+    /// dangling tool calls, unless `replayable` accepts all of them, and
+    /// records a [`Recovery`] for them and for an interrupted turn.
+    pub(crate) fn recover_passphrase(
+        &self,
+        replayable: fn(&str) -> bool,
+    ) -> Result<Vec<Warning>, PiError> {
+        let interrupted_turn = otto_core::session::Session::interrupted_turn(self);
+        self.recover(interrupted_turn, None, replayable)
     }
 }
 

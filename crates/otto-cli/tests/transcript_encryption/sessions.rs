@@ -383,3 +383,87 @@ fn encrypted_workflow_step_writes_an_encrypted_transcript() {
         otto::workflow::observer::TranscriptState::Missing
     );
 }
+
+#[test]
+fn an_encrypted_transcript_killed_during_a_tool_call_reopens_like_plaintext() {
+    use std::time::{Duration, Instant};
+    let fixture = fixture_with(vec![
+        tool_call_reply(
+            "call-1",
+            "bash",
+            r#"{"command":"echo ran >> ran.txt; sleep 30"}"#,
+        ),
+        text_reply(SECOND_REPLY),
+    ]);
+    let Fixture {
+        home, workspace, ..
+    } = &fixture;
+    let mut child = command(home, workspace, Some(PASSPHRASE), None)
+        .args(["--sandbox", "off", "--prompt", FIRST_PROMPT])
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .spawn()
+        .expect("start isolated otto");
+    let evidence = workspace.join("ran.txt");
+    let deadline = Instant::now() + Duration::from_secs(30);
+    while !evidence.exists() {
+        assert!(Instant::now() < deadline, "the bash command did not start");
+        std::thread::sleep(Duration::from_millis(30));
+    }
+    // SIGKILL: the process writes nothing more, so the transcript ends with
+    // an unanswered tool call inside an unfinished turn.
+    child.kill().expect("kill otto");
+    child.wait().expect("wait for the killed otto");
+
+    let written = files(&home.join(".otto/sessions"));
+    let path = written
+        .keys()
+        .find(|path| path.to_string_lossy().ends_with(".jsonl.ottoenc"))
+        .expect("the encrypted transcript")
+        .clone();
+    // Cut the last frame short, as a kill during an append leaves it.
+    let bytes = fs::read(&path).expect("read the transcript");
+    fs::write(&path, &bytes[..bytes.len() - 3]).expect("cut the last frame");
+
+    let resumed = command(home, workspace, Some(PASSPHRASE), Some(&path))
+        .args(["--sandbox", "off", "--prompt", SECOND_PROMPT])
+        .stdin(Stdio::null())
+        .output()
+        .expect("resume otto");
+    assert_success(&resumed, SECOND_REPLY);
+    let stderr = String::from_utf8_lossy(&resumed.stderr);
+    assert!(
+        stderr.contains("truncated incomplete final encrypted frame"),
+        "{stderr}"
+    );
+    let torn = PathBuf::from(format!("{}.torn", path.display()));
+    let saved = fs::read(&torn).expect("the removed bytes are kept");
+    assert_eq!(
+        saved,
+        &bytes[bytes.len() - saved.len() - 3..bytes.len() - 3]
+    );
+    let requests = fixture.requests.lock().expect("read requests");
+    assert_eq!(requests.len(), 2);
+    assert!(
+        requests[1].contains("call-1")
+            && requests[1].contains("Continue the interrupted turn from the transcript"),
+        "the resumed request reports the interrupted turn and its tool call"
+    );
+    assert_eq!(
+        fs::read_to_string(&evidence).expect("read evidence"),
+        "ran\n",
+        "the resume does not run the interrupted command again"
+    );
+    let transcript = fs::read(&path).expect("read the transcript");
+    for marker in [FIRST_PROMPT, SECOND_PROMPT, SECOND_REPLY, PASSPHRASE] {
+        for file in [&transcript, &saved] {
+            assert!(
+                !file
+                    .windows(marker.len())
+                    .any(|window| window == marker.as_bytes()),
+                "plaintext found in the encrypted files"
+            );
+        }
+    }
+}

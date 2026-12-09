@@ -58,8 +58,6 @@ mod open;
 #[cfg(feature = "draft-encrypted-sessions")]
 mod passphrase;
 #[cfg(feature = "draft-encrypted-sessions")]
-pub use passphrase::INTERRUPTED_TRANSCRIPT;
-#[cfg(feature = "draft-encrypted-sessions")]
 pub use passphrase::list_passphrase_transcripts;
 #[cfg(feature = "draft-encrypted-sessions")]
 pub(crate) use passphrase::{
@@ -125,8 +123,8 @@ pub enum RecoveryCause {
     ProcessLost,
 }
 
-/// Recorded when `Store::from_file` opens a session the previous writer
-/// left mid-turn, or by taking over a lease epoch: the cause, the calls the
+/// Recorded when a session is opened for appending and its previous writer
+/// left it mid-turn, or by taking over a lease epoch: the cause, the calls the
 /// store's dangling-tool-call repair gave synthetic results to, in the order
 /// they were repaired, and the interrupted turn, if one was recorded.
 #[derive(Debug, Clone, PartialEq, Eq)]

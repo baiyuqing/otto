@@ -12,14 +12,13 @@ use super::{
     },
 };
 
-/// Only complete verification can yield an appendable writer. Tail recovery
-/// requires explicit policy outside the codec, a NEW session and a NEW key.
+/// The result of authenticating a container.
 #[derive(Debug)]
 pub enum Verification<'key> {
     Complete(VerifiedContainer<'key>),
     /// Framing runs past EOF. Only the preceding prefix was verified;
     /// intact records may remain in the unverified suffix.
-    IncompleteTail(VerifiedPrefix),
+    IncompleteTail(VerifiedPrefix<'key>),
 }
 
 pub struct VerifiedContainer<'key> {
@@ -42,24 +41,30 @@ impl<'key> VerifiedContainer<'key> {
     }
 }
 
-/// An authenticated header and prefix, NEVER an append/replay permission.
-/// The original bytes must be preserved; the codec never truncates them.
-pub struct VerifiedPrefix {
-    records: Vec<PlaintextRecord>,
-    verified_bytes: usize,
+/// An authenticated header and prefix. Its writer appends after the last
+/// verified frame, so a caller that appends must first remove the unverified
+/// suffix from the file. The codec itself never changes the input bytes.
+pub struct VerifiedPrefix<'key> {
+    verified: VerifiedContainer<'key>,
 }
 
-impl VerifiedPrefix {
+impl<'key> VerifiedPrefix<'key> {
     pub fn records(&self) -> &[PlaintextRecord] {
-        &self.records
+        self.verified.records()
     }
 
+    /// The length of the verified prefix, including the container prefix.
     pub fn verified_bytes(&self) -> usize {
-        self.verified_bytes
+        self.verified.writer.committed_bytes()
     }
 
     pub fn into_records(self) -> Vec<PlaintextRecord> {
-        self.records
+        self.verified.records
+    }
+
+    /// The verified prefix's history and the writer that appends after it.
+    pub fn into_parts(self) -> (Writer<'key>, Vec<PlaintextRecord>) {
+        self.verified.into_parts()
     }
 }
 
@@ -69,7 +74,7 @@ impl fmt::Debug for VerifiedContainer<'_> {
     }
 }
 
-impl fmt::Debug for VerifiedPrefix {
+impl fmt::Debug for VerifiedPrefix<'_> {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str("VerifiedPrefix([REDACTED])")
     }
@@ -83,7 +88,7 @@ impl fmt::Debug for VerifiedPrefix {
 /// of a torn last write. A missing or partial header cannot establish identity.
 ///
 /// This cannot detect rollback to a valid whole-frame prefix. It does not
-/// deserialize Pi records, authorize reading, repair bytes or replay tools.
+/// deserialize Pi records, authorize reading or change the input bytes.
 pub fn verify<'key>(
     key: &'key SessionKey,
     expected: &Context,
@@ -119,7 +124,7 @@ pub(super) fn verify_with_key<'key>(
         let prefix = &remaining[..remaining.len().min(FRAME_BYTES)];
         validate_prefix(expected, state, prefix)?;
         if prefix.len() < FRAME_BYTES {
-            return incomplete(state, records);
+            return incomplete(key, file_prefix, expected, state, records);
         }
         let length = u32::from_be_bytes(prefix[LENGTH].try_into().map_err(|_| CodecError::Invalid)?)
             as usize;
@@ -128,7 +133,7 @@ pub(super) fn verify_with_key<'key>(
             return Err(CodecError::LimitExceeded);
         }
         if remaining.len() < frame_length {
-            return incomplete(state, records);
+            return incomplete(key, file_prefix, expected, state, records);
         }
         // Length is capped and all slicing is checked before allocating. AEAD
         // verifies the tag before decrypting; Zeroizing also erases on failure.
@@ -168,16 +173,27 @@ pub(super) fn verify_with_key<'key>(
     }))
 }
 
+/// The verified prefix ending at `state`, which must follow a verified header.
 fn incomplete<'key>(
+    key: WriterKey<'key>,
+    file_prefix: FilePrefix,
+    expected: &Context,
     state: WriterState,
     records: Vec<PlaintextRecord>,
 ) -> Result<Verification<'key>, CodecError> {
-    let WriterState::Appending(chain) = state else {
+    if !matches!(state, WriterState::Appending(_)) {
         return Err(CodecError::Invalid);
-    };
+    }
     Ok(Verification::IncompleteTail(VerifiedPrefix {
-        records,
-        verified_bytes: chain.bytes,
+        verified: VerifiedContainer {
+            writer: Writer {
+                key,
+                file_prefix,
+                context: expected.clone(),
+                state,
+            },
+            records,
+        },
     }))
 }
 

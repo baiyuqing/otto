@@ -27,9 +27,11 @@ See the [user manual](docs/user-manual.md) for current behavior and the
   transcript, with a key derived from the session's key, `/fork` writes a new
   encrypted transcript, and workflows started from the session write
   encrypted step transcripts. An encrypted transcript has the plaintext size
-  limits: 256 MiB per file and 16 MiB per entry. Resuming an interrupted
-  sub-agent is not yet available in this mode, and existing plaintext sessions
-  are unchanged.
+  limits: 256 MiB per file and 16 MiB per entry. An encrypted transcript left
+  mid-turn or with unanswered tool calls reopens as a plaintext one does, and
+  an incomplete last record is removed on reopen, its encrypted bytes kept in
+  `<id>.jsonl.ottoenc.torn`. Resuming an interrupted sub-agent is not yet
+  available in this mode, and existing plaintext sessions are unchanged.
 
 ## Weekly archive
 

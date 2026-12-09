@@ -3,8 +3,9 @@
 //! and marks the child transcripts the notification describes as
 //! interrupted.
 //!
-//! `otto_session::Store::from_file` repairs dangling tool calls at open
-//! time and records what it did as a [`otto_session::Recovery`]; the
+//! Opening a session for appending repairs dangling tool calls
+//! (`otto_session::Store::from_file`, or the activation of an encrypted
+//! transcript) and records what it did as a [`otto_session::Recovery`]; the
 //! parent's own sub-agent children are not part of that record, since they
 //! are separate transcripts, so this module re-derives their state with
 //! [`crate::subagent::interrupted::scan`]. [`notify`] is called once, from

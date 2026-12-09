@@ -1,6 +1,6 @@
 //! Developer-only single-writer storage. The caller owns authorization and
 //! supplies already-redacted record bytes. Never uses the plaintext store.
-use std::io::{self, Read, Write};
+use std::io::{self, Read, Seek, SeekFrom, Write};
 
 use otto_platform::fsops::files::{FileRoot, JournalFile, JournalOpen};
 use thiserror::Error;
@@ -8,8 +8,8 @@ use thiserror::Error;
 use zeroize::Zeroizing;
 
 use super::{
-    CodecError, Context, PlaintextRecord, SessionKey, StreamPurpose, Verification, Writer,
-    WriterKey,
+    CodecError, Context, PlaintextRecord, SessionKey, StreamPurpose, Verification, VerifiedPrefix,
+    Writer, WriterKey,
     framing::FilePrefix,
     passphrase::{PASSPHRASE_PREFIX_BYTES, PassphraseKeys, PassphraseKind, PassphrasePrefix},
     reader::verify_with_key,
@@ -161,7 +161,8 @@ impl<'key> Journal<'key> {
         })
     }
 
-    /// Validates all complete records *before* exposing a history or append handle.
+    /// Validates all complete records *before* exposing a history or append
+    /// handle. A container whose last frame extends past EOF is refused.
     pub fn open(
         root: &dyn FileRoot,
         id: &str,
@@ -169,22 +170,34 @@ impl<'key> Journal<'key> {
         key: &'key SessionKey,
     ) -> Result<(Self, Vec<PlaintextRecord>), JournalError> {
         let (name, ctx) = identity(id, workspace, RAW_KEY_SUFFIX)?;
-        Self::open_encrypted(root, &name, |input| verify(key, &ctx, input))
+        match Self::open_encrypted(root, &name, |input| verify(key, &ctx, input))? {
+            Opened::Complete(journal, records) => Ok((journal, records)),
+            Opened::TornTail(_) => Err(JournalError::Incomplete),
+        }
     }
 
     fn open_encrypted(
         root: &dyn FileRoot,
         name: &str,
         authenticate: impl FnOnce(&[u8]) -> Result<Verification<'key>, CodecError>,
-    ) -> Result<(Self, Vec<PlaintextRecord>), JournalError> {
+    ) -> Result<Opened<'key>, JournalError> {
         let mut file = root
             .open_journal(name, JournalOpen::ReadWrite)
             .map_err(access)?;
         file.lock_exclusive().map_err(access)?;
-        let ciphertext = read_container(file.as_mut())?;
+        let mut ciphertext = read_container(file.as_mut())?;
         let len = ciphertext.len();
-        let Verification::Complete(verified) = authenticate(&ciphertext)? else {
-            return Err(JournalError::Incomplete);
+        let verified = match authenticate(&ciphertext)? {
+            Verification::Complete(verified) => verified,
+            Verification::IncompleteTail(prefix) => {
+                let tail = ciphertext.split_off(prefix.verified_bytes());
+                return Ok(Opened::TornTail(TornJournal {
+                    file,
+                    name: name.to_owned(),
+                    tail,
+                    prefix,
+                }));
+            }
         };
         // Under the lifetime lock, confirm durability of both the authenticated
         // container and its directory entry. A preceding creator/append may
@@ -193,7 +206,7 @@ impl<'key> Journal<'key> {
         file.sync_all().map_err(|_| JournalError::CommitUnknown)?;
         root.sync_all().map_err(|_| JournalError::CommitUnknown)?;
         let (writer, records) = verified.into_parts();
-        Ok((
+        Ok(Opened::Complete(
             Self {
                 file,
                 writer,
@@ -247,6 +260,77 @@ impl<'key> Journal<'key> {
         pending.commit();
         self.permission.confirmed(end);
         Ok(())
+    }
+}
+
+/// A locked journal and its authenticated history.
+pub(crate) enum Opened<'key> {
+    Complete(Journal<'key>, Vec<PlaintextRecord>),
+    /// The last frame extends past the end of the file, as an append that
+    /// was interrupted leaves it. Nothing has been written to the file.
+    TornTail(TornJournal<'key>),
+}
+
+/// A locked journal whose last frame extends past the end of the file.
+/// The suffix after the verified prefix is usually a torn final append, but
+/// a damaged length field of an earlier frame looks the same and hides the
+/// intact frames after it, so the suffix is saved before it is removed.
+pub(crate) struct TornJournal<'key> {
+    file: Box<dyn JournalFile>,
+    name: String,
+    tail: Vec<u8>,
+    prefix: VerifiedPrefix<'key>,
+}
+
+impl std::fmt::Debug for TornJournal<'_> {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("TornJournal([REDACTED])")
+    }
+}
+
+impl<'key> TornJournal<'key> {
+    /// The authenticated records before the unverified suffix.
+    pub(crate) fn records(&self) -> &[PlaintextRecord] {
+        self.prefix.records()
+    }
+
+    /// Appends the unverified suffix, as ciphertext, to `<name>.torn` in
+    /// `root`, the directory the journal was opened in, and syncs it; then
+    /// truncates the journal to its verified prefix. Returns the journal,
+    /// which appends after the prefix, its records and the `.torn` file name.
+    /// On an error the journal is not returned, so nothing is appended.
+    pub(crate) fn discard_tail(
+        mut self,
+        root: &dyn FileRoot,
+    ) -> Result<(Journal<'key>, Vec<PlaintextRecord>, String), JournalError> {
+        let torn = format!("{}.torn", self.name);
+        let mut saved = match root.open_journal(&torn, JournalOpen::ReadWrite) {
+            Err(error) if error.kind() == io::ErrorKind::NotFound => {
+                root.open_journal(&torn, JournalOpen::CreateNew)
+            }
+            opened => opened,
+        }
+        .map_err(access)?;
+        saved.seek(SeekFrom::End(0)).map_err(access)?;
+        saved.write_all(&self.tail).map_err(access)?;
+        saved.sync_all().map_err(access)?;
+        root.sync_all().map_err(access)?;
+        let len = self.prefix.verified_bytes();
+        self.file.set_len(len as u64).map_err(access)?;
+        self.file
+            .seek(SeekFrom::Start(len as u64))
+            .map_err(access)?;
+        self.file.sync_all().map_err(access)?;
+        let (writer, records) = self.prefix.into_parts();
+        Ok((
+            Journal {
+                file: self.file,
+                writer,
+                permission: AppendPermission::Ready { committed_len: len },
+            },
+            records,
+            torn,
+        ))
     }
 }
 
@@ -346,39 +430,42 @@ impl Journal<'static> {
         passphrase: &[u8],
     ) -> Result<(Self, Vec<PlaintextRecord>), JournalError> {
         let keys = PassphraseKeys::new(Zeroizing::new(passphrase.to_vec()))?;
-        Self::open_with_keys(root, id, workspace, &keys)
+        match Self::open_with_keys(root, id, workspace, &keys)? {
+            Opened::Complete(journal, records) => Ok((journal, records)),
+            Opened::TornTail(_) => Err(JournalError::Incomplete),
+        }
     }
 
     /// Opens and locks the session or sub-agent transcript `<stem>.jsonl.ottoenc`.
+    /// A transcript whose last frame extends past EOF opens as
+    /// [`Opened::TornTail`], which appends only after [`TornJournal::discard_tail`].
     pub(crate) fn open_with_keys(
         root: &dyn FileRoot,
         stem: &str,
         workspace: &str,
         keys: &PassphraseKeys,
-    ) -> Result<(Self, Vec<PlaintextRecord>), JournalError> {
+    ) -> Result<Opened<'static>, JournalError> {
         let (name, ctx, kind) = passphrase_identity(stem, workspace)?;
         Self::open_encrypted(root, &name, |input| authenticate(input, kind, &ctx, keys))
     }
 
     /// Reads and authenticates `<stem>.jsonl.ottoenc` without locking it and
     /// without an append handle, so a transcript another handle holds open
-    /// can still be read. Only a complete container is returned: a frame
-    /// that a writer is appending reads as [`JournalError::Incomplete`].
+    /// can still be read. A frame at the end that extends past EOF, such as
+    /// one a writer is appending, is left out, as a plaintext reader leaves
+    /// out an incomplete last line.
     pub(crate) fn read_with_keys(
         root: &dyn FileRoot,
         stem: &str,
         workspace: &str,
         keys: &PassphraseKeys,
     ) -> Result<Vec<PlaintextRecord>, JournalError> {
-        let (name, ctx, kind) = passphrase_identity(stem, workspace)?;
+        let (name, _, _) = passphrase_identity(stem, workspace)?;
         let mut file = root
             .open_journal(&name, JournalOpen::ReadOnly)
             .map_err(access)?;
         let ciphertext = read_container(file.as_mut())?;
-        match authenticate(&ciphertext, kind, &ctx, keys)? {
-            Verification::Complete(verified) => Ok(verified.into_parts().1),
-            Verification::IncompleteTail(_) => Err(JournalError::Incomplete),
-        }
+        decode_passphrase_bytes(&ciphertext, stem, workspace, keys)
     }
 }
 

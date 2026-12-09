@@ -93,9 +93,14 @@ impl Controller {
             if !live_ids.contains(&task.row.task_id) {
                 let key = (parent.clone(), task.row.task_id.clone());
                 let completed = !matches!(task.row.status.as_str(), "queued" | "running");
-                let history = session_root
-                    .as_deref()
-                    .and_then(|root| history::read(root, &task.row, cache.get(&key)));
+                let history = session_root.as_deref().and_then(|root| {
+                    history::read_with(
+                        root,
+                        &task.row,
+                        cache.get(&key),
+                        Some(self.builder.storage.sessions()),
+                    )
+                });
                 cache.remove(&key);
                 match history {
                     Some(history) => {

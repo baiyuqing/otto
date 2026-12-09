@@ -32,7 +32,6 @@ impl Builder {
         warnings: &mut dyn Write,
     ) -> Arc<SessionResources> {
         session.resources_or_create(|| {
-            let children_dir = otto_session::transcript_stem_path(Path::new(&session.path()));
             let tasks = (subagents_enabled || !self.no_session).then(|| {
                 Arc::new(
                     self.new_tasks(session)
@@ -52,20 +51,15 @@ impl Builder {
 
             if let Some(tasks) = &tasks {
                 if !self.no_session && !session.path().is_empty() {
-                    crate::subagent::recovery::activate(
+                    crate::subagent::recovery::activate_with(
                         Path::new(&session.path()),
+                        Some(self.storage.sessions()),
                         tasks,
                         notifications.as_ref(),
                         warnings,
                     );
                 }
-                self.notify_recovery(
-                    session,
-                    &notifications,
-                    &children_dir,
-                    max_output_bytes,
-                    warnings,
-                );
+                self.notify_recovery(session, &notifications, max_output_bytes, warnings);
             }
             let reminders = tasks.as_ref().map(|_| {
                 let mailbox = notifications.clone();
@@ -161,17 +155,17 @@ impl Builder {
         &self,
         session: &SharedSession,
         inbox: &Arc<Inbox>,
-        children_dir: &Path,
         max_output_bytes: usize,
         warnings: &mut dyn Write,
     ) {
         if self.sidecar_path(session, "inbox.json").is_none() {
             return;
         }
-        let recovery_warnings = subagent::session_recovery::notify(
+        let recovery_warnings = subagent::session_recovery::notify_with(
             inbox.as_ref(),
             session.take_recovery(),
-            children_dir,
+            Path::new(&session.path()),
+            Some(self.storage.sessions()),
             max_output_bytes,
             &otto_core::session::Session::messages(session),
         );

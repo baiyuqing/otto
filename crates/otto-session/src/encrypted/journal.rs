@@ -5,9 +5,15 @@ use std::io::{self, Read, Write};
 use otto_platform::fsops::files::{FileRoot, JournalFile, JournalOpen};
 use thiserror::Error;
 
+use zeroize::Zeroizing;
+
 use super::{
     CodecError, Context, PlaintextRecord, SessionKey, StreamPurpose, Verification, Writer,
-    WriterKey, framing::FilePrefix, passphrase::PassphrasePrefix, reader::verify_with_key, verify,
+    WriterKey,
+    framing::FilePrefix,
+    passphrase::{PASSPHRASE_PREFIX_BYTES, PassphraseKeys, PassphraseKind, PassphrasePrefix},
+    reader::verify_with_key,
+    verify,
 };
 
 #[cfg(test)]
@@ -276,21 +282,27 @@ impl Journal<'static> {
         workspace: &str,
         passphrase: &[u8],
     ) -> Result<Self, JournalError> {
-        Self::create_with_passphrase_records(root, id, workspace, passphrase, &[])
+        let keys = PassphraseKeys::new(Zeroizing::new(passphrase.to_vec()))?;
+        Self::create_session(root, id, workspace, &keys, &[])
     }
 
-    /// Seeds the unpublished file so a crash cannot expose an incomplete Pi bootstrap.
-    pub(crate) fn create_with_passphrase_records(
+    /// Creates the session transcript `<id>.jsonl.ottoenc` with a new salt,
+    /// seeded with `records` before it is published, so a crash cannot expose
+    /// an incomplete Pi bootstrap.
+    pub(crate) fn create_session(
         root: &dyn FileRoot,
         id: &str,
         workspace: &str,
-        passphrase: &[u8],
+        keys: &PassphraseKeys,
         records: &[Vec<u8>],
     ) -> Result<Self, JournalError> {
-        let (name, ctx) = identity(id, workspace, PASSPHRASE_SUFFIX)?;
+        let (name, ctx, kind) = passphrase_identity(id, workspace)?;
+        if kind != PassphraseKind::Session {
+            return Err(JournalError::InvalidIdentity);
+        }
         Self::create_encrypted(root, &name, records, || {
             let prefix = PassphrasePrefix::generate()?;
-            let key = prefix.derive_key(passphrase)?;
+            let key = keys.key(&prefix, ctx.session_id())?;
             Ok(Writer::with_key(
                 WriterKey::Derived(key),
                 FilePrefix::Passphrase(prefix),
@@ -299,32 +311,34 @@ impl Journal<'static> {
         })
     }
 
-    /// Reads and authenticates `<id>.jsonl.ottoenc` without locking it and
-    /// without an append handle, so a transcript another handle holds open
-    /// can still be read. Only a complete container is returned: a frame
-    /// that a writer is appending reads as [`JournalError::Incomplete`].
-    pub(crate) fn read_with_passphrase(
+    /// Creates the sub-agent transcript `<stem>.jsonl.ottoenc`, where `stem`
+    /// is `<task>-<child id>`, keyed from the session transcript `parent_name`
+    /// in `parent_root`. Only the parent's container prefix is read. Seeded
+    /// with `records` before it is published, as [`Self::create_session`].
+    #[allow(clippy::too_many_arguments)]
+    pub(crate) fn create_child(
         root: &dyn FileRoot,
-        id: &str,
+        stem: &str,
         workspace: &str,
-        passphrase: &[u8],
-    ) -> Result<Vec<PlaintextRecord>, JournalError> {
-        let (name, ctx) = identity(id, workspace, PASSPHRASE_SUFFIX)?;
-        let mut file = root
-            .open_journal(&name, JournalOpen::ReadOnly)
-            .map_err(access)?;
-        let ciphertext = read_container(file.as_mut())?;
-        let prefix = PassphrasePrefix::parse(&ciphertext)?;
-        let key = prefix.derive_key(passphrase)?;
-        match verify_with_key(
-            WriterKey::Derived(key),
-            FilePrefix::Passphrase(prefix),
-            &ctx,
-            &ciphertext,
-        )? {
-            Verification::Complete(verified) => Ok(verified.into_parts().1),
-            Verification::IncompleteTail(_) => Err(JournalError::Incomplete),
+        keys: &PassphraseKeys,
+        parent_root: &dyn FileRoot,
+        parent_name: &str,
+        records: &[Vec<u8>],
+    ) -> Result<Self, JournalError> {
+        let (name, ctx, kind) = passphrase_identity(stem, workspace)?;
+        if kind != PassphraseKind::Child {
+            return Err(JournalError::InvalidIdentity);
         }
+        let parent = read_prefix(parent_root, parent_name, PassphraseKind::Session)?;
+        Self::create_encrypted(root, &name, records, || {
+            let prefix = parent.child()?;
+            let key = keys.key(&prefix, ctx.session_id())?;
+            Ok(Writer::with_key(
+                WriterKey::Derived(key),
+                FilePrefix::Passphrase(prefix),
+                ctx,
+            ))
+        })
     }
 
     /// Opens only `<id>.jsonl.ottoenc`. Returns no history or append handle on
@@ -336,16 +350,119 @@ impl Journal<'static> {
         workspace: &str,
         passphrase: &[u8],
     ) -> Result<(Self, Vec<PlaintextRecord>), JournalError> {
-        let (name, ctx) = identity(id, workspace, PASSPHRASE_SUFFIX)?;
-        Self::open_encrypted(root, &name, |input| {
-            let prefix = PassphrasePrefix::parse(input)?;
-            let key = prefix.derive_key(passphrase)?;
-            verify_with_key(
-                WriterKey::Derived(key),
-                FilePrefix::Passphrase(prefix),
-                &ctx,
-                input,
-            )
-        })
+        let keys = PassphraseKeys::new(Zeroizing::new(passphrase.to_vec()))?;
+        Self::open_with_keys(root, id, workspace, &keys)
     }
+
+    /// Opens and locks the session or sub-agent transcript `<stem>.jsonl.ottoenc`.
+    pub(crate) fn open_with_keys(
+        root: &dyn FileRoot,
+        stem: &str,
+        workspace: &str,
+        keys: &PassphraseKeys,
+    ) -> Result<(Self, Vec<PlaintextRecord>), JournalError> {
+        let (name, ctx, kind) = passphrase_identity(stem, workspace)?;
+        Self::open_encrypted(root, &name, |input| authenticate(input, kind, &ctx, keys))
+    }
+
+    /// Reads and authenticates `<stem>.jsonl.ottoenc` without locking it and
+    /// without an append handle, so a transcript another handle holds open
+    /// can still be read. Only a complete container is returned: a frame
+    /// that a writer is appending reads as [`JournalError::Incomplete`].
+    pub(crate) fn read_with_keys(
+        root: &dyn FileRoot,
+        stem: &str,
+        workspace: &str,
+        keys: &PassphraseKeys,
+    ) -> Result<Vec<PlaintextRecord>, JournalError> {
+        let (name, ctx, kind) = passphrase_identity(stem, workspace)?;
+        let mut file = root
+            .open_journal(&name, JournalOpen::ReadOnly)
+            .map_err(access)?;
+        let ciphertext = read_container(file.as_mut())?;
+        match authenticate(&ciphertext, kind, &ctx, keys)? {
+            Verification::Complete(verified) => Ok(verified.into_parts().1),
+            Verification::IncompleteTail(_) => Err(JournalError::Incomplete),
+        }
+    }
+}
+
+/// Authenticates `bytes`, the contents of `<stem>.jsonl.ottoenc` as the caller
+/// read them. A frame still being appended at the end is left out, as a
+/// plaintext reader leaves out an incomplete last line; any other damage
+/// fails. Takes no lock and opens no file.
+pub(crate) fn decode_passphrase_bytes(
+    bytes: &[u8],
+    stem: &str,
+    workspace: &str,
+    keys: &PassphraseKeys,
+) -> Result<Vec<PlaintextRecord>, JournalError> {
+    if bytes.len() > super::MAX_CONTAINER_BYTES {
+        return Err(JournalError::TooLarge);
+    }
+    let (_, ctx, kind) = passphrase_identity(stem, workspace)?;
+    Ok(match authenticate(bytes, kind, &ctx, keys)? {
+        Verification::Complete(verified) => verified.into_parts().1,
+        Verification::IncompleteTail(prefix) => prefix.into_records(),
+    })
+}
+
+/// The file name, attribution and container kind of `<stem>.jsonl.ottoenc`:
+/// a session transcript when `stem` is a session ID, a sub-agent transcript
+/// when it is `<task>-<session ID>`. The task part is 1 to 128 bytes of
+/// `[A-Za-z0-9_-]`.
+fn passphrase_identity(
+    stem: &str,
+    workspace: &str,
+) -> Result<(String, Context, PassphraseKind), JournalError> {
+    let (id, kind) = if crate::is_session_id(stem) {
+        (stem, PassphraseKind::Session)
+    } else {
+        let (task, id) = stem.rsplit_once('-').ok_or(JournalError::InvalidIdentity)?;
+        if task.is_empty()
+            || task.len() > 128
+            || !task
+                .bytes()
+                .all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'_' | b'-'))
+            || !crate::is_session_id(id)
+        {
+            return Err(JournalError::InvalidIdentity);
+        }
+        (id, PassphraseKind::Child)
+    };
+    Ok((
+        format!("{stem}{PASSPHRASE_SUFFIX}"),
+        Context::new(id, workspace, StreamPurpose::Transcript)?,
+        kind,
+    ))
+}
+
+fn authenticate(
+    input: &[u8],
+    kind: PassphraseKind,
+    ctx: &Context,
+    keys: &PassphraseKeys,
+) -> Result<Verification<'static>, CodecError> {
+    let prefix = PassphrasePrefix::parse(input, kind)?;
+    let key = keys.key(&prefix, ctx.session_id())?;
+    verify_with_key(
+        WriterKey::Derived(key),
+        FilePrefix::Passphrase(prefix),
+        ctx,
+        input,
+    )
+}
+
+/// The container prefix of `name` in `root`, read without a lock.
+fn read_prefix(
+    root: &dyn FileRoot,
+    name: &str,
+    kind: PassphraseKind,
+) -> Result<PassphrasePrefix, JournalError> {
+    let mut file = root
+        .open_journal(name, JournalOpen::ReadOnly)
+        .map_err(access)?;
+    let mut prefix = [0; PASSPHRASE_PREFIX_BYTES];
+    file.read_exact(&mut prefix).map_err(access)?;
+    Ok(PassphrasePrefix::parse(&prefix, kind)?)
 }

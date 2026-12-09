@@ -450,6 +450,9 @@ impl Runner {
         crate::subagent::session_recovery::notify_moved(
             tasks.notifications().as_ref(),
             &children_dir,
+            self.subagents
+                .as_ref()
+                .and_then(|subagents| subagents.sessions()),
             &ids,
             max_output_bytes,
             &self.session().messages(),

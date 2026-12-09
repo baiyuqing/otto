@@ -43,14 +43,22 @@ pub(crate) fn fork_context(
     prompt: &str,
 ) -> Result<Vec<otto_core::model::Message>, String> {
     let (entries, _) = Store::read_entries(reference).map_err(|error| error.to_string())?;
+    fork_context_of(&entries, prompt)
+}
+
+/// [`fork_context`] of a transcript's already-read `entries`.
+pub(crate) fn fork_context_of(
+    entries: &[PiEntry],
+    prompt: &str,
+) -> Result<Vec<otto_core::model::Message>, String> {
     let leaf = entries
         .last()
         .map(|entry| entry.id.as_str())
         .unwrap_or_default();
-    let points = fork_points(&entries, leaf).map_err(|error| error.to_string())?;
+    let points = fork_points(entries, leaf).map_err(|error| error.to_string())?;
     let point = fork_point_by_prompt(&points, prompt).map_err(|error| error.to_string())?;
     let plan =
-        plan_fork(&entries, leaf, Some(&point.entry_id)).map_err(|error| error.to_string())?;
+        plan_fork(entries, leaf, Some(&point.entry_id)).map_err(|error| error.to_string())?;
     let Some(last) = plan.entries.last() else {
         return Ok(Vec::new());
     };
@@ -98,6 +106,30 @@ pub(crate) fn fork_with(
     let decoded = decode_pi_file_read_only(file.as_mut())?;
     drop(file);
 
+    let (records, point) = fork_records(&decoded, source, before, new_id, request_id)?;
+    let directory = source
+        .parent()
+        .ok_or_else(|| PiError::invalid("session file has no parent directory"))?;
+    let path = directory.join(format!("{new_id}.jsonl"));
+    write_new(directory, &path, &records, publish)?;
+    Ok(Forked {
+        path,
+        id: new_id.to_owned(),
+        point,
+    })
+}
+
+/// The encoded Pi records of a fork `new_id` of `decoded`, the transcript at
+/// `source`, and the fork point it stops before: the header, the source's
+/// active path up to `before` or the last turn boundary, a renamed session
+/// name when the source has one, and the fork record.
+pub(crate) fn fork_records(
+    decoded: &otto_core::session::PiFile,
+    source: &Path,
+    before: Option<&str>,
+    new_id: &str,
+    request_id: Option<&str>,
+) -> Result<(Vec<Vec<u8>>, Option<ForkPoint>), ForkError> {
     let leaf = decoded
         .entries
         .last()
@@ -156,17 +188,7 @@ pub(crate) fn fork_with(
         ),
     });
     records.push(encode_pi_record(PiRecord::Entry(&entry))?);
-
-    let directory = source
-        .parent()
-        .ok_or_else(|| PiError::invalid("session file has no parent directory"))?;
-    let path = directory.join(format!("{new_id}.jsonl"));
-    write_new(directory, &path, &records, publish)?;
-    Ok(Forked {
-        path,
-        id: new_id.to_owned(),
-        point: plan.point,
-    })
+    Ok((records, plan.point))
 }
 
 fn write_new(

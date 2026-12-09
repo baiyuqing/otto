@@ -37,9 +37,7 @@ pub use fsops::workspace_key;
 pub use legacy::archive;
 pub use list::{MAX_LIST_SESSIONS, inspect, list, session_directory};
 #[cfg(feature = "draft-encrypted-sessions")]
-pub use passphrase_repository::{
-    CHILD_TRANSCRIPTS_UNAVAILABLE, FORK_UNAVAILABLE, OPEN_FAILED, PassphraseSessionRepository,
-};
+pub use passphrase_repository::{OPEN_FAILED, PassphraseSessionRepository};
 pub use posix_repository::PosixSessionRepository;
 pub use prepared::ArchiveResult;
 pub use prepared::Prepared;
@@ -54,6 +52,14 @@ pub use store::{Recovery, RecoveryCause, Store};
 /// File-name suffix of a passphrase-encrypted transcript, `<id>.jsonl.ottoenc`.
 /// Defined without the draft feature so callers can route a path by its name.
 pub const PASSPHRASE_TRANSCRIPT_SUFFIX: &str = ".jsonl.ottoenc";
+
+/// The transcript `<stem><suffix>` whose session stem path is `stem`, such as
+/// the parent transcript of the sub-agent directory `stem`.
+pub fn transcript_path_for_stem(stem: &std::path::Path, suffix: &str) -> std::path::PathBuf {
+    let mut path = stem.as_os_str().to_owned();
+    path.push(suffix);
+    std::path::PathBuf::from(path)
+}
 
 /// File-name suffix of a plaintext transcript, `<id>.jsonl`.
 pub const PLAINTEXT_TRANSCRIPT_SUFFIX: &str = ".jsonl";

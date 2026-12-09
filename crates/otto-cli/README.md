@@ -30,9 +30,9 @@ passes the passphrase to `run_process`. After the workspace identity exists,
 `src/run/encrypted.rs` moves it into an `otto_session::PassphraseSessionRepository`
 and installs that repository as the process `Storage` session repository, so
 startup, `--continue`, `--prompt`, `--archive`, `otto delete` and the in-session
-`/new`, `/resume`, `/archive` and `/delete` read and write `.jsonl.ottoenc`
-files. The repository keeps the passphrase in a zeroized buffer until the
-process exits; it has no `Debug` output or accessor for it, and child processes
+`/new`, `/resume`, `/fork`, `/archive`, `/delete` and sub-agent transcripts read
+and write `.jsonl.ottoenc` files. The repository keeps the passphrase and the
+keys derived from it in zeroized buffers until the process exits; it has no `Debug` output or accessor for it, and child processes
 do not inherit the variable because it was removed first. `serve`, ACP, remote
 attach and other subcommands are rejected with the variable set. Without the feature
 the binary rejects the variable, so a requested encrypted session never writes

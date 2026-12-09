@@ -328,6 +328,7 @@ pub fn test_config(
         max_output_bytes: 16384,
         usage: None,
         child_session: None,
+        sessions: None,
         checker: None,
         children_dir: None,
         lease: None,

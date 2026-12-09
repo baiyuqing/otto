@@ -234,10 +234,10 @@ async fn another_passphrase_cannot_open_archive_or_delete() {
 }
 
 #[tokio::test]
-async fn plaintext_paths_children_and_forks_are_refused() {
+async fn plaintext_paths_are_refused() {
     let fixture = fixture();
     let repository = open_repository(&fixture, PASSPHRASE);
-    let path = saved(&fixture, &repository, ID).await;
+    saved(&fixture, &repository, ID).await;
     let plaintext = session_directory(&fixture).join(format!("{ID}.jsonl"));
     std::fs::write(&plaintext, "").unwrap();
     let plaintext = plaintext.to_string_lossy().into_owned();
@@ -247,19 +247,214 @@ async fn plaintext_paths_children_and_forks_are_refused() {
             .is_err()
     );
     assert!(repository.prepare(&plaintext, None).is_err());
+    assert!(repository.fork_points(&plaintext).is_err());
+    assert!(
+        repository
+            .create_child_lazy(
+                &plaintext,
+                &format!("t1-{OTHER_ID}"),
+                header(&fixture, OTHER_ID),
+                None
+            )
+            .is_err()
+    );
     let listed = repository
         .list(&fixture.root, &fixture.workspace, "", 10)
         .unwrap();
     assert_eq!(listed.sessions.len(), 1, "the plaintext file is not listed");
-    assert_eq!(
-        repository
-            .create_child_lazy(&path, "child", header(&fixture, OTHER_ID), None)
-            .err()
-            .unwrap(),
-        CHILD_TRANSCRIPTS_UNAVAILABLE
+}
+
+#[tokio::test]
+async fn sub_agent_transcripts_are_keyed_from_the_parent_without_another_derivation() {
+    let fixture = fixture();
+    let repository = open_repository(&fixture, PASSPHRASE);
+    let parent = repository
+        .create_lazy(&fixture.root, header(&fixture, ID), None)
+        .unwrap();
+    parent.append(message(PROMPT)).await.unwrap();
+    let parent_path = parent.path();
+    assert_eq!(repository.keys.derivations(), 1);
+
+    let name = format!("t1-{OTHER_ID}");
+    let (child, reference) = repository
+        .create_child_lazy(&parent_path, &name, header(&fixture, OTHER_ID), None)
+        .unwrap();
+    assert!(
+        names(&session_directory(&fixture).join(ID)).is_empty(),
+        "creation is lazy"
     );
-    assert_eq!(repository.fork_points(&path).unwrap_err(), FORK_UNAVAILABLE);
-    assert!(repository.fork(&path, None, OTHER_ID, None).is_err());
+    child
+        .append(message("synthetic child prompt"))
+        .await
+        .unwrap();
+    assert_eq!(child.path(), reference);
+    assert_eq!(
+        Path::new(&reference),
+        session_directory(&fixture)
+            .join(ID)
+            .join(format!("{name}{PASSPHRASE_TRANSCRIPT_SUFFIX}"))
+    );
+
+    let parent_bytes = std::fs::read(&parent_path).unwrap();
+    let child_bytes = std::fs::read(&reference).unwrap();
+    assert!(child_bytes.starts_with(b"OTTOENC-DRAFT\0\x03\0"));
+    assert_eq!(
+        child_bytes[16..32],
+        parent_bytes[16..32],
+        "the parent's salt"
+    );
+    assert!(
+        !child_bytes
+            .windows(b"synthetic child prompt".len())
+            .any(|window| window == b"synthetic child prompt")
+    );
+
+    let jsonl = repository
+        .transcript_jsonl(Path::new(&reference), &child_bytes)
+        .unwrap();
+    let decoded = otto_core::session::decode_pi_file(&jsonl).unwrap();
+    assert_eq!(decoded.header.id, OTHER_ID);
+    assert_eq!(
+        decoded.header.parent_session.as_deref(),
+        Some(parent_path.as_str())
+    );
+    assert!(decoded.entries.last().unwrap().message.is_some());
+    assert_eq!(
+        repository.keys.derivations(),
+        1,
+        "a child shares its parent's Argon2id key"
+    );
+    // A frame still being appended reads as the verified prefix.
+    let torn = repository
+        .transcript_jsonl(Path::new(&reference), &child_bytes[..child_bytes.len() - 3])
+        .unwrap();
+    assert_eq!(
+        otto_core::session::decode_pi_file(&torn)
+            .unwrap()
+            .entries
+            .len(),
+        decoded.entries.len() - 1
+    );
+
+    let other = open_repository(&fixture, b"another synthetic passphrase");
+    assert!(
+        other
+            .transcript_jsonl(Path::new(&reference), &child_bytes)
+            .is_err()
+    );
+    assert!(
+        repository
+            .transcript_jsonl(
+                &session_directory(&fixture).join(format!("{name}.jsonl")),
+                &child_bytes
+            )
+            .is_err()
+    );
+    SessionHandle::close(child.as_ref()).unwrap();
+    SessionHandle::close(parent.as_ref()).unwrap();
+}
+
+async fn completed_turn(session: &dyn SessionHandle, turn: &str, prompt: &str) {
+    use otto_core::session::{
+        TURN_CUSTOM_TYPE, TurnOutcome, TurnRecord, TurnTrigger, encode_turn_record,
+    };
+    let started = encode_turn_record(&TurnRecord::started(turn, TurnTrigger::User, 1, None));
+    session
+        .append_custom(TURN_CUSTOM_TYPE, &started)
+        .await
+        .unwrap();
+    session.append(message(prompt)).await.unwrap();
+    session
+        .append(Message {
+            role: Role::Assistant,
+            blocks: vec![Block::text("synthetic reply")],
+            created_at: chrono::Utc::now(),
+            finish_reason: Some(otto_core::model::FinishReason::Stop),
+            ..Message::default()
+        })
+        .await
+        .unwrap();
+    let ended = encode_turn_record(&TurnRecord::ended(turn, TurnOutcome::Completed));
+    session
+        .append_custom(TURN_CUSTOM_TYPE, &ended)
+        .await
+        .unwrap();
+}
+
+#[tokio::test]
+async fn fork_writes_an_encrypted_copy_of_an_open_transcript() {
+    let fixture = fixture();
+    let repository = open_repository(&fixture, PASSPHRASE);
+    let session = repository
+        .create_lazy(&fixture.root, header(&fixture, ID), None)
+        .unwrap();
+    completed_turn(session.as_ref(), "t1", "synthetic first prompt").await;
+    completed_turn(session.as_ref(), "t2", "synthetic second prompt").await;
+    let path = session.path();
+    let source = std::fs::read(&path).unwrap();
+
+    let points = repository.fork_points(&path).unwrap();
+    assert_eq!(points.len(), 2);
+    let context = repository
+        .fork_context(&path, "synthetic second prompt")
+        .unwrap();
+    assert_eq!(context.len(), 2, "the first turn's prompt and reply");
+
+    let forked = repository
+        .fork(&path, Some(&points[1].entry_id), OTHER_ID, None)
+        .unwrap();
+    assert_eq!(
+        std::fs::read(&path).unwrap(),
+        source,
+        "the source is only read"
+    );
+    assert_eq!(
+        forked.path,
+        session_directory(&fixture).join(format!("{OTHER_ID}{PASSPHRASE_TRANSCRIPT_SUFFIX}"))
+    );
+    let bytes = std::fs::read(&forked.path).unwrap();
+    assert!(crate::encrypted::has_passphrase_marker(&bytes));
+    assert!(
+        !bytes
+            .windows(b"synthetic first prompt".len())
+            .any(|window| window == b"synthetic first prompt")
+    );
+    SessionHandle::close(session.as_ref()).unwrap();
+
+    let (reopened, _) = repository
+        .prepare(&forked.path.to_string_lossy(), None)
+        .unwrap()
+        .activate()
+        .unwrap();
+    assert_eq!(reopened.messages().len(), 2);
+    assert_eq!(reopened.forked_from().unwrap().source_session_id, ID);
+    SessionHandle::close(reopened.as_ref()).unwrap();
+    assert!(
+        open_repository(&fixture, b"another synthetic passphrase")
+            .fork_points(&path)
+            .is_err()
+    );
+}
+
+#[tokio::test]
+async fn recall_searches_a_resumed_encrypted_transcript() {
+    use crate::recall::Query;
+    let fixture = fixture();
+    let repository = open_repository(&fixture, PASSPHRASE);
+    let session = repository
+        .create_lazy(&fixture.root, header(&fixture, ID), None)
+        .unwrap();
+    completed_turn(session.as_ref(), "t1", "synthetic recall port 8443").await;
+    let path = session.path();
+    SessionHandle::close(session.as_ref()).unwrap();
+
+    let (resumed, _) = repository.prepare(&path, None).unwrap().activate().unwrap();
+    assert!(resumed.supports_recall());
+    let redactor = otto_core::agent::redactor::Redactor::new(&[]);
+    let found = resumed.recall(Query::Search("port 8443"), &redactor);
+    assert_eq!(found.items.len(), 1);
+    assert!(found.items[0].text.contains("synthetic recall port 8443"));
+    SessionHandle::close(resumed.as_ref()).unwrap();
 }
 
 #[test]

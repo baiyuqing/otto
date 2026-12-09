@@ -126,6 +126,11 @@ impl Storage {
         self.sessions.as_ref()
     }
 
+    /// The session repository, for a component that keeps it.
+    pub fn shared_sessions(&self) -> Arc<dyn SessionRepository> {
+        Arc::clone(&self.sessions)
+    }
+
     pub fn approvals(&self, path: &Path) -> crate::approval::Result<Arc<dyn ApprovalStore>> {
         self.repositories.approvals(path)
     }

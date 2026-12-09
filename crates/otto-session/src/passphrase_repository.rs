@@ -1,12 +1,14 @@
 //! The session repository over passphrase-encrypted transcripts:
 //! [`PassphraseSessionRepository`].
 //!
-//! It serves one workspace and holds the process passphrase until it is
-//! dropped. Transcripts are `<session directory>/<id>.jsonl.ottoenc`; a
-//! plaintext `<id>.jsonl` is neither listed nor opened. Listing reads only
-//! file names and the container marker; opening, archiving, deleting and
-//! reading custom data derive the file's key from the passphrase.
-//! Sub-agent transcripts and forks are not implemented for this format.
+//! It serves one workspace and holds the process passphrase, with the keys
+//! derived from it, until it is dropped. Transcripts are
+//! `<session directory>/<id>.jsonl.ottoenc`, and a session's sub-agent
+//! transcripts are `<session directory>/<id>/<task>-<child id>.jsonl.ottoenc`,
+//! keyed from the session's key. A plaintext `<id>.jsonl` is neither listed
+//! nor opened. Listing reads only file names and the container marker;
+//! opening, forking, archiving, deleting and reading custom data derive the
+//! file's key from the passphrase.
 
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -14,7 +16,11 @@ use std::sync::Arc;
 use otto_core::session::{ForkError, ForkPoint, Header, ListResult, PiError, SessionInfo, Warning};
 use zeroize::Zeroizing;
 
-use crate::store::{INTERRUPTED_TRANSCRIPT, read_passphrase_entries, scan_passphrase_transcripts};
+use crate::encrypted::PassphraseKeys;
+use crate::store::{
+    INTERRUPTED_TRANSCRIPT, passphrase_jsonl, read_passphrase_entries, read_passphrase_file,
+    scan_passphrase_transcripts, write_passphrase_transcript,
+};
 #[cfg(test)]
 mod tests;
 
@@ -22,13 +28,6 @@ use crate::{
     ArchiveResult, DeleteCandidate, Forked, PASSPHRASE_TRANSCRIPT_SUFFIX, PreparedSession,
     SessionHandle, SessionRepository, Store, WriterOwnership,
 };
-
-/// `create_child_lazy` error: sub-agent transcripts have no encrypted form yet.
-pub const CHILD_TRANSCRIPTS_UNAVAILABLE: &str =
-    "sub-agent transcripts are unavailable for encrypted transcripts";
-
-/// `fork`, `fork_points` and `fork_context` error.
-pub const FORK_UNAVAILABLE: &str = "fork is unavailable for encrypted transcripts";
 
 /// The error for every open failure other than an interrupted transcript.
 /// It does not say which check failed, so a caller learns nothing about the
@@ -39,7 +38,7 @@ pub const OPEN_FAILED: &str = "cannot open encrypted transcript: incorrect passp
 pub struct PassphraseSessionRepository {
     workspace: String,
     workspace_id: String,
-    passphrase: Zeroizing<Vec<u8>>,
+    keys: Arc<PassphraseKeys>,
 }
 
 impl std::fmt::Debug for PassphraseSessionRepository {
@@ -52,16 +51,15 @@ impl PassphraseSessionRepository {
     /// The repository of the canonical `workspace`, whose stable identity
     /// must already exist: each transcript is bound to that identity.
     pub fn new(workspace: &str, passphrase: Zeroizing<Vec<u8>>) -> Result<Self, PiError> {
-        if passphrase.is_empty() {
-            return Err(PiError::invalid("transcript passphrase must not be empty"));
-        }
+        let keys = PassphraseKeys::new(passphrase)
+            .map_err(|_| PiError::invalid("transcript passphrase must contain 1 to 1024 bytes"))?;
         let identity = crate::workspace::read(Path::new(workspace))?.ok_or_else(|| {
             PiError::other("cannot resolve encrypted transcript workspace identity")
         })?;
         Ok(Self {
             workspace: workspace.to_owned(),
             workspace_id: identity.id,
-            passphrase,
+            keys: Arc::new(keys),
         })
     }
 
@@ -77,15 +75,14 @@ impl PassphraseSessionRepository {
     /// Opens and locks `<directory>/<id>.jsonl.ottoenc` and checks that its
     /// recorded workspace is this one.
     fn open(&self, directory: &Path, id: &str) -> Result<Store, PiError> {
-        let store =
-            Store::open_passphrase_transcript(directory, id, &self.workspace_id, &self.passphrase)
-                .map_err(|error| {
-                    if error.to_string().contains(INTERRUPTED_TRANSCRIPT) {
-                        error
-                    } else {
-                        PiError::other(OPEN_FAILED)
-                    }
-                })?;
+        let store = Store::open_passphrase_with_keys(directory, id, &self.workspace_id, &self.keys)
+            .map_err(|error| {
+                if error.to_string().contains(INTERRUPTED_TRANSCRIPT) {
+                    error
+                } else {
+                    PiError::other(OPEN_FAILED)
+                }
+            })?;
         match crate::workspace::owns_session(&self.workspace, &store.header().workspace) {
             Ok(true) => Ok(store),
             _ => {
@@ -112,7 +109,7 @@ impl PassphraseSessionRepository {
 
     fn custom_data_at(&self, directory: &Path, id: &str, custom_type: &str) -> Option<String> {
         let entries =
-            read_passphrase_entries(directory, id, &self.workspace_id, &self.passphrase).ok()?;
+            read_passphrase_entries(directory, id, &self.workspace_id, &self.keys).ok()?;
         let (index, _) = otto_core::session::context::index_context_entries(&entries).ok()?;
         let leaf = entries.last().map_or("", |entry| entry.id.as_str());
         let path = otto_core::session::context::active_context_path(&entries, leaf, &index).ok()?;
@@ -122,6 +119,12 @@ impl PassphraseSessionRepository {
                 .then(|| custom.data.as_ref().map(|data| data.get().to_owned()))
                 .flatten()
         })
+    }
+
+    /// The entries of the session transcript `reference`, read without a lock.
+    fn entries(&self, reference: &str) -> Result<Vec<otto_core::session::PiEntry>, PiError> {
+        let (directory, id) = locate(reference)?;
+        read_passphrase_entries(&directory, &id, &self.workspace_id, &self.keys)
     }
 
     fn candidates(directory: &Path, archived: bool) -> Result<Vec<DeleteCandidate>, PiError> {
@@ -200,24 +203,38 @@ impl SessionRepository for PassphraseSessionRepository {
     ) -> Result<Arc<dyn SessionHandle>, String> {
         self.check_workspace(&header.workspace)
             .map_err(|error| error.to_string())?;
-        let store = Store::create_passphrase_lazy(
-            root,
-            header,
-            &self.workspace_id,
-            self.passphrase.clone(),
-        )
-        .map_err(|error| error.to_string())?;
+        let store =
+            Store::create_passphrase_lazy(root, header, &self.workspace_id, Arc::clone(&self.keys))
+                .map_err(|error| error.to_string())?;
         Ok(Arc::new(store))
     }
 
     fn create_child_lazy(
         &self,
-        _parent_reference: &str,
-        _name: &str,
-        _header: Header,
-        _parent_writer: Option<Arc<dyn WriterOwnership>>,
+        parent_reference: &str,
+        name: &str,
+        header: Header,
+        parent_writer: Option<Arc<dyn WriterOwnership>>,
     ) -> Result<(Arc<dyn SessionHandle>, String), String> {
-        Err(CHILD_TRANSCRIPTS_UNAVAILABLE.to_owned())
+        self.check_workspace(&header.workspace)
+            .map_err(|error| error.to_string())?;
+        let parent = Path::new(parent_reference);
+        let store = Store::create_passphrase_child_lazy(
+            parent,
+            name,
+            header,
+            &self.workspace_id,
+            Arc::clone(&self.keys),
+        )
+        .map_err(|error| error.to_string())?;
+        if let Some(parent_writer) = parent_writer {
+            store.set_lease_check(parent_writer);
+        }
+        let reference = crate::transcript_stem_path(parent)
+            .join(format!("{name}{PASSPHRASE_TRANSCRIPT_SUFFIX}"))
+            .to_string_lossy()
+            .into_owned();
+        Ok((Arc::new(store), reference))
     }
 
     fn prepare(
@@ -310,24 +327,94 @@ impl SessionRepository for PassphraseSessionRepository {
 
     fn fork(
         &self,
-        _reference: &str,
-        _before: Option<&str>,
-        _new_id: &str,
-        _request_id: Option<&str>,
+        reference: &str,
+        before: Option<&str>,
+        new_id: &str,
+        request_id: Option<&str>,
     ) -> Result<Forked, ForkError> {
-        Err(ForkError::Session(PiError::other(FORK_UNAVAILABLE)))
+        let (directory, id) = locate(reference)?;
+        let decoded = read_passphrase_file(&directory, &id, &self.workspace_id, &self.keys)?;
+        let source = directory.join(format!("{id}{PASSPHRASE_TRANSCRIPT_SUFFIX}"));
+        let (records, point) =
+            crate::fork::fork_records(&decoded, &source, before, new_id, request_id)?;
+        let path = write_passphrase_transcript(
+            &directory,
+            new_id,
+            &self.workspace_id,
+            &self.keys,
+            &records,
+        )?;
+        Ok(Forked {
+            path,
+            id: new_id.to_owned(),
+            point,
+        })
     }
 
-    fn fork_points(&self, _reference: &str) -> Result<Vec<ForkPoint>, String> {
-        Err(FORK_UNAVAILABLE.to_owned())
+    fn fork_points(&self, reference: &str) -> Result<Vec<ForkPoint>, String> {
+        let entries = self.entries(reference).map_err(|error| error.to_string())?;
+        let leaf = entries.last().map_or("", |entry| entry.id.as_str());
+        otto_core::session::fork_points(&entries, leaf).map_err(|error| error.to_string())
     }
 
     fn fork_context(
         &self,
-        _reference: &str,
-        _prompt: &str,
+        reference: &str,
+        prompt: &str,
     ) -> Result<Vec<otto_core::model::Message>, String> {
-        Err(FORK_UNAVAILABLE.to_owned())
+        let entries = self.entries(reference).map_err(|error| error.to_string())?;
+        crate::fork::fork_context_of(&entries, prompt)
+    }
+
+    fn read_transcript(
+        &self,
+        path: &Path,
+    ) -> Result<
+        (
+            Vec<otto_core::session::PiEntry>,
+            Vec<otto_core::model::Message>,
+        ),
+        String,
+    > {
+        use otto_platform::fsops::files::{FileDriver, JournalOpen};
+        use std::io::Read;
+        let (directory, name) = path
+            .parent()
+            .zip(path.file_name().and_then(|name| name.to_str()))
+            .ok_or("not an encrypted transcript")?;
+        let limit = crate::encrypted::MAX_CONTAINER_BYTES as u64;
+        let mut bytes = Vec::new();
+        otto_platform::fsops::PosixDriver
+            .open_root(directory)
+            .and_then(|root| root.open_journal(name, JournalOpen::ReadOnly))
+            .and_then(|file| file.take(limit + 1).read_to_end(&mut bytes))
+            .map_err(|error| format!("read encrypted transcript: {error}"))?;
+        if bytes.len() as u64 > limit {
+            return Err("encrypted transcript exceeds the supported size".into());
+        }
+        let jsonl = self.transcript_jsonl(path, &bytes)?;
+        let (decoded, messages) =
+            Store::decode_recovery_bytes(&jsonl).map_err(|error| error.to_string())?;
+        Ok((decoded.entries, messages))
+    }
+
+    fn transcript_suffix(&self) -> &'static str {
+        PASSPHRASE_TRANSCRIPT_SUFFIX
+    }
+
+    fn transcript_jsonl<'a>(
+        &self,
+        path: &Path,
+        bytes: &'a [u8],
+    ) -> Result<std::borrow::Cow<'a, [u8]>, String> {
+        let stem = path
+            .file_name()
+            .and_then(|name| name.to_str())
+            .and_then(|name| name.strip_suffix(PASSPHRASE_TRANSCRIPT_SUFFIX))
+            .ok_or("not an encrypted transcript")?;
+        let mut jsonl = passphrase_jsonl(bytes, stem, &self.workspace_id, &self.keys)
+            .map_err(|_| OPEN_FAILED.to_owned())?;
+        Ok(std::borrow::Cow::Owned(std::mem::take(&mut *jsonl)))
     }
 }
 

@@ -234,6 +234,40 @@ pub trait SessionRepository: Send + Sync {
     ) -> Result<Forked, ForkError>;
     /// The places `reference` can be forked, oldest first.
     fn fork_points(&self, reference: &str) -> Result<Vec<ForkPoint>, String>;
+    /// The entries and messages of the transcript file `path`, read without
+    /// a lock, in the format this repository writes. An incomplete last
+    /// record is left out. Trace, sub-agent recovery and task readers use it.
+    fn read_transcript(
+        &self,
+        path: &Path,
+    ) -> Result<(Vec<otto_core::session::PiEntry>, Vec<Message>), String> {
+        crate::Store::read_entries(path).map_err(|error| error.to_string())
+    }
+    /// The file-name suffix of the transcripts this repository writes:
+    /// `.jsonl`, or `.jsonl.ottoenc` for passphrase-encrypted transcripts.
+    /// Sub-agent transcripts use the same suffix as their parent.
+    fn transcript_suffix(&self) -> &'static str {
+        crate::PLAINTEXT_TRANSCRIPT_SUFFIX
+    }
+    /// The Pi JSONL of the transcript file `path` from `bytes`, its contents
+    /// as the caller read them without a lock. A plaintext repository returns
+    /// the bytes of a `.jsonl` file unchanged; a passphrase repository
+    /// authenticates and decrypts a `.jsonl.ottoenc` file, leaving out a frame
+    /// still being appended at the end. Sub-agent recovery and task-history
+    /// readers use this so that they read the format this repository writes.
+    fn transcript_jsonl<'a>(
+        &self,
+        path: &Path,
+        bytes: &'a [u8],
+    ) -> Result<std::borrow::Cow<'a, [u8]>, String> {
+        if !path
+            .to_string_lossy()
+            .ends_with(crate::PLAINTEXT_TRANSCRIPT_SUFFIX)
+        {
+            return Err("not a plaintext transcript".into());
+        }
+        Ok(std::borrow::Cow::Borrowed(bytes))
+    }
     /// The messages `reference` held before the turn that the user prompt
     /// named by `prompt` opens (see `fork_point_by_prompt`). `reference` is
     /// only read.

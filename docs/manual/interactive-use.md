@@ -372,6 +372,14 @@ operate on `.jsonl.ottoenc` files; archive and delete open the file with the
 passphrase first, so a file encrypted with another passphrase is not moved or
 removed. Scheduled-task runs write encrypted transcripts too.
 
+Sub-agent transcripts are encrypted as well, as
+`<id>/<task>-<child id>.jsonl.ottoenc` beside the session transcript. Their key
+is derived from the session transcript's key, so starting a sub-agent does not
+repeat the passphrase derivation; the same passphrase opens them. `/fork`
+writes a new `.jsonl.ottoenc` transcript with its own salt and leaves the
+source unchanged. `session_recall` searches the current session's decrypted
+history in memory, as in plaintext mode.
+
 Files that are not transcripts are written in plaintext, as without a
 passphrase:
 
@@ -387,10 +395,10 @@ passphrase:
 Some parts are not yet available in this mode, so that no transcript is
 written in plaintext:
 
-- Sub-agent transcripts stay in memory and are lost when Otto exits.
-- `/fork` is refused: "fork is unavailable for encrypted transcripts".
 - Workflows are refused: "workflows are unavailable for encrypted transcripts".
-- `session_recall` lists only plaintext `.jsonl` sessions.
+- A sub-agent that was still running when Otto exited is reported after the
+  resume, but it cannot be resumed: "recovery of an interrupted encrypted
+  sub-agent transcript is unavailable".
 - A transcript left mid-turn or with unanswered tool calls, for example after
   Otto was killed while a tool ran, does not reopen: "interrupted encrypted
   transcript cannot be resumed".

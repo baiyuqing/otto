@@ -38,13 +38,29 @@ pub(crate) fn snapshot(child: &interrupted::ChildRecord) -> Task {
     }
 }
 
+/// [`activate_with`] for plaintext `*.jsonl` children.
+#[cfg(test)]
 pub(crate) fn activate(
     parent: &Path,
     tasks: &Tasks,
     inbox: &dyn Mailbox,
     warnings: &mut dyn Write,
 ) {
-    let inventory = interrupted::inventory(parent);
+    activate_with(parent, None, tasks, inbox, warnings);
+}
+
+/// Imports the validated child records of the session transcript `parent`
+/// into `tasks` and marks children without a final status interrupted.
+/// Child transcripts are read through `sessions`; `None` reads plaintext
+/// `*.jsonl` children.
+pub(crate) fn activate_with(
+    parent: &Path,
+    sessions: Option<&dyn otto_session::SessionRepository>,
+    tasks: &Tasks,
+    inbox: &dyn Mailbox,
+    warnings: &mut dyn Write,
+) {
+    let inventory = interrupted::inventory_with(parent, sessions);
     let mut complete = inventory.complete;
     tasks.set_recovery_coverage(complete, inventory.highest_counter);
     let mut diagnostics = inventory.diagnostics;
@@ -81,7 +97,7 @@ pub(crate) fn activate(
         // Key from the latest durable lifecycle entry, not process time. Both
         // queued and delivered inbox input ids prevent repeated-open duplicates.
         if child.final_status.is_some()
-            && let Ok((entries, _)) = otto_session::Store::read_entries(&child.path)
+            && let Ok((entries, _)) = interrupted::read_transcript(sessions, &child.path)
             && let Some(entry) = entries.iter().rev().find(|entry| {
                 entry
                     .custom
@@ -120,7 +136,7 @@ pub(crate) fn activate(
     }
     // Admissions describe the pre-spec window. Never reconstruct executable
     // definitions from these minimal receipts or hide a missing transcript.
-    match otto_session::Store::read_entries(parent) {
+    match interrupted::read_transcript(sessions, parent) {
         Ok((entries, _)) => {
             for entry in entries {
                 let Some(custom) = entry.custom else {

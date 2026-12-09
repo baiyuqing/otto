@@ -47,17 +47,24 @@ marker, without deriving a key.
 
 [`src/passphrase_repository.rs`](src/passphrase_repository.rs) implements
 `SessionRepository` over these transcripts for one workspace:
-`PassphraseSessionRepository` creates, lists, opens, archives, deletes and reads
-custom data of `.jsonl.ottoenc` files, and refuses plaintext paths, child
-transcripts and forks. Archive and delete share the plaintext implementation in
+`PassphraseSessionRepository` creates, lists, opens, forks, archives, deletes and
+reads custom data of `.jsonl.ottoenc` files, creates sub-agent transcripts as
+`<id>/<task>-<child id>.jsonl.ottoenc`, and refuses plaintext paths. A fork is a
+new session container with its own salt, written by `Journal::create_session`
+with the copied records before it is published. `transcript_suffix`,
+`transcript_jsonl` and `read_transcript` return the suffix and the decrypted Pi
+JSONL, entries and messages of a transcript, so `otto`'s sub-agent recovery,
+task history and trace readers parse encrypted transcripts with the plaintext
+parsers. Archive and delete share the plaintext implementation in
 `prepared.rs` and `permanent_delete.rs`, which take the expected suffix and the
 transcript identity from the caller; sidecars and the sub-agent directory use the
 session stem from `transcript_stem_path` / `transcript_sidecar_path`, which is
 `<id>` for both suffixes. Custom data is read without the journal lock, so a
 transcript its writer holds open can be read. The local TUI, REPL and `--prompt`
 in `otto-cli` select this repository when `OTTO_TRANSCRIPT_KEY` is set. It does
-not support recovery replay of interrupted turns, child transcripts, forks or
-session failover; the journal's exclusive lock is the single-writer guarantee.
+not support recovery replay of interrupted turns, resuming an interrupted
+sub-agent transcript, or session failover; the journal's exclusive lock is the
+single-writer guarantee.
 
 `SessionKey` imports exactly 32 bytes from a caller-owned authorized source (or
 uses OS randomness); its owned bytes, RustCrypto cipher keys and owned decrypted
@@ -66,15 +73,26 @@ and bodies. This is best-effort memory hygiene, not protection from swap,
 process inspection, caller copies or machine snapshots. No key serialization
 or cloning API is provided.
 
-`Journal::create_with_passphrase` and `Journal::open_with_passphrase` exclusively
-select `<id>.jsonl.ottoenc` under the pinned root. They take caller-owned
-passphrase bytes (1–1024 bytes), retain only a derived key, and perform a
-synchronous Argon2id derivation with fixed RFC 9106 second-recommendation
-parameters (64 MiB, 3 iterations, 4 lanes, 32-byte output). Draft v2 stores a
-distinct marker and a fresh 16-byte OS-random salt per file; both are bound to
-every frame's authentication. The file cannot choose its work factors. Wrong
-passphrases and salt tampering release no records or append handle. Missing or
-invalid encrypted files never select plaintext or raw-key storage. The raw-key
+`Journal::create_session`, `Journal::create_child` and `Journal::open_with_keys`
+exclusively select `<stem>.jsonl.ottoenc` under the pinned root, where the stem
+is `<id>` for a session and `<task>-<id>` for a sub-agent. They take a
+`PassphraseKeys`, which holds caller-owned passphrase bytes (1–1024 bytes) in a
+zeroized buffer and caches the Argon2id key of each salt it has seen, so one
+process derives a salt's key once; past 256 keys the oldest is dropped and
+derived again when needed. Derivation is synchronous, with
+fixed RFC 9106 second-recommendation parameters (64 MiB, 3 iterations, 4 lanes,
+32-byte output). Draft v2, the session container, stores a distinct marker and
+a fresh 16-byte OS-random salt per file. Draft v3, the sub-agent container,
+stores another marker and a copy of its parent session's salt; its key is
+HKDF-SHA256-Expand of the parent's Argon2id key with the info
+`otto-child-transcript-v1\0` followed by the child session ID, so a child opens
+with the passphrase alone and costs no further Argon2id derivation. Marker and
+salt are bound to every frame's authentication, a v2 file never opens as v3 or
+the reverse, and a child copied under another ID fails to authenticate. The
+file cannot choose its work factors. Wrong passphrases and salt tampering
+release no records or append handle. Missing or invalid encrypted files never
+select plaintext or raw-key storage. `Journal::create_with_passphrase` and
+`open_with_passphrase` remain as wrappers for one passphrase. The raw-key
 `Journal::create` / `open` still select the unchanged `<id>.ottoenc` draft v1.
 
 `Context::new` validates an independently expected 32-lowercase-hex session ID,

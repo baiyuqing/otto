@@ -459,3 +459,75 @@ fn encrypted_tui_resumes_another_encrypted_transcript_in_session() {
             .expect("read captured provider requests"),
     );
 }
+
+#[cfg(unix)]
+#[test]
+fn encrypted_tui_copies_a_mouse_selection_to_the_clipboard() {
+    use binary_harness::pty::{spawn, wait_for_raw_bytes, wait_for_screen_text, wait_until};
+    use std::os::unix::fs::PermissionsExt as _;
+
+    let fixture = fixture();
+    let Fixture {
+        home, workspace, ..
+    } = &fixture;
+    let clipboard = home.join("clipboard");
+    let probe = home.join("clipboard-key-presence");
+    // Stands in for the platform clipboard helper. Records the copied text
+    // and only whether the passphrase variable was set, never its value.
+    for helper in ["pbcopy", "wl-copy"] {
+        let path = home.join(helper);
+        fs::write(
+            &path,
+            "#!/bin/sh\nprintf '%s\\n' \"${OTTO_TRANSCRIPT_KEY+present}\" >> \"$HOME/clipboard-key-presence\"\ncat > \"$HOME/clipboard\"\n",
+        )
+        .expect("write fake clipboard helper");
+        fs::set_permissions(&path, fs::Permissions::from_mode(0o700))
+            .expect("make fake clipboard helper executable");
+    }
+
+    let mut command = command(home, workspace, Some(PASSPHRASE), None);
+    binary_harness::rex_title::configure(&mut command, home);
+    let (mut master, mut child, shared) = spawn(command);
+    wait_for_screen_text(&shared, "❯");
+    write!(master, "{FIRST_PROMPT}\r").expect("submit prompt");
+    wait_for_screen_text(&shared, FIRST_REPLY);
+    wait_for_screen_text(&shared, "Enter no action · Esc no action");
+
+    let (row, col) = {
+        let screen = shared.screen.lock().expect("read screen").dump();
+        screen
+            .lines()
+            .enumerate()
+            .find_map(|(row, line)| {
+                line.find(FIRST_REPLY)
+                    .map(|byte| (row, line[..byte].chars().count()))
+            })
+            .expect("reply on screen")
+    };
+    // SGR mouse reports are 1-based: press, drag with the left button held,
+    // then release over the last character of the reply.
+    let (row, start, end) = (row + 1, col + 1, col + FIRST_REPLY.len());
+    write!(
+        master,
+        "\x1b[<0;{start};{row}M\x1b[<32;{end};{row}M\x1b[<0;{end};{row}m"
+    )
+    .expect("drag across the reply");
+    wait_until(&shared, "clipboard helper output", |_| {
+        fs::read_to_string(&clipboard).is_ok_and(|text| text.contains(FIRST_REPLY))
+    });
+    assert_eq!(
+        fs::read_to_string(&probe).expect("clipboard helper ran"),
+        "\n",
+        "the clipboard helper inherited the transcript key"
+    );
+
+    master.write_all(b"/quit\r").expect("type /quit");
+    wait_for_raw_bytes(&shared, b"\x1b[?1049l");
+    wait_until(&shared, "successful /quit", |_| {
+        let Some(status) = child.try_wait().expect("poll Otto exit status") else {
+            return false;
+        };
+        assert!(status.success(), "TUI exited with {status}");
+        true
+    });
+}

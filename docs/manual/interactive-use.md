@@ -371,10 +371,16 @@ provider/model selector, or open in another Otto process does not open, and the
 current transcript stays in use. In encrypted mode `/resume` accepts only
 `.jsonl.ottoenc` paths; without `OTTO_TRANSCRIPT_KEY` it rejects them.
 
-Tools, other slash-command session management (`/new`, `/fork`, `/archive`,
-`/delete`, model switches), TUI clipboard export, automatic session lookup,
-headless prompts, `serve`, ACP and remote attach are unavailable in this mode.
-Start a new process to change the encryption setting.
+Selecting transcript text with the mouse in the TUI copies it as in plaintext
+mode: Otto passes the decrypted text to the clipboard helper (`pbcopy` on
+macOS, or `wl-copy`, `xclip` or `xsel`), so the clipboard holds plaintext that
+the transcript encryption does not protect. Clipboard managers can keep a
+history of it, and macOS Universal Clipboard can send it to other devices.
+
+Tools, other slash commands (`/new`, `/fork`, `/archive`, `/delete`, `/session`,
+model switches), automatic session lookup, headless prompts, `serve`, ACP and
+remote attach are unavailable in this mode. Start a new process to change the
+encryption setting.
 
 ## Frontends
 

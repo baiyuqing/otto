@@ -375,10 +375,16 @@ Use `read` with `offset` and `limit` to retrieve the relevant lines while the
 log is available. The excerpt is sent on the next ordinary model step and the
 transcript keeps a short record of the read. The usual `read` file limits apply.
 Bash can analyze larger logs locally and print just the selected result.
+Automatic compaction sees only the summaries; pending stdout and excerpts
+remain available for the next ordinary model step, including a retry after
+context overflow. The `next_step_tool_results` diagnostic records counts at
+request construction, not output text or confirmation that the model read it.
 
 When several small lookups contribute to one answer, combine them in a shell
 pipeline or a short script and return the result with enough evidence to check it.
-A single targeted lookup is sufficient when it answers the question.
+A single targeted lookup is sufficient when it answers the question. If the
+requested text is missing after one fallback, report what the exit status or
+other evidence establishes instead of repeating equivalent commands.
 
 For tests, use a quiet reporter or a local script to select failures and their
 diagnostics. The script must preserve the runner's exit status, account for

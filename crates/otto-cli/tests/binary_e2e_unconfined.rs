@@ -33,7 +33,16 @@ fn run_prompt(
     served: Arc<AtomicUsize>,
 ) -> (String, String, bool) {
     let (base_url, _requests) = serve(Script { replies, served });
-    configure(home, &base_url);
+    run_prompt_at(home, workspace, sandbox, &base_url)
+}
+
+fn run_prompt_at(
+    home: &std::path::Path,
+    workspace: &std::path::Path,
+    sandbox: &str,
+    base_url: &str,
+) -> (String, String, bool) {
+    configure(home, base_url);
 
     let mut command = std::process::Command::new(env!("CARGO_BIN_EXE_otto"));
     command
@@ -106,6 +115,55 @@ fn the_binary_runs_a_turn_with_bash_and_write_when_the_sandbox_is_off() {
         .expect("the write tool created notes.txt");
     assert_eq!(written, "written by the agent\n");
     assert_eq!(served.load(Ordering::SeqCst), 3, "stdout:\n{stdout}");
+}
+
+#[test]
+fn bash_stdout_and_log_excerpts_reach_the_next_wire_request_only() {
+    let home = tempfile::tempdir().expect("home");
+    let workspace = tempfile::tempdir().expect("workspace");
+    let (base_url, requests) = serve(Script {
+        replies: vec![
+            tool_call_reply(
+                "bash-probe",
+                "bash",
+                r#"{"command":"printf '%s%s\\n' copper -bookmark","return_stdout":true}"#,
+            ),
+            tool_call_reply(
+                "read-probe",
+                "read",
+                r#"{"path":"$BASH_STDOUT_LOG","offset":1,"limit":1}"#,
+            ),
+            tool_call_reply("regular-read", "read", r#"{"path":"README.md"}"#),
+            text_reply("done"),
+        ],
+        served: Arc::new(AtomicUsize::new(0)),
+    });
+    std::fs::write(workspace.path().join("README.md"), "read fixture\n").unwrap();
+    let (stdout, stderr, success) = run_prompt_at(home.path(), workspace.path(), "off", &base_url);
+    assert!(success, "stdout:\n{stdout}\nstderr:\n{stderr}");
+
+    let requests = requests.lock().unwrap();
+    assert_eq!(requests.len(), 4);
+    let tool_output = |request: &str, id: &str| {
+        let body: serde_json::Value = serde_json::from_str(request).expect("wire request");
+        body["messages"]
+            .as_array()
+            .expect("wire messages")
+            .iter()
+            .find(|message| message["role"] == "tool" && message["tool_call_id"] == id)
+            .expect("wire tool result")["content"]
+            .as_str()
+            .expect("wire tool result content")
+            .to_owned()
+    };
+    let live = tool_output(&requests[1], "bash-probe");
+    let history = tool_output(&requests[2], "bash-probe");
+    assert!(live.contains("\nstdout:\ncopper-bookmark\n"), "{live}");
+    assert!(history.contains("exit_code: 0"), "{history}");
+    assert!(!history.contains("copper-bookmark"), "{history}");
+    assert_eq!(tool_output(&requests[2], "read-probe"), "copper-bookmark\n");
+    assert!(tool_output(&requests[3], "read-probe").contains("Excerpt omitted"));
+    assert!(!requests[3].contains("copper-bookmark"));
 }
 
 /// The fail-closed rule on a target with no confined driver: `auto` leaves no

@@ -61,7 +61,8 @@ pub enum ToolContentScope {
     /// Keep the live result available throughout this turn.
     #[default]
     Turn,
-    /// Use the live result on the next ordinary model step only.
+    /// Use the live result on the next ordinary model step only. Compaction
+    /// sees the transcript override and does not consume the live result.
     NextStep,
     /// Send the transcript override to the model and show the live text in the frontend.
     Frontend,

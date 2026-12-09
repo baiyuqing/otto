@@ -16,8 +16,10 @@ See the [user manual](docs/user-manual.md) for current behavior and the
 
 - Set `OTTO_TRANSCRIPT_KEY` to encrypt a new local TUI or REPL transcript as
   `.jsonl.ottoenc`. Reopen it with the same passphrase and `--resume <path>`;
-  a missing or wrong passphrase never falls back to plaintext. Encrypted mode
-  is chat-only, and existing plaintext sessions are unchanged.
+  a missing or wrong passphrase never falls back to plaintext. In the TUI,
+  `/resume` switches to another encrypted transcript with the same passphrase,
+  which Otto keeps in memory until exit. Encrypted mode otherwise allows only
+  chat, and existing plaintext sessions are unchanged.
 
 ## Weekly archive
 

@@ -1,7 +1,7 @@
 //! Local passphrase transcript startup. No session locator or plaintext fallback.
 
 pub const ENV: &str = "OTTO_TRANSCRIPT_KEY";
-pub(super) const SUFFIX: &str = ".jsonl.ottoenc";
+pub(super) const SUFFIX: &str = otto_session::PASSPHRASE_TRANSCRIPT_SUFFIX;
 pub(super) const UNSUPPORTED: &str = "encrypted transcripts require a local interactive session and an explicit encrypted path to resume";
 
 /// Consumes the passphrase before Otto captures the environment. Call only at
@@ -23,7 +23,52 @@ pub unsafe fn take() -> Option<zeroize::Zeroizing<Vec<u8>>> {
 mod io {
     use super::SUFFIX;
     use crate::run::*;
+    use otto_core::session::ListResult;
     use otto_session::Store;
+    use zeroize::Zeroizing;
+
+    /// The workspace's encrypted transcript directory and the process
+    /// passphrase, held until exit so in-session `/resume` can open another
+    /// transcript. No `Debug` implementation and no accessor expose the key.
+    pub(in crate::run) struct Transcripts {
+        location: Location,
+        workspace: String,
+        key: Zeroizing<Vec<u8>>,
+    }
+
+    impl Transcripts {
+        pub(in crate::run) fn new(
+            location: Location,
+            workspace: String,
+            key: Zeroizing<Vec<u8>>,
+        ) -> Self {
+            Self {
+                location,
+                workspace,
+                key,
+            }
+        }
+
+        pub(in crate::run) fn create(
+            &self,
+            runtime: &Runtime,
+        ) -> Result<SharedSession, &'static str> {
+            self.location.create(&self.workspace, runtime, &self.key)
+        }
+    }
+
+    impl otto::app::EncryptedTranscripts for Transcripts {
+        fn open(&self, reference: &str) -> Result<SharedSession, String> {
+            self.location
+                .open(reference, &self.workspace, &self.key)
+                .map_err(str::to_owned)
+        }
+
+        fn list(&self, limit: usize) -> Result<ListResult, String> {
+            otto_session::list_passphrase_transcripts(&self.location.directory, limit)
+                .map_err(|_| "cannot list encrypted transcripts".to_owned())
+        }
+    }
 
     pub(in crate::run) struct Location {
         directory: PathBuf,
@@ -106,4 +151,4 @@ mod io {
 }
 
 #[cfg(feature = "env-encrypted-transcripts")]
-pub(super) use io::Location;
+pub(super) use io::{Location, Transcripts};

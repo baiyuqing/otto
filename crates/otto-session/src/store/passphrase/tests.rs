@@ -188,3 +188,40 @@ fn encrypted_pi_transcript_round_trips_and_appends_without_plaintext() {
         );
     }
 }
+
+#[test]
+fn listing_finds_marked_transcripts_by_suffix_without_the_passphrase() {
+    let dir = tempfile::tempdir().unwrap();
+    let missing = dir.path().join("missing");
+    assert!(
+        list_passphrase_transcripts(&missing, 20)
+            .unwrap()
+            .sessions
+            .is_empty()
+    );
+
+    create(dir.path()).close().unwrap();
+    let unmarked = "fedcba9876543210fedcba9876543210";
+    std::fs::write(
+        dir.path().join(format!("{unmarked}{PASSPHRASE_SUFFIX}")),
+        b"synthetic bytes without the container marker",
+    )
+    .unwrap();
+    std::fs::write(dir.path().join(format!("{ID}.jsonl")), b"{}\n").unwrap();
+    std::fs::write(
+        dir.path().join(format!("not-an-id{PASSPHRASE_SUFFIX}")),
+        b"",
+    )
+    .unwrap();
+
+    let listed = list_passphrase_transcripts(dir.path(), 20).unwrap();
+    let rows: Vec<_> = listed
+        .sessions
+        .iter()
+        .map(|row| (row.id.as_str(), row.path.as_str(), row.current))
+        .collect();
+    let path = encrypted_path(dir.path(), ID);
+    assert_eq!(rows, [(ID, path.as_str(), false)]);
+    assert_eq!(listed.skipped, 1, "the unmarked candidate is skipped");
+    assert!(list_passphrase_transcripts(dir.path(), 0).is_err());
+}

@@ -358,3 +358,104 @@ fn encrypted_default_tui_resumes_context_and_rejects_new_session() {
             .expect("read captured provider requests"),
     );
 }
+
+#[cfg(unix)]
+#[test]
+fn encrypted_tui_resumes_another_encrypted_transcript_in_session() {
+    use binary_harness::pty::{
+        spawn, wait_for_raw_bytes, wait_for_screen_text, wait_for_screen_text_gone, wait_until,
+    };
+
+    let fixture = fixture();
+    let Fixture {
+        home, workspace, ..
+    } = &fixture;
+    let session_root = home.join(".otto/sessions");
+    let created = run_repl(home, workspace, Some(PASSPHRASE), None, FIRST_PROMPT);
+    assert_success(&created, FIRST_REPLY);
+    let before = files(&session_root);
+    let (resumed, original) = only_transcript(&before);
+    let resumed_id = resumed
+        .file_name()
+        .and_then(|name| name.to_str())
+        .and_then(|name| name.strip_suffix(".jsonl.ottoenc"))
+        .expect("encrypted transcript ID");
+
+    let mut command = command(home, workspace, Some(PASSPHRASE), None);
+    binary_harness::rex_title::configure(&mut command, home);
+    let (mut master, mut child, shared) = spawn(command);
+    wait_for_screen_text(&shared, "❯");
+    // The suffix selects the target type; this process never opens plaintext.
+    write!(
+        master,
+        "/resume {}\r",
+        workspace.join("plain.jsonl").display()
+    )
+    .expect("type plaintext /resume");
+    wait_for_screen_text(&shared, "can resume only another .jsonl.ottoenc");
+    // The failed operation stays on its surface until dismissed.
+    master.write_all(b"\x1b").expect("close the failed /resume");
+    wait_for_screen_text_gone(&shared, "Esc back");
+    master.write_all(b"/new\r").expect("type /new");
+    wait_for_screen_text(&shared, "command unavailable for encrypted transcripts");
+    // The picker lists both transcripts newest first; the one this TUI
+    // created is current. Select the older one.
+    master
+        .write_all(b"/resume\r")
+        .expect("open the resume picker");
+    wait_for_screen_text(&shared, "(current)");
+    wait_for_screen_text(&shared, resumed_id);
+    master
+        .write_all(b"\x1b[B\r")
+        .expect("select the older transcript");
+    wait_for_screen_text(&shared, "Resumed: ");
+    write!(master, "{SECOND_PROMPT}\r").expect("submit prompt");
+    wait_for_screen_text(&shared, SECOND_REPLY);
+    wait_for_screen_text(&shared, "Enter no action · Esc no action");
+    master.write_all(b"/quit\r").expect("type /quit");
+    wait_for_raw_bytes(&shared, b"\x1b[?1049l");
+    wait_until(&shared, "successful /quit", |_| {
+        let Some(status) = child.try_wait().expect("poll Otto exit status") else {
+            return false;
+        };
+        assert!(status.success(), "TUI exited with {status}");
+        true
+    });
+
+    let after = files(&session_root);
+    let added: Vec<_> = after
+        .iter()
+        .filter(|(path, bytes)| bytes.is_some() && !before.contains_key(*path))
+        .collect();
+    let [(created_path, _)] = added.as_slice() else {
+        panic!("expected only the transcript the TUI created to be added");
+    };
+    assert!(created_path.to_string_lossy().ends_with(".jsonl.ottoenc"));
+    let appended = after[resumed].as_ref().expect("resumed transcript");
+    assert!(
+        appended.len() > original.len() && appended.starts_with(original),
+        "in-session resume did not append to the selected encrypted transcript"
+    );
+    for bytes in after.values().flatten() {
+        for marker in [
+            FIRST_PROMPT,
+            FIRST_REPLY,
+            SECOND_PROMPT,
+            SECOND_REPLY,
+            PASSPHRASE,
+        ] {
+            assert!(
+                !bytes
+                    .windows(marker.len())
+                    .any(|window| window == marker.as_bytes()),
+                "plaintext found in the session tree"
+            );
+        }
+    }
+    assert_resumed_context(
+        &fixture
+            .requests
+            .lock()
+            .expect("read captured provider requests"),
+    );
+}

@@ -26,6 +26,8 @@ mod tests;
 
 pub use reader::{Verification, VerifiedContainer, VerifiedPrefix, verify};
 
+pub(crate) use passphrase::{PASSPHRASE_MARKER_BYTES, has_passphrase_marker};
+
 use framing::{FRAME_BYTES, FilePrefix, FrameKind, aad, frame_prefix, header_plaintext};
 
 /// Draft limits, not a frozen production wire contract.

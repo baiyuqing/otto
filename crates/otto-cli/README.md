@@ -24,10 +24,17 @@ JSON aggregates for stored workspace scopes; it does not check which current
 directories map to those scopes. Disabled memory, plugin backends, invalid
 configuration, and unavailable stores produce a short diagnostic instead.
 
-The binary rejects `OTTO_TRANSCRIPT_KEY` before runtime startup while encrypted
-transcript storage is not wired into normal sessions. This prevents a requested
-encrypted session from silently writing plaintext. Do not put the value in CLI
-arguments or config files.
+With the default `env-encrypted-transcripts` feature, `main.rs` removes
+`OTTO_TRANSCRIPT_KEY` from the process environment before any thread starts and
+passes the passphrase to `run_process`. `src/run/encrypted.rs` keeps it in a
+zeroized buffer, together with the workspace session directory, until the
+process exits. That holder creates or opens the startup transcript and
+implements `otto::app::EncryptedTranscripts`, so the TUI's `/resume` can list
+and open other `.jsonl.ottoenc` files in the same directory. The holder has no
+`Debug` implementation and no accessor for the passphrase, and child processes
+do not inherit the variable because it was removed first. Without the feature
+the binary rejects the variable, so a requested encrypted session never writes
+plaintext. Do not put the value in CLI arguments or config files.
 
 ## Verification
 

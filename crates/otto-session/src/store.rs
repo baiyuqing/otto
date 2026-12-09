@@ -57,6 +57,8 @@ mod lifecycle;
 mod open;
 #[cfg(feature = "draft-encrypted-sessions")]
 mod passphrase;
+#[cfg(feature = "draft-encrypted-sessions")]
+pub use passphrase::list_passphrase_transcripts;
 mod pi_file;
 mod recording;
 mod session_impl;

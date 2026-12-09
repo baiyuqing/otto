@@ -359,10 +359,22 @@ ordinary `.jsonl` sessions work as before; existing files are not converted.
 This is local **at-rest** encryption, not end-to-end encryption. Otto decrypts
 history in memory and sends relevant context to the configured model provider
 as usual. Verify the provider endpoint before resuming. Encrypted mode supports
-chat in the local TUI or `--ui repl`, with `/quit` to exit. Tools, slash-command
-session management, TUI clipboard export, automatic session lookup, headless
-prompts, `serve`, ACP and remote attach are unavailable in this mode. Start a
-new process to change the transcript or its encryption setting.
+chat in the local TUI or `--ui repl`, with `/quit` to exit.
+
+In the TUI, `/resume` switches to another encrypted transcript of the same
+workspace without restarting. `/resume` alone lists the workspace's
+`.jsonl.ottoenc` files by file name, newest first, without decrypting them;
+`/resume <path>` opens the given file. Otto opens the file with the passphrase
+it read at startup and keeps that passphrase in process memory until it exits.
+A transcript encrypted with another passphrase, created for another
+provider/model selector, or open in another Otto process does not open, and the
+current transcript stays in use. In encrypted mode `/resume` accepts only
+`.jsonl.ottoenc` paths; without `OTTO_TRANSCRIPT_KEY` it rejects them.
+
+Tools, other slash-command session management (`/new`, `/fork`, `/archive`,
+`/delete`, model switches), TUI clipboard export, automatic session lookup,
+headless prompts, `serve`, ACP and remote attach are unavailable in this mode.
+Start a new process to change the encryption setting.
 
 ## Frontends
 

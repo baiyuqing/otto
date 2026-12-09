@@ -234,10 +234,14 @@ impl Builder {
             max_parallel: catalogs.agents.max_parallel.max(0) as usize,
             max_output_bytes: runtime.max_output_bytes.max(0) as usize,
             usage,
-            child_session: Some(child_sessions(
-                session_for_children,
-                Arc::clone(&self.storage),
-            )),
+            child_session: Some(if self.passphrase_transcripts() {
+                // No encrypted child transcript exists yet. A child transcript
+                // stays in memory, as in a `--no-session` process, so no
+                // plaintext transcript is written beside the encrypted one.
+                Arc::new(|_: &str, _: &str| Ok(None))
+            } else {
+                child_sessions(session_for_children, Arc::clone(&self.storage))
+            }),
             child_mailbox: (!self.no_session).then(child_mailbox),
             checker: self.skill_checker.clone(),
             lease: Some(Arc::new(move || session_for_lease.lease())),

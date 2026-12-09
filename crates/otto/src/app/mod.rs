@@ -124,8 +124,8 @@ use crate::sandbox::info::SandboxInfo;
 use crate::schedule::remind::Reminders;
 pub use channel::Channel;
 pub use encrypted_transcripts::{
-    ENCRYPTED_RESUME_REQUIRES_KEY, ENCRYPTED_RESUME_TARGET, ENCRYPTED_RUNTIME_MISMATCH,
-    EncryptedTranscripts, is_encrypted_transcript,
+    ENCRYPTED_RESUME_REQUIRES_KEY, ENCRYPTED_RESUME_TARGET, EncryptedTranscripts,
+    is_encrypted_transcript,
 };
 use otto_session::{ArchiveResult, MAX_LIST_SESSIONS};
 
@@ -377,7 +377,7 @@ pub struct Controller {
     /// persist or display provider identity is then refused.
     dynamic_content: bool,
     sandbox: Option<Arc<dyn SandboxControl>>,
-    /// Set only in a transcript-only process; holds the passphrase.
+    /// Set only when transcripts are encrypted; holds the passphrase.
     encrypted_transcripts: Option<Arc<dyn EncryptedTranscripts>>,
     state: Mutex<State>,
     close_signal: Condvar,
@@ -480,7 +480,7 @@ impl Controller {
         self
     }
 
-    /// Wires the passphrase holder a transcript-only process resumes and lists
+    /// Wires the passphrase holder an encrypted-transcript process resumes and lists
     /// encrypted transcripts through.
     pub fn with_encrypted_transcripts(
         mut self,

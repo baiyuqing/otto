@@ -55,8 +55,8 @@ impl Controller {
     }
 
     /// Opens an encrypted transcript through the passphrase holder and attaches
-    /// a runner. As at startup, the transcript must record the provider,
-    /// profile and model in force.
+    /// a runner with the runtime in force, as [`Self::resumed_replacement`]
+    /// does for a plaintext session.
     pub(super) async fn encrypted_replacement(
         &self,
         transcripts: Arc<dyn EncryptedTranscripts>,
@@ -67,14 +67,6 @@ impl Controller {
         let session = tokio::task::spawn_blocking(move || transcripts.open(&reference))
             .await
             .map_err(|error| format!("encrypted transcript open task panicked: {error}"))??;
-        let header = session.header();
-        if header.provider != runtime.provider_type
-            || header.profile != runtime.model_selector.to_string()
-            || header.model != runtime.model
-        {
-            let _ = session.close();
-            return Err(ENCRYPTED_RUNTIME_MISMATCH.to_string());
-        }
         attach_runner(&self.builder, session, &runtime).await
     }
 

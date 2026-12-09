@@ -22,7 +22,6 @@ use crate::terminate::Terminate;
 pub(super) async fn run(
     controller: Arc<Controller>,
     frontend: Frontend,
-    encrypted: bool,
     background_mcp: bool,
     resolved: &Runtime,
     lookup: &EnvironmentLookup,
@@ -47,10 +46,8 @@ pub(super) async fn run(
     // serve`, `--acp`, `--attach` and headless runs are not it. Reporting is
     // inert unless Herdr started this process.
     let herdr = match frontend {
-        Frontend::Tui | Frontend::Repl if !encrypted => {
-            otto_platform::herdr::Config::from_environment(lookup)
-                .map(otto_platform::herdr::Reporter::start)
-        }
+        Frontend::Tui | Frontend::Repl => otto_platform::herdr::Config::from_environment(lookup)
+            .map(otto_platform::herdr::Reporter::start),
         _ => None,
     };
     if let Some(reporter) = &herdr {
@@ -68,10 +65,7 @@ pub(super) async fn run(
     } else {
         None
     };
-    let schedule_worker = match (
-        &frontend,
-        controller.builder().schedule.clone().filter(|_| !encrypted),
-    ) {
+    let schedule_worker = match (&frontend, controller.builder().schedule.clone()) {
         (Frontend::Repl | Frontend::Tui, Some(store)) => Some(tokio::spawn(
             otto::schedule::worker::Worker {
                 store,
@@ -129,22 +123,14 @@ pub(super) async fn run(
             } else {
                 Repl::new(&controller, Box::new(&mut *stdout), Box::new(&mut *stderr))
             };
-            if encrypted {
-                console.transcript_only().run(stdin, cancel).await
-            } else {
-                console.with_program_resume(resume).run(stdin, cancel).await
-            }
+            console.with_program_resume(resume).run(stdin, cancel).await
         }
         Frontend::Tui => {
             otto_terminal::tui::run_with_observer_bindings(
                 &controller,
                 cancel,
                 observer,
-                if encrypted {
-                    Default::default()
-                } else {
-                    program_resume::reporter(terminal, false, workspace_path)
-                },
+                program_resume::reporter(terminal, false, workspace_path),
             )
             .await
         }
@@ -162,7 +148,7 @@ pub(super) async fn run(
     if let Some(task) = schedule_worker {
         let _ = task.await;
     }
-    if !encrypted && terminate.migrating() {
+    if terminate.migrating() {
         for warning in controller.migrate().await {
             let _ = writeln!(stderr, "warning: {warning}");
         }

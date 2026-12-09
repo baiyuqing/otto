@@ -8,7 +8,8 @@ use otto_platform::fsops;
 use std::{fs::Metadata, path::Path};
 
 /// Deletes a transcript whose caller holds its exclusive lock, with its
-/// sidecars, sub-agent directory and lease directory. `suffix` is the
+/// sidecars, sub-agent directory, lease directory and the `<file>.torn`
+/// ciphertext an encrypted transcript's open saved. `suffix` is the
 /// transcript suffix the path must have; `identity` returns the session ID
 /// and recorded workspace of the locked transcript.
 pub(crate) fn delete_open_file(
@@ -60,6 +61,8 @@ pub(crate) fn delete_open_file(
     ] {
         names.push(format!("{stem}.{suffix}"));
     }
+    // The ciphertext an encrypted transcript's open removed as a torn frame.
+    names.push(format!("{basename}.torn"));
     // Keep the locked journal as the retry anchor until every sidecar is gone.
     for name in &names {
         fsops::remove_tree_at_no_follow(&directory, name)

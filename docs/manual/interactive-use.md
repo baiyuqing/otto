@@ -380,6 +380,15 @@ writes a new `.jsonl.ottoenc` transcript with its own salt and leaves the
 source unchanged. `session_recall` searches the current session's decrypted
 history in memory, as in plaintext mode.
 
+A transcript left mid-turn or with unanswered tool calls, for example after
+Otto was killed while a tool ran, reopens as a plaintext one does: read-only
+tool calls run again, other calls get an interrupted result, and Otto resumes
+the interrupted turn, at most once. If Otto stopped while writing a record, the
+incomplete last record is removed on reopen with a warning, as a plaintext
+session's incomplete last line is. Its encrypted bytes are first appended to
+`<id>.jsonl.ottoenc.torn` beside the transcript; archive moves that file with
+the transcript, and delete removes it.
+
 Workflows started from the session with `workflow_start` write each step
 attempt's transcript as a `.jsonl.ottoenc` file under
 `~/.otto/workflow-sessions`, with its own salt; the TUI workflow view decrypts
@@ -408,9 +417,6 @@ written in plaintext:
 - A sub-agent that was still running when Otto exited is reported after the
   resume, but it cannot be resumed: "recovery of an interrupted encrypted
   sub-agent transcript is unavailable".
-- A transcript left mid-turn or with unanswered tool calls, for example after
-  Otto was killed while a tool ran, does not reopen: "interrupted encrypted
-  transcript cannot be resumed".
 - Listings show the session ID instead of the session name, because the name
   is inside the encrypted records, so `otto delete` matches only the ID.
 

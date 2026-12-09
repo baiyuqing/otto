@@ -61,10 +61,13 @@ transcript identity from the caller; sidecars and the sub-agent directory use th
 session stem from `transcript_stem_path` / `transcript_sidecar_path`, which is
 `<id>` for both suffixes. Custom data is read without the journal lock, so a
 transcript its writer holds open can be read. The local TUI, REPL and `--prompt`
-in `otto-cli` select this repository when `OTTO_TRANSCRIPT_KEY` is set. It does
-not support recovery replay of interrupted turns, resuming an interrupted
-sub-agent transcript, or session failover; the journal's exclusive lock is the
-single-writer guarantee.
+in `otto-cli` select this repository when `OTTO_TRANSCRIPT_KEY` is set.
+Activating a prepared transcript runs the plaintext open-time recovery
+(`Store::recover`): dangling tool calls are repaired, or left for replay when
+the caller's `with_replayable` function accepts all of them, and a `Recovery`
+records them and an interrupted turn. It does not support resuming an
+interrupted sub-agent transcript or session failover; the journal's exclusive
+lock is the single-writer guarantee.
 
 `SessionKey` imports exactly 32 bytes from a caller-owned authorized source (or
 uses OS randomness); its owned bytes, RustCrypto cipher keys and owned decrypted
@@ -128,12 +131,21 @@ an available frame whose tag fails returns an error and no history.
 
 `IncompleteTail` is **not** proof that the final write was torn. If the next
 plausible frame extends past EOF, only the prefix before it is authenticated.
-For example, in `A, B, C`, corruption of B's length can hide an intact C.
-Recovery would copy only A, not C. The reader does not scan for a new frame
-boundary or grant an append handle on that prefix. Preserve the entire original;
-only an explicit recovery into a **new session with a new key** may copy the
-verified prefix. Never truncate the original or replay a tool call. Rollback
-to a valid whole-frame prefix also cannot be detected by this format.
+For example, in `A, B, C`, corruption of B's length can hide an intact C. The
+reader does not scan for a new frame boundary. A `VerifiedPrefix` holds the
+prefix's records and the writer that appends after its last frame; the codec
+never changes the input bytes. The raw-key `Journal::open` refuses such a
+container with `JournalError::Incomplete`. `Journal::open_with_keys` returns it
+as `Opened::TornTail`, which writes nothing; `TornJournal::discard_tail` first
+appends the unverified suffix, as ciphertext, to `<stem>.jsonl.ottoenc.torn`
+and syncs it, then truncates the journal to the prefix and returns an append
+handle. `Store::open_passphrase_with_keys` calls it only when the prefix
+resolves to a valid session, as a plaintext open truncates an incomplete final
+line, and returns a warning. In the example, B and C are both saved to the
+`.torn` file. Archive moves that file with the transcript and permanent delete
+removes it. Unlocked reads (`read_with_keys`, `decode_passphrase_bytes`) leave
+the suffix out. Rollback to a valid whole-frame prefix cannot be detected by
+this format.
 
 Draft limits equal the plaintext transcript limits: 16 MiB per record
 (`MAX_SESSION_ENTRY_BYTES`) and 256 MiB per container

@@ -285,6 +285,33 @@ fn complete_restore_and_explicit_tail_recovery_are_distinct() {
 }
 
 #[test]
+fn a_verified_prefix_appends_after_its_last_frame() {
+    let key = key();
+    let bytes = container(&key, context(), &[BODY_A, BODY_B]);
+    let at = frame_offsets(&bytes);
+    let Verification::IncompleteTail(prefix) =
+        verify(&key, &context(), &bytes[..bytes.len() - 1]).unwrap()
+    else {
+        panic!("expected a verified prefix");
+    };
+    let (mut writer, records) = prefix.into_parts();
+    assert_eq!(records.len(), 1);
+    assert_eq!(writer.committed_bytes(), at[2]);
+    let mut truncated = bytes[..at[2]].to_vec();
+    append(
+        &mut writer,
+        &mut truncated,
+        b"synthetic record after the prefix",
+    );
+    let restored = complete(&key, &truncated);
+    assert_eq!(restored.records().len(), 2);
+    assert_eq!(
+        restored.records()[1].as_bytes(),
+        b"synthetic record after the prefix"
+    );
+}
+
+#[test]
 fn caps_are_enforced_before_untrusted_allocation_or_state_change() {
     let key = key();
     let mut writer = Writer::new(&key, context());

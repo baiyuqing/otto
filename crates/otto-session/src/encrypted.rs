@@ -6,11 +6,12 @@
 //! attribution. The codec neither authorizes access nor performs file I/O.
 //! The nested [`journal`] is a separate pinned-filesystem I/O adapter; neither
 //! the codec nor that adapter is selected by any production frontend.
-//! Only a completely verified container may resume appending. `IncompleteTail`
-//! means the next declared frame exceeds the available input, not necessarily
-//! that the last write was torn: a damaged length can hide later intact records.
-//! Explicit recovery to a NEW session/key copies only the verified prefix;
-//! preserve the original. Errors return no plaintext; nothing is repaired or replayed.
+//! `IncompleteTail` means the next declared frame exceeds the available input,
+//! not necessarily that the last write was torn: a damaged length can hide
+//! later intact records. Its verified prefix carries the writer that appends
+//! after it; a caller that appends must first save and remove the unverified
+//! suffix, as `journal::TornJournal` does. Errors return no plaintext; the
+//! codec never changes input bytes and never runs a tool.
 
 use std::fmt;
 
@@ -95,7 +96,7 @@ impl fmt::Debug for SessionKey {
     }
 }
 
-/// Disjoint AEAD domains. Neither purpose permits tool replay.
+/// Disjoint AEAD domains for the transcript and metadata streams.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[repr(u8)]
 pub enum StreamPurpose {

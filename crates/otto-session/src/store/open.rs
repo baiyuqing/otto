@@ -142,6 +142,34 @@ impl Store {
             keeper,
             lease_value,
         );
+        let taken_over = match acquired {
+            Some(lease::Acquired::TakenOver(holder)) => Some(RecoveryCause::TakenOver(holder)),
+            _ => None,
+        };
+        warnings.extend(store.recover(interrupted_turn, taken_over, replayable)?);
+        let mut guard = store.lock()?;
+        if let Some(file) = guard.file.as_mut() {
+            file.plaintext_mut()?
+                .seek(SeekFrom::End(0))
+                .map_err(|error| {
+                    PiError::other(format!("seek session file after repair: {error}"))
+                })?;
+        }
+        drop(guard);
+        Ok((store, warnings))
+    }
+
+    /// Settles what the previous writer left unfinished. Repairs dangling
+    /// tool calls, or leaves them for the agent to run again when
+    /// `replayable` accepts every one and `interrupted_turn` has not used its
+    /// automatic resume. Records a [`Recovery`] when `taken_over` names the
+    /// cause, a call was repaired or left for replay, or a turn was interrupted.
+    pub(super) fn recover(
+        &self,
+        interrupted_turn: Option<InterruptedTurn>,
+        taken_over: Option<RecoveryCause>,
+        replayable: fn(&str) -> bool,
+    ) -> Result<Vec<Warning>, PiError> {
         let mut recovery = Recovery {
             cause: RecoveryCause::ProcessLost,
             repaired: Vec::new(),
@@ -153,34 +181,24 @@ impl Store {
         } else {
             replayable
         };
-        let (repair_warnings, repaired, deferred) = store.repair_dangling_tool_calls(replayable)?;
-        warnings.extend(repair_warnings);
+        let (warnings, repaired, deferred) = self.repair_dangling_tool_calls(replayable)?;
         recovery.repaired = repaired;
         recovery.replayable = deferred;
-        let recovered = match acquired {
-            Some(lease::Acquired::TakenOver(holder)) => {
-                recovery.cause = RecoveryCause::TakenOver(holder);
+        let recovered = match taken_over {
+            Some(cause) => {
+                recovery.cause = cause;
                 true
             }
-            _ => {
+            None => {
                 !recovery.repaired.is_empty()
                     || !recovery.replayable.is_empty()
                     || recovery.interrupted_turn.is_some()
             }
         };
         if recovered {
-            store.lock()?.recovery = Some(recovery);
+            self.lock()?.recovery = Some(recovery);
         }
-        let mut guard = store.lock()?;
-        if let Some(file) = guard.file.as_mut() {
-            file.plaintext_mut()?
-                .seek(SeekFrom::End(0))
-                .map_err(|error| {
-                    PiError::other(format!("seek session file after repair: {error}"))
-                })?;
-        }
-        drop(guard);
-        Ok((store, warnings))
+        Ok(warnings)
     }
 
     pub(super) fn from_resolved_state(

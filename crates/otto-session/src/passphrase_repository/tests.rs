@@ -457,6 +457,147 @@ async fn recall_searches_a_resumed_encrypted_transcript() {
     SessionHandle::close(resumed.as_ref()).unwrap();
 }
 
+fn tool_call(id: &str, name: &str) -> Message {
+    Message {
+        role: Role::Assistant,
+        blocks: vec![Block {
+            block_type: otto_core::model::BlockType::ToolCall,
+            tool_call_id: id.into(),
+            tool_name: name.into(),
+            arguments: Some(serde_json::value::RawValue::from_string("{}".into()).unwrap()),
+            ..Block::default()
+        }],
+        created_at: chrono::Utc::now(),
+        finish_reason: Some(otto_core::model::FinishReason::ToolCalls),
+        ..Message::default()
+    }
+}
+
+#[tokio::test]
+async fn an_interrupted_transcript_reopens_and_replays_only_accepted_calls() {
+    use otto_core::session::{
+        InterruptedTurn, TURN_CUSTOM_TYPE, TurnOutcome, TurnRecord, TurnTrigger, encode_turn_record,
+    };
+    let fixture = fixture();
+    let repository = open_repository(&fixture, PASSPHRASE);
+    let session = repository
+        .create_lazy(&fixture.root, header(&fixture, ID), None)
+        .unwrap();
+    let started = TurnRecord::started("t1", TurnTrigger::User, 1, None);
+    session
+        .append_custom(TURN_CUSTOM_TYPE, &encode_turn_record(&started))
+        .await
+        .unwrap();
+    session.append(message(PROMPT)).await.unwrap();
+    session.append(tool_call("call-1", "read")).await.unwrap();
+    let path = session.path();
+    SessionHandle::close(session.as_ref()).unwrap();
+    let reopen = |replayable: fn(&str) -> bool| {
+        let (session, warnings) = repository
+            .prepare(&path, None)
+            .unwrap()
+            .with_replayable(replayable)
+            .activate()
+            .unwrap();
+        let warnings: Vec<String> = warnings.into_iter().map(|w| w.message).collect();
+        (session, warnings)
+    };
+
+    // An accepted call is left for the agent to run again; nothing is written.
+    let before = std::fs::read(&path).unwrap();
+    let (session, warnings) = reopen(|name| name == "read");
+    assert!(warnings.is_empty());
+    let recovery = session.take_recovery().expect("process loss recorded");
+    assert_eq!(recovery.cause, crate::RecoveryCause::ProcessLost);
+    assert!(recovery.repaired.is_empty());
+    assert_eq!(recovery.replayable.len(), 1);
+    assert_eq!(
+        recovery.interrupted_turn,
+        Some(InterruptedTurn {
+            turn_id: "t1".into(),
+            attempt: 1
+        })
+    );
+    SessionHandle::close(session.as_ref()).unwrap();
+    assert_eq!(std::fs::read(&path).unwrap(), before);
+
+    // Otherwise the call gets an interrupted result, and the next turn
+    // starts and ends in the encrypted transcript.
+    let (session, warnings) = reopen(|_| false);
+    assert_eq!(warnings, ["repaired dangling tool call call-1"]);
+    let recovery = session.take_recovery().expect("process loss recorded");
+    assert_eq!(recovery.repaired.len(), 1);
+    assert!(recovery.replayable.is_empty());
+    assert_eq!(session.messages().last().unwrap().role, Role::Tool);
+    for record in [
+        TurnRecord::started("t2", TurnTrigger::Recovery, 2, Some("t1".into())),
+        TurnRecord::ended("t2", TurnOutcome::Completed),
+    ] {
+        session
+            .append_custom(TURN_CUSTOM_TYPE, &encode_turn_record(&record))
+            .await
+            .unwrap();
+    }
+    SessionHandle::close(session.as_ref()).unwrap();
+    let (session, warnings) = reopen(|_| false);
+    assert!(warnings.is_empty());
+    assert_eq!(session.take_recovery(), None);
+    assert_eq!(session.messages().len(), 3);
+    SessionHandle::close(session.as_ref()).unwrap();
+}
+
+#[tokio::test]
+async fn a_torn_final_frame_is_saved_removed_and_reported() {
+    let fixture = fixture();
+    let repository = open_repository(&fixture, PASSPHRASE);
+    let session = repository
+        .create_lazy(&fixture.root, header(&fixture, ID), None)
+        .unwrap();
+    session.append(message(PROMPT)).await.unwrap();
+    session
+        .append(message("synthetic second prompt"))
+        .await
+        .unwrap();
+    let path = session.path();
+    SessionHandle::close(session.as_ref()).unwrap();
+    let full = std::fs::read(&path).unwrap();
+    let cut = full.len() - 5;
+    std::fs::write(&path, &full[..cut]).unwrap();
+    let torn = PathBuf::from(format!("{path}.torn"));
+
+    let (session, warnings) = repository.prepare(&path, None).unwrap().activate().unwrap();
+    assert_eq!(warnings.len(), 1);
+    assert!(
+        warnings[0]
+            .message
+            .contains("truncated incomplete final encrypted frame")
+    );
+    assert_eq!(session.messages().len(), 1);
+    let kept = std::fs::metadata(&path).unwrap().len() as usize;
+    assert_eq!(std::fs::read(&torn).unwrap(), &full[kept..cut]);
+    session
+        .append(message("synthetic third prompt"))
+        .await
+        .unwrap();
+    SessionHandle::close(session.as_ref()).unwrap();
+
+    let (session, warnings) = repository.prepare(&path, None).unwrap().activate().unwrap();
+    assert!(warnings.is_empty());
+    assert_eq!(session.messages().len(), 2);
+    SessionHandle::close(session.as_ref()).unwrap();
+
+    // The saved ciphertext moves with the transcript and is deleted with it.
+    let archived = repository
+        .archive(&fixture.root, &fixture.workspace, &path)
+        .unwrap();
+    assert!(!torn.exists());
+    assert!(PathBuf::from(format!("{}.torn", archived.path)).is_file());
+    repository
+        .permanent_delete(&fixture.root, &fixture.workspace, &archived.path)
+        .unwrap();
+    assert!(names(&session_directory(&fixture).join("archive")).is_empty());
+}
+
 #[test]
 fn transcript_stems_are_shared_by_both_suffixes() {
     for name in ["0123.jsonl", "0123.jsonl.ottoenc"] {

@@ -414,12 +414,14 @@ passphrase:
 - `~/.otto/workflows.db`, which holds each workflow run's input and each
   step's result and error text.
 
-Listings show the session ID instead of the session name, because the name
-is inside the encrypted records, so `otto delete` matches only the ID.
+`otto delete` lists and matches encrypted sessions by ID only.
 
 In the TUI, `/resume` switches to another encrypted transcript of the same
 workspace without restarting. `/resume` alone lists the workspace's
-`.jsonl.ottoenc` files by session ID, newest first, without decrypting them;
+`.jsonl.ottoenc` files newest first. It uses the process passphrase to decrypt
+listed sessions in memory and display their name or a short preview of the
+opening prompt. If a preview is unavailable, it displays the session ID.
+The picker does not write decrypted previews to disk or logs.
 `/resume <path>` opens the given file. Otto keeps the passphrase it read at
 startup in process memory until it exits. A transcript encrypted with another
 passphrase or open in another Otto process does not open, and the current
@@ -577,7 +579,8 @@ capability.
 
   The argument is `path` for `read`, `write`, `edit` and `ls`, `url` for
   `web_fetch`, `query` for `web_search`, `name` for `skill`, `command` for
-  `bash`, and `"pattern" in path` for `grep` and `find`. Only its first line is shown, cut
+  `bash`, and `"pattern" in path` for `find` (and for `grep` in older transcripts).
+  Only its first line is shown, cut
   after 2 terminal rows with `…`. Other tools show their name only; raw
   arguments appear only in the `Ctrl+O` view. Result rows are cut to one
   terminal row each with `…`, and control characters are escaped.

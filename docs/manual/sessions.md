@@ -71,10 +71,10 @@ placeholders such as `<EMAIL_1>` represent withheld content. They are not source
 text or evidence that a search found nothing. The system prompt tells the model
 to use surrounding non-sensitive context, never reconstruct hidden content with
 encodings or character codes, and explain when withholding blocks progress.
-`grep`, `find`, `read`, `ls`, `edit`, `write` and `bash` reject placeholder-bearing
+`find`, `read`, `ls`, `edit`, `write` and `bash` reject placeholder-bearing
 arguments before execution with `redacted_input`; hook rewrites are checked too.
 Use fresh non-sensitive context instead of copying a placeholder into a command,
-path, search or edit. A genuine zero-match `grep` returns `No matches.`
+path, search or edit.
 
 The heuristic preserves public API-key environment references and unquoted,
 semicolon-terminated source calls containing only names/references, for example
@@ -246,7 +246,7 @@ Notes:
   turn (killed, out of memory, crashed, or the host lost power), Otto
   recovers it:
   - Tool calls in the last assistant message without results are run again
-    when every one of them names `read`, `ls`, `grep`, `find`,
+    when every one of them names `read`, `ls`, `find`,
     `memory_search`, `agent_status`, `agent_yield`, `remind_status`, or `list_models`, the
     tool had the same read-only declaration when the call started, and the
     call was not already run again once. Otherwise the first such call is
@@ -425,7 +425,7 @@ lease in `<session-id>.lease/` beside the session file.
 - On Linux, after each tool call of a lease-managed session Otto runs
   `syncfs(2)` on the workspace's file system before the result is written; a
   sync failure turns the result into an error. A call of a read-only tool
-  (`read`, `grep`, `find`, `ls` and the other tools that declare no effects)
+  (`read`, `find`, `ls` and the other tools that declare no effects)
   is not followed by a sync. macOS has no such sync, so
   `bash` and MCP effects of a call with a result can be missing on the next
   host.

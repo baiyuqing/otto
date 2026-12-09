@@ -248,11 +248,7 @@ pub(crate) fn inspect_opened_session(
         .map(|entry| entry.id.clone())
         .unwrap_or_default();
     let (resolved, warnings) = build_context(&decoded.entries, &leaf_id)?;
-    let preview = preview_text(&first_user_text(&resolved.messages));
-    let name = match preview_text(&resolved.session_name) {
-        name if name.is_empty() => preview.clone(),
-        name => name,
-    };
+    let (name, preview) = listing_preview(&resolved.session_name, &resolved.messages);
     Ok((
         SessionInfo {
             path: path.to_owned(),
@@ -273,12 +269,22 @@ pub(crate) fn inspect_opened_session(
     ))
 }
 
-fn first_user_text(messages: &[otto_core::model::Message]) -> String {
-    messages
+/// The same normalized title and opening prompt for plaintext and encrypted rows.
+pub(crate) fn listing_preview(
+    session_name: &str,
+    messages: &[otto_core::model::Message],
+) -> (String, String) {
+    let opening = messages
         .iter()
         .find(|message| message.role == otto_core::model::Role::User)
         .map(otto_core::model::Message::text)
-        .unwrap_or_default()
+        .unwrap_or_default();
+    let preview = preview_text(&opening);
+    let name = match preview_text(session_name) {
+        name if name.is_empty() => preview.clone(),
+        name => name,
+    };
+    (name, preview)
 }
 
 fn pi_level_to_thinking(thinking: &str) -> Result<String, PiError> {

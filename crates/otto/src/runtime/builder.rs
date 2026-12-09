@@ -43,7 +43,7 @@ use crate::runtime::verification;
 use crate::sandbox::CommandExecutor;
 use crate::skill::Catalog;
 use crate::tool::registry::Registry;
-use crate::tool::{Tool, bash, edit, find, grep, ls, models, read, write};
+use crate::tool::{Tool, bash, edit, find, ls, models, read, write};
 use crate::workspace::confined::Workspace;
 use otto_platform::deadline::{Control, Deadline};
 pub use otto_session::SessionHandle;

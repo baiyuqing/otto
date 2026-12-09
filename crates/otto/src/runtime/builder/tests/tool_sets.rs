@@ -40,7 +40,6 @@ async fn builtin_file_tools_are_registered_in_a_fixed_order() {
         tool_names(&runner),
         vec![
             "read",
-            "grep",
             "find",
             "ls",
             "write",
@@ -74,6 +73,44 @@ async fn builtin_file_tools_are_registered_in_a_fixed_order() {
             "otto_help"
         ]
     );
+}
+
+#[tokio::test]
+async fn retired_grep_is_neither_replayable_nor_dispatched_through_bash() {
+    assert!(!crate::runtime::retry_safety::is_replayable("grep"));
+    let dir = tempfile::tempdir().expect("temp dir");
+    let bash = crate::fixtures::subagent_doubles::StubTool::new(
+        "bash",
+        otto_core::tool::ToolResult::default(),
+    );
+    let bash_calls = bash.counter();
+    let mut tools = builder(dir.path()).builtin_file_tools(4096);
+    tools.push(bash.boxed());
+    let registry = Registry::new(tools).expect("registry");
+    let operation_id = otto_core::model::OperationId::new("op_test").unwrap();
+    let arguments = crate::tool::testutil::raw(r#"{"pattern":"needle"}"#);
+    let execution = registry
+        .execute(
+            otto_core::tool::ToolCall {
+                tool_call_id: "recorded_grep",
+                operation_id: &operation_id,
+                name: "grep",
+                arguments: &arguments,
+                attempt: 1,
+            },
+            &CancellationToken::new(),
+        )
+        .await;
+    assert!(execution.result.is_error);
+    assert_eq!(
+        execution.result.content,
+        otto_core::tool::ToolResult::unknown_tool("grep").content
+    );
+    assert_eq!(
+        execution.outcome.effect_certainty,
+        EffectCertainty::NotStarted
+    );
+    assert_eq!(bash_calls.load(Ordering::SeqCst), 0);
 }
 
 #[tokio::test]
@@ -218,7 +255,7 @@ async fn the_bash_tool_is_added_only_when_the_sandbox_is_usable() {
         .await
         .expect("runner");
     let names = tool_names(&runner);
-    assert_eq!(names.iter().position(|name| name == "bash"), Some(10));
+    assert_eq!(names.iter().position(|name| name == "bash"), Some(9));
 }
 
 #[tokio::test]

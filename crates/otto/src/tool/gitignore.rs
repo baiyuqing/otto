@@ -1,6 +1,6 @@
 //! `.gitignore` matching for the recursive search tools.
 //!
-//! `grep` and `find` skip what the repository itself ignores, so a search does
+//! `find` skips what the repository itself ignores, so a search does
 //! not spend its match and byte budget on build output or vendored
 //! dependencies. The rules implemented here are git's, because that is the file
 //! the workspace already contains and the behavior a user expects:

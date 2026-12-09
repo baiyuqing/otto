@@ -21,7 +21,6 @@ pub mod edit;
 pub mod find;
 pub(crate) mod gitignore;
 pub mod goal;
-pub mod grep;
 pub mod ls;
 pub mod mcp;
 pub mod memory;

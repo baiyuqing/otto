@@ -303,7 +303,7 @@ pub(crate) fn system_prompt_parts_for(
             "assuming absence.</session_recall_policy>\n",
         ));
     }
-    if ["read", "grep", "web_fetch"].into_iter().any(has_tool) {
+    if ["read", "web_fetch"].into_iter().any(has_tool) {
         prompt.push_str(
             "\n<retrieval_policy>Use narrow paths and ranges. Follow continuations only for relevant missing text.",
         );
@@ -342,7 +342,8 @@ pub(crate) fn system_prompt_parts_for(
     }
     if has_tool("bash") {
         prompt.push_str(
-            "\n<shell_output_policy>Use a single targeted lookup or combine related searches in a pipeline \
+            "\n<shell_output_policy>For text search, use local ripgrep (`rg`) when available. If absent, report it; do not install it or bypass sandbox restrictions. \
+            Use a single targeted lookup or combine related searches in a pipeline \
             or script. Filter locally and emit only the requested result and evidence. Run the smallest test \
             that reproduces the failure, then required checks. Preserve the runner's exit status and verify \
             expected tests completed. Report failures, incomplete runs and parsing errors. Bash returns \

@@ -48,8 +48,11 @@ marker, without deriving a key.
 [`src/passphrase_repository.rs`](src/passphrase_repository.rs) implements
 `SessionRepository` over these transcripts for one workspace:
 `PassphraseSessionRepository` creates, lists, opens, forks, archives, deletes and
-reads custom data of `.jsonl.ottoenc` files, creates sub-agent transcripts as
-`<id>/<task>-<child id>.jsonl.ottoenc`, and refuses plaintext paths. A fork is a
+reads custom data of `.jsonl.ottoenc` files. Resume listings enrich only the
+returned rows with in-memory previews, keeping ID-only rows when the preview
+cannot be read. Delete listings remain marker-only. The repository creates
+sub-agent transcripts as `<id>/<task>-<child id>.jsonl.ottoenc` and refuses
+plaintext paths. A fork is a
 new session container with its own salt, written by `Journal::create_session`
 with the copied records before it is published. `transcript_suffix`,
 `transcript_jsonl` and `read_transcript` return the suffix and the decrypted Pi

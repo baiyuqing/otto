@@ -17,7 +17,6 @@ const BASE_SAFETY: &[(&str, RetrySafety)] = &[
     crate::tool::edit::EDIT_RETRY,
     crate::tool::ls::LS_RETRY,
     crate::tool::find::FIND_RETRY,
-    crate::tool::grep::GREP_RETRY,
     crate::tool::bash::BASH_RETRY,
     crate::tool::skill::SKILL_RETRY,
     crate::tool::memory::MEMORY_SEARCH_RETRY,
@@ -150,7 +149,6 @@ mod tests {
         for name in [
             "read",
             "ls",
-            "grep",
             "find",
             "memory_search",
             "agent_status",

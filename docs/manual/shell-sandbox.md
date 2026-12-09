@@ -346,7 +346,7 @@ not detected or supported.
 #### Bash output
 
 The default shell timeout is 120 seconds. The general tool-output cap is
-50 KiB. The `read`, `grep` and `web_fetch` tools additionally bound body text
+50 KiB. The `read` and `web_fetch` tools additionally bound body text
 to 4 KiB. The model's Bash result contains the exit code, signal, timeout or
 cancellation, sandbox denials, stream byte counts and temporary log paths.
 The live terminal can display a bounded preview. When a saved conversation

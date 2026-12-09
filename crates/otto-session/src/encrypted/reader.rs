@@ -4,8 +4,8 @@ use chacha20poly1305::{Tag, XNonce, aead::AeadInPlace};
 use zeroize::Zeroizing;
 
 use super::{
-    CodecError, Context, MAX_CONTAINER_BYTES, MAX_RECORD_BYTES, MAX_RECORDS, PlaintextRecord,
-    SessionKey, TAG_BYTES, Writer, WriterKey, WriterState,
+    CodecError, Context, MAX_CONTAINER_BYTES, MAX_RECORD_BYTES, PlaintextRecord, SessionKey,
+    TAG_BYTES, Writer, WriterKey, WriterState,
     framing::{
         FRAME_BYTES, FilePrefix, LENGTH, NONCE, PREVIOUS_TAG, SEQUENCE, aad, frame_prefix,
         header_plaintext,
@@ -114,9 +114,6 @@ pub(super) fn verify_with_key<'key>(
     let mut state = WriterState::AwaitingHeader;
     let mut records = Vec::new();
     while offset < input.len() {
-        if state.chain().next_sequence > MAX_RECORDS {
-            return Err(CodecError::LimitExceeded);
-        }
         let header = matches!(state, WriterState::AwaitingHeader);
         let remaining = &input[offset..];
         let prefix = &remaining[..remaining.len().min(FRAME_BYTES)];

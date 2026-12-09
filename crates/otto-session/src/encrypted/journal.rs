@@ -217,14 +217,9 @@ impl<'key> Journal<'key> {
         reserve_record_len: Option<usize>,
     ) -> Result<(), JournalError> {
         let mut end = self.permission.committed_len()?;
-        let mut records = self.writer.committed_records();
         for len in std::iter::once(record_len).chain(reserve_record_len) {
-            records += 1;
             if len > super::MAX_RECORD_BYTES {
                 return Err(CodecError::LimitExceeded.into());
-            }
-            if records > super::MAX_RECORDS {
-                return Err(JournalError::TooLarge);
             }
             end += super::FRAME_BYTES + super::TAG_BYTES + len;
             if end > super::MAX_CONTAINER_BYTES {

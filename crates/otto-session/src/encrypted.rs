@@ -31,10 +31,11 @@ pub(crate) use passphrase::{PASSPHRASE_MARKER_BYTES, has_passphrase_marker};
 
 use framing::{FRAME_BYTES, FilePrefix, FrameKind, aad, frame_prefix, header_plaintext};
 
-/// Draft limits, not a frozen production wire contract.
-pub const MAX_RECORD_BYTES: usize = 1024 * 1024;
-pub const MAX_CONTAINER_BYTES: usize = 16 * 1024 * 1024;
-pub const MAX_RECORDS: u64 = 4096;
+/// Draft limits, not a frozen production wire contract. They equal the
+/// plaintext transcript limits, so an encrypted transcript holds what a
+/// plaintext one can. The record count is bounded only by the container size.
+pub const MAX_RECORD_BYTES: usize = otto_core::session::MAX_SESSION_ENTRY_BYTES;
+pub const MAX_CONTAINER_BYTES: usize = otto_core::session::MAX_SESSION_FILE_BYTES;
 pub const MAX_WORKSPACE_BYTES: usize = 256;
 const TAG_BYTES: usize = 16;
 const NONCE_BYTES: usize = 24;
@@ -289,7 +290,7 @@ impl<'key> Writer<'key> {
         let state = self.state;
         let chain = state.chain();
         let kind = state.kind();
-        if plaintext.len() > MAX_RECORD_BYTES || chain.next_sequence > MAX_RECORDS {
+        if plaintext.len() > MAX_RECORD_BYTES {
             return Err(CodecError::LimitExceeded);
         }
         let file_prefix = self.file_prefix.as_bytes();

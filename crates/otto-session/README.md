@@ -135,9 +135,12 @@ only an explicit recovery into a **new session with a new key** may copy the
 verified prefix. Never truncate the original or replay a tool call. Rollback
 to a valid whole-frame prefix also cannot be detected by this format.
 
-Draft limits are 1 MiB per record, 16 MiB per container, 4096 data records plus
-the authenticated header, and 256 ASCII workspace-ID bytes. No allocation is
-based on a larger untrusted length. Logical records must already be redacted;
+Draft limits equal the plaintext transcript limits: 16 MiB per record
+(`MAX_SESSION_ENTRY_BYTES`) and 256 MiB per container
+(`MAX_SESSION_FILE_BYTES`). The record count is bounded only by the container
+size. Workspace IDs are at most 256 ASCII bytes. Opening a container reads and
+decrypts all of it into memory, as the plaintext store reads a whole session
+file. No allocation is based on a larger untrusted length. Logical records must already be redacted;
 the codec intentionally does not deserialize them or run tools. Wire bytes,
 limits and fixture encodings require separate review before production freeze.
 

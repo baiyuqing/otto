@@ -11,7 +11,7 @@ use std::sync::{Arc, Mutex};
 
 mod binary_harness;
 
-use otto::fixtures::scripted_provider::{Script, serve, text_reply};
+use otto::fixtures::scripted_provider::{Script, serve, text_reply, tool_call_reply};
 
 const FIRST_PROMPT: &str = "first turn synthetic plaintext marker";
 const FIRST_REPLY: &str = "first answer synthetic plaintext marker";
@@ -104,6 +104,10 @@ struct Fixture {
 }
 
 fn fixture() -> Fixture {
+    fixture_with(vec![text_reply(FIRST_REPLY), text_reply(SECOND_REPLY)])
+}
+
+fn fixture_with(replies: Vec<String>) -> Fixture {
     let home_dir = tempfile::tempdir().expect("temporary home");
     let workspace_dir = tempfile::tempdir().expect("temporary workspace");
     let home = home_dir.path().canonicalize().expect("canonical home");
@@ -117,7 +121,7 @@ fn fixture() -> Fixture {
     fs::create_dir_all(&config).expect("config directory");
     let served = Arc::new(AtomicUsize::new(0));
     let (base_url, requests) = serve(Script {
-        replies: vec![text_reply(FIRST_REPLY), text_reply(SECOND_REPLY)],
+        replies,
         served: Arc::clone(&served),
     });
     fs::write(
@@ -290,7 +294,9 @@ fn encrypted_repl_appends_context_and_rejects_resume_without_the_correct_key() {
 #[cfg(unix)]
 #[test]
 fn encrypted_default_tui_resumes_context_and_rejects_new_session() {
-    use binary_harness::pty::{spawn, wait_for_raw_bytes, wait_for_screen_text, wait_until};
+    use binary_harness::pty::{
+        spawn, wait_for_raw_bytes, wait_for_screen_text, wait_for_screen_text_gone, wait_until,
+    };
 
     let fixture = fixture();
     let session_root = fixture.home.join(".otto/sessions");
@@ -322,8 +328,12 @@ fn encrypted_default_tui_resumes_context_and_rejects_new_session() {
             "Rex startup helper inherited the transcript key"
         );
         if resume.is_some() {
+            // A new session would need an encrypted create path; the
+            // controller refuses it and the transcript stays in use.
             master.write_all(b"/new\r").expect("type /new");
-            wait_for_screen_text(&shared, "command unavailable for encrypted transcripts");
+            wait_for_screen_text(&shared, "unavailable for encrypted transcripts");
+            master.write_all(b"\x1b").expect("close the failed /new");
+            wait_for_screen_text_gone(&shared, "Esc back");
         }
         write!(master, "{prompt}\r").expect("submit prompt");
         wait_for_screen_text(&shared, reply);
@@ -397,7 +407,9 @@ fn encrypted_tui_resumes_another_encrypted_transcript_in_session() {
     master.write_all(b"\x1b").expect("close the failed /resume");
     wait_for_screen_text_gone(&shared, "Esc back");
     master.write_all(b"/new\r").expect("type /new");
-    wait_for_screen_text(&shared, "command unavailable for encrypted transcripts");
+    wait_for_screen_text(&shared, "unavailable for encrypted transcripts");
+    master.write_all(b"\x1b").expect("close the failed /new");
+    wait_for_screen_text_gone(&shared, "Esc back");
     // The picker lists both transcripts newest first; the one this TUI
     // created is current. Select the older one.
     master
@@ -530,4 +542,104 @@ fn encrypted_tui_copies_a_mouse_selection_to_the_clipboard() {
         assert!(status.success(), "TUI exited with {status}");
         true
     });
+}
+
+#[test]
+fn encrypted_repl_runs_tools_and_resumes_the_tool_transcript() {
+    const FILE_TEXT: &str = "synthetic workspace file marker";
+    let fixture = fixture_with(vec![
+        tool_call_reply("call-1", "read", r#"{"path":"notes.txt"}"#),
+        text_reply(FIRST_REPLY),
+        text_reply(SECOND_REPLY),
+    ]);
+    let Fixture {
+        home, workspace, ..
+    } = &fixture;
+    fs::write(workspace.join("notes.txt"), FILE_TEXT).expect("write workspace file");
+    let session_root = home.join(".otto/sessions");
+
+    let created = run_repl(home, workspace, Some(PASSPHRASE), None, FIRST_PROMPT);
+    assert_success(&created, FIRST_REPLY);
+    let requests = fixture.requests.lock().expect("read requests").clone();
+    let first: serde_json::Value = serde_json::from_str(&requests[0]).expect("request JSON");
+    let tools: Vec<_> = first["tools"]
+        .as_array()
+        .expect("tool definitions")
+        .iter()
+        .filter_map(|tool| tool["function"]["name"].as_str())
+        .collect();
+    for name in ["read", "bash", "write", "edit"] {
+        assert!(
+            tools.contains(&name),
+            "encrypted session omitted the {name} tool"
+        );
+    }
+    assert!(
+        requests[1].contains(FILE_TEXT),
+        "the read result did not reach the next request"
+    );
+
+    let before = files(&session_root);
+    let (path, ciphertext) = only_transcript(&before);
+    for marker in [FIRST_PROMPT, FIRST_REPLY, FILE_TEXT, PASSPHRASE] {
+        assert!(
+            !ciphertext
+                .windows(marker.len())
+                .any(|window| window == marker.as_bytes()),
+            "plaintext found in the encrypted transcript"
+        );
+    }
+
+    let resumed = run_repl(home, workspace, Some(PASSPHRASE), Some(path), SECOND_PROMPT);
+    assert_success(&resumed, SECOND_REPLY);
+    let requests = fixture.requests.lock().expect("read requests");
+    assert_eq!(requests.len(), 3);
+    assert!(
+        requests[2].contains(FILE_TEXT),
+        "the resumed request omitted the tool result"
+    );
+}
+
+#[test]
+fn encrypted_sub_agent_writes_no_plaintext_transcript() {
+    const CHILD_PROMPT: &str = "synthetic child prompt marker";
+    let child_call = format!(r#"{{"prompt":"{CHILD_PROMPT}"}}"#);
+    // Every later reply is text, so the parent and the child may take them in
+    // either order.
+    let fixture = fixture_with(vec![
+        tool_call_reply("call-agent", "agent", &child_call),
+        text_reply(FIRST_REPLY),
+        text_reply(FIRST_REPLY),
+        text_reply(FIRST_REPLY),
+    ]);
+    let Fixture {
+        home, workspace, ..
+    } = &fixture;
+    let session_root = home.join(".otto/sessions");
+
+    let output = run_repl(home, workspace, Some(PASSPHRASE), None, FIRST_PROMPT);
+    assert_success(&output, FIRST_REPLY);
+    let requests = fixture.requests.lock().expect("read requests");
+    assert!(
+        requests
+            .iter()
+            .skip(1)
+            .any(|body| body.contains(CHILD_PROMPT)),
+        "the sub-agent did not run"
+    );
+    drop(requests);
+    let entries = files(&session_root);
+    let (_, ciphertext) = only_transcript(&entries);
+    assert!(
+        entries.values().filter(|bytes| bytes.is_none()).count() == 1,
+        "the session tree gained a directory beside the workspace directory"
+    );
+    for marker in [FIRST_PROMPT, CHILD_PROMPT, PASSPHRASE] {
+        assert!(
+            !ciphertext
+                .windows(marker.len())
+                .any(|window| window == marker.as_bytes()),
+            "plaintext found in the encrypted transcript"
+        );
+    }
 }

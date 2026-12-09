@@ -19,8 +19,11 @@ See the [user manual](docs/user-manual.md) for current behavior and the
   a missing or wrong passphrase never falls back to plaintext. In the TUI,
   `/resume` switches to another encrypted transcript with the same passphrase,
   which Otto keeps in memory until exit, and mouse selection copies the
-  decrypted text to the clipboard as plaintext. Encrypted mode otherwise allows
-  only chat, and existing plaintext sessions are unchanged.
+  decrypted text to the clipboard as plaintext. Only transcripts are
+  encrypted: tools, MCP, plugins, sub-agents, memory, approvals, scheduled
+  tasks and slash commands work as without a passphrase. Creating, forking,
+  archiving and deleting sessions and running workflows are not yet available
+  in this mode, and existing plaintext sessions are unchanged.
 
 ## Weekly archive
 

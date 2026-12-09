@@ -137,7 +137,6 @@ pub struct Repl<'a> {
     program_status: Option<otto_platform::program_status::Reporter>,
     program_resume: crate::program_resume::ProgramResume,
     delete_confirmation: Option<String>,
-    transcript_only: bool,
     input_source: otto_core::model::InputSource,
 }
 
@@ -152,7 +151,6 @@ impl<'a> Repl<'a> {
             stdout,
             stderr,
             program_status: None,
-            transcript_only: false,
             program_resume: Default::default(),
             delete_confirmation: None,
             input_source: otto_core::model::InputSource::Repl,
@@ -173,7 +171,6 @@ impl<'a> Repl<'a> {
             stdout,
             stderr,
             program_status: Some(reporter),
-            transcript_only: false,
             program_resume: Default::default(),
             delete_confirmation: None,
             input_source: otto_core::model::InputSource::Repl,
@@ -185,12 +182,6 @@ impl<'a> Repl<'a> {
     /// enables it; without this call nothing is reported.
     pub fn with_program_resume(mut self, resume: crate::program_resume::ProgramResume) -> Self {
         self.program_resume = resume;
-        self
-    }
-
-    /// Disables commands that could export or replace the encrypted session.
-    pub fn transcript_only(mut self) -> Self {
-        self.transcript_only = true;
         self
     }
 
@@ -341,16 +332,6 @@ impl<'a> Repl<'a> {
                 continue;
             }
             if line.starts_with('/') {
-                if self.transcript_only {
-                    if matches!(line, "/exit" | "/quit") {
-                        return Ok(());
-                    }
-                    let _ = writeln!(
-                        self.stderr,
-                        "command unavailable for encrypted transcripts (use /quit to exit)"
-                    );
-                    continue;
-                }
                 if self.command(line, cancel).await? {
                     return Ok(());
                 }

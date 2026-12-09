@@ -120,7 +120,7 @@ pub fn notify_with(
     }
 
     for child in &interrupted_children {
-        if let Err(error) = interrupted::mark_interrupted(&child.path) {
+        if let Err(error) = interrupted::mark_interrupted(&child.path, sessions) {
             warnings.push(format!(
                 "recovery: task {} ({}): failed to mark interrupted: {error}",
                 child.task_id,

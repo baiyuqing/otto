@@ -35,7 +35,13 @@ pub enum JournalError {
     TooLarge,
     #[error("encrypted journal write outcome unknown; reopen and verify, do not replay")]
     CommitUnknown,
+    #[error("encrypted journal changed since it was read")]
+    Changed,
 }
+
+/// A check of the locked file's metadata and contents before the container
+/// is authenticated or changed.
+pub(crate) type OpenCheck<'a> = &'a dyn Fn(&std::fs::Metadata, &[u8]) -> bool;
 
 fn access(e: io::Error) -> JournalError {
     JournalError::Access(e.kind())
@@ -170,7 +176,7 @@ impl<'key> Journal<'key> {
         key: &'key SessionKey,
     ) -> Result<(Self, Vec<PlaintextRecord>), JournalError> {
         let (name, ctx) = identity(id, workspace, RAW_KEY_SUFFIX)?;
-        match Self::open_encrypted(root, &name, |input| verify(key, &ctx, input))? {
+        match Self::open_encrypted(root, &name, &|_, _| true, |input| verify(key, &ctx, input))? {
             Opened::Complete(journal, records) => Ok((journal, records)),
             Opened::TornTail(_) => Err(JournalError::Incomplete),
         }
@@ -179,6 +185,7 @@ impl<'key> Journal<'key> {
     fn open_encrypted(
         root: &dyn FileRoot,
         name: &str,
+        check: OpenCheck<'_>,
         authenticate: impl FnOnce(&[u8]) -> Result<Verification<'key>, CodecError>,
     ) -> Result<Opened<'key>, JournalError> {
         let mut file = root
@@ -186,6 +193,9 @@ impl<'key> Journal<'key> {
             .map_err(access)?;
         file.lock_exclusive().map_err(access)?;
         let mut ciphertext = read_container(file.as_mut())?;
+        if !check(&file.metadata().map_err(access)?, &ciphertext) {
+            return Err(JournalError::Changed);
+        }
         let len = ciphertext.len();
         let verified = match authenticate(&ciphertext)? {
             Verification::Complete(verified) => verified,
@@ -430,23 +440,29 @@ impl Journal<'static> {
         passphrase: &[u8],
     ) -> Result<(Self, Vec<PlaintextRecord>), JournalError> {
         let keys = PassphraseKeys::new(Zeroizing::new(passphrase.to_vec()))?;
-        match Self::open_with_keys(root, id, workspace, &keys)? {
+        match Self::open_with_keys(root, id, workspace, &keys, &|_, _| true)? {
             Opened::Complete(journal, records) => Ok((journal, records)),
             Opened::TornTail(_) => Err(JournalError::Incomplete),
         }
     }
 
     /// Opens and locks the session or sub-agent transcript `<stem>.jsonl.ottoenc`.
-    /// A transcript whose last frame extends past EOF opens as
-    /// [`Opened::TornTail`], which appends only after [`TornJournal::discard_tail`].
+    /// Under the lock, before anything is authenticated or changed, `check`
+    /// receives the file's metadata and contents; when it returns false the
+    /// open fails with [`JournalError::Changed`]. A transcript whose last frame
+    /// extends past EOF opens as [`Opened::TornTail`], which appends only
+    /// after [`TornJournal::discard_tail`].
     pub(crate) fn open_with_keys(
         root: &dyn FileRoot,
         stem: &str,
         workspace: &str,
         keys: &PassphraseKeys,
+        check: OpenCheck<'_>,
     ) -> Result<Opened<'static>, JournalError> {
         let (name, ctx, kind) = passphrase_identity(stem, workspace)?;
-        Self::open_encrypted(root, &name, |input| authenticate(input, kind, &ctx, keys))
+        Self::open_encrypted(root, &name, check, |input| {
+            authenticate(input, kind, &ctx, keys)
+        })
     }
 
     /// Reads and authenticates `<stem>.jsonl.ottoenc` without locking it and

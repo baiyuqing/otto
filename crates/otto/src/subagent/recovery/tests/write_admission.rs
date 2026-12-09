@@ -83,7 +83,7 @@ fn checked_repair_rejects_replacement_symlink_and_changed_parent_linkage() {
         }
         let before = std::fs::read(&path).unwrap();
         assert!(
-            interrupted::mark_interrupted_with_writer(&record, None).is_err(),
+            interrupted::mark_interrupted_with_writer(&record, None, None).is_err(),
             "{change}"
         );
         assert_eq!(
@@ -95,7 +95,7 @@ fn checked_repair_rejects_replacement_symlink_and_changed_parent_linkage() {
             assert_eq!(std::fs::read(&old).unwrap(), original);
         }
         assert!(
-            interrupted::open_validated(&record).is_err(),
+            interrupted::open_validated(&record, None).is_err(),
             "resume admission: {change}"
         );
         assert_eq!(std::fs::read(&path).unwrap(), before);
@@ -116,6 +116,6 @@ fn checked_repair_rejects_replaced_parent_directory() {
     std::fs::rename(&directory, &saved).unwrap();
     std::os::unix::fs::symlink(&saved, &directory).unwrap();
     let before = std::fs::read(&path).unwrap();
-    assert!(interrupted::open_validated(&record).is_err());
+    assert!(interrupted::open_validated(&record, None).is_err());
     assert_eq!(std::fs::read(&path).unwrap(), before);
 }

@@ -68,7 +68,11 @@ pub(crate) fn activate_with(
     for mut child in inventory.records {
         known.insert(child.task_id.clone());
         if child.final_status.is_none() {
-            match interrupted::mark_interrupted_with_writer(&child, tasks.recovery_writer()) {
+            match interrupted::mark_interrupted_with_writer(
+                &child,
+                tasks.recovery_writer(),
+                sessions,
+            ) {
                 Ok(()) => child.final_status = Some(interrupted::INTERRUPTED_STATUS.into()),
                 Err(error) => diagnostics.push(format!(
                     "recovery: {} repair failed; resume unavailable: {error}",

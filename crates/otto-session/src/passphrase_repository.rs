@@ -75,9 +75,14 @@ impl PassphraseSessionRepository {
     /// recorded workspace is this one. The warnings report a removed final
     /// frame.
     fn open(&self, directory: &Path, id: &str) -> Result<(Store, Vec<Warning>), PiError> {
-        let (store, warnings) =
-            Store::open_passphrase_with_keys(directory, id, &self.workspace_id, &self.keys)
-                .map_err(|_| PiError::other(OPEN_FAILED))?;
+        let (store, warnings) = Store::open_passphrase_with_keys(
+            directory,
+            id,
+            &self.workspace_id,
+            &self.keys,
+            &|_, _| true,
+        )
+        .map_err(|_| PiError::other(OPEN_FAILED))?;
         match crate::workspace::owns_session(&self.workspace, &store.header().workspace) {
             Ok(true) => Ok((store, warnings)),
             _ => {
@@ -400,6 +405,38 @@ impl SessionRepository for PassphraseSessionRepository {
 
     fn transcript_suffix(&self) -> &'static str {
         PASSPHRASE_TRANSCRIPT_SUFFIX
+    }
+
+    fn open_recovered_child(
+        &self,
+        path: &Path,
+        identity: (u64, u64),
+        bytes: &[u8],
+    ) -> Result<Store, String> {
+        let (directory, stem) = path
+            .parent()
+            .zip(
+                path.file_name()
+                    .and_then(|name| name.to_str())
+                    .and_then(|name| name.strip_suffix(PASSPHRASE_TRANSCRIPT_SUFFIX)),
+            )
+            .ok_or("not an encrypted transcript")?;
+        let unchanged = |metadata: &std::fs::Metadata, current: &[u8]| {
+            otto_platform::fsops::file_identity(metadata) == identity && current == bytes
+        };
+        let (store, _) = Store::open_passphrase_with_keys(
+            directory,
+            stem,
+            &self.workspace_id,
+            &self.keys,
+            &unchanged,
+        )
+        .map_err(|error| error.to_string())?;
+        if let Err(error) = store.recover_passphrase(|_| false) {
+            let _ = store.close();
+            return Err(error.to_string());
+        }
+        Ok(store)
     }
 
     fn transcript_jsonl<'a>(

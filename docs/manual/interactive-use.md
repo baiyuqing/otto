@@ -387,7 +387,10 @@ the interrupted turn, at most once. If Otto stopped while writing a record, the
 incomplete last record is removed on reopen with a warning, as a plaintext
 session's incomplete last line is. Its encrypted bytes are first appended to
 `<id>.jsonl.ottoenc.torn` beside the transcript; archive moves that file with
-the transcript, and delete removes it.
+the transcript, and delete removes it. A sub-agent that was still running is
+recovered as in plaintext mode: its transcript is marked interrupted, its
+unanswered tool calls get an interrupted result, and `agent` with `resume`
+continues it.
 
 Workflows started from the session with `workflow_start` write each step
 attempt's transcript as a `.jsonl.ottoenc` file under
@@ -411,14 +414,8 @@ passphrase:
 - `~/.otto/workflows.db`, which holds each workflow run's input and each
   step's result and error text.
 
-Some parts are not yet available in this mode, so that no transcript is
-written in plaintext:
-
-- A sub-agent that was still running when Otto exited is reported after the
-  resume, but it cannot be resumed: "recovery of an interrupted encrypted
-  sub-agent transcript is unavailable".
-- Listings show the session ID instead of the session name, because the name
-  is inside the encrypted records, so `otto delete` matches only the ID.
+Listings show the session ID instead of the session name, because the name
+is inside the encrypted records, so `otto delete` matches only the ID.
 
 In the TUI, `/resume` switches to another encrypted transcript of the same
 workspace without restarting. `/resume` alone lists the workspace's

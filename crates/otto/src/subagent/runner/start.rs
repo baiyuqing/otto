@@ -207,7 +207,8 @@ impl Runner {
         if current.status != TaskStatus::Interrupted || current.attempt_id != record.attempt_id {
             return Err(StartError::ResumeNotInterrupted(record.task_id.clone()));
         }
-        let store = interrupted::open_validated(record).map_err(StartError::ResumeFailed)?;
+        let store =
+            interrupted::open_validated(record, sessions).map_err(StartError::ResumeFailed)?;
         if let Some(lease) = self.config.lease.as_ref().and_then(|source| source()) {
             store.set_lease_check(lease);
         }

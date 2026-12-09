@@ -2,7 +2,7 @@
 
 use super::open::OpenedJournal;
 use super::*;
-use crate::encrypted::journal::{Journal, JournalError, Opened, PASSPHRASE_SUFFIX};
+use crate::encrypted::journal::{Journal, JournalError, OpenCheck, Opened, PASSPHRASE_SUFFIX};
 use crate::encrypted::{CodecError, MAX_CONTAINER_BYTES, MAX_RECORD_BYTES, PassphraseKeys};
 use otto_core::session::{
     ListResult, SessionInfo, TURN_CUSTOM_TYPE, TurnOutcome, TurnRecord, decode_turn_record,
@@ -299,7 +299,7 @@ impl Store {
         passphrase: &[u8],
     ) -> Result<(Self, Vec<Warning>), PiError> {
         let keys = passphrase_keys(passphrase)?;
-        Self::open_passphrase_with_keys(directory, id, workspace_id, &keys)
+        Self::open_passphrase_with_keys(directory, id, workspace_id, &keys, &|_, _| true)
     }
 
     /// Opens and locks the session or sub-agent transcript
@@ -308,17 +308,20 @@ impl Store {
     /// the end of the file is removed, with a warning, once the frames before
     /// it resolve to a valid session; the removed ciphertext is first
     /// appended to `<stem>.jsonl.ottoenc.torn`. Dangling tool calls and an
-    /// interrupted turn are left for [`Self::recover_passphrase`].
+    /// interrupted turn are left for [`Self::recover_passphrase`]. `check`
+    /// receives the locked file's metadata and contents first; when it
+    /// returns false nothing is changed and the open fails.
     pub(crate) fn open_passphrase_with_keys(
         directory: &Path,
         stem: &str,
         workspace_id: &str,
         keys: &PassphraseKeys,
+        check: OpenCheck<'_>,
     ) -> Result<(Self, Vec<Warning>), PiError> {
         let driver = Arc::new(PosixDriver);
         let root = driver.open_root(directory).map_err(storage_error)?;
         let path = encrypted_path(directory, stem);
-        let opened = Journal::open_with_keys(root.as_ref(), stem, workspace_id, keys)
+        let opened = Journal::open_with_keys(root.as_ref(), stem, workspace_id, keys, check)
             .map_err(storage_error)?;
         let (journal, records, warnings) = match opened {
             Opened::Complete(journal, records) => (journal, records, Vec::new()),

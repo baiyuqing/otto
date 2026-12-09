@@ -285,7 +285,7 @@ directories remain supported.
 
 ### File tools
 
-The six file tools are always enabled and always restricted to the initial
+The three file tools are always enabled and always restricted to the initial
 canonical workspace, even when `--sandbox off` is selected:
 
 These tools and `bash` reject reserved redaction placeholders in arguments with
@@ -299,10 +299,6 @@ than treating withheld content as a literal path, search or replacement. See
   result gives `character_offset`: use it with the same `path`, `offset` and
   `limit` to resume the selected range without losing part of a long line.
   It counts Unicode characters from zero within that selected line range.
-- `find` returns sorted regular-file paths matching `**` globs (up to 1000 by
-  default, 10000 maximum).
-- `ls` lists one directory level in sorted order; directories end in `/` and
-  symlinks in `@`.
 - `write` writes a complete file atomically and syncs the file and its
   directory to disk before it reports success. Its result includes a bounded
   text diff for new files and readable existing files up to 1 MiB. If the old
@@ -339,24 +335,13 @@ than treating withheld content as a literal path, search or replacement. See
 also with `--sandbox off`, and also when the path is reached through a symbolic
 link or with different letter case.
 
-For file-content searches, Otto can run locally installed ripgrep through `bash`,
-for example `rg -n -- 'TODO' src`. `rg` must be on the shell's `PATH`; Otto
-neither bundles nor installs it. The usual Bash availability, sandbox, and
-approval rules apply. If Bash is unavailable, `find` can still locate files by
-name and `read` can inspect their content. Historical `grep` calls are not
-rewritten or replayed through Bash.
-
-Recursive `find` skips `.git` and discovered symlinks but includes
-other dotfiles. It also skips what the workspace's `.gitignore` files exclude,
-so a search is not spent on build output or vendored dependencies; pass
-`no_ignore: true` to search those files anyway. Pointing `path` at an ignored
-directory searches it, because naming it is the request. The rules honored are
-git's own, including `!` negation, directory-only trailing `/`, anchoring
-slashes, and `**`; `.git/info/exclude` and the global `core.excludesFile` are
-not read. Otto canonicalizes paths, resolves symlinks,
-and rejects workspace escapes. Actual file operations use a directory handle
-so replacing a path during an operation cannot redirect them outside the
-initial workspace.
+Use `bash` to list directories (for example, `ls src`) or search by file name
+(`find src -type f -name '*.rs'`). For searches that respect ignore files, use
+`rg --files`; to search file contents use, for example, `rg -n -- 'TODO' src`.
+`rg` must be installed and on the shell's `PATH`. Bash availability, sandbox,
+and approval rules still apply. If Bash is unavailable, `read` can still
+inspect a known path. Historical `ls`, `find`, and `grep` tool calls stay in
+transcripts and are not rewritten or replayed through Bash.
 
 ### `remind`
 

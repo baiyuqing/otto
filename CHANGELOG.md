@@ -14,9 +14,10 @@ See the [user manual](docs/user-manual.md) for current behavior and the
 - `session_recall` accepts an empty `refs` list when searching; reading still
   requires at least one reference.
 
-- The built-in `grep` tool was removed. Use an installed `rg` (ripgrep)
-  through `bash` to search file contents; Bash sandbox and approval rules
-  still apply.
+- The built-in `ls`, `find`, and `grep` tools were removed. Use shell `ls`
+  and `find` through `bash` to browse directories and find files. Use installed
+  `rg` (ripgrep) to respect ignore rules or search file contents. Bash sandbox
+  and approval rules still apply.
 
 - The encrypted `/resume` picker displays session names or opening prompt
   previews decrypted in memory. Unreadable sessions still show their IDs.

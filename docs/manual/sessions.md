@@ -71,7 +71,7 @@ placeholders such as `<EMAIL_1>` represent withheld content. They are not source
 text or evidence that a search found nothing. The system prompt tells the model
 to use surrounding non-sensitive context, never reconstruct hidden content with
 encodings or character codes, and explain when withholding blocks progress.
-`find`, `read`, `ls`, `edit`, `write` and `bash` reject placeholder-bearing
+`read`, `edit`, `write` and `bash` reject placeholder-bearing
 arguments before execution with `redacted_input`; hook rewrites are checked too.
 Use fresh non-sensitive context instead of copying a placeholder into a command,
 path, search or edit.
@@ -246,10 +246,9 @@ Notes:
   turn (killed, out of memory, crashed, or the host lost power), Otto
   recovers it:
   - Tool calls in the last assistant message without results are run again
-    when every one of them names `read`, `ls`, `find`,
-    `memory_search`, `agent_status`, `agent_yield`, `remind_status`, or `list_models`, the
-    tool had the same read-only declaration when the call started, and the
-    call was not already run again once. Otherwise the first such call is
+    only if every call names a built-in tool that is still declared read-only
+    (for example, `read` or `memory_search`), had the same declaration when the
+    call started, and was not already replayed once. Otherwise the first such call is
     recorded as an error result saying the call may have run, and the calls
     after it as not executed.
   - Otto queues one notification saying the previous process stopped,
@@ -425,7 +424,7 @@ lease in `<session-id>.lease/` beside the session file.
 - On Linux, after each tool call of a lease-managed session Otto runs
   `syncfs(2)` on the workspace's file system before the result is written; a
   sync failure turns the result into an error. A call of a read-only tool
-  (`read`, `find`, `ls` and the other tools that declare no effects)
+  (such as `read`) that declares no effects
   is not followed by a sync. macOS has no such sync, so
   `bash` and MCP effects of a call with a result can be missing on the next
   host.

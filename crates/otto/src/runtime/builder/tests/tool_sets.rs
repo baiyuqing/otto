@@ -40,8 +40,6 @@ async fn builtin_file_tools_are_registered_in_a_fixed_order() {
         tool_names(&runner),
         vec![
             "read",
-            "find",
-            "ls",
             "write",
             "edit",
             "session_info",
@@ -76,8 +74,7 @@ async fn builtin_file_tools_are_registered_in_a_fixed_order() {
 }
 
 #[tokio::test]
-async fn retired_grep_is_neither_replayable_nor_dispatched_through_bash() {
-    assert!(!crate::runtime::retry_safety::is_replayable("grep"));
+async fn retired_file_tools_are_neither_replayable_nor_dispatched_through_bash() {
     let dir = tempfile::tempdir().expect("temp dir");
     let bash = crate::fixtures::subagent_doubles::StubTool::new(
         "bash",
@@ -88,28 +85,35 @@ async fn retired_grep_is_neither_replayable_nor_dispatched_through_bash() {
     tools.push(bash.boxed());
     let registry = Registry::new(tools).expect("registry");
     let operation_id = otto_core::model::OperationId::new("op_test").unwrap();
-    let arguments = crate::tool::testutil::raw(r#"{"pattern":"needle"}"#);
-    let execution = registry
-        .execute(
-            otto_core::tool::ToolCall {
-                tool_call_id: "recorded_grep",
-                operation_id: &operation_id,
-                name: "grep",
-                arguments: &arguments,
-                attempt: 1,
-            },
-            &CancellationToken::new(),
-        )
-        .await;
-    assert!(execution.result.is_error);
-    assert_eq!(
-        execution.result.content,
-        otto_core::tool::ToolResult::unknown_tool("grep").content
-    );
-    assert_eq!(
-        execution.outcome.effect_certainty,
-        EffectCertainty::NotStarted
-    );
+    for (name, input) in [
+        ("ls", r#"{"path":"."}"#),
+        ("find", r#"{"pattern":"*.rs"}"#),
+        ("grep", r#"{"pattern":"needle"}"#),
+    ] {
+        assert!(!crate::runtime::retry_safety::is_replayable(name), "{name}");
+        let arguments = crate::tool::testutil::raw(input);
+        let execution = registry
+            .execute(
+                otto_core::tool::ToolCall {
+                    tool_call_id: name,
+                    operation_id: &operation_id,
+                    name,
+                    arguments: &arguments,
+                    attempt: 1,
+                },
+                &CancellationToken::new(),
+            )
+            .await;
+        assert!(execution.result.is_error);
+        assert_eq!(
+            execution.result.content,
+            otto_core::tool::ToolResult::unknown_tool(name).content
+        );
+        assert_eq!(
+            execution.outcome.effect_certainty,
+            EffectCertainty::NotStarted
+        );
+    }
     assert_eq!(bash_calls.load(Ordering::SeqCst), 0);
 }
 
@@ -255,7 +259,7 @@ async fn the_bash_tool_is_added_only_when_the_sandbox_is_usable() {
         .await
         .expect("runner");
     let names = tool_names(&runner);
-    assert_eq!(names.iter().position(|name| name == "bash"), Some(9));
+    assert_eq!(names.iter().position(|name| name == "bash"), Some(7));
 }
 
 #[tokio::test]

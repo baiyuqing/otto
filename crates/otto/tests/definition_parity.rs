@@ -12,8 +12,6 @@ use otto::subagent::tools::tool_definitions as agent_tool_definitions;
 use otto::tool::Tool;
 use otto::tool::bash::bash_definition;
 use otto::tool::edit::edit_definition;
-use otto::tool::find::find_definition;
-use otto::tool::ls::ls_definition;
 use otto::tool::memory::{forget_definition, memory_search_definition, remember_definition};
 use otto::tool::models::list_models_definition;
 use otto::tool::read::read_definition;
@@ -63,8 +61,6 @@ fn every_tool_schema_matches_the_recorded_schema() {
         read_definition(),
         write_definition(),
         edit_definition(),
-        ls_definition(),
-        find_definition(),
         skill_definition(),
         bash_definition(),
         memory_search_definition(),

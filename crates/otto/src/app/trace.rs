@@ -34,7 +34,7 @@ struct Cached {
 pub(super) struct TraceCache(Mutex<HashMap<PathBuf, Cached>>);
 
 impl TraceCache {
-    fn read(&self, path: &Path) -> Option<Parsed> {
+    fn read(&self, sessions: &dyn otto_session::SessionRepository, path: &Path) -> Option<Parsed> {
         let meta = std::fs::metadata(path).ok()?;
         let (len, modified) = (meta.len(), meta.modified().ok());
         let mut cache = self.0.lock().unwrap_or_else(|poison| poison.into_inner());
@@ -44,7 +44,7 @@ impl TraceCache {
         {
             return Some(hit.parsed.clone());
         }
-        let (entries, messages) = otto_session::Store::read_entries(path).ok()?;
+        let (entries, messages) = sessions.read_transcript(path).ok()?;
         let parsed = Parsed {
             entries: Arc::new(entries),
             messages: Arc::new(messages),
@@ -86,7 +86,11 @@ impl Controller {
         if path.is_empty() {
             return None;
         }
-        Some(self.trace_cache.read(Path::new(&path))?.entries)
+        Some(
+            self.trace_cache
+                .read(self.builder.storage.sessions(), Path::new(&path))?
+                .entries,
+        )
     }
 
     /// The span tree of the current session and its sub-agent tasks. It holds
@@ -125,7 +129,7 @@ impl Controller {
         let parent = Loaded {
             parsed: self
                 .trace_cache
-                .read(Path::new(&path))
+                .read(self.builder.storage.sessions(), Path::new(&path))
                 .ok_or("the session file cannot be read")?,
             active,
         };
@@ -137,31 +141,40 @@ impl Controller {
             .filter(|task| !task.status.final_status())
             .map(|task| task.session_path)
             .collect();
-        let children = child_files(&otto_session::transcript_stem_path(Path::new(&path)))
-            .into_iter()
-            .filter_map(|file| {
-                Some(Loaded {
-                    active: running.iter().any(|path| Path::new(path) == file),
-                    parsed: self.trace_cache.read(&file)?,
-                })
+        let children = child_files(
+            &otto_session::transcript_stem_path(Path::new(&path)),
+            self.builder.storage.sessions().transcript_suffix(),
+        )
+        .into_iter()
+        .filter_map(|file| {
+            Some(Loaded {
+                active: running.iter().any(|path| Path::new(path) == file),
+                parsed: self
+                    .trace_cache
+                    .read(self.builder.storage.sessions(), &file)?,
             })
-            .collect();
+        })
+        .collect();
         Ok((id, parent, children))
     }
 }
 
-/// The `*.jsonl` files directly in a session's children directory, the same
-/// set `subagent::interrupted::scan` reads. The directory also holds the
-/// transcripts of tasks started by an earlier process, which the task
-/// registry does not list.
-fn child_files(dir: &Path) -> Vec<PathBuf> {
+/// The transcripts ending in `suffix` directly in a session's children
+/// directory, the same set `subagent::interrupted::scan_with` reads. The
+/// directory also holds the transcripts of tasks started by an earlier
+/// process, which the task registry does not list.
+fn child_files(dir: &Path, suffix: &str) -> Vec<PathBuf> {
     let Ok(entries) = std::fs::read_dir(dir) else {
         return Vec::new();
     };
     let mut files: Vec<PathBuf> = entries
         .filter_map(Result::ok)
         .map(|entry| entry.path())
-        .filter(|path| path.extension().and_then(|ext| ext.to_str()) == Some("jsonl"))
+        .filter(|path| {
+            path.file_name()
+                .and_then(|name| name.to_str())
+                .is_some_and(|name| name.ends_with(suffix))
+        })
         .collect();
     files.sort();
     files
@@ -179,14 +192,19 @@ mod tests {
         std::fs::write(children.join("t2-child.jsonl"), "").expect("t2");
         std::fs::write(children.join("t1-child.jsonl"), "").expect("t1");
         std::fs::write(children.join("notes.txt"), "").expect("other");
+        std::fs::write(children.join("t3-child.jsonl.ottoenc"), "").expect("t3");
 
         assert_eq!(
-            child_files(&children),
+            child_files(&children, ".jsonl"),
             [
                 children.join("t1-child.jsonl"),
                 children.join("t2-child.jsonl")
             ]
         );
-        assert!(child_files(&dir.path().join("missing")).is_empty());
+        assert_eq!(
+            child_files(&children, ".jsonl.ottoenc"),
+            [children.join("t3-child.jsonl.ottoenc")]
+        );
+        assert!(child_files(&dir.path().join("missing"), ".jsonl").is_empty());
     }
 }

@@ -233,6 +233,10 @@ pub struct Config {
     /// Builds a persisted transcript for each [`Runner::start`] child. `None`
     /// keeps every child in memory.
     pub child_session: Option<ChildSession>,
+    /// The session repository whose transcript format child transcripts are
+    /// read in for [`Runner::resume`] and recovery. `None` reads plaintext
+    /// `.jsonl` children.
+    pub sessions: Option<Arc<dyn otto_session::SessionRepository>>,
     /// The automatic skill contract check. `None` disables it: `AgentTool`
     /// then triggers no check, regardless of the definition delegated to.
     pub checker: Option<Arc<crate::skill::check::Checker>>,
@@ -475,6 +479,11 @@ impl Runner {
     /// The report-text cap in force.
     pub fn max_output_bytes(&self) -> usize {
         self.config.max_output_bytes
+    }
+
+    /// The session repository child transcripts are read through, if set.
+    pub fn sessions(&self) -> Option<&dyn otto_session::SessionRepository> {
+        self.config.sessions.as_deref()
     }
 
     /// The root budget a child started now shares: the session's current root.

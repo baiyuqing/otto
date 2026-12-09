@@ -160,8 +160,12 @@ impl Runner {
             .ok_or(StartError::ResumeNoSession)?;
         let children_dir = locate().ok_or(StartError::ResumeNoSession)?;
 
-        let parent = children_dir.with_extension("jsonl");
-        let inventory = interrupted::inventory(&parent);
+        let sessions = self.config.sessions.as_deref();
+        let parent = otto_session::transcript_path_for_stem(
+            &children_dir,
+            interrupted::transcript_suffix(sessions),
+        );
+        let inventory = interrupted::inventory_with(&parent, sessions);
         // Incomplete coverage blocks new ids, not a validated known child.
         // Conflicting/corrupt children are excluded from records by inventory.
         let records = inventory.records;

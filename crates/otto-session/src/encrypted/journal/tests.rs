@@ -418,3 +418,62 @@ fn wrong_key_or_torn_tail_never_repairs_or_exposes_history() {
     ));
     assert_eq!(fs::read(&path).unwrap(), bytes);
 }
+
+#[test]
+fn child_journal_is_keyed_from_its_parent_and_bound_to_its_name() {
+    const CHILD_ID: &str = "00000000000000000000000000000002";
+    let tmp = tempdir().unwrap();
+    let root = PosixDriver.open_root(tmp.path()).unwrap();
+    let keys = PassphraseKeys::new(Zeroizing::new(TEST_PASSPHRASE.to_vec())).unwrap();
+    let parent = Journal::create_session(&*root, ID, WS, &keys, &[]).unwrap();
+    let stem = format!("t1-{CHILD_ID}");
+    let mut child = Journal::create_child(
+        &*root,
+        &stem,
+        WS,
+        &keys,
+        &*root,
+        &format!("{ID}{PASSPHRASE_SUFFIX}"),
+        &[],
+    )
+    .unwrap();
+    child.append_redacted(TEXT).unwrap();
+    drop(child);
+    assert_eq!(keys.derivations(), 1, "the child reuses the parent's key");
+
+    let name = format!("{stem}{PASSPHRASE_SUFFIX}");
+    let bytes = fs::read(tmp.path().join(&name)).unwrap();
+    assert!(!bytes.windows(TEXT.len()).any(|window| window == TEXT));
+    let (_, records) = Journal::open_with_keys(&*root, &stem, WS, &keys).unwrap();
+    assert_eq!(records[0].as_bytes(), TEXT);
+    // Another passphrase derives another parent key.
+    let other = PassphraseKeys::new(Zeroizing::new(b"another passphrase".to_vec())).unwrap();
+    assert!(decode_passphrase_bytes(&bytes, &stem, WS, &other).is_err());
+    // A child container never opens as a session, under another task or ID,
+    // or with a substituted salt.
+    fs::write(
+        tmp.path().join(format!("{CHILD_ID}{PASSPHRASE_SUFFIX}")),
+        &bytes,
+    )
+    .unwrap();
+    assert!(Journal::open_with_keys(&*root, CHILD_ID, WS, &keys).is_err());
+    assert!(decode_passphrase_bytes(&bytes, &format!("t2-{CHILD_ID}"), WS, &keys).is_ok());
+    assert!(decode_passphrase_bytes(&bytes, &format!("t1-{ID}"), WS, &keys).is_err());
+    let mut salted = bytes.clone();
+    salted[16] ^= 1;
+    assert!(decode_passphrase_bytes(&salted, &stem, WS, &keys).is_err());
+    // A child cannot be keyed from another child.
+    assert!(
+        Journal::create_child(
+            &*root,
+            "t3-00000000000000000000000000000003",
+            WS,
+            &keys,
+            &*root,
+            &name,
+            &[]
+        )
+        .is_err()
+    );
+    drop(parent);
+}

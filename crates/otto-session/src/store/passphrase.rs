@@ -3,7 +3,7 @@
 use super::open::OpenedJournal;
 use super::*;
 use crate::encrypted::journal::{Journal, JournalError, PASSPHRASE_SUFFIX};
-use crate::encrypted::{CodecError, MAX_CONTAINER_BYTES, MAX_RECORD_BYTES};
+use crate::encrypted::{CodecError, MAX_CONTAINER_BYTES, MAX_RECORD_BYTES, PassphraseKeys};
 use otto_core::session::{
     ListResult, SessionInfo, TURN_CUSTOM_TYPE, TurnOutcome, TurnRecord, decode_turn_record,
     encode_turn_record,
@@ -170,11 +170,13 @@ fn append_error(error: JournalError) -> PiError {
 /// which this draft does not reopen.
 pub const INTERRUPTED_TRANSCRIPT: &str = "interrupted encrypted transcript cannot be resumed";
 
-/// The workspace ID and passphrase a lazy passphrase store creates its
-/// transcript with on its first durable write.
+/// What a lazy passphrase store creates its transcript with on its first
+/// durable write: the workspace ID, the process keys and, for a sub-agent
+/// transcript, the parent session transcript it is keyed from.
 pub(crate) struct PendingPassphrase {
     workspace_id: String,
-    passphrase: Zeroizing<Vec<u8>>,
+    keys: Arc<PassphraseKeys>,
+    parent: Option<PathBuf>,
 }
 
 impl std::fmt::Debug for PendingPassphrase {
@@ -183,10 +185,16 @@ impl std::fmt::Debug for PendingPassphrase {
     }
 }
 
+fn passphrase_keys(passphrase: &[u8]) -> Result<Arc<PassphraseKeys>, PiError> {
+    PassphraseKeys::new(Zeroizing::new(passphrase.to_vec()))
+        .map(Arc::new)
+        .map_err(storage_error)
+}
+
 impl Store {
     /// Creates an encrypted Pi transcript in an existing pinned directory.
     /// `workspace_id` must be the independently resolved stable workspace ID.
-    /// This draft does not enable failover, recovery replay or child sessions.
+    /// This draft does not enable failover or recovery replay.
     pub fn create_passphrase_transcript(
         directory: &Path,
         header: Header,
@@ -197,8 +205,11 @@ impl Store {
         let store = Self::passphrase_lazy_at(
             directory.join(format!("{id}{PASSPHRASE_SUFFIX}")),
             header,
-            workspace_id,
-            Zeroizing::new(passphrase.to_vec()),
+            PendingPassphrase {
+                workspace_id: workspace_id.to_owned(),
+                keys: passphrase_keys(passphrase)?,
+                parent: None,
+            },
         )?;
         store.lock()?.ensure_file()?;
         Ok(store)
@@ -206,25 +217,68 @@ impl Store {
 
     /// A passphrase store that writes nothing until its first durable write,
     /// which creates `<session directory>/<id>.jsonl.ottoenc` under `root`, as
-    /// a plaintext lazy store creates `<id>.jsonl`. The store keeps a copy of
-    /// the passphrase only until then. No lease directory is created: the
-    /// encrypted journal's exclusive lock is the single-writer guarantee.
+    /// a plaintext lazy store creates `<id>.jsonl`. No lease directory is
+    /// created: the encrypted journal's exclusive lock is the single-writer
+    /// guarantee.
     pub fn create_passphrase_lazy(
         root: &Path,
         header: Header,
         workspace_id: &str,
-        passphrase: Zeroizing<Vec<u8>>,
+        keys: Arc<PassphraseKeys>,
     ) -> Result<Self, PiError> {
         let directory = crate::list::session_directory(root, &header.workspace)?;
         let path = directory.join(format!("{}{PASSPHRASE_SUFFIX}", header.id));
-        Self::passphrase_lazy_at(path, header, workspace_id, passphrase)
+        Self::passphrase_lazy_at(
+            path,
+            header,
+            PendingPassphrase {
+                workspace_id: workspace_id.to_owned(),
+                keys,
+                parent: None,
+            },
+        )
+    }
+
+    /// A lazy sub-agent transcript `<parent stem>/<name>.jsonl.ottoenc` of the
+    /// session transcript `parent`, where `name` is `<task>-<header ID>`. Its
+    /// first durable write creates the directory and the file, keyed from the
+    /// parent's container prefix, so the parent must have been written by then.
+    pub fn create_passphrase_child_lazy(
+        parent: &Path,
+        name: &str,
+        header: Header,
+        workspace_id: &str,
+        keys: Arc<PassphraseKeys>,
+    ) -> Result<Self, PiError> {
+        if crate::transcript_stem(
+            parent
+                .file_name()
+                .and_then(|name| name.to_str())
+                .unwrap_or_default(),
+        )
+        .is_none_or(|stem| !crate::is_session_id(stem))
+            || !parent.to_string_lossy().ends_with(PASSPHRASE_SUFFIX)
+        {
+            return Err(PiError::invalid("not an encrypted session transcript path"));
+        }
+        let path = crate::transcript_stem_path(parent).join(format!("{name}{PASSPHRASE_SUFFIX}"));
+        let store = Self::passphrase_lazy_at(
+            path,
+            header,
+            PendingPassphrase {
+                workspace_id: workspace_id.to_owned(),
+                keys,
+                parent: Some(parent.to_path_buf()),
+            },
+        )?;
+        store.lock()?.parent_session = Some(parent.to_string_lossy().into_owned());
+        Ok(store)
     }
 
     fn passphrase_lazy_at(
         path: PathBuf,
         header: Header,
-        workspace_id: &str,
-        passphrase: Zeroizing<Vec<u8>>,
+        pending: PendingPassphrase,
     ) -> Result<Self, PiError> {
         let store = Self::create_lazy_with_driver_and_keeper(
             PathBuf::new(),
@@ -235,10 +289,7 @@ impl Store {
         {
             let mut state = store.lock()?;
             state.file_path = Some(path);
-            state.passphrase_create = Some(PendingPassphrase {
-                workspace_id: workspace_id.to_owned(),
-                passphrase,
-            });
+            state.passphrase_create = Some(pending);
         }
         Ok(store)
     }
@@ -251,18 +302,29 @@ impl Store {
         workspace_id: &str,
         passphrase: &[u8],
     ) -> Result<Self, PiError> {
+        let keys = passphrase_keys(passphrase)?;
+        Self::open_passphrase_with_keys(directory, id, workspace_id, &keys)
+    }
+
+    /// Opens and locks the session or sub-agent transcript
+    /// `<directory>/<stem>.jsonl.ottoenc`, as [`Self::open_passphrase_transcript`].
+    pub(crate) fn open_passphrase_with_keys(
+        directory: &Path,
+        stem: &str,
+        workspace_id: &str,
+        keys: &PassphraseKeys,
+    ) -> Result<Self, PiError> {
         let driver = Arc::new(PosixDriver);
         let root = driver.open_root(directory).map_err(storage_error)?;
-        let (journal, records) =
-            Journal::open_with_passphrase(root.as_ref(), id, workspace_id, passphrase)
-                .map_err(storage_error)?;
+        let (journal, records) = Journal::open_with_keys(root.as_ref(), stem, workspace_id, keys)
+            .map_err(storage_error)?;
         let file_bytes = records
             .iter()
             .map(|record| record.as_bytes().len() + 1)
             .sum::<usize>();
         let decoded = decode_records(&records)?;
         let state = resolve_pi_store_state(&decoded)?;
-        if state.header.id != id {
+        if !stem.ends_with(&state.header.id) {
             return Err(PiError::invalid("encrypted Pi session ID mismatch"));
         }
         if state.interrupted_turn.is_some() || !pending_tool_calls(&state.messages)?.is_empty() {
@@ -272,7 +334,7 @@ impl Store {
             state,
             decoded.entries,
             OpenedJournal {
-                path: encrypted_path(directory, id),
+                path: encrypted_path(directory, stem),
                 file: StoreJournal::Passphrase(Box::new(PassphraseJournal::new(journal))),
                 file_bytes: file_bytes as i64,
             },
@@ -284,8 +346,8 @@ impl Store {
 }
 
 impl StoreState {
-    /// Writes the bootstrap records into a new `<id>.jsonl.ottoenc` in
-    /// `directory`, published only once complete, and opens it for appends.
+    /// Writes the bootstrap records into the new `path` in `directory`,
+    /// published only once complete, and opens it for appends.
     pub(super) fn create_passphrase_file(
         &mut self,
         directory: &dyn otto_platform::fsops::files::FileRoot,
@@ -298,13 +360,38 @@ impl StoreState {
             records.push(encoded);
             Ok(len)
         })?;
-        let journal = Journal::create_with_passphrase_records(
-            directory,
-            &self.header.id,
-            &pending.workspace_id,
-            &pending.passphrase,
-            &records,
-        )
+        let journal = match &pending.parent {
+            None => Journal::create_session(
+                directory,
+                &self.header.id,
+                &pending.workspace_id,
+                &pending.keys,
+                &records,
+            ),
+            Some(parent) => {
+                let stem = path
+                    .file_name()
+                    .and_then(|name| name.to_str())
+                    .and_then(crate::transcript_stem)
+                    .ok_or_else(|| PiError::invalid("invalid encrypted transcript name"))?;
+                let parent_name = parent
+                    .file_name()
+                    .and_then(|name| name.to_str())
+                    .ok_or_else(|| PiError::invalid("invalid encrypted parent transcript"))?;
+                let parent_root = PosixDriver
+                    .open_root(parent.parent().unwrap_or(Path::new("")))
+                    .map_err(storage_error)?;
+                Journal::create_child(
+                    directory,
+                    stem,
+                    &pending.workspace_id,
+                    &pending.keys,
+                    parent_root.as_ref(),
+                    parent_name,
+                    &records,
+                )
+            }
+        }
         .map_err(storage_error)?;
         self.path = path.to_string_lossy().into_owned();
         self.leaf_id = entries.last().map(|entry| entry.id.clone());
@@ -319,28 +406,71 @@ impl StoreState {
     }
 }
 
-/// The entries of `<directory>/<id>.jsonl.ottoenc`, read without locking it,
-/// so a transcript that a writer holds open can still be read. Only a
+/// The entries of `<directory>/<stem>.jsonl.ottoenc`, read without locking
+/// it, so a transcript that a writer holds open can still be read. Only a
 /// complete container is read: a frame still being appended fails the read.
 pub(crate) fn read_passphrase_entries(
     directory: &Path,
-    id: &str,
+    stem: &str,
     workspace_id: &str,
-    passphrase: &[u8],
+    keys: &PassphraseKeys,
 ) -> Result<Vec<PiEntry>, PiError> {
-    let root = PosixDriver.open_root(directory).map_err(storage_error)?;
-    let records = Journal::read_with_passphrase(root.as_ref(), id, workspace_id, passphrase)
-        .map_err(storage_error)?;
-    let decoded = decode_records(&records)?;
-    if decoded.header.id != id {
-        return Err(PiError::invalid("encrypted Pi session ID mismatch"));
-    }
-    Ok(decoded.entries)
+    read_passphrase_file(directory, stem, workspace_id, keys).map(|decoded| decoded.entries)
 }
 
-fn decode_records(
-    records: &[crate::encrypted::PlaintextRecord],
+/// [`read_passphrase_entries`] with the Pi header.
+pub(crate) fn read_passphrase_file(
+    directory: &Path,
+    stem: &str,
+    workspace_id: &str,
+    keys: &PassphraseKeys,
 ) -> Result<otto_core::session::PiFile, PiError> {
+    let root = PosixDriver.open_root(directory).map_err(storage_error)?;
+    let records =
+        Journal::read_with_keys(root.as_ref(), stem, workspace_id, keys).map_err(storage_error)?;
+    let decoded = decode_records(&records)?;
+    if !stem.ends_with(&decoded.header.id) {
+        return Err(PiError::invalid("encrypted Pi session ID mismatch"));
+    }
+    Ok(decoded)
+}
+
+/// Writes the new session transcript `<directory>/<id>.jsonl.ottoenc` with
+/// the encoded Pi `records`, header first, published only once complete.
+pub(crate) fn write_passphrase_transcript(
+    directory: &Path,
+    id: &str,
+    workspace_id: &str,
+    keys: &PassphraseKeys,
+    records: &[Vec<u8>],
+) -> Result<PathBuf, PiError> {
+    let root = PosixDriver.open_root(directory).map_err(storage_error)?;
+    let journal = Journal::create_session(root.as_ref(), id, workspace_id, keys, records)
+        .map_err(storage_error)?;
+    drop(journal);
+    Ok(PathBuf::from(encrypted_path(directory, id)))
+}
+
+/// The Pi JSONL of `<stem>.jsonl.ottoenc` from `bytes`, its contents as the
+/// caller read them, as [`decode_passphrase_bytes`] authenticates them. A
+/// frame still being appended at the end is left out.
+///
+/// [`decode_passphrase_bytes`]: crate::encrypted::journal::decode_passphrase_bytes
+pub(crate) fn passphrase_jsonl(
+    bytes: &[u8],
+    stem: &str,
+    workspace_id: &str,
+    keys: &PassphraseKeys,
+) -> Result<Zeroizing<Vec<u8>>, PiError> {
+    let records =
+        crate::encrypted::journal::decode_passphrase_bytes(bytes, stem, workspace_id, keys)
+            .map_err(storage_error)?;
+    records_jsonl(&records)
+}
+
+fn records_jsonl(
+    records: &[crate::encrypted::PlaintextRecord],
+) -> Result<Zeroizing<Vec<u8>>, PiError> {
     let mut bytes = Zeroizing::new(Vec::new());
     for record in records {
         let record = record.as_bytes();
@@ -350,7 +480,13 @@ fn decode_records(
         bytes.extend_from_slice(record);
         bytes.push(b'\n');
     }
-    otto_core::session::decode_pi_file(&bytes)
+    Ok(bytes)
+}
+
+fn decode_records(
+    records: &[crate::encrypted::PlaintextRecord],
+) -> Result<otto_core::session::PiFile, PiError> {
+    otto_core::session::decode_pi_file(&records_jsonl(records)?)
 }
 
 /// Upper bound on the directory entries [`list_passphrase_transcripts`] reads.
@@ -440,9 +576,9 @@ pub(crate) fn scan_passphrase_transcripts(
     Ok((found, skipped))
 }
 
-fn encrypted_path(directory: &Path, id: &str) -> String {
+fn encrypted_path(directory: &Path, stem: &str) -> String {
     directory
-        .join(format!("{id}{PASSPHRASE_SUFFIX}"))
+        .join(format!("{stem}{PASSPHRASE_SUFFIX}"))
         .to_string_lossy()
         .into_owned()
 }

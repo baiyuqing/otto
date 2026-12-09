@@ -195,10 +195,12 @@ impl Runner {
         // Keep the last acknowledged attempt until the append succeeds.
         // Exact inventory evidence distinguishes a clean pre-write failure from
         // uncertain partial/sync failure; the latter must not pretend rollback.
+        let sessions = self.config.sessions.as_deref();
+        let suffix = interrupted::transcript_suffix(sessions);
         let prior = resume_id.as_ref().and_then(|_| {
             let path = std::path::PathBuf::from(self.config.tasks.get(&task.id)?.session_path);
-            let parent = path.parent()?.with_extension("jsonl");
-            interrupted::inventory(&parent)
+            let parent = otto_session::transcript_path_for_stem(path.parent()?, suffix);
+            interrupted::inventory_with(&parent, sessions)
                 .records
                 .into_iter()
                 .find(|record| record.path == path)
@@ -213,11 +215,14 @@ impl Runner {
                 let Some(parent) = prior.path.parent() else {
                     return false;
                 };
-                interrupted::inventory(&parent.with_extension("jsonl"))
-                    .records
-                    .into_iter()
-                    .find(|record| record.path == prior.path)
-                    .is_some_and(|record| record.evidence == prior.evidence)
+                interrupted::inventory_with(
+                    &otto_session::transcript_path_for_stem(parent, suffix),
+                    sessions,
+                )
+                .records
+                .into_iter()
+                .find(|record| record.path == prior.path)
+                .is_some_and(|record| record.evidence == prior.evidence)
             });
             self.finish_without_transcript(
                 &task.id,

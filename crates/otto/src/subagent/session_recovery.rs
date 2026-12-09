@@ -56,15 +56,34 @@ pub fn notify(
     max_output_bytes: usize,
     parent_messages: &[Message],
 ) -> Vec<String> {
+    notify_with(
+        inbox,
+        recovery,
+        &children_dir.with_extension("jsonl"),
+        None,
+        max_output_bytes,
+        parent_messages,
+    )
+}
+
+/// [`notify`] for the session transcript `parent`, whose child transcripts
+/// are read through `sessions`; `None` reads plaintext `*.jsonl` children.
+pub fn notify_with(
+    inbox: &dyn Mailbox,
+    recovery: Option<Recovery>,
+    parent: &Path,
+    sessions: Option<&dyn otto_session::SessionRepository>,
+    max_output_bytes: usize,
+    parent_messages: &[Message],
+) -> Vec<String> {
     let Some(recovery) = recovery else {
         return Vec::new();
     };
-    let interrupted_children: Vec<ChildRecord> =
-        interrupted::inventory(&children_dir.with_extension("jsonl"))
-            .records
-            .into_iter()
-            .filter(|child| child.final_status.is_none())
-            .collect();
+    let interrupted_children: Vec<ChildRecord> = interrupted::inventory_with(parent, sessions)
+        .records
+        .into_iter()
+        .filter(|child| child.final_status.is_none())
+        .collect();
 
     let mut warnings = Vec::new();
     if recovery.resume_exhausted() {
@@ -126,11 +145,12 @@ pub fn notify(
 pub(crate) fn notify_moved(
     inbox: &dyn Mailbox,
     children_dir: &Path,
+    sessions: Option<&dyn otto_session::SessionRepository>,
     task_ids: &[String],
     max_output_bytes: usize,
     parent_messages: &[Message],
 ) -> Vec<String> {
-    let scanned = interrupted::scan(children_dir);
+    let scanned = interrupted::scan_with(children_dir, sessions);
     let mut moved = Vec::new();
     let mut warnings = Vec::new();
     for id in task_ids {
@@ -550,7 +570,7 @@ mod tests {
 
         let inbox = Inbox::new(None);
         let children_dir = parent_path.with_extension("");
-        let warnings = notify_moved(&inbox, &children_dir, &["t1".to_string()], 1000, &[]);
+        let warnings = notify_moved(&inbox, &children_dir, None, &["t1".to_string()], 1000, &[]);
 
         assert!(warnings.is_empty(), "{warnings:?}");
         assert_eq!(inbox.len(), 1);
@@ -574,6 +594,7 @@ mod tests {
         let warnings = notify_moved(
             &inbox,
             &children_dir,
+            None,
             &["missing".to_string()],
             1000,
             &[assistant("done", false)],
@@ -594,6 +615,7 @@ mod tests {
         let warnings = notify_moved(
             &inbox,
             &dir.path().join("children"),
+            None,
             &[],
             1000,
             &[assistant("done", false)],
@@ -609,6 +631,7 @@ mod tests {
         let warnings = notify_moved(
             &inbox,
             &dir.path().join("children"),
+            None,
             &[],
             1000,
             &[assistant("", true)],

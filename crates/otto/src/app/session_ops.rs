@@ -29,16 +29,6 @@ impl Controller {
         self.begin_operation()
     }
 
-    /// Refuses a fork while transcripts are encrypted: the encrypted session
-    /// repository has no fork, and the fork points come from reading the
-    /// transcript file.
-    fn refuse_fork_with_passphrase_transcripts(&self) -> Result<(), String> {
-        if self.builder.passphrase_transcripts() {
-            return Err(encrypted_transcripts::ENCRYPTED_FORK_UNAVAILABLE.into());
-        }
-        Ok(())
-    }
-
     pub async fn new_session(&self) -> Result<(), String> {
         let admission = self.begin_replacement()?;
         let runtime = self.current_runtime()?;
@@ -172,7 +162,6 @@ impl Controller {
     /// The places the current session can be forked, oldest first. A session
     /// with no file yet has none.
     pub fn fork_points(&self) -> Result<Vec<otto_core::session::ForkPoint>, String> {
-        self.refuse_fork_with_passphrase_transcripts()?;
         let path = {
             let state = self.lock();
             if state.is_closed() {
@@ -208,8 +197,6 @@ impl Controller {
         id: Option<&str>,
         request_id: Option<&str>,
     ) -> Result<otto_session::Forked, ForkFailure> {
-        self.refuse_fork_with_passphrase_transcripts()
-            .map_err(ForkFailure::Failed)?;
         let path = {
             let state = self.lock();
             if state.is_closed() {

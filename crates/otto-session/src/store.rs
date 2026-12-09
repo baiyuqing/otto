@@ -62,7 +62,10 @@ pub use passphrase::INTERRUPTED_TRANSCRIPT;
 #[cfg(feature = "draft-encrypted-sessions")]
 pub use passphrase::list_passphrase_transcripts;
 #[cfg(feature = "draft-encrypted-sessions")]
-pub(crate) use passphrase::{read_passphrase_entries, scan_passphrase_transcripts};
+pub(crate) use passphrase::{
+    passphrase_jsonl, read_passphrase_entries, read_passphrase_file, scan_passphrase_transcripts,
+    write_passphrase_transcript,
+};
 mod pi_file;
 mod recording;
 mod session_impl;

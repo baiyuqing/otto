@@ -49,7 +49,7 @@ fn descend(mut directory: Dir, relative: &Path) -> Option<Dir> {
     Some(directory)
 }
 
-fn open_history(session_root: &Path, row: &TaskRow) -> Option<File> {
+fn open_history(session_root: &Path, row: &TaskRow, suffix: &str) -> Option<File> {
     if row.task_id.is_empty()
         || !row
             .task_id
@@ -60,13 +60,13 @@ fn open_history(session_root: &Path, row: &TaskRow) -> Option<File> {
     }
     let parent_path = Path::new(&row.parent_session_path);
     let relative_parent = parent_path.parent()?.strip_prefix(session_root).ok()?;
-    let child_dir_name = parent_path.file_stem()?.to_str()?;
-    let child_dir_path = parent_path.with_extension("");
+    let child_dir_name = otto_session::transcript_stem(parent_path.file_name()?.to_str()?)?;
+    let child_dir_path = otto_session::transcript_stem_path(parent_path);
     let transcript_path = Path::new(&row.session_path);
     let file_name = transcript_path.file_name()?.to_str()?;
     if transcript_path.parent()? != child_dir_path
         || !file_name.starts_with(&format!("{}-", row.task_id))
-        || transcript_path.extension()?.to_str()? != "jsonl"
+        || !file_name.ends_with(suffix)
     {
         return None;
     }
@@ -82,12 +82,29 @@ fn open_history(session_root: &Path, row: &TaskRow) -> Option<File> {
     open_at_no_follow(&child, file_name, libc::O_RDONLY | libc::O_NONBLOCK).ok()
 }
 
+#[cfg(test)]
 pub(super) fn read(
     session_root: &Path,
     row: &TaskRow,
     cached: Option<&CachedHistory>,
 ) -> Option<CachedHistory> {
-    let mut file = open_history(session_root, row)?;
+    read_with(session_root, row, cached, None)
+}
+
+/// The history of the task `row` from its child transcript, in the format
+/// `sessions` writes, reusing `cached` when the finished transcript is
+/// unchanged. `None` reads a plaintext `*.jsonl` transcript.
+pub(super) fn read_with(
+    session_root: &Path,
+    row: &TaskRow,
+    cached: Option<&CachedHistory>,
+    sessions: Option<&dyn otto_session::SessionRepository>,
+) -> Option<CachedHistory> {
+    let mut file = open_history(
+        session_root,
+        row,
+        crate::subagent::interrupted::transcript_suffix(sessions),
+    )?;
     let metadata = file.metadata().ok()?;
     if !metadata.is_file() || metadata.len() > MAX_TRANSCRIPT_BYTES {
         return None;
@@ -110,7 +127,13 @@ pub(super) fn read(
     {
         return None;
     }
-    let decoded = otto_core::session::decode_pi_file(&bytes).ok()?;
+    let jsonl = crate::subagent::interrupted::transcript_jsonl(
+        sessions,
+        Path::new(&row.session_path),
+        &bytes,
+    )
+    .ok()?;
+    let decoded = otto_core::session::decode_pi_file(&jsonl).ok()?;
     let leaf = decoded.entries.last().map_or("", |entry| entry.id.as_str());
     let (context, _) = otto_core::session::build_context(&decoded.entries, leaf).ok()?;
     Some(CachedHistory {

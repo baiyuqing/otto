@@ -49,6 +49,9 @@ sha2 = { version = "=0.11.2", default-features = false }
 # point enables the draft.
 argon2 = { version = "=0.6.0", default-features = false, features = ["zeroize"] }
 chacha20poly1305 = { version = "=0.10.1", default-features = false }
+# HKDF-SHA256 for draft sub-agent transcript keys, derived from the parent
+# transcript's Argon2id key. Draft session storage only, as above.
+hkdf = { version = "=0.13.0", default-features = false }
 getrandom = { version = "=0.3.4", default-features = false }
 zeroize = { version = "=1.9.1", default-features = false, features = ["alloc"] }
 # base64url for the OAuth PKCE challenge, the state parameter and the JWT

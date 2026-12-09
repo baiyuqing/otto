@@ -23,6 +23,13 @@ impl std::fmt::Debug for Evidence {
 /// descriptor with the exact validated inventory snapshot before any repair.
 pub(crate) fn open_validated(record: &ChildRecord) -> Result<otto_session::Store, String> {
     use std::io::SeekFrom;
+    if record
+        .path
+        .to_string_lossy()
+        .ends_with(otto_session::PASSPHRASE_TRANSCRIPT_SUFFIX)
+    {
+        return Err(super::ENCRYPTED_CHILD_RECOVERY_UNAVAILABLE.into());
+    }
     let evidence = record
         .evidence
         .as_ref()
@@ -75,7 +82,18 @@ pub struct Inventory {
 /// descriptors. Never follows stored parent paths. Duplicate identities are
 /// excluded, not arbitrarily selected as execution authority.
 pub fn inventory(parent: &Path) -> Inventory {
-    let directory = parent.with_extension("");
+    inventory_with(parent, None)
+}
+
+/// [`inventory`] of the child transcripts `sessions` writes, such as
+/// encrypted `*.jsonl.ottoenc` files. `None` reads plaintext `*.jsonl` files.
+/// Evidence keeps the bytes on disk; decoding goes through `sessions`.
+pub fn inventory_with(
+    parent: &Path,
+    sessions: Option<&dyn otto_session::SessionRepository>,
+) -> Inventory {
+    let directory = otto_session::transcript_stem_path(parent);
+    let suffix = super::transcript_suffix(sessions);
     let mut result = Inventory {
         complete: true,
         ..Inventory::default()
@@ -112,7 +130,7 @@ pub fn inventory(parent: &Path) -> Inventory {
     let mut scan_bytes = 0;
     for name in names {
         let path = directory.join(&name);
-        if path.extension().and_then(|extension| extension.to_str()) != Some("jsonl") {
+        if !name.ends_with(suffix) {
             continue;
         }
         if let Some(counter) = name
@@ -144,7 +162,8 @@ pub fn inventory(parent: &Path) -> Inventory {
             if bytes.len() as u64 > MAX_CHILD_BYTES {
                 return Err("child grew beyond scan limit".into());
             }
-            let (decoded, messages) = otto_session::Store::decode_recovery_bytes(&bytes)
+            let jsonl = super::transcript_jsonl(sessions, &path, &bytes)?;
+            let (decoded, messages) = otto_session::Store::decode_recovery_bytes(&jsonl)
                 .map_err(|error| error.to_string())?;
             let mut has_spec = false;
             for entry in &decoded.entries {
@@ -215,7 +234,7 @@ pub fn inventory(parent: &Path) -> Inventory {
                 .and_then(|id| id.parse::<u64>().ok());
             if counter.is_none()
                 || child_id.is_empty()
-                || path.file_stem().and_then(|name| name.to_str())
+                || otto_session::transcript_stem(&name)
                     != Some(format!("{}-{child_id}", record.task_id).as_str())
             {
                 return Err("task/header/filename identity mismatch".into());

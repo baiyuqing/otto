@@ -23,8 +23,11 @@ See the [user manual](docs/user-manual.md) for current behavior and the
   plaintext. Only transcripts are encrypted: tools, MCP, plugins, sub-agents,
   memory, approvals, scheduled tasks, `/new`, archive, delete and the other
   slash commands work as without a passphrase, and session sidecar files stay
-  plaintext. Fork, workflows and on-disk sub-agent transcripts are not yet
-  available in this mode, and existing plaintext sessions are unchanged.
+  plaintext. Sub-agent transcripts are written encrypted beside the session
+  transcript, with a key derived from the session's key, and `/fork` writes a
+  new encrypted transcript. Workflows and resuming an interrupted sub-agent are
+  not yet available in this mode, and existing plaintext sessions are
+  unchanged.
 
 ## Weekly archive
 

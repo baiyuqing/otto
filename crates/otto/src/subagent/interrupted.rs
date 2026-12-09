@@ -11,8 +11,8 @@
 use std::path::{Path, PathBuf};
 
 mod inventory;
-pub use inventory::inventory;
 pub(crate) use inventory::open_validated;
+pub use inventory::{inventory, inventory_with};
 
 use otto_core::model::{Message, Role};
 use otto_core::session::context::pending_tool_calls;
@@ -62,18 +62,58 @@ pub struct ChildRecord {
 /// yields no records. A file that does not decode, or carries no
 /// `otto.task_spec` entry, is skipped. Never repairs or writes.
 pub fn scan(children_dir: &Path) -> Vec<ChildRecord> {
+    scan_with(children_dir, None)
+}
+
+/// [`scan`] of the child transcripts `sessions` writes, such as encrypted
+/// `*.jsonl.ottoenc` files. `None` reads plaintext `*.jsonl` files.
+pub fn scan_with(
+    children_dir: &Path,
+    sessions: Option<&dyn otto_session::SessionRepository>,
+) -> Vec<ChildRecord> {
     let Ok(entries) = std::fs::read_dir(children_dir) else {
         return Vec::new();
     };
+    let suffix = transcript_suffix(sessions);
     let mut records: Vec<ChildRecord> = entries
         .filter_map(Result::ok)
         .map(|entry| entry.path())
-        .filter(|path| path.extension().and_then(|ext| ext.to_str()) == Some("jsonl"))
-        .filter_map(|path| scan_one(&path))
+        .filter(|path| {
+            path.file_name()
+                .and_then(|name| name.to_str())
+                .is_some_and(|name| name.ends_with(suffix))
+        })
+        .filter_map(|path| scan_one(&path, sessions))
         .collect();
     records.sort_by_key(|record| task_counter(&record.task_id));
     records
 }
+
+/// The file-name suffix of the child transcripts `sessions` writes.
+pub(crate) fn transcript_suffix(
+    sessions: Option<&dyn otto_session::SessionRepository>,
+) -> &'static str {
+    sessions.map_or(otto_session::PLAINTEXT_TRANSCRIPT_SUFFIX, |sessions| {
+        sessions.transcript_suffix()
+    })
+}
+
+/// The Pi JSONL of the child transcript `path` from its file `bytes`.
+pub(crate) fn transcript_jsonl<'a>(
+    sessions: Option<&dyn otto_session::SessionRepository>,
+    path: &Path,
+    bytes: &'a [u8],
+) -> Result<std::borrow::Cow<'a, [u8]>, String> {
+    match sessions {
+        Some(sessions) => sessions.transcript_jsonl(path, bytes),
+        None => Ok(std::borrow::Cow::Borrowed(bytes)),
+    }
+}
+
+/// The error for repairing or resuming an interrupted encrypted child; the
+/// recovery of interrupted encrypted transcripts is not implemented.
+pub(crate) const ENCRYPTED_CHILD_RECOVERY_UNAVAILABLE: &str =
+    "recovery of an interrupted encrypted sub-agent transcript is unavailable";
 
 /// The numeric part of a `t<n>` task id, `0` for anything else, only used to
 /// order [`scan`]'s results.
@@ -83,9 +123,30 @@ fn task_counter(id: &str) -> u64 {
         .unwrap_or(0)
 }
 
-fn scan_one(path: &Path) -> Option<ChildRecord> {
-    let (raw_entries, messages) = otto_session::Store::read_entries(path).ok()?;
+fn scan_one(
+    path: &Path,
+    sessions: Option<&dyn otto_session::SessionRepository>,
+) -> Option<ChildRecord> {
+    let (raw_entries, messages) = read_transcript(sessions, path).ok()?;
     record_from_entries(path, &raw_entries, &messages)
+}
+
+/// The entries and messages of the transcript `path`, read through
+/// `sessions`; `None` reads a plaintext `*.jsonl` transcript.
+pub(crate) fn read_transcript(
+    sessions: Option<&dyn otto_session::SessionRepository>,
+    path: &Path,
+) -> Result<
+    (
+        Vec<otto_core::session::PiEntry>,
+        Vec<otto_core::model::Message>,
+    ),
+    String,
+> {
+    match sessions {
+        Some(sessions) => sessions.read_transcript(path),
+        None => otto_session::Store::read_entries(path).map_err(|error| error.to_string()),
+    }
 }
 
 fn record_from_entries(
@@ -191,6 +252,12 @@ fn record_from_entries(
 /// appending a stand-in tool result, and appends an `otto.task_result` entry
 /// with status [`INTERRUPTED_STATUS`] and an empty error.
 pub(crate) fn mark_interrupted(path: &Path) -> Result<(), String> {
+    if path
+        .to_string_lossy()
+        .ends_with(otto_session::PASSPHRASE_TRANSCRIPT_SUFFIX)
+    {
+        return Err(ENCRYPTED_CHILD_RECOVERY_UNAVAILABLE.into());
+    }
     let parent = path
         .parent()
         .ok_or("child has no parent directory")?

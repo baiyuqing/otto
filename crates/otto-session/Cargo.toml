@@ -14,7 +14,7 @@ workspace = true
 test-support = []
 # Developer-only draft; never enabled by shipped frontends before signed-Mac
 # acceptance. Neither this API nor its wire encoding is a production contract.
-draft-encrypted-sessions = ["dep:argon2", "dep:chacha20poly1305", "dep:getrandom", "dep:zeroize"]
+draft-encrypted-sessions = ["dep:argon2", "dep:chacha20poly1305", "dep:getrandom", "dep:hkdf", "dep:zeroize"]
 
 [dependencies]
 otto-core.workspace = true
@@ -22,6 +22,7 @@ otto-platform.workspace = true
 async-trait.workspace = true
 argon2 = { workspace = true, optional = true }
 chacha20poly1305 = { workspace = true, optional = true }
+hkdf = { workspace = true, optional = true }
 getrandom = { workspace = true, optional = true }
 zeroize = { workspace = true, optional = true }
 chrono = { workspace = true, features = ["clock", "std"] }

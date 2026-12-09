@@ -718,7 +718,7 @@ fn credential_handling_policy_keeps_secret_values_out_of_model_context() {
 #[test]
 fn redaction_policy_explains_hidden_content_and_prevents_placeholder_workarounds() {
     let prompt = system_prompt_for(
-        &definitions(&["find", "read", "write", "edit", "bash"]),
+        &definitions(&["read", "write", "edit", "bash"]),
         off(),
         "",
         "",

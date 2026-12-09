@@ -93,21 +93,6 @@ fn edit_edits_array_items_are_renamed_both_ways() {
 }
 
 #[test]
-fn find_maps_to_glob_with_absolute_path() {
-    let tool = forward("find", json!({"pattern": "*.rs", "path": "crates"}));
-    assert_eq!(tool.name, "Glob");
-    assert_eq!(tool.input, json!({"pattern": "*.rs", "path": "/ws/crates"}));
-    assert_eq!(
-        reverse(
-            "find",
-            json!({}),
-            json!({"pattern": "*.rs", "path": "/ws/crates"})
-        ),
-        json!({"pattern": "*.rs", "path": "crates"})
-    );
-}
-
-#[test]
 fn absolute_path_stays_unchanged_going_to_claude() {
     let tool = forward("read", json!({"path": "/etc/hosts"}));
     assert_eq!(tool.input, json!({"file_path": "/etc/hosts"}));
@@ -117,10 +102,6 @@ fn absolute_path_stays_unchanged_going_to_claude() {
 fn workspace_path_reverses_to_dot() {
     assert_eq!(
         reverse("read", json!({}), json!({"file_path": "/ws"})),
-        json!({"path": "."})
-    );
-    assert_eq!(
-        reverse("find", json!({}), json!({"path": "/ws"})),
         json!({"path": "."})
     );
 }
@@ -193,15 +174,7 @@ fn unmapped_tool_passes_both_ways_unchanged() {
 #[test]
 fn non_object_arguments_do_not_panic() {
     for arguments in [json!(null), json!("text"), json!([1, 2]), json!(7)] {
-        for tool in [
-            "bash",
-            "read",
-            "write",
-            "edit",
-            "find",
-            "mcp_call_tool",
-            "skill",
-        ] {
+        for tool in ["bash", "read", "write", "edit", "mcp_call_tool", "skill"] {
             let _ = forward(tool, arguments.clone());
         }
     }

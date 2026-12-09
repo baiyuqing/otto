@@ -577,9 +577,10 @@ capability.
       … +3 lines (Ctrl+O)
   ```
 
-  The argument is `path` for `read`, `write`, `edit` and `ls`, `url` for
-  `web_fetch`, `query` for `web_search`, `name` for `skill`, `command` for
-  `bash`, and `"pattern" in path` for `find` (and for `grep` in older transcripts).
+  The argument is `path` for `read`, `write`, and `edit`, `url` for
+  `web_fetch`, `query` for `web_search`, `name` for `skill`, and `command` for
+  `bash`. Older transcripts still show `path` for `ls` and `"pattern" in path`
+  for `find` and `grep`.
   Only its first line is shown, cut
   after 2 terminal rows with `…`. Other tools show their name only; raw
   arguments appear only in the `Ctrl+O` view. Result rows are cut to one

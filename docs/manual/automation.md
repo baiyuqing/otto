@@ -80,6 +80,10 @@ and no run is stored. Files that cannot be used are listed as diagnostics by
 `workflow_definition_warning` at each start. The current sandbox remains
 authoritative and a tool that no longer exists fails closed.
 
+If an existing agent tool allowlist names the retired `ls` or `find` tools,
+remove those names. Add `bash` only if the agent should be allowed to run shell
+commands for file discovery; its write policy and sandbox still apply.
+
 ### Write policies limit edit, write and Bash
 
 Agent definitions may declare a write policy in `AGENT.md` frontmatter:
@@ -88,7 +92,7 @@ Agent definitions may declare a write policy in `AGENT.md` frontmatter:
 ---
 name: planner
 description: Propose edits without changing files.
-tools: read, find, ls
+tools: read, bash
 write_policy: propose_only
 ---
 ```
@@ -97,7 +101,7 @@ write_policy: propose_only
 ---
 name: executor
 description: Apply approved edits under owned paths.
-tools: read, find, ls, edit, write, bash
+tools: read, edit, write, bash
 write_policy: owned_paths
 write_paths: crates/otto/**, docs/**
 ---
@@ -332,7 +336,7 @@ in either file.
 ---
 name: review
 description: Review repository documentation without modifying files.
-tools: read, find
+tools: read
 write_policy: read_only
 ---
 Read README.md first. Review the documentation relevant to the run input.

@@ -15,8 +15,6 @@ const BASE_SAFETY: &[(&str, RetrySafety)] = &[
     crate::tool::read::READ_RETRY,
     crate::tool::write::WRITE_RETRY,
     crate::tool::edit::EDIT_RETRY,
-    crate::tool::ls::LS_RETRY,
-    crate::tool::find::FIND_RETRY,
     crate::tool::bash::BASH_RETRY,
     crate::tool::skill::SKILL_RETRY,
     crate::tool::memory::MEMORY_SEARCH_RETRY,
@@ -148,8 +146,6 @@ mod tests {
     fn only_read_only_tools_are_replayable() {
         for name in [
             "read",
-            "ls",
-            "find",
             "memory_search",
             "agent_status",
             "remind_status",

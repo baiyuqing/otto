@@ -285,7 +285,6 @@ not the Claude transcript format. `permission_mode`, `effort` and
 | `bash` | `Bash` | none |
 | `read`, `write` | `Read`, `Write` | `path` becomes absolute `file_path` |
 | `edit` | `Edit` | `file_path`; `old_text`, `new_text` become `old_string`, `new_string` |
-| `find` | `Glob` | absolute `path` |
 | `mcp_call_tool` | the MCP tool's own name | `tool_input` is the call arguments |
 
 **Responses.** The exit code and the JSON on exit 0 are handled per event.

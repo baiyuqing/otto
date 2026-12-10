@@ -221,7 +221,32 @@ fn tool_lines(entry: &Entry, details: bool, width: usize) -> Vec<Line<'static>> 
             result_style,
         );
     }
-    if !entry.tool_args.is_empty() {
+    if entry.tool_name == "run_process" {
+        if let Ok(call) = serde_json::from_str::<tool_content::ProcessInvocation>(&entry.tool_args)
+        {
+            push_result(
+                &mut lines,
+                format!("Program: {}", tool_content::process_word(&call.program)),
+                false,
+                result_style,
+            );
+            if call.args.is_empty() {
+                push_result(&mut lines, "Arguments: (none)".into(), false, result_style);
+            }
+            for (index, arg) in call.args.iter().enumerate() {
+                push_result(
+                    &mut lines,
+                    format!(
+                        "Argument {}: {}",
+                        index + 1,
+                        tool_content::process_word(arg)
+                    ),
+                    false,
+                    result_style,
+                );
+            }
+        }
+    } else if !entry.tool_args.is_empty() {
         for line in escape_plain_text(&args).split('\n') {
             push_result(&mut lines, line.to_string(), false, result_style);
         }

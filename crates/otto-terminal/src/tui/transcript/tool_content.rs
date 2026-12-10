@@ -152,9 +152,44 @@ fn header_lines(entry: &Entry, marker_style: Style, width: usize) -> Vec<Line<'s
     cut
 }
 
-/// The one argument shown after the tool name, from a fixed list of fields.
-/// Other tools show no argument; raw arguments are never displayed.
+#[derive(serde::Deserialize)]
+pub(super) struct ProcessInvocation {
+    pub(super) program: String,
+    pub(super) args: Vec<String>,
+}
+
+impl ProcessInvocation {
+    fn preview(&self) -> String {
+        std::iter::once(self.program.as_str())
+            .chain(self.args.iter().map(String::as_str))
+            .map(|word| {
+                if !word.is_empty()
+                    && word
+                        .chars()
+                        .all(|ch| ch.is_alphanumeric() || "_./-+=:@%".contains(ch))
+                {
+                    word.to_owned()
+                } else {
+                    process_word(word)
+                }
+            })
+            .collect::<Vec<_>>()
+            .join(" ")
+    }
+}
+
+/// Quote a literal program or argument for display, not for shell execution.
+pub(super) fn process_word(word: &str) -> String {
+    escape_single_line_text(&serde_json::Value::String(word.to_owned()).to_string())
+}
+
+/// The preview after the tool name, built from known presentation fields.
 fn main_argument(entry: &Entry) -> Option<String> {
+    if entry.tool_name == "run_process" {
+        return serde_json::from_str::<ProcessInvocation>(&entry.tool_args)
+            .ok()
+            .map(|call| call.preview());
+    }
     let args = serde_json::from_str::<serde_json::Value>(&entry.tool_args).unwrap_or_default();
     let field = |key: &str| {
         args.get(key)
@@ -209,9 +244,21 @@ fn succeeded_rows(entry: &Entry, base: Style) -> Vec<Row> {
     };
     match entry.tool_name.as_str() {
         "edit" | "write" => edit_rows(output, base),
-        "bash" => {
+        "bash" | "run_process" => {
             let output = ToolOutput::of(entry);
-            capped(output.success_lines(), OUTPUT_LINE_CAP, base)
+            let mut rows = capped(output.success_lines(), OUTPUT_LINE_CAP, base);
+            if entry.tool_name == "run_process" {
+                let status = output.exit.unwrap_or_else(|| "completed".into());
+                rows.insert(
+                    0,
+                    Row {
+                        text: status,
+                        style: base,
+                        hint: false,
+                    },
+                );
+            }
+            rows
         }
         "read" => summary(read_summary(output)),
         "update_plan" => summary(first_line(output).unwrap_or(NO_OUTPUT).to_owned()),
@@ -375,8 +422,8 @@ impl ToolOutput {
             stdout_bytes: 0,
             stderr_bytes: 0,
         };
-        // Only `bash` has sections; other tools' text is plain.
-        if entry.tool_name != "bash" {
+        // Process tools share the same section and metadata format.
+        if !matches!(entry.tool_name.as_str(), "bash" | "run_process") {
             parsed.plain = output_lines(&entry.tool_output);
             return parsed;
         }

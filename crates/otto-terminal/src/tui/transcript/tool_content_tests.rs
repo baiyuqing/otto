@@ -33,6 +33,61 @@ fn call(name: &str, args: &str, output: &str) -> Entry {
     }
 }
 
+#[test]
+fn run_process_keeps_its_command_preview_when_it_finishes() {
+    let mut entry = call(
+        "run_process",
+        r#"{"program":"cargo","args":["test","-p","otto-terminal"]}"#,
+        "stdout_bytes: 0\nstderr_bytes: 0\nstdout_log: logs/test.log\nexit_code: 0",
+    );
+    let header = "⏺ run_process(cargo test -p otto-terminal)";
+    entry.tool_done = false;
+    assert_eq!(compact(&entry, 80), [header, "  ⎿ running"]);
+    entry.tool_done = true;
+    assert_eq!(
+        compact(&entry, 80),
+        [header, "  ⎿ exit_code: 0", "    (No output)"]
+    );
+    entry.tool_error = true;
+    entry.tool_output = "exit_code: 1".into();
+    assert_eq!(compact(&entry, 80)[1], "  ⎿ error · exit_code: 1");
+}
+
+#[test]
+fn run_process_details_preserve_the_literal_argument_boundaries() {
+    let args = serde_json::json!({
+        "program": "printf",
+        "args": ["a b", "|", "", "line\n\u{1b}", "x".repeat(100)],
+        "justification": "not a command argument",
+    });
+    let mut entry = call("run_process", &args.to_string(), "");
+    entry.tool_done = false;
+    let wide = compact(&entry, 200).join("\n");
+    assert!(
+        wide.contains(r#"printf "a b" "|" "" "line\n\u001b""#),
+        "{wide}"
+    );
+    let narrow = compact(&entry, 40);
+    assert_eq!(narrow.len(), 3);
+    assert!(narrow[..2].join("").contains('…'));
+    let details = entry_lines(&entry, true, 200)
+        .iter()
+        .map(row_text)
+        .collect::<Vec<_>>()
+        .join("\n");
+    for text in [
+        r#"Program: "printf""#,
+        r#"Argument 1: "a b""#,
+        r#"Argument 2: "|""#,
+        r#"Argument 3: """#,
+    ] {
+        assert!(details.contains(text), "{details}");
+    }
+    assert!(details.contains(&"x".repeat(100)));
+    assert!(!details.contains('\u{1b}'));
+    assert!(!details.contains("not a command argument"));
+}
+
 const TWO_HUNKS: &str = "edited src/a.rs\n@@ -8,3 +8,4 @@\n ctx\n-old\n+new1\n+new2\n tail\n@@ -98,2 +99,2 @@\n a\n-b\n+c";
 
 #[test]

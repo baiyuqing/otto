@@ -8,6 +8,9 @@ See the [user manual](docs/user-manual.md) for current behavior and the
 
 ### Week of 2026-12-07
 
+- TUI cards preview `run_process` commands while running and retain the preview
+  alongside the exit status when finished. Press Ctrl+O to inspect literal arguments.
+
 - The idle local TUI batches consecutive text submissions into one prompt
   after one second of quiet. Esc brings pending text back for editing.
 

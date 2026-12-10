@@ -57,7 +57,11 @@ impl<P: Provider, T: ToolExecutor, S: Session> Agent<P, T, S> {
             attempt,
             tool_name: block.tool_name.clone(),
             tool_call_id: block.tool_call_id.clone(),
-            arguments: arguments.get().to_owned(),
+            arguments: self
+                .redactor
+                .redact_json_strings(arguments.get())
+                .get()
+                .to_owned(),
         });
         let mut admission_denial =
             crate::tool::redaction::argument_error(&block.tool_name, arguments.get())

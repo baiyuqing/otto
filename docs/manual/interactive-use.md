@@ -588,30 +588,33 @@ behavior.
   `web_fetch`, `query` for `web_search`, `name` for `skill`, and `command` for
   `bash`. Older transcripts still show `path` for `ls` and `"pattern" in path`
   for `find` and `grep`.
-  Only its first line is shown, cut
-  after 2 terminal rows with `…`. Other tools show their name only; raw
-  arguments appear only in the `Ctrl+O` view. Result rows are cut to one
+  For `run_process`, the preview shows the requested executable and literal
+  arguments, even while the call is running. Whitespace and shell punctuation
+  are quoted for display, not for shell execution. Previews are cut after two
+  terminal rows with `…`. Other tools show their name only; their arguments
+  appear in the `Ctrl+O` view. Result rows are cut to one
   terminal row each with `…`, and control characters are escaped.
   - `edit` and `write` show `Added N lines, removed M lines`, then the diff
     with line numbers (new-file numbers for added and context rows, old-file
     numbers for removed rows), green `+` and red `-` rows, `...` between hunks,
     and notes the tool appended. At most 12 diff and note rows are shown.
-  - `bash` shows the `stdout` lines, then the `stderr` lines (at most 4), or
-    `(No output)`. The exit status of a successful command and log paths are
-    not shown. Session history keeps only the byte counts of a command's
-    output, so a call loaded from history (after a resume or session switch)
-    shows `stdout N bytes · stderr M bytes` instead of the lines.
+  - `run_process` shows the exit status, then `stdout` and `stderr` (at most
+    four output lines), or `(No output)`. Legacy `bash` cards use the same
+    output preview but omit the successful exit status. Neither preview shows
+    log paths. A call loaded from session history shows the stored byte counts
+    (`stdout N bytes · stderr M bytes`) instead of output lines.
   - `read` shows `Read N lines`. `update_plan`, `skill` and `list_models` show
     one summary row. Every other tool shows up to 4 non-empty output lines, or
     `(No output)`.
   - A result with more lines than the cap ends with `… +K lines (Ctrl+O)`.
   - A running call shows `running`. A failed, cancelled or uncertain call
     shows `error`, `cancelled` or `effect unknown` (in red, or bold yellow for
-    an uncertain effect) with the exit status of `bash`, then up to 4 lines of
+    an uncertain effect) with the exit status of `run_process` or `bash`, then up to 4 lines of
     its error output.
 
-  Press `Ctrl+O` to show the full recorded arguments, output and colored file
-  diffs, the full invocation ID and original provider call ID, and the locally
+  Press `Ctrl+O` to show recorded arguments (program and numbered literal
+  arguments for `run_process`), output and colored file diffs, the full
+  invocation ID and original provider call ID, and the locally
   observed elapsed time, frozen at the tool's terminal result, including errors
   and cancellation; press it again to return. Retried attempts
   restart the execution clock within the same logical invocation. Timing is

@@ -172,11 +172,12 @@ gates, generated skills and model configuration changes. Pending requests surviv
 `~/.otto/approvals.db`. A decision and the outcome of applying it are separate:
 approving an operation does not mean it has succeeded.
 
-The model knows the `request_approval` tool and decides when it needs your
-confirmation of a concrete plan or approach. The tool waits for your decision
-and optional feedback. Later tool calls in that same batch do not run; the model
-must consider your answer first. A plan confirmation gives no additional
-sandbox or external-tool permission. Mandatory domain checks still apply.
+Otto asks for plan confirmation and ordinary choices in the conversation and
+waits for your reply. If you ask for a plan in the workspace, it writes the plan
+there and shows it in the conversation before asking. It reserves model-initiated
+approval dialogs for required sandbox permissions, using the sandbox's own
+approval flow. A chat reply grants no additional tool or sandbox permission.
+Mandatory runtime and domain reviews still follow their own approval flows.
 
 - TUI: one centered approval panel is shown at a time over the conversation.
   **Approve** is selected on the left by default and **Deny** is on the right;

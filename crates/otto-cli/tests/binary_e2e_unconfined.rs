@@ -176,7 +176,11 @@ fn bash_stdout_and_log_excerpts_reach_the_next_wire_request_only() {
     assert!(history.contains("exit_code: 0"), "{history}");
     assert!(!history.contains("copper-bookmark"), "{history}");
     assert_eq!(tool_output(&requests[2], "read-probe"), "copper-bookmark\n");
-    assert!(tool_output(&requests[3], "read-probe").contains("Excerpt omitted"));
+    let read_history = tool_output(&requests[3], "read-probe");
+    assert!(
+        read_history.contains("Read Bash log excerpt"),
+        "{read_history}"
+    );
     assert!(!requests[3].contains("copper-bookmark"));
 }
 

@@ -69,7 +69,7 @@ impl<P: Provider, T: ToolExecutor, S: Session> Agent<P, T, S> {
             && let Some(limit) = self.options.max_tool_calls
             && self
                 .admitted_tool_calls
-                .fetch_update(Ordering::Relaxed, Ordering::Relaxed, |used| {
+                .try_update(Ordering::Relaxed, Ordering::Relaxed, |used| {
                     (used < limit).then(|| used + 1)
                 })
                 .is_err()

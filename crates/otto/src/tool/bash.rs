@@ -44,7 +44,11 @@ use otto_platform::fsops::root::Root;
 
 mod approvals;
 mod execute;
+mod process_tool;
 mod review;
+pub use process_tool::process_definition;
+pub(crate) use process_tool::{PROCESS_RETRY, ProcessTool};
+const PROCESS_NAME: &str = "run_process";
 mod tool_impl;
 
 /// An elevated-command approval request decoded from a `bash` error result.
@@ -208,6 +212,7 @@ pub(crate) struct BashTool {
     output_logs: Arc<Logs>,
     executor: Arc<dyn CommandExecutor>,
     shell: String,
+    process_argv: Option<Vec<String>>,
     environment: Vec<String>,
     timeout: Duration,
     cancellation_grace: Duration,
@@ -331,6 +336,7 @@ impl BashTool {
             ),
             executor,
             shell: shell.to_owned(),
+            process_argv: None,
             environment,
             timeout,
             cancellation_grace,
@@ -371,11 +377,13 @@ impl BashTool {
 
     fn request(&self, command: &str, environment: &[String]) -> Request {
         Request {
-            argv: vec![
-                self.shell.clone(),
-                SHELL_FLAGS.to_owned(),
-                command.to_owned(),
-            ],
+            argv: self.process_argv.clone().unwrap_or_else(|| {
+                vec![
+                    self.shell.clone(),
+                    SHELL_FLAGS.to_owned(),
+                    command.to_owned(),
+                ]
+            }),
             dir: self.workspace_root.clone(),
             env: environment.to_vec(),
             report_denials: true,

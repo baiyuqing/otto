@@ -102,11 +102,16 @@ fn sigkill_during_a_tool_call_leaves_a_session_that_reopens_with_the_call_marked
  {
     let home = tempfile::tempdir().expect("home");
     let workspace = tempfile::tempdir().expect("workspace");
+    std::fs::write(
+        workspace.path().join("Makefile"),
+        "check:\n\t@echo ran >> ran.txt; exec sleep 30\n",
+    )
+    .unwrap();
     let (base_url, _requests) = serve(Script {
         replies: vec![tool_call_reply(
             "call-1",
-            "bash",
-            r#"{"command":"echo ran >> ran.txt; sleep 30"}"#,
+            "run_process",
+            r#"{"program":"make","args":["check"]}"#,
         )],
         served: Arc::new(AtomicUsize::new(0)),
     });
@@ -120,15 +125,15 @@ fn sigkill_during_a_tool_call_leaves_a_session_that_reopens_with_the_call_marked
         "the session file to appear",
     );
     wait_for(
-        || has_tool_call(&session_path, "bash").then_some(()),
+        || has_tool_call(&session_path, "run_process").then_some(()),
         Duration::from_secs(10),
-        "the bash toolCall to be recorded",
+        "the process toolCall to be recorded",
     );
     let evidence = workspace.path().join("ran.txt");
     wait_for(
         || evidence.exists().then_some(()),
         Duration::from_secs(10),
-        "the bash command to start",
+        "the process to start",
     );
 
     // SAFETY: `child.id()` is this test's own spawned `otto` subprocess.
@@ -148,7 +153,7 @@ fn sigkill_during_a_tool_call_leaves_a_session_that_reopens_with_the_call_marked
         "the dangling tool call is answered when the session is reopened"
     );
     assert_eq!(last.blocks[0].tool_call_id, "call-1");
-    // A bash call has a durable operation record, so the repair text names
+    // A process call has a durable operation record, so the repair text names
     // that record rather than saying the call may have run.
     assert!(
         last.blocks[0]

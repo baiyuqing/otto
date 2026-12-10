@@ -76,7 +76,7 @@ impl Builder {
             if let Some(excluded) = &self.excluded_commands {
                 tool = tool.with_excluded_commands(Arc::clone(excluded));
             }
-            tools.push(Box::new(tool));
+            tools.push(Box::new(bash::ProcessTool::new(tool)));
         }
         let redactor = self.boundary_redactor(Some(runtime));
         if session.handle().supports_recall() && redactor.allows_dynamic_content() {

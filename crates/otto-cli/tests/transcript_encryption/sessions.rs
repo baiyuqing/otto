@@ -24,7 +24,7 @@ fn encrypted_repl_runs_tools_and_resumes_the_tool_transcript() {
         .iter()
         .filter_map(|tool| tool["function"]["name"].as_str())
         .collect();
-    for name in ["read", "bash", "write", "edit"] {
+    for name in ["read", "run_process", "write", "edit"] {
         assert!(
             tools.contains(&name),
             "encrypted session omitted the {name} tool"
@@ -390,14 +390,19 @@ fn an_encrypted_transcript_killed_during_a_tool_call_reopens_like_plaintext() {
     let fixture = fixture_with(vec![
         tool_call_reply(
             "call-1",
-            "bash",
-            r#"{"command":"echo ran >> ran.txt; sleep 30"}"#,
+            "run_process",
+            r#"{"program":"make","args":["check"]}"#,
         ),
         text_reply(SECOND_REPLY),
     ]);
     let Fixture {
         home, workspace, ..
     } = &fixture;
+    fs::write(
+        workspace.join("Makefile"),
+        "check:\n\t@echo ran >> ran.txt; exec sleep 30\n",
+    )
+    .unwrap();
     let mut child = command(home, workspace, Some(PASSPHRASE), None)
         .args(["--sandbox", "off", "--prompt", FIRST_PROMPT])
         .stdin(Stdio::null())
@@ -475,12 +480,12 @@ fn an_encrypted_sub_agent_killed_during_a_tool_call_is_recovered_and_resumed() {
     const RESUME_PROMPT: &str = "synthetic child resume prompt marker";
     let child_call = format!(r#"{{"prompt":"{CHILD_PROMPT}"}}"#);
     let resume_call = format!(r#"{{"resume":"t1","prompt":"{RESUME_PROMPT}"}}"#);
-    let sleep = r#"{"command":"echo ran >> ran.txt; sleep 30"}"#;
-    // The parent and the child take the two Bash calls in either order.
+    let sleep = r#"{"program":"make","args":["check"]}"#;
+    // The parent and child take the two process calls in either order.
     let mut replies = vec![
         tool_call_reply("call-agent", "agent", &child_call),
-        tool_call_reply("call-1", "bash", sleep),
-        tool_call_reply("call-2", "bash", sleep),
+        tool_call_reply("call-1", "run_process", sleep),
+        tool_call_reply("call-2", "run_process", sleep),
         tool_call_reply("call-resume", "agent", &resume_call),
     ];
     replies.extend((0..8).map(|_| text_reply(SECOND_REPLY)));
@@ -488,6 +493,11 @@ fn an_encrypted_sub_agent_killed_during_a_tool_call_is_recovered_and_resumed() {
     let Fixture {
         home, workspace, ..
     } = &fixture;
+    fs::write(
+        workspace.join("Makefile"),
+        "check:\n\t@echo ran >> ran.txt; exec sleep 30\n",
+    )
+    .unwrap();
     let mut child = command(home, workspace, Some(PASSPHRASE), None)
         .args(["--sandbox", "off", "--prompt", FIRST_PROMPT])
         .stdin(Stdio::null())

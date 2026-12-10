@@ -604,7 +604,7 @@ fn gh_effect(args: &[String]) -> Option<Effect> {
 }
 
 /// Effect of one command given as its full word list.
-fn effect(words: &[String]) -> Option<Effect> {
+pub(crate) fn effect(words: &[String]) -> Option<Effect> {
     let program = program_name(words.first()?);
     let args = &words[1..];
     if program == "command" {

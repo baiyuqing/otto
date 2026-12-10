@@ -308,15 +308,20 @@ fn a_program_the_tui_starts_does_not_inherit_the_token() {
 }
 
 #[test]
-fn a_bash_tool_call_does_not_see_the_token() {
+fn a_process_tool_call_does_not_see_the_token() {
     let fixture = Fixture::new(vec![
         tool_call_reply(
             "call-1",
-            "bash",
-            r#"{"command":"printenv OSC7577_TOKEN > token-seen.txt; echo recorded"}"#,
+            "run_process",
+            r#"{"program":"make","args":["check"]}"#,
         ),
         text_reply("all done"),
     ]);
+    std::fs::write(
+        fixture.workspace.path().join("Makefile"),
+        "check:\n\t@printenv OSC7577_TOKEN > token-seen.txt || test $$? -eq 1\n",
+    )
+    .expect("write process fixture");
     let output = fixture
         .command(Some(TOKEN), "repl")
         .args(["--sandbox", "off", "--prompt", "run the tool call"])
@@ -328,8 +333,8 @@ fn a_bash_tool_call_does_not_see_the_token() {
         String::from_utf8_lossy(&output.stderr)
     );
     let seen = std::fs::read_to_string(fixture.workspace.path().join("token-seen.txt"))
-        .expect("the bash command ran");
-    assert_eq!(seen, "", "the bash tool inherited the token");
+        .expect("the process ran");
+    assert_eq!(seen, "", "the process tool inherited the token");
     assert!(!String::from_utf8_lossy(&output.stdout).contains(TOKEN));
     assert!(!String::from_utf8_lossy(&output.stderr).contains(TOKEN));
 }

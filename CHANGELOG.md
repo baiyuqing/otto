@@ -8,6 +8,12 @@ See the [user manual](docs/user-manual.md) for current behavior and the
 
 ### Week of 2026-12-07
 
+- The model-facing `bash` tool is replaced by `run_process`, which launches a
+  program with literal arguments and no implicit shell. Ordinary commands, including explicit Bash calls, use default sandbox
+  permissions without per-call approval. Existing effect and permission
+  approval policies still apply. A call can specify a
+  longer deadline for a slow check. Existing transcripts are not rewritten.
+
 - Automatic compaction no longer captures one-step Bash stdout or log excerpts.
   The next ordinary model step still receives them, including after an overflow
   retry. Provider diagnostics record attachment counts without output text.

@@ -72,10 +72,11 @@ fn cancel_ends_a_running_prompt_with_cancelled() {
 fn cancelling_an_active_tool_closes_its_display_as_failed_once() {
     let home = tempfile::tempdir().unwrap();
     let workspace = tempfile::tempdir().unwrap();
+    std::fs::write(workspace.path().join("Makefile"), "check:\n\t@sleep 60\n").unwrap();
     let (base_url, _) = provider_with(vec![tool_call_reply(
         "cancel-tool",
-        "bash",
-        r#"{"command":"sleep 60"}"#,
+        "run_process",
+        r#"{"program":"make","args":["check"]}"#,
     )]);
     configure(home.path(), &base_url);
     let mut client = Client::spawn(home.path(), workspace.path(), "off");

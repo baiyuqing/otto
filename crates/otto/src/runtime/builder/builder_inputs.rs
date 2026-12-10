@@ -112,10 +112,7 @@ impl Builder {
         definitions.extend(self.boundary_memory_definitions(max_output));
         definitions.push(crate::tool::approval::request_definition());
         if self.planned_bash_available() {
-            definitions.push(match self.bash_approvals.is_some() {
-                true => bash::bash_definition_with_approvals(),
-                false => bash::bash_definition(),
-            });
+            definitions.push(bash::process_definition());
         }
         if runtime.is_some() {
             definitions.push(models::list_models_definition());

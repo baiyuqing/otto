@@ -32,7 +32,20 @@ Choose `check` to test sandbox startup and, when selected, GitHub CLI availabili
 does not contact GitHub or verify authentication or network connectivity.
 Choose `save` to write the reviewed configuration.
 
-### `bash` sandbox policy
+<a id="bash-sandbox-policy"></a>
+
+### `run_process` sandbox policy
+
+Otto no longer advertises a built-in `bash` tool. Use `run_process` with a
+program and literal arguments, for example
+`{"program":"make","args":["check"],"timeout_seconds":600}`. Otto does not
+interpret shell operators in arguments. Ordinary calls, including
+`{"program":"/bin/bash","args":["-c","printf hello"]}`, do not require
+per-call approval. Classified effects (such as `git push` or recursive
+deletion), escalation and persistent read grants still use the existing
+approval policies. Shell-pattern exclusions do not apply to this tool. Its default
+execution uses the configured sandbox; the explicit `off` setting remains
+unconfined. Existing transcript entries keep the old tool name.
 
 On macOS, the default is `--sandbox auto`, which means Seatbelt. The sandboxed
 command can write the whole workspace, the admitted linked worktrees and the

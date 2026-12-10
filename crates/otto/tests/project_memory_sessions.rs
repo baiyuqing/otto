@@ -83,6 +83,11 @@ async fn project_memory_is_available_in_a_fresh_session_without_a_reminder() {
         "sed 's/^/field: /' fields.template > fields.generated\n",
     )
     .unwrap();
+    std::fs::write(
+        workspace.path().join("Makefile"),
+        "check:\n\t@sh generate.sh\n",
+    )
+    .unwrap();
     std::fs::write(workspace.path().join("fields.template"), "").unwrap();
     let done = || assistant_text("done", Default::default());
     provider.add_route(match_prompt(CONVENTION), vec![
@@ -118,8 +123,8 @@ async fn project_memory_is_available_in_a_fresh_session_without_a_reminder() {
             ),
             assistant_tool_call(
                 "regenerate",
-                "bash",
-                r#"{"command":"sh generate.sh"}"#,
+                "run_process",
+                r#"{"program":"make","args":["check"]}"#,
                 Default::default(),
             ),
             done(),

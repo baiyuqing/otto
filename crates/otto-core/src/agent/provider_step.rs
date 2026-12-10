@@ -107,10 +107,7 @@ impl<P: Provider, T: ToolExecutor, S: Session> Agent<P, T, S> {
             .complete_normal_provider_attempt(built, state, recall, emit, control)
             .await
         {
-            Ok(response) => {
-                state.settle_next_step_results();
-                return Ok(response);
-            }
+            Ok(response) => return Ok(response),
             Err(failure) => failure,
         };
         if !self.options.compaction.auto
@@ -144,10 +141,7 @@ impl<P: Provider, T: ToolExecutor, S: Session> Agent<P, T, S> {
             .complete_normal_provider_attempt(retry, state, recall, emit, control)
             .await
         {
-            Ok(response) => {
-                state.settle_next_step_results();
-                Ok(response)
-            }
+            Ok(response) => Ok(response),
             Err(AttemptFailure { error, .. }) if is_typed_context_overflow(&error) => {
                 Err(automatic_dispatch_error(
                     OVERFLOW_RETRY_FAILURE_MESSAGE,
@@ -383,7 +377,6 @@ impl<P: Provider, T: ToolExecutor, S: Session> Agent<P, T, S> {
     ) -> Result<Response, AttemptFailure> {
         let OrdinaryRequest {
             request,
-            next_step_results,
             memory_index,
             ..
         } = built;
@@ -487,11 +480,6 @@ impl<P: Provider, T: ToolExecutor, S: Session> Agent<P, T, S> {
                 request,
                 &guarded_request,
             );
-            if next_step_results != crate::diagnostics::NextStepToolResults::default() {
-                diagnostic
-                    .observer()
-                    .next_step_tool_results(next_step_results);
-            }
             if self.options.diagnostics.is_some() {
                 let usage = self
                     .tool_result_usage

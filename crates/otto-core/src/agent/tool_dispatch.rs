@@ -253,8 +253,8 @@ impl<P: Provider, T: ToolExecutor, S: Session> Agent<P, T, S> {
                                     },
                                 )
                             })?;
-                        // The hook text is the whole result for every scope:
-                        // the model, the transcript and the frontend get it.
+                        // The hook text is the whole result: the model, the
+                        // transcript and the frontend get it.
                         execution.result.content = content;
                         execution.result.persisted = None;
                     }
@@ -281,19 +281,9 @@ impl<P: Provider, T: ToolExecutor, S: Session> Agent<P, T, S> {
         }
         let persisted_text = match &execution.result.persisted {
             Some(persisted) => {
-                match persisted.scope {
-                    ToolContentScope::Turn => {
-                        state
-                            .tool_result_overlay
-                            .insert(block.tool_call_id.clone(), execution.result.content.clone());
-                    }
-                    ToolContentScope::NextStep => {
-                        state
-                            .next_step_tool_results
-                            .insert(block.tool_call_id.clone(), execution.result.content.clone());
-                    }
-                    ToolContentScope::Frontend => {}
-                }
+                state
+                    .tool_result_overlay
+                    .insert(block.tool_call_id.clone(), execution.result.content.clone());
                 persisted.text.clone()
             }
             None => execution.result.content.clone(),

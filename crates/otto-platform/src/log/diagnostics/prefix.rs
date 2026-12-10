@@ -1,19 +1,6 @@
 //! Content-free, operation-correlated provider request diagnostics.
 use super::*;
-use otto_core::diagnostics::{NextStepToolResults, PrefixSink, PromptPrefix, ToolResultUsage};
-
-impl Span {
-    pub(super) fn record_next_step_tool_results(&self, projection: NextStepToolResults) {
-        self.log.write(json!({
-            "schema_version": 1,
-            "event": "next_step_tool_results",
-            "session_id": self.session,
-            "task_id": self.task,
-            "operation_id": self.operation,
-            "projection": projection,
-        }));
-    }
-}
+use otto_core::diagnostics::{PrefixSink, PromptPrefix, ToolResultUsage};
 
 impl PrefixSink for Span {
     fn observe_prefix(&self, prefix: PromptPrefix) {
@@ -27,9 +14,6 @@ impl PrefixSink for Span {
 impl Observer for Span {
     fn prefix_sink(&self) -> Option<&dyn otto_core::diagnostics::PrefixSink> {
         Some(self)
-    }
-    fn next_step_tool_results(&self, projection: NextStepToolResults) {
-        self.record_next_step_tool_results(projection);
     }
     fn tool_result_usage(&self, usage: &[ToolResultUsage]) {
         self.log.write(json!({

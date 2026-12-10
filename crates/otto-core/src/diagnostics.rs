@@ -156,14 +156,6 @@ pub trait PrefixSink {
     fn observe_prefix(&self, prefix: PromptPrefix);
 }
 
-/// How pending tool results were projected into the ordinary request before
-/// hooks and redaction. Contains neither output text nor tool call IDs.
-#[derive(Debug, Default, Copy, Clone, PartialEq, Eq, serde::Serialize)]
-pub struct NextStepToolResults {
-    pub tool_results: usize,
-    pub context_messages: usize,
-}
-
 /// Tool-result text at one ordinary provider handoff, grouped by tool.
 /// A missing name groups unregistered tools and groups over the logging cap.
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]
@@ -185,7 +177,6 @@ pub trait Observer: Send + Sync {
     }
     fn activity(&self, _phase: Phase, _bytes: usize, _http_status: Option<u16>) {}
     fn retry(&self, _attempt: u32, _delay_ms: u64, _reason: RetryReason) {}
-    fn next_step_tool_results(&self, _projection: NextStepToolResults) {}
     fn tool_result_usage(&self, _usage: &[ToolResultUsage]) {}
     fn finish(&self, _finish: Finish) {}
     fn abandoned(&self) {}

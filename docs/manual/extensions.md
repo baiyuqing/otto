@@ -365,8 +365,8 @@ is allow/deny; omitted means continue. `arguments` replaces the entire object,
 not outer tool name, before validation/child ownership/authorization. Rewrites
 are audited as append-only `otto.hook.arguments`. `content` replaces the
 result text for the model, the session transcript and the frontend. The
-replacement is the whole result, and a tool's own transcript text and
-next-step excerpt are dropped. The original transcript text is
+replacement is the whole result, and a tool's own transcript text is
+dropped. The original transcript text is
 audited as `otto.hook.result`, and error/effect certainty stays unchanged.
 Context is labeled untrusted.
 Later hooks see earlier rewrites.

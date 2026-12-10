@@ -1,6 +1,8 @@
 use super::*;
-use crate::tool::{PersistedOverride, ToolCall, ToolContentScope, ToolExecution};
+use crate::tool::{PersistedOverride, ToolCall, ToolExecution};
 
+/// `bash` returns its output with no transcript override; `read` returns a
+/// live excerpt with a shorter transcript override.
 struct BashAndRead;
 
 #[async_trait::async_trait]
@@ -16,26 +18,17 @@ impl ToolExecutor for BashAndRead {
     }
 
     async fn execute(&self, call: ToolCall<'_>, _: &dyn OperationControl) -> ToolExecution {
-        let (content, persisted, scope) = match call.name {
-            "bash" => (
-                "bash display only",
-                "exit_code: 0",
-                ToolContentScope::Frontend,
-            ),
-            "read" => (
-                "one-time excerpt",
-                "read record",
-                ToolContentScope::NextStep,
-            ),
+        ToolExecution::completed(match call.name {
+            "bash" => ToolResult {
+                content: "bash output".into(),
+                ..ToolResult::default()
+            },
+            "read" => ToolResult {
+                content: "live excerpt".into(),
+                persisted: Some(PersistedOverride::turn("read record")),
+                ..ToolResult::default()
+            },
             _ => panic!("unexpected test tool"),
-        };
-        ToolExecution::completed(ToolResult {
-            content: content.into(),
-            persisted: Some(PersistedOverride {
-                text: persisted.into(),
-                scope,
-            }),
-            ..ToolResult::default()
         })
     }
 }
@@ -135,7 +128,7 @@ async fn session_with_stored_process_output() -> MemorySession {
 }
 
 #[tokio::test]
-async fn stored_process_output_reaches_the_model_and_excerpts_reach_only_the_next_step() {
+async fn stored_output_reaches_the_model_and_live_text_lasts_for_the_turn() {
     let diagnostics = ToolUsageLog::default();
     let agent = Agent::new(
         FakeProvider::new(vec![
@@ -173,11 +166,10 @@ async fn stored_process_output_reaches_the_model_and_excerpts_reach_only_the_nex
     for request in &requests {
         let texts = tool_texts(request);
         assert_eq!(texts[0], STORED_TEXT);
-        assert!(texts.iter().all(|text| !text.contains("bash display only")));
     }
-    assert_eq!(tool_texts(&requests[1])[1], "exit_code: 0");
-    assert_eq!(tool_texts(&requests[2])[2], "one-time excerpt");
-    assert_eq!(tool_texts(&requests[3])[2], "read record");
+    assert_eq!(tool_texts(&requests[1])[1], "bash output");
+    assert_eq!(tool_texts(&requests[2])[2], "live excerpt");
+    assert_eq!(tool_texts(&requests[3])[2], "live excerpt");
     assert_eq!(tool_texts(&requests[4])[2], "read record");
 
     let usage = diagnostics.0.lock().unwrap();
@@ -190,8 +182,8 @@ async fn stored_process_output_reaches_the_model_and_excerpts_reach_only_the_nex
         );
     }
     for (index, text, repeated) in [
-        (2, "one-time excerpt", 0),
-        (3, "read record", 1),
+        (2, "live excerpt", 0),
+        (3, "live excerpt", 1),
         (4, "read record", 1),
     ] {
         let read = usage[index]
@@ -211,70 +203,13 @@ async fn stored_process_output_reaches_the_model_and_excerpts_reach_only_the_nex
         .map(|block| block.text.as_str())
         .collect();
     assert_eq!(stored_tools[0], STORED_TEXT);
+    assert_eq!(stored_tools[1], "bash output");
     assert_eq!(stored_tools[2], "read record");
-    assert!(!stored_tools.contains(&"one-time excerpt"));
+    assert!(!stored_tools.contains(&"live excerpt"));
     assert!(events.iter().any(|event| matches!(
         event,
-        Event::ToolCallFinished { result, .. } if result.content == "bash display only"
+        Event::ToolCallFinished { result, .. } if result.content == "live excerpt"
     )));
-}
-
-#[tokio::test]
-async fn remote_compaction_does_not_consume_or_capture_a_pending_excerpt() {
-    let agent = Agent::new(
-        FakeProvider::new(vec![
-            Turn::named_tool_call("read", "r1", r#"{"path":"log"}"#),
-            Turn::overflow(),
-            Turn::remote_compaction("checkpoint", "opaque"),
-            Turn::text("done"),
-            Turn::text("later turn"),
-        ])
-        .with_remote_compaction(),
-        BashAndRead,
-        session_with_stored_process_output().await,
-        Options {
-            compaction: CompactionSettings {
-                auto: true,
-                ..CompactionSettings::default()
-            },
-            ..options()
-        },
-    );
-    let cancel = CancellationToken::new();
-    agent.run("begin", &mut |_| {}, &cancel).await.unwrap();
-    agent.run("again", &mut |_| {}, &cancel).await.unwrap();
-
-    let requests = agent.provider().requests();
-    assert_eq!(requests.len(), 5);
-    let has_excerpt = |request: &Request| {
-        request
-            .messages
-            .iter()
-            .flat_map(|message| &message.blocks)
-            .any(|block| block.text.contains("one-time excerpt"))
-    };
-    assert!(has_excerpt(&requests[1]), "failed ordinary handoff");
-    assert!(requests[2].request_remote_compaction);
-    assert!(
-        !has_excerpt(&requests[2]),
-        "checkpoint must see summaries only"
-    );
-    assert!(has_excerpt(&requests[3]), "ordinary retry after checkpoint");
-    let retry = serde_json::to_value(crate::openairesponses::protocol::build_request(
-        &requests[3],
-    ))
-    .expect("Responses wire request");
-    assert!(retry["input"].as_array().unwrap().iter().any(|item| {
-        item["type"] == "message" && item["content"].to_string().contains("one-time excerpt")
-    }));
-    assert!(!has_excerpt(&requests[4]), "later turn");
-    assert!(
-        agent
-            .session()
-            .messages()
-            .iter()
-            .all(|message| !message.text().contains("one-time excerpt"))
-    );
 }
 
 #[tokio::test]

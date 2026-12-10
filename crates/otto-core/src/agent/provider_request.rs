@@ -5,7 +5,6 @@ use super::*;
 pub(super) struct OrdinaryRequest {
     pub(super) request: Request,
     pub(super) estimate: i64,
-    pub(super) next_step_results: crate::diagnostics::NextStepToolResults,
     /// The slot assigned at insertion, carried out of band through the hook
     /// and guard. Neither inserts, removes, nor reorders messages.
     pub(super) memory_index: Option<usize>,
@@ -32,7 +31,6 @@ impl<P: Provider, T: ToolExecutor, S: Session> Agent<P, T, S> {
             self.session.model_messages()
         };
         apply_tool_result_overlay(&mut messages, &state.tool_result_overlay);
-        let next_step_results = state.apply_next_step_results(&mut messages);
         messages = crate::model::project_input_provenance(messages);
         // Message counts before the request-local memory message is inserted:
         // the prefixes ending before the last two user messages recur in the
@@ -110,7 +108,6 @@ impl<P: Provider, T: ToolExecutor, S: Session> Agent<P, T, S> {
         OrdinaryRequest {
             request,
             estimate,
-            next_step_results,
             memory_index,
         }
     }

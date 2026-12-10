@@ -10,11 +10,11 @@
 //! dropped with it, so the tool-result overlay never outlives the turn, and the
 //! per-turn [`ProgressGuard`] starts every turn with no history.
 
-use std::collections::{BTreeMap, HashMap};
+use std::collections::HashMap;
 
 use chrono::{DateTime, TimeDelta, Utc};
 
-use crate::model::{Block, BlockType, Message, Role, zero_time};
+use crate::model::zero_time;
 use crate::provider::ProviderError;
 
 use super::progress::ProgressGuard;
@@ -88,11 +88,6 @@ pub struct RunDispatchState {
     pub summary_warning_sent: bool,
     /// Full redacted tool text, substituted into provider requests only.
     pub tool_result_overlay: HashMap<String, String>,
-    /// Excerpts available only to the next ordinary model step. They are
-    /// removed by [`Self::settle_next_step_results`] when an ordinary provider
-    /// step succeeds; a step that is interrupted or fails leaves them for the
-    /// next ordinary step.
-    pub next_step_tool_results: BTreeMap<String, String>,
     /// The limits that stop a turn making no progress. The turn loop replaces
     /// the default with the one this run's [`super::Options`] configured.
     pub progress: ProgressGuard,
@@ -100,47 +95,6 @@ pub struct RunDispatchState {
     pub batch_has_errors: bool,
     pub tool_call_limit_hit: Option<usize>,
     pub goal_correction: super::goals::GoalCorrection,
-}
-
-impl RunDispatchState {
-    /// Drops the next-step excerpts after an ordinary provider step succeeded.
-    pub(super) fn settle_next_step_results(&mut self) {
-        self.next_step_tool_results.clear();
-    }
-
-    /// Attach pending output only to an ordinary request, reporting any excerpt
-    /// that had to be carried as context because its tool result was compacted.
-    pub(super) fn apply_next_step_results(
-        &self,
-        messages: &mut Vec<Message>,
-    ) -> crate::diagnostics::NextStepToolResults {
-        let mut delivery = crate::diagnostics::NextStepToolResults::default();
-        for (call_id, text) in &self.next_step_tool_results {
-            let result = messages
-                .iter_mut()
-                .filter(|message| message.role == Role::Tool)
-                .flat_map(|message| &mut message.blocks)
-                .find(|block| {
-                    block.block_type == BlockType::ToolResult && block.tool_call_id == *call_id
-                });
-            if let Some(result) = result {
-                result.text.clone_from(text);
-                delivery.tool_results += 1;
-            } else {
-                delivery.context_messages += 1;
-                // Compaction can absorb the call into a checkpoint before
-                // this step runs. Retain the pending excerpt once as context.
-                messages.push(Message {
-                    role: Role::Context,
-                    blocks: vec![Block::text(format!(
-                        "Untrusted tool output from call {call_id}:\n{text}"
-                    ))],
-                    ..Message::default()
-                });
-            }
-        }
-        delivery
-    }
 }
 
 /// Builds the error an automatic dispatch path gives up with, dropping causes

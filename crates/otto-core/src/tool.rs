@@ -55,37 +55,19 @@ impl ToolExecution {
     }
 }
 
-/// How the agent can use the live tool text when a transcript override exists.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
-pub enum ToolContentScope {
-    /// Keep the live result available throughout this turn.
-    #[default]
-    Turn,
-    /// Use the live result on the next ordinary model step only. Compaction
-    /// sees the transcript override and does not consume the live result.
-    NextStep,
-    /// Send the transcript override to the model and show the live text in the frontend.
-    Frontend,
-}
-
-/// The transcript text that replaces a live tool result, and how the agent
-/// uses the live text.
+/// The transcript text that replaces a live tool result. The model keeps the
+/// live text for the rest of the turn; later turns see this text.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct PersistedOverride {
     /// The durable transcript text. An empty string is an intentional empty
     /// override.
     pub text: String,
-    /// How the agent can use the live `content`.
-    pub scope: ToolContentScope,
 }
 
 impl PersistedOverride {
     /// An override whose live text stays available for the whole turn.
     pub fn turn(text: impl Into<String>) -> Self {
-        Self {
-            text: text.into(),
-            scope: ToolContentScope::Turn,
-        }
+        Self { text: text.into() }
     }
 }
 

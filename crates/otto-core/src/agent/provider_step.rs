@@ -492,6 +492,16 @@ impl<P: Provider, T: ToolExecutor, S: Session> Agent<P, T, S> {
                     .observer()
                     .next_step_tool_results(next_step_results);
             }
+            if self.options.diagnostics.is_some() {
+                let usage = self
+                    .tool_result_usage
+                    .lock()
+                    .unwrap_or_else(std::sync::PoisonError::into_inner)
+                    .record(&guarded_request);
+                if !usage.is_empty() {
+                    diagnostic.observer().tool_result_usage(&usage);
+                }
+            }
             self.record_sent_request(
                 &guarded_request,
                 state,

@@ -47,6 +47,19 @@ checkpoint/content validation. Cancelled attempts may not return usage. Tool
 exit codes and detailed failures remain in session tool results; this file does
 not copy their contents. Diagnostic records never enter model context.
 
+`tool_result_usage` groups typed tool-result blocks at each ordinary provider
+handoff by registered tool name, with up to 32 named groups and a `null` group
+for the rest. Sum `text_bytes` by tool to measure total tool-result input,
+or `repeated_text_bytes` to measure the portion carried from one handoff to
+the next. `repeated_blocks` counts results also present in the previous
+ordinary handoff of the same in-memory agent; `repeated_text_bytes` sums their
+current UTF-8 text lengths, even if the text changed. The first
+handoff after restart has no comparison baseline. These are guarded request
+text bytes, not wire bytes, tokens, cache hits or billing. The event excludes
+transport retries, compaction calls, and any excerpts represented as context
+rather than typed tool-result blocks. It logs no result text, paths or tool
+call IDs. Correlate by `operation_id` with the provider finish record.
+
 For ChatGPT, `prompt_prefix` compares adjacent send attempts in the same
 client for the same nonempty prompt cache key and model. `prefix.change` is
 `settings`, `instructions`, `tools`, `input`, `append`, `truncate` or

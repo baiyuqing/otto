@@ -25,6 +25,9 @@ See the [user manual](docs/user-manual.md) for current behavior and the
   The next ordinary model step still receives them, including after an overflow
   retry. Provider diagnostics record attachment counts without output text.
 
+- Provider diagnostics report tool-result text bytes and repeated result counts
+  by tool, without logging the results themselves.
+
 - Shorter instructions and tool definitions reduce the fixed context Otto sends.
   Plan and follow-up guidance now lives in the corresponding tool definitions.
 

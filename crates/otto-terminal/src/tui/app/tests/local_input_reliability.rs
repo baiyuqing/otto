@@ -52,19 +52,27 @@ async fn a_busy_turn_does_not_consume_or_queue_an_image_draft() {
     );
 }
 
+fn flush_pending(app: &mut App, controller: &Controller) -> Option<Action> {
+    app.flush_prompt_batch(
+        controller,
+        tokio::time::Instant::now() + std::time::Duration::from_secs(2),
+    )
+}
+
 #[tokio::test]
-async fn enter_persists_before_clear_and_identical_inputs_have_distinct_ids() {
+async fn batch_flush_persists_and_identical_batches_have_distinct_ids() {
     let (_workspace, _sessions, controller, mut app) = local().await;
     let mut ids = Vec::new();
     for _ in 0..2 {
         app.composer.set_input("source of truth");
+        assert!(local_enter(&mut app, &controller).is_none());
         let Some(Action::LocalPrompt {
             text,
             input_id,
             delivery,
-        }) = local_enter(&mut app, &controller)
+        }) = flush_pending(&mut app, &controller)
         else {
-            panic!("Enter must retain its stable identity")
+            panic!("batch must retain its stable identity")
         };
         assert_eq!(text, "source of truth");
         assert_eq!(delivery, InputDelivery::Direct);
@@ -72,7 +80,7 @@ async fn enter_persists_before_clear_and_identical_inputs_have_distinct_ids() {
         let record = saved
             .iter()
             .find(|record| record.id == input_id)
-            .expect("durable record before composer clear");
+            .expect("durable record before dispatch");
         assert_eq!(record.text, text);
         assert_eq!(record.state, "pending");
         assert_eq!(record.provenance.source, InputSource::Tui);
@@ -99,6 +107,7 @@ async fn failed_save_retains_original_editor_and_does_not_dispatch() {
         .unwrap();
     app.composer.set_input("do not lose my draft");
     assert_eq!(local_enter(&mut app, &controller), None);
+    assert_eq!(flush_pending(&mut app, &controller), None);
     assert_eq!(
         app.composer.input.iter().collect::<String>(),
         "do not lose my draft"
@@ -226,6 +235,7 @@ async fn process_restart_restores_uncertain_intent_only_not_an_action() {
     let (workspace, sessions, controller, mut app) = local().await;
     app.composer.set_input("uncertain after process loss");
     local_enter(&mut app, &controller);
+    assert!(flush_pending(&mut app, &controller).is_some());
     let record = controller.input_submissions().unwrap().pop().unwrap();
     controller
         .update_input_submission(&record.id, "accepted", None)

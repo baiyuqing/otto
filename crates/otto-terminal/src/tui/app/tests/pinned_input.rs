@@ -80,10 +80,13 @@ async fn submit_while_busy_pins_the_input_without_a_transcript_entry() {
 }
 
 #[tokio::test]
-async fn an_idle_submit_still_appends_its_entry_immediately() {
+async fn an_idle_submit_appends_its_entry_after_the_batch_flush() {
     let (_workspace, _sessions, controller, mut app) = local().await;
+    assert!(enter_text(&mut app, &controller, "direct").is_none());
+    assert!(user_entries(&app).is_empty());
+    let due = app.prompt_batch_deadline(&controller).unwrap();
     assert!(matches!(
-        enter_text(&mut app, &controller, "direct"),
+        app.flush_prompt_batch(&controller, due),
         Some(Action::LocalPrompt { .. })
     ));
     assert_eq!(user_entries(&app).len(), 1);

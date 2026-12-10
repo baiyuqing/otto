@@ -39,6 +39,7 @@ mod keys;
 mod lifecycle;
 mod observer;
 mod pinned_input;
+mod prompt_batch;
 pub(crate) use pinned_input::{InputPhase, PinnedRow, SendOutcome};
 mod queued_input;
 mod requests;
@@ -115,6 +116,7 @@ pub(crate) struct App {
     pub cache_breakdown_complete: Option<bool>,
     pub info: Info,
     pub composer: Composer,
+    prompt_batch: Option<prompt_batch::PromptBatch>,
     pub(super) draft_images: Vec<otto_core::model::Block>,
     pub(super) queued_input: queued_input::QueuedInput,
     pub(super) pinned_inputs: pinned_input::PinnedInputs,
@@ -271,6 +273,7 @@ impl App {
             cache_breakdown_complete,
             info: backend.info(),
             composer,
+            prompt_batch: None,
             draft_images: Vec::new(),
             queued_input: Default::default(),
             pinned_inputs: Default::default(),

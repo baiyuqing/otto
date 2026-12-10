@@ -142,13 +142,17 @@ impl Composer {
 
     pub(crate) fn take(&mut self) -> Option<String> {
         let line = self.input.iter().collect::<String>().trim_end().to_string();
-        self.input.clear();
-        self.cursor = 0;
-        self.suggestion = 0;
+        self.clear_for_submission();
         if !line.is_empty() {
             self.history.remember(&line);
         }
         (!line.is_empty()).then_some(line)
+    }
+
+    pub(crate) fn clear_for_submission(&mut self) {
+        self.input.clear();
+        self.cursor = 0;
+        self.suggestion = 0;
     }
 
     /// Replaces the recall history with another session's prompts, keeping

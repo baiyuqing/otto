@@ -481,6 +481,14 @@ capability.
 
 ### TUI behavior
 
+In the idle local TUI, Enter buffers plain-text messages until one second
+passes without another submission. Each new submission restarts the timer,
+with no total time limit. Otto sends the batch in order as one prompt. While
+it is pending, Esc brings the batch back into the composer without losing any
+new draft text. Pending text is not journaled until it is sent. Slash commands,
+image prompts, active-turn input, and attached sessions keep their existing
+behavior.
+
 - Feature panels open over the conversation. `Tab`/`Shift+Tab` change focus,
   arrows navigate, Enter activates, and Esc returns/dismisses without deciding.
   Returning from details restores selection/draft; queries do not block input.

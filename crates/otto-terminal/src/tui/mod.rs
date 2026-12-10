@@ -185,6 +185,7 @@ fn draw_error<E: std::fmt::Display>(error: E) -> ReplError {
 /// keypress.
 enum IdleEvent {
     Input(Option<TuiEvent>),
+    PromptBatchReady,
     Registry(bool),
     Tick,
     Animation,
@@ -266,7 +267,17 @@ async fn run_app<B: Backend>(
             None => updates = None,
             _ => {}
         }
+        let batch_deadline = app.prompt_batch_deadline(controller);
+        // Leave wake notifications unread while the composer is collecting a
+        // prompt, so a background wake cannot split that input into a turn queue.
+        let batching = app.has_prompt_batch();
         let event = {
+            let batch_ready = async {
+                match batch_deadline {
+                    Some(deadline) => tokio::time::sleep_until(deadline).await,
+                    None => std::future::pending().await,
+                }
+            };
             let registry = async {
                 match updates.as_mut() {
                     Some((_, receiver)) => receiver.changed().await.is_ok(),
@@ -276,8 +287,9 @@ async fn run_app<B: Backend>(
             tokio::select! {
                 _=cancel.cancelled()=>return Err(ReplError::Cancelled),
                 input=keys.recv()=>IdleEvent::Input(input),
+                _=batch_ready=>IdleEvent::PromptBatchReady,
                 result=app.next_completion()=>IdleEvent::Completion(Box::new(result)),
-                open=registry=>IdleEvent::Registry(open),
+                open=registry, if !batching=>IdleEvent::Registry(open),
                 _=tick.tick()=>IdleEvent::Tick,
                 _=frames.tick()=>IdleEvent::Animation,
                 _=feature_tick.tick()=>IdleEvent::FeaturesTick,
@@ -295,6 +307,14 @@ async fn run_app<B: Backend>(
                     apply_input(&mut app, terminal, event, cancel, &backend).await?
                 {
                     app.restore_action(action);
+                }
+                true
+            }
+            IdleEvent::PromptBatchReady => {
+                if let Some(action) =
+                    app.flush_prompt_batch(controller, tokio::time::Instant::now())
+                {
+                    app.queue_action(action);
                 }
                 true
             }

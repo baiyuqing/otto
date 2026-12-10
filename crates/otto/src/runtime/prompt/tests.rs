@@ -52,6 +52,26 @@ fn aggregate_parts_preserve_prompt_and_attribute_capability_guidance() {
     assert!(parts[1].1.contains("<session_identity_policy>"));
 }
 
+#[test]
+fn approval_guidance_keeps_plan_confirmation_in_conversation() {
+    let prompt = system_prompt_for(
+        &definitions(&["request_approval", "run_process"]),
+        seatbelt(SandboxNetwork::Allowed),
+        "",
+        "",
+        "",
+    );
+    assert!(
+        prompt
+            .contains("Reserve model-initiated approval dialogs for required sandbox permissions")
+    );
+    assert!(prompt.contains("Never call request_approval for a plan"));
+    assert!(
+        prompt.contains("Ask in the conversation and end the turn to wait for an explicit reply")
+    );
+    assert!(prompt.contains("Mandatory runtime and domain gates remain enforced"));
+}
+
 const CONTROL_CHARACTERS: [char; 5] = ['\r', '\t', '\0', '\u{1b}', '\u{7}'];
 
 #[test]
@@ -295,15 +315,14 @@ fn the_approval_policy_names_every_session_mode_and_keeps_the_decision_with_the_
     let prompt = system_prompt_for(&definitions(&["request_approval"]), off(), "", "", "");
     assert!(prompt.contains("MANUAL asks the user"), "{prompt}");
     assert!(
-        prompt.contains("AUTO reviews escalations, external MCP and ordinary durable changes"),
+        prompt.contains("AUTO reviews eligible operations against original user evidence"),
         "{prompt}"
     );
     for rule in [
         "YOLO skips review and keeps sandbox checks",
         "NEVER denies added authority without prompting",
-        "workflow gates and security authority changes still require user action",
-        "Wait for the approval service's recorded decision",
-        "Confirmation grants no tool or sandbox permission",
+        "use their own review paths and wait for the recorded decision",
+        "A chat reply does not grant tool or sandbox permissions",
         "Three consecutive review denials for the same scope and user evidence block further automatic escalation",
     ] {
         assert!(prompt.contains(rule), "missing {rule}: {prompt}");

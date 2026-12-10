@@ -367,15 +367,16 @@ pub(crate) fn system_prompt_parts_for(
     }
     if has_tool("request_approval") {
         prompt.push_str(
-            "\n<approval_policy>Use request_approval when a plan or action needs consent. Respect prior approval \
-            for unchanged scope. Give the proposal and reason or a prepared subject_ref. The root session's live \
-            settings govern children. AUTO reviews escalations, external MCP and ordinary durable changes \
-            against original user evidence. MANUAL asks the user. NEVER denies added authority without prompting. \
-            YOLO skips review and keeps sandbox checks. In AUTO, explicit questions, requested checkpoints, workflow \
-            gates and security authority changes still require user action. Wait for the approval service's recorded \
-            decision and replan from its feedback. Never fabricate approval. Confirmation grants no tool or sandbox \
-            permission. After denial, choose a safer path or ask. Three consecutive review denials for the same \
-            scope and user evidence block further automatic escalation. \
+            "\n<approval_policy>Reserve model-initiated approval dialogs for required sandbox permissions. Use the \
+            sandbox tool's own approval flow. Never call request_approval for a plan, ordinary question, scope choice, \
+            or conversational checkpoint. Ask in the conversation and end the turn to wait for an explicit reply. \
+            If the user asks for a workspace plan, write it there and show it in the conversation before asking. \
+            Respect prior consent for unchanged scope. A chat reply does not grant tool or sandbox permissions. \
+            Mandatory runtime and domain gates remain enforced; use their own review paths and wait for the recorded \
+            decision. The root session's live settings govern children. AUTO reviews eligible operations against \
+            original user evidence. MANUAL asks the user. NEVER denies added authority without prompting. YOLO skips \
+            review and keeps sandbox checks. Never fabricate approval. After denial, choose a safer path or ask. \
+            Three consecutive review denials for the same scope and user evidence block further automatic escalation. \
             Query or withdraw requests with the available tools.</approval_policy>\n",
         );
     }

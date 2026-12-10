@@ -40,6 +40,28 @@ impl ToolExecutor for BashAndRead {
     }
 }
 
+#[derive(Default, Clone)]
+struct ToolUsageLog(Arc<Mutex<Vec<Vec<crate::diagnostics::ToolResultUsage>>>>);
+
+impl crate::diagnostics::Diagnostics for ToolUsageLog {
+    fn start(
+        &self,
+        _kind: crate::diagnostics::Kind,
+        _operation_id: &str,
+        _tool: Option<&str>,
+        _provider: &str,
+        _model: &str,
+    ) -> Arc<dyn crate::diagnostics::Observer> {
+        Arc::new(self.clone())
+    }
+}
+
+impl crate::diagnostics::Observer for ToolUsageLog {
+    fn tool_result_usage(&self, usage: &[crate::diagnostics::ToolResultUsage]) {
+        self.0.lock().unwrap().push(usage.to_vec());
+    }
+}
+
 const LEGACY_TEXT: &str = "stdout:\nlegacy stdout\nstderr:\nlegacy stderr\nexit_code: 7";
 
 async fn session_with_legacy_bash_output() -> MemorySession {
@@ -80,6 +102,7 @@ async fn session_with_legacy_bash_output() -> MemorySession {
 
 #[tokio::test]
 async fn bash_history_is_summarized_and_read_excerpts_reach_only_the_next_step() {
+    let diagnostics = ToolUsageLog::default();
     let agent = Agent::new(
         FakeProvider::new(vec![
             Turn::named_tool_call("bash", "b1", r#"{"command":"first"}"#),
@@ -90,7 +113,10 @@ async fn bash_history_is_summarized_and_read_excerpts_reach_only_the_next_step()
         ]),
         BashAndRead,
         session_with_legacy_bash_output().await,
-        options(),
+        Options {
+            diagnostics: Some(Arc::new(diagnostics.clone())),
+            ..options()
+        },
     );
     let mut events = Vec::new();
     let cancel = CancellationToken::new();
@@ -119,6 +145,29 @@ async fn bash_history_is_summarized_and_read_excerpts_reach_only_the_next_step()
     assert_eq!(tool_texts(&requests[2])[2], "one-time excerpt");
     assert_eq!(tool_texts(&requests[3])[2], "read record");
     assert_eq!(tool_texts(&requests[4])[2], "read record");
+
+    let usage = diagnostics.0.lock().unwrap();
+    assert_eq!(usage.len(), requests.len());
+    for (groups, request) in usage.iter().zip(&requests) {
+        let expected_bytes: usize = tool_texts(request).iter().map(String::len).sum();
+        assert_eq!(
+            groups.iter().map(|group| group.text_bytes).sum::<usize>(),
+            expected_bytes
+        );
+    }
+    for (index, text, repeated) in [
+        (2, "one-time excerpt", 0),
+        (3, "read record", 1),
+        (4, "read record", 1),
+    ] {
+        let read = usage[index]
+            .iter()
+            .find(|group| group.tool.as_deref() == Some("read"))
+            .unwrap();
+        assert_eq!(read.text_bytes, text.len());
+        assert_eq!(read.repeated_blocks, repeated);
+        assert_eq!(read.repeated_text_bytes, repeated * text.len());
+    }
 
     let stored = agent.session().messages();
     let stored_tools: Vec<_> = stored

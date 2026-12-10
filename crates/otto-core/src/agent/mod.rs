@@ -57,6 +57,7 @@ pub mod summary;
 pub mod summary_details;
 pub mod summary_validate;
 mod tool_dispatch;
+mod tool_result_usage;
 mod turn_run;
 mod workspace_recall;
 
@@ -220,6 +221,7 @@ pub struct Agent<P, T, S> {
     last_memory_context: std::sync::Mutex<String>,
     /// Context sections and local recall evidence from the same guarded handoff.
     last_sent_request: std::sync::Mutex<Option<sent_request::SentOrdinaryRequest>>,
+    tool_result_usage: std::sync::Mutex<tool_result_usage::ToolResultTracker>,
     hook_turn_id: std::sync::Mutex<String>,
     /// Messages appended during the current hooked run; `None` when no hooks are active.
     hook_turn_messages: std::sync::Mutex<Option<Vec<Message>>>,
@@ -297,6 +299,7 @@ impl<P: Provider, T: ToolExecutor, S: Session> Agent<P, T, S> {
             budget: std::sync::Mutex::new(initial_budget),
             last_memory_context: std::sync::Mutex::default(),
             last_sent_request: std::sync::Mutex::default(),
+            tool_result_usage: std::sync::Mutex::default(),
         }
     }
 

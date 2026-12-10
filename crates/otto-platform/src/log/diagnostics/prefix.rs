@@ -1,6 +1,6 @@
 //! Content-free, operation-correlated provider request diagnostics.
 use super::*;
-use otto_core::diagnostics::{NextStepToolResults, PrefixSink, PromptPrefix};
+use otto_core::diagnostics::{NextStepToolResults, PrefixSink, PromptPrefix, ToolResultUsage};
 
 impl Span {
     pub(super) fn record_next_step_tool_results(&self, projection: NextStepToolResults) {
@@ -30,6 +30,17 @@ impl Observer for Span {
     }
     fn next_step_tool_results(&self, projection: NextStepToolResults) {
         self.record_next_step_tool_results(projection);
+    }
+    fn tool_result_usage(&self, usage: &[ToolResultUsage]) {
+        self.log.write(json!({
+            "schema_version": 1,
+            "event": "tool_result_usage",
+            "session_id": self.session,
+            "task_id": self.task,
+            "operation_id": self.operation,
+            "span_id": self.id,
+            "tools": usage,
+        }));
     }
     fn activity(&self, phase: Phase, bytes: usize, status: Option<u16>) {
         let mut p = self

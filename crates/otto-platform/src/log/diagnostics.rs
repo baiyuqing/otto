@@ -576,6 +576,47 @@ mod tests {
     }
 
     #[test]
+    fn tool_result_usage_records_counts_with_provider_operation_identity() {
+        let home = tempfile::tempdir().unwrap();
+        let log = Log::open(home.path(), "test").unwrap();
+        let scope = log.scope(
+            "session-a",
+            "task-a",
+            Redactor::new(&[]),
+            Default::default(),
+        );
+        let observation = Observation::start(Some(&scope), Kind::Provider, "op_a", None, "", "");
+        observation
+            .observer()
+            .tool_result_usage(&[otto_core::diagnostics::ToolResultUsage {
+                tool: Some("read".into()),
+                blocks: 2,
+                text_bytes: 50,
+                repeated_blocks: 1,
+                repeated_text_bytes: 35,
+            }]);
+        let records = records(home.path());
+        let usage = records
+            .iter()
+            .find(|r| r["event"] == "tool_result_usage")
+            .unwrap();
+        let start = records
+            .iter()
+            .find(|r| r["event"] == "operation_started")
+            .unwrap();
+        for key in ["session_id", "task_id", "operation_id", "span_id"] {
+            assert_eq!(usage[key], start[key]);
+        }
+        assert_eq!(
+            usage["tools"],
+            json!([{
+                "tool": "read", "blocks": 2, "text_bytes": 50,
+                "repeated_blocks": 1, "repeated_text_bytes": 35,
+            }])
+        );
+    }
+
+    #[test]
     fn observations_keep_metadata_and_never_stream_or_error_bodies() {
         let home = tempfile::tempdir().unwrap();
         let log = Log::open(home.path(), "test").unwrap();

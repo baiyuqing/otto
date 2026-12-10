@@ -69,17 +69,26 @@ fn run_prompt_at(
 }
 
 #[test]
-fn the_binary_runs_a_turn_with_bash_and_write_when_the_sandbox_is_off() {
+fn the_binary_runs_a_turn_with_process_and_write_when_the_sandbox_is_off() {
     let home = tempfile::tempdir().expect("home");
     let workspace = tempfile::tempdir().expect("workspace");
     let served = Arc::new(AtomicUsize::new(0));
 
+    std::fs::write(
+        workspace.path().join("Makefile"),
+        "check:\n\t@echo hello-unconfined\n",
+    )
+    .unwrap();
     let (stdout, stderr, success) = run_prompt(
         home.path(),
         workspace.path(),
         "off",
         vec![
-            tool_call_reply("call-1", "bash", r#"{"command":"echo hello-unconfined"}"#),
+            tool_call_reply(
+                "call-1",
+                "run_process",
+                r#"{"program":"make","args":["check"]}"#,
+            ),
             tool_call_reply(
                 "call-2",
                 "write",
@@ -101,7 +110,7 @@ fn the_binary_runs_a_turn_with_bash_and_write_when_the_sandbox_is_off() {
         "bash must exist with the sandbox off:\n{stderr}"
     );
     assert!(
-        stdout.contains("[tool] bash (call-1)"),
+        stdout.contains("[tool] run_process (call-1)"),
         "stdout:\n{stdout}\nstderr:\n{stderr}"
     );
     assert!(
@@ -125,8 +134,8 @@ fn bash_stdout_and_log_excerpts_reach_the_next_wire_request_only() {
         replies: vec![
             tool_call_reply(
                 "bash-probe",
-                "bash",
-                r#"{"command":"printf '%s%s\\n' copper -bookmark","return_stdout":true}"#,
+                "run_process",
+                r#"{"program":"make","args":["check"],"return_stdout":true}"#,
             ),
             tool_call_reply(
                 "read-probe",
@@ -139,6 +148,11 @@ fn bash_stdout_and_log_excerpts_reach_the_next_wire_request_only() {
         served: Arc::new(AtomicUsize::new(0)),
     });
     std::fs::write(workspace.path().join("README.md"), "read fixture\n").unwrap();
+    std::fs::write(
+        workspace.path().join("Makefile"),
+        "check:\n\t@printf '%s%s\\n' copper -bookmark\n",
+    )
+    .unwrap();
     let (stdout, stderr, success) = run_prompt_at(home.path(), workspace.path(), "off", &base_url);
     assert!(success, "stdout:\n{stdout}\nstderr:\n{stderr}");
 

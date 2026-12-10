@@ -32,6 +32,8 @@ const EXEMPT: &[&str] = &[
     // Omission preserves evidence bindings; [] explicitly removes them.
     // Pinned by evidence_arguments_distinguish_preserving_from_removing_bindings.
     "memory.rs:evidence",
+    // Internal dispatch state, not a deserialized tool argument.
+    "bash.rs:process_argv",
 ];
 
 /// Attribute and doc lines directly above a field, nearest first.

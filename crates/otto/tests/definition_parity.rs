@@ -10,7 +10,7 @@ use std::collections::BTreeMap;
 use otto::runtime::verification::verification_definition;
 use otto::subagent::tools::tool_definitions as agent_tool_definitions;
 use otto::tool::Tool;
-use otto::tool::bash::bash_definition;
+use otto::tool::bash::process_definition;
 use otto::tool::edit::edit_definition;
 use otto::tool::memory::{forget_definition, memory_search_definition, remember_definition};
 use otto::tool::models::list_models_definition;
@@ -62,7 +62,7 @@ fn every_tool_schema_matches_the_recorded_schema() {
         write_definition(),
         edit_definition(),
         skill_definition(),
-        bash_definition(),
+        process_definition(),
         memory_search_definition(),
         remember_definition(),
         forget_definition(),

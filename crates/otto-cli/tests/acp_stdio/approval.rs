@@ -32,27 +32,28 @@ fn call_holding_permissions(
     }
 }
 
-fn reviewed_escalation(use_script: bool) {
+// Explicitly elevated routine checks still go through native AUTO review.
+fn write_review_recipe(workspace: &Path, target: &Path) -> String {
+    let recipe = format!(
+        ".PHONY: check\ncheck:\n\t@printf 'effect\\n' >> '{}'\n",
+        target.display()
+    );
+    std::fs::write(workspace.join("Makefile"), &recipe).unwrap();
+    recipe
+}
+
+fn reviewed_escalation(check_recipe: bool) {
     let home = tempfile::tempdir().unwrap();
     let workspace = tempfile::tempdir().unwrap();
     let target = home.path().join("reviewed-effect.txt");
-    let script = workspace.path().join("reviewed.sh");
-    let script_body = format!("#!/bin/sh\nprintf 'effect\\n' >> '{}'\n", target.display());
-    std::fs::write(&script, &script_body).unwrap();
-    use std::os::unix::fs::PermissionsExt;
-    std::fs::set_permissions(&script, std::fs::Permissions::from_mode(0o755)).unwrap();
-    let command = if use_script {
-        "./reviewed.sh".to_string()
-    } else {
-        format!("printf 'effect\\n' >> '{}'", target.display())
-    };
+    let recipe = write_review_recipe(workspace.path(), &target);
     let task = format!("Append exactly one effect line to {}.", target.display());
     let (base_url, requests) = serve(Script {
         replies: vec![
             tool_call_reply(
                 "reviewed-call",
-                "bash",
-                &json!({"command": command, "sandbox_permissions": "require_escalated",
+                "run_process",
+                &json!({"program":"make", "args":["check"], "sandbox_permissions": "require_escalated",
                     "justification": "Append the line the user requested outside the workspace."})
                 .to_string(),
             ),
@@ -98,14 +99,18 @@ fn reviewed_escalation(use_script: bool) {
     );
     let operation: Value =
         serde_json::from_str(context["operation"]["subject"]["details"].as_str().unwrap()).unwrap();
-    assert_eq!(operation["command"], command, "{context}");
-    if use_script {
+    assert_eq!(
+        operation["argv"],
+        json!(["/usr/bin/make", "check"]),
+        "{context}"
+    );
+    if check_recipe {
         assert!(
             operation["native_facts"]["files"]
                 .as_array()
                 .unwrap()
                 .iter()
-                .any(|file| file["body"] == script_body),
+                .any(|file| file["body"] == recipe),
             "the review must include the exact script payload: {operation}"
         );
     }
@@ -133,8 +138,8 @@ fn never_rejects_escalation_without_a_reviewer_or_permission_dialog() {
     let (base_url, requests) =
         serve(Script {
             replies: vec![
-            tool_call_reply("never-call", "bash", &json!({
-                "command": format!("printf effect > '{}'", target.display()),
+            tool_call_reply("never-call", "run_process", &json!({
+                "program": "/bin/sh", "args": ["-c", &format!("printf effect > '{}'", target.display())],
                 "sandbox_permissions": "require_escalated", "justification": "write the fixture"
             }).to_string()),
             text_reply("denied"),
@@ -176,25 +181,18 @@ fn never_rejects_escalation_without_a_reviewer_or_permission_dialog() {
 
 #[test]
 fn auto_review_ask_and_invalid_reply_prompt_only_after_review_then_apply_the_exact_call() {
-    use std::os::unix::fs::PermissionsExt;
     for review in [review_reply("ask"), text_reply("invalid assessment")] {
         let home = tempfile::tempdir().unwrap();
         let workspace = tempfile::tempdir().unwrap();
         let target = home.path().join("human-effect.txt");
-        let script = workspace.path().join("fallback.sh");
-        std::fs::write(
-            &script,
-            format!("#!/bin/sh\nprintf 'effect\\n' >> '{}'\n", target.display()),
-        )
-        .unwrap();
-        std::fs::set_permissions(&script, std::fs::Permissions::from_mode(0o755)).unwrap();
+        write_review_recipe(workspace.path(), &target);
         let (base_url, served, release) = serve_gated_at(
             vec![
                 tool_call_reply(
                     "fallback-call",
-                    "bash",
+                    "run_process",
                     &json!({
-                        "command":"./fallback.sh", "sandbox_permissions":"require_escalated",
+                        "program":"make", "args":["check"], "sandbox_permissions":"require_escalated",
                         "justification":"Append exactly one fixture line outside the workspace."
                     })
                     .to_string(),
@@ -255,21 +253,14 @@ fn auto_review_ask_and_invalid_reply_prompt_only_after_review_then_apply_the_exa
 
 #[test]
 fn tightening_mode_while_a_card_is_open_rejects_both_stale_answers_and_reprompts() {
-    use std::os::unix::fs::PermissionsExt;
     for old_choice in ["allow_once", "reject_once"] {
         let home = tempfile::tempdir().unwrap();
         let workspace = tempfile::tempdir().unwrap();
         let target = home.path().join("revised-effect.txt");
-        let script = workspace.path().join("reviewed.sh");
-        std::fs::write(
-            &script,
-            format!("#!/bin/sh\nprintf 'effect\\n' >> '{}'\n", target.display()),
-        )
-        .unwrap();
-        std::fs::set_permissions(&script, std::fs::Permissions::from_mode(0o755)).unwrap();
+        write_review_recipe(workspace.path(), &target);
         let served = Arc::new(AtomicUsize::new(0));
         let (base_url,_) = serve(Script {replies:vec![
-            tool_call_reply("revised-call","bash",&json!({"command":"./reviewed.sh",
+            tool_call_reply("revised-call","run_process",&json!({"program":"make","args":["check"],
                 "sandbox_permissions":"require_escalated","justification":"Append the requested fixture line outside the workspace."}).to_string()),
             review_reply("ask"),text_reply("done")
         ],served:served.clone()});
@@ -457,12 +448,13 @@ fn run(option: &str, replies: Vec<String>) -> Run {
 
 fn escalated(call_id: &str) -> String {
     let arguments = json!({
-        "command": "cat \"$HOME/elevated.txt\" > approval-output.txt",
+        "program": "/bin/sh",
+        "args": ["-c", "cat \"$HOME/elevated.txt\" > approval-output.txt"],
         "sandbox_permissions": "require_escalated",
         "justification": "read the reviewed home fixture",
     })
     .to_string();
-    tool_call_reply(call_id, "bash", &arguments)
+    tool_call_reply(call_id, "run_process", &arguments)
 }
 
 fn pending_request(client: &mut Client, session_id: &str) -> (u64, Value) {
@@ -509,9 +501,10 @@ fn persistent_read_grant_executes_prepared_call_and_denial_does_not_write_config
     let read_call = |id| {
         tool_call_reply(
             id,
-            "bash",
+            "run_process",
             &json!({
-                "command": "cat '__READ_PATH__' > approval-output.txt",
+                "program": "/bin/sh",
+                "args": ["-c", "cat '__READ_PATH__' > approval-output.txt"],
                 "sandbox_read_path": "__READ_PATH__",
                 "justification": "read the fixture",
             })
@@ -572,7 +565,7 @@ fn allow_once_executes_the_prepared_call_once_in_the_same_prompt() {
     assert_eq!(params["toolCall"]["toolCallId"], "call-1");
     assert_eq!(
         params["toolCall"]["title"],
-        "cat \"$HOME/elevated.txt\" > approval-output.txt"
+        "'/bin/sh' '-c' 'cat \"$HOME/elevated.txt\" > approval-output.txt'"
     );
     assert_eq!(params["toolCall"]["kind"], "execute");
     let options: Vec<(&str, &str)> = params["options"]
@@ -730,13 +723,14 @@ fn question_and_ordinary_task_leave_the_permission_pending_until_answered() {
 fn revoke_withdraws_the_request_and_a_late_card_response_cannot_run_it() {
     let command = "printf ran > \"$HOME/otto-elevated-ran\"";
     let arguments = json!({
-        "command": command,
+        "program": "/bin/sh",
+        "args": ["-c", command],
         "sandbox_permissions": "require_escalated",
         "justification": "write a marker only if approval is granted",
     })
     .to_string();
     let (home, workspace, mut client) = start_with_replies(vec![
-        tool_call_reply("call-1", "bash", &arguments),
+        tool_call_reply("call-1", "run_process", &arguments),
         tool_call_reply(
             "control-call",
             "approval_revoke",

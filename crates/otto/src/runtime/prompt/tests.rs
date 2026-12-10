@@ -85,9 +85,15 @@ fn session_info_guidance_requires_only_the_identity_tool() {
 
 #[test]
 fn retrieval_guidance_is_conditional_and_research_stays_in_the_child() {
-    let full = system_prompt_for(&definitions(&["agent", "read", "bash"]), off(), "", "", "");
+    let full = system_prompt_for(
+        &definitions(&["agent", "read", "run_process"]),
+        off(),
+        "",
+        "",
+        "",
+    );
     assert!(full.contains("keep source downloads, searches and analysis in a fresh child context"));
-    assert!(full.contains("download each pinned source once"));
+    assert!(!full.contains("assigned temporary research directory"));
     assert!(
             full.contains("conclusion, file/line evidence, uncertainty and a report path with section index within 4 KiB")
         );
@@ -113,21 +119,14 @@ fn edit_batch_policy_requires_the_edit_tool() {
 }
 
 #[test]
-fn shell_output_policy_requires_available_bash_and_only_names_registered_read() {
-    let prompt = system_prompt_for(&definitions(&["bash", "read"]), off(), "", "", "");
+fn shell_output_policy_requires_run_process_and_only_names_registered_read() {
+    let prompt = system_prompt_for(&definitions(&["run_process", "read"]), off(), "", "", "");
     for required in [
         "<shell_output_policy>",
-        "single targeted lookup",
-        "combine related searches in a pipeline or script",
-        "smallest test that reproduces the failure",
-        "then required checks",
+        "literal arguments",
+        "non-routine invocations, including explicit shells",
+        "timeout_seconds",
         "Set return_stdout",
-        "missing after one fallback",
-        "do not rerun equivalent queries",
-        "runner's exit status",
-        "expected tests completed",
-        "Report failures, incomplete runs and parsing errors",
-        "only the requested result",
         "execution metadata and temporary redacted log paths",
         "turn and its outstanding children finish",
         "read with offset and limit",
@@ -142,13 +141,17 @@ fn shell_output_policy_requires_available_bash_and_only_names_registered_read() 
         bash_available: false,
         ..off()
     };
+    let process_only = system_prompt_for(&definitions(&["run_process"]), off(), "", "", "");
+    assert!(process_only.contains("<shell_output_policy>"));
+    assert!(!process_only.contains("read with offset and limit"));
     assert!(
-        !system_prompt_for(&definitions(&["bash", "read"]), unavailable, "", "", "")
+        !system_prompt_for(&definitions(&["bash"]), off(), "", "", "")
             .contains("<shell_output_policy>")
     );
-    let bash_only = system_prompt_for(&definitions(&["bash"]), off(), "", "", "");
-    assert!(bash_only.contains("<shell_output_policy>"));
-    assert!(!bash_only.contains("read with offset and limit"));
+    assert!(
+        !system_prompt_for(&definitions(&["run_process"]), unavailable, "", "", "")
+            .contains("<shell_output_policy>")
+    );
 }
 
 #[test]

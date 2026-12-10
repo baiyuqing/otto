@@ -13,7 +13,7 @@ pub(super) fn summarize(messages: &mut [Message]) -> bool {
     {
         for block in &mut message.blocks {
             if block.block_type != BlockType::ToolResult
-                || block.tool_name != "bash"
+                || !matches!(block.tool_name.as_str(), "bash" | "run_process")
                 || !(block.text.starts_with("stdout:\n") || block.text.contains("\nstdout:\n"))
                 || !block.text.contains("\nstderr:\n")
             {

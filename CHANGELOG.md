@@ -8,10 +8,15 @@ See the [user manual](docs/user-manual.md) for current behavior and the
 
 ### Week of 2026-12-07
 
+- `run_process` returns redacted stdout and stderr directly, at most 4 KiB per
+  stream, and the session transcript keeps the same text. A longer stream keeps
+  its beginning and end and reports the omitted byte count. Temporary command
+  logs under `.otto/tool-output/` and the `return_stdout` argument are removed,
+  so reading command output no longer takes separate `read` steps. Command
+  output stored by earlier versions is sent to the model as stored.
+
 - Native sub-agent attempts stop after 64 admitted tool calls if the model
   requests more. Sub-agent deadlines default to five minutes.
-- Temporary command-log read notices distinguish a successful one-step excerpt
-  from a failed read, without saving the excerpt to history.
 
 - TUI cards preview `run_process` commands while running and retain the preview
   alongside the exit status when finished. Press Ctrl+O to inspect literal arguments.
@@ -28,10 +33,6 @@ See the [user manual](docs/user-manual.md) for current behavior and the
   permissions without per-call approval. Existing effect and permission
   approval policies still apply. A call can specify a
   longer deadline for a slow check. Existing transcripts are not rewritten.
-
-- Automatic compaction no longer captures one-step Bash stdout or log excerpts.
-  The next ordinary model step still receives them, including after an overflow
-  retry. Provider diagnostics record attachment counts without output text.
 
 - Provider diagnostics report tool-result text bytes and repeated result counts
   by tool, without logging the results themselves.

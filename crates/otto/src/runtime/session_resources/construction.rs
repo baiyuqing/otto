@@ -12,7 +12,6 @@ use crate::runtime::builder::{Builder, SharedSession};
 use crate::schedule::remind::Reminders;
 use crate::subagent;
 use crate::subagent::tasks::Tasks;
-use crate::tool::bash_output::Logs;
 
 impl Builder {
     /// Returns the session's resources, creating them on the first call for
@@ -72,7 +71,6 @@ impl Builder {
                 notifications,
                 tasks,
                 reminders,
-                output_logs: Arc::new(Logs::for_session(&session.header().id)),
                 budget: Arc::new(otto_core::agent::budget::SessionBudgetCell::new(
                     otto_platform::clock::process_clock(),
                 )),

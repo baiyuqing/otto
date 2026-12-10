@@ -67,7 +67,6 @@ async fn a_driver_that_cannot_narrow_makes_bash_unavailable_for_the_agent() {
         Duration::from_secs(3),
         1024,
         &[],
-        Arc::new(crate::tool::bash_output::Logs::for_session("test-session")),
     )
     .expect("tool");
     for scope in [WriteScope::PrivateOnly, docs()] {

@@ -199,7 +199,6 @@ impl Controller {
                 .followup_budget()
                 .map_err(AgentError::BudgetExceeded)?,
         };
-        let _output_lease = runner.retain_temporary_outputs();
         if let Step::Text(text) | Step::Image(text, _) | Step::Images(text, _) = &first {
             runner.record_user_authorization(text).await?;
         }

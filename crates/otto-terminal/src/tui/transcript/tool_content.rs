@@ -376,7 +376,8 @@ fn output_lines(text: &str) -> Vec<String> {
 /// Lines of a tool result, split the way `bash` formats them.
 ///
 /// `bash` returns `stdout:` and `stderr:` sections and metadata lines
-/// (`stdout_bytes:`, `exit_code:`, log paths, ...); only the sections and
+/// (`exit_code:`, and in older transcripts `stdout_bytes:` and log paths,
+/// ...); only the sections and
 /// the exit line are of use here. Output without sections (an error message,
 /// or another tool's text) is kept as `plain` lines.
 struct ToolOutput {
@@ -385,8 +386,8 @@ struct ToolOutput {
     plain: Vec<String>,
     sections: bool,
     exit: Option<String>,
-    /// Byte counts from the `stdout_bytes:` / `stderr_bytes:` lines. A
-    /// session's stored bash result holds these and no output text.
+    /// Byte counts from the `stdout_bytes:` / `stderr_bytes:` lines. An
+    /// older transcript's stored bash result holds these and no output text.
     stdout_bytes: usize,
     stderr_bytes: usize,
 }
@@ -429,9 +430,10 @@ impl ToolOutput {
         }
         let mut section = Section::Before;
         for line in entry.tool_output.lines() {
-            // `bash_output.rs` `render` writes these two lines into a section
-            // when a stream exceeds its limit; `full_output:` is a log path.
-            // A real output line with exactly these prefixes is hidden too.
+            // `bash_output.rs` `render` writes `output_bytes:` into a section
+            // when a stream exceeds its limit; `full_output:` is a log path in
+            // older transcripts. A real output line with exactly these
+            // prefixes is hidden too.
             if line.starts_with("output_bytes:") || line.starts_with("full_output:") {
                 continue;
             }

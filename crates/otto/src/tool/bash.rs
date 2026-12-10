@@ -35,12 +35,11 @@ use crate::sandbox::DEFAULT_CANCELLATION_GRACE;
 use crate::sandbox::{CommandExecutor, Error, ExitStatus, Request, Streams, WriteScope};
 use otto_core::safetext::{dynamic_redaction_marker, secret_forms};
 
-use super::bash_output::{FinishedOutput, Logs, Output, PREVIEW_BYTES};
+use super::bash_output::{Output, PREVIEW_BYTES};
 use super::result::{RedactingCollector, decode_strict_json, redact_exact_text};
 use super::{Tool, definition};
 use crate::approval::shell;
 use crate::workspace::confined::Workspace;
-use otto_platform::fsops::root::Root;
 
 mod approvals;
 mod execute;
@@ -105,8 +104,6 @@ const SANDBOX_EXECUTION_UNAVAILABLE: &str = "sandbox execution unavailable";
 #[derive(Debug, Default, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct BashArgs {
-    #[serde(default)]
-    return_stdout: bool,
     #[serde(default)]
     command: String,
     #[serde(default)]
@@ -208,8 +205,6 @@ pub(crate) struct InvalidConfiguration;
 pub(crate) struct BashTool {
     grant_control: Option<(PathBuf, Arc<dyn crate::sandbox::control::SandboxControl>)>,
     workspace_root: PathBuf,
-    output_root: Arc<Root>,
-    output_logs: Arc<Logs>,
     executor: Arc<dyn CommandExecutor>,
     shell: String,
     process_argv: Option<Vec<String>>,
@@ -257,9 +252,6 @@ impl BashTool {
     /// Errors: [`InvalidConfiguration`] when the workspace root no longer
     /// resolves to itself as a directory, the shell is blank or contains NUL,
     /// the timeout or cancellation grace is zero, or the output cap is zero.
-    ///
-    /// `output_logs` is the owning session's temporary log set; the tool leases
-    /// and writes its logs through it.
     #[cfg(test)]
     #[allow(clippy::too_many_arguments)]
     pub(crate) fn new(
@@ -270,7 +262,6 @@ impl BashTool {
         timeout: Duration,
         max_output_bytes: usize,
         redaction_values: &[String],
-        output_logs: Arc<Logs>,
     ) -> Result<Self, InvalidConfiguration> {
         Self::new_with_grace(
             workspace,
@@ -281,7 +272,6 @@ impl BashTool {
             DEFAULT_CANCELLATION_GRACE,
             max_output_bytes,
             redaction_values,
-            output_logs,
         )
     }
 
@@ -297,7 +287,6 @@ impl BashTool {
         cancellation_grace: Duration,
         max_output_bytes: usize,
         redaction_values: &[String],
-        output_logs: Arc<Logs>,
     ) -> Result<Self, InvalidConfiguration> {
         if !valid_workspace(workspace)
             || shell.trim().is_empty()
@@ -319,21 +308,7 @@ impl BashTool {
 
         Ok(Self {
             grant_control: None,
-            output_logs,
             workspace_root: workspace.root().to_path_buf(),
-            output_root: Arc::new(
-                Root::from_directory(
-                    workspace
-                        .root_fs()
-                        .open_file(
-                            Path::new("."),
-                            nix::fcntl::OFlag::O_RDONLY | nix::fcntl::OFlag::O_DIRECTORY,
-                            nix::sys::stat::Mode::empty(),
-                        )
-                        .map_err(|_| InvalidConfiguration)?,
-                )
-                .map_err(|_| InvalidConfiguration)?,
-            ),
             executor,
             shell: shell.to_owned(),
             process_argv: None,
@@ -458,9 +433,9 @@ fn infrastructure_result(error: &Error) -> ToolResult {
 }
 
 /// The output contract shared by sandboxed and elevated calls.
-const OUTPUT_NOTE: &str = "Return execution status, stream sizes and paths to redacted temporary \
-    stdout/stderr logs. Use read with offset and limit for the needed lines before the turn and its \
-    child tasks finish. For tests use a quiet reporter or a local Bash/Python script that preserves \
+const OUTPUT_NOTE: &str = "Return execution status and redacted stdout and stderr. Each stream \
+    returns at most 4 KiB; a longer stream keeps its beginning and end, and the omitted middle is \
+    not saved. For tests use a quiet reporter or a local Bash/Python script that preserves \
     the runner's exit status, checks the run completed and prints only failures and their diagnostics. \
     For data tasks filter or aggregate locally and print only the requested result. Avoid printing \
     passing cases, intermediate rows and full logs.";
@@ -482,10 +457,6 @@ pub fn bash_definition() -> ToolDefinition {
             "type": "object",
             "additionalProperties": false,
             "properties": {
-                "return_stdout": {
-                    "type": "boolean",
-                    "description": "Set true to receive complete, locally filtered stdout on the next model step if it fits 1 KiB and the configured output cap. Larger results stay in the log."
-                },
                 "command": {
                     "type": "string",
                     "description": "Shell command to execute; for large outputs, do the filtering locally \
@@ -522,10 +493,6 @@ pub(crate) fn bash_definition_with_approvals() -> ToolDefinition {
             "type": "object",
             "additionalProperties": false,
             "properties": {
-                "return_stdout": {
-                    "type": "boolean",
-                    "description": "Set true to receive complete, locally filtered stdout on the next model step if it fits 1 KiB and the configured output cap. Larger results stay in the log."
-                },
                 "command": {
                     "type": "string",
                     "description": "Shell command to execute; for large outputs, do the filtering locally \

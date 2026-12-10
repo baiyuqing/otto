@@ -21,7 +21,6 @@ impl<P: Provider, T: ToolExecutor, S: Session> Agent<P, T, S> {
         } else {
             self.session.model_messages()
         };
-        bash_history::summarize(&mut messages);
         if let Some(state) = request_state {
             super::super::apply_tool_result_overlay(&mut messages, &state.tool_result_overlay);
         }

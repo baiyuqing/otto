@@ -90,10 +90,7 @@ async fn live_saved_workflow_human_gate_terminal_wake_reopen_and_new_isolation()
     let tasks = Arc::new(crate::subagent::tasks::Tasks::new());
     // A binding is held by the session's resources, so they exist before it.
     source.install_test_resources(
-        crate::runtime::session_resources::SessionResources::for_tests(
-            &source_id,
-            Some(Arc::clone(&tasks)),
-        ),
+        crate::runtime::session_resources::SessionResources::for_tests(Some(Arc::clone(&tasks))),
     );
     let inbox = tasks.notifications_inbox().clone();
     let sidecar = Path::new(&path).with_extension("inbox.json");
@@ -331,10 +328,9 @@ async fn live_saved_workflow_human_gate_terminal_wake_reopen_and_new_isolation()
 /// Gives `session` resources, which hold its workflow delivery worker.
 fn install_resources(session: &SharedSession) {
     session.install_test_resources(
-        crate::runtime::session_resources::SessionResources::for_tests(
-            &session.header().id,
-            Some(Arc::new(crate::subagent::tasks::Tasks::new())),
-        ),
+        crate::runtime::session_resources::SessionResources::for_tests(Some(Arc::new(
+            crate::subagent::tasks::Tasks::new(),
+        ))),
     );
 }
 

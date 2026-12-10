@@ -10,7 +10,7 @@ use std::path::Path;
 use std::sync::Arc;
 
 use otto_core::model::ToolDefinition;
-use otto_core::tool::{PersistedOverride, ToolContentScope, ToolResult};
+use otto_core::tool::ToolResult;
 use serde::Deserialize;
 use serde_json::json;
 use serde_json::value::RawValue;
@@ -57,9 +57,7 @@ pub fn read_definition() -> ToolDefinition {
     definition(
         "read",
         "Read a UTF-8 workspace file, including persistent sub-agent reports and \
-            indexes, or temporary Bash logs. For Bash logs, select only the needed lines \
-            with offset and limit; the excerpt is available to the next model step. Returns at \
-            most 4 KiB of selected text (or the smaller configured cap); truncation \
+            indexes. Returns at most 4 KiB of selected text (or the smaller configured cap); truncation \
             gives character_offset to resume within the same line range. Returns an \
             error for unreadable, binary or oversized files.",
         json!({
@@ -143,23 +141,7 @@ impl Tool for ReadTool {
             .chars()
             .skip(args.character_offset as usize)
             .collect();
-        let content = self.truncate(content, start_line, &args);
-        if super::bash_output::is_output_log(&relative) {
-            return ToolResult {
-                content,
-                persisted: Some(PersistedOverride {
-                    text: format!(
-                        "Read Bash log excerpt (line offset {start_line}, limit {}, character offset {}). \
-                         Text is available only to the next model step and is not saved here. \
-                         This notice is not a read failure; do not repeat the same read just to remove it.",
-                        args.limit, args.character_offset
-                    ),
-                    scope: ToolContentScope::NextStep,
-                }),
-                ..ToolResult::default()
-            };
-        }
-        text_result(content)
+        text_result(self.truncate(content, start_line, &args))
     }
 }
 

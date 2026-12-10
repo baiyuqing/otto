@@ -105,3 +105,20 @@ async fn invalid_process_arguments_do_not_dispatch() {
     }
     assert_eq!(executor.calls(), 0);
 }
+
+#[tokio::test]
+async fn a_return_stdout_argument_from_older_transcripts_is_ignored() {
+    let (_dir, workspace) = temp_workspace();
+    let executor = Arc::new(FakeExecutor::chunks(&["report\n"], &[]));
+    let tool = ProcessTool::new(bash(&workspace, executor, &[], 1024, &[]));
+    let schema = serde_json::to_string(&tool.definition()).unwrap();
+    assert!(!schema.contains("return_stdout"), "{schema}");
+    let input = raw(r#"{"program":"make","args":["report"],"return_stdout":true}"#);
+    let result = tool.execute(&input, &CancellationToken::new()).await;
+    assert!(!result.is_error, "{result:?}");
+    assert!(
+        result.content.starts_with("stdout:\nreport\n"),
+        "{}",
+        result.content
+    );
+}

@@ -23,7 +23,6 @@ use super::builder::SharedSession;
 use super::workflow_notifications::Binding;
 use crate::schedule::remind::Reminders;
 use crate::subagent::tasks::Tasks;
-use crate::tool::bash_output::Logs;
 
 mod construction;
 mod session_mcp;
@@ -43,8 +42,6 @@ pub(crate) struct SessionResources {
     tasks: Option<Arc<Tasks>>,
     /// The timer registry; absent when sub-agents are off.
     reminders: Option<Arc<Reminders>>,
-    /// Retention for bash output files; shared by the parent and its children.
-    output_logs: Arc<Logs>,
     /// The session's most recent root turn budget. Held here, not by a
     /// runner, so a runner rebuilt for a model switch keeps it. In memory
     /// only: a new process starts with no root.
@@ -67,10 +64,6 @@ impl SessionResources {
 
     pub(crate) fn reminders(&self) -> Option<&Arc<Reminders>> {
         self.reminders.as_ref()
-    }
-
-    pub(crate) fn output_logs(&self) -> &Arc<Logs> {
-        &self.output_logs
     }
 
     pub(crate) fn budget(&self) -> &Arc<SessionBudgetCell> {
@@ -158,14 +151,13 @@ impl SessionResources {
 
     /// Resources for a scripted test runner built around `tasks`.
     #[cfg(test)]
-    pub(crate) fn for_tests(session_id: &str, tasks: Option<Arc<Tasks>>) -> Arc<Self> {
-        Self::for_tests_with_clock(session_id, tasks, otto_platform::clock::process_clock())
+    pub(crate) fn for_tests(tasks: Option<Arc<Tasks>>) -> Arc<Self> {
+        Self::for_tests_with_clock(tasks, otto_platform::clock::process_clock())
     }
 
     /// [`Self::for_tests`] whose roots measure active time with `clock`.
     #[cfg(any(test, feature = "test-support"))]
     pub(crate) fn for_tests_with_clock(
-        session_id: &str,
         tasks: Option<Arc<Tasks>>,
         clock: otto_core::agent::budget::SharedClock,
     ) -> Arc<Self> {
@@ -180,7 +172,6 @@ impl SessionResources {
             notifications,
             tasks,
             reminders,
-            output_logs: Arc::new(Logs::for_session(session_id)),
             budget: Arc::new(SessionBudgetCell::new(clock)),
             mcp: tokio::sync::OnceCell::new(),
             workflow_binding: Mutex::new(None),

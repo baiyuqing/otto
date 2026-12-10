@@ -385,7 +385,7 @@ async fn child_process_tools_do_not_inherit_shell_exclusions() {
         .expect("child process tool");
     let result = crate::tool::testutil::run(
         process.as_ref(),
-        r#"{"program":"printenv","args":["MARK"],"return_stdout":true}"#,
+        r#"{"program":"printenv","args":["MARK"]}"#,
     )
     .await;
     assert!(

@@ -296,7 +296,6 @@ pub struct Runner {
     scratch_root: std::sync::OnceLock<otto_platform::fsops::root::Root>,
     /// Owning session of the scratch and report directories.
     scratch_session_id: std::sync::OnceLock<String>,
-    output_logs: std::sync::OnceLock<Arc<crate::tool::bash_output::Logs>>,
     config: Config,
     child_registry: Arc<Registry>,
     semaphore: Arc<Semaphore>,
@@ -412,7 +411,6 @@ impl Runner {
         Ok((
             Self {
                 reports: super::reports::Reports::default(),
-                output_logs: std::sync::OnceLock::new(),
                 scratch_root: std::sync::OnceLock::new(),
                 scratch_session_id: std::sync::OnceLock::new(),
                 config,
@@ -451,14 +449,6 @@ impl Runner {
             ));
         }
         preview
-    }
-
-    pub(crate) fn bind_output_logs(&self, logs: Arc<crate::tool::bash_output::Logs>) {
-        // Bound by native composition before any agent tool can start a task.
-        assert!(
-            self.output_logs.set(logs).is_ok(),
-            "output logs already bound"
-        );
     }
 
     /// The catalog this runner delegates against.

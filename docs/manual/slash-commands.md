@@ -227,9 +227,8 @@ TUI-only commands:
   2,000 characters in the summary` and `user message dropped from the summary
   (16 KiB cap)`, for a summarized user message that the summary's
   `<user-messages>` block carries cut or not at all; and `changed or left out
-  by the request projection` (a context edit, the shortened Bash output of an
-  old transcript, or a message covered by a provider-held checkpoint, which
-  Otto cannot read). A summarized user message whose full text is in the
+  by the request projection` (a context edit, or a message covered by a
+  provider-held checkpoint, which Otto cannot read). A summarized user message whose full text is in the
   `<user-messages>` block is in the request and is not listed; the section's
   detail gives the count. The search also matches the label and text of these
   messages. Their rows follow the request matches, with `—` as position and "To

@@ -71,7 +71,6 @@ impl Runner {
         emit: EventSink<'_>,
         cancel: &CancellationToken,
     ) -> Result<(), AgentError> {
-        let _output_lease = self.retain_temporary_outputs();
         let control = Control::new(self.turn_deadline());
         if cancel.is_cancelled() {
             control.stop(OperationStopReason::UserCancellation);
@@ -532,7 +531,6 @@ impl Runner {
         let task_control = Arc::new(crate::runtime::task_control::TaskControl::default());
         let mailbox: Arc<dyn otto_core::mailbox::Mailbox> = tasks.notifications().clone();
         let resources = super::super::session_resources::SessionResources::for_tests_with_clock(
-            &session.header().id,
             Some(Arc::clone(&tasks)),
             clock,
         );

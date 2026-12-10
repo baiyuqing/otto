@@ -450,11 +450,7 @@ impl Runner {
         let runner = Arc::clone(self);
         let task_id = task.id.clone();
         let prompt = request.prompt;
-        // Acquire before spawning: even a queued child must outlive the parent's
-        // turn lease. The closure releases this on success, error or cancellation.
-        let output_lease = self.output_logs.get().map(|logs| logs.lease());
         tokio::spawn(async move {
-            let _output_lease = output_lease;
             let _scratch = scratch;
             runner
                 .run_child(ChildRun {

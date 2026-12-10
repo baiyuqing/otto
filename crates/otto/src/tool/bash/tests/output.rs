@@ -99,24 +99,15 @@ async fn it_caps_each_stream_independently_and_reports_the_exit_code() {
             .contains("stderr:\nabcdef\n[truncated: 4 bytes omitted]\nklmnop")
     );
     assert!(result.content.ends_with("exit_code: 7"));
-    let paths: Vec<_> = result
-        .content
-        .lines()
-        .filter_map(|line| line.strip_prefix("full_output: "))
-        .collect();
-    assert_eq!(paths.len(), 2);
-    assert_eq!(
-        std::fs::read_to_string(workspace.root().join(paths[0])).unwrap(),
-        "1234567890abcdef"
-    );
-    assert_eq!(
-        std::fs::read_to_string(workspace.root().join(paths[1])).unwrap(),
-        "abcdefghijklmnop"
+    assert!(
+        !result.content.contains("full_output"),
+        "{}",
+        result.content
     );
 }
 
 #[tokio::test]
-async fn default_preview_caps_large_output_and_read_can_retrieve_an_omitted_range() {
+async fn default_preview_caps_large_output_and_stores_no_log() {
     let (_dir, workspace) = temp_workspace();
     let text = format!(
         "{}failure detail in the middle\n{}final summary\n",
@@ -133,31 +124,12 @@ async fn default_preview_caps_large_output_and_read_can_retrieve_an_omitted_rang
     assert!(!result.content.contains("failure detail in the middle"));
     assert!(result.content.contains("final summary"));
     assert!(result.content.ends_with("exit_code: 1"));
-    let path = result
-        .content
-        .lines()
-        .find_map(|line| line.strip_prefix("full_output: "))
-        .unwrap();
-    let read = crate::tool::read::ReadTool::new(std::sync::Arc::clone(&workspace), 51200);
-    let args =
-        serde_json::value::to_raw_value(&json!({"path":path,"offset":2001,"limit":1})).unwrap();
-    let excerpt = read.execute(&args, &CancellationToken::new()).await;
-    assert!(!excerpt.is_error);
-    assert_eq!(excerpt.content, "failure detail in the middle\n");
-    assert_eq!(
-        excerpt.persisted.as_ref().map(|persisted| persisted.scope),
-        Some(otto_core::tool::ToolContentScope::NextStep)
-    );
-    assert_eq!(
-        excerpt.persisted_text(),
-        "Read Bash log excerpt (line offset 2001, limit 1, character offset 0). \
-         Text is available only to the next model step and is not saved here. \
-         This notice is not a read failure; do not repeat the same read just to remove it."
-    );
+    assert!(result.persisted.is_none());
+    assert!(!workspace.root().join(".otto").exists());
 }
 
 #[tokio::test(start_paused = true)]
-async fn timeout_keeps_partial_overflow_log_and_execution_status() {
+async fn timeout_keeps_partial_output_and_execution_status() {
     let (_dir, workspace) = temp_workspace();
     let executor = Arc::new(FakeExecutor::behaving(Box::new(|_, streams, cancel| {
         Box::pin(async move {
@@ -188,14 +160,12 @@ async fn timeout_keeps_partial_overflow_log_and_execution_status() {
         outcome(&result).disposition,
         otto_core::model::OperationDisposition::DeadlineExceeded
     );
-    let path = result
-        .content
-        .lines()
-        .find_map(|line| line.strip_prefix("full_output: "))
-        .unwrap();
-    assert_eq!(
-        std::fs::read_to_string(workspace.root().join(path)).unwrap(),
-        "begin lots of partial output end"
+    assert!(
+        result
+            .content
+            .starts_with("stdout:\nbegi\n[truncated: 24 bytes omitted]\n end"),
+        "{}",
+        result.content
     );
 }
 
@@ -373,95 +343,28 @@ async fn the_signal_text_is_redacted_too() {
 }
 
 #[tokio::test]
-async fn short_output_is_available_on_demand_and_absent_from_the_bash_model_result() {
+async fn the_model_and_the_transcript_receive_the_same_bounded_output() {
     let (_dir, workspace) = temp_workspace();
-    let executor = Arc::new(FakeExecutor::chunks(
-        &["passing test\n", "failure detail\n"],
-        &[],
-    ));
-    let tool = bash(&workspace, executor, &[], 51200, &[]);
-    let lease = tool.output_logs.lease();
+    let executor = Arc::new(
+        FakeExecutor::chunks(
+            &["passing test\n", "failed case: fixture-sensitive\n"],
+            &["verbose diagnostic"],
+        )
+        .with_status(ExitStatus {
+            code: 7,
+            ..ExitStatus::default()
+        }),
+    );
+    let tool = bash(&workspace, executor, &[], 51200, &["fixture-sensitive"]);
     let result = run(&tool, "test").await;
 
-    assert!(result.content.contains("failure detail"));
     assert_eq!(
-        result.persisted.as_ref().map(|persisted| persisted.scope),
-        Some(otto_core::tool::ToolContentScope::Frontend)
+        result.content,
+        format!(
+            "stdout:\npassing test\nfailed case: {}\n\nstderr:\nverbose diagnostic\nexit_code: 7",
+            tool.redaction_marker
+        )
     );
-    let summary = result.persisted_text();
-    assert!(
-        summary.starts_with("stdout_bytes: 28\nstdout_log: "),
-        "{summary}"
-    );
-    assert!(
-        summary.ends_with("stderr_bytes: 0\nexit_code: 0"),
-        "{summary}"
-    );
-    assert!(!summary.contains("passing test") && !summary.contains("failure detail"));
-    let path = summary
-        .lines()
-        .find_map(|line| line.strip_prefix("stdout_log: "))
-        .unwrap();
-    let read = crate::tool::read::ReadTool::new(Arc::clone(&workspace), 51200);
-    let args =
-        serde_json::value::to_raw_value(&json!({"path": path, "offset": 2, "limit": 1})).unwrap();
-    let excerpt = read.execute(&args, &CancellationToken::new()).await;
-    assert_eq!(excerpt.content, "failure detail\n");
-    assert_eq!(
-        excerpt.persisted.as_ref().map(|persisted| persisted.scope),
-        Some(otto_core::tool::ToolContentScope::NextStep)
-    );
-    drop(lease);
-    assert!(!workspace.root().join(path).exists());
-}
-
-#[tokio::test]
-async fn return_stdout_sends_only_complete_small_redacted_stdout_on_the_next_step() {
-    use otto_core::tool::ToolContentScope;
-    let (_dir, workspace) = temp_workspace();
-    let args = raw(r#"{"command":"report","return_stdout":true}"#);
-    for (body, configured_limit, inline) in [
-        ("é".repeat(512), 4096, true),
-        ("x".repeat(1025), 4096, false),
-        ("x".repeat(10), 9, false),
-        (String::new(), 4096, false),
-        ("failed case: fixture-sensitive".into(), 4096, true),
-    ] {
-        let executor =
-            FakeExecutor::chunks(&[&body], &["verbose diagnostic"]).with_status(ExitStatus {
-                code: 7,
-                ..ExitStatus::default()
-            });
-        let tool = bash(
-            &workspace,
-            Arc::new(executor),
-            &[],
-            configured_limit,
-            &["fixture-sensitive"],
-        );
-        let result = tool.execute(&args, &CancellationToken::new()).await;
-        let summary = result.persisted_text();
-        assert!(summary.contains("exit_code: 7") && summary.contains("stderr_log: "));
-        assert!(!summary.contains("\nstdout:\n") && !summary.contains("verbose diagnostic"));
-        if inline {
-            assert_eq!(
-                result.persisted.as_ref().map(|persisted| persisted.scope),
-                Some(ToolContentScope::NextStep)
-            );
-            let (metadata, stdout) = result.content.split_once("\nstdout:\n").unwrap();
-            assert_eq!(metadata, summary);
-            assert_eq!(
-                stdout,
-                body.replace("fixture-sensitive", &tool.redaction_marker)
-            );
-        } else {
-            assert_eq!(
-                result.persisted.as_ref().map(|persisted| persisted.scope),
-                Some(ToolContentScope::Frontend)
-            );
-            if !body.is_empty() {
-                assert!(summary.contains("stdout_log: "));
-            }
-        }
-    }
+    assert!(result.persisted.is_none());
+    assert!(!workspace.root().join(".otto").exists());
 }

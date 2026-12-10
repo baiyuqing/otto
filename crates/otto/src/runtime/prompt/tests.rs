@@ -139,20 +139,19 @@ fn edit_batch_policy_requires_the_edit_tool() {
 }
 
 #[test]
-fn shell_output_policy_requires_run_process_and_only_names_registered_read() {
+fn shell_output_policy_requires_run_process() {
     let prompt = system_prompt_for(&definitions(&["run_process", "read"]), off(), "", "", "");
     for required in [
         "<shell_output_policy>",
         "literal arguments",
         "classified effects and permission changes",
         "timeout_seconds",
-        "Set return_stdout",
-        "execution metadata and temporary redacted log paths",
-        "turn and its outstanding children finish",
-        "read with offset and limit",
+        "bounded redacted stdout and stderr",
+        "omits its middle",
     ] {
         assert!(prompt.contains(required), "missing {required}");
     }
+    assert!(!prompt.contains("return_stdout") && !prompt.contains("log paths"));
     assert!(
         !system_prompt_for(&definitions(&["read"]), off(), "", "", "")
             .contains("<shell_output_policy>")
@@ -163,7 +162,6 @@ fn shell_output_policy_requires_run_process_and_only_names_registered_read() {
     };
     let process_only = system_prompt_for(&definitions(&["run_process"]), off(), "", "", "");
     assert!(process_only.contains("<shell_output_policy>"));
-    assert!(!process_only.contains("read with offset and limit"));
     assert!(
         !system_prompt_for(&definitions(&["bash"]), off(), "", "", "")
             .contains("<shell_output_policy>")

@@ -381,8 +381,8 @@ fn grants_read_paths(config: &str) -> bool {
         .any(|line| line.trim_start().starts_with("read_paths"))
 }
 
-// Bash output logs expire at turn end. Use a workspace file to observe the
-// command's effect after the full ACP prompt has completed.
+// Use a workspace file to observe the command's effect after the full ACP
+// prompt has completed.
 fn fixture_output(workspace: &Path) -> Option<String> {
     match std::fs::read_to_string(workspace.join("approval-output.txt")) {
         Ok(text) => Some(text),

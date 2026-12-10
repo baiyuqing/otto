@@ -127,20 +127,15 @@ fn the_binary_runs_a_turn_with_process_and_write_when_the_sandbox_is_off() {
 }
 
 #[test]
-fn bash_stdout_and_log_excerpts_reach_the_next_wire_request_only() {
+fn process_output_stays_in_later_wire_requests() {
     let home = tempfile::tempdir().expect("home");
     let workspace = tempfile::tempdir().expect("workspace");
     let (base_url, requests) = serve(Script {
         replies: vec![
             tool_call_reply(
-                "bash-probe",
+                "process-probe",
                 "run_process",
-                r#"{"program":"make","args":["check"],"return_stdout":true}"#,
-            ),
-            tool_call_reply(
-                "read-probe",
-                "read",
-                r#"{"path":"$BASH_STDOUT_LOG","offset":1,"limit":1}"#,
+                r#"{"program":"make","args":["check"]}"#,
             ),
             tool_call_reply("regular-read", "read", r#"{"path":"README.md"}"#),
             text_reply("done"),
@@ -157,7 +152,7 @@ fn bash_stdout_and_log_excerpts_reach_the_next_wire_request_only() {
     assert!(success, "stdout:\n{stdout}\nstderr:\n{stderr}");
 
     let requests = requests.lock().unwrap();
-    assert_eq!(requests.len(), 4);
+    assert_eq!(requests.len(), 3);
     let tool_output = |request: &str, id: &str| {
         let body: serde_json::Value = serde_json::from_str(request).expect("wire request");
         body["messages"]
@@ -170,18 +165,12 @@ fn bash_stdout_and_log_excerpts_reach_the_next_wire_request_only() {
             .expect("wire tool result content")
             .to_owned()
     };
-    let live = tool_output(&requests[1], "bash-probe");
-    let history = tool_output(&requests[2], "bash-probe");
-    assert!(live.contains("\nstdout:\ncopper-bookmark\n"), "{live}");
-    assert!(history.contains("exit_code: 0"), "{history}");
-    assert!(!history.contains("copper-bookmark"), "{history}");
-    assert_eq!(tool_output(&requests[2], "read-probe"), "copper-bookmark\n");
-    let read_history = tool_output(&requests[3], "read-probe");
-    assert!(
-        read_history.contains("Read Bash log excerpt"),
-        "{read_history}"
-    );
-    assert!(!requests[3].contains("copper-bookmark"));
+    for request in &requests[1..] {
+        let output = tool_output(request, "process-probe");
+        assert!(output.starts_with("stdout:\ncopper-bookmark\n"), "{output}");
+        assert!(output.ends_with("exit_code: 0"), "{output}");
+    }
+    assert!(!workspace.path().join(".otto/tool-output").exists());
 }
 
 /// The fail-closed rule on a target with no confined driver: `auto` leaves no

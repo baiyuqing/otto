@@ -188,7 +188,7 @@ imports `otto` and `otto-client`; `otto-cli` imports all of them.
 resolved configuration (`builder.rs` holds `Builder` and `Runner`,
 `wiring.rs` connects memory, MCP and sub-agents, `prompt.rs` builds the system
 prompt, `session_resources.rs` holds what a session owns across runner
-replacement: sub-agent registry, inbox, timers, bash output logs, MCP servers
+replacement: sub-agent registry, inbox, timers, MCP servers
 and workflow delivery worker). A `Runner` borrows these resources and never
 stops them; `SharedSession::close` and `close_resources` do. `runtime/startup.rs` holds the startup composition, from environment
 capture to the memory service, as phase functions; `otto_cli::run`, `otto serve`

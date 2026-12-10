@@ -1,7 +1,6 @@
 //! Command execution, timeout handling and result formatting for the bash tool.
 
 use super::*;
-use otto_core::tool::{PersistedOverride, ToolContentScope};
 
 impl BashTool {
     /// Runs `request`, cancelling a private child token once the timeout
@@ -90,8 +89,7 @@ impl BashTool {
 
     pub(super) fn result(
         &self,
-        output: Option<(&FinishedOutput, &FinishedOutput)>,
-        return_stdout: bool,
+        output: Option<(&Output, &Output)>,
         status: &ExitStatus,
         summary: &str,
     ) -> ToolResult {
@@ -126,33 +124,14 @@ impl BashTool {
                 &self.redaction_marker,
             )
         };
-        let Some((stdout, stderr)) = output else {
-            return ToolResult {
-                content: format_result("stdout_bytes: 0", "stderr_bytes: 0"),
-                ..ToolResult::default()
-            };
+        let content = match output {
+            Some((stdout, stderr)) => {
+                format_result(&stdout.render("stdout"), &stderr.render("stderr"))
+            }
+            None => format_result("stdout_bytes: 0", "stderr_bytes: 0"),
         };
-        let metadata = format_result(&stdout.summary("stdout"), &stderr.summary("stderr"));
-        if return_stdout && let Some(text) = stdout.small_stdout() {
-            return ToolResult {
-                content: redact_exact_text(
-                    &format!("{metadata}\nstdout:\n{text}"),
-                    &self.redact_values,
-                    &self.redaction_marker,
-                ),
-                persisted: Some(PersistedOverride {
-                    text: metadata,
-                    scope: ToolContentScope::NextStep,
-                }),
-                ..ToolResult::default()
-            };
-        }
         ToolResult {
-            content: format_result(&stdout.render("stdout"), &stderr.render("stderr")),
-            persisted: Some(PersistedOverride {
-                text: metadata,
-                scope: ToolContentScope::Frontend,
-            }),
+            content,
             ..ToolResult::default()
         }
     }
@@ -312,25 +291,17 @@ this exact elevated Bash command after approval."
         };
         if cancel.is_cancelled() {
             return self
-                .result(None, false, &ExitStatus::default(), "status: cancelled")
+                .result(None, &ExitStatus::default(), "status: cancelled")
                 .cancelled_not_started();
         }
 
         let mut stdout = RedactingCollector::with_collector(
-            Output::with_logs(
-                Arc::clone(&self.output_root),
-                self.max_output_bytes.min(PREVIEW_BYTES),
-                Arc::clone(&self.output_logs),
-            ),
+            Output::new(self.max_output_bytes.min(PREVIEW_BYTES)),
             &self.redact_values,
             &self.redaction_marker,
         );
         let mut stderr = RedactingCollector::with_collector(
-            Output::with_logs(
-                Arc::clone(&self.output_root),
-                self.max_output_bytes.min(PREVIEW_BYTES),
-                Arc::clone(&self.output_logs),
-            ),
+            Output::new(self.max_output_bytes.min(PREVIEW_BYTES)),
             &self.redact_values,
             &self.redaction_marker,
         );
@@ -349,8 +320,8 @@ this exact elevated Bash command after approval."
         {
             return infrastructure_result(error);
         }
-        let stdout = stdout.into_collector().finish();
-        let stderr = stderr.into_collector().finish();
+        let stdout = stdout.into_collector();
+        let stderr = stderr.into_collector();
 
         let summary = if cancel.is_cancelled() {
             "status: cancelled".to_owned()
@@ -361,12 +332,7 @@ this exact elevated Bash command after approval."
         } else {
             format!("exit_code: {}", status.code)
         };
-        let result = self.result(
-            Some((&stdout, &stderr)),
-            args.return_stdout,
-            &status,
-            &summary,
-        );
+        let result = self.result(Some((&stdout, &stderr)), &status, &summary);
         if cancel.is_cancelled() {
             result.cancelled_unknown()
         } else if timed_out {

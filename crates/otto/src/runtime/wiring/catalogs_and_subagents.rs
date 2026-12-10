@@ -318,7 +318,6 @@ impl Builder {
 
     /// A second set of the parent's non-memory tools, for the children. Boxed
     /// tools cannot be cloned, so the children get their own.
-    #[cfg(test)]
     pub(crate) fn child_tools(
         &self,
         runtime: &Runtime,
@@ -326,25 +325,6 @@ impl Builder {
         redaction_values: &[String],
         skills: &skill::Catalog,
         session_id: &str,
-    ) -> Result<Vec<Box<dyn Tool + Send + Sync>>, BuildError> {
-        self.child_tools_with_output_logs(
-            runtime,
-            max_output,
-            redaction_values,
-            skills,
-            session_id,
-            Arc::new(crate::tool::bash_output::Logs::for_session(session_id)),
-        )
-    }
-
-    pub(crate) fn child_tools_with_output_logs(
-        &self,
-        runtime: &Runtime,
-        max_output: usize,
-        redaction_values: &[String],
-        skills: &skill::Catalog,
-        session_id: &str,
-        output_logs: Arc<crate::tool::bash_output::Logs>,
     ) -> Result<Vec<Box<dyn Tool + Send + Sync>>, BuildError> {
         let mut tools = self.builtin_file_tools(max_output);
         tools.extend(self.web_tools(max_output, redaction_values, Some(runtime)));
@@ -362,7 +342,6 @@ impl Builder {
                 runtime.resilience.deadlines.cancellation_grace,
                 max_output,
                 redaction_values,
-                output_logs,
             )
             .map_err(|error| format!("create bash tool: {error}"))?;
             if let Some(approvals) = &self.bash_approvals {

@@ -11,8 +11,9 @@ struct ProcessArgs {
     args: Vec<String>,
     #[serde(default)]
     timeout_seconds: Option<u64>,
-    #[serde(default)]
-    return_stdout: bool,
+    /// Ignored. Older transcripts contain calls that set it.
+    #[serde(default, rename = "return_stdout")]
+    _return_stdout: bool,
     #[serde(default)]
     sandbox_permissions: SandboxPermissions,
     #[serde(default)]
@@ -41,7 +42,6 @@ pub fn process_definition() -> ToolDefinition {
                 "program":{"type":"string","description":"Executable name or path; not a command line"},
                 "args":{"type":"array","items":{"type":"string"},"description":"Literal arguments, excluding the program name"},
                 "timeout_seconds":{"type":"integer","minimum":1,"maximum":3600,"description":"Optional execution deadline in seconds; otherwise use the session default"},
-                "return_stdout":{"type":"boolean","description":"Include complete bounded stdout if small enough"},
                 "sandbox_permissions":{"type":"string","enum":["use_default","require_escalated"],"description":"Request one exact unconfined invocation only if needed"},
                 "sandbox_read_path":{"type":"string","description":"Request a persistent read grant for an absolute existing path"},
                 "justification":{"type":"string","description":"Short reason for an escalation or read grant"}
@@ -84,7 +84,7 @@ impl ProcessTool {
             tool.timeout = Duration::from_secs(secs);
         }
         let legacy = serde_json::value::to_raw_value(&json!({
-            "command":review, "return_stdout":args.return_stdout,
+            "command":review,
             "sandbox_permissions": match args.sandbox_permissions {
                 SandboxPermissions::UseDefault => "use_default",
                 SandboxPermissions::RequireEscalated => "require_escalated",

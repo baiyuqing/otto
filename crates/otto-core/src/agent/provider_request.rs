@@ -31,7 +31,6 @@ impl<P: Provider, T: ToolExecutor, S: Session> Agent<P, T, S> {
         } else {
             self.session.model_messages()
         };
-        let projected_history = bash_history::summarize(&mut messages);
         apply_tool_result_overlay(&mut messages, &state.tool_result_overlay);
         let next_step_results = state.apply_next_step_results(&mut messages);
         messages = crate::model::project_input_provenance(messages);
@@ -107,11 +106,7 @@ impl<P: Provider, T: ToolExecutor, S: Session> Agent<P, T, S> {
             .is_none()
             .then(|| self.session.latest_compaction())
             .flatten();
-        let estimate = if projected_history && request.remote_compaction.is_none() {
-            context_estimate::estimate_unanchored_request(&request)
-        } else {
-            context_estimate::estimate_request(&request, latest.as_ref())
-        };
+        let estimate = context_estimate::estimate_request(&request, latest.as_ref());
         OrdinaryRequest {
             request,
             estimate,

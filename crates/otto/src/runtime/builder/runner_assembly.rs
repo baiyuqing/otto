@@ -37,7 +37,6 @@ impl Builder {
             runtime.max_output_bytes.max(0) as usize,
             warnings,
         );
-        let output_logs = Arc::clone(resources.output_logs());
         let schedule_origin = Arc::new(otto_session::origin::TurnOrigin::default());
         let presentation_origin = Arc::new(otto_session::origin::TurnOrigin::default());
         let mut tools = self.builtin_file_tools(max_output);
@@ -64,7 +63,6 @@ impl Builder {
                 runtime.resilience.deadlines.cancellation_grace,
                 max_output,
                 &redaction_values,
-                Arc::clone(&output_logs),
             )
             .map_err(|error| format!("create bash tool: {error}"))?;
             if let Some(approvals) = &self.bash_approvals {
@@ -276,13 +274,12 @@ impl Builder {
         mark_build_trace(&mut trace, "runner/workspace-context");
         let parent_agent_section = redactor.redact_string(&catalogs.agent_section);
         let endpoint_host = boundary::endpoint_host_for(&runtime.base_url);
-        let mut child_tools = self.child_tools_with_output_logs(
+        let mut child_tools = self.child_tools(
             runtime,
             max_output,
             &redaction_values,
             &catalogs.skills,
             &session_id,
-            Arc::clone(&output_logs),
         )?;
         child_tools.extend(super::super::wiring::mcp_adapter_tools(
             mcp_connected,
@@ -313,7 +310,6 @@ impl Builder {
             warnings,
         )?;
         if let Some(runner) = &subagents {
-            runner.bind_output_logs(Arc::clone(&output_logs));
             runner.bind_scratch_root(
                 self.workspace
                     .root_fs()

@@ -29,7 +29,6 @@ use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 
 use tokio_util::sync::CancellationToken;
 
-use super::bash_history;
 use super::budget::BudgetScope;
 use super::compaction_select::{
     COMPACTION_SUMMARY_DISPLAY_PREFIX, CompactionSelection, select_compaction,
@@ -166,7 +165,6 @@ impl<P: Provider, T: ToolExecutor, S: Session> Agent<P, T, S> {
 
         let revision = self.session.local_compaction_revision();
         let mut messages = self.session.model_messages();
-        bash_history::summarize(&mut messages);
         if let Some(state) = request_state {
             super::apply_tool_result_overlay(&mut messages, &state.tool_result_overlay);
         }

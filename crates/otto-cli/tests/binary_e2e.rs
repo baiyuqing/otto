@@ -68,7 +68,7 @@ fn the_binary_runs_one_prompt_turn_with_process_and_write_under_seatbelt() {
             tool_call_reply(
                 "call-1",
                 "run_process",
-                r#"{"program":"make","args":["check"],"return_stdout":true}"#,
+                r#"{"program":"make","args":["check"]}"#,
             ),
             tool_call_reply(
                 "call-2",
@@ -305,9 +305,9 @@ fn an_interactive_approval_runs_one_exact_command_outside_seatbelt() {
         "outside-seatbelt\n"
     );
     let transcript = only_session_transcript(home.path());
-    assert!(transcript.contains("stdout_log:"), "stdout:\n{stdout}");
+    assert!(!transcript.contains("stdout_log:"), "stdout:\n{stdout}");
     assert!(
-        !transcript.contains("outside-seatbelt"),
+        transcript.contains("stdout:\\noutside-seatbelt"),
         "stdout:\n{stdout}"
     );
     assert_eq!(served.load(Ordering::SeqCst), 2, "stdout:\n{stdout}");

@@ -407,8 +407,8 @@ passphrase:
   `<id>.inbox.json` holds sub-agent results and other notifications, and
   `<id>.reminders.json` holds reminders, each until it is delivered. These
   can contain prompt and model text.
-- Bash output logs under `.otto/tool-output/`, sub-agent reports under
-  `.otto/reports/`, `~/.otto/approvals.db`, `~/.otto/tasks.db`,
+- Sub-agent research directories under `.otto/tool-output/`, sub-agent
+  reports under `.otto/reports/`, `~/.otto/approvals.db`, `~/.otto/tasks.db`,
   `~/.otto/usage.db` and the memory store.
 - `~/.otto/workflows.db`, which holds each workflow run's input and each
   step's result and error text.
@@ -601,8 +601,8 @@ behavior.
   - `run_process` shows the exit status, then `stdout` and `stderr` (at most
     four output lines), or `(No output)`. Legacy `bash` cards use the same
     output preview but omit the successful exit status. Neither preview shows
-    log paths. A call loaded from session history shows the stored byte counts
-    (`stdout N bytes · stderr M bytes`) instead of output lines.
+    log paths. A call stored by an earlier version that kept only byte counts
+    shows them (`stdout N bytes · stderr M bytes`) instead of output lines.
   - `read` shows `Read N lines`. `update_plan`, `skill` and `list_models` show
     one summary row. Every other tool shows up to 4 non-empty output lines, or
     `(No output)`.

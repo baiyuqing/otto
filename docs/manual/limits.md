@@ -64,11 +64,10 @@ occur; see [recovery](troubleshooting.md) before retrying a write.
 `shell_timeout` is the limit for one `bash` call. When it expires the command is
 cancelled and the tool result reads `status: timed out after 2m0s` (the duration
 is the configured value). The turn continues and the model sees the result.
-`max_output_bytes` caps tool text and the Bash preview in the live terminal.
-Bash returns execution metadata and temporary log references. Optional inline
-stdout is bounded by the smaller of 1 KiB and `max_output_bytes`.
-See [Bash output](shell-sandbox.md#bash-output) for log access. Omitting the key, or
-setting `0`, gives `51200`.
+`max_output_bytes` caps tool text. `run_process` returns at most the smaller of
+4 KiB and `max_output_bytes` for each of stdout and stderr; see
+[Bash output](shell-sandbox.md#bash-output). Omitting the key, or setting `0`,
+gives `51200`.
 
 ## Sub-agents and workflows
 

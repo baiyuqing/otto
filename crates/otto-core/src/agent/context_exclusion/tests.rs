@@ -6,7 +6,6 @@
 use chrono::DateTime;
 
 use super::*;
-use crate::agent::bash_history;
 use crate::agent::context_report::sections;
 use crate::agent::summary_details::{append_compaction_blocks, carry_user_messages};
 use crate::model::{
@@ -177,10 +176,8 @@ impl Log {
     fn request_sections(&self) -> Vec<ContextSection> {
         let leaf = self.entries.last().expect("entries").id.clone();
         let (context, _) = build_context(&self.entries, &leaf).expect("build context");
-        let mut messages = context.model_messages;
-        bash_history::summarize(&mut messages);
         let request = Request {
-            messages: project_input_provenance(messages),
+            messages: project_input_provenance(context.model_messages),
             ..Request::default()
         };
         sections(&request, &[], "")
@@ -369,25 +366,6 @@ fn a_context_edit_lists_the_original_as_projected() {
     assert_eq!(
         excluded.items[0].text.as_deref(),
         Some("original secret-free text")
-    );
-}
-
-#[test]
-fn historical_bash_output_is_listed_as_projected() {
-    let mut log = Log::new();
-    log.push(user("run it"));
-    log.push(call("call-1", "bash", r#"{"command":"make"}"#));
-    log.push(result(
-        "call-1",
-        "bash",
-        "stdout:\nbuilt\nstderr:\n\nexit_code: 0",
-    ));
-    log.push(assistant("built"));
-
-    let excluded = log.not_in_request();
-    assert_eq!(
-        labelled(&excluded),
-        [("session #3 tool bash", ExclusionReason::Projected)]
     );
 }
 

@@ -96,9 +96,9 @@ async fn tool_limit_settles_remaining_calls_without_dispatch() {
     assert!(results[1].text.contains("tool-call limit reached"));
 }
 
-const LEGACY_TEXT: &str = "stdout:\nlegacy stdout\nstderr:\nlegacy stderr\nexit_code: 7";
+const STORED_TEXT: &str = "stdout:\nlegacy stdout\nstderr:\nlegacy stderr\nexit_code: 7";
 
-async fn session_with_legacy_bash_output() -> MemorySession {
+async fn session_with_stored_process_output() -> MemorySession {
     let session = MemorySession::new();
     session
         .append(Message {
@@ -124,7 +124,7 @@ async fn session_with_legacy_bash_output() -> MemorySession {
                 block_type: BlockType::ToolResult,
                 tool_name: "bash".into(),
                 tool_call_id: "old-call".into(),
-                text: LEGACY_TEXT.into(),
+                text: STORED_TEXT.into(),
                 ..Block::default()
             }],
             ..Message::default()
@@ -135,7 +135,7 @@ async fn session_with_legacy_bash_output() -> MemorySession {
 }
 
 #[tokio::test]
-async fn bash_history_is_summarized_and_read_excerpts_reach_only_the_next_step() {
+async fn stored_process_output_reaches_the_model_and_excerpts_reach_only_the_next_step() {
     let diagnostics = ToolUsageLog::default();
     let agent = Agent::new(
         FakeProvider::new(vec![
@@ -146,7 +146,7 @@ async fn bash_history_is_summarized_and_read_excerpts_reach_only_the_next_step()
             Turn::text("later turn"),
         ]),
         BashAndRead,
-        session_with_legacy_bash_output().await,
+        session_with_stored_process_output().await,
         Options {
             diagnostics: Some(Arc::new(diagnostics.clone())),
             ..options()
@@ -172,7 +172,7 @@ async fn bash_history_is_summarized_and_read_excerpts_reach_only_the_next_step()
     };
     for request in &requests {
         let texts = tool_texts(request);
-        assert_eq!(texts[0], "exit_code: 7\nHistorical Bash output omitted.");
+        assert_eq!(texts[0], STORED_TEXT);
         assert!(texts.iter().all(|text| !text.contains("bash display only")));
     }
     assert_eq!(tool_texts(&requests[1])[1], "exit_code: 0");
@@ -210,7 +210,7 @@ async fn bash_history_is_summarized_and_read_excerpts_reach_only_the_next_step()
         .flat_map(|message| &message.blocks)
         .map(|block| block.text.as_str())
         .collect();
-    assert_eq!(stored_tools[0], LEGACY_TEXT);
+    assert_eq!(stored_tools[0], STORED_TEXT);
     assert_eq!(stored_tools[2], "read record");
     assert!(!stored_tools.contains(&"one-time excerpt"));
     assert!(events.iter().any(|event| matches!(
@@ -231,7 +231,7 @@ async fn remote_compaction_does_not_consume_or_capture_a_pending_excerpt() {
         ])
         .with_remote_compaction(),
         BashAndRead,
-        session_with_legacy_bash_output().await,
+        session_with_stored_process_output().await,
         Options {
             compaction: CompactionSettings {
                 auto: true,
@@ -278,12 +278,12 @@ async fn remote_compaction_does_not_consume_or_capture_a_pending_excerpt() {
 }
 
 #[tokio::test]
-async fn remote_compaction_only_receives_a_summary_of_legacy_bash_output() {
+async fn remote_compaction_receives_stored_process_output() {
     let agent = Agent::new(
         FakeProvider::new(vec![Turn::remote_compaction("checkpoint", "opaque")])
             .with_remote_compaction(),
         BashAndRead,
-        session_with_legacy_bash_output().await,
+        session_with_stored_process_output().await,
         options(),
     );
     agent
@@ -300,5 +300,5 @@ async fn remote_compaction_only_receives_a_summary_of_legacy_bash_output() {
         .unwrap()
         .blocks[0];
     assert_eq!(result.tool_call_id, "old-call");
-    assert_eq!(result.text, "exit_code: 7\nHistorical Bash output omitted.");
+    assert_eq!(result.text, STORED_TEXT);
 }

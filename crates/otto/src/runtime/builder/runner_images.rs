@@ -52,7 +52,6 @@ impl Runner {
         recall: Option<otto_core::agent::memory::live::RecallSink<'_>>,
     ) -> Result<(), AgentError> {
         self.validate_images(&images)?;
-        let _output_lease = self.retain_temporary_outputs();
         let control = Control::new(self.turn_deadline());
         if cancel.is_cancelled() {
             control.stop(OperationStopReason::UserCancellation);

@@ -179,7 +179,6 @@ async fn run_bash_child(
         std::time::Duration::from_secs(3),
         4096,
         &[],
-        Arc::new(crate::tool::bash_output::Logs::for_session("test-session")),
     )
     .unwrap();
     let provider = FakeProvider::new();

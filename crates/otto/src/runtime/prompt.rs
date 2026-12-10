@@ -336,7 +336,7 @@ pub(crate) fn system_prompt_parts_for(
     if has_tool("run_process") {
         prompt.push_str(
             "\n<shell_output_policy>Run one executable with literal arguments. Use the configured approval flow \
-            for non-routine invocations, including explicit shells. Run the smallest relevant check first. \
+            for classified effects and permission changes, not ordinary shell or process calls. Run the smallest relevant check first. \
             Distinguish failed tests from an incomplete run. For a slow check, request an appropriate \
             timeout_seconds. The tool returns execution metadata and temporary redacted log paths. \
             Set return_stdout for a bounded result \

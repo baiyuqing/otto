@@ -2,7 +2,6 @@
 //! execution always uses the caller's exact argument vector.
 
 use super::*;
-use otto_core::approval::Authority;
 use otto_core::tool::ToolCall;
 
 #[derive(Deserialize)]
@@ -32,7 +31,9 @@ pub fn process_definition() -> ToolDefinition {
     definition(
         PROCESS_NAME,
         &describe(
-            "Run one executable directly from the workspace, without implicit shell parsing. Shells and other commands outside the built-in routine checks require approval",
+            "Run one executable directly from the workspace, without implicit shell parsing. \
+             Ordinary invocations, including explicit shells, use default sandbox permissions without per-call approval. \
+             Existing approval policies apply to classified effects and permission changes",
         ),
         json!({
             "type":"object", "additionalProperties":false, "required":["program","args"],
@@ -54,7 +55,7 @@ impl ProcessTool {
         Self(tool)
     }
 
-    fn prepare(&self, input: &RawValue) -> Result<(BashTool, Box<RawValue>, bool), ToolResult> {
+    fn prepare(&self, input: &RawValue) -> Result<(BashTool, Box<RawValue>), ToolResult> {
         let args: ProcessArgs = decode_strict_json(input.get(), &["program", "args"])
             .map_err(|error| self.0.argument_error(&error))?;
         if args.program.trim().is_empty()
@@ -69,18 +70,7 @@ impl ProcessTool {
                 .0
                 .argument_error("invalid executable, argument or timeout"));
         }
-        // Unknown commands could be interpreters under an alias, via a wrapper,
-        // or invoked by a program with execution flags. Do not guess from names.
-        let routine = matches!(
-            (args.program.as_str(), args.args.as_slice()),
-            ("make", [target]) if target == "check"
-        ) || matches!((args.program.as_str(), args.args.as_slice()), ("git", [verb]) if verb == "status");
-        let program = if routine {
-            format!("/usr/bin/{}", args.program)
-        } else {
-            args.program
-        };
-        let argv: Vec<String> = std::iter::once(program).chain(args.args).collect();
+        let argv: Vec<String> = std::iter::once(args.program).chain(args.args).collect();
         let review = argv
             .iter()
             .map(|word| quote(word))
@@ -102,8 +92,39 @@ impl ProcessTool {
             "sandbox_read_path":args.sandbox_read_path, "justification":args.justification,
         }))
         .expect("process review fields serialize");
-        Ok((tool, legacy, routine))
+        Ok((tool, legacy))
     }
+}
+
+/// Classify literal arguments as words. For an explicit shell command string,
+/// use the same static effect classifier as the retired Bash entry point.
+pub(super) fn classify_argv(argv: &[String]) -> Option<(shell::Effect, Vec<String>)> {
+    let (program, args) = argv.split_first()?;
+    let basename = program.rsplit('/').next()?;
+    if matches!(basename, "bash" | "sh" | "zsh" | "dash" | "ksh") {
+        let mut args = args.iter();
+        while let Some(arg) = args.next() {
+            if matches!(
+                arg.as_str(),
+                "-o" | "+o" | "-O" | "+O" | "--rcfile" | "--init-file"
+            ) {
+                args.next();
+                continue;
+            }
+            if let Some(flags) = arg.strip_prefix('-')
+                && !flags.starts_with('-')
+                && flags.chars().all(|flag| flag.is_ascii_alphabetic())
+                && flags.contains('c')
+            {
+                let parsed = shell::parse(args.next()?);
+                return shell::classify(&parsed).map(|(effect, words)| (effect, words.to_vec()));
+            }
+            if !arg.starts_with('-') || arg == "--" || arg == "-" {
+                break;
+            }
+        }
+    }
+    shell::effect(argv).map(|effect| (effect, argv.to_vec()))
 }
 
 fn quote(word: &str) -> String {
@@ -136,28 +157,10 @@ impl Tool for ProcessTool {
         input: &RawValue,
         cancel: &CancellationToken,
     ) -> Result<Option<super::super::ApprovalSpec>, ToolResult> {
-        let (tool, review, routine) = self.prepare(input)?;
-        let existing = tool.approval_spec_async(&review, cancel).await?;
-        if routine && existing.is_none() {
+        let (tool, review) = self.prepare(input)?;
+        let Some(mut spec) = tool.approval_spec_async(&review, cancel).await? else {
             return Ok(None);
-        }
-        if !tool.dynamic_content || tool.approvals.is_none() {
-            return Err(tool.argument_error("process approval is unavailable"));
-        }
-        let mut spec = existing.unwrap_or_else(|| super::super::ApprovalSpec {
-            source: "run_process".into(),
-            authority: Authority::Consent,
-            title: "Run this exact program and arguments once?".into(),
-            reason: "The invocation is outside the built-in routine checks.".into(),
-            persistent: false,
-            details: json!({"argv":tool.process_argv,"workspace":tool.workspace_root,"timeout_seconds":tool.timeout.as_secs()}).to_string(),
-            version: String::new(),
-        });
-        if !routine {
-            // AUTO must not treat explicit Bash or an alias as an ordinary
-            // executable just because its argument vector is statically known.
-            spec.authority = Authority::Consent;
-        }
+        };
         let mut details: serde_json::Value = serde_json::from_str(&spec.details)
             .map_err(|_| tool.argument_error("invalid process approval details"))?;
         details["argv"] = json!(tool.process_argv);
@@ -185,7 +188,7 @@ impl Tool for ProcessTool {
         cancel: &CancellationToken,
         request: &otto_core::approval::Request,
     ) -> Result<(), String> {
-        let (tool, review, _) = self
+        let (tool, review) = self
             .prepare(input)
             .map_err(|_| "invalid process arguments")?;
         tool.apply_approval(&review, cancel, request).await
@@ -193,10 +196,11 @@ impl Tool for ProcessTool {
 
     async fn execute(&self, input: &RawValue, cancel: &CancellationToken) -> ToolResult {
         match self.prepare(input) {
-            Ok((tool, review, true)) => tool.execute(&review, cancel).await,
-            Ok((tool, _, false)) => {
-                tool.argument_error("approval required; the process did not run")
-            }
+            Ok((tool, review)) => match tool.approval_spec(&review) {
+                Ok(None) => tool.execute(&review, cancel).await,
+                Ok(Some(_)) => tool.argument_error("approval required; the process did not run"),
+                Err(result) => result,
+            },
             Err(result) => result,
         }
     }
@@ -208,7 +212,7 @@ impl Tool for ProcessTool {
         request: &otto_core::approval::Request,
     ) -> ToolResult {
         match self.prepare(call.arguments) {
-            Ok((tool, review, _)) => {
+            Ok((tool, review)) => {
                 let digest = crate::approval::digest(call.arguments.get());
                 let matches_input =
                     serde_json::from_str::<serde_json::Value>(&request.subject.version)

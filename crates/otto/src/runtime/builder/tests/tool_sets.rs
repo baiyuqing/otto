@@ -389,9 +389,8 @@ async fn child_process_tools_do_not_inherit_shell_exclusions() {
         r#"{"program":"printenv","args":["MARK"],"return_stdout":true}"#,
     )
     .await;
-    assert!(result.is_error);
     assert!(
-        result.content.contains("approval required"),
+        result.content.contains("exit_code: 1"),
         "{}",
         result.content
     );

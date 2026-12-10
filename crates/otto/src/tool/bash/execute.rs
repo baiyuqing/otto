@@ -191,6 +191,9 @@ impl BashTool {
         {
             return None;
         }
+        if let Some(argv) = &self.process_argv {
+            return super::process_tool::classify_argv(argv);
+        }
         let parsed = shell::parse(&args.command);
         shell::classify(&parsed).map(|(effect, segment)| (effect, segment.to_vec()))
     }

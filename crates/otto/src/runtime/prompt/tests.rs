@@ -124,7 +124,7 @@ fn shell_output_policy_requires_run_process_and_only_names_registered_read() {
     for required in [
         "<shell_output_policy>",
         "literal arguments",
-        "non-routine invocations, including explicit shells",
+        "classified effects and permission changes",
         "timeout_seconds",
         "Set return_stdout",
         "execution metadata and temporary redacted log paths",

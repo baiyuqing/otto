@@ -39,10 +39,11 @@ Choose `save` to write the reviewed configuration.
 Otto no longer advertises a built-in `bash` tool. Use `run_process` with a
 program and literal arguments, for example
 `{"program":"make","args":["check"],"timeout_seconds":600}`. Otto does not
-interpret shell operators in arguments. The routine `make check` and
-`git status` forms use the system binaries; other invocations, including
-`{"program":"/bin/bash","args":["-c","printf hello"]}`, require one-call
-approval. Shell-pattern exclusions do not apply to this tool. Its default
+interpret shell operators in arguments. Ordinary calls, including
+`{"program":"/bin/bash","args":["-c","printf hello"]}`, do not require
+per-call approval. Classified effects (such as `git push` or recursive
+deletion), escalation and persistent read grants still use the existing
+approval policies. Shell-pattern exclusions do not apply to this tool. Its default
 execution uses the configured sandbox; the explicit `off` setting remains
 unconfined. Existing transcript entries keep the old tool name.
 

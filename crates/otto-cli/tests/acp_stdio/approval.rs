@@ -99,11 +99,7 @@ fn reviewed_escalation(check_recipe: bool) {
     );
     let operation: Value =
         serde_json::from_str(context["operation"]["subject"]["details"].as_str().unwrap()).unwrap();
-    assert_eq!(
-        operation["argv"],
-        json!(["/usr/bin/make", "check"]),
-        "{context}"
-    );
+    assert_eq!(operation["argv"], json!(["make", "check"]), "{context}");
     if check_recipe {
         assert!(
             operation["native_facts"]["files"]

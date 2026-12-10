@@ -326,6 +326,8 @@ pub enum AgentError {
     /// text names the key to change. See [`super::budget`].
     #[error("budget exceeded: {0}")]
     BudgetExceeded(super::budget::Exceeded),
+    #[error("tool-call limit reached ({0}); remaining calls were not started")]
+    ToolCallLimit(usize),
     /// The messages that must stay verbatim already exceed the retained budget.
     #[error("current turn exceeds the retained input budget")]
     CurrentTurnTooLarge,

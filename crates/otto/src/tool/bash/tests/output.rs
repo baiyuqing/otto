@@ -150,7 +150,9 @@ async fn default_preview_caps_large_output_and_read_can_retrieve_an_omitted_rang
     );
     assert_eq!(
         excerpt.persisted_text(),
-        "Read Bash log excerpt (line offset 2001, limit 1, character offset 0). Excerpt omitted."
+        "Read Bash log excerpt (line offset 2001, limit 1, character offset 0). \
+         Text is available only to the next model step and is not saved here. \
+         This notice is not a read failure; do not repeat the same read just to remove it."
     );
 }
 

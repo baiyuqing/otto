@@ -98,6 +98,7 @@ pub struct RunDispatchState {
     pub progress: ProgressGuard,
     pub yield_after_batch: bool,
     pub batch_has_errors: bool,
+    pub tool_call_limit_hit: Option<usize>,
     pub goal_correction: super::goals::GoalCorrection,
 }
 

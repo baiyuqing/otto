@@ -149,7 +149,9 @@ impl Tool for ReadTool {
                 content,
                 persisted: Some(PersistedOverride {
                     text: format!(
-                        "Read Bash log excerpt (line offset {start_line}, limit {}, character offset {}). Excerpt omitted.",
+                        "Read Bash log excerpt (line offset {start_line}, limit {}, character offset {}). \
+                         Text is available only to the next model step and is not saved here. \
+                         This notice is not a read failure; do not repeat the same read just to remove it.",
                         args.limit, args.character_offset
                     ),
                     scope: ToolContentScope::NextStep,

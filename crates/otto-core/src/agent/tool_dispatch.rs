@@ -63,9 +63,25 @@ impl<P: Provider, T: ToolExecutor, S: Session> Agent<P, T, S> {
                 .get()
                 .to_owned(),
         });
-        let mut admission_denial =
-            crate::tool::redaction::argument_error(&block.tool_name, arguments.get())
-                .map(str::to_owned);
+        let mut admission_denial = None;
+        if !skipped
+            && control.admission_stop_reason().is_none()
+            && let Some(limit) = self.options.max_tool_calls
+            && self
+                .admitted_tool_calls
+                .fetch_update(Ordering::Relaxed, Ordering::Relaxed, |used| {
+                    (used < limit).then(|| used + 1)
+                })
+                .is_err()
+        {
+            state.tool_call_limit_hit = Some(limit);
+            admission_denial = Some(AgentError::ToolCallLimit(limit).to_string());
+        }
+        if admission_denial.is_none() {
+            admission_denial =
+                crate::tool::redaction::argument_error(&block.tool_name, arguments.get())
+                    .map(str::to_owned);
+        }
         if admission_denial.is_none()
             && !skipped
             && control.admission_stop_reason().is_none()

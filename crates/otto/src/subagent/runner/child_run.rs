@@ -424,6 +424,7 @@ impl Runner {
             compaction: template.compaction,
             progress: template.progress,
             budget: template.budget,
+            max_tool_calls: Some(64),
             // A child gets no memory binding, no registry of its own, and a
             // private inbox: it can neither recall, delegate, nor observe the
             // parent's notifications, but the parent can send messages into

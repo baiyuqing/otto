@@ -8,6 +8,11 @@ See the [user manual](docs/user-manual.md) for current behavior and the
 
 ### Week of 2026-12-07
 
+- Native sub-agent attempts stop after 64 admitted tool calls if the model
+  requests more. Sub-agent deadlines default to five minutes.
+- Temporary command-log read notices distinguish a successful one-step excerpt
+  from a failed read, without saving the excerpt to history.
+
 - TUI cards preview `run_process` commands while running and retain the preview
   alongside the exit status when finished. Press Ctrl+O to inspect literal arguments.
 

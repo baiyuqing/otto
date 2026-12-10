@@ -517,6 +517,9 @@ impl<P: Provider, T: ToolExecutor, S: Session> Agent<P, T, S> {
         };
         let mut recall = TurnRecallEvidence::default();
         self.replay_pending_calls(emit, &mut state, control).await?;
+        if let Some(limit) = state.tool_call_limit_hit {
+            return Err(self.fail(emit, AgentError::ToolCallLimit(limit)));
+        }
         if let Some(stall) = state.progress.take_stall() {
             return Err(self.stop_stalled(emit, stall));
         }
@@ -725,7 +728,10 @@ impl<P: Provider, T: ToolExecutor, S: Session> Agent<P, T, S> {
                 }
                 replan |= batch == crate::approval::BatchControl::Replan;
             }
-            // The whole batch ran before the guard is read, so a stopped turn
+            if let Some(limit) = state.tool_call_limit_hit {
+                return Err(self.fail(emit, AgentError::ToolCallLimit(limit)));
+            }
+            // The whole batch was settled before the guard is read, so a stopped turn
             // never leaves an assistant tool call without its result.
             if let Some(stall) = state.progress.take_stall() {
                 return Err(self.stop_stalled(emit, stall));

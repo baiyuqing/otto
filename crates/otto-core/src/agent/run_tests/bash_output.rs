@@ -62,6 +62,40 @@ impl crate::diagnostics::Observer for ToolUsageLog {
     }
 }
 
+#[tokio::test]
+async fn tool_limit_settles_remaining_calls_without_dispatch() {
+    let mut batch = Turn::named_tool_call("read", "first", r#"{"path":"one"}"#);
+    batch.outcome.as_mut().unwrap().message.blocks.extend(
+        Turn::named_tool_call("read", "second", r#"{"path":"two"}"#)
+            .outcome
+            .unwrap()
+            .message
+            .blocks,
+    );
+    let agent = Agent::new(
+        FakeProvider::new(vec![batch]),
+        BashAndRead,
+        MemorySession::new(),
+        Options {
+            max_tool_calls: Some(1),
+            ..Options::default()
+        },
+    );
+    let cancel = CancellationToken::new();
+    let result = agent.run("read two paths", &mut |_| {}, &cancel).await;
+    let error = result.unwrap_err().to_string();
+    assert!(error.contains("tool-call limit reached (1)"), "{error}");
+    let messages = agent.session().messages();
+    let results: Vec<_> = messages
+        .iter()
+        .flat_map(|m| &m.blocks)
+        .filter(|b| b.block_type == BlockType::ToolResult)
+        .collect();
+    assert_eq!(results.len(), 2);
+    assert_eq!(results[0].text, "read record");
+    assert!(results[1].text.contains("tool-call limit reached"));
+}
+
 const LEGACY_TEXT: &str = "stdout:\nlegacy stdout\nstderr:\nlegacy stderr\nexit_code: 7";
 
 async fn session_with_legacy_bash_output() -> MemorySession {

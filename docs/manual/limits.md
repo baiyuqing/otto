@@ -14,7 +14,8 @@ Restart long-lived processes (`otto serve`, chat connectors) after changing them
 | `[agent].unattended_turn_timeout` | One chat or `otto --prompt` turn | `30m` | disables the limit | The turn stops; `--prompt` exits with `1` |
 | `[agent].provider_timeout` | One model call, including its retries | none | rejected at load | The request fails with `provider call deadline exceeded` |
 | `[agent].cancellation_grace` | Wait for a cancelled operation to settle | `5s` | rejected at load | The operation is reported as stopped without waiting longer |
-| `[agent].subagent_timeout` | One sub-agent task | none | rejected at load | The task ends as `interrupted` with `task deadline exceeded` |
+| `[agent].subagent_timeout` | One sub-agent task, including queue time | `5m` | rejected at load | The task ends as `interrupted` with `task deadline exceeded` |
+| Native sub-agent tool-call limit (built in) | One task attempt | 64 | not configurable | Further calls do not start; the attempt ends with `tool-call limit reached` |
 | `[agent].workflow_step_timeout` | One workflow step attempt | none | rejected at load | The step becomes `interrupted` and the run `paused` |
 | `[agent].shell_timeout` | Default for one `run_process` call; `timeout_seconds` overrides it | `120s` | rejected at load | The command is killed; the result reads `status: timed out after <duration>` |
 | `[agent].max_output_bytes` | Text returned by one tool call | `51200` | uses the default | The text is cut and ends with `[truncated: <n> bytes omitted]` |
@@ -74,10 +75,13 @@ setting `0`, gives `51200`.
 Sub-agent and workflow deadlines are independent of the deadline of the turn that
 started them:
 
-- A sub-agent task has no parent deadline. It is bounded only by
-  `subagent_timeout`, if set. A task that outlives the turn that started it keeps
-  running after that turn ends; stop it with `agent_cancel` or
-  `/task cancel <id|name>`.
+- Sub-agent tasks default to a five-minute deadline, including time queued.
+  Set `subagent_timeout` to override it. A task can outlive the turn that
+  started it; stop it with `agent_cancel` or `/task cancel <id|name>`.
+- A native sub-agent attempt admits at most 64 tool calls, across model
+  responses and parent messages. If it requests more, Otto records the
+  unstarted calls and stops that attempt with `tool-call limit reached`.
+  This cap does not apply to tools inside external coding agents.
 - A task that hits `subagent_timeout` ends as `interrupted` with the error
   `task deadline exceeded`. It can be resumed explicitly; see
   [sub-agents](safety-and-tools.md#sub-agents).

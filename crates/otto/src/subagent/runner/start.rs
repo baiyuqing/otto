@@ -137,10 +137,12 @@ impl Runner {
 
     fn task_deadline(&self, parent: Option<Deadline>) -> Deadline {
         let parent = parent.unwrap_or_else(Deadline::unlimited);
-        self.config
+        let timeout = self
+            .config
             .template
             .task_timeout
-            .map_or(parent, |timeout| Deadline::earlier(parent, timeout))
+            .unwrap_or(Duration::from_secs(300));
+        Deadline::earlier(parent, timeout)
     }
 
     /// Resumes an interrupted sub-agent task under its original id. `target`

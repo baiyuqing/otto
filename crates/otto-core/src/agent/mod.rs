@@ -149,6 +149,8 @@ pub struct Options {
     /// `run*` methods without a scope and of a manual compaction. A run with
     /// [`BudgetScope::Shared`] uses the policy of its root.
     pub budget: BudgetPolicy,
+    /// Maximum admitted tool calls over the lifetime of this agent instance.
+    pub max_tool_calls: Option<usize>,
     /// The long-term memory binding consulted once per turn, if any.
     pub memory: Option<Arc<dyn MemoryRecall + Send + Sync>>,
     /// How many records one recall may return.
@@ -195,6 +197,7 @@ impl Default for Options {
             compaction: CompactionSettings::default(),
             progress: ProgressPolicy::default(),
             budget: BudgetPolicy::default(),
+            max_tool_calls: None,
             memory: None,
             memory_recall_limit: DEFAULT_RECALL_LIMIT,
             memory_telemetry: None,
@@ -232,6 +235,7 @@ pub struct Agent<P, T, S> {
     /// The budget of the run in progress; see [`budget`]. Replaced from the
     /// run's [`BudgetScope`] when a run or a manual compaction starts.
     budget: std::sync::Mutex<TurnBudget>,
+    admitted_tool_calls: std::sync::atomic::AtomicUsize,
 }
 
 impl<P: Provider, T: ToolExecutor, S: Session> Agent<P, T, S> {
@@ -297,6 +301,7 @@ impl<P: Provider, T: ToolExecutor, S: Session> Agent<P, T, S> {
             next_input_id: std::sync::Mutex::new(None),
             next_input_provenance: std::sync::Mutex::new(None),
             budget: std::sync::Mutex::new(initial_budget),
+            admitted_tool_calls: std::sync::atomic::AtomicUsize::new(0),
             last_memory_context: std::sync::Mutex::default(),
             last_sent_request: std::sync::Mutex::default(),
             tool_result_usage: std::sync::Mutex::default(),

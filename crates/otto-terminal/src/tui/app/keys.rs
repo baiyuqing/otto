@@ -216,6 +216,9 @@ impl App {
             self.handle_scroll_key(&key);
             return None;
         }
+        if key.code == KeyCode::Esc && !self.busy() && self.recall_prompt_batch() {
+            return None;
+        }
         if self.image_draft_key(key) {
             return None;
         }

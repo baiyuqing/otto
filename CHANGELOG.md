@@ -8,6 +8,9 @@ See the [user manual](docs/user-manual.md) for current behavior and the
 
 ### Week of 2026-12-07
 
+- The idle local TUI batches consecutive text submissions into one prompt
+  after one second of quiet. Esc brings pending text back for editing.
+
 - Otto's built-in prompt directs plan confirmations and ordinary choices to
   the conversation instead of opening approval dialogs. Sandbox permission
   requests and mandatory runtime reviews keep their existing approval flows.

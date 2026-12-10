@@ -20,7 +20,6 @@ const BASE_SAFETY: &[(&str, RetrySafety)] = &[
     crate::tool::memory::MEMORY_SEARCH_RETRY,
     crate::tool::memory::REMEMBER_RETRY,
     crate::tool::memory::FORGET_RETRY,
-    crate::tool::otto::OTTO_HELP_RETRY,
     crate::tool::otto::APPROVAL_QUEUE_RETRY,
     crate::tool::approval::REQUEST_APPROVAL_RETRY,
     crate::tool::models::LIST_MODELS_RETRY,
@@ -47,7 +46,6 @@ const BASE_SAFETY: &[(&str, RetrySafety)] = &[
     crate::delivery::START_DELIVERY_TASK_RETRY,
     crate::tool::mcp::MCP_SEARCH_TOOLS_RETRY,
     crate::tool::mcp::MCP_CALL_TOOL_RETRY,
-    crate::tool::SESSION_RECALL_RETRY,
     crate::tool::approval::APPROVAL_PENDING_RETRY,
     crate::tool::approval::APPROVAL_REVOKE_RETRY,
 ];

@@ -12,7 +12,7 @@ use crate::runtime::task_control::{ControlRoute, Route, checked_text};
 use crate::{
     runtime::builder::Runner,
     runtime::task_control::tools::{TaskQueue, TaskReply, TaskSteer},
-    tool::{Tool, otto::Help},
+    tool::Tool,
 };
 
 pub(crate) struct ControlMessage<'a> {
@@ -54,16 +54,8 @@ pub(crate) async fn control_message(
     );
     let queue = TaskQueue::for_control(Arc::clone(&route));
     let reply = TaskReply::new(Arc::clone(&route));
-    let mut tools: Vec<Box<dyn Tool + Send + Sync>> =
+    let tools: Vec<Box<dyn Tool + Send + Sync>> =
         vec![Box::new(steer), Box::new(queue), Box::new(reply)];
-    let mut definitions: Vec<_> = tools.iter().map(|tool| tool.definition()).collect();
-    definitions.push(
-        Help {
-            definitions: Vec::new(),
-        }
-        .definition(),
-    );
-    tools.push(Box::new(Help { definitions }));
 
     let messages = runner.session().messages();
     let latest_user_message = messages
@@ -133,8 +125,7 @@ pub(crate) async fn control_message(
         ordinary task tools, start tools, grant or withdraw approvals, or claim \
         an action unless the corresponding routing tool succeeds. If the \
         message is ambiguous, use task_reply to ask a concise clarification \
-        without changing the task. Consult otto_help only for questions about \
-        Otto capabilities."
+        without changing the task."
         .to_string()
         + &channel_context;
     let runtime = controller.current_runtime()?;

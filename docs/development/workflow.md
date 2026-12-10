@@ -212,5 +212,5 @@ curated changelog, especially migration instructions.
 
 `crates/otto/build.rs` embeds the 12-character commit plus `.dirty` for tracked
 changes when the build script runs. Without Git it falls back to `OTTO_GIT_HASH`,
-then `unknown`. `otto::VERSION` is shown by `--version`, ACP agent info, MCP
-client info and `otto_help`. Build metadata is not a release version bump.
+then `unknown`. `otto::VERSION` is shown by `--version`, ACP agent info and MCP
+client info. Build metadata is not a release version bump.

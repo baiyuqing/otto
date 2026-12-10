@@ -46,10 +46,7 @@ impl Provider for ControlProvider {
                 .map(|tool| tool.name.as_str())
                 .collect();
             names.sort();
-            assert_eq!(
-                names,
-                ["otto_help", "task_queue", "task_reply", "task_steer"]
-            );
+            assert_eq!(names, ["task_queue", "task_reply", "task_steer"]);
             let input = request
                 .messages
                 .iter()

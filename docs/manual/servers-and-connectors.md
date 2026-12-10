@@ -334,17 +334,7 @@ turn's event buffer, so a reader that resumes with `?after=N` receives them
 as well. Turn errors are redacted of configured secrets before they are
 stored, returned, sent in `agent_error` or `turn_end`, or logged.
 
-### Otto's own help and approval controls
-
-The agent can consult `otto_help` for the user manual embedded in the installed
-executable. An empty topic lists section titles; `capabilities` lists this
-session's actual tool names and descriptions. Other topics match a section
-title case-insensitively. A phrase that differs only by generic words such as
-`commands`, `help`, or `topic` also opens the section when exactly one title
-matches; for example, `Memory commands` opens `Memory`. Unknown or ambiguous
-topics remain errors and include up to five related section titles when their
-meaningful words overlap the index. User commands and HTTP/ACP APIs are not
-automatically model-callable tools.
+### Approval controls
 
 `approval_pending` queries the pending requests visible to this session. `approval_revoke` withdraws it by exact ID. It cannot approve, undo an
 executed command, remove permanent grants, or affect another session. It
@@ -352,7 +342,7 @@ refuses a workspace approval such as a workflow gate, which only a person
 decides, and a request of another session.
 
 While approval waits, you can ask why it is needed or ask Otto to withdraw it.
-This conversation has only help, approval query/withdrawal and queue tools;
+This conversation has only approval query/withdrawal and queue tools;
 normal tasks keep waiting in the frontend's queue. In the TUI, press `Esc` to
 dismiss the panel without deciding; `/approve` opens pending requests again.
 Telegram supports this with Otto; other ACP agents keep the ordinary
@@ -445,8 +435,7 @@ submit different replacement text. The `otto serve` and ACP turn queues are save
 
 Tool schemas and the applicable operation policy accompany each task request
 outside the mutable transcript. Compaction and session reload preserve this
-capability information; `otto_help` describes the installed version and actual
-tools. Parent-to-child guidance continues to use `agent_send`.
+capability information. Parent-to-child guidance continues to use `agent_send`.
 
 For deterministic chat control, use `/steer <guidance>` or `/queue <prompt>`.
 Both accept nonblank text of at most 32,000 UTF-8 bytes. `/steer` refuses idle or

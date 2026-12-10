@@ -16,8 +16,8 @@ fn child_tools_preserve_retry_safety_only_for_allowed_registry_tools() {
 
     let registry = Arc::new(
         Registry::new(vec![
-            Box::new(crate::tool::otto::Help {
-                definitions: Vec::new(),
+            Box::new(crate::tool::session_info::SessionInfo {
+                session_id: String::new(),
             }),
             stub("read"),
             stub("edit"),
@@ -25,12 +25,15 @@ fn child_tools_preserve_retry_safety_only_for_allowed_registry_tools() {
         .unwrap(),
     );
     let mut tools = child_tools(registry, WriteAccess::Workspace, Arc::new(Inbox::new(None)));
-    assert_eq!(tools.retry_safety("otto_help"), RetrySafety::ReadOnly);
+    assert_eq!(tools.retry_safety("session_info"), RetrySafety::ReadOnly);
     for name in ["read", "edit", "agent_report", "missing"] {
         assert_eq!(tools.retry_safety(name), RetrySafety::NonIdempotent);
     }
     tools.allowed = Some(["edit".into()].into());
-    assert_eq!(tools.retry_safety("otto_help"), RetrySafety::NonIdempotent);
+    assert_eq!(
+        tools.retry_safety("session_info"),
+        RetrySafety::NonIdempotent
+    );
 }
 
 #[tokio::test]

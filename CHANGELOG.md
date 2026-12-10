@@ -31,8 +31,9 @@ See the [user manual](docs/user-manual.md) for current behavior and the
 - Shorter instructions and tool definitions reduce the fixed context Otto sends.
   Plan and follow-up guidance now lives in the corresponding tool definitions.
 
-- `session_recall` accepts an empty `refs` list when searching; reading still
-  requires at least one reference.
+- Removed the model-facing `session_recall` and `otto_help` tools. Existing
+  session history, context compaction, and the user-facing `/help` command
+  are unchanged.
 
 - The built-in `ls`, `find`, and `grep` tools were removed. Use shell `ls`
   and `find` through `bash` to browse directories and find files. Use installed

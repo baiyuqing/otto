@@ -176,9 +176,9 @@ adversarial regression coverage.
 
 The registry supplies the model's tool inventory and definitions. Put each
 tool's usage, arguments and results in its definition. Use conditional guidance
-in `runtime/prompt.rs` for rules spanning tools. `otto_help` capabilities and
-`capability_update` notices also use the registry. Child exclusions are defined
-in `subagent/runner.rs`, and the embedded user manual documents current behavior.
+in `runtime/prompt.rs` for rules spanning tools. `capability_update` notices also use
+the registry. Child exclusions are defined in `subagent/runner.rs`, and the
+user manual documents current behavior.
 
 Descriptions must be short, unambiguous and concrete: capability/when to use it;
 input meaning/type/range/default/requiredness; success/failure output; limits,
@@ -189,7 +189,7 @@ Adding/changing/removing/renaming a capability updates in the **same PR**:
 1. Tool and schema field descriptions.
 2. Conditional prompt policy and any related tools' descriptions/schemas.
 3. `EXCLUDED_CHILD_TOOLS` when child availability changes.
-4. Canonical user manual, including examples; `otto_help` uses it.
+4. Canonical user manual, including examples.
 
 Tool names must pass `otto_core::tool::safe_prompt_tool_name` to appear in
 capability update notices. Removing a capability removes every active

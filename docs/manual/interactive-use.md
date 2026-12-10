@@ -377,8 +377,7 @@ Sub-agent transcripts are encrypted as well, as
 is derived from the session transcript's key, so starting a sub-agent does not
 repeat the passphrase derivation; the same passphrase opens them. `/fork`
 writes a new `.jsonl.ottoenc` transcript with its own salt and leaves the
-source unchanged. `session_recall` searches the current session's decrypted
-history in memory, as in plaintext mode.
+source unchanged.
 
 A transcript left mid-turn or with unanswered tool calls, for example after
 Otto was killed while a tool ran, reopens as a plaintext one does: read-only

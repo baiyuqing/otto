@@ -217,8 +217,8 @@ mod tests {
                 expected_digest: None,
                 require_sandbox: false,
             },
-            inner: Box::new(super::super::otto::Help {
-                definitions: Vec::new(),
+            inner: Box::new(super::super::session_info::SessionInfo {
+                session_id: String::new(),
             }),
         };
         assert_eq!(tool.retry_safety(), otto_core::model::RetrySafety::ReadOnly);

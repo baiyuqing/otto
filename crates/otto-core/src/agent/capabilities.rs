@@ -68,16 +68,14 @@ pub(super) fn notice(
                 (Some(a), Some(b)) => a != b && safe_version(a) && safe_version(b),
                 _ => false,
             };
-            let help_stale = version_changed && current.tools.iter().any(|n| n == "otto_help");
-            if added.is_empty() && removed.is_empty() && changed.is_empty() && !help_stale {
+            if added.is_empty() && removed.is_empty() && changed.is_empty() {
                 return String::new();
             }
-            let (from, version) = match (&observed.version, &current.version) {
-                (Some(a), Some(b)) if version_changed => (
-                    a.as_str(),
-                    format!("; the Otto version changed from {a} to {b}"),
-                ),
-                _ => ("", String::new()),
+            let version = match (&observed.version, &current.version) {
+                (Some(a), Some(b)) if version_changed => {
+                    format!("; the Otto version changed from {a} to {b}")
+                }
+                _ => String::new(),
             };
             lines.push(format!(
                 "The tools or documentation available in this session changed after the \
@@ -94,11 +92,6 @@ pub(super) fn notice(
                 }
             }
             lines.push(USE_ONLY.to_owned());
-            if help_stale {
-                lines.push(format!(
-                    "Earlier otto_help results labelled Otto {from} describe the previous version; call otto_help again before relying on them."
-                ));
-            }
         }
         None if has_history => {
             let names = listed(current.tools.iter());
@@ -174,7 +167,6 @@ mod tests {
         let added_only = notice(Some(&tools(&["bash"])), &tools(&["agent", "bash"]), true);
         assert!(added_only.contains("Added: agent\nUse only"));
         assert!(!added_only.contains("Removed:"));
-        assert!(!added_only.contains("otto_help"));
     }
 
     #[test]
@@ -216,21 +208,18 @@ mod tests {
     }
 
     #[test]
-    fn version_change_is_stated_and_marks_otto_help_results_stale() {
+    fn version_change_is_stated_only_with_a_tool_change() {
         let with = |version: Option<&str>, tools_: &[&str]| Capabilities {
             version: version.map(str::to_owned),
             ..tools(tools_)
         };
         let text = notice(
-            Some(&with(Some("0.2.0"), &["otto_help"])),
-            &with(Some("0.2.1"), &["otto_help"]),
+            Some(&with(Some("0.2.0"), &["a"])),
+            &with(Some("0.2.1"), &["a", "x"]),
             true,
         );
         assert!(text.contains("written; the Otto version changed from 0.2.0 to 0.2.1. Those"));
-        assert!(text.contains(&format!(
-            "\n{USE_ONLY}\nEarlier otto_help results labelled Otto 0.2.0 describe the previous version;"
-        )));
-        // No otto_help: a version-only change has nothing to say.
+        assert!(text.contains("Added: x"));
         assert_eq!(
             notice(
                 Some(&with(Some("0.2.0"), &["a"])),
@@ -239,19 +228,14 @@ mod tests {
             ),
             ""
         );
-        // Unknown on one side, or unsafe: no phrase and no otto_help line.
+        // Unknown on one side, or unsafe: no version phrase.
         for (old, new) in [
             (None, Some("0.2.1")),
             (Some("0.2.0"), None),
             (Some("a b"), Some("0.2.1")),
         ] {
-            let text = notice(
-                Some(&with(old, &["otto_help"])),
-                &with(new, &["otto_help", "x"]),
-                true,
-            );
+            let text = notice(Some(&with(old, &["a"])), &with(new, &["a", "x"]), true);
             assert!(!text.contains("version"), "{text}");
-            assert!(!text.contains("labelled"), "{text}");
         }
     }
 

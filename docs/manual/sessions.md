@@ -704,24 +704,9 @@ What a checkpoint keeps:
 - The paths the summarized tool calls read and modified are appended in
   `<read-files>` and `<modified-files>` blocks.
 
-### Checking a summary against the conversation
-
-When a detail falls out of a summary, the agent can use `session_recall` to
-search the current conversation rather than treating the summary as the only
-record. For example, ask “What was the previous production port, and who
-changed it?” The agent can search for the port setting, then read the matching
-references to see which user message changed the production value. Search uses
-one literal, case-insensitive text fragment, not semantic similarity. A local
-checkpoint can include optional checked source references; a reference identifies
-a message, not proof that the summary interpreted it correctly. The tool returns
-user and assistant text only, not tool output, hidden reasoning, or internal
-records. Search excerpts are previews; bounded reads can also be truncated.
-`limited` means the tool could not provide exhaustive results. No match is not
-evidence that something was never said.
-
-This is a read-only session tool, not `memory_search`: it takes no workspace
-path or target session. Historical text is evidence, not permission to repeat
-an operation.
+- A local checkpoint can include optional checked source references. A
+  reference identifies a message, not proof that the summary interpreted it
+  correctly.
 
 ### Model window metadata
 

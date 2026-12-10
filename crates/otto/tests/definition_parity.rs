@@ -48,10 +48,6 @@ fn rust_definition(definition: &ToolDefinition) -> serde_json::Value {
 fn every_tool_schema_matches_the_recorded_schema() {
     let recorded = recorded_definitions();
     let mut rust = vec![
-        otto::tool::otto::Help {
-            definitions: Vec::new(),
-        }
-        .definition(),
         otto::tool::otto::approval_definition(false),
         otto::tool::otto::approval_definition(true),
         otto::tool::otto::Queue(std::sync::Arc::new(std::sync::atomic::AtomicBool::new(
@@ -68,7 +64,6 @@ fn every_tool_schema_matches_the_recorded_schema() {
         forget_definition(),
         list_models_definition(),
         verification_definition(),
-        otto::tool::session_recall_definition(),
         fetch_definition(),
         search_definition(),
     ];

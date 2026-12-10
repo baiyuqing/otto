@@ -67,8 +67,7 @@ async fn builtin_file_tools_are_registered_in_a_fixed_order() {
             "workflow_list",
             "workflow_inspect",
             "workflow_start",
-            "workflow_status",
-            "otto_help"
+            "workflow_status"
         ]
     );
 }

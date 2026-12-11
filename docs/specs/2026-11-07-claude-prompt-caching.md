@@ -36,6 +36,12 @@ wire contract and accounting. They do not establish a real endpoint's hit rate.
   of the first `i` messages; `0` is dropped. These are the prefixes that the next
   turn's requests contain unchanged, because the memory message and the live
   overlay text are never persisted.
+- A request-local goal snapshot is appended after the persisted history. The
+  agent loop then also names the persisted message count as a boundary, and the
+  encoder omits the last-block breakpoint when the final source message is a
+  context message directly behind a named boundary. The next tool-loop request,
+  which moves the snapshot behind its new tool result, reads the prefix written
+  at that boundary instead of missing a breakpoint on the snapshot.
 - Residual limitation: the first request of a turn writes the previous turn's
   content once more at the write price when that turn used a memory message
   (inserted before its last user message) or a memory-tool overlay (live text in

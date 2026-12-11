@@ -8,6 +8,13 @@ See the [user manual](docs/user-manual.md) for current behavior and the
 
 ### Week of 2026-12-07
 
+- Claude requests read the prompt cache again across tool-loop steps while a
+  goal is set. The per-request goal snapshot previously held the last cache
+  breakpoint, so each step re-wrote the conversation at the cache-write price.
+  Claude also retries HTTP 529 `overloaded_error` like 429 and 503, and model
+  listing follows `/v1/models` pagination instead of stopping at the first 20
+  models.
+
 - During a turn, Enter in the local TUI now sends guidance to the current
   turn, matching `--attach`. Use `/queue <message>` in either TUI for a
   separate turn.

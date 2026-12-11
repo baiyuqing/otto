@@ -249,13 +249,16 @@ is not an exactly-once guarantee and does not authorize replay of Otto tools.
   transient transport interruptions and model-output idle timeouts can retry;
   transport interruptions and idle timeouts may retry after partial output.
   HTTP 429/503 retries require no visible model output.
+- Claude uses the same four-attempt policy for connection failures, transport
+  interruptions, model-output idle timeouts and HTTP 429/503/529 (`overloaded_error`)
+  before any output.
 - ChatGPT uses at most seven attempts with delays capped at 30 seconds. Its
   owned transient HTTP/stream/transport classes can retry after partial output.
 - Failed fragments never enter assistant history or authorize tool execution.
   Retry events reset pending stream presentation. Deadlines/cancellation still
   bound the logical call, and lost transport does not prove no provider effect.
 
-See `provider/{openaicompat,chatgpt}.rs` and their adjacent retry tests for exact
+See `provider/{openaicompat,chatgpt,claude}.rs` and their adjacent retry tests for exact
 classifiers; do not generalize one adapter's policy to another endpoint.
 
 Provider/MCP **keyed idempotency remains a separate design approval gate**.

@@ -2,7 +2,7 @@
 
 `otto-storage` provides Otto's low-level SQL API and SQLite driver boundary: connections, statements, rows, transactions and a bounded asynchronous worker adapter. It isolates `rusqlite` behind driver traits so higher-level code does not depend directly on that implementation.
 
-**Non-goals:** domain schemas, SQL text, migrations and repositories belong to their domain modules in `otto` (as `sqlite.rs` or `sqlite/` files). This crate must not depend on `otto` or encode domain concepts. Fault-injection SQL drivers belong to `otto-faults`.
+**Non-goals:** domain schemas, SQL text, migrations and repositories belong to their domain modules in `otto-runtime` (as `sqlite.rs` or `sqlite/` files). This crate must not depend on `otto-runtime` or encode domain concepts. Fault-injection SQL drivers belong to `otto-faults`.
 
 ## Modules
 
@@ -18,9 +18,9 @@
 1. Read [`Cargo.toml`](Cargo.toml) for the deliberately small dependency boundary, then [`src/sql.rs`](src/sql.rs) for the driver-neutral vocabulary and contracts.
 2. Follow the public wrappers in [`src/lib.rs`](src/lib.rs) to see how callers use connections and statements without knowing the driver implementation.
 3. For SQLite behavior, trace from [`src/drivers/sqlite.rs`](src/drivers/sqlite.rs) into the row-stream and statement-boundary modules. For asynchronous callers, inspect [`src/worker.rs`](src/worker.rs).
-4. To locate domain persistence, look in the relevant domain module under `otto`; keep its SQL and schema there rather than moving it into this crate. `crates/otto/tests/storage_boundary.rs` checks the boundary.
-5. Dependents import `otto_storage::<item>` and invoke `otto_storage::params!`; `otto` does not re-export this API. Keep consumer-facing items public and implementation-only items crate-private.
+4. To locate domain persistence, look in the relevant domain module under `otto-runtime`; keep its SQL and schema there rather than moving it into this crate. `crates/otto-runtime/tests/storage_boundary.rs` checks the boundary.
+5. Dependents import `otto_storage::<item>` and invoke `otto_storage::params!`; `otto-runtime` does not re-export this API. Keep consumer-facing items public and implementation-only items crate-private.
 
 ## Verification and upkeep
 
-Run `cargo test -p otto-storage`. For changes to the domain-SQL boundary, also review/run the `otto` storage-boundary test; add driver-specific tests beside the implementation. Update this README in the same PR whenever the abstraction, driver ownership, module responsibilities or verification path changes.
+Run `cargo test -p otto-storage`. For changes to the domain-SQL boundary, also review/run the `otto-runtime` storage-boundary test; add driver-specific tests beside the implementation. Update this README in the same PR whenever the abstraction, driver ownership, module responsibilities or verification path changes.

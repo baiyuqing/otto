@@ -324,14 +324,17 @@ impl Dispatcher {
                         // Saved before it is accepted, so a stop before it runs
                         // does not lose it.
                         let saved_id = input_id.clone().unwrap_or_else(|| {
-                            format!("queued:{}", otto::runtime::sidecar_mailbox::new_input_id())
+                            format!(
+                                "queued:{}",
+                                otto_runtime::runtime::sidecar_mailbox::new_input_id()
+                            )
                         });
                         let journal = connection
                             .local_controller(&session_id)
                             .and_then(|controller| controller.turn_queue());
                         if let Some(journal) = &journal
                             && let Err(message) =
-                                journal.save(&otto::app::turn_queue::QueuedPrompt {
+                                journal.save(&otto_runtime::app::turn_queue::QueuedPrompt {
                                     input_id: saved_id.clone(),
                                     turn_id: String::new(),
                                     text: prompt.clone(),

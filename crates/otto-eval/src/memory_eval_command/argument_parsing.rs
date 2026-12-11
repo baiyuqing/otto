@@ -3,7 +3,7 @@
 use std::io::Write;
 use std::path::PathBuf;
 
-use otto::memory::proposals::evaluation::LabeledItem;
+use otto_runtime::memory::proposals::evaluation::LabeledItem;
 use serde::{Deserialize, Serialize};
 
 use super::conditions::{self, AGENT_SYSTEM_PROMPT};

@@ -1,6 +1,6 @@
 # `otto-session`
 
-`otto-session` owns session-file persistence and workspace identity for the native runtime. Its scope is deliberately narrower than `otto::workspace`: this crate owns the identity marker/admission and move history, while confined workspace operations stay in `otto`.
+`otto-session` owns session-file persistence and workspace identity for the native runtime. Its scope is deliberately narrower than `otto_runtime::workspace`: this crate owns the identity marker/admission and move history, while confined workspace operations stay in `otto-runtime`.
 
 ## Boundaries and layout
 
@@ -9,9 +9,9 @@
 - [`src/repository.rs`](src/repository.rs) defines the repository contract; [`src/posix_repository.rs`](src/posix_repository.rs) provides its POSIX implementation.
 - [`src/lease.rs`](src/lease.rs) and [`src/event_log.rs`](src/event_log.rs) implement writer leasing and per-turn event logging; supporting modules are in `src/lease/` and `src/event_log/`.
 - [`src/workspace.rs`](src/workspace.rs) and `src/workspace/` manage workspace identity admission and move history.
-- [`src/encrypted.rs`](src/encrypted.rs) and `src/encrypted/` implement a default-off, developer-only encrypted-record draft. The codec is memory-only; its nested `journal` adapter alone performs pinned-filesystem I/O. Only the local TUI, REPL and `--prompt` in `otto-cli` select this implementation, through `PassphraseSessionRepository`, when `OTTO_TRANSCRIPT_KEY` is set; no server or remote frontend does.
+- [`src/encrypted.rs`](src/encrypted.rs) and `src/encrypted/` implement a default-off, developer-only encrypted-record draft. The codec is memory-only; its nested `journal` adapter alone performs pinned-filesystem I/O. Only the local TUI, REPL and `--prompt` in `otto-app` select this implementation, through `PassphraseSessionRepository`, when `OTTO_TRANSCRIPT_KEY` is set; no server or remote frontend does.
 
-Dependencies are `otto-core` and `otto-platform`; `otto` imports this crate as `otto_session::...` without re-exporting it. Do not add provider, runtime, SQL, or `otto` dependencies here. Filesystem access uses `otto_platform::fsops`. Session history is append-only and compatible; the disk layout and lease files are shared across Otto processes. Read [`AGENTS.md`](AGENTS.md) before changing these contracts.
+Dependencies are `otto-core` and `otto-platform`; `otto-runtime` imports this crate as `otto_session::...` without re-exporting it. Do not add provider, runtime, SQL, or `otto-runtime` dependencies here. Filesystem access uses `otto_platform::fsops`. Session history is append-only and compatible; the disk layout and lease files are shared across Otto processes. Read [`AGENTS.md`](AGENTS.md) before changing these contracts.
 
 ## Trace a change
 
@@ -56,7 +56,7 @@ plaintext paths. A fork is a
 new session container with its own salt, written by `Journal::create_session`
 with the copied records before it is published. `transcript_suffix`,
 `transcript_jsonl` and `read_transcript` return the suffix and the decrypted Pi
-JSONL, entries and messages of a transcript, so `otto`'s sub-agent recovery,
+JSONL, entries and messages of a transcript, so `otto-runtime`'s sub-agent recovery,
 task history and trace readers parse encrypted transcripts with the plaintext
 parsers. Archive and delete share the plaintext implementation in
 `prepared.rs` and `permanent_delete.rs`, which take the expected suffix and the
@@ -64,12 +64,12 @@ transcript identity from the caller; sidecars and the sub-agent directory use th
 session stem from `transcript_stem_path` / `transcript_sidecar_path`, which is
 `<id>` for both suffixes. Custom data is read without the journal lock, so a
 transcript its writer holds open can be read. The local TUI, REPL and `--prompt`
-in `otto-cli` select this repository when `OTTO_TRANSCRIPT_KEY` is set.
+in `otto-app` select this repository when `OTTO_TRANSCRIPT_KEY` is set.
 Activating a prepared transcript runs the plaintext open-time recovery
 (`Store::recover`): dangling tool calls are repaired, or left for replay when
 the caller's `with_replayable` function accepts all of them, and a `Recovery`
 records them and an interrupted turn. `open_recovered_child` opens a
-sub-agent transcript for `otto`'s sub-agent recovery: under the journal lock it
+sub-agent transcript for `otto-runtime`'s sub-agent recovery: under the journal lock it
 first compares the file's device, inode and contents with the bytes recovery
 read (`OpenCheck`), then repairs dangling tool calls without replay, as the
 plaintext `Prepared::activate_checked` path does. It does not support session

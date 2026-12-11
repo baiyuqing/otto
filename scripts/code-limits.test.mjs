@@ -29,7 +29,7 @@ test('generic file and module names are rejected, domain names are not', () => {
   for (const p of ['src/utils.rs', 'src/types/mod.rs', 'internal/config/config_test.go', 'scripts/helpers.mjs', 'tests/common/mod.rs']) {
     assert.equal(violations(p, '').length, 1, p);
   }
-  for (const p of ['src/memory_types.rs', 'src/server/tests.rs', 'src/config/sandbox.rs', 'crates/otto/src/config/mod.rs', 'crates/otto-core/src/config/mod.rs']) {
+  for (const p of ['src/memory_types.rs', 'src/server/tests.rs', 'src/config/sandbox.rs', 'crates/otto-runtime/src/config/mod.rs', 'crates/otto-core/src/config/mod.rs']) {
     assert.deepEqual(violations(p, ''), [], p);
   }
   assert.equal(moduleName('a/b/mod.rs'), 'b');

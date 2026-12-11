@@ -1,8 +1,8 @@
 //! Paired recognition and task-choice evaluation on synthetic projects. No product store is opened.
 use crate::eval_command::model_calls::{EvalEnvironment, complete_text, parse_json_object};
-use otto::runtime::builder::Builder;
 use otto_core::config::resolve::Runtime;
 use otto_core::provider::Provider;
+use otto_runtime::runtime::builder::Builder;
 use serde::Deserialize;
 use std::io::Write;
 use tokio_util::sync::CancellationToken;

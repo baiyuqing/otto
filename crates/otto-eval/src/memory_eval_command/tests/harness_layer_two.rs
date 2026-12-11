@@ -2,11 +2,11 @@
 
 use std::time::Duration;
 
-use otto::decision::{Backend, Failure};
-use otto::memory::proposals::round_one_questions;
 use otto_core::agent::redactor::Redactor;
 use otto_core::operation::OperationControl;
 use otto_core::provider::{Provider, ProviderSettlement, Request, Response, StreamSink};
+use otto_runtime::decision::{Backend, Failure};
+use otto_runtime::memory::proposals::round_one_questions;
 
 use crate::eval_command::output_files::OutputDir;
 use crate::eval_command::tests::scripted_provider::{
@@ -310,12 +310,12 @@ async fn the_backend_sends_the_session_prompt_and_reports_the_profile_model() {
     assert_eq!(requests.len(), 1);
     assert_eq!(
         requests[0].system_prompt,
-        otto::decision::session::SYSTEM_PROMPT
+        otto_runtime::decision::session::SYSTEM_PROMPT
     );
     assert_eq!(requests[0].model, "profile-model");
     assert_eq!(first_user_text(&requests[0]), exchange.request);
     assert_eq!(
         exchange.request,
-        otto::decision::session::user_text("state", &questions)
+        otto_runtime::decision::session::user_text("state", &questions)
     );
 }

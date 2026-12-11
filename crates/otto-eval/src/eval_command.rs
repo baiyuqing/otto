@@ -18,7 +18,7 @@ use std::path::PathBuf;
 use otto_core::config::resolve::Runtime;
 use tokio_util::sync::CancellationToken;
 
-use otto::runtime::builder::Builder;
+use otto_runtime::runtime::builder::Builder;
 
 /// One of the evaluation targets of `otto eval`.
 #[derive(Debug, Clone, PartialEq)]

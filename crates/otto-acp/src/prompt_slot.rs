@@ -159,7 +159,7 @@ impl PromptSlot {
     /// durable journal is empty. The slot lock fences concurrent admission.
     pub(super) fn cancel_durable(
         &self,
-        journal: Option<&otto::app::turn_queue::TurnQueue>,
+        journal: Option<&otto_runtime::app::turn_queue::TurnQueue>,
     ) -> Result<usize, otto_core::mailbox::MailboxError> {
         let mut state = self.state.lock().expect("prompt slot");
         if let Some(journal) = journal

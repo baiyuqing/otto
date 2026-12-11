@@ -56,11 +56,11 @@ use tokio::sync::{Notify, mpsc, oneshot};
 use tokio::task::JoinSet;
 use tokio_util::sync::CancellationToken;
 
-use otto::app::{
+use otto_runtime::app::{
     ActiveInputAdmission, ApprovalDecision, CLOSED, Channel, Controller, PROMPT_ACTIVE, Step, Stop,
 };
-use otto::runtime::builder::Builder;
-use otto::sandbox::control::SandboxControl;
+use otto_runtime::runtime::builder::Builder;
+use otto_runtime::sandbox::control::SandboxControl;
 use otto_session::origin::Origin;
 use otto_session::{MAX_LIST_SESSIONS, is_session_id, session_directory};
 
@@ -106,9 +106,9 @@ fn unknown_session() -> Error {
     error(RESOURCE_NOT_FOUND, "unknown sessionId")
 }
 
-fn task_control_error(failure: otto_client::Error) -> Error {
+fn task_control_error(failure: otto_http_client::Error) -> Error {
     match &failure {
-        otto_client::Error::Http {
+        otto_http_client::Error::Http {
             status: 404, code, ..
         } if code.is_empty() => error(METHOD_NOT_FOUND, TASK_CONTROL_UNSUPPORTED),
         _ => error(INTERNAL_ERROR, failure.to_string()),
@@ -243,7 +243,7 @@ impl Connection {
         origin
     }
 
-    fn input_client(&self, client: &otto_client::Client) -> otto_client::Client {
+    fn input_client(&self, client: &otto_http_client::Client) -> otto_http_client::Client {
         client.clone().with_input_source(
             self.input_provenance()
                 .client_source
@@ -404,7 +404,7 @@ pub async fn serve(
         },
     )
     .await;
-    otto::runtime::workflow::close(&workflow_builder).await;
+    otto_runtime::runtime::workflow::close(&workflow_builder).await;
     controllers
 }
 

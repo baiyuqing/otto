@@ -2,7 +2,7 @@
 //! environment map, session defaults, and CLI overrides into a [`Runtime`].
 //!
 //! `env` is read here by key (never via `std::env::var`, which core cannot
-//! call): the native `otto::config` layer populates the map from the real
+//! call): the native `otto_runtime::config` layer populates the map from the real
 //! process environment before calling in.
 
 use std::collections::HashMap;
@@ -407,12 +407,12 @@ fn resolve_api_key(env: &HashMap<String, String>, api_key_env: &str) -> String {
     String::new()
 }
 
-/// Re-implements `otto::provider::openaicompat::normalize_base_url` on the
+/// Re-implements `otto_runtime::provider::openaicompat::normalize_base_url` on the
 /// `url` crate.
 ///
 /// ponytail: this duplicates (rather than calls)
-/// `otto::provider::openaicompat::normalize_base_url`, because otto-core cannot
-/// depend on the native `otto` crate that owns it. The tests below pin every
+/// `otto_runtime::provider::openaicompat::normalize_base_url`, because otto-core cannot
+/// depend on the native `otto-runtime` crate that owns it. The tests below pin every
 /// accepted and rejected form, so the two implementations stay in sync.
 pub(super) fn normalize_base_url(base_url: &str) -> Result<String, &'static str> {
     super::endpoint::normalize_base_url(base_url)

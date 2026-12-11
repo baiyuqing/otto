@@ -9,12 +9,12 @@ publish.workspace = true
 workspace = true
 
 [dependencies]
-otto.workspace = true
+otto-runtime.workspace = true
 otto-core.workspace = true
 otto-platform.workspace = true
 otto-session.workspace = true
-otto-server.workspace = true
-otto-client.workspace = true
+otto-http-server.workspace = true
+otto-http-client.workspace = true
 async-trait.workspace = true
 axum.workspace = true
 chrono = { workspace = true, features = ["clock", "std"] }
@@ -29,5 +29,5 @@ tokio-util.workspace = true
 agent-client-protocol-schema = { version = "=1.15.1", default-features = false }
 
 [dev-dependencies]
-otto = { workspace = true, features = ["fault-injection", "test-support"] }
+otto-runtime = { workspace = true, features = ["fault-injection", "test-support"] }
 tempfile.workspace = true

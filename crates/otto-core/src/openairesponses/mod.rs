@@ -3,7 +3,7 @@
 //! The wire half of the ChatGPT Responses provider: request translation
 //! ([`protocol`]) and the server-sent-event response assembler ([`stream`]).
 //! The HTTP half — the client, its timeouts, its redirect policy, and its
-//! credential redaction — is not here. It lives in `otto::provider::chatgpt`,
+//! credential redaction — is not here. It lives in `otto_runtime::provider::chatgpt`,
 //! which drives these two modules.
 //!
 //! There is no overflow classifier here, unlike [`crate::openaicompat`]. The

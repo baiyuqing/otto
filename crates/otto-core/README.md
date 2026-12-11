@@ -5,7 +5,7 @@ uses no filesystem, network, process, environment or wall-clock API: the caller
 supplies the clock, the identifier generator, the provider transport, the tool
 executor and the session store. The implementations of these contracts for
 native use (HTTP providers, file-backed sessions, built-in tools, sandbox) live
-in [`crates/otto`](../otto) and the crates above it.
+in [`crates/otto-runtime`](../otto-runtime) and the crates above it.
 
 ## Use as a git dependency
 
@@ -68,7 +68,7 @@ implementation. Disable default features to leave the module out.
 
 ## Reading and changing a flow
 
-For an agent-loop change, start at [`src/agent/`](src/agent/), follow the provider, tool and session ports, and then check the native implementations in [`../otto/README.md`](../otto/README.md). For configuration behavior, trace the `config` modules from raw parse through layered resolution; keep I/O and source trust in the native caller. A contract change must update its implementation in `otto` in the same change. Update this README in the same PR whenever a change alters the responsibilities, paths, dependency guidance, or workflows described here.
+For an agent-loop change, start at [`src/agent/`](src/agent/), follow the provider, tool and session ports, and then check the native implementations in [`../otto-runtime/README.md`](../otto-runtime/README.md). For configuration behavior, trace the `config` modules from raw parse through layered resolution; keep I/O and source trust in the native caller. A contract change must update its implementation in `otto-runtime` in the same change. Update this README in the same PR whenever a change alters the responsibilities, paths, dependency guidance, or workflows described here.
 
 ## Focused verification
 

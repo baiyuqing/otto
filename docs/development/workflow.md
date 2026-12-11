@@ -77,22 +77,22 @@ The repository has no CI; no gate runs automatically on a PR. Run full
 run `cargo fmt --all` and tests covering the changed behavior, for example:
 
 ```bash
-cargo test -p otto --test storage_boundary
-cargo test -p otto --lib approval
+cargo test -p otto-runtime --test storage_boundary
+cargo test -p otto-runtime --lib approval
 cargo test -p otto-platform --lib fsops::
 cargo test -p otto-storage --lib
 cargo test -p otto-faults --lib
 cargo test -p otto-session
-cargo test -p otto-terminal --lib tui::
-cargo test -p otto-cli --test tui_pty --test tui_attach_pty
+cargo test -p otto-app --lib terminal::tui::
+cargo test -p otto-app --test tui_pty --test tui_attach_pty
 ```
 
-Build the binary with `cargo build -p otto-cli` (or `cargo build`). Tests of
+Build the binary with `cargo build -p otto-app` (or `cargo build`). Tests of
 the lower and frontend crates run per crate: `cargo test -p otto-platform`, `cargo test -p otto-storage`, `cargo test -p otto-faults`, `cargo test -p otto-session`,
-`cargo test -p otto-client`,
-`cargo test -p otto-terminal`, `cargo test -p otto-server`,
-`cargo test -p otto-acp`, and `cargo test -p otto-cli --test <name>` for a file
-in `crates/otto-cli/tests/`. The first `cargo test -p <crate>` after a
+`cargo test -p otto-http-client`,
+`cargo test -p otto-http-server`,
+`cargo test -p otto-acp`, and `cargo test -p otto-app --test <name>` for a file
+in `crates/otto-app/tests/`. The first `cargo test -p <crate>` after a
 `--workspace` build compiles a second set of dependency artifacts, because
 `-p` unifies Cargo features over fewer packages; both sets stay cached in
 `target/`. `make check-fast` therefore selects tests with `--workspace --lib
@@ -113,7 +113,7 @@ code points per line, and no file or Rust module named `utils`, `util`,
 `helpers`, `helper`, `common`, `misc`, `types` or `config`. A Rust `mod.rs`
 counts under its directory name and a Go `_test` suffix is ignored.
 `GENERIC_NAME_EXCEPTIONS` keeps the two configuration modules,
-`otto_core::config` and `otto::config`. No baseline exempts a file from the
+`otto_core::config` and `otto_runtime::config`. No baseline exempts a file from the
 size limits.
 
 A Rust file under `crates/*/src` is test-only when its `mod name;`
@@ -133,7 +133,7 @@ untracked, not ignored, code file in the worktree.
 
 ### ACP integration-test navigation
 
-`crates/otto-cli/tests/acp_stdio.rs` and `acp_attach.rs` own the process/JSON-RPC
+`crates/otto-app/tests/acp_stdio.rs` and `acp_attach.rs` own the process/JSON-RPC
 harnesses. Scenario modules under their matching directories cover protocol,
 memory, approvals, commands, tasks and relay behavior. Add cases to the owning
 scenario module rather than duplicating harnesses.
@@ -188,10 +188,10 @@ Weeks start on Monday. Git and release tags retain the full history.
 
 ## Releases
 
-`[workspace.package] version` in `Cargo.toml` is shared by `otto`, `otto-core`,
+`[workspace.package] version` in `Cargo.toml` is shared by `otto-runtime`, `otto-core`,
 `otto-platform`, `otto-storage`, `otto-faults`, `otto-session`,
-`otto-client`, `otto-terminal`, `otto-server`, `otto-acp`, `otto-eval` and `otto-cli`; their `Cargo.lock` entries must match
-(covered by `crates/otto-cli/tests/version.rs`).
+`otto-http-client`, `otto-http-server`, `otto-acp`, `otto-eval` and `otto-app`; their `Cargo.lock` entries must match
+(covered by `crates/otto-app/tests/version.rs`).
 Version changes belong **only in release PRs** via `make bump VERSION=X.Y.Z`,
 never feature/fix PRs. Versioning is patch-only in 0.x, even for incompatible
 changes; 1.0.0 is a maintainer decision.
@@ -210,7 +210,7 @@ curated changelog, especially migration instructions.
 
 ### Build metadata
 
-`crates/otto/build.rs` embeds the 12-character commit plus `.dirty` for tracked
+`crates/otto-runtime/build.rs` embeds the 12-character commit plus `.dirty` for tracked
 changes when the build script runs. Without Git it falls back to `OTTO_GIT_HASH`,
-then `unknown`. `otto::VERSION` is shown by `--version`, ACP agent info and MCP
+then `unknown`. `otto_runtime::VERSION` is shown by `--version`, ACP agent info and MCP
 client info. Build metadata is not a release version bump.

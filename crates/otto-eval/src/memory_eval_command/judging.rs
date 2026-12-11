@@ -2,10 +2,10 @@
 
 use std::sync::Arc;
 
-use otto::memory::proposals::Proposal;
-use otto::memory::proposals::evaluation::LabeledItem;
 use otto_core::memory::Trust;
 use otto_core::provider::Provider;
+use otto_runtime::memory::proposals::Proposal;
+use otto_runtime::memory::proposals::evaluation::LabeledItem;
 use serde::{Deserialize, Serialize};
 
 use super::items::Item;

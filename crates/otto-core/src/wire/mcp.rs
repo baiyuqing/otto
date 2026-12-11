@@ -1,5 +1,5 @@
 //! The `GET /v1/sessions/{id}/mcp` record: one configured MCP server and its
-//! state. `otto-server` serializes it and the attached TUI deserializes it.
+//! state. `otto-http-server` serializes it and the attached TUI deserializes it.
 
 use serde::{Deserialize, Serialize};
 

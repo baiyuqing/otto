@@ -9,18 +9,18 @@ use tokio_util::sync::CancellationToken;
 
 use super::super::Local;
 use super::*;
-use otto::schedule::{Kind, NewItem, Store};
 use otto_core::session::Session as _;
+use otto_runtime::schedule::{Kind, NewItem, Store};
 
 fn connection(
-    schedule: Option<Arc<dyn otto::schedule::ScheduleStore>>,
+    schedule: Option<Arc<dyn otto_runtime::schedule::ScheduleStore>>,
 ) -> (Arc<Connection>, mpsc::UnboundedReceiver<Value>) {
-    connection_as(otto_server::authorization::Principal::Owner, schedule)
+    connection_as(otto_http_server::authorization::Principal::Owner, schedule)
 }
 
 fn connection_as(
-    principal: otto_server::authorization::Principal,
-    schedule: Option<Arc<dyn otto::schedule::ScheduleStore>>,
+    principal: otto_http_server::authorization::Principal,
+    schedule: Option<Arc<dyn otto_runtime::schedule::ScheduleStore>>,
 ) -> (Arc<Connection>, mpsc::UnboundedReceiver<Value>) {
     let (out, frames) = mpsc::unbounded_channel();
     let mut relay = super::super::attach::Relay::unreachable(schedule);
@@ -155,7 +155,7 @@ fn no_worker_without_destinations_or_store() {
 #[test]
 fn a_client_principal_gets_no_delivery_worker() {
     let store = Arc::new(Store::open_in_memory().unwrap());
-    let principal = otto_server::authorization::Principal::Client {
+    let principal = otto_http_server::authorization::Principal::Client {
         name: "test-client".into(),
     };
     let (client, _frames) = connection_as(principal, Some(store.clone()));
@@ -458,17 +458,17 @@ async fn writes_back_after_prompt(meta: Value) -> bool {
         .claim_deliveries(&Scope::Any, Duration::from_secs(60), 10, now)
         .unwrap();
     assert!(store.delivered(item.id, item.due_at, now).unwrap());
-    let mut builder = otto::fixtures::builder(workspace.path(), sessions.path());
+    let mut builder = otto_runtime::fixtures::builder(workspace.path(), sessions.path());
     builder.shared_mut().schedule = Some(store);
     let builder = Arc::new(builder);
-    let runtime = otto::fixtures::initial_runtime(&builder);
-    let controller = otto::app::Controller::create(Arc::clone(&builder), &runtime)
+    let runtime = otto_runtime::fixtures::initial_runtime(&builder);
+    let controller = otto_runtime::app::Controller::create(Arc::clone(&builder), &runtime)
         .await
         .unwrap();
-    let runner = otto::runtime::builder::Runner::scripted(
+    let runner = otto_runtime::runtime::builder::Runner::scripted(
         controller.current_session(),
         Arc::new(OkProvider),
-        Arc::new(otto::subagent::tasks::Tasks::new()),
+        Arc::new(otto_runtime::subagent::tasks::Tasks::new()),
     );
     let info = builder.runtime_info(&runtime);
     let id = controller.info().session_id;

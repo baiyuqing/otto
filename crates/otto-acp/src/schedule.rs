@@ -17,10 +17,10 @@ use std::time::Duration;
 use serde_json::{Value, json};
 
 use super::{Backend, Connection};
-use otto::app::scheduled::run_new_session;
-use otto::schedule::worker::{DeliverRole, PromptRunner, RunRole, Sink, Worker};
-use otto::schedule::{RunOutcome, Scope};
 use otto_core::config::resolve::Runtime;
+use otto_runtime::app::scheduled::run_new_session;
+use otto_runtime::schedule::worker::{DeliverRole, PromptRunner, RunRole, Sink, Worker};
+use otto_runtime::schedule::{RunOutcome, Scope};
 use otto_session::origin::Origin;
 
 const DELIVERY_TIMEOUT: Duration = Duration::from_secs(60);
@@ -144,15 +144,15 @@ pub(super) fn worker(connection: &Arc<Connection>, platforms: Vec<String>) -> Op
 /// The relay's worker claims and acknowledges due items in the schedule store
 /// directly, the same operations as `POST /v1/schedule/claim` and
 /// `POST /v1/schedule/{id}/delivered`, so it needs both.
-fn delivery_authorized(principal: &otto_server::authorization::Principal) -> bool {
-    use otto_server::authorization::{OperationId, authorize};
+fn delivery_authorized(principal: &otto_http_server::authorization::Principal) -> bool {
+    use otto_http_server::authorization::{OperationId, authorize};
     [OperationId::ScheduleClaim, OperationId::ScheduleDelivered]
         .into_iter()
         .all(|operation| authorize(Some(principal), operation, &[]).is_ok())
 }
 
 struct LocalRunner {
-    builder: Arc<otto::runtime::builder::Builder>,
+    builder: Arc<otto_runtime::runtime::builder::Builder>,
     runtime: Runtime,
 }
 

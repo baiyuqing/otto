@@ -2010,41 +2010,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "otto"
-version = "0.5.0"
-dependencies = [
- "async-trait",
- "base64",
- "chrono",
- "encoding_rs",
- "futures-util",
- "htmd",
- "jsonschema",
- "libc",
- "mlua",
- "nix",
- "otto",
- "otto-core",
- "otto-faults",
- "otto-platform",
- "otto-session",
- "otto-storage",
- "regex",
- "reqwest",
- "serde",
- "serde_json",
- "sha2",
- "tempfile",
- "thiserror",
- "tokio",
- "tokio-util",
- "toml",
- "tree-sitter",
- "tree-sitter-bash",
- "url",
-]
-
-[[package]]
 name = "otto-acp"
 version = "0.5.0"
 dependencies = [
@@ -2052,11 +2017,11 @@ dependencies = [
  "async-trait",
  "axum",
  "chrono",
- "otto",
- "otto-client",
  "otto-core",
+ "otto-http-client",
+ "otto-http-server",
  "otto-platform",
- "otto-server",
+ "otto-runtime",
  "otto-session",
  "serde",
  "serde_json",
@@ -2066,26 +2031,33 @@ dependencies = [
 ]
 
 [[package]]
-name = "otto-cli"
+name = "otto-app"
 version = "0.5.0"
 dependencies = [
  "async-trait",
+ "axum",
  "base64",
  "chrono",
+ "crossterm",
+ "image",
  "libc",
  "nix",
- "otto",
+ "objc2-app-kit",
+ "objc2-foundation",
  "otto-acp",
- "otto-client",
  "otto-core",
  "otto-eval",
  "otto-faults",
+ "otto-http-client",
+ "otto-http-server",
  "otto-platform",
- "otto-server",
+ "otto-runtime",
  "otto-session",
  "otto-storage",
- "otto-terminal",
+ "pulldown-cmark",
+ "ratatui",
  "rcgen",
+ "regex",
  "reqwest",
  "serde",
  "serde_json",
@@ -2093,26 +2065,10 @@ dependencies = [
  "tokio",
  "tokio-util",
  "toml",
- "unicode-width",
- "zeroize",
-]
-
-[[package]]
-name = "otto-client"
-version = "0.5.0"
-dependencies = [
- "axum",
- "chrono",
- "otto",
- "otto-core",
- "otto-platform",
- "otto-session",
- "reqwest",
- "serde",
- "serde_json",
- "tempfile",
- "tokio",
  "tower",
+ "unicode-width",
+ "url",
+ "zeroize",
 ]
 
 [[package]]
@@ -2140,8 +2096,8 @@ version = "0.5.0"
 dependencies = [
  "async-trait",
  "chrono",
- "otto",
  "otto-core",
+ "otto-runtime",
  "serde",
  "serde_json",
  "sha2",
@@ -2163,6 +2119,50 @@ dependencies = [
 ]
 
 [[package]]
+name = "otto-http-client"
+version = "0.5.0"
+dependencies = [
+ "axum",
+ "chrono",
+ "otto-core",
+ "otto-platform",
+ "otto-runtime",
+ "otto-session",
+ "reqwest",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "tokio",
+ "tower",
+]
+
+[[package]]
+name = "otto-http-server"
+version = "0.5.0"
+dependencies = [
+ "async-trait",
+ "axum",
+ "base64",
+ "chrono",
+ "futures-util",
+ "nix",
+ "otto-core",
+ "otto-platform",
+ "otto-runtime",
+ "otto-session",
+ "rcgen",
+ "serde",
+ "serde_json",
+ "sha2",
+ "tempfile",
+ "tokio",
+ "tokio-rustls",
+ "tokio-util",
+ "tower",
+ "url",
+]
+
+[[package]]
 name = "otto-platform"
 version = "0.5.0"
 dependencies = [
@@ -2181,28 +2181,37 @@ dependencies = [
 ]
 
 [[package]]
-name = "otto-server"
+name = "otto-runtime"
 version = "0.5.0"
 dependencies = [
  "async-trait",
- "axum",
  "base64",
  "chrono",
+ "encoding_rs",
  "futures-util",
+ "htmd",
+ "jsonschema",
+ "libc",
+ "mlua",
  "nix",
- "otto",
  "otto-core",
+ "otto-faults",
  "otto-platform",
+ "otto-runtime",
  "otto-session",
- "rcgen",
+ "otto-storage",
+ "regex",
+ "reqwest",
  "serde",
  "serde_json",
  "sha2",
  "tempfile",
+ "thiserror",
  "tokio",
- "tokio-rustls",
  "tokio-util",
- "tower",
+ "toml",
+ "tree-sitter",
+ "tree-sitter-bash",
  "url",
 ]
 
@@ -2238,38 +2247,6 @@ dependencies = [
  "tempfile",
  "thiserror",
  "tokio",
-]
-
-[[package]]
-name = "otto-terminal"
-version = "0.5.0"
-dependencies = [
- "async-trait",
- "axum",
- "base64",
- "chrono",
- "crossterm",
- "image",
- "libc",
- "objc2-app-kit",
- "objc2-foundation",
- "otto",
- "otto-client",
- "otto-core",
- "otto-platform",
- "otto-session",
- "pulldown-cmark",
- "ratatui",
- "regex",
- "serde",
- "serde_json",
- "tempfile",
- "tokio",
- "tokio-util",
- "toml",
- "tower",
- "unicode-width",
- "url",
 ]
 
 [[package]]

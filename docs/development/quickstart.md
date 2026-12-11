@@ -26,7 +26,7 @@ live in the linked development contracts.
 
    ```bash
    rg -n 'TypeName|function_name' crates docs
-   rg -n '#\[test\]|#\[tokio::test\]' crates/otto
+   rg -n '#\[test\]|#\[tokio::test\]' crates/otto-runtime
    rg -n 'error text or user-visible phrase' crates docs
    ```
 
@@ -58,9 +58,10 @@ change crosses boundaries. The shortest routing rules are:
   with the domain owner.
 - Session files, leases and workspace identity belong in `otto-session`.
 - Native services, tools, persistence adapters, sandboxing and runtime assembly
-  belong in `otto`.
+  belong in `otto-runtime`.
 - Terminal, HTTP, ACP and executable composition belong in their frontend crates:
-  `otto-terminal`, `otto-server`, `otto-acp` and `otto-cli`.
+  `otto-http-server`, `otto-acp` and `otto-app` (which includes the terminal
+  frontend in `otto_app::terminal`).
 - Test fault doubles belong in `otto-faults`, never in shipped production code.
 
 When behavior appears in several frontends, first look for a shared contract or
@@ -90,12 +91,12 @@ Run the cheapest useful checks while editing:
 
 ```bash
 # Compile the executable and its dependency graph
-cargo build -p otto-cli
+cargo build -p otto-app
 
 # Run one crate, integration target, or module
 cargo test -p otto-session
-cargo test -p otto-cli --test version
-cargo test -p otto --lib approval
+cargo test -p otto-app --test version
+cargo test -p otto-runtime --lib approval
 
 # Format Rust after edits
 cargo fmt --all

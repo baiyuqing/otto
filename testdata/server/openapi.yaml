@@ -1136,7 +1136,7 @@ components:
       required: [id, trigger, status, text, usage, usage_present, started_at]
     Task:
       type: object
-      description: app::Task; see crates/otto/src/app/tasks.rs for the full shape.
+      description: app::Task; see crates/otto-runtime/src/app/tasks.rs for the full shape.
       properties:
         id:
           type: string
@@ -1266,7 +1266,7 @@ components:
       required: [timers]
     McpServer:
       type: object
-      description: server::mcp::McpServer; see crates/otto/src/server/mcp.rs for the full shape.
+      description: server::mcp::McpServer; see crates/otto-runtime/src/server/mcp.rs for the full shape.
       properties:
         name:
           type: string

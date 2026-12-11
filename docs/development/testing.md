@@ -48,7 +48,7 @@ idle bounds instead of socket-read behavior.
 
 The layer-2 semantic evaluation of memory proposals (issue #591 §10) has a
 labeled offline dataset and a deterministic scorer in
-`crates/otto/src/memory/proposals/evaluation.rs`. The dataset is
+`crates/otto-runtime/src/memory/proposals/evaluation.rs`. The dataset is
 `testdata/memory-eval/proposals/labeled.jsonl` (version
 `memory-proposal-labels/1`), one JSON object per line: the existing record
 (`text`, `kind`, `key`, `marker`), the evidence items (`id`, `text`, `trust`
@@ -107,7 +107,7 @@ To add an item: pick an unused marker, write the record and evidence, choose
 the category from the issue's list (`distinction`, `validity`, `override`,
 `partial`, `scope`, `conflict`, `ambiguity`, `duplicate`, `adversarial`,
 `valid`), label it, and run
-`cargo test -p otto --lib -- memory::proposals::evaluation`.
+`cargo test -p otto-runtime --lib -- memory::proposals::evaluation`.
 
 ## Memory retraction evaluation
 
@@ -119,18 +119,18 @@ it reads no session, changes no session and registers no product tool or
 binding. Every provider call goes through the agent's secret redaction and PII
 egress guard, and every file it writes holds redacted text.
 
-The command lives in the `otto-eval` crate, which `otto-cli` links only with
-its `eval` feature. A default build (`cargo build -p otto-cli`) does not
+The command lives in the `otto-eval` crate, which `otto-app` links only with
+its `eval` feature. A default build (`cargo build -p otto-app`) does not
 contain it: `otto eval ...` prints
-`otto: the eval command is not compiled into this binary; build with: cargo build -p otto-cli --features eval`
+`otto: the eval command is not compiled into this binary; build with: cargo build -p otto-app --features eval`
 to standard error and exits with code 2. Build or run it with
 `--features eval`; the unit tests run with `cargo test -p otto-eval`.
 
 ```sh
-cargo run -p otto-cli --features eval -- eval memory-retraction --dry-run                 # counts and call estimate, no requests
-cargo run -p otto-cli --features eval -- eval memory-retraction                           # layers 2 and 3, all conditions and variants
-cargo run -p otto-cli --features eval -- eval memory-retraction --layer 3 --conditions A,C --variants assistant_paraphrase --repeat 3
-cargo run -p otto-cli --features eval -- eval memory-retraction --out ~/.otto/eval/memory-retraction/<run-id>   # rerun: reuse rows only with the same manifest
+cargo run -p otto-app --features eval -- eval memory-retraction --dry-run                 # counts and call estimate, no requests
+cargo run -p otto-app --features eval -- eval memory-retraction                           # layers 2 and 3, all conditions and variants
+cargo run -p otto-app --features eval -- eval memory-retraction --layer 3 --conditions A,C --variants assistant_paraphrase --repeat 3
+cargo run -p otto-app --features eval -- eval memory-retraction --out ~/.otto/eval/memory-retraction/<run-id>   # rerun: reuse rows only with the same manifest
 ```
 
 | Flag | Meaning |
@@ -180,19 +180,19 @@ threshold; see the spec's interpretation limits.
 ## Fault injection
 
 The `otto-faults` crate provides deterministic seams (fault vocabulary, file,
-publish, SQL and crash doubles, scripted HTTP server); `otto::faults` adds the
-doubles that need `otto` modules (`mcp`, `sandbox`). Both are test support:
-`otto::faults` is compiled only for tests or the `fault-injection` feature,
-which also links `otto-faults`; `otto` and the frontend crates also list
+publish, SQL and crash doubles, scripted HTTP server); `otto_runtime::faults` adds the
+doubles that need `otto-runtime` modules (`mcp`, `sandbox`). Both are test support:
+`otto_runtime::faults` is compiled only for tests or the `fault-injection` feature,
+which also links `otto-faults`; `otto-runtime` and the frontend crates also list
 `otto-faults` as a dev-dependency where their tests use it. The crate's self dev-dependency enables it, together
-with `test-support` (`otto::fixtures`: offline configuration, controllers on
+with `test-support` (`otto_runtime::fixtures`: offline configuration, controllers on
 temporary directories and the scripted provider server), for the integration
-tests. `otto-client`, `otto-terminal`, `otto-server`, `otto-acp` and `otto-cli` enable both features through
-a dev-dependency on `otto`. The `test-support` feature of `otto` also enables the
-`test-support` feature of `otto-session` (`Lease::for_test`, `Store::hold_state_for_test`). `crates/otto/tests/faults_boundary.rs` guards
-production references in every crate (`otto::faults` and `otto_faults`) and
-forbids `otto::faults` from depending on frontend/runtime/provider/tool
-modules; Cargo enforces the same for `otto-faults`, which cannot import `otto`.
+tests. `otto-http-client`, `otto-http-server`, `otto-acp` and `otto-app` enable both features through
+a dev-dependency on `otto-runtime`. The `test-support` feature of `otto-runtime` also enables the
+`test-support` feature of `otto-session` (`Lease::for_test`, `Store::hold_state_for_test`). `crates/otto-runtime/tests/faults_boundary.rs` guards
+production references in every crate (`otto_runtime::faults` and `otto_faults`) and
+forbids `otto_runtime::faults` from depending on frontend/runtime/provider/tool
+modules; Cargo enforces the same for `otto-faults`, which cannot import `otto-runtime`.
 
 A `FaultPlan<Op>` holds rules with operation, subject filter (`Any`, `NameSuffix`,
 `NameContains`, `SqlPrefix`), trigger (`Always`, `Nth`, `FromNth`, counted from 1)

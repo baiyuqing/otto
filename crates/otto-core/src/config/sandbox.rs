@@ -1,8 +1,8 @@
 //! Resolution of the `[sandbox]` table into validated, sorted settings.
 //!
-//! ponytail: these types mirror `otto::sandbox`'s own `DriverMode`,
+//! ponytail: these types mirror `otto_runtime::sandbox`'s own `DriverMode`,
 //! `NetworkMode` and `Settings` field for field rather than reusing them,
-//! because otto-core cannot depend on the native `otto` crate that owns the
+//! because otto-core cannot depend on the native `otto-runtime` crate that owns the
 //! sandbox executor. The native layer converts a [`SandboxSettings`] into its
 //! own `sandbox::Settings` at the call site.
 
@@ -10,7 +10,7 @@ use super::{ConfigError, SandboxConfig};
 
 const MAX_SANDBOX_READ_PATH_BYTES: usize = 32 * 1024;
 
-/// Mirrors `otto::sandbox`'s three driver modes.
+/// Mirrors `otto_runtime::sandbox`'s three driver modes.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum SandboxDriverMode {
     Auto,
@@ -18,7 +18,7 @@ pub enum SandboxDriverMode {
     Off,
 }
 
-/// Mirrors `otto::sandbox`'s two network modes.
+/// Mirrors `otto_runtime::sandbox`'s two network modes.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum SandboxNetworkMode {
     Deny,

@@ -377,7 +377,7 @@ fn store_round_trips_pi_messages_and_parent_chain() {
 
 #[test]
 fn append_custom_entry_is_excluded_from_messages() {
-    // otto.task_spec and otto.task_result (crates/otto/src/subagent/runner.rs)
+    // otto.task_spec and otto.task_result (crates/otto-runtime/src/subagent/runner.rs)
     // are custom entries, the same mechanism as otto.runtime. This asserts
     // that mechanism keeps them out of messages() the same way it already
     // keeps otto.runtime out, so a reader building context over a child

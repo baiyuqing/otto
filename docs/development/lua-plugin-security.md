@@ -10,7 +10,7 @@ Existing command plugins retain their separate native sandbox contract.
 Manifest/source → confined installer → digest snapshot/registry → handler
 admission → fresh Lua VM → bounded JSON conversion → existing hook/tool response
 validation. Core holds only portable manifest fields; native execution lives in
-`crates/otto/src/plugin/hooks/{lua_handler,lua_engine}.rs`.
+`crates/otto-runtime/src/plugin/hooks/{lua_handler,lua_engine}.rs`.
 
 - Construct `Lua::new_with(StdLib::MATH, ...)`; only base and math computation
   exist. Remove base `load`, `loadfile`, `dofile`, `require`, `print`, `warn`,

@@ -170,7 +170,7 @@ impl Connection {
             return;
         }
         // Registered after the check; the updates guard unregisters on drop.
-        let mut updates = otto::runtime::workflow_notifications::updates(mailbox.as_ref());
+        let mut updates = otto_runtime::runtime::workflow_notifications::updates(mailbox.as_ref());
         let stop = self.task_stop.clone();
         loops.insert(
             session_id.to_string(),
@@ -281,7 +281,7 @@ impl Connection {
                     () = stop.cancelled() => return,
                     result = relay.client.wake_replies(&id, 0) => match result {
                         Ok(initial) => Some(initial.last),
-                        Err(otto_client::Error::Http { status: 404, .. }) => None,
+                        Err(otto_http_client::Error::Http { status: 404, .. }) => None,
                         Err(failure) => {
                             relay.fail(failure);
                             return;
@@ -318,7 +318,7 @@ impl Connection {
                                     );
                                     replies_after = Some(page.last);
                                 }
-                                Err(otto_client::Error::Http { status: 404, .. }) => {
+                                Err(otto_http_client::Error::Http { status: 404, .. }) => {
                                     replies_after = None;
                                 }
                                 Err(failure) => {

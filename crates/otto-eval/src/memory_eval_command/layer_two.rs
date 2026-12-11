@@ -1,17 +1,17 @@
 //! Layer 2: the proposal generator over the labeled dataset with the profile model, scored
-//! by `otto::memory::proposals::evaluation` and judged.
+//! by `otto_runtime::memory::proposals::evaluation` and judged.
 
 use std::collections::HashSet;
 use std::io::Write;
 use std::sync::Arc;
 use std::time::Duration;
 
-use otto::decision::{Backend, Exchange, Failure, Question};
-use otto::memory::proposals::Generator;
-use otto::memory::proposals::evaluation::{
+use otto_core::provider::Provider;
+use otto_runtime::decision::{Backend, Exchange, Failure, Question};
+use otto_runtime::memory::proposals::Generator;
+use otto_runtime::memory::proposals::evaluation::{
     Generated, LabeledItem, Score, parse_labeled_items, score,
 };
-use otto_core::provider::Provider;
 use serde::{Deserialize, Serialize};
 
 use super::judging::{ProposalVerdict, judge_proposal};
@@ -37,10 +37,10 @@ impl<P: Provider + Clone + Send + Sync + 'static> Backend for EvalDecisionBacken
     }
 
     async fn ask(&self, state: &str, questions: &[Question], limit: Duration) -> Exchange {
-        let user_text = otto::decision::session::user_text(state, questions);
+        let user_text = otto_runtime::decision::session::user_text(state, questions);
         let call = complete_text(
             &self.env,
-            otto::decision::session::SYSTEM_PROMPT,
+            otto_runtime::decision::session::SYSTEM_PROMPT,
             &user_text,
         );
         let reply = match tokio::time::timeout(limit, call).await {
@@ -60,7 +60,7 @@ impl<P: Provider + Clone + Send + Sync + 'static> Backend for EvalDecisionBacken
             }
             Ok(Ok(reply)) => reply,
         };
-        let result = otto::decision::session::parse(&reply, questions);
+        let result = otto_runtime::decision::session::parse(&reply, questions);
         Exchange {
             request: user_text,
             response: Some(reply),

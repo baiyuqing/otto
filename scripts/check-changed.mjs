@@ -9,12 +9,12 @@ import { fileURLToPath } from 'node:url';
 const ROOT_RUST = ['Cargo.toml', 'Cargo.lock', 'rust-toolchain.toml'];
 // Crate manifests, build scripts and crate roots affect every test target of the crate.
 const CRATE_ENTRY = /^crates\/[^/]+\/(?:Cargo\.toml|build\.rs|src\/lib\.rs|src\/main\.rs)$/;
-const FIXTURES = /^crates\/otto\/src\/fixtures(?:\/|\.rs$)/;
+const FIXTURES = /^crates\/otto-runtime\/src\/fixtures(?:\/|\.rs$)/;
 // Lib crates whose `src/<module>` paths map to a `--lib -- <module>::` filter;
 // their lib tests share one `cargo test --workspace --lib` invocation.
-// `otto-client` is not listed: its tests sit in one `tests` module, so a module
+// `otto-http-client` is not listed: its tests sit in one `tests` module, so a module
 // filter would miss them, and any change there selects the full test run.
-const LIB_CRATES = ['otto', 'otto-platform', 'otto-storage', 'otto-faults', 'otto-session', 'otto-terminal', 'otto-server', 'otto-acp', 'otto-eval', 'otto-cli'];
+const LIB_CRATES = ['otto-runtime', 'otto-platform', 'otto-storage', 'otto-faults', 'otto-session', 'otto-http-server', 'otto-acp', 'otto-eval', 'otto-app'];
 const MODULE_PATH = new RegExp(`^crates/(?:${LIB_CRATES.join('|')})/src/([^/.]+)(?:/|\\.rs$)`);
 const TEST_PATH = new RegExp(`^crates/(?:${LIB_CRATES.join('|')})/tests/([^/]+)\\.rs$`);
 const LICENSE_INPUTS = /^(Cargo\.toml|Cargo\.lock|crates\/[^/]+\/Cargo\.toml|scripts\/license-check\.mjs)$/;
@@ -36,7 +36,7 @@ export function plan(paths) {
       SELECTOR_INPUTS.has(p) || p === 'LICENSE' || p.endsWith('.md');
     if (!known) unchecked.push(p);
     if (ROOT_RUST.includes(p) || p.startsWith('testdata/') || p.startsWith('crates/otto-core/') || CRATE_ENTRY.test(p)) full = true;
-    else if (FIXTURES.test(p)) full = true; // `otto::fixtures` backs tests in every crate
+    else if (FIXTURES.test(p)) full = true; // `otto_runtime::fixtures` backs tests in every crate
     else if (inRust) {
       const mod = p.match(MODULE_PATH);
       const test = p.match(TEST_PATH);

@@ -9,8 +9,8 @@
 use serde::Deserialize;
 use serde_json::{Value, json};
 
-use otto::app::Controller;
-use otto::memory::{Candidate, CandidateRef, ErrorKind, ReviewDecision, ReviewRequest};
+use otto_runtime::app::Controller;
+use otto_runtime::memory::{Candidate, CandidateRef, ErrorKind, ReviewDecision, ReviewRequest};
 
 use super::{
     INTERNAL_ERROR, MEMORY_CONFLICT, MEMORY_UNAVAILABLE, RESOURCE_NOT_FOUND, Reply, error,
@@ -27,7 +27,7 @@ const UNAVAILABLE: &str = "memory is not available in this session";
 /// Maps a memory error to the code a client can act on: unavailable memory,
 /// a candidate that was already decided or changed, a missing candidate, or
 /// bad paging input. Everything else is an internal error.
-fn memory_error(failure: &otto::memory::Error) -> super::Error {
+fn memory_error(failure: &otto_runtime::memory::Error) -> super::Error {
     let code = match failure.kind {
         ErrorKind::Disabled
         | ErrorKind::Unavailable
@@ -71,7 +71,7 @@ fn candidate_json(candidate: &Candidate) -> Value {
         "origin": proposed.source.origin.map_or("unknown", |origin| origin.as_str()),
         "scope": {"namespace": proposed.scope.namespace, "id": proposed.scope.id},
     });
-    if let Some(line) = otto::memory::advice::advice_line(proposed) {
+    if let Some(line) = otto_runtime::memory::advice::advice_line(proposed) {
         value["advice"] = Value::String(line);
     }
     value
@@ -95,7 +95,7 @@ pub(super) fn pending(controller: &Controller, params: &PendingParams) -> Reply 
     let approvals = controller
         .approval_snapshot()
         .map_err(|failure| error(INTERNAL_ERROR, failure.to_string()))?;
-    let page = otto::memory::approval::human_pending_candidate_page(
+    let page = otto_runtime::memory::approval::human_pending_candidate_page(
         &memory,
         &[user_scope, workspace_scope],
         &approvals.requests,
@@ -153,8 +153,8 @@ pub(super) fn review(controller: &Controller, params: &ReviewParams) -> Reply {
 
 /// The ACP error for a failed memory route, by HTTP status. `None` for a
 /// failure to reach serve, which the relay handles itself.
-fn attached_error(failure: &otto_client::Error) -> Option<super::Error> {
-    let otto_client::Error::Http {
+fn attached_error(failure: &otto_http_client::Error) -> Option<super::Error> {
+    let otto_http_client::Error::Http {
         status, message, ..
     } = failure
     else {
@@ -201,7 +201,7 @@ fn candidate_id_is_valid(id: &str) -> bool {
 
 /// [`pending`] for a session held by serve.
 pub(super) async fn attached_pending(
-    client: &otto_client::Client,
+    client: &otto_http_client::Client,
     params: &PendingParams,
 ) -> Result<Value, AttachedFailure> {
     let limit = page_limit(params).map_err(AttachedFailure::Reply)?;
@@ -219,7 +219,7 @@ pub(super) async fn attached_pending(
 /// [`review`] for a session held by serve. Serve records the decision as a
 /// human review.
 pub(super) async fn attached_review(
-    client: &otto_client::Client,
+    client: &otto_http_client::Client,
     params: &ReviewParams,
 ) -> Result<Value, AttachedFailure> {
     let decision = review_decision(params).map_err(AttachedFailure::Reply)?;
@@ -253,11 +253,11 @@ pub(super) async fn attached_review(
 /// could not be reached.
 pub(super) enum AttachedFailure {
     Reply(super::Error),
-    Unreachable(otto_client::Error),
+    Unreachable(otto_http_client::Error),
 }
 
-impl From<otto_client::Error> for AttachedFailure {
-    fn from(failure: otto_client::Error) -> Self {
+impl From<otto_http_client::Error> for AttachedFailure {
+    fn from(failure: otto_http_client::Error) -> Self {
         match attached_error(&failure) {
             Some(reply) => Self::Reply(reply),
             None => Self::Unreachable(failure),
@@ -299,7 +299,7 @@ mod attached_tests {
 
     #[test]
     fn http_statuses_map_to_the_in_process_error_codes() {
-        let http = |status| otto_client::Error::Http {
+        let http = |status| otto_http_client::Error::Http {
             status,
             code: "x".into(),
             message: "m".into(),
@@ -312,7 +312,7 @@ mod attached_tests {
         assert_eq!(code(404), want(RESOURCE_NOT_FOUND));
         assert_eq!(code(400), want(super::super::INVALID_PARAMS));
         assert_eq!(code(500), want(INTERNAL_ERROR));
-        assert!(attached_error(&otto_client::Error::Unreachable("down".into())).is_none());
+        assert!(attached_error(&otto_http_client::Error::Unreachable("down".into())).is_none());
     }
 
     #[test]
@@ -327,20 +327,21 @@ mod attached_tests {
 #[cfg(test)]
 mod advice_tests {
     use super::*;
-    use otto::memory::advice::testing::{LINE, candidate};
+    use otto_runtime::memory::advice::testing::{LINE, candidate};
 
-    fn service() -> (tempfile::TempDir, otto::memory::Service) {
-        let (directory, store) = otto::memory::files::testsupport::open_temp();
+    fn service() -> (tempfile::TempDir, otto_runtime::memory::Service) {
+        let (directory, store) = otto_runtime::memory::files::testsupport::open_temp();
         (
             directory,
-            otto::memory::Service::new(store, otto::memory::decide_default_policy),
+            otto_runtime::memory::Service::new(store, otto_runtime::memory::decide_default_policy),
         )
     }
 
     #[test]
     fn candidate_json_carries_the_rendered_advice_line_as_a_string() {
         let (_directory, service) = service();
-        let scope = otto::memory::Scope::new(otto::memory::NAMESPACE_USER, "user-1");
+        let scope =
+            otto_runtime::memory::Scope::new(otto_runtime::memory::NAMESPACE_USER, "user-1");
 
         let value = candidate_json(&candidate(&service, scope, true));
 
@@ -351,7 +352,8 @@ mod advice_tests {
     #[test]
     fn candidate_json_omits_advice_when_there_is_none() {
         let (_directory, service) = service();
-        let scope = otto::memory::Scope::new(otto::memory::NAMESPACE_USER, "user-1");
+        let scope =
+            otto_runtime::memory::Scope::new(otto_runtime::memory::NAMESPACE_USER, "user-1");
 
         let value = candidate_json(&candidate(&service, scope, false));
 

@@ -2,11 +2,11 @@
 //! import, its `legacy.rs` stays a set of source-compatible constructors, and
 //! its non-test sources never reexport `otto_core`.
 //!
-//! Cargo already keeps `otto-session` from importing `otto`, `otto-storage` or
+//! Cargo already keeps `otto-session` from importing `otto-runtime`, `otto-storage` or
 //! `rusqlite`: none of them is in its manifest. These checks cover what Cargo
 //! cannot: SQL text in string literals, the shape of the constructor facade
 //! and the `otto_core` single-path rule. They moved here from
-//! `crates/otto/tests/storage_boundary.rs` with the session store.
+//! `crates/otto-runtime/tests/storage_boundary.rs` with the session store.
 
 use std::path::{Path, PathBuf};
 

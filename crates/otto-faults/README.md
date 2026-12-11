@@ -4,9 +4,9 @@
 
 ## Boundaries
 
-This crate depends on `otto-platform` and `otto-storage`, never on `otto`. Its doubles wrap those crates' seams. No shipped build links it: `otto` uses it through the `fault-injection` feature and dev-dependency, while other consumers use it as a dev-dependency. Production source must not name `otto_faults`; [`crates/otto/tests/faults_boundary.rs`](../otto/tests/faults_boundary.rs) enforces this. Doubles requiring `otto` domain modules such as MCP or sandbox belong in `otto::faults`, not here.
+This crate depends on `otto-platform` and `otto-storage`, never on `otto-runtime`. Its doubles wrap those crates' seams. No shipped build links it: `otto-runtime` uses it through the `fault-injection` feature and dev-dependency, while other consumers use it as a dev-dependency. Production source must not name `otto_faults`; [`crates/otto-runtime/tests/faults_boundary.rs`](../otto-runtime/tests/faults_boundary.rs) enforces this. Doubles requiring `otto-runtime` domain modules such as MCP or sandbox belong in `otto_runtime::faults`, not here.
 
-Callers use `otto_faults::<item>` for fault vocabulary and `otto_faults::files::...`, `otto_faults::sql::...`, etc. for modules. `otto` does not re-export this crate.
+Callers use `otto_faults::<item>` for fault vocabulary and `otto_faults::files::...`, `otto_faults::sql::...`, etc. for modules. `otto-runtime` does not re-export this crate.
 
 ## Source map and reading path
 
@@ -21,6 +21,6 @@ When adding a failure mode, start with the vocabulary and trigger semantics in `
 
 ## Verification
 
-Run `cargo test -p otto-faults` for this crate. When changing the boundary or a consumer, run the focused consumer test as well; for the production-source prohibition, the `otto` test suite includes `faults_boundary.rs` (`cargo test -p otto --test faults_boundary`).
+Run `cargo test -p otto-faults` for this crate. When changing the boundary or a consumer, run the focused consumer test as well; for the production-source prohibition, the `otto-runtime` test suite includes `faults_boundary.rs` (`cargo test -p otto-runtime --test faults_boundary`).
 
 When changing fault vocabulary, wrappers, or consumer contracts, update this guide and affected tests and canonical documentation in the same PR. Keep opt-in feature wiring and the production-source boundary synchronized across consumers.

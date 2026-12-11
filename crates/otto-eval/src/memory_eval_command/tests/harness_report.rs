@@ -1,6 +1,6 @@
 //! Tests of the report aggregation and rendering.
 
-use otto::memory::proposals::evaluation::Metrics;
+use otto_runtime::memory::proposals::evaluation::Metrics;
 
 use super::harness_fixtures::{answer, item, metadata, score};
 use crate::memory_eval_command::argument_parsing::{Condition, Variant};

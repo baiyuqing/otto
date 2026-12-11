@@ -10,7 +10,7 @@ workspace = true
 
 [dependencies]
 async-trait.workspace = true
-otto.workspace = true
+otto-runtime.workspace = true
 otto-core.workspace = true
 chrono = { workspace = true, features = ["clock", "std"] }
 serde.workspace = true
@@ -20,6 +20,6 @@ tokio = { workspace = true, features = ["time"] }
 tokio-util.workspace = true
 
 [dev-dependencies]
-otto = { workspace = true, features = ["test-support"] }
+otto-runtime = { workspace = true, features = ["test-support"] }
 tokio = { workspace = true, features = ["rt", "macros", "time", "sync", "test-util"] }
 tempfile.workspace = true

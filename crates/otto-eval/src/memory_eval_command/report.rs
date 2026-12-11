@@ -5,7 +5,7 @@
 use std::collections::BTreeMap;
 
 use chrono::{DateTime, Utc};
-use otto::memory::proposals::evaluation::Metrics;
+use otto_runtime::memory::proposals::evaluation::Metrics;
 use serde::{Deserialize, Serialize};
 
 use super::conditions::{AnswerRecord, Role};

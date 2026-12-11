@@ -13,16 +13,16 @@ use serde_json::{Value, json};
 use tokio_util::sync::CancellationToken;
 
 use super::Connection;
-use otto::app::ApprovalDecision as Decision;
+use otto_runtime::app::ApprovalDecision as Decision;
 
 /// A canonical permission stays bound to the exact displayed subject/revision.
 /// Policy changes cancel its old dialog; only a fresh human-required snapshot
 /// may open the next dialog or accept a reply.
 pub(super) async fn shared_request_permission(
     connection: &Connection,
-    controller: &otto::app::Controller,
+    controller: &otto_runtime::app::Controller,
     initial: &otto_core::approval::Request,
-    prompt: &otto::app::ApprovalRequest,
+    prompt: &otto_runtime::app::ApprovalRequest,
     cancel: &CancellationToken,
 ) -> Decision {
     let service = controller.approval_service();
@@ -107,13 +107,13 @@ pub(super) async fn shared_request_permission(
             request.revision,
             decision == Decision::Allow,
             "",
-            &otto::approval::Actor::local("acp-permission"),
+            &otto_runtime::approval::Actor::local("acp-permission"),
         ) {
             Ok(request) if request.state == otto_core::approval::State::Approved => {
                 return Decision::Allow;
             }
             Ok(_) => return Decision::Deny,
-            Err(otto::approval::Error::Conflict) => continue,
+            Err(otto_runtime::approval::Error::Conflict) => continue,
             Err(_) => return Decision::Deny,
         }
     }

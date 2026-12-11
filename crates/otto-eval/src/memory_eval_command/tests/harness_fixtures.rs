@@ -1,7 +1,7 @@
 //! Hand-built items, answers and metadata for the harness tests.
 
 use chrono::{TimeZone, Utc};
-use otto::memory::proposals::evaluation::{Abstention, LayerOne, Score};
+use otto_runtime::memory::proposals::evaluation::{Abstention, LayerOne, Score};
 
 use crate::eval_command::model_calls::TokenUsage;
 use crate::memory_eval_command::argument_parsing::{Condition, Layer, Variant};

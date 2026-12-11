@@ -6,7 +6,7 @@ first, then use the relevant current contract below.
 | Guide | Covers |
 | --- | --- |
 | [Contributor quickstart](development/quickstart.md) | A 10-minute path from fresh checkout to a safely scoped, verified change |
-| [Architecture](development/architecture.md) | Package boundaries, layers inside `otto`, workspace/storage ownership, and lifecycle |
+| [Architecture](development/architecture.md) | Package boundaries, layers inside `otto-runtime`, workspace/storage ownership, and lifecycle |
 | [Workflow](development/workflow.md) | Branches, local checks, secret scanning, changelog and releases |
 | [Testing](development/testing.md) | Test ownership, fault injection and Docker acceptance |
 | [Implementation contracts](development/contracts.md) | Safety, approvals, plugins, agent implementation and capability descriptions |

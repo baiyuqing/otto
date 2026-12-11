@@ -40,7 +40,7 @@ use crate::eval_command::Roots;
 use crate::eval_command::model_calls::EvalEnvironment;
 use crate::eval_command::output_files::OutputDir;
 use conditions::{AnswerRecord, Role};
-use otto::runtime::builder::Builder;
+use otto_runtime::runtime::builder::Builder;
 use provider_capture::{BudgetedProvider, RequestLog};
 use report::{ANSWERS_FILE, ITEMS_FILE, REPORT_JSON_FILE, REPORT_MARKDOWN_FILE};
 

@@ -2,7 +2,7 @@ use super::*;
 
 #[test]
 fn task_control_errors_distinguish_old_serve_from_missing_session() {
-    let unsupported = task_control_error(otto_client::Error::Http {
+    let unsupported = task_control_error(otto_http_client::Error::Http {
         status: 404,
         code: String::new(),
         message: String::new(),
@@ -16,7 +16,7 @@ fn task_control_errors_distinguish_old_serve_from_missing_session() {
             .contains("upgrade and restart")
     );
 
-    let missing = task_control_error(otto_client::Error::Http {
+    let missing = task_control_error(otto_http_client::Error::Http {
         status: 404,
         code: "not_found".into(),
         message: "session not found".into(),
@@ -49,8 +49,10 @@ fn channel_metadata_is_structured_and_never_changes_prompt_text() {
 async fn reloading_a_session_rebinds_notices_to_the_current_controller() {
     let workspace = tempfile::tempdir().unwrap();
     let sessions = tempfile::tempdir().unwrap();
-    let first = Arc::new(otto::fixtures::controller(workspace.path(), sessions.path()).await);
-    let second = Arc::new(otto::fixtures::controller(workspace.path(), sessions.path()).await);
+    let first =
+        Arc::new(otto_runtime::fixtures::controller(workspace.path(), sessions.path()).await);
+    let second =
+        Arc::new(otto_runtime::fixtures::controller(workspace.path(), sessions.path()).await);
     let id = first.info().session_id;
     let builder = Arc::clone(first.builder());
     let (out, mut frames) = mpsc::unbounded_channel();
@@ -58,7 +60,7 @@ async fn reloading_a_session_rebinds_notices_to_the_current_controller() {
         workspace: workspace.path().to_path_buf(),
         backend: Backend::Local(Box::new(Local {
             config: Config {
-                runtime: otto::fixtures::initial_runtime(&builder),
+                runtime: otto_runtime::fixtures::initial_runtime(&builder),
                 builder,
                 workspace: workspace.path().to_path_buf(),
                 sandbox: None,
@@ -144,7 +146,7 @@ async fn reloading_a_session_rebinds_notices_to_the_current_controller() {
 async fn idle_wake_checks_do_not_signal_slot_release() {
     let workspace = tempfile::tempdir().unwrap();
     let sessions = tempfile::tempdir().unwrap();
-    let controller = otto::fixtures::controller(workspace.path(), sessions.path()).await;
+    let controller = otto_runtime::fixtures::controller(workspace.path(), sessions.path()).await;
     let session = Session {
         controller: Arc::new(controller),
         prompt: Arc::new(PromptSlot::default()),
@@ -174,7 +176,7 @@ async fn a_wake_withheld_by_the_token_budget_does_not_signal_slot_release() {
     // check must come before the claim.
     let workspace = tempfile::tempdir().unwrap();
     let sessions = tempfile::tempdir().unwrap();
-    let controller = otto::fixtures::controller(workspace.path(), sessions.path()).await;
+    let controller = otto_runtime::fixtures::controller(workspace.path(), sessions.path()).await;
     let session = Session {
         controller: Arc::new(controller),
         prompt: Arc::new(PromptSlot::default()),
@@ -212,7 +214,8 @@ async fn a_wake_withheld_by_the_token_budget_does_not_signal_slot_release() {
 async fn a_withheld_wake_reaches_the_acp_client_as_one_message_per_root() {
     let workspace = tempfile::tempdir().unwrap();
     let sessions = tempfile::tempdir().unwrap();
-    let controller = Arc::new(otto::fixtures::controller(workspace.path(), sessions.path()).await);
+    let controller =
+        Arc::new(otto_runtime::fixtures::controller(workspace.path(), sessions.path()).await);
     let id = controller.info().session_id;
     let builder = Arc::clone(controller.builder());
     let session = Arc::new(Session {
@@ -224,7 +227,7 @@ async fn a_withheld_wake_reaches_the_acp_client_as_one_message_per_root() {
         workspace: workspace.path().to_path_buf(),
         backend: Backend::Local(Box::new(Local {
             config: Config {
-                runtime: otto::fixtures::initial_runtime(&builder),
+                runtime: otto_runtime::fixtures::initial_runtime(&builder),
                 builder,
                 workspace: workspace.path().to_path_buf(),
                 sandbox: None,
@@ -399,7 +402,7 @@ fn local_test_connection(
         workspace: workspace.to_path_buf(),
         backend: Backend::Local(Box::new(Local {
             config: Config {
-                runtime: otto::fixtures::initial_runtime(&builder),
+                runtime: otto_runtime::fixtures::initial_runtime(&builder),
                 builder,
                 workspace: workspace.to_path_buf(),
                 sandbox: None,
@@ -429,7 +432,8 @@ fn local_test_connection(
 async fn memory_command_append_failure_is_protocol_error_without_stale_receipt_replay() {
     let workspace = tempfile::tempdir().unwrap();
     let sessions = tempfile::tempdir().unwrap();
-    let controller = Arc::new(otto::fixtures::controller(workspace.path(), sessions.path()).await);
+    let controller =
+        Arc::new(otto_runtime::fixtures::controller(workspace.path(), sessions.path()).await);
     assert!(controller.memory_command("memory", "list").is_err());
     let previous = controller.info().local_commands;
     assert_eq!(previous.len(), 1);
@@ -492,12 +496,13 @@ fn enqueue_ignores_an_input_id_that_is_already_queued() {
 async fn drain_skips_a_queued_prompt_whose_input_id_is_in_the_session() {
     let workspace = tempfile::tempdir().unwrap();
     let sessions = tempfile::tempdir().unwrap();
-    let controller = Arc::new(otto::fixtures::controller(workspace.path(), sessions.path()).await);
+    let controller =
+        Arc::new(otto_runtime::fixtures::controller(workspace.path(), sessions.path()).await);
     let (connection, slot, session_id) = local_test_connection(workspace.path(), &controller);
     otto_core::session::Session::append_input_if_absent(
         &controller.current_session(),
         "in_done",
-        otto::fixtures::user("already delivered"),
+        otto_runtime::fixtures::user("already delivered"),
     )
     .await
     .unwrap();
@@ -524,7 +529,8 @@ async fn drain_skips_a_queued_prompt_whose_input_id_is_in_the_session() {
 async fn canceled_queue_releases_admission_when_its_worker_finishes() {
     let workspace = tempfile::tempdir().unwrap();
     let sessions = tempfile::tempdir().unwrap();
-    let controller = Arc::new(otto::fixtures::controller(workspace.path(), sessions.path()).await);
+    let controller =
+        Arc::new(otto_runtime::fixtures::controller(workspace.path(), sessions.path()).await);
     let (connection, slot, session_id) = local_test_connection(workspace.path(), &controller);
     let parent = CancellationToken::new();
     assert_eq!(
@@ -556,7 +562,8 @@ async fn canceled_queue_releases_admission_when_its_worker_finishes() {
 async fn cancel_read_right_after_a_prompt_finds_its_token() {
     let workspace = tempfile::tempdir().unwrap();
     let sessions = tempfile::tempdir().unwrap();
-    let controller = Arc::new(otto::fixtures::controller(workspace.path(), sessions.path()).await);
+    let controller =
+        Arc::new(otto_runtime::fixtures::controller(workspace.path(), sessions.path()).await);
     let (connection, slot, session_id) = local_test_connection(workspace.path(), &controller);
     let mut dispatcher = Dispatcher {
         connection,

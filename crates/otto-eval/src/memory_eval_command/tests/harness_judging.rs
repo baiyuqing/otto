@@ -1,8 +1,8 @@
 //! Tests of the layer-3 and layer-2 judges with a scripted provider.
 
-use otto::memory::proposals::evaluation::LabeledItem;
-use otto::memory::proposals::{Proposal, ProposalAction};
 use otto_core::agent::redactor::Redactor;
+use otto_runtime::memory::proposals::evaluation::LabeledItem;
+use otto_runtime::memory::proposals::{Proposal, ProposalAction};
 
 use super::harness_fixtures::item;
 use crate::eval_command::tests::scripted_provider::{

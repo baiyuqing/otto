@@ -4,7 +4,7 @@
 //! ([`protocol`]), the server-sent-event response assembler ([`stream`]), and
 //! the context-overflow classifier ([`overflow`]). The HTTP half — the client,
 //! its timeouts, its retry policy, and its API-key redaction — is not here. It
-//! lives in `otto::provider::openaicompat`, which drives these three modules.
+//! lives in `otto_runtime::provider::openaicompat`, which drives these three modules.
 //!
 //! Ownership: nothing in this module holds shared or global state. Free
 //! functions borrow their input and return owned values;

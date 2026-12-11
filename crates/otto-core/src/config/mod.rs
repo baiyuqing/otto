@@ -3,7 +3,7 @@
 //! This module is pure: it has no filesystem or environment access. [`parse`]
 //! turns TOML text into a [`File`], and [`edit`] changes one key or table of
 //! already-read text in place. The native crate's
-//! `otto::config` reads and writes the files, reads the environment, and calls
+//! `otto_runtime::config` reads and writes the files, reads the environment, and calls
 //! back into this module for the schema and the resolution logic in
 //! [`mod@resolve`].
 //!

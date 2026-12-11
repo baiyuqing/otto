@@ -104,7 +104,7 @@ pub(super) fn parse_input_id(
     };
     match raw.as_str() {
         Some(id) if otto_core::model::is_input_id(id) => Ok(Some(id.to_string())),
-        _ => Err(invalid_params(otto_server::INVALID_INPUT_ID)),
+        _ => Err(invalid_params(otto_http_server::INVALID_INPUT_ID)),
     }
 }
 
@@ -137,6 +137,6 @@ pub(super) fn initialize_result() -> Reply {
         InitializeResponse::new(ProtocolVersion::V1)
             .agent_capabilities(capabilities)
             .auth_methods(vec![])
-            .agent_info(Implementation::new("otto", otto::VERSION)),
+            .agent_info(Implementation::new("otto", otto_runtime::VERSION)),
     )
 }

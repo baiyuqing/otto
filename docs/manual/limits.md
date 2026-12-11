@@ -96,10 +96,10 @@ steps over the limit are queued.
 ## Scheduled runs and workflow size
 
 A scheduled run is cancelled after 10 minutes (`RUN_TIMEOUT`,
-`crates/otto/src/schedule/worker.rs`). The run is recorded with the failure
+`crates/otto-runtime/src/schedule/worker.rs`). The run is recorded with the failure
 `the run did not finish within 10 min`. There is no configuration key for it.
 A workflow definition must contain 1 to 32 steps (`MAX_STEPS`,
-`crates/otto/src/workflow/service.rs`); a definition outside this range is
+`crates/otto-runtime/src/workflow/service.rs`); a definition outside this range is
 rejected when it is loaded.
 
 ## Stopping a turn that makes no progress

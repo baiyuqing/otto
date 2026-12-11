@@ -2,7 +2,7 @@
 use super::{
     Backend, Connection, INTERNAL_ERROR, Reply, error, invalid_params, result, unknown_session,
 };
-use otto::app::ApprovalDecision;
+use otto_runtime::app::ApprovalDecision;
 use serde::Deserialize;
 use serde_json::{Value, json};
 use tokio_util::sync::CancellationToken;
@@ -99,7 +99,7 @@ impl Connection {
                 let ctrl = &session.controller;
                 let scope = ctrl.approval_scope();
                 let service = ctrl.approval_service();
-                let fail = |e: otto::approval::Error| error(INTERNAL_ERROR, e.to_string());
+                let fail = |e: otto_runtime::approval::Error| error(INTERNAL_ERROR, e.to_string());
                 match method {
                     "_otto/approvals/list" => {
                         ctrl.approval_snapshot().map_err(fail)?;
@@ -145,7 +145,7 @@ impl Connection {
                                 input.revision,
                                 allow,
                                 &input.feedback,
-                                &otto::approval::Actor::local("acp-client"),
+                                &otto_runtime::approval::Actor::local("acp-client"),
                             )
                             .map_err(fail)?;
                         result(service.finish_decision(decided).await.map_err(fail)?)
@@ -171,7 +171,7 @@ impl Connection {
 
     pub(super) async fn confirmation(
         &self,
-        ctrl: &otto::app::Controller,
+        ctrl: &otto_runtime::app::Controller,
         request: &otto_core::approval::Request,
         cancel: &CancellationToken,
     ) -> ApprovalDecision {
@@ -260,7 +260,7 @@ impl Connection {
                     request.revision,
                     allow,
                     feedback,
-                    &otto::approval::Actor::local("acp-elicitation"),
+                    &otto_runtime::approval::Actor::local("acp-elicitation"),
                 ) {
                     let _ = ctrl.approval_service().finish_decision(decided).await;
                 }
@@ -335,7 +335,7 @@ impl Connection {
                     .map_err(|e| error(INTERNAL_ERROR, e.to_string()))?;
                 match relay.client.approval_policy(&input.session_id, None).await {
                     Ok(settings) => settings,
-                    Err(otto_client::Error::Http { status: 404, .. }) => {
+                    Err(otto_http_client::Error::Http { status: 404, .. }) => {
                         otto_core::approval::ApprovalSettings::from_mode(mode)
                     }
                     Err(e) => return Err(error(INTERNAL_ERROR, e.to_string())),

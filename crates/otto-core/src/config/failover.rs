@@ -41,7 +41,7 @@ fn default_enabled() -> bool {
 }
 
 /// Must agree with `otto_session::lease::DEFAULT_LEASE_SECONDS`: otto-core
-/// performs no I/O and cannot depend on the native `otto` crate that owns
+/// performs no I/O and cannot depend on the native `otto-runtime` crate that owns
 /// the lease protocol, so the two constants are independent and pinned by
 /// tests on both sides rather than shared.
 fn default_lease_seconds() -> u64 {

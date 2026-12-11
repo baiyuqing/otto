@@ -1,6 +1,6 @@
 //! Tests of the `--dry-run` estimate.
 
-use otto::memory::proposals::evaluation::LabeledItem;
+use otto_runtime::memory::proposals::evaluation::LabeledItem;
 
 use super::harness_fixtures::item;
 use crate::memory_eval_command::argument_parsing::{dry_run_items, parse};

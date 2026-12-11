@@ -6,13 +6,12 @@ members = [
     "crates/otto-storage",
     "crates/otto-faults",
     "crates/otto-session",
-    "crates/otto",
-    "crates/otto-client",
-    "crates/otto-terminal",
-    "crates/otto-server",
+    "crates/otto-runtime",
+    "crates/otto-http-client",
+    "crates/otto-http-server",
     "crates/otto-acp",
     "crates/otto-eval",
-    "crates/otto-cli",
+    "crates/otto-app",
 ]
 
 [workspace.package]
@@ -55,7 +54,7 @@ hkdf = { version = "=0.13.0", default-features = false }
 getrandom = { version = "=0.3.4", default-features = false }
 zeroize = { version = "=1.9.1", default-features = false, features = ["alloc"] }
 # base64url for the OAuth PKCE challenge, the state parameter and the JWT
-# payload in `otto::auth`. Already in the lock file as a transitive dependency.
+# payload in `otto_runtime::auth`. Already in the lock file as a transitive dependency.
 base64 = { version = "=0.23.1", default-features = false, features = ["std"] }
 # Native-only. nix gives the openat/readlinkat walk the workspace boundary needs
 # and the setpgid/killpg process-group control the sandbox drivers need.
@@ -103,10 +102,9 @@ otto-platform = { path = "crates/otto-platform" }
 otto-storage = { path = "crates/otto-storage" }
 otto-faults = { path = "crates/otto-faults" }
 otto-session = { path = "crates/otto-session" }
-otto = { path = "crates/otto" }
-otto-client = { path = "crates/otto-client" }
-otto-terminal = { path = "crates/otto-terminal" }
-otto-server = { path = "crates/otto-server" }
+otto-runtime = { path = "crates/otto-runtime" }
+otto-http-client = { path = "crates/otto-http-client" }
+otto-http-server = { path = "crates/otto-http-server" }
 otto-acp = { path = "crates/otto-acp" }
 otto-eval = { path = "crates/otto-eval" }
 
@@ -130,7 +128,7 @@ strip = "symbols"
 # Dev-profile debuginfo. Measured 2026-11-01 on macOS arm64 with Rust 1.99.1
 # (`cargo build --timings`, 10 cores): a clean dev build took 58.1 s with the
 # default `debug = 2` and 52.2 s with line tables only; a one-line body edit in
-# crates/otto/src/cli/acp.rs rebuilt in 8.5 s (otto codegen 3.4 s, bin link
+# crates/otto-runtime/src/cli/acp.rs rebuilt in 8.5 s (otto codegen 3.4 s, bin link
 # 1.7 s) against 6.1 s (1.8 s, 0.8 s). Backtraces and panic locations keep
 # file:line; a debugger shows no local variables or types. A developer who
 # needs them sets `[profile.dev] debug = 2` in `~/.cargo/config.toml`, which

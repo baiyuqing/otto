@@ -1,0 +1,95 @@
+[package]
+name = "otto-app"
+edition.workspace = true
+version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[features]
+default = ["env-encrypted-transcripts"]
+env-encrypted-transcripts = ["otto-session/draft-encrypted-sessions"]
+# `otto eval memory-retraction`. Off by default: the default binary does not contain it.
+eval = ["dep:otto-eval"]
+
+# The shipped binary keeps the name `otto`; the package name is `otto-app`.
+[[bin]]
+name = "otto"
+path = "src/main.rs"
+# The binary has no API to document; the library crate `otto_app` documents it.
+doc = false
+
+[dependencies]
+nix.workspace = true
+otto-runtime.workspace = true
+otto-core.workspace = true
+otto-platform.workspace = true
+otto-session.workspace = true
+zeroize.workspace = true
+otto-storage.workspace = true
+otto-http-server.workspace = true
+otto-http-client.workspace = true
+otto-acp.workspace = true
+# Development evaluations (`otto eval`); linked only with the `eval` feature.
+otto-eval = { workspace = true, optional = true }
+async-trait.workspace = true
+base64.workspace = true
+chrono = { workspace = true, features = ["clock", "std"] }
+libc.workspace = true
+regex.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+tempfile.workspace = true
+tokio = { workspace = true, features = ["rt-multi-thread", "macros", "process", "io-util", "time", "sync", "fs", "signal", "net"] }
+tokio-util.workspace = true
+# Save() serializes, so the config commands need "display" on top of
+# otto-core's parse-only feature set.
+toml = { workspace = true, features = ["display"] }
+url.workspace = true
+# The terminal frontend (`terminal`); only this crate uses them, so they are
+# not workspace dependencies.
+pulldown-cmark = { version = "=0.13.6", default-features = false }
+# `all-widgets`/`macros`/`underline-color` are dropped: this TUI uses only the
+# widgets ratatui-widgets ships unconditionally (Paragraph, Block, List,
+# Table, Scrollbar), not the calendar widget or the `layout!` macro.
+# `unstable-rendered-line-info` gives `Paragraph::line_count`, used to
+# auto-scroll the transcript to its last wrapped line;
+# safe to depend on here since the version is pinned exactly, so it cannot
+# change under us.
+ratatui = { version = "=0.30.2", default-features = false, features = ["crossterm", "unstable-rendered-line-info"] }
+crossterm = "=0.29.0"
+# The composer wraps and places its caret by display width (see
+# `terminal::tui::render::composer_lines`), and the PTY harness measures
+# rendered columns by display width. Already in the tree as ratatui's own
+# width source; depending on it directly keeps the two in agreement.
+unicode-width = "=0.2.3"
+# Only the explicit image attachment boundary uses these codecs. Disable the
+# default format/rayon set (including AVIF and native tooling).
+image = { version = "=0.25.10", default-features = false, features = ["png", "jpeg"] }
+
+[target.'cfg(target_os = "macos")'.dependencies]
+# Read native image pasteboard data, never text/URLs or NSImage file loading.
+# The objc2 bindings are MIT (AppKit also offers Apache-2.0/Zlib).
+objc2-app-kit = { version = "=0.3.2", default-features = false, features = ["std", "NSPasteboard"] }
+objc2-foundation = { version = "=0.3.2", default-features = false, features = ["std", "NSData"] }
+# macOS screenshots commonly expose TIFF instead of PNG.
+image = { version = "=0.25.10", default-features = false, features = ["tiff"] }
+
+[dev-dependencies]
+# The scripted HTTP origin server for the binary tests.
+otto-faults.workspace = true
+# `otto_runtime::faults` and `otto_runtime::fixtures` for the command,
+# terminal and binary tests.
+otto-runtime = { workspace = true, features = ["fault-injection", "test-support"] }
+# The attach-mode terminal tests call an in-process router.
+axum.workspace = true
+tower.workspace = true
+# `pty` for the TUI's PTY smoke test (tests/tui_pty.rs).
+nix = { workspace = true, features = ["term"] }
+# `start_paused` drives the bash timeout deterministically without real waits.
+tokio = { workspace = true, features = ["test-util", "net"] }
+reqwest.workspace = true
+# Self-signed certificates for the `otto serve --listen` TLS tests.
+rcgen = { version = "=0.14.10", default-features = false, features = ["ring", "pem"] }

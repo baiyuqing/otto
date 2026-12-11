@@ -19,7 +19,7 @@ const REMOTE_BACKEND_REMOVED: &str = concat!(
 );
 
 /// The recall budget and page size a request may ask for. Hardcoded rather
-/// than imported from `otto::memory` because otto-core cannot depend on the
+/// than imported from `otto_runtime::memory` because otto-core cannot depend on the
 /// native crate.
 const MAX_TOKEN_BUDGET: i64 = 8192;
 const MAX_RECALL_RECORDS: i64 = 64;
@@ -81,7 +81,7 @@ impl MemoryRuntime {
     }
 }
 
-/// The same rule as `otto::plugin::package::valid_name`; otto-core cannot
+/// The same rule as `otto_runtime::plugin::package::valid_name`; otto-core cannot
 /// depend on the native crate.
 fn valid_plugin_name(name: &str) -> bool {
     let bytes = name.as_bytes();

@@ -2,7 +2,7 @@
 //!
 //! The relay opens no session, runs no model or tool and reads no provider
 //! credentials; every session operation is an HTTP request on serve's Unix
-//! socket (see `otto_client`). It shares the transport, dispatcher, request
+//! socket (see `otto_http_client`). It shares the transport, dispatcher, request
 //! parsing and update mapping with local `otto acp`; only `Relay` differs.
 //!
 //! Prompts: `session/prompt` posts a queued turn and reads that turn's SSE
@@ -39,10 +39,10 @@ use super::{
     Backend, Connection, INTERNAL_ERROR, PromptSlot, Reply, TITLE_CHARS, drive, error, result,
     unknown_session, update,
 };
-use otto::app::ApprovalDecision;
-use otto::app::Channel;
-use otto_client::{Client, Error as ClientError};
-use otto_server::authorization::Principal;
+use otto_http_client::{Client, Error as ClientError};
+use otto_http_server::authorization::Principal;
+use otto_runtime::app::ApprovalDecision;
+use otto_runtime::app::Channel;
 use otto_session::origin::Origin;
 
 const LOST: &str = "connection to otto serve lost";
@@ -63,7 +63,7 @@ pub(super) struct Relay {
     /// worker, which uses `schedule` directly, checks it itself.
     pub(super) principal: Principal,
     /// The store this connection delivers scheduled items from.
-    pub(super) schedule: Option<Arc<dyn otto::schedule::ScheduleStore>>,
+    pub(super) schedule: Option<Arc<dyn otto_runtime::schedule::ScheduleStore>>,
     /// The process log, for the connection's schedule worker.
     pub(super) logger: Arc<otto_platform::log::Logger>,
     /// Sessions this connection opened, with their prompt slots.
@@ -87,7 +87,9 @@ impl Relay {
 
     /// A relay to no server, for tests of connection-level behavior.
     #[cfg(test)]
-    pub(super) fn unreachable(schedule: Option<Arc<dyn otto::schedule::ScheduleStore>>) -> Self {
+    pub(super) fn unreachable(
+        schedule: Option<Arc<dyn otto_runtime::schedule::ScheduleStore>>,
+    ) -> Self {
         Self {
             client: Client::new(Path::new("/nonexistent/otto.sock")).expect("client"),
             principal: Principal::Owner,
@@ -355,7 +357,7 @@ impl Relay {
         channel: Option<Channel>,
         origin: Option<&Origin>,
         (request_id, input_id): (Option<&str>, Option<&str>),
-    ) -> Result<otto_client::TurnStream, agent_client_protocol_schema::v1::Error> {
+    ) -> Result<otto_http_client::TurnStream, agent_client_protocol_schema::v1::Error> {
         if self.lost.is_cancelled() {
             return Err(error(INTERNAL_ERROR, LOST));
         }
@@ -375,7 +377,7 @@ impl Relay {
         &self,
         connection: &Connection,
         session_id: &str,
-        mut stream: otto_client::TurnStream,
+        mut stream: otto_http_client::TurnStream,
         cancel: &CancellationToken,
     ) -> Reply {
         let mut cancel_sent = false;
@@ -521,7 +523,7 @@ fn turn_end_reply(event: &WireEvent) -> Reply {
 pub async fn run(
     socket: &Path,
     workspace: PathBuf,
-    schedule: Option<Arc<dyn otto::schedule::ScheduleStore>>,
+    schedule: Option<Arc<dyn otto_runtime::schedule::ScheduleStore>>,
     logger: Arc<otto_platform::log::Logger>,
     stdin: Box<dyn BufRead + Send + 'static>,
     stdout: &mut (dyn Write + Send),

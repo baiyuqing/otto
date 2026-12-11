@@ -68,7 +68,7 @@ impl Client {
 
     /// Reads a sent request's response: an error status, or the whole stream.
     ///
-    /// Status 429 and 503 are [`AttemptError::RetryableStatus`] with the
+    /// Status 429, 503 and 529 are [`AttemptError::RetryableStatus`] with the
     /// `Retry-After` seconds read from the headers before the body; every
     /// other non-2xx status, and an overflow body, is [`AttemptError::Sent`].
     /// A transient transport failure or the model idle timeout is
@@ -103,6 +103,7 @@ impl Client {
             let reason = match status.as_u16() {
                 429 => Some("HTTP 429"),
                 503 => Some("HTTP 503"),
+                529 => Some("HTTP 529"),
                 _ => None,
             };
             return Err(match (reason, error) {

@@ -40,7 +40,8 @@ timeouts retry up to three times with jittered backoff (upper bounds 1, 2,
 4 s) within the turn deadline, before
 or after a text/reasoning/tool delta; a retry after a delta discards the
 partial output and repeats the generation, which the endpoint bills again.
-HTTP 429 and 503 retry before any delta; a numeric `Retry-After` replaces
+HTTP 429 and 503 retry before any delta (Claude also retries 529
+`overloaded_error`); a numeric `Retry-After` replaces
 backoff, capped at 30 s and bounded by the remaining deadline. Other HTTP errors and
 malformed events are not retried. A sent request may have started remotely
 even if no output arrived; inspect effects before resubmitting.

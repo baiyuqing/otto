@@ -80,6 +80,14 @@ impl<P: Provider, T: ToolExecutor, S: Session> Agent<P, T, S> {
         let tools = self.tools.definitions();
         let goals_enabled = tools.iter().any(|tool| tool.name == "manage_goal");
         if let Some(context) = self.goal_context(state.goal_correction.is_queued(), goals_enabled) {
+            // The snapshot is rebuilt for every request and moves behind each
+            // new tool result, so no later request contains it. Name the
+            // persisted prefix before it as a boundary; the Claude encoder
+            // then leaves the trailing request-local message without a
+            // breakpoint, which would only pay a cache write that is never read.
+            if !messages.is_empty() && cache_boundaries.last() != Some(&messages.len()) {
+                cache_boundaries.push(messages.len());
+            }
             messages.push(context);
         }
         let request = Request {

@@ -3,7 +3,7 @@
 //! The wire codec lives in [`otto_core::claude`]; this module owns only
 //! the parts that need the network: base-URL validation, connection settings,
 //! the bounded retry policy (connection failures, transport interruptions and
-//! HTTP 429/503), bounded error-body reader, and API-key redaction.
+//! HTTP 429/503/529), bounded error-body reader, and API-key redaction.
 //!
 //! Ownership: a [`Client`] owns its base URL, its API key, and its
 //! [`reqwest::Client`]. The request passed to `complete` is borrowed and never
@@ -42,6 +42,9 @@ use otto_core::provider::{
 };
 
 mod attempt;
+mod models;
+#[cfg(test)]
+use models::{MAX_MODEL_PAGES, MAX_MODELS_BODY};
 
 /// Longest wait for the TCP connect and TLS handshake of one attempt.
 const CONNECT_TIMEOUT: Duration = Duration::from_secs(30);
@@ -61,13 +64,10 @@ const MODEL_IDLE_TIMEOUT: Duration = Duration::from_secs(300);
 /// Largest number of redirect hops followed before the policy stops.
 /// The text an API key is replaced with when it is long enough to hold it.
 const REDACTED: &str = "[REDACTED]";
-/// Largest `GET /models` body read. A larger catalog is an error rather than
-/// an unbounded buffer.
-const MAX_MODELS_BODY: usize = 8 << 20;
 
 /// Attempts for one completion, shared by the retryable failure classes: a
 /// connection that could not be established, a dispatched request whose
-/// transport failed, HTTP 429/503, and completed token-truncated tool JSON
+/// transport failed, HTTP 429/503/529, and completed token-truncated tool JSON
 /// when a larger known output budget is available. A `Retry-After` value
 /// replaces the backoff delay and is capped at `retry_after_cap`.
 const RETRY_POLICY: otto_platform::retry::Policy = otto_platform::retry::Policy {
@@ -105,13 +105,13 @@ enum AttemptError {
     /// event reason; the flag is true when this attempt emitted a reasoning,
     /// text or tool-call delta, which the caller must discard on retry.
     Interrupted(ProviderError, &'static str, bool),
-    /// The endpoint answered HTTP 429 or 503 before any stream event, which
+    /// The endpoint answered HTTP 429, 503 or 529 before any stream event, which
     /// means it did not process the request, so trying again cannot duplicate
     /// provider work. Carries the reason (the `Retry` event reason) and the
     /// delta-seconds `Retry-After` value, if the response had one.
     RetryableStatus(ProviderError, &'static str, Option<Duration>),
     /// No retry: the failure is not a transient transport failure, a model
-    /// idle timeout or a 429/503 status.
+    /// idle timeout or a 429/503/529 status.
     Sent(ProviderError),
     /// A completed message with invalid tool input; metadata determines
     /// whether a larger output budget can safely retry this generation.
@@ -237,128 +237,6 @@ impl Client {
             None => Err("invalid Claude base URL".to_string()),
         }
     }
-
-    /// Lists the model ids the endpoint reports at `GET {base}/models`, sorted
-    /// and without duplicates.
-    ///
-    /// One attempt with no retry: the caller is a tool the model can call
-    /// again. The body is read up to `MAX_MODELS_BODY` bytes and must be the
-    /// OpenAI shape `{"data":[{"id":…}]}`. Error text is redacted the same way
-    /// as `complete`'s.
-    pub async fn list_models(
-        &self,
-        cancel: &CancellationToken,
-    ) -> Result<Vec<String>, ProviderError> {
-        let ready = match &self.state {
-            Ok(ready) => ready,
-            Err(error) => return Err(ProviderError::Other(error.clone())),
-        };
-        self.fetch_models(ready, cancel)
-            .await
-            .map_err(|error| self.safe_error(error))
-    }
-
-    /// On-demand bounded catalog; unlike the legacy ID API, never exposes error bodies.
-    pub async fn catalog(
-        &self,
-        cancel: &CancellationToken,
-    ) -> Result<super::catalog::ModelCatalog, ProviderError> {
-        super::catalog::controlled(cancel, async {
-            let ready = self
-                .state
-                .as_ref()
-                .map_err(|_| super::catalog::failure("model catalog client unavailable"))?;
-            let http = super::catalog::http()?;
-            let bytes = super::catalog::read(
-                http.get(format!("{}/v1/models", ready.base_url))
-                    .headers(self.authentication_headers()?)
-                    .header("Accept", "application/json"),
-            )
-            .await?;
-            let mut catalog = super::catalog::parse(&bytes, false)?;
-            super::catalog::sanitize(&mut catalog, &[&self.api_key, &self.workspace_id]);
-            Ok(catalog)
-        })
-        .await
-    }
-
-    async fn fetch_models(
-        &self,
-        ready: &Ready,
-        cancel: &CancellationToken,
-    ) -> Result<Vec<String>, ProviderError> {
-        let send = ready
-            .http
-            .get(format!("{}/v1/models", ready.base_url))
-            .headers(self.authentication_headers()?)
-            .header("Accept", "application/json")
-            .send();
-        let response = match with_cancel(cancel, send).await {
-            None => return Err(ProviderError::Cancelled),
-            Some(Ok(response)) => response,
-            Some(Err(error)) => {
-                return Err(ProviderError::Other(format!(
-                    "send model list request: {}",
-                    error_chain(&error)
-                )));
-            }
-        };
-        let status = response.status();
-        if !status.is_success() {
-            let status = status.as_u16();
-            return Err(match read_error_body(response, cancel).await {
-                ErrorBody::Stopped(error) => error,
-                ErrorBody::Unreadable => {
-                    ProviderError::Other(format!("Claude HTTP {status} (error body unreadable)"))
-                }
-                ErrorBody::Body(body) => ProviderError::Other(format!(
-                    "Claude HTTP {status}: {}",
-                    String::from_utf8_lossy(&body).trim()
-                )),
-            });
-        }
-
-        let mut body = Box::pin(response.bytes_stream());
-        let mut bytes: Vec<u8> = Vec::new();
-        loop {
-            match with_cancel(cancel, body.try_next()).await {
-                None => return Err(ProviderError::Cancelled),
-                Some(Ok(Some(chunk))) => bytes.extend_from_slice(&chunk),
-                Some(Ok(None)) => break,
-                Some(Err(error)) => {
-                    return Err(ProviderError::Other(format!(
-                        "read model list: {}",
-                        error_chain(&error)
-                    )));
-                }
-            }
-            if bytes.len() > MAX_MODELS_BODY {
-                return Err(ProviderError::Other(format!(
-                    "model list is larger than {MAX_MODELS_BODY} bytes"
-                )));
-            }
-        }
-
-        #[derive(serde::Deserialize)]
-        struct ModelList {
-            data: Vec<Model>,
-        }
-        #[derive(serde::Deserialize)]
-        struct Model {
-            id: String,
-        }
-        let list: ModelList = serde_json::from_slice(&bytes)
-            .map_err(|error| ProviderError::Other(format!("decode model list: {error}")))?;
-        let mut ids: Vec<String> = list.data.into_iter().map(|model| model.id).collect();
-        ids.retain(|id| {
-            ![&self.api_key, &self.workspace_id]
-                .iter()
-                .any(|secret| !secret.is_empty() && id.contains(secret.as_str()))
-        });
-        ids.sort();
-        ids.dedup();
-        Ok(ids)
-    }
 }
 
 #[async_trait::async_trait]
@@ -367,8 +245,8 @@ impl Provider for Client {
     ///
     /// An attempt is repeated after a connection that could not be
     /// established, a transient transport failure or model idle timeout on a
-    /// dispatched request (before or after stream output), and an HTTP 429 or
-    /// 503 status (the request was not processed). All share one policy (at
+    /// dispatched request (before or after stream output), and an HTTP 429, 503 or
+    /// 529 status (the request was not processed). All share one policy (at
     /// most 4 attempts, 1/2/4 s apart, within the operation deadline) and
     /// report every planned retry as a `Retry` event; `interrupted_output` is
     /// true when the failed attempt had emitted a reasoning, text or

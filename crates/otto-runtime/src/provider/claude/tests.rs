@@ -1,4 +1,5 @@
 mod cache_usage_tests;
+mod models_tests;
 mod recovery_tests;
 mod stream_tests;
 
@@ -78,7 +79,7 @@ async fn messages_use_native_authentication_and_stream_codec() {
 #[tokio::test]
 async fn both_model_listing_paths_use_claude_headers() {
     let server = http::spawn(|incoming| {
-        assert!(incoming.head.starts_with("GET /v1/models "));
+        assert!(incoming.head.starts_with("GET /v1/models?limit=1000"));
         let headers = incoming.head.to_ascii_lowercase();
         assert!(headers.contains("x-api-key: fixture-key"));
         assert!(headers.contains("anthropic-version: 2026-10-21"));
@@ -142,7 +143,7 @@ async fn rate_limits_and_overload_observe_retry_after_and_retry_events() {
         Arc,
         atomic::{AtomicUsize, Ordering},
     };
-    for status in [429, 503] {
+    for status in [429, 503, 529] {
         let hits = Arc::new(AtomicUsize::new(0));
         let counter = hits.clone();
         let server = http::spawn(move |_| {

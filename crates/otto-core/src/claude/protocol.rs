@@ -1,7 +1,8 @@
 //! Claude Messages request mapping. Unsupported content fails rather than being
 //! silently dropped. Persisted reasoning is intentionally not replayed.
 //! Cache breakpoints sit on the system text, on the last content block of each
-//! `Request::cache_boundaries` prefix and on the last content block (at most 4).
+//! `Request::cache_boundaries` prefix and on the last content block (at most 4),
+//! except a trailing request-local context message directly behind a boundary.
 use super::output_budget::OutputBudget;
 use crate::model::{BlockType, FinishReason, Role};
 use crate::provider::{ProviderError, Request};
@@ -113,8 +114,9 @@ fn object(raw: &RawValue) -> bool {
 /// Builds a streamed Messages body. Adjacent same-role messages are coalesced.
 /// Cache breakpoints go on the system text, on the last emitted block of each
 /// source-message prefix named in `Request::cache_boundaries` and on the last
-/// block of the request; at most `MAX_CACHE_BREAKPOINTS` in total, dropping the
-/// earliest boundaries first.
+/// block of the request, unless the last source message is a context message
+/// directly behind a named boundary (request-local, never reused); at most
+/// `MAX_CACHE_BREAKPOINTS` in total, dropping the earliest boundaries first.
 pub fn build_request(request: &Request) -> Result<WireRequest, ProviderError> {
     build_request_for(request, RequestDialect::Standard)
 }
@@ -183,7 +185,20 @@ pub fn build_request_for(
             push_last_block_position(&messages, &mut breakpoints);
         }
     }
-    push_last_block_position(&messages, &mut breakpoints);
+    // A trailing context message right behind a named boundary is request-local
+    // (rebuilt per request, absent from the next one): the boundary already
+    // marks the stable prefix, so the message gets no breakpoint of its own.
+    let request_local_tail = request.messages.len() > 1
+        && request
+            .messages
+            .last()
+            .is_some_and(|last| last.role == Role::Context)
+        && request
+            .cache_boundaries
+            .contains(&(request.messages.len() - 1));
+    if !request_local_tail {
+        push_last_block_position(&messages, &mut breakpoints);
+    }
     let system_breakpoints = usize::from(!request.system_prompt.is_empty());
     let keep = MAX_CACHE_BREAKPOINTS - system_breakpoints;
     for &(message_index, block_index) in &breakpoints[breakpoints.len().saturating_sub(keep)..] {

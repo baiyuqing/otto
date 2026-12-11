@@ -16,11 +16,7 @@ async fn composer_action_hints_fit_80x24_local_and_attached() {
         app.composer.set_input("hello");
         assert!(rendered(&mut app, 80, 24).contains("Enter sends · Esc no action"));
         app.start_turn();
-        let enter = if attached {
-            "Enter sends guidance"
-        } else {
-            "Enter queues next turn"
-        };
+        let enter = "Enter sends guidance";
         assert!(rendered(&mut app, 80, 24).contains(&format!("{enter} · Esc cancels turn")));
         let ticket = app.refresh_steering();
         app.apply_completion(Completion {

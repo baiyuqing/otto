@@ -204,7 +204,7 @@ fn attached_own_enter_follows_bottom_but_external_arrivals_preserve_history() {
 }
 
 #[test]
-fn local_busy_same_text_input_is_not_an_optimistic_idle_echo() {
+fn local_queued_same_text_input_is_not_an_optimistic_idle_echo() {
     let (mut app, remote) = app();
     app.attached = false;
     app.dispatch_line(
@@ -215,7 +215,7 @@ fn local_busy_same_text_input_is_not_an_optimistic_idle_echo() {
     deliver(&mut app, "same local words");
     assert_eq!(app.entries.len(), 1);
     app.start_turn();
-    app.composer.set_input("same local words");
+    app.composer.set_input("/queue same local words");
     app.submit_input(&Backend::Attach(&remote), &CancellationToken::new());
     assert_eq!(app.queued_input.text(), Some("same local words"));
     app.end_turn();

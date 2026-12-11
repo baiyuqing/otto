@@ -213,7 +213,23 @@ impl App {
                 return None;
             }
         }
-        if self.attached && self.queued_input.is_queued() && !current.starts_with('/') {
+        if let Some(text) = current
+            .trim_end()
+            .strip_prefix("/queue")
+            .filter(|rest| rest.is_empty() || rest.starts_with(char::is_whitespace))
+        {
+            let text = text.trim();
+            if text.is_empty() {
+                self.show_composer_notice("Usage: /queue <message>");
+                return None;
+            }
+            return self.submit_next_turn(text, backend, false);
+        }
+        if self.attached
+            && !self.busy()
+            && self.queued_input.is_queued()
+            && !current.starts_with('/')
+        {
             if let Some(id) = self.queued_input.local_input_id() {
                 self.push_system(format!("[{id}] still queued; new text retained in the editor. Ctrl+U withdraws the queued input; /inputs shows status."));
             }
@@ -224,32 +240,33 @@ impl App {
         {
             return None;
         }
-        let mut local_id = None;
-        if !current.trim().is_empty()
-            && !current.starts_with('/')
-            && let Backend::Local(controller) = backend
+        use otto_core::model::InputDelivery;
+        let busy = self.busy();
+        let plain_text = !current.trim().is_empty() && !current.starts_with('/');
+        if !busy
+            && !self.attached
+            && plain_text
+            && (self.has_writes() || self.queued_input.is_queued())
         {
-            let delivery = if self.has_writes() || self.busy() || self.queued_input.is_queued() {
-                otto_core::model::InputDelivery::Queued
-            } else {
-                otto_core::model::InputDelivery::Direct
-            };
-            local_id = Some(self.prepare_local_text(controller, &current, delivery)?);
+            return self.submit_next_turn(&current, backend, false);
         }
+        let local_id = if plain_text && let Backend::Local(controller) = backend {
+            let delivery = if busy {
+                InputDelivery::Steering
+            } else {
+                InputDelivery::Direct
+            };
+            Some(self.prepare_local_text(controller, &current, delivery)?)
+        } else {
+            None
+        };
         let line = self.composer.take()?;
         if !line.starts_with('/') {
             self.scroll = None;
             self.new_messages = false;
             self.awaiting_user_echo = Some(line.clone());
         }
-        if !self.attached
-            && (self.busy() || self.has_writes() || self.queued_input.is_queued())
-            && !line.starts_with('/')
-        {
-            self.queued_input.queue(line, local_id);
-            return None;
-        }
-        if self.busy() && !line.starts_with('/') {
+        if busy && !line.starts_with('/') {
             // Natural language submitted during an active turn is guidance for
             // that exact turn, never an implicit later queued prompt. The
             // backend resolves the admission race: only an idle result starts
@@ -274,6 +291,37 @@ impl App {
         }
         self.dispatch_line(&line, backend, cancel)
     }
+    pub(super) fn submit_next_turn(
+        &mut self,
+        text: &str,
+        backend: &Backend<'_>,
+        prioritize: bool,
+    ) -> Option<Action> {
+        if text.trim().is_empty() {
+            return None;
+        }
+        let Backend::Local(controller) = backend else {
+            self.composer.take();
+            if self.attached {
+                return Some(Action::QueuedPrompt(text.to_owned()));
+            }
+            self.queued_input.queue(text.to_owned(), None);
+            return None;
+        };
+        let id =
+            self.prepare_local_text(controller, text, otto_core::model::InputDelivery::Queued)?;
+        self.composer.take();
+        if prioritize {
+            self.queued_input
+                .queue_first(text.trim_end().to_owned(), Some(id));
+            self.busy().then_some(Action::CancelTurn)
+        } else {
+            self.queued_input
+                .queue(text.trim_end().to_owned(), Some(id));
+            None
+        }
+    }
+
     pub(super) fn prepare_local_text(
         &mut self,
         controller: &Controller,

@@ -255,19 +255,8 @@ impl App {
                     .starts_with('/')
                 && (self.busy() || self.has_writes() || self.queued_input.is_queued())
             {
-                let waiting = std::mem::take(&mut self.queued_input);
-                let action = self.submit_input(backend, cancel);
-                let priority = self.queued_input.take();
-                self.queued_input = waiting;
-                if let super::queued_input::QueuedItem::LocalPrompt { text, input_id } = priority {
-                    self.queued_input.queue_first(text, Some(input_id));
-                    return self.busy().then_some(Action::CancelTurn);
-                }
-                if let Some(Action::LocalPrompt { text, input_id, .. }) = action {
-                    self.queued_input.queue_first(text, Some(input_id));
-                    return None;
-                }
-                return action;
+                let text = self.composer.input.iter().collect::<String>();
+                return self.submit_next_turn(&text, backend, true);
             }
             return self.submit_input(backend, cancel);
         }

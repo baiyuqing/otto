@@ -156,12 +156,12 @@ pub(super) fn composer_title(app: &App) -> (String, Style) {
         "Enter no action"
     } else if app.composer.input.first() == Some(&'/') {
         "Enter runs command"
-    } else if app.attached && app.queued_input.is_queued() && app.draft_images.is_empty() {
-        "Enter keeps draft"
-    } else if !app.attached && (app.busy() || app.has_writes() || app.queued_input.is_queued()) {
-        "Enter queues next turn"
     } else if app.busy() {
         "Enter sends guidance"
+    } else if app.attached && app.queued_input.is_queued() && app.draft_images.is_empty() {
+        "Enter keeps draft"
+    } else if !app.attached && (app.has_writes() || app.queued_input.is_queued()) {
+        "Enter queues next turn"
     } else {
         "Enter sends"
     };

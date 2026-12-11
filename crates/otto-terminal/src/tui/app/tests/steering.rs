@@ -79,6 +79,18 @@ fn a_busy_submission_admits_guidance_then_reads_the_state_after_it() {
     ));
 }
 
+#[test]
+fn explicit_queue_submits_a_separate_turn_while_attached() {
+    let (mut app, remote) = app();
+    app.start_turn();
+    app.composer.set_input("/queue write a summary");
+    assert_eq!(
+        app.submit_input(&Backend::Attach(&remote), &CancellationToken::new()),
+        Some(Action::QueuedPrompt("write a summary".into()))
+    );
+    assert!(commands(&app).is_empty());
+}
+
 /// The read that follows an admission changes nothing, so it must not hold
 /// a later submission back. If it took the pending-write slot, typing again
 /// while it was in flight would be parked as a queued next turn instead of

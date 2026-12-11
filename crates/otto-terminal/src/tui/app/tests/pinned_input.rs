@@ -46,7 +46,7 @@ fn user_entries(app: &App) -> Vec<&Entry> {
 
 /// Queues one input while a turn runs and returns its id.
 async fn queued(app: &mut App, controller: &Controller, text: &str) -> String {
-    assert_eq!(enter_text(app, controller, text), None);
+    assert_eq!(enter_text(app, controller, &format!("/queue {text}")), None);
     controller
         .input_submissions()
         .unwrap()
@@ -66,7 +66,7 @@ fn send(app: &mut App, controller: &Controller) {
 }
 
 #[tokio::test]
-async fn submit_while_busy_pins_the_input_without_a_transcript_entry() {
+async fn explicit_queue_while_busy_pins_the_input_without_a_transcript_entry() {
     let (_workspace, _sessions, controller, mut app) = local().await;
     app.start_turn();
     let id = queued(&mut app, &controller, "next question").await;

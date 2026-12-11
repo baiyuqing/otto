@@ -157,7 +157,7 @@ mod tests {
                 .collect::<Vec<_>>(),
             ["/exit"]
         );
-        assert!(matching_slash_commands("/qu").is_empty());
+        assert!(matching_slash_commands("/qui").is_empty());
         assert!(find_slash_command("/quit").is_none());
     }
 

@@ -150,7 +150,7 @@ fn a_queued_input_is_pinned_then_appended_to_the_transcript_on_delivery() {
 
     // Queued while the turn is busy: pinned above the composer, once.
     master
-        .write_all(format!("{QUEUED_TEXT}\r").as_bytes())
+        .write_all(format!("/queue {QUEUED_TEXT}\r").as_bytes())
         .expect("type the queued input");
     wait_for_screen_text(&shared, "Queued 1 · Ctrl+U withdraw next");
     let screen = rows(&shared);

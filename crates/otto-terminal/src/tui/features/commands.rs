@@ -277,8 +277,19 @@ const ENTRIES: &[Entry] = &[
         true,
         input_recovery
     ),
+    entry!(
+        Sessions,
+        "/queue",
+        "send a separate turn: /queue <message>",
+        false,
+        queue
+    ),
     entry!(Exit, "/exit", "exit Otto", false, exit),
 ];
+
+fn queue(_: &str, _: &Info, _: &Catalog) -> Result<Transition, String> {
+    Err("Use /queue <message> in the main composer.".into())
+}
 
 fn input_recovery(_: &str, _: &Info, _: &Catalog) -> Result<Transition, String> {
     push(Document {

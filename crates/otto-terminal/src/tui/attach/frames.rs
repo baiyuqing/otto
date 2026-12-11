@@ -161,6 +161,7 @@ impl<'a> Ui<'a> {
         self.transcript = self.transcript.wrapping_add(1);
         let remote = self.remote;
         let session = remote.session();
+        let explicit_queue = matches!(&action, Action::QueuedPrompt(_));
         match action {
             Action::ImagePrompt => self.app.push_system("Image attachments require the local TUI."),
             Action::LocalPrompt { .. } => self.app.push_system("Local submission cannot execute in an attached session; reconnect to its original session and use /inputs"),
@@ -171,7 +172,7 @@ impl<'a> Ui<'a> {
                 self.start_send(
                     Box::pin(async move {
                         let mut reply = None;
-                        if let Some(control) =
+                        if !explicit_queue && let Some(control) =
                             within(remote.client.approval_message(&session, &line)).await?
                         {
                             reply = Some(control.text);

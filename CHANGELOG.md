@@ -8,6 +8,10 @@ See the [user manual](docs/user-manual.md) for current behavior and the
 
 ### Week of 2026-12-07
 
+- During a turn, Enter in the local TUI now sends guidance to the current
+  turn, matching `--attach`. Use `/queue <message>` in either TUI for a
+  separate turn.
+
 - `run_process` returns redacted stdout and stderr directly, at most 4 KiB per
   stream, and the session transcript keeps the same text. A longer stream keeps
   its beginning and end and reports the omitted byte count. Temporary command

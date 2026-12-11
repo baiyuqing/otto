@@ -156,7 +156,7 @@ async fn delayed_write_queue_carries_ids_through_busy_to_idle_without_overwrite(
 async fn busy_enter_race_to_idle_keeps_id_queued_without_admission() {
     let (_workspace, _sessions, controller, mut app) = local().await;
     app.start_turn(); // Actual controller is idle; stale UI must not steer or start early.
-    app.composer.set_input("race input");
+    app.composer.set_input("/queue race input");
     assert_eq!(local_enter(&mut app, &controller), None);
     let record = controller.input_submissions().unwrap().pop().unwrap();
     assert_eq!(record.provenance.delivery, InputDelivery::Queued);
@@ -214,7 +214,7 @@ async fn withdrawn_queue_is_recoverable_by_id_without_execution() {
         0,
         Request::Command(backend::Command::Rename("pending".into())),
     );
-    app.composer.set_input("withdraw me");
+    app.composer.set_input("/queue withdraw me");
     local_enter(&mut app, &controller);
     let record = controller.input_submissions().unwrap().pop().unwrap();
     app.handle_key(
@@ -296,7 +296,7 @@ fn no_session_input_events_live_only_in_the_handle() {
 }
 
 #[tokio::test]
-async fn active_enter_waits_then_delivers_original_id_and_source() {
+async fn active_enter_steers_the_same_turn_with_original_id_and_source() {
     use otto::fixtures::subagent_doubles::{FakeProvider, assistant_text, match_any};
     let workspace = tempfile::tempdir().unwrap();
     let sessions = tempfile::tempdir().unwrap();
@@ -342,8 +342,16 @@ async fn active_enter_waits_then_delivers_original_id_and_source() {
     app.composer.set_input("active guidance");
     local_enter(&mut app, &controller);
     let record = controller.input_submissions().unwrap().pop().unwrap();
-    assert!(app.requests.is_empty());
-    assert!(controller.steering_messages().unwrap().is_empty());
+    assert!(!app.queued_input.is_queued());
+    let mut driver = backend::Driver::new(backend::Connection::Local(controller.clone()));
+    for (ticket, request) in std::mem::take(&mut app.requests) {
+        driver.submit(ticket, request);
+    }
+    app.apply_completion(driver.next().await);
+    assert_eq!(
+        controller.steering_messages().unwrap()[0].input_id,
+        record.id
+    );
     assert!(!controller.has_input(&record.id));
     assert_eq!(calls.load(Ordering::SeqCst), 1);
     release.notify_one();
@@ -351,25 +359,6 @@ async fn active_enter_waits_then_delivers_original_id_and_source() {
         .await
         .unwrap()
         .unwrap()
-        .unwrap();
-    app.end_turn();
-    let Some(Action::LocalPrompt {
-        text,
-        input_id,
-        delivery,
-    }) = app.submit_queued_input(&Backend::Local(&controller), &CancellationToken::new())
-    else {
-        panic!("queued turn")
-    };
-    assert_eq!(input_id, record.id);
-    assert_eq!(delivery, InputDelivery::Queued);
-    controller.set_next_input_id(Some(input_id));
-    let mut provenance = otto_core::model::InputProvenance::local(InputSource::Tui);
-    provenance.delivery = delivery;
-    controller.set_next_input_provenance(Some(provenance));
-    controller
-        .prompt(&text, &mut |_| {}, &CancellationToken::new())
-        .await
         .unwrap();
     assert_eq!(calls.load(Ordering::SeqCst), 2);
     assert!(controller.has_input(&record.id));
@@ -397,7 +386,7 @@ async fn active_enter_waits_then_delivers_original_id_and_source() {
     assert_eq!(delivered.input_provenance.unwrap().source, InputSource::Tui);
     assert_eq!(
         delivered.input_provenance.unwrap().delivery,
-        InputDelivery::Queued
+        InputDelivery::Steering
     );
 }
 
@@ -448,7 +437,7 @@ async fn long_busy_input_is_not_subjected_to_steering_admission_limits() {
     let (_workspace, _sessions, controller, mut app) = local().await;
     app.start_turn();
     let text = "x".repeat(32_001);
-    app.composer.set_input(&text);
+    app.composer.set_input(&format!("/queue {text}"));
     local_enter(&mut app, &controller);
     let record = controller.input_submissions().unwrap().pop().unwrap();
     assert!(app.requests.is_empty());
@@ -474,7 +463,7 @@ async fn session_change_in_refresh_drops_the_queued_prompt_and_its_input_id() {
         0,
         Request::Command(backend::Command::Rename("pending".into())),
     );
-    app.composer.set_input("queued before the change");
+    app.composer.set_input("/queue queued before the change");
     local_enter(&mut app, &controller);
     assert!(app.queued_input.local_input_id().is_some());
 
@@ -494,7 +483,7 @@ async fn interrupt_enter_prioritizes_without_steering_and_withdraw_keeps_draft()
     let (_workspace, _sessions, controller, mut app) = local().await;
     app.start_turn();
     for text in ["first", "second"] {
-        app.composer.set_input(text);
+        app.composer.set_input(&format!("/queue {text}"));
         assert_eq!(local_enter(&mut app, &controller), None);
     }
     app.composer.set_input("interrupt next");
@@ -573,7 +562,7 @@ async fn queued_body_is_pinned_and_delivery_appends_only_its_id() {
     let (_workspace, _sessions, controller, mut app) = local().await;
     app.start_turn();
     for _ in 0..2 {
-        app.composer.set_input("same body\nsecond line");
+        app.composer.set_input("/queue same body\nsecond line");
         local_enter(&mut app, &controller);
     }
     let records = controller.input_submissions().unwrap();

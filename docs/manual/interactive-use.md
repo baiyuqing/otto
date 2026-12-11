@@ -259,13 +259,14 @@ status; no slash command is needed to see it. If the session write fails, the
 draft remains in the editor and the TUI reports the error; nothing is sent. Fix
 the reported storage or permission problem and submit again.
 
-Press Enter to submit directly when idle. While a turn is busy, Enter queues the
-submission as the next turn; it does not steer the active turn. Ctrl+Enter
-requests interruption and prioritizes that prompt next, but works only when the
-terminal reports Ctrl+Enter distinctly. If it sends plain Enter instead, the
-ordinary Enter behavior applies. Interruption does not roll back work already
-performed. Ordinary queued messages run in submission order; sending another
-message does not replace an earlier one.
+Press Enter to submit directly when idle. During an active turn, Enter sends
+text as guidance for that turn, at the next safe boundary. Use `/queue <message>`
+for a separate turn; it starts when idle, and queued messages run in submission
+order. If guidance is still pending, Esc interrupts just the current step to
+deliver it. With no pending guidance, Esc cancels the turn. In the local TUI,
+Ctrl+Enter instead cancels the turn and prioritizes that prompt as a new turn,
+if the terminal reports Ctrl+Enter distinctly. Neither interruption rolls back
+work already performed.
 No flag or new permission is required: rebuild/reinstall with `make install`,
 stop the old process, and restart `otto` normally.
 
@@ -298,7 +299,7 @@ leaves the queue, Ctrl+U cannot recall it:
 
 Delivery metadata uses `direct`, `queued`, and `steering` values. In the local
 TUI, an idle Enter submission is direct (`direct`); an Enter submission during a
-busy turn waits as the next turn (`queued`). These values describe delivery,
+busy turn is guidance (`steering`), and `/queue` submits a separate turn (`queued`). These values describe delivery,
 separately from source and lifecycle status. Ctrl+Enter interruption is subject
 to terminal modified-key support, and does not undo completed work. Withdrawal
 is available only through the inline affordance while the input can actually be
@@ -876,9 +877,11 @@ Turns:
   serve's [turn queue](servers-and-connectors.md#turn-queue) while another client's turn runs. The
   prompt appears in the transcript when serve's `user_message` frame for the
   turn arrives. Terminal prompts contain text only.
-- Ordinary text submitted while a turn runs is queued as the next turn. Ctrl+Enter requests an interruption and prioritizes that prompt next when the terminal supports modified keys; otherwise it has no effect. Interruption does not roll back work already done. See [Local input IDs and recovery](#local-input-ids-and-recovery) for status and withdrawal details.
-
-  into an empty composer for editing after the runtime confirms withdrawal.
+- While a turn runs, Enter submits ordinary text as guidance for that turn.
+  `/queue <message>` submits a separate turn to the server queue. With pending
+  guidance, Esc delivers it by interrupting just the current step. Ctrl+U can
+  withdraw pending guidance and restore it into an empty composer for editing
+  after the runtime confirms withdrawal.
   Guidance that wins the race and is
   delivered is not restored, and a new draft is never overwritten. Delivered
   guidance is session history and cannot be withdrawn. The guidance state is
@@ -887,8 +890,7 @@ Turns:
   interrupted turn that never delivered it is
   reported with the text. If the turn has just ended, the text becomes
   a new turn; when an approval is pending, resolve that approval first. Use an
-  explicit `/queue` command when the text is a separate follow-up task. Slash
-  commands submitted while a turn runs retain their command-specific behavior.
+  explicit `/queue` command when the text is a separate follow-up task.
 - A turn started by another client of the session, such as a chat or another
   terminal, is shown while it runs: the transcript is reloaded up to
   that turn, then its prompt and events follow. A turn that started and

@@ -164,6 +164,28 @@ async fn port_lifecycle_maps_each_state_to_a_record_status_in_one_call() {
     assert_eq!(table.calls.load(Ordering::SeqCst), 1);
 }
 
+/// Fails when more ids than `MAX_LIFECYCLE_IDS` are sent in one request, or
+/// when an id from any chunk is left unanswered.
+#[tokio::test]
+async fn port_lifecycle_splits_ids_into_chunks_of_the_request_limit() {
+    use port::LifecycleState as S;
+    let names: Vec<String> = (0..300).map(|n| format!("id{n}")).collect();
+    let items = names
+        .iter()
+        .map(|name| item(name, S::Active, Some("1"), None))
+        .collect();
+    let (table, binding) = binding_over(table(items));
+
+    let got = binding
+        .lifecycle(&names, &CancellationToken::new())
+        .await
+        .unwrap();
+
+    assert_eq!(table.calls.load(Ordering::SeqCst), 2);
+    assert_eq!(got.len(), 300);
+    assert!(got.iter().all(|entry| entry.status == RecordStatus::Active));
+}
+
 /// Fails when a service failure other than Unsupported is swallowed.
 #[tokio::test]
 async fn port_lifecycle_fails_the_call_on_a_service_error() {

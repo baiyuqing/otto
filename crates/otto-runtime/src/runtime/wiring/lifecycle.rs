@@ -1,5 +1,5 @@
 //! The lifecycle query of the agent seam over the neutral memory port: one
-//! `lifecycle` call per step for the requested ids, mapped to record statuses.
+//! `lifecycle` call per chunk of at most `MAX_LIFECYCLE_IDS` requested ids, mapped to record statuses.
 
 use otto_core::agent::memory::{MemoryError, RecordLifecycle, RecordStatus};
 use otto_core::memory as port;
@@ -9,7 +9,8 @@ use super::ServiceBinding;
 impl ServiceBinding {
     /// The status of each id as the service reports it. A service that does
     /// not declare the `lifecycle` operation is not called and yields
-    /// `Unknown` for every id. Ids the service does not return are `Unknown`.
+    /// `Unknown` for every id. Ids are sent in chunks of at most
+    /// `MAX_LIFECYCLE_IDS`, one call per chunk. Ids the service does not return are `Unknown`.
     pub(super) async fn record_lifecycles(
         &self,
         ids: &[String],
@@ -38,19 +39,22 @@ impl ServiceBinding {
         {
             return Ok(unknown());
         }
-        let request = port::LifecycleRequest {
-            context: self.context.clone(),
-            ids: ids.to_vec(),
-        };
-        let result = match self.client.lifecycle(&request, cancel).await {
-            Ok(result) => result,
-            Err(error) if error.kind == port::ErrorKind::Unsupported => return Ok(unknown()),
-            Err(error) => return Err(agent_memory_error(error)),
-        };
+        let mut items = Vec::new();
+        for chunk in ids.chunks(port::MAX_LIFECYCLE_IDS) {
+            let request = port::LifecycleRequest {
+                context: self.context.clone(),
+                ids: chunk.to_vec(),
+            };
+            match self.client.lifecycle(&request, cancel).await {
+                Ok(result) => items.extend(result.items),
+                Err(error) if error.kind == port::ErrorKind::Unsupported => return Ok(unknown()),
+                Err(error) => return Err(agent_memory_error(error)),
+            }
+        }
         Ok(ids
             .iter()
             .map(|id| {
-                let Some(item) = result.items.iter().find(|item| &item.id == id) else {
+                let Some(item) = items.iter().find(|item| &item.id == id) else {
                     return RecordLifecycle {
                         id: id.clone(),
                         revision: None,

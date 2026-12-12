@@ -613,7 +613,7 @@ mod tests {
         use std::os::unix::fs::PermissionsExt as _;
 
         if let Some(reason) = crate::sandbox::seatbelt::driver::unavailable_reason() {
-            eprintln!("skipping: {reason}");
+            crate::sandbox::seatbelt::driver::skip_seatbelt_test("seatbelt_fixture", &reason);
             return None;
         }
         let workspace = TempDir::new().expect("workspace");

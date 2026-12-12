@@ -518,6 +518,21 @@ const WRITE_PROBE_SCRIPT: &str = concat!(
     r#"close($fh) or exit 70; }"#,
 );
 
+/// Environment variable that turns a skipped Seatbelt test into a failure.
+#[cfg(any(test, feature = "test-support"))]
+pub const REQUIRE_SEATBELT_ENV: &str = "OTTO_REQUIRE_SEATBELT";
+
+/// Reports a Seatbelt test that cannot run on this host. Prints the reason
+/// and returns, or panics with the reason when [`REQUIRE_SEATBELT_ENV`] is
+/// `1`, so `make sandbox-acceptance` cannot pass by skipping.
+#[cfg(any(test, feature = "test-support"))]
+pub fn skip_seatbelt_test(test: &str, reason: &str) {
+    if std::env::var(REQUIRE_SEATBELT_ENV).as_deref() == Ok("1") {
+        panic!("{REQUIRE_SEATBELT_ENV}=1 but {test} cannot run: {reason}");
+    }
+    eprintln!("SKIP {test}: {reason}");
+}
+
 #[cfg(any(test, feature = "test-support"))]
 /// The availability probe: a nested or Linux host has `sandbox-exec` absent
 /// or refusing the most permissive profile there is.
@@ -542,7 +557,7 @@ pub fn unavailable_reason() -> Option<String> {
 ///
 /// Every check skips with a printed reason when the host cannot run
 /// `sandbox-exec`, so the suite stays green off macOS and inside a nested
-/// sandbox.
+/// sandbox. With `OTTO_REQUIRE_SEATBELT=1` a skip is a failure.
 #[cfg(test)]
 mod contract_tests;
 

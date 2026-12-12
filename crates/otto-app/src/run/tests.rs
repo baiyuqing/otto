@@ -519,7 +519,10 @@ async fn load_workspace_seatbelt_gets_bash_approvals() {
     use std::os::unix::fs::PermissionsExt as _;
 
     if let Some(reason) = otto_runtime::sandbox::seatbelt::driver::unavailable_reason() {
-        eprintln!("skipping: {reason}");
+        otto_runtime::sandbox::seatbelt::driver::skip_seatbelt_test(
+            "load_workspace_seatbelt_gets_bash_approvals",
+            &reason,
+        );
         return;
     }
     let shared_root = tempfile::tempdir().expect("shared root");

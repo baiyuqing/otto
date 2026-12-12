@@ -24,9 +24,15 @@ Use the toolchain pinned in
 `Cargo.toml`. Keep platform-specific code behind `cfg`.
 
 Full sandbox acceptance requires macOS 26+ and standalone Command Line Tools
-selected at `/Library/Developer/CommandLineTools`; the arm64e broker fixtures
-need macOS 26 support. Linux builds/runs without a sandbox and cannot establish
-Seatbelt behavior.
+selected at `/Library/Developer/CommandLineTools`. Linux builds/runs without a
+sandbox and cannot establish Seatbelt behavior.
+
+Seatbelt-backed tests print `SKIP` and pass when `/usr/bin/sandbox-exec` is
+absent or cannot run, as in a nested sandbox. Before merging a sandbox change,
+run `make sandbox-acceptance` on macOS 26+ outside any sandbox. It sets
+`OTTO_REQUIRE_SEATBELT=1`, which makes every such skip a panic carrying the
+skip reason, and runs only the sandbox tests (`sandbox::`, `runtime::sandbox_`,
+`tool::bash` and the `otto-app` Seatbelt workspace-load test).
 
 Canonical targets (see root `Makefile`):
 
@@ -37,6 +43,7 @@ Canonical targets (see root `Makefile`):
 | `make rust-fmt` | `cargo fmt --all -- --check` |
 | `make rust-lint` | Workspace/all-targets Clippy with warnings denied |
 | `make rust-test` | Workspace native tests, including PTY tests |
+| `make sandbox-acceptance` | Sandbox tests with `OTTO_REQUIRE_SEATBELT=1`: skips fail; macOS 26+, outside any sandbox |
 | `make test-tui` | Only `tui_pty` and `tui_attach_pty` |
 | `make connect-check` | Build test runtime; Go formatting, vet and race tests |
 | `make scripts-test` | Offline Node tests beside scripts |

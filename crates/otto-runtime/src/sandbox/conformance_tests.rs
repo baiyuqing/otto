@@ -109,7 +109,8 @@ impl Fixture {
 /// method must be deterministic and offline.
 #[async_trait]
 pub(crate) trait Contract: Send + Sync {
-    /// `Some(reason)` skips every check and prints the reason.
+    /// `Some(reason)` skips every check and prints the reason, or fails the
+    /// check when `OTTO_REQUIRE_SEATBELT=1`.
     fn skip_reason(&self) -> Option<String> {
         None
     }
@@ -139,7 +140,7 @@ macro_rules! contract_check {
         async fn $check() {
             let case = $case;
             if let Some(reason) = $crate::sandbox::conformance_tests::Contract::skip_reason(&case) {
-                eprintln!("SKIP {}: {reason}", stringify!($check));
+                $crate::sandbox::seatbelt::driver::skip_seatbelt_test(stringify!($check), &reason);
                 return;
             }
             $crate::sandbox::conformance_tests::$check(&case).await;

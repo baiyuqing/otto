@@ -7,7 +7,7 @@ SKILLS_INSTALL_DIR ?= $(HOME)/.otto/skills
 
 CHAT_CONNECTOR_DIR := chat-connector
 
-.PHONY: setup-git-hooks all build run install check-fast check check-tests check-linux rust-fmt rust-lint rust-test scripts-test license-check bump release-tag test-tui connect-check connect-build clean help test-encrypted-sessions lint-encrypted-sessions test-keychain-acceptance test-keychain-acceptance-python test-keychain-acceptance-native
+.PHONY: setup-git-hooks all build run install check-fast check check-tests check-linux rust-fmt rust-lint rust-test scripts-test license-check bump release-tag test-tui connect-check connect-build clean help test-encrypted-sessions lint-encrypted-sessions test-keychain-acceptance test-keychain-acceptance-python test-keychain-acceptance-native sandbox-acceptance
 
 all: build
 
@@ -112,6 +112,12 @@ check: code-limits rust-fmt rust-lint lint-encrypted-sessions check-tests ## ful
 
 check-tests: rust-test test-encrypted-sessions connect-check scripts-test test-keychain-acceptance ## `check` without rust-fmt and rust-lint
 	@git diff --check || { echo "git diff --check failed"; exit 1; }
+
+sandbox-acceptance: ## macOS 26+ outside any sandbox: sandbox tests, failing instead of skipping when Seatbelt cannot run
+	OTTO_REQUIRE_SEATBELT=1 cargo test -p otto-runtime --lib sandbox::
+	OTTO_REQUIRE_SEATBELT=1 cargo test -p otto-runtime --lib runtime::sandbox_
+	OTTO_REQUIRE_SEATBELT=1 cargo test -p otto-runtime --lib tool::bash
+	OTTO_REQUIRE_SEATBELT=1 cargo test -p otto-app --lib load_workspace_seatbelt
 
 check-linux: code-limits rust-fmt rust-lint lint-encrypted-sessions rust-test test-encrypted-sessions connect-check scripts-test test-keychain-acceptance license-check ## Linux gate (code limits included): no Seatbelt, so no sandbox conformance
 	@git diff --check || { echo "git diff --check failed"; exit 1; }

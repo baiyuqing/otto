@@ -238,7 +238,10 @@ mod tests {
         if !rt.block_on(wait_for(|| tagged_processes_exist(&tag))) {
             let _ = child.kill();
             let _ = child.wait();
-            eprintln!("skipping: log stream did not start (log refuses to run in a sandbox)");
+            crate::sandbox::seatbelt::driver::skip_seatbelt_test(
+                "log_stream_exits_when_the_owning_process_is_killed",
+                "log stream did not start (log refuses to run in a sandbox)",
+            );
             return;
         }
         child.kill().expect("kill child");
@@ -263,7 +266,10 @@ mod tests {
         let tag = unique_tag();
         let monitor = Monitor::start(&tag).expect("spawn shell");
         if !wait_for(|| tagged_processes_exist(&tag)).await {
-            eprintln!("skipping: log stream did not start (log refuses to run in a sandbox)");
+            crate::sandbox::seatbelt::driver::skip_seatbelt_test(
+                "closing_the_monitor_ends_log_stream",
+                "log stream did not start (log refuses to run in a sandbox)",
+            );
             return;
         }
         monitor.close();

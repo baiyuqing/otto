@@ -112,6 +112,8 @@ MCP `Hang` deliberately ignores cancellation to test the client's timeout/grace
 boundary. Process cases cover ignored TERM, escalation to KILL, surviving
 background descendants, deadlines and cleanup after leader exit. Run driver
 conformance on the actual supported host: Linux cannot validate Seatbelt.
+Seatbelt tests call `skip_seatbelt_test`, which prints `SKIP` and returns, or
+panics when `OTTO_REQUIRE_SEATBELT=1` (set by `make sandbox-acceptance`).
 
 ## Docker acceptance
 

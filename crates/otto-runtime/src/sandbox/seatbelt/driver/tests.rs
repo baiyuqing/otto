@@ -58,7 +58,7 @@ async fn fixture_with(git: bool) -> Option<Reconfigure> {
     use std::os::unix::fs::PermissionsExt as _;
 
     if let Some(reason) = super::unavailable_reason() {
-        eprintln!("skipping: {reason}");
+        super::skip_seatbelt_test("seatbelt driver fixture", &reason);
         return None;
     }
     let root = tempfile::TempDir::new().expect("temp root");
@@ -412,7 +412,10 @@ async fn a_failed_command_reports_the_denied_read_only_when_asked() {
         return;
     };
     if !fixture.driver.monitor.as_ref().is_some_and(|m| m.running()) {
-        eprintln!("skipping: `log stream` could not start");
+        super::skip_seatbelt_test(
+            "a_failed_command_reports_the_denied_read_only_when_asked",
+            "`log stream` could not start",
+        );
         return;
     }
     let path = fixture.outside.join("note");

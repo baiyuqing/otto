@@ -159,14 +159,23 @@ path and everything below it, whether or not the path exists:
   `.config/gcloud`, `.kube`, `.docker`, `.netrc`, `.git-credentials`, `.npmrc`,
   `.pypirc`, `.cargo/credentials.toml`, `.cargo/credentials`,
   `.gem/credentials`, `.m2/settings.xml`, `.terraform.d/credentials.tfrc.json`,
-  `.config/gh`.
-- Credentials of coding agents, Otto's own included: `.otto/auth`,
-  `.claude/.credentials.json`, `.codex/auth.json`.
-- Shell history: `.zsh_history`, `.bash_history`, `.zsh_sessions`.
+  `.config/gh`, `.config/helm`, `.config/op`, `.oci`, `.pgpass`, `.my.cnf`,
+  `.vault-token`, `.yarnrc.yml`, `.gradle/gradle.properties`,
+  `.composer/auth.json`.
+- Credentials of coding agents, Otto's own included, and Otto's session
+  transcripts: `.otto/auth`, `.otto/sessions`, `.claude/.credentials.json`,
+  `.codex/auth.json`. Otto stores sessions only under `~/.otto/sessions`.
+  `~/.otto/config.toml` stays readable.
+- Shell and REPL history: `.zsh_history`, `.bash_history`, `.zsh_sessions`,
+  `.local/share/fish/fish_history`, `.python_history`, `.node_repl_history`,
+  `.psql_history`, `.mysql_history`.
 - Personal data kept by macOS and browsers: `Library/Keychains`,
   `Library/Cookies`, `Library/Safari`,
   `Library/Application Support/Google/Chrome`,
-  `Library/Application Support/Firefox`, `Library/Messages`, `Library/Mail`.
+  `Library/Application Support/Firefox`,
+  `Library/Application Support/BraveSoftware`,
+  `Library/Application Support/Microsoft Edge`,
+  `Library/Application Support/Arc`, `Library/Messages`, `Library/Mail`.
 - Every private sandbox state root `~/Library/Caches/otto-sandbox-*`, except the
   `tmp` and `cache` directories of the running session.
 

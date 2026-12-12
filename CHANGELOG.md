@@ -8,6 +8,19 @@ See the [user manual](docs/user-manual.md) for current behavior and the
 
 ### Week of 2026-12-07
 
+- Extended the built-in sandbox read denylist. A sandboxed command can no
+  longer read these paths below your home directory: `.otto/sessions` (Otto's
+  session transcripts), `.config/helm`, `.config/op`, `.oci`, `.pgpass`,
+  `.my.cnf`, `.vault-token`, `.yarnrc.yml`, `.gradle/gradle.properties`,
+  `.composer/auth.json`, `.local/share/fish/fish_history`, `.python_history`,
+  `.node_repl_history`, `.psql_history`, `.mysql_history`, and the
+  `Library/Application Support` profiles of Brave (`BraveSoftware`),
+  `Microsoft Edge` and `Arc`. A tool that reads one of these files (a Gradle
+  build that reads `~/.gradle/gradle.properties`, for example) now gets a
+  read denial. To allow one path, add it to `[sandbox] read_paths`, use
+  `/sandbox allow <path>`, or approve the `sandbox_read_path` request. See
+  [shell sandbox](docs/manual/shell-sandbox.md#a-sandboxed-command-reads-every-path-except-the-read-denylist).
+
 - Removed Prometheus metrics from `otto serve`. `GET /metrics` no longer exists
   (it answers `404`, or `401` on a non-loopback listener without the token),
   and the `otto_*` and `process_*` metric families are no longer exported.

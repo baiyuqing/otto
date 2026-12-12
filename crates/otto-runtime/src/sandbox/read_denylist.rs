@@ -30,20 +30,39 @@ pub(crate) const BUILT_IN_DENY_PATHS: &[&str] = &[
     ".m2/settings.xml",
     ".terraform.d/credentials.tfrc.json",
     ".config/gh",
-    // Credentials of coding agents, Otto's own included.
+    ".config/helm",
+    ".config/op",
+    ".oci",
+    ".pgpass",
+    ".my.cnf",
+    ".vault-token",
+    ".yarnrc.yml",
+    ".gradle/gradle.properties",
+    ".composer/auth.json",
+    // Credentials of coding agents, Otto's own included, and Otto's session
+    // transcripts, which hold prompts and command output.
     ".otto/auth",
+    ".otto/sessions",
     ".claude/.credentials.json",
     ".codex/auth.json",
     // Shell history.
     ".zsh_history",
     ".bash_history",
     ".zsh_sessions",
+    ".local/share/fish/fish_history",
+    ".python_history",
+    ".node_repl_history",
+    ".psql_history",
+    ".mysql_history",
     // Personal data kept by macOS and browsers.
     "Library/Keychains",
     "Library/Cookies",
     "Library/Safari",
     "Library/Application Support/Google/Chrome",
     "Library/Application Support/Firefox",
+    "Library/Application Support/BraveSoftware",
+    "Library/Application Support/Microsoft Edge",
+    "Library/Application Support/Arc",
     "Library/Messages",
     "Library/Mail",
 ];
@@ -163,6 +182,32 @@ mod tests {
         assert!(denylist.covers(&home.join(".ssh/id_ed25519")));
         assert!(denylist.covers(&home.join("Library/Application Support/Google/Chrome/Default")));
         assert!(denylist.covers(&home.join(".otto/auth")));
+        for relative in [
+            ".otto/sessions/workspace-key/session-id.jsonl",
+            ".pgpass",
+            ".my.cnf",
+            ".vault-token",
+            ".config/op/config",
+            ".config/helm/repositories.yaml",
+            ".oci/config",
+            ".yarnrc.yml",
+            ".gradle/gradle.properties",
+            ".composer/auth.json",
+            ".python_history",
+            ".psql_history",
+            ".node_repl_history",
+            ".mysql_history",
+            ".local/share/fish/fish_history",
+            "Library/Application Support/BraveSoftware/Brave-Browser/Default/Cookies",
+            "Library/Application Support/Microsoft Edge/Default/Login Data",
+            "Library/Application Support/Arc/User Data/Default/Cookies",
+        ] {
+            assert!(denylist.covers(&home.join(relative)), "{relative}");
+        }
+        assert!(!denylist.covers(&home.join(".gradle/caches/modules-2/files")));
+        assert!(!denylist.covers(&home.join(".composer/composer.json")));
+        assert!(!denylist.covers(&home.join(".local/share/fish/config.fish")));
+        assert!(!denylist.covers(&home.join(".otto/skills/example/SKILL.md")));
         assert!(!denylist.covers(&home.join(".sshx/key")));
         assert!(!denylist.covers(&home.join(".otto/config.toml")));
         assert!(!denylist.covers(&home.join("project/src/main.rs")));

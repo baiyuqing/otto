@@ -262,8 +262,13 @@ the reported storage or permission problem and submit again.
 Press Enter to submit directly when idle. During an active turn, Enter sends
 text as guidance for that turn, at the next safe boundary. Use `/queue <message>`
 for a separate turn; it starts when idle, and queued messages run in submission
-order. If guidance is still pending, Esc interrupts just the current step to
-deliver it. With no pending guidance, Esc cancels the turn. In the local TUI,
+order. Busy local submissions remain visible as sending until runtime admission
+is confirmed; uncertain results retain a recovery row with `/inputs`, rather
+than silently disappearing or being replayed. Enter does not cancel a pending
+LLM request: guidance waits for the next safe boundary. If guidance is still
+pending, Esc interrupts just the current step to deliver it. This also works
+while local admission is in flight: the interrupt follows the admission request.
+With no pending guidance, Esc cancels the turn. In the local TUI,
 Ctrl+Enter instead cancels the turn and prioritizes that prompt as a new turn,
 if the terminal reports Ctrl+Enter distinctly. Neither interruption rolls back
 work already performed.
@@ -658,7 +663,9 @@ behavior.
   detailed request estimate and automatic compaction threshold. Approval mode
   `YOLO` or `NEVER` and a sandbox that is off or unavailable are shown in red.
   Approval mode, sandbox, effort and session ID appear as space allows.
-- Cumulative input/output and cache usage are in `/session`, not the footer.
+- The footer also shows cumulative input/output and cache usage, labeled
+  separately from `Context`. When the fields do not fit one row, it uses a
+  second row; `/session` retains the detailed usage breakdown.
   These totals count repeated context on successive model calls and can exceed
   the model window without triggering compaction. The recorded usage is the
   last usage-ledger snapshot for this session and workspace. `main`, `sub`

@@ -8,6 +8,11 @@ See the [user manual](docs/user-manual.md) for current behavior and the
 
 ### Week of 2026-12-07
 
+- Local TUI input submitted during a running turn stays visible while steering
+  admission is pending. Uncertain admission keeps a recoverable row; Esc can
+  request a step interrupt behind the pending admission instead of cancelling
+  the whole turn before its queued-guidance snapshot arrives.
+
 - The default `[agent].shell_timeout` is now 180s (was 120s). A configured value
   still takes precedence.
 
@@ -15,9 +20,10 @@ See the [user manual](docs/user-manual.md) for current behavior and the
   as `run_process` cards already did.
 
 - The TUI footer labels current context usage with its token count, window and
-  percentage. Cumulative input/output, child usage and cache statistics move to
-  `/session`, so repeated input across model calls is not confused with context
-  occupancy or the automatic compaction threshold.
+  percentage, separately from cumulative input/output and cache statistics.
+  Usage moves to a second footer row when it cannot fit beside context;
+  `/session` retains the detailed breakdown. Repeated input across model calls
+  is not confused with context occupancy or the automatic compaction threshold.
 
 - Added the `chatgpt/gpt-6.3-astra` model preset and context/output limits,
   retaining existing defaults and the conservative 272,000-token working

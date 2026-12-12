@@ -167,7 +167,16 @@ async fn drag_in_multiline_draft_copies_text_and_a_plain_click_copies_nothing() 
     let mut terminal = Terminal::new(TestBackend::new(40, 8)).unwrap();
     redraw(&mut terminal, &mut app).unwrap();
     // Last editable row above the footer, aligned with the first line after `❯ `.
-    let (x, y) = (layout::SIDE_MARGIN + 2, 4);
+    let y = (0..8)
+        .find(|y| {
+            (0..40)
+                .filter_map(|x| terminal.backend().buffer().cell((x, *y)))
+                .map(|cell| cell.symbol())
+                .collect::<String>()
+                .contains("copy me")
+        })
+        .expect("editable second draft row");
+    let x = layout::SIDE_MARGIN + 2;
     let mut drag = |phase, col| apply_selection(&mut app, &mut terminal, phase, col, y).unwrap();
     assert_eq!(drag(DragPhase::Start, x), None);
     assert_eq!(drag(DragPhase::Extend, x + 6), None);

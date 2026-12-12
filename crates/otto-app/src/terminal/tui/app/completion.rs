@@ -44,6 +44,7 @@ impl App {
             self.writes.remove(&(t.surface, t.generation));
             self.session_changes.remove(&(t.surface, t.generation));
         }
+        let local_admission = self.local_admissions.remove(&(t.surface, t.generation));
         if t.workspace != self.info.workspace || t.session != self.info.session_id {
             if mutation {
                 match completion.result {
@@ -83,7 +84,24 @@ impl App {
         {
             self.steering_generation = None;
         }
+        if let Some(id) = local_admission {
+            // Even an error may follow successful runtime admission. An empty
+            // read is not proof of rejection: retain a recoverable row until
+            // matching lifecycle/history evidence arrives, never replay it.
+            self.pinned_inputs.admission_unconfirmed(&id);
+        }
         if let Ok(Reply::LocalPrompt { text, input_id }) = &completion.result {
+            // The runtime won the race to idle; this explicit reply alone
+            // authorizes normal prompt dispatch with the original identity.
+            self.pinned_inputs.remove(input_id);
+            self.entries.push(Entry {
+                id: format!("input-{input_id}"),
+                input_id: input_id.clone(),
+                kind: Some(EntryKind::User),
+                raw: text.clone(),
+                input_label: format!("[{input_id}] Tui / Direct / pending"),
+                ..Default::default()
+            });
             self.actions.push_back(Action::LocalPrompt {
                 text: text.clone(),
                 input_id: input_id.clone(),

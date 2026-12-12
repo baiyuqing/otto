@@ -50,6 +50,7 @@ struct HeldInput {
     input_id: String,
     text: String,
     phase: Held,
+    local_admission: bool,
 }
 
 /// Inputs that left the queue and are not yet in the transcript, oldest first.
@@ -60,6 +61,19 @@ impl PinnedInputs {
     pub(crate) fn contains(&self, id: &str) -> bool {
         self.0.iter().any(|held| held.input_id == id)
     }
+    pub(super) fn has_local_admission(&self) -> bool {
+        self.0.iter().any(|held| held.local_admission)
+    }
+    pub(super) fn start_admitting(&mut self, input_id: String, text: String) {
+        self.start_sending(input_id, text);
+        self.0.last_mut().expect("just inserted").local_admission = true;
+    }
+    /// Keep an existing admission visible without inventing delivery evidence.
+    pub(super) fn admission_unconfirmed(&mut self, id: &str) {
+        if let Some(held) = self.0.iter_mut().find(|held| held.input_id == id) {
+            held.phase = Held::Uncertain;
+        }
+    }
     /// Queued -> Sending.
     pub(crate) fn start_sending(&mut self, input_id: String, text: String) {
         self.remove(&input_id);
@@ -67,6 +81,7 @@ impl PinnedInputs {
             input_id,
             text,
             phase: Held::Sending,
+            local_admission: false,
         });
     }
     /// Ends the Sending phase of `id` when its turn has ended. An input whose
@@ -87,6 +102,7 @@ impl PinnedInputs {
                         input_id: id.to_owned(),
                         text: text.to_owned(),
                         phase: Held::Uncertain,
+                        local_admission: false,
                     });
                 }
                 None

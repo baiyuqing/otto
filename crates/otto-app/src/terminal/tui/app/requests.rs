@@ -66,6 +66,9 @@ impl App {
             self.workflow_invalidate_reads();
         }
         let ticket = self.ticket(surface, g);
+        if let Request::Command(backend::Command::AdmitLocalInput { input_id, .. }) = &request {
+            self.local_admissions.insert((surface, g), input_id.clone());
+        }
         self.pending.insert((surface, g));
         if composer_feedback {
             self.composer_notice = None;
@@ -156,6 +159,32 @@ impl App {
         }
         let mut pending = Vec::new();
         for message in messages {
+            if !message.input_id.is_empty() {
+                // Runtime lifecycle evidence replaces the local admission row.
+                // Discard is uncertain; an explicit withdrawal removes the row.
+                match message.status {
+                    Status::Queued | Status::Delivered => {
+                        self.pinned_inputs.remove(&message.input_id);
+                    }
+                    Status::Withdrawn => {
+                        self.pinned_inputs.remove(&message.input_id);
+                    }
+                    Status::Discarded => {
+                        if self.pinned_inputs.contains(&message.input_id)
+                            || self
+                                .pending_steers
+                                .iter()
+                                .any(|steer| steer.input_id == message.input_id)
+                        {
+                            self.pinned_inputs.settle(
+                                &message.input_id,
+                                &message.text,
+                                SendOutcome::Uncertain,
+                            );
+                        }
+                    }
+                }
+            }
             if self.delivered_steers.contains(&message.id) {
                 continue;
             }

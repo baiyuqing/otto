@@ -115,7 +115,7 @@ async fn many_tasks_show_one_footer_hint_without_transcript_messages() {
         let rows = screen_rows(&mut app, 180, 20);
         let hint = "Press F6 to view sub-agent observer";
         assert_eq!(rows.join("\n").matches(hint).count(), 1);
-        assert!(rows.last().expect("footer").contains(hint));
+        assert!(footer_rows(&app, &rows, 180).join("\n").contains(hint));
         assert!(!above_status_line(&rows).contains(hint));
     }
     assert_eq!(app.entries.len(), entries_before);
@@ -130,9 +130,8 @@ async fn footer_keeps_workspace_model_context_and_warnings_on_narrow_terminals()
     app.info.context_input_tokens = 500;
     app.info.context_window = 1000;
     app.status = Some("Disconnected".into());
-    let row = screen_rows(&mut app, 72, MIN_TERMINAL_HEIGHT)
-        .pop()
-        .unwrap();
+    let rows = screen_rows(&mut app, 72, MIN_TERMINAL_HEIGHT);
+    let row = footer_rows(&app, &rows, 72).join("\n");
     assert!(
         row.contains(" Disconnected   sample   deepseek-v4-flash  Context 500/1k 50.0%"),
         "{row}"
@@ -220,7 +219,7 @@ async fn footer_shows_runtime_and_session_status() {
     let session_id = app.info.session_id.clone();
 
     let rows = screen_rows(&mut app, 160, MIN_TERMINAL_HEIGHT);
-    let content = rows.last().expect("footer row");
+    let content = footer_rows(&app, &rows, 160).join("\n");
 
     assert!(
         content.contains("gpt-alpha"),
@@ -235,7 +234,7 @@ async fn footer_shows_runtime_and_session_status() {
     assert!(footer_text(&app).contains(&session_id));
 
     let narrow_rows = screen_rows(&mut app, MIN_TERMINAL_WIDTH, MIN_TERMINAL_HEIGHT);
-    let narrow = narrow_rows.last().expect("narrow footer row");
+    let narrow = footer_rows(&app, &narrow_rows, MIN_TERMINAL_WIDTH).join("\n");
     assert!(narrow.contains("gpt-alpha"), "{narrow}");
     assert!(narrow.contains("Context —/—"), "{narrow}");
     assert!(!narrow.contains("tokens"), "{narrow}");

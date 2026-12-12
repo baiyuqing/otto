@@ -12,9 +12,11 @@ async fn the_panel_sits_above_the_composer() {
     let rows = screen_rows(&mut app, 100, height);
     assert_eq!(rows.len(), height as usize);
 
-    let input_row = &rows[(height - 4) as usize];
-    let panel_row = &rows[(height - 6) as usize];
-    let status_row = &rows[(height - 1) as usize];
+    let footer_height = footer_rows(&app, &rows, 100).len();
+    let extra = footer_height.saturating_sub(1);
+    let input_row = &rows[height as usize - 4 - extra];
+    let panel_row = &rows[height as usize - 6 - extra];
+    let status_row = &rows[height as usize - footer_height];
 
     assert_eq!(input_row, "❯");
     assert!(panel_row.contains("t3"), "{panel_row:?}");
@@ -108,14 +110,18 @@ async fn the_minimum_size_keeps_the_transcript_row_and_the_status_line() {
         rows[0].contains("transcript sample"),
         "the reserved transcript row must show content: {rows:?}"
     );
-    assert!(rows[3].contains("Enter no action · Esc no action"));
-    assert_eq!(rows[4], "❯");
-    for (row, task) in rows[1..3].iter().zip(["t1", "t2"]) {
-        assert!(row.contains(task), "{rows:?}");
-    }
+    let above = above_status_line(&rows);
     assert!(
-        rows[7].contains("gpt-alpha"),
-        "status line must remain visible: {rows:?}"
+        above.contains("Enter no action · Esc no action"),
+        "{rows:?}"
+    );
+    assert!(above.lines().any(|row| row == "❯"), "{rows:?}");
+    assert!(above.contains("t1"), "{rows:?}");
+    assert!(
+        footer_rows(&app, &rows, width)
+            .join("\n")
+            .contains("Context"),
+        "{rows:?}"
     );
 }
 

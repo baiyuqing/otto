@@ -31,7 +31,7 @@ async fn a_drawn_turn_shows_a_prompt_a_reply_and_a_tool_call_apart() {
         },
     ];
 
-    let screen = rendered(&mut app, 60, 12);
+    let screen = rendered(&mut app, 60, 13);
 
     assert!(screen.contains("❯ hello otto"), "{screen}");
     assert!(screen.contains("\u{23fa} bash(ls)"), "{screen}");

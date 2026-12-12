@@ -260,13 +260,18 @@ impl App {
             // backend resolves the admission race: only an idle result starts
             // a new prompt explicitly.
             let command = match local_id {
-                Some(input_id) => backend::Command::AdmitLocalInput {
-                    text: line,
-                    input_id,
-                },
+                Some(input_id) => {
+                    self.pinned_inputs
+                        .start_admitting(input_id.clone(), line.clone());
+                    backend::Command::AdmitLocalInput {
+                        text: line,
+                        input_id,
+                    }
+                }
                 None => backend::Command::AdmitInput(line),
             };
             self.enqueue(0, Request::Command(command));
+            self.show_composer_notice("Guidance will reach the next safe boundary; Esc interrupts the current step. Enter does not interrupt an in-flight request.");
             return None;
         }
         if let Some(input_id) = local_id {

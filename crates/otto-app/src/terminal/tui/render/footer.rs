@@ -1,4 +1,4 @@
-//! Draws the one-row session status and contextual observer discovery.
+//! Draws up to two rows of session status, cumulative usage and discovery.
 use otto_runtime::app::Info;
 use ratatui::buffer::Buffer;
 use ratatui::layout::Rect;
@@ -13,10 +13,12 @@ use otto_runtime::sandbox::info::SandboxMode;
 use otto_runtime::subagent::tasks::TaskStatus;
 
 mod context_bar;
+mod usage;
 
 /// The status row: workspace, model, context use, warnings and session settings.
 pub(super) struct Footer<'a> {
     info: &'a Info,
+    app: &'a App,
     /// Status message, observer hint and workflow activity, in display order.
     warnings: Vec<String>,
 }
@@ -56,13 +58,44 @@ impl<'a> Footer<'a> {
         }
         Self {
             info: &app.info,
+            app,
             warnings,
         }
     }
 
-    /// The row as ordered segments. The essential fields occupy the first
-    /// columns; optional fields are appended whole while they fit `width`.
-    pub(super) fn segments(&self, width: u16) -> Vec<Segment> {
+    pub(super) fn height(&self, width: u16) -> u16 {
+        self.rows(width).len() as u16
+    }
+
+    fn rows(&self, width: u16) -> Vec<Vec<Segment>> {
+        let mut status = self.status_segments(width, false);
+        let mut usage = usage::segments(self.app, width);
+        if row_width(&status) + 3 + row_width(&usage) <= usize::from(width) {
+            status.extend(field("", dim()));
+            status.append(&mut usage);
+            self.append_extras(&mut status, width);
+            if let Some(breakdown) = usage::breakdown(self.app) {
+                let extra = field(&breakdown, dim());
+                if row_width(&status) + row_width(&extra) <= usize::from(width) {
+                    status.extend(extra);
+                }
+            }
+            vec![status]
+        } else {
+            let status = self.status_segments(width, true);
+            if let Some(breakdown) = usage::breakdown(self.app) {
+                let extra = field(&breakdown, dim());
+                if row_width(&usage) + row_width(&extra) <= usize::from(width) {
+                    usage.extend(extra);
+                }
+            }
+            vec![status, usage]
+        }
+    }
+
+    /// Identity and context, followed by optional settings. Warnings take
+    /// priority over identity when the terminal cannot accommodate both.
+    fn status_segments(&self, width: u16, extras: bool) -> Vec<Segment> {
         let model = escape_single_line_text(&self.info.model);
         let model = if model.is_empty() { "unknown" } else { &model };
         let workspace = escape_single_line_text(&footer_workspace(&self.info.workspace));
@@ -100,6 +133,9 @@ impl<'a> Footer<'a> {
             // context remain visible even when a diagnostic is verbose. The pill adds
             // 2 columns of padding and 1 separating space.
             let warning = self.warnings.join(" · ");
+            if row_width(&row) + 3 + 8 > usize::from(width) {
+                row = context_bar::segments(self.info, false);
+            }
             let allowance = usize::from(width).saturating_sub(row_width(&row) + 3);
             let mut short = String::new();
             for ch in warning.chars() {
@@ -117,14 +153,20 @@ impl<'a> Footer<'a> {
                 row = with_warning;
             }
         }
+        if extras {
+            self.append_extras(&mut row, width);
+        }
+        row
+    }
+
+    fn append_extras(&self, row: &mut Vec<Segment>, width: u16) {
         for extra in self.extras() {
             // Do not show partial fields when the footer has little room.
-            if row_width(&row) + row_width(&extra) > usize::from(width) {
+            if row_width(row) + row_width(&extra) > usize::from(width) {
                 break;
             }
             row.extend(extra);
         }
-        row
     }
 
     /// The optional fields in priority order; each is shown whole or not at all.
@@ -215,20 +257,31 @@ fn field(text: &str, style: Style) -> Vec<Segment> {
 
 impl Widget for Footer<'_> {
     fn render(self, area: Rect, buf: &mut Buffer) {
-        let spans: Vec<Span> = self
-            .segments(area.width)
+        let lines: Vec<Line> = self
+            .rows(area.width)
             .into_iter()
-            .map(|segment| Span::styled(segment.text, segment.style))
+            .map(|row| {
+                Line::from(
+                    row.into_iter()
+                        .map(|segment| Span::styled(segment.text, segment.style))
+                        .collect::<Vec<_>>(),
+                )
+            })
             .collect();
-        Paragraph::new(Line::from(spans)).render(area, buf);
+        Paragraph::new(lines).render(area, buf);
     }
 }
 
 #[cfg(test)]
 pub(crate) fn footer_text(app: &App) -> String {
     Footer::new(app)
-        .segments(u16::MAX)
+        .rows(u16::MAX)
         .into_iter()
-        .map(|segment| segment.text)
-        .collect()
+        .map(|row| {
+            row.into_iter()
+                .map(|segment| segment.text)
+                .collect::<String>()
+        })
+        .collect::<Vec<_>>()
+        .join("\n")
 }

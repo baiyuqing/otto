@@ -81,16 +81,20 @@ fn screen_rows(app: &mut App, width: u16, height: u16) -> Vec<String> {
         .collect()
 }
 
-/// The drawn rows above the status line, joined.
-///
-/// The status line is the one row whose content a test cannot predict: it
-/// shows the workspace's last path component and the session id, which a
-/// temporary-directory fixture draws at random. A two-character task id
-/// like `t9` therefore occurs there by chance, so an "this id does not
-/// appear" assertion may only scan the rows above it. The panel is drawn
-/// within that range, so the assertion still catches a panel row.
+/// Excludes the one- or two-row footer (including random fixture identities),
+/// while retaining the task panel so missing/extra task assertions remain strict.
 fn above_status_line(rows: &[String]) -> String {
-    rows[..rows.len().saturating_sub(1)].join("\n")
+    let height = if rows.last().is_some_and(|row| row.starts_with("Usage ")) {
+        2
+    } else {
+        1
+    };
+    rows[..rows.len().saturating_sub(height)].join("\n")
+}
+
+fn footer_rows<'a>(app: &App, rows: &'a [String], width: u16) -> &'a [String] {
+    let height = Footer::new(app).height(width.saturating_sub(SIDE_MARGIN * 2));
+    &rows[rows.len().saturating_sub(height as usize)..]
 }
 
 /// The drawn frame's buffer, for the tests that assert on colour rather
@@ -164,6 +168,7 @@ fn cursor(app: &mut App, width: u16, height: u16) -> (u16, u16) {
 mod action_hints;
 mod composer_and_scroll;
 mod footer_style;
+mod footer_usage;
 mod layout;
 mod panels;
 mod pinned_input_rows;

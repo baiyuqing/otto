@@ -120,6 +120,8 @@ pub(crate) struct App {
     pub(super) draft_images: Vec<otto_core::model::Block>,
     pub(super) queued_input: queued_input::QueuedInput,
     pub(super) pinned_inputs: pinned_input::PinnedInputs,
+    /// Admission completions are correlated by ticket, never by message text.
+    local_admissions: HashMap<(u64, u64), String>,
     pub(super) noticed_unresolved_inputs: std::collections::HashSet<(String, String, String)>,
     /// The latest successful model or reasoning selection, kept as one
     /// single-line item per banner row instead of appended to the transcript.
@@ -277,6 +279,7 @@ impl App {
             draft_images: Vec::new(),
             queued_input: Default::default(),
             pinned_inputs: Default::default(),
+            local_admissions: HashMap::new(),
             noticed_unresolved_inputs: Default::default(),
             composer_notice: None,
             memory_trend: Default::default(),

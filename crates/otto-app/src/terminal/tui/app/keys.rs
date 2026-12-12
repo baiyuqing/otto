@@ -272,7 +272,7 @@ impl App {
             if self.busy() && key.code == KeyCode::Esc {
                 // Guidance is queued: deliver it inside this turn. A refusal
                 // is shown to the user and never becomes a turn cancel.
-                if self.queued_steer.is_some() {
+                if self.queued_steer.is_some() || self.pinned_inputs.has_local_admission() {
                     self.enqueue(0, Request::Command(backend::Command::InterruptStep));
                     return None;
                 }

@@ -110,29 +110,31 @@ fn draw_shell(frame: &mut Frame, app: &mut App, area: Rect) {
         return;
     }
     let content_area = side_margin(area);
+    let footer_height = Footer::new(app).height(content_area.width);
+    let extra_footer_rows = footer_height.saturating_sub(1);
     let panel_task_count = visible_panel_tasks(&app.tasks).len();
     let plan = plan_line(&app.info.plan);
     let banner = ComposerBanner {
         lines: composer_banner_lines(
             app,
             content_area.width,
-            content_area.height.saturating_sub(MIN_NON_BANNER_ROWS),
+            content_area
+                .height
+                .saturating_sub(MIN_NON_BANNER_ROWS + extra_footer_rows),
         ),
     };
     let composer_banner_height = banner.lines.len() as u16;
     let (composer_height, panel_height) = composer_and_panel_height(
         app,
         content_area.width,
-        content_area.height,
+        content_area.height.saturating_sub(extra_footer_rows),
         panel_row_count(panel_task_count) + u16::from(plan.is_some()),
         composer_banner_height,
     );
     let suggestions = app.suggestions();
-    let suggestion_height = (suggestions.len() as u16).min(
-        content_area
-            .height
-            .saturating_sub(composer_height + panel_height + composer_banner_height + 3),
-    );
+    let suggestion_height = (suggestions.len() as u16).min(content_area.height.saturating_sub(
+        composer_height + panel_height + composer_banner_height + 2 + footer_height,
+    ));
     let chunks = Layout::default()
         .direction(Direction::Vertical)
         .constraints([
@@ -142,7 +144,7 @@ fn draw_shell(frame: &mut Frame, app: &mut App, area: Rect) {
             Constraint::Length(composer_banner_height),
             Constraint::Length(composer_height),
             Constraint::Length(1),
-            Constraint::Length(1),
+            Constraint::Length(footer_height),
         ])
         .split(content_area);
     draw_transcript(frame, app, chunks[0]);

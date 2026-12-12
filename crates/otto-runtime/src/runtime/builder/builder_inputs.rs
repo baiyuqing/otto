@@ -79,6 +79,16 @@ impl Builder {
         })
     }
 
+    /// The approval scope of `session` in this workspace, with no task or run.
+    pub(crate) fn approval_scope(&self, session: &SharedSession) -> otto_core::approval::Scope {
+        otto_core::approval::Scope {
+            workspace: self.workspace_path.clone(),
+            session_id: session.header().id,
+            task_id: String::new(),
+            run_id: String::new(),
+        }
+    }
+
     pub fn boundary_inputs(&self) -> BoundaryInputs<'_> {
         BoundaryInputs {
             sandbox_secrets: &self.sandbox_secrets,

@@ -133,23 +133,18 @@ impl Builder {
         hook_guard: Option<Arc<crate::plugin::hooks::SessionGuard>>,
         stderr: &mut dyn Write,
     ) -> Result<Option<Arc<SubagentRunner>>, BuildError> {
-        let provider: Arc<dyn otto_core::provider::Provider + Send + Sync> = match client {
-            ProviderClient::Compat { client, .. } => Arc::clone(client) as _,
-            ProviderClient::Claude { client, .. } => Arc::clone(client) as _,
-            ProviderClient::ChatGpt { client, .. } => Arc::clone(client) as _,
-            ProviderClient::Unavailable => return Ok(None),
-            #[cfg(any(test, feature = "test-support"))]
-            ProviderClient::Scripted(provider) => {
-                let opted_in = crate::runtime::builder::TEST_SCRIPTED_SUBAGENT_HOMES
-                    .lock()
-                    .unwrap_or_else(|poisoned| poisoned.into_inner())
-                    .contains(&self.home);
-                if !opted_in {
-                    return Ok(None);
-                }
-                Arc::clone(provider)
-            }
+        let Some(provider) = client.provider() else {
+            return Ok(None);
         };
+        #[cfg(any(test, feature = "test-support"))]
+        if matches!(client, ProviderClient::Scripted(_))
+            && !crate::runtime::builder::TEST_SCRIPTED_SUBAGENT_HOMES
+                .lock()
+                .unwrap_or_else(|poisoned| poisoned.into_inner())
+                .contains(&self.home)
+        {
+            return Ok(None);
+        }
         if !catalogs.agents.enabled {
             return Ok(None);
         }
@@ -169,15 +164,7 @@ impl Builder {
         let session_for_fork = session_for_children.clone();
         let session = session.clone();
         let (runner, warnings) = SubagentRunner::new(RunnerConfig {
-            approval: Some((
-                self.approvals.clone(),
-                otto_core::approval::Scope {
-                    workspace: self.workspace_path.clone(),
-                    session_id: session.header().id,
-                    task_id: String::new(),
-                    run_id: String::new(),
-                },
-            )),
+            approval: Some((self.approvals.clone(), self.approval_scope(&session))),
             provider,
             tools: child_tools,
             redaction_values: redaction_values.to_vec(),
@@ -321,6 +308,7 @@ impl Builder {
     pub(crate) fn child_tools(
         &self,
         runtime: &Runtime,
+        bash_configured: bool,
         max_output: usize,
         redaction_values: &[String],
         skills: &skill::Catalog,
@@ -328,7 +316,7 @@ impl Builder {
     ) -> Result<Vec<Box<dyn Tool + Send + Sync>>, BuildError> {
         let mut tools = self.builtin_file_tools(max_output);
         tools.extend(self.web_tools(max_output, redaction_values, Some(runtime)));
-        if self.bash_configured() {
+        if bash_configured {
             let executor = self
                 .command_executor
                 .clone()

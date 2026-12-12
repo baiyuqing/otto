@@ -208,6 +208,57 @@ where
     }
 }
 
+impl ProviderClient {
+    /// The provider behind the client: `None` when the redaction boundary is
+    /// closed and no client exists.
+    pub(crate) fn provider(&self) -> Option<Arc<dyn Provider + Send + Sync>> {
+        match self {
+            Self::Compat { client, .. } => Some(Arc::clone(client) as _),
+            Self::Claude { client, .. } => Some(Arc::clone(client) as _),
+            Self::ChatGpt { client, .. } => Some(Arc::clone(client) as _),
+            Self::Unavailable => None,
+            #[cfg(any(test, feature = "test-support"))]
+            Self::Scripted(provider) => Some(Arc::clone(provider)),
+        }
+    }
+
+    /// The request sizer of a real client; scripted and unavailable clients
+    /// have none.
+    pub(crate) fn request_sizer(&self) -> Option<Arc<dyn RequestSizer + Send + Sync>> {
+        match self {
+            Self::Compat { client, .. } => Some(Arc::clone(client) as _),
+            Self::Claude { client, .. } => Some(Arc::clone(client) as _),
+            Self::ChatGpt { client, .. } => Some(Arc::clone(client) as _),
+            Self::Unavailable => None,
+            #[cfg(any(test, feature = "test-support"))]
+            Self::Scripted(_) => None,
+        }
+    }
+
+    /// The `list_models` tool for a real client's catalog.
+    pub(crate) fn list_models_tool(
+        &self,
+        max_output: usize,
+    ) -> Option<Box<dyn Tool + Send + Sync>> {
+        Some(match self {
+            Self::Compat { client, .. } => {
+                Box::new(models::ListModelsTool::new(Arc::clone(client), max_output))
+            }
+            Self::Claude { client, .. } => Box::new(models::ListModelsTool::claude(
+                Arc::clone(client),
+                max_output,
+            )),
+            Self::ChatGpt { client, .. } => Box::new(models::ListModelsTool::chatgpt(
+                Arc::clone(client),
+                max_output,
+            )),
+            Self::Unavailable => return None,
+            #[cfg(any(test, feature = "test-support"))]
+            Self::Scripted(_) => return None,
+        })
+    }
+}
+
 impl Builder {
     /// The provider client and the secret redactor the normal agents use for `runtime`. The
     /// development evaluation (`otto eval memory-retraction`) calls its provider only through an
@@ -216,17 +267,20 @@ impl Builder {
         &self,
         runtime: &Runtime,
     ) -> Result<(ProviderClient, Redactor), BuildError> {
-        Ok((
-            self.provider_client(runtime)?,
-            self.boundary_redactor(Some(runtime)),
-        ))
+        let redactor = self.boundary_redactor(Some(runtime));
+        let client = self.provider_client(runtime, redactor.allows_dynamic_content())?;
+        Ok((client, redactor))
     }
 }
 
 impl Builder {
-    /// The provider client for `runtime`; `Unavailable` when the redaction
-    /// boundary is closed.
-    pub(super) fn provider_client(&self, runtime: &Runtime) -> Result<ProviderClient, BuildError> {
+    /// The provider client for `runtime`; `Unavailable` unless `dynamic`, the
+    /// result of `boundary_allows_dynamic(Some(runtime))`, is true.
+    pub(super) fn provider_client(
+        &self,
+        runtime: &Runtime,
+        dynamic: bool,
+    ) -> Result<ProviderClient, BuildError> {
         #[cfg(any(test, feature = "test-support"))]
         if let Some((_, provider)) = TEST_PROVIDERS
             .lock()
@@ -236,7 +290,7 @@ impl Builder {
         {
             return Ok(ProviderClient::Scripted(provider.clone()));
         }
-        Ok(if !self.boundary_allows_dynamic(Some(runtime)) {
+        Ok(if !dynamic {
             ProviderClient::Unavailable
         } else if runtime.provider_type == otto_core::config::PROVIDER_CLAUDE {
             ProviderClient::Claude {

@@ -129,7 +129,13 @@ async fn runner_memory_client(
     );
     let extensions = builder.plugin_runtime(&plugins, &[]).unwrap();
     builder
-        .runner_memory_client(&plugins, &extensions, &runtime, warnings)
+        .runner_memory_client(
+            &plugins,
+            &extensions,
+            &runtime,
+            builder.boundary_allows_dynamic(Some(&runtime)),
+            warnings,
+        )
         .await
 }
 

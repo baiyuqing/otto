@@ -252,7 +252,14 @@ async fn a_chatgpt_runtime_registers_catalog_discovery_without_manual_models() {
     assert!(runtime.subagent_models.is_empty());
     assert!(runner.system_prompt().contains("list_models"));
     let child_names: Vec<_> = builder
-        .child_tools(&runtime, 65536, &[], &Catalog::default(), "session-x")
+        .child_tools(
+            &runtime,
+            builder.bash_configured(),
+            65536,
+            &[],
+            &Catalog::default(),
+            "session-x",
+        )
         .expect("child tools")
         .into_iter()
         .map(|tool| tool.definition().name)
@@ -298,7 +305,14 @@ async fn bash_advertises_the_read_denylist_and_no_private_home() {
             .find(|definition| definition.name == "bash")
             .expect("built bash");
         let children = builder
-            .child_tools(&runtime(), 65536, &[], &Catalog::default(), "session-x")
+            .child_tools(
+                &runtime(),
+                builder.bash_configured(),
+                65536,
+                &[],
+                &Catalog::default(),
+                "session-x",
+            )
             .expect("child tools")
             .iter()
             .map(|tool| tool.definition())
@@ -383,7 +397,14 @@ async fn child_bash_tools_run_excluded_commands_unconfined() {
     )));
 
     let tools = builder
-        .child_tools(&runtime(), 65536, &[], &Catalog::default(), "session-x")
+        .child_tools(
+            &runtime(),
+            builder.bash_configured(),
+            65536,
+            &[],
+            &Catalog::default(),
+            "session-x",
+        )
         .expect("child tools");
     let bash = tools
         .iter()
@@ -439,6 +460,7 @@ async fn child_bash_approvals_are_keyed_by_the_owning_session() {
     let tools = builder
         .child_tools(
             &runtime(),
+            builder.bash_configured(),
             65536,
             &redaction_values,
             &Catalog::default(),

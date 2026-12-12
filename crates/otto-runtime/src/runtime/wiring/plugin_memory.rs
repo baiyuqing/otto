@@ -13,12 +13,13 @@ impl Builder {
         plugins: &crate::plugin::Snapshot,
         extensions: &Arc<crate::plugin::hooks::Runtime>,
         runtime: &Runtime,
+        dynamic: bool,
         warnings: &mut (dyn Write + Send),
     ) -> Result<Option<Arc<crate::memory::client::Client>>, BuildError> {
         let Some(selection) = &self.memory.plugin else {
             return Ok(self.memory.client.clone());
         };
-        if !self.memory.usable || !self.boundary_allows_dynamic(Some(runtime)) {
+        if !self.memory.usable || !dynamic {
             return Ok(None);
         }
         match self

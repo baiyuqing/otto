@@ -109,7 +109,12 @@ impl Builder {
         let redaction_values = self.secret_values(Some(runtime));
         let max_output = output_cap(runtime.max_output_bytes);
         let session_id = session.header().id;
-        let client = self.provider_client(runtime)?;
+        // The boundary and the bash availability depend on the builder and the
+        // runtime only, so one evaluation serves the whole build.
+        let redactor = self.boundary_redactor(Some(runtime));
+        let dynamic = redactor.allows_dynamic_content();
+        let bash_configured = self.bash_configured();
+        let client = self.provider_client(runtime, dynamic)?;
         // Disabling conversational delegation must not disable named workflow
         // execution: the internal workflow runner always has sub-agents.
         let agents_enabled = !include_parent_tools
@@ -141,7 +146,7 @@ impl Builder {
             session.clone(),
         )));
         tools.extend(self.web_tools(max_output, &redaction_values, Some(runtime)));
-        if self.bash_configured() {
+        if bash_configured {
             let executor = self
                 .command_executor
                 .clone()
@@ -168,15 +173,14 @@ impl Builder {
             }
             tools.push(Box::new(tool));
         }
-        let redactor = self.boundary_redactor(Some(runtime));
         let plugins =
             crate::plugin::Snapshot::load(Path::new(&self.home), &self.config, &self.environment);
         let extensions = self.plugin_runtime(&plugins, &redaction_values)?;
         let memory_client = self
-            .runner_memory_client(&plugins, &extensions, runtime, warnings)
+            .runner_memory_client(&plugins, &extensions, runtime, dynamic, warnings)
             .await?;
         if self.memory_usable()
-            && self.boundary_allows_dynamic(Some(runtime))
+            && dynamic
             && let Some(client) = &memory_client
         {
             tools.extend(crate::tool::memory_service::tools(
@@ -197,7 +201,7 @@ impl Builder {
                 .map_err(|e| e.to_string())?
                 .enabled,
         );
-        if redactor.allows_dynamic_content() {
+        if dynamic {
             tools.extend(extensions.tools());
         }
         let mut catalogs =
@@ -246,32 +250,12 @@ impl Builder {
         ));
         mark_build_trace(&mut trace, "runner/mcp");
 
-        match &client {
-            ProviderClient::Compat { client, .. } => {
-                tools.push(Box::new(models::ListModelsTool::new(
-                    Arc::clone(client),
-                    max_output,
-                )));
-            }
-            ProviderClient::Claude { client, .. } => {
-                tools.push(Box::new(models::ListModelsTool::claude(
-                    Arc::clone(client),
-                    max_output,
-                )));
-            }
-            ProviderClient::ChatGpt { client, .. } => {
-                tools.push(Box::new(models::ListModelsTool::chatgpt(
-                    Arc::clone(client),
-                    max_output,
-                )));
-            }
-            _ => {}
-        }
+        tools.extend(client.list_models_tool(max_output));
         mark_build_trace(&mut trace, "runner/provider");
         // The workspace context runs `git status` through the sandbox, so it
         // may only reach the executor when both the boundary is open and a
         // bash tool exists to hold it.
-        let context_executor = if redactor.allows_dynamic_content() && self.bash_configured() {
+        let context_executor = if dynamic && bash_configured {
             self.command_executor.as_ref()
         } else {
             None
@@ -291,6 +275,7 @@ impl Builder {
         let endpoint_host = boundary::endpoint_host_for(&runtime.base_url);
         let mut child_tools = self.child_tools(
             runtime,
+            bash_configured,
             max_output,
             &redaction_values,
             &catalogs.skills,
@@ -300,7 +285,7 @@ impl Builder {
             mcp_connected,
             max_output,
         ));
-        if redactor.allows_dynamic_content() {
+        if dynamic {
             child_tools.extend(extensions.tools());
         }
         if let Some(guard) = crate::tool::project_guard::Guard::for_config(
@@ -352,26 +337,16 @@ impl Builder {
         if let Some(journal) = self.session_journal(session, "turns.json", warnings) {
             task_control.set_turn_queue_journal(journal);
         }
-        if self.boundary_allows_dynamic(Some(runtime)) {
+        if dynamic {
             tools.push(Box::new(crate::tool::approval::RequestApproval {
                 service: self.approvals.clone(),
-                scope: otto_core::approval::Scope {
-                    workspace: self.workspace_path.clone(),
-                    session_id: session.header().id,
-                    task_id: String::new(),
-                    run_id: String::new(),
-                },
+                scope: self.approval_scope(session),
                 turn_origin: Some(Arc::clone(&presentation_origin)),
             }));
             for revoke in [false, true] {
                 tools.push(Box::new(crate::tool::approval::Control {
                     service: self.approvals.clone(),
-                    scope: otto_core::approval::Scope {
-                        workspace: self.workspace_path.clone(),
-                        session_id: session.header().id,
-                        task_id: String::new(),
-                        run_id: String::new(),
-                    },
+                    scope: self.approval_scope(session),
                     revoke,
                     expected_id: None,
                     legacy: self.bash_approvals.clone(),
@@ -440,12 +415,7 @@ impl Builder {
             Registry::new(tools).map_err(|error| format!("create tool registry: {error}"))?;
         let registry = registry.with_approval_origin(
             self.approvals.clone(),
-            otto_core::approval::Scope {
-                workspace: self.workspace_path.clone(),
-                session_id: session.header().id,
-                task_id: String::new(),
-                run_id: String::new(),
-            },
+            self.approval_scope(session),
             Some(Arc::clone(&presentation_origin)),
         );
         let registry = with_lease_guard(registry, session, &self.workspace_path)
@@ -496,7 +466,10 @@ impl Builder {
             };
             let review_agent = Agent::with_redactor(
                 match self.config.approval.reviewer_model {
-                    Some(_) => self.provider_client(&review_runtime)?,
+                    Some(_) => self.provider_client(
+                        &review_runtime,
+                        self.boundary_allows_dynamic(Some(&review_runtime)),
+                    )?,
                     None => client.clone(),
                 },
                 Registry::new(Vec::new())?,
@@ -579,20 +552,7 @@ impl Builder {
             .filter(|(_, text)| !text.is_empty())
             .collect();
 
-        let request_sizer = match &client {
-            ProviderClient::Compat { client, .. } => {
-                Some(client.clone() as Arc<dyn RequestSizer + Send + Sync>)
-            }
-            ProviderClient::Claude { client, .. } => {
-                Some(client.clone() as Arc<dyn RequestSizer + Send + Sync>)
-            }
-            ProviderClient::ChatGpt { client, .. } => {
-                Some(client.clone() as Arc<dyn RequestSizer + Send + Sync>)
-            }
-            ProviderClient::Unavailable => None,
-            #[cfg(any(test, feature = "test-support"))]
-            ProviderClient::Scripted(_) => None,
-        };
+        let request_sizer = client.request_sizer();
         let goal_children = subagents.as_ref().map(|runner| {
             let tasks = Arc::clone(runner.tasks());
             Arc::new(move || {
@@ -608,15 +568,10 @@ impl Builder {
         });
         let options = Options {
             goal_children,
-            diagnostics: self.logger.diagnostic_scope(
-                &session.header().id,
-                "",
-                self.boundary_redactor(Some(runtime)),
-            ),
-            hooks: (include_parent_tools
-                && extensions.has_hooks()
-                && redactor.allows_dynamic_content())
-            .then(|| {
+            diagnostics: self
+                .logger
+                .diagnostic_scope(&session.header().id, "", redactor.clone()),
+            hooks: (include_parent_tools && extensions.has_hooks() && dynamic).then(|| {
                 let history_handle = session.handle().clone();
                 extensions.bind(
                     crate::plugin::hooks::SessionBinding {
@@ -657,7 +612,7 @@ impl Builder {
                 consecutive_failures: runtime.progress.consecutive_failures,
             },
             budget: runtime.budget,
-            memory: match self.memory_usable() && self.boundary_allows_dynamic(Some(runtime)) {
+            memory: match self.memory_usable() && dynamic {
                 true => self.bind_selected_memory(session.header().id, memory_client.clone())?,
                 false => None,
             },
@@ -686,15 +641,7 @@ impl Builder {
             authorization_run,
             review_context: tokio::sync::Mutex::new(review_context),
             pending_authorization: Mutex::new(Vec::new()),
-            approvals: Some((
-                self.approvals.clone(),
-                otto_core::approval::Scope {
-                    workspace: self.workspace_path.clone(),
-                    session_id: session.header().id,
-                    task_id: String::new(),
-                    run_id: String::new(),
-                },
-            )),
+            approvals: Some((self.approvals.clone(), self.approval_scope(session))),
             review_provider,
             agent: Agent::with_redactor(client, registry, session.clone(), options, redactor),
             turn_timeout: runtime.resilience.deadlines.turn_timeout,

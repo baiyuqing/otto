@@ -70,62 +70,63 @@ async fn run_allowing(controller: &Controller) -> Result<Stop, AgentError> {
         .await
 }
 
+/// The limit counts across the approval. Two provider calls come before it
+/// (a bash call that needs approval, then the answer that ends the run) and
+/// two after it (an echo call and the final answer), so a continuation that
+/// restarted its counts would complete the turn after four calls.
 #[tokio::test]
-async fn an_approval_continuation_keeps_the_step_count_of_its_turn() {
-    // Two provider calls before the approval (a bash call that needs it, then
-    // the answer that ends the run) and two after it (an echo call and the
-    // final answer). With three steps allowed, the fourth call is refused.
-    // Before the budget was shared, the continuation started from zero and the
-    // turn completed after four calls.
-    let (controller, provider, _dirs) = budget_controller(
-        vec![
-            assistant_tool_call("call-1", "bash", APPROVAL_CALL, usage(1)),
-            assistant_text("approval needed", usage(1)),
-            assistant_tool_call("call-2", "echo", "{}", usage(1)),
-            assistant_text("done", usage(1)),
-        ],
-        policy(0, 3),
-    )
-    .await;
+async fn an_approval_continuation_keeps_the_counts_of_its_turn() {
+    // (case, token usage of the four calls, policy, expected kind, expected used,
+    // expected limit if asserted)
+    let cases = [
+        // Three steps allowed: the fourth call is refused.
+        (
+            "step count",
+            [1, 1, 1, 1],
+            policy(0, 3),
+            BudgetKind::Steps,
+            3,
+            Some(3),
+        ),
+        // 600 tokens before the approval and 600 more in the continuation's
+        // first response cross the 1000 limit: the second call is refused.
+        (
+            "token total",
+            [300, 300, 400, 1],
+            policy(1000, 0),
+            BudgetKind::Tokens,
+            1000,
+            None,
+        ),
+    ];
+    for (case, tokens, policy, kind, used, limit) in cases {
+        let (controller, provider, _dirs) = budget_controller(
+            vec![
+                assistant_tool_call("call-1", "bash", APPROVAL_CALL, usage(tokens[0])),
+                assistant_text("approval needed", usage(tokens[1])),
+                assistant_tool_call("call-2", "echo", "{}", usage(tokens[2])),
+                assistant_text("done", usage(tokens[3])),
+            ],
+            policy,
+        )
+        .await;
 
-    let error = run_allowing(&controller)
-        .await
-        .expect_err("the step limit counts across the approval");
+        let error = run_allowing(&controller)
+            .await
+            .expect_err(&format!("{case}: the limit counts across the approval"));
 
-    match error {
-        AgentError::BudgetExceeded(exceeded) => {
-            assert_eq!(exceeded.kind, BudgetKind::Steps);
-            assert_eq!((exceeded.used, exceeded.limit.get()), (3, 3));
+        match error {
+            AgentError::BudgetExceeded(exceeded) => {
+                assert_eq!(exceeded.kind, kind, "{case}: kind");
+                assert_eq!(exceeded.used, used, "{case}: used");
+                if let Some(limit) = limit {
+                    assert_eq!(exceeded.limit.get(), limit, "{case}: limit");
+                }
+            }
+            other => panic!("{case}: unexpected error: {other:?}"),
         }
-        other => panic!("unexpected error: {other:?}"),
+        assert_eq!(provider.requests().len(), 3, "{case}: provider requests");
     }
-    assert_eq!(provider.requests().len(), 3);
-}
-
-#[tokio::test]
-async fn an_approval_continuation_keeps_the_token_total_of_its_turn() {
-    // 600 tokens before the approval and 600 more in the continuation's first
-    // response cross the 1000 limit; the continuation's second call is refused.
-    let (controller, provider, _dirs) = budget_controller(
-        vec![
-            assistant_tool_call("call-1", "bash", APPROVAL_CALL, usage(300)),
-            assistant_text("approval needed", usage(300)),
-            assistant_tool_call("call-2", "echo", "{}", usage(400)),
-            assistant_text("done", usage(1)),
-        ],
-        policy(1000, 0),
-    )
-    .await;
-
-    let error = run_allowing(&controller)
-        .await
-        .expect_err("the token limit counts across the approval");
-
-    assert!(
-        matches!(&error, AgentError::BudgetExceeded(e) if e.kind == BudgetKind::Tokens && e.used == 1000),
-        "{error:?}"
-    );
-    assert_eq!(provider.requests().len(), 3);
 }
 
 #[tokio::test]

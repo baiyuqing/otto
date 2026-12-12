@@ -201,7 +201,7 @@ impl<'a> Repl<'a> {
         let mut lines = spawn_reader(input);
         let mut updates: Option<(
             Arc<dyn otto_core::mailbox::Mailbox>,
-            otto_runtime::runtime::workflow_notifications::Updates,
+            otto_runtime::runtime::mailbox_updates::Updates,
         )> = None;
         let mut notices = self.controller.notices_changed();
         let mut shown_approvals = std::collections::BTreeSet::new();
@@ -246,7 +246,7 @@ impl<'a> Repl<'a> {
                         .is_none_or(|(held, _)| !Arc::ptr_eq(held, &tasks))
                     {
                         let receiver =
-                            otto_runtime::runtime::workflow_notifications::updates(tasks.as_ref());
+                            otto_runtime::runtime::mailbox_updates::updates(tasks.as_ref());
                         updates = Some((tasks, receiver));
                     }
                 }

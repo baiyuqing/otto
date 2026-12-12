@@ -193,13 +193,6 @@ pub(super) async fn prometheus(State(server): State<Arc<Server>>) -> Response {
     server
         .metrics
         .replace_session_contexts(server.session_context_metrics());
-    let mut runs = Vec::new();
-    for controller in server.factory.workflow_controllers().await {
-        if let Ok(listed) = controller.list() {
-            runs.extend(listed);
-        }
-    }
-    server.metrics.replace_workflows(&runs);
     Response::builder()
         .status(StatusCode::OK)
         .header(

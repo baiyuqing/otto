@@ -1,9 +1,6 @@
 mod busy_admission;
 mod inspector;
 use super::*;
-mod workflow;
-mod workflow_detail;
-mod workflow_transcript;
 use crate::terminal::tui::interaction::{Action as SurfaceAction, Field, Row};
 use otto_core::agent::steering::{Message as SteerMessage, Status};
 use std::sync::{

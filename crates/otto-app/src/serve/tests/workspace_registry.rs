@@ -164,12 +164,6 @@ async fn load_builds_the_workspace_once_under_concurrent_callers() {
     let sessions = tempfile::tempdir().expect("sessions");
     let canonical = canonical_directory(workspace.path()).expect("canonical");
     let shared = otto_runtime::fixtures::shared_with_offline_sandbox(shared_root.path());
-    let runtime = otto_runtime::runtime::builder::resolve_initial_runtime(
-        &shared.config,
-        &shared.environment,
-        &shared.overrides,
-    )
-    .expect("runtime");
     let workspaces = Arc::new(Workspaces {
         startup: shared.home.clone(),
         startup_host: dummy_host(Path::new(&shared.home), sessions.path()),
@@ -183,13 +177,12 @@ async fn load_builds_the_workspace_once_under_concurrent_callers() {
     for _ in 0..4 {
         let workspaces = Arc::clone(&workspaces);
         let shared = Arc::clone(&shared);
-        let runtime = runtime.clone();
         let cancel = cancel.clone();
         let canonical = canonical.clone();
         handles.push(tokio::spawn(async move {
             let mut stderr = Vec::new();
             workspaces
-                .load(&canonical, &shared, &runtime, &cancel, &mut stderr, false)
+                .load(&canonical, &shared, &cancel, &mut stderr, false)
                 .await
                 .expect("load")
         }));
@@ -235,7 +228,6 @@ async fn a_slow_workspace_build_does_not_block_registry_reads() {
     let canonical = canonical_directory(workspace.path()).unwrap();
     let shared = otto_runtime::fixtures::shared_with_offline_sandbox(home.path());
     let host = dummy_host(home.path(), home.path());
-    let runtime = otto_runtime::fixtures::initial_runtime(&host.builder);
     let ws = Arc::new(Workspaces {
         startup: shared.home.clone(),
         startup_host: host,
@@ -251,7 +243,6 @@ async fn a_slow_workspace_build_does_not_block_registry_reads() {
             .load(
                 &canonical,
                 &shared,
-                &runtime,
                 &CancellationToken::new(),
                 &mut WaitAtWarning(Some(ready), receiver),
                 false,
@@ -284,12 +275,6 @@ async fn a_failed_load_leaves_the_registry_unchanged() {
     let sessions = tempfile::tempdir().expect("sessions");
     let missing = shared_root.path().join("does-not-exist");
     let shared = otto_runtime::fixtures::shared_with_offline_sandbox(shared_root.path());
-    let runtime = otto_runtime::runtime::builder::resolve_initial_runtime(
-        &shared.config,
-        &shared.environment,
-        &shared.overrides,
-    )
-    .expect("runtime");
     let workspaces = Workspaces {
         startup: shared.home.clone(),
         startup_host: dummy_host(Path::new(&shared.home), sessions.path()),
@@ -301,7 +286,7 @@ async fn a_failed_load_leaves_the_registry_unchanged() {
     let mut stderr = Vec::new();
 
     let error = match workspaces
-        .load(&missing, &shared, &runtime, &cancel, &mut stderr, false)
+        .load(&missing, &shared, &cancel, &mut stderr, false)
         .await
     {
         Ok(_) => panic!("a missing directory must fail to load"),
@@ -312,7 +297,7 @@ async fn a_failed_load_leaves_the_registry_unchanged() {
 
     std::fs::create_dir(&missing).expect("create the workspace directory");
     let (_, newly_loaded) = workspaces
-        .load(&missing, &shared, &runtime, &cancel, &mut stderr, false)
+        .load(&missing, &shared, &cancel, &mut stderr, false)
         .await
         .expect("load after fixing the path");
     assert!(newly_loaded);
@@ -358,7 +343,6 @@ async fn create_in_a_named_workspace_uses_that_workspaces_builder() {
     );
     let other_host = Arc::new(WorkspaceHost {
         builder: Arc::new(builder),
-        runtime: Runtime::default(),
         delivery_setup: match (sandbox.approval_executor, sandbox.approval_environment) {
             (Some(executor), Some(environment)) => Some(DeliverySetupCapability {
                 executor,
@@ -496,100 +480,4 @@ fn valid_roots_canonicalize_in_order() {
     ])
     .expect("canonicalize");
     assert_eq!(roots, vec![canonical_a, canonical_b]);
-}
-
-/// A factory whose startup workspace composes its workflow controller from a
-/// real builder, with the workflow lock under `workspace`.
-fn workflow_factory(workspace: &Path, sessions: &Path) -> (ServeFactory, Arc<WorkspaceHost>) {
-    let builder = otto_runtime::fixtures::builder(workspace, sessions);
-    let runtime = otto_runtime::fixtures::initial_runtime(&builder);
-    let host = Arc::new(WorkspaceHost {
-        builder: Arc::new(builder),
-        runtime: runtime.clone(),
-        delivery_setup: None,
-        reloader: None,
-    });
-    let factory = ServeFactory {
-        workspaces: Arc::new(Workspaces {
-            startup: workspace.to_string_lossy().into_owned(),
-            startup_host: Arc::clone(&host),
-            roots: Vec::new(),
-            config_path: PathBuf::new(),
-            loaded: tokio::sync::Mutex::new(BTreeMap::from([(
-                workspace.to_string_lossy().into_owned(),
-                Arc::clone(&host),
-            )])),
-        }),
-        delivery: None,
-        runtime,
-        cancel: CancellationToken::new(),
-    };
-    (factory, host)
-}
-
-#[tokio::test]
-async fn a_workflow_request_composes_the_controller_once_the_lock_is_free() {
-    let workspace = tempfile::tempdir().expect("workspace");
-    let workspace_path = canonical_directory(workspace.path()).expect("canonical");
-    let sessions = tempfile::tempdir().expect("sessions");
-    let (factory, host) = workflow_factory(&workspace_path, sessions.path());
-    let path = workspace_path.to_string_lossy().into_owned();
-
-    // Another process holds the workflow lock: no controller on any surface.
-    let lock = otto_runtime::runtime::workflow::lock_workspace(&path, &path).expect("lock");
-    assert!(factory.workflow_controller(None).await.is_none());
-    assert!(factory.workflow_controllers().await.is_empty());
-    assert!(!factory.workspaces().await.loaded[0].workflows);
-    drop(lock);
-
-    // The next workflow request composes it; every surface then sees that one
-    // controller.
-    let controller = factory
-        .workflow_controller(None)
-        .await
-        .expect("controller after the lock is free");
-    let listed = factory.workflow_controllers().await;
-    assert_eq!(listed.len(), 1);
-    assert!(Arc::ptr_eq(&listed[0], &controller));
-    assert!(Arc::ptr_eq(
-        &otto_runtime::runtime::workflow::current(&host.builder).expect("builder cell"),
-        &controller
-    ));
-    assert!(factory.workspaces().await.loaded[0].workflows);
-    let again = factory.workflow_controller(None).await.expect("again");
-    assert!(Arc::ptr_eq(&again, &controller));
-    otto_runtime::runtime::workflow::close(&host.builder).await;
-}
-
-#[tokio::test]
-async fn a_controller_composed_by_a_session_build_is_visible_to_the_host() {
-    let workspace = tempfile::tempdir().expect("workspace");
-    let workspace_path = canonical_directory(workspace.path()).expect("canonical");
-    let sessions = tempfile::tempdir().expect("sessions");
-    let (factory, host) = workflow_factory(&workspace_path, sessions.path());
-    let path = workspace_path.to_string_lossy().into_owned();
-
-    let lock = otto_runtime::runtime::workflow::lock_workspace(&path, &path).expect("lock");
-    assert!(host.workflows().is_none());
-    drop(lock);
-
-    // A new session's runner build composes the controller itself.
-    let session = host
-        .builder
-        .create_session(&host.runtime)
-        .expect("create session");
-    let _runner = host
-        .builder
-        .build_runner(&session, &host.runtime)
-        .await
-        .expect("runner");
-
-    let seen = host.workflows().expect("the host sees the controller");
-    let listed = factory.workflow_controllers().await;
-    assert_eq!(listed.len(), 1);
-    assert!(Arc::ptr_eq(&listed[0], &seen));
-    // No second controller is composed for the same workspace.
-    let requested = factory.workflow_controller(None).await.expect("request");
-    assert!(Arc::ptr_eq(&requested, &seen));
-    otto_runtime::runtime::workflow::close(&host.builder).await;
 }

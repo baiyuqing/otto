@@ -130,9 +130,6 @@ pub(crate) fn workspace_remove_error_response(error: WorkspaceRemoveError) -> Re
             "WORKSPACE_IS_STARTUP",
             "the startup workspace cannot be removed",
         ),
-        WorkspaceRemoveError::InUse(message) => {
-            error_response(StatusCode::CONFLICT, "WORKSPACE_IN_USE", &message)
-        }
     }
 }
 

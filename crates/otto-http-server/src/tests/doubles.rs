@@ -297,10 +297,7 @@ pub(super) struct FakeWorkspaces {
     /// Held before a load registers its path, so a test can pile up
     /// concurrent loads of one path.
     pub(super) gate: Option<CancellationToken>,
-    pub(super) loaded: tokio::sync::Mutex<BTreeMap<String, bool>>,
-    /// A loaded path with a simulated active workflow run, so
-    /// `remove_workspace` answers `WorkspaceRemoveError::InUse` for it.
-    pub(super) in_use: Option<String>,
+    pub(super) loaded: tokio::sync::Mutex<BTreeSet<String>>,
     /// Paths `trust_workspace` recorded; admitted like `admitted`.
     pub(super) trusted: Mutex<Vec<String>>,
     /// `Factory::browse_roots`'s answer.
@@ -314,8 +311,7 @@ impl Default for FakeWorkspaces {
             admitted: Vec::new(),
             error: None,
             gate: None,
-            loaded: tokio::sync::Mutex::new(BTreeMap::new()),
-            in_use: None,
+            loaded: tokio::sync::Mutex::new(BTreeSet::new()),
             trusted: Mutex::new(Vec::new()),
             browse_roots: Vec::new(),
         }
@@ -344,9 +340,6 @@ pub(super) struct TestFactory {
     /// Canned `Factory::list` answer for a named workspace (`?workspace=`).
     /// An absent key falls back to `list`.
     pub(super) list_by_workspace: HashMap<String, ListResult>,
-    /// Workflow controllers keyed by workspace path. The entry at the
-    /// harness's own workspace path is the startup controller.
-    pub(super) workflows: HashMap<String, Arc<otto_runtime::workflow::Controller>>,
     /// Canned `Factory::reload_sandbox` answer. `None` matches the
     /// trait's default (`sandbox_reload_available` false, `POST
     /// /v1/sandbox/reload` answers 501).
@@ -552,16 +545,12 @@ impl Factory for TestFactory {
         let loaded = self.workspaces.loaded.lock().await;
         let mut rest: Vec<WorkspaceInfo> = loaded
             .iter()
-            .filter(|(path, _)| **path != self.workspaces.startup)
-            .map(|(path, workflows)| WorkspaceInfo {
-                path: path.clone(),
-                workflows: *workflows,
-            })
+            .filter(|path| **path != self.workspaces.startup)
+            .map(|path| WorkspaceInfo { path: path.clone() })
             .collect();
         rest.sort_by(|a, b| a.path.cmp(&b.path));
         let mut all = vec![WorkspaceInfo {
             path: self.workspaces.startup.clone(),
-            workflows: *loaded.get(&self.workspaces.startup).unwrap_or(&false),
         }];
         all.extend(rest);
         WorkspaceList {
@@ -594,11 +583,10 @@ impl Factory for TestFactory {
             )));
         }
         let mut loaded = self.workspaces.loaded.lock().await;
-        if let Some(workflows) = loaded.get(path) {
+        if loaded.contains(path) {
             return Ok((
                 WorkspaceInfo {
                     path: path.to_string(),
-                    workflows: *workflows,
                 },
                 false,
             ));
@@ -611,11 +599,10 @@ impl Factory for TestFactory {
         if let Some(gate) = &self.workspaces.gate {
             gate.cancelled().await;
         }
-        loaded.insert(path.to_string(), true);
+        loaded.insert(path.to_string());
         Ok((
             WorkspaceInfo {
                 path: path.to_string(),
-                workflows: true,
             },
             true,
         ))
@@ -643,47 +630,11 @@ impl Factory for TestFactory {
         if path == self.workspaces.startup {
             return Err(WorkspaceRemoveError::IsStartup);
         }
-        if self.workspaces.in_use.as_deref() == Some(path) {
-            return Err(WorkspaceRemoveError::InUse(
-                "an active workflow run".to_string(),
-            ));
-        }
         let mut loaded = self.workspaces.loaded.lock().await;
-        if loaded.remove(path).is_none() {
+        if !loaded.remove(path) {
             return Err(WorkspaceRemoveError::NotFound);
         }
         Ok(())
-    }
-
-    async fn workflow_controller(
-        &self,
-        workspace: Option<&str>,
-    ) -> Option<Arc<otto_runtime::workflow::Controller>> {
-        let path = workspace.unwrap_or(&self.builder.workspace_path);
-        self.workflows.get(path).cloned()
-    }
-
-    async fn workflow_controllers(&self) -> Vec<Arc<otto_runtime::workflow::Controller>> {
-        let startup = &self.builder.workspace_path;
-        let mut rest: Vec<(&String, &Arc<otto_runtime::workflow::Controller>)> = self
-            .workflows
-            .iter()
-            .filter(|(path, _)| *path != startup)
-            .collect();
-        rest.sort_by(|a, b| a.0.cmp(b.0));
-        let mut all = Vec::with_capacity(self.workflows.len());
-        if let Some(controller) = self.workflows.get(startup) {
-            all.push(Arc::clone(controller));
-        }
-        all.extend(
-            rest.into_iter()
-                .map(|(_, controller)| Arc::clone(controller)),
-        );
-        all
-    }
-
-    fn workflow_database(&self) -> std::path::PathBuf {
-        std::path::Path::new(&self.builder.home).join(".otto/workflows.db")
     }
 
     fn sandbox_reload_available(&self) -> bool {

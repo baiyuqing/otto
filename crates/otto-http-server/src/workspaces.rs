@@ -18,7 +18,6 @@ use super::{
 struct Entry {
     path: String,
     open_sessions: usize,
-    workflows: bool,
 }
 
 #[derive(Serialize)]
@@ -46,7 +45,6 @@ pub async fn list(State(server): State<Arc<Server>>) -> Response {
         .map(|workspace| Entry {
             open_sessions: open_sessions(&server, &workspace.path),
             path: workspace.path,
-            workflows: workspace.workflows,
         })
         .collect();
     json_response(
@@ -90,7 +88,6 @@ pub async fn register(
             let entry = Entry {
                 open_sessions: open_sessions(&server, &info.path),
                 path: info.path,
-                workflows: info.workflows,
             };
             json_response(status, &entry)
         }

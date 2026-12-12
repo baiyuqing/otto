@@ -323,40 +323,6 @@ pub fn split_leading_flags(args: &[String]) -> Result<(&[String], &[String]), Pa
     Ok(args.split_at(args.len() - rest.len()))
 }
 
-/// Only startup settings make sense before a workflow action. Validate the
-/// scanned names (never flag values) before process dispatch can act on one.
-pub(super) fn workflow_flags(args: &[String]) -> Result<(&[String], &[String], bool), String> {
-    let mut set = FlagSet::new();
-    let rest = set
-        .parse(args)
-        .map_err(|()| "otto: invalid workflow flags")?;
-    for (name, _) in &set.values {
-        if !matches!(
-            name.as_str(),
-            "config"
-                | "cwd"
-                | "provider"
-                | "base-url"
-                | "model"
-                | "thinking"
-                | "sandbox"
-                | "shell-timeout"
-                | "max-output-bytes"
-                | "h"
-                | "help"
-        ) {
-            return Err(format!(
-                "otto: --{name} does not apply to workflow commands"
-            ));
-        }
-    }
-    Ok((
-        &args[..args.len() - rest.len()],
-        rest,
-        set.bool_value("help") || set.bool_value("h"),
-    ))
-}
-
 /// The exact usage text the binary writes.
 pub fn print_usage(output: &mut dyn Write) {
     let _ = output.write_all(USAGE.as_bytes());
@@ -375,7 +341,6 @@ const USAGE: &str = r"Usage: otto [options]
        otto workspace status|fork [--cwd PATH]
        otto mcp list|add|remove|enable|disable|login|logout ...
        otto plugin install|list|inspect|enable|disable|trust|revoke|remove ...
-       otto workflow [options] run|status|resume|fork|approve|reject|cancel ...   (otto workflow --help)
        otto eval memory-retraction [--dry-run] ...   development evaluation of memory retraction (needs a build with --features eval)
        otto sandbox setup [--config PATH] [--cwd PATH]
        otto setup [--config PATH]

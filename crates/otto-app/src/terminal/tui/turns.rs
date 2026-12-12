@@ -119,7 +119,6 @@ fn drive_turn_with_recall<B: Backend, T, E>(
                 _=frame_gate::wait_for_frame(frame_gate.deadline())=>frame_gate::Redraw::Immediate,
             };
             app.poll_observer();
-            app.poll_workflow();
             let now = std::time::Instant::now();
             let draw = match redraw {
                 frame_gate::Redraw::None => false,

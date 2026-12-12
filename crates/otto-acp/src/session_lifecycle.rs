@@ -170,7 +170,7 @@ impl Connection {
             return;
         }
         // Registered after the check; the updates guard unregisters on drop.
-        let mut updates = otto_runtime::runtime::workflow_notifications::updates(mailbox.as_ref());
+        let mut updates = otto_runtime::runtime::mailbox_updates::updates(mailbox.as_ref());
         let stop = self.task_stop.clone();
         loops.insert(
             session_id.to_string(),

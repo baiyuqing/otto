@@ -46,12 +46,10 @@ async fn controlled_delivery_run_persists_notifies_and_closes() {
         config_path: PathBuf::new(),
         loaded: tokio::sync::Mutex::new(BTreeMap::new()),
     });
-    let runtime = otto_runtime::fixtures::initial_runtime(&workspaces.startup_host.builder);
     let manager = Arc::new(
         DeliveryManager::open(
             &home.path().to_string_lossy(),
             &shared,
-            runtime,
             CancellationToken::new(),
         )
         .expect("manager"),
@@ -174,12 +172,10 @@ async fn delivery_source_notification_is_once_only_and_capability_free() {
         config_path: PathBuf::new(),
         loaded: tokio::sync::Mutex::new(BTreeMap::new()),
     });
-    let runtime = otto_runtime::fixtures::initial_runtime(&workspaces.startup_host.builder);
     let manager = Arc::new(
         DeliveryManager::open(
             &home.path().to_string_lossy(),
             &shared,
-            runtime,
             CancellationToken::new(),
         )
         .expect("manager"),
@@ -256,12 +252,10 @@ async fn delivery_tool_factory_is_fresh_and_unadmitted_preflight_has_no_source_b
         config_path: PathBuf::new(),
         loaded: tokio::sync::Mutex::new(BTreeMap::new()),
     });
-    let runtime = otto_runtime::fixtures::initial_runtime(&workspaces.startup_host.builder);
     let manager = Arc::new(
         DeliveryManager::open(
             &home.path().to_string_lossy(),
             &shared,
-            runtime,
             CancellationToken::new(),
         )
         .expect("manager"),
@@ -382,7 +376,6 @@ async fn delivery_factory_complete_controlled_flow_persists_status_notifies_and_
     builder.sandbox_environment = Some(Vec::new());
     let host = Arc::new(WorkspaceHost {
         builder: Arc::new(builder),
-        runtime: Runtime::default(),
         delivery_setup: None,
         reloader: None,
     });
@@ -396,12 +389,10 @@ async fn delivery_factory_complete_controlled_flow_persists_status_notifies_and_
             host,
         )])),
     });
-    let runtime = otto_runtime::fixtures::initial_runtime(&workspaces.startup_host.builder);
     let manager = Arc::new(
         DeliveryManager::open(
             &home.path().to_string_lossy(),
             &shared,
-            runtime,
             CancellationToken::new(),
         )
         .expect("manager"),
@@ -529,11 +520,9 @@ async fn delivery_start_error_releases_source_session_and_closes_registered_runt
     let sessions = tempfile::tempdir().expect("sessions");
     let startup_host = dummy_host(&startup_path, sessions.path());
     let shared = Arc::clone(&startup_host.builder.shared);
-    let runtime = otto_runtime::fixtures::initial_runtime(&startup_host.builder);
     let manager = DeliveryManager::open(
         &home.path().to_string_lossy(),
         &shared,
-        runtime,
         CancellationToken::new(),
     )
     .expect("manager");

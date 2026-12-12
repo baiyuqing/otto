@@ -4,43 +4,11 @@ use super::*;
 
 // ---- the workspace registry ----
 
-/// One loaded workspace: its composition root, its own `/sandbox reload`
-/// state and the runtime used to compose its workflow controller.
+/// One loaded workspace: its composition root and its own `/sandbox reload`
+/// state.
 pub(super) struct DeliverySetupCapability {
     pub(super) executor: Arc<otto_runtime::sandbox::Executor>,
     pub(super) environment: Vec<String>,
-}
-
-impl WorkspaceHost {
-    /// The workspace's workflow controller when one exists. The controller is
-    /// owned by the workspace's builder, so a controller composed after the
-    /// workspace loaded (by a session's runner build or by
-    /// [`workflows_or_compose`](Self::workflows_or_compose)) is the one
-    /// returned here.
-    pub(super) fn workflows(&self) -> Option<Arc<otto_runtime::workflow::Controller>> {
-        otto_runtime::runtime::workflow::current(&self.builder)
-    }
-
-    /// The workspace's workflow controller, composing it when none exists yet.
-    /// Another process may have held the workspace's workflow lock when the
-    /// workspace loaded; a request that needs the controller retries once the
-    /// lock is free. A failed attempt returns `None` and is not stored.
-    pub(super) async fn workflows_or_compose(
-        &self,
-    ) -> Option<Arc<otto_runtime::workflow::Controller>> {
-        if let Some(controller) = self.workflows() {
-            return Some(controller);
-        }
-        if self.runtime.model.is_empty() {
-            return None;
-        }
-        // The caller has no writer to thread through, so discovery warnings go
-        // to the process standard error, as `Factory::load_workspace` does.
-        let mut stderr = std::io::stderr();
-        crate::workflow::build_controller(Arc::clone(&self.builder), &self.runtime, &mut stderr)
-            .await
-            .ok()
-    }
 }
 
 impl DeliverySetupCapability {
@@ -54,9 +22,6 @@ impl DeliverySetupCapability {
 
 pub(super) struct WorkspaceHost {
     pub(super) builder: Arc<Builder>,
-    /// The runtime a workflow controller is composed with. An empty model
-    /// means no controller is composed for this workspace.
-    pub(super) runtime: Runtime,
     /// The elevated executor plus its matching environment, retained solely
     /// for constrained delivery worktree setup. It is intentionally private:
     /// ordinary server routes and source runners cannot obtain either a target
@@ -153,11 +118,7 @@ impl Workspaces {
     ///
     /// A failed load (`load_workspace`'s sandbox/MCP errors) returns without
     /// touching `loaded`, matching the spec's "leaves nothing in the
-    /// registry". A failed workflow-controller lock is not this kind of
-    /// failure: it mirrors startup's own handling, where the workspace loads
-    /// without a controller and a stderr warning. The controller is composed
-    /// later, on the first workflow request or session build that finds the
-    /// lock free.
+    /// registry".
     ///
     /// `persist` records a newly-built host's path into the persisted
     /// workspace list file. Its directory lock serializes read-modify-write.
@@ -167,7 +128,6 @@ impl Workspaces {
         &self,
         canonical: &Path,
         shared: &Arc<otto_runtime::runtime::builder::Shared>,
-        runtime: &Runtime,
         cancel: &CancellationToken,
         stderr: &mut (dyn Write + Send),
         persist: bool,
@@ -180,24 +140,8 @@ impl Workspaces {
         let (builder, sandbox) =
             load_workspace(Arc::clone(shared), canonical, cancel, stderr).await?;
         let builder = Arc::new(builder);
-        let workspace_runtime = otto_runtime::runtime::builder::resolve_initial_runtime(
-            &builder.config,
-            &builder.environment,
-            &builder.overrides,
-        )
-        .map_err(|error| builder.redact_error(&error.to_string(), Some(runtime)))?;
-        if let Err(error) =
-            crate::workflow::build_controller(Arc::clone(&builder), &workspace_runtime, stderr)
-                .await
-        {
-            let redacted = builder.redact_error(&error, Some(runtime));
-            if !redacted.is_empty() {
-                let _ = writeln!(stderr, "warning: workflows disabled for {path}: {redacted}");
-            }
-        }
         let host = Arc::new(WorkspaceHost {
             builder,
-            runtime: workspace_runtime,
             delivery_setup: match (sandbox.approval_executor, sandbox.approval_environment) {
                 (Some(executor), Some(environment)) => Some(DeliverySetupCapability {
                     executor,
@@ -232,14 +176,6 @@ impl Workspaces {
         }
         let _path = workspace_operation(path).await;
         let host = self.loaded.lock().await.get(path).cloned();
-        if let Some(host) = &host
-            && let Some(controller) = host.workflows()
-            && controller.active_runs() > 0
-        {
-            return Err(otto_http_server::WorkspaceRemoveError::InUse(
-                "an active workflow run".to_string(),
-            ));
-        }
         if host.is_none() {
             let in_list = read_workspace_list(home)
                 .unwrap_or_default()
@@ -250,9 +186,6 @@ impl Workspaces {
             }
         }
         self.loaded.lock().await.remove(path);
-        if let Some(host) = host {
-            otto_runtime::runtime::workflow::close(&host.builder).await;
-        }
         if let Err(error) = remove_from_workspace_list(home, path) {
             let _ = writeln!(stderr, "warning: cannot update workspace list: {error}");
         }
@@ -358,7 +291,6 @@ pub(super) fn remove_from_workspace_list(home: &str, path: &str) -> std::io::Res
 pub(super) async fn load_persisted_workspaces(
     workspaces: &Workspaces,
     shared: &Arc<otto_runtime::runtime::builder::Shared>,
-    runtime: &Runtime,
     cancel: &CancellationToken,
     stderr: &mut (dyn Write + Send),
 ) {
@@ -388,7 +320,7 @@ pub(super) async fn load_persisted_workspaces(
             }
         };
         if let Err(error) = workspaces
-            .load(&canonical, shared, runtime, cancel, stderr, false)
+            .load(&canonical, shared, cancel, stderr, false)
             .await
         {
             let _ = writeln!(stderr, "warning: cannot load workspace {path}: {error}");

@@ -1,4 +1,4 @@
-use std::collections::BTreeMap;
+use std::collections::BTreeSet;
 use std::path::PathBuf;
 
 use super::*;
@@ -51,7 +51,6 @@ mod stream_fixtures;
 mod turn_stream_cases;
 mod turns_cases;
 mod wake_cases;
-mod workflow_observer_cases;
 mod workspace_cases;
 mod workspace_diff_cases;
 

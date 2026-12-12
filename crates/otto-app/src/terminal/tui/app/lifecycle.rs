@@ -284,7 +284,6 @@ impl App {
         self.info = info;
         self.observer
             .reset_scope(&self.info.workspace, &self.info.session_id);
-        self.workflow_reset_scope();
         if !same_session {
             if self.recall_prompt_batch() {
                 self.push_system("Unsent messages restored to the draft after switching sessions.");

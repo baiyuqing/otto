@@ -18,7 +18,6 @@ async fn listing_workspaces_answers_the_startup_workspace_alone() {
     assert_eq!(workspaces.len(), 1);
     assert_eq!(workspaces[0]["path"], startup);
     assert_eq!(workspaces[0]["open_sessions"], 0);
-    assert_eq!(workspaces[0]["workflows"], false);
 }
 
 #[tokio::test]
@@ -72,7 +71,6 @@ async fn registering_an_admitted_path_answers_201_then_200_on_repeat() {
     assert_eq!(first.status, StatusCode::CREATED, "{}", first.body);
     assert_eq!(first.json()["path"], "/other");
     assert_eq!(first.json()["open_sessions"], 0);
-    assert_eq!(first.json()["workflows"], true);
 
     let repeat = harness
         .send_with(
@@ -233,7 +231,7 @@ async fn deleting_a_loaded_workspace_unloads_it() {
     let harness = Harness::with(HarnessOptions {
         workspaces: FakeWorkspaces {
             admitted: vec!["/other".to_string()],
-            loaded: tokio::sync::Mutex::new(BTreeMap::from([("/other".to_string(), true)])),
+            loaded: tokio::sync::Mutex::new(BTreeSet::from(["/other".to_string()])),
             ..FakeWorkspaces::default()
         },
         ..HarnessOptions::default()
@@ -286,7 +284,7 @@ async fn deleting_a_workspace_with_an_open_session_answers_409() {
     let harness = Harness::with(HarnessOptions {
         workspaces: FakeWorkspaces {
             admitted: vec![other_path.clone()],
-            loaded: tokio::sync::Mutex::new(BTreeMap::from([(other_path.clone(), true)])),
+            loaded: tokio::sync::Mutex::new(BTreeSet::from([other_path.clone()])),
             ..FakeWorkspaces::default()
         },
         ..HarnessOptions::default()
@@ -338,28 +336,6 @@ async fn deleting_a_workspace_with_an_open_session_answers_409() {
         )
         .await;
     assert_eq!(reply.status, StatusCode::CONFLICT, "{}", reply.body);
-
-    let list = harness.send("GET", "/v1/workspaces", None).await.json();
-    assert_eq!(list["workspaces"].as_array().expect("workspaces").len(), 2);
-}
-
-#[tokio::test]
-async fn deleting_a_workspace_with_an_active_run_answers_409() {
-    let harness = Harness::with(HarnessOptions {
-        workspaces: FakeWorkspaces {
-            admitted: vec!["/other".to_string()],
-            loaded: tokio::sync::Mutex::new(BTreeMap::from([("/other".to_string(), true)])),
-            in_use: Some("/other".to_string()),
-            ..FakeWorkspaces::default()
-        },
-        ..HarnessOptions::default()
-    });
-
-    let reply = harness
-        .send("DELETE", "/v1/workspaces?path=/other", None)
-        .await;
-    assert_eq!(reply.status, StatusCode::CONFLICT, "{}", reply.body);
-    assert_eq!(reply.json()["error"]["code"], "WORKSPACE_IN_USE");
 
     let list = harness.send("GET", "/v1/workspaces", None).await.json();
     assert_eq!(list["workspaces"].as_array().expect("workspaces").len(), 2);

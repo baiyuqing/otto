@@ -92,22 +92,6 @@ pub(super) async fn local(
                             .collect(),
                     )
                 }),
-                Request::Workflows => {
-                    check_scope(&c.info(), &observer_scope)?;
-                    let catalog =
-                        otto_runtime::runtime::workflow::discover_definitions(c.builder())?;
-                    Ok(Reply::Workflows(otto_http_client::WorkflowDefinitions {
-                        definitions: catalog
-                            .definitions()
-                            .iter()
-                            .map(|definition| otto_http_client::WorkflowDefinitionSummary {
-                                name: super::workflow_display_text(&definition.name),
-                                description: super::workflow_display_text(&definition.description),
-                            })
-                            .collect(),
-                        diagnostic_count: catalog.diagnostics().len().min(100),
-                    }))
-                }
                 Request::Models => Ok(Reply::Models(
                     c.model_summaries()
                         .into_iter()
@@ -143,64 +127,6 @@ pub(super) async fn local(
                 Request::ObserverSnapshot => {
                     check_scope(&c.info(), &observer_scope)?;
                     c.observer_snapshot().map(Reply::ObserverSnapshot)
-                }
-                Request::WorkflowRuns { limit } => {
-                    check_scope(&c.info(), &observer_scope)?;
-                    let builder = c.builder();
-                    let db = std::path::Path::new(&builder.home).join(".otto/workflows.db");
-                    otto_runtime::workflow::observer::runs(&db, &builder.workspace_path, limit)
-                        .map(Reply::WorkflowRuns)
-                }
-                Request::WorkflowRun(run) => {
-                    check_scope(&c.info(), &observer_scope)?;
-                    let builder = c.builder();
-                    let db = std::path::Path::new(&builder.home).join(".otto/workflows.db");
-                    otto_runtime::workflow::observer::run(&db, &builder.workspace_path, &run)
-                        .map(|detail| Reply::WorkflowRun { run, detail })
-                }
-                Request::WorkflowStep { run, step } => {
-                    check_scope(&c.info(), &observer_scope)?;
-                    let builder = c.builder();
-                    let db = std::path::Path::new(&builder.home).join(".otto/workflows.db");
-                    otto_runtime::workflow::observer::step(
-                        &db,
-                        &builder.workspace_path,
-                        &run,
-                        &step,
-                    )
-                    .map(|detail| Reply::WorkflowStep { run, step, detail })
-                }
-                Request::WorkflowTranscript { run, step } => {
-                    check_scope(&c.info(), &observer_scope)?;
-                    let builder = c.builder();
-                    let db = std::path::Path::new(&builder.home).join(".otto/workflows.db");
-                    otto_runtime::workflow::observer::transcript_with(
-                        &db,
-                        &builder.workspace_path,
-                        &run,
-                        &step,
-                        None,
-                        Some(builder.storage.sessions()),
-                    )
-                    .map(|transcript| Reply::WorkflowTranscript {
-                        run,
-                        step,
-                        transcript,
-                    })
-                }
-                Request::WorkflowEvents { run, after } => {
-                    check_scope(&c.info(), &observer_scope)?;
-                    let builder = c.builder();
-                    let db = std::path::Path::new(&builder.home).join(".otto/workflows.db");
-                    let limit = super::WORKFLOW_EVENTS_LIMIT;
-                    otto_runtime::workflow::observer::events(
-                        &db,
-                        &builder.workspace_path,
-                        &run,
-                        after,
-                        limit,
-                    )
-                    .map(|page| Reply::WorkflowEvents { run, page })
                 }
                 Request::ApprovalSnapshot => c
                     .approval_snapshot()

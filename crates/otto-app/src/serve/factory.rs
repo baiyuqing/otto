@@ -268,10 +268,7 @@ impl Factory for ServeFactory {
                 .collect(),
             loaded: loaded
                 .into_iter()
-                .map(|(path, host)| otto_http_server::WorkspaceInfo {
-                    path,
-                    workflows: host.workflows().is_some(),
-                })
+                .map(|(path, _)| otto_http_server::WorkspaceInfo { path })
                 .collect(),
         }
     }
@@ -321,19 +318,11 @@ impl Factory for ServeFactory {
             })?;
         let shared = Arc::clone(&self.builder().shared);
         // ponytail: no writer is threaded through `Factory::load_workspace`,
-        // so a workflow-lock warning goes straight to the process stderr,
-        // matching `runtime/builder.rs`'s own `build_runner` warnings.
+        // so warnings go straight to the process stderr.
         let mut stderr = std::io::stderr();
-        let (host, newly_loaded) = self
+        let (_, newly_loaded) = self
             .workspaces
-            .load(
-                &canonical,
-                &shared,
-                &self.runtime,
-                &self.cancel,
-                &mut stderr,
-                true,
-            )
+            .load(&canonical, &shared, &self.cancel, &mut stderr, true)
             .await
             .map_err(|error| {
                 otto_http_server::WorkspaceLoadError::Failed(
@@ -343,7 +332,6 @@ impl Factory for ServeFactory {
         Ok((
             otto_http_server::WorkspaceInfo {
                 path: canonical.to_string_lossy().into_owned(),
-                workflows: host.workflows().is_some(),
             },
             newly_loaded,
         ))
@@ -359,29 +347,5 @@ impl Factory for ServeFactory {
         // matching `load_workspace`'s own stderr fallback.
         let mut stderr = std::io::stderr();
         self.workspaces.remove(&canonical, &home, &mut stderr).await
-    }
-
-    async fn workflow_controller(
-        &self,
-        workspace: Option<&str>,
-    ) -> Option<Arc<otto_runtime::workflow::Controller>> {
-        let host = match workspace {
-            Some(path) => self.workspaces.host(path).await?,
-            None => Arc::clone(self.workspaces.startup_host()),
-        };
-        host.workflows_or_compose().await
-    }
-
-    fn workflow_database(&self) -> PathBuf {
-        Path::new(&self.builder().shared.home).join(".otto/workflows.db")
-    }
-
-    async fn workflow_controllers(&self) -> Vec<Arc<otto_runtime::workflow::Controller>> {
-        self.workspaces
-            .list()
-            .await
-            .into_iter()
-            .filter_map(|(_, host)| host.workflows())
-            .collect()
     }
 }

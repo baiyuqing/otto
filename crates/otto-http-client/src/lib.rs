@@ -52,9 +52,6 @@ mod session_operations;
 mod sessions;
 mod tasks;
 mod timers;
-mod workflow_observer;
-mod workflows;
-pub use workflows::{WorkflowDefinitionSummary, WorkflowDefinitions};
 
 const BASE: &str = "http://otto";
 /// The largest SSE frame accepted from serve: a tool result frame carries at

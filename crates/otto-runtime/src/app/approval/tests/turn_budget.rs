@@ -257,7 +257,7 @@ async fn a_wake_is_withheld_while_the_roots_tokens_are_used_up_and_delivered_wit
     assert_eq!(provider.requests().len(), 1);
     // The signals every frontend's wake loop waits on.
     let mut mailbox_updates =
-        crate::runtime::workflow_notifications::updates(tasks.notifications().as_ref());
+        crate::runtime::mailbox_updates::updates(tasks.notifications().as_ref());
     let mut task_updates = tasks.updates();
     notify(&tasks, "[task] sub-agent finished");
     mailbox_updates.borrow_and_update();

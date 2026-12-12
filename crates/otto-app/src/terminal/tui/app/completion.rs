@@ -5,16 +5,6 @@ use super::*;
 impl App {
     /// Applies a backend completion and reports whether the visible snapshot changed.
     pub(crate) fn apply_completion(&mut self, completion: Completion) -> bool {
-        if matches!(
-            completion.ticket.surface,
-            workflow::RUN_SURFACE
-                | workflow::LIST_SURFACE
-                | workflow_detail::STEP_SURFACE
-                | workflow_detail::TRANSCRIPT_SURFACE
-                | workflow_detail::TIMELINE_SURFACE
-        ) {
-            return self.complete_workflow(completion);
-        }
         if completion.ticket.surface == lifecycle::LOCAL_STATUS_SURFACE {
             return self.apply_local_status_completion(completion);
         }

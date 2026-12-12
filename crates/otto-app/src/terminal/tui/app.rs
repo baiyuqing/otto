@@ -44,8 +44,6 @@ pub(crate) use pinned_input::{InputPhase, PinnedRow, SendOutcome};
 mod queued_input;
 mod requests;
 mod submission;
-pub(super) mod workflow;
-mod workflow_detail;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct TurnStatus {
@@ -81,7 +79,6 @@ pub(crate) enum Screen {
     #[default]
     Chat,
     Observer,
-    Workflow(Box<super::workflow_observer::Page>),
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -154,7 +151,6 @@ pub(crate) struct App {
     pub(crate) screen: Screen,
     pub observer: super::observer::Observer,
     observer_refreshed: Option<Instant>,
-    pub(crate) workflow: workflow::Workflow,
     pub(crate) attached: bool,
     pub driver: Option<Driver>,
     pub geometry: Geometry,
@@ -302,7 +298,6 @@ impl App {
             screen: Screen::Chat,
             observer: Default::default(),
             observer_refreshed: None,
-            workflow: Default::default(),
             attached: matches!(backend, Backend::Attach(_)),
             driver: None,
             geometry: Default::default(),

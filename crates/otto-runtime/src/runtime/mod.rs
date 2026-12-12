@@ -11,6 +11,7 @@
 pub mod approval_review;
 pub mod boundary;
 pub mod builder;
+pub mod mailbox_updates;
 #[cfg(test)]
 pub(crate) mod mcp_server_fixture_tests;
 pub mod prompt;

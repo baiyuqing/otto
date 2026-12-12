@@ -194,13 +194,6 @@ const ENTRIES: &[Entry] = &[
     entry!(Tasks, "/task", "list, inspect or cancel tasks", false, task),
     entry!(Tasks, "/agents", "browse recorded agents", false, agents),
     entry!(Tasks, "/timers", "list or cancel reminders", false, timers),
-    entry!(
-        Tasks,
-        "/workflows",
-        "list workflow definitions",
-        false,
-        workflows
-    ),
     entry!(Sessions, "/new", "start a new session", false, new_session),
     entry!(
         Sessions,
@@ -472,10 +465,6 @@ fn skill(args: &str, _: &Info, _: &Catalog) -> Result<Transition, String> {
 fn timers(args: &str, _: &Info, _: &Catalog) -> Result<Transition, String> {
     management("timers", args)
 }
-fn workflows(args: &str, _: &Info, _: &Catalog) -> Result<Transition, String> {
-    empty(args)?;
-    query("Workflows", Request::Workflows)
-}
 fn mcp(args: &str, _: &Info, _: &Catalog) -> Result<Transition, String> {
     if let Some(name) = args.strip_prefix("login ") {
         Ok(Transition::Run(Run::McpLogin(name.into())))
@@ -571,35 +560,6 @@ fn management(name: &str, args: &str) -> Result<Transition, String> {
     )
 }
 
-fn format_workflows(result: &otto_http_client::WorkflowDefinitions) -> String {
-    let mut text = if result.definitions.is_empty() {
-        "No workflow definitions found in this workspace.".to_owned()
-    } else {
-        result
-            .definitions
-            .iter()
-            .map(|definition| {
-                let name = super::super::backend::workflow_display_text(&definition.name);
-                let description =
-                    super::super::backend::workflow_display_text(&definition.description);
-                if description.is_empty() {
-                    name
-                } else {
-                    format!("{name} — {description}")
-                }
-            })
-            .collect::<Vec<_>>()
-            .join("\n")
-    };
-    if result.diagnostic_count > 0 {
-        text.push_str(&format!(
-            "\n\nWarning: {} invalid workflow definition(s).",
-            result.diagnostic_count.min(100)
-        ));
-    }
-    text
-}
-
 struct RequestPresenter {
     retry: Option<Request>,
     title: String,
@@ -635,7 +595,6 @@ impl Presenter for RequestPresenter {
             Reply::Management(reply) => {
                 otto_runtime::app::management::format_management_reply(&reply)
             }
-            Reply::Workflows(result) => format_workflows(&result),
             Reply::AgentDetail {
                 row,
                 history,
@@ -697,23 +656,8 @@ impl Presenter for Rename {
 }
 
 #[cfg(test)]
-mod workflow_tests {
+mod catalog_tests {
     use super::*;
-    use otto_http_client::{WorkflowDefinitionSummary, WorkflowDefinitions};
-
-    #[test]
-    fn lists_names_and_descriptions_without_control_characters() {
-        let text = format_workflows(&WorkflowDefinitions {
-            definitions: vec![WorkflowDefinitionSummary {
-                name: "review\nnow".into(),
-                description: "Check\x1b[31m changes".into(),
-            }],
-            diagnostic_count: 1,
-        });
-        assert!(text.contains("review now — Check [31m changes"));
-        assert!(text.contains("Warning: 1 invalid workflow definition"));
-        assert!(!text.contains('\x1b'));
-    }
 
     #[test]
     fn memory_trend_is_discoverable_and_local_only() {
@@ -740,14 +684,5 @@ mod workflow_tests {
                     .contains("not available with --attach")
             );
         }
-    }
-
-    #[test]
-    fn empty_catalog_is_actionable() {
-        let text = format_workflows(&WorkflowDefinitions {
-            definitions: vec![],
-            diagnostic_count: 0,
-        });
-        assert_eq!(text, "No workflow definitions found in this workspace.");
     }
 }

@@ -21,7 +21,7 @@ impl Server {
         let Some(mailbox) = session.ctrl.notification_mailbox() else {
             return;
         };
-        let mut updates = otto_runtime::runtime::workflow_notifications::updates(mailbox.as_ref());
+        let mut updates = otto_runtime::runtime::mailbox_updates::updates(mailbox.as_ref());
         let tasks = session.ctrl.subagent_tasks();
         let server = Arc::clone(self);
         let session = Arc::clone(session);

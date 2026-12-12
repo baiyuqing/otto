@@ -348,7 +348,7 @@ async fn lifecycle_replay_restart_gate_dedup_and_no_new_session_redirect() {
     owner.wait(&run.id).await.unwrap();
     let source = session("source");
     let inbox = Inbox::default();
-    let mut updates = crate::runtime::workflow_notifications::updates(&inbox);
+    let mut updates = crate::runtime::mailbox_updates::updates(&inbox);
     let mut seen = std::collections::HashSet::new();
     crate::runtime::workflow_notifications::replay(&owner, &source, &inbox, &mut seen);
     assert!(updates.has_changed().unwrap());
@@ -565,7 +565,7 @@ async fn same_operation_returns_original_snapshot_after_catalog_restart() {
 #[tokio::test]
 async fn mailbox_signal_wakes_without_a_subagent_registry() {
     let inbox = Inbox::default();
-    let mut signal = crate::runtime::workflow_notifications::updates(&inbox);
+    let mut signal = crate::runtime::mailbox_updates::updates(&inbox);
     inbox
         .enqueue(otto_core::mailbox::Notification {
             id: "workflow:run:1".into(),

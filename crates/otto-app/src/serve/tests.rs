@@ -2,7 +2,6 @@ use super::*;
 mod delivery_manager;
 mod delivery_run;
 mod persisted_workspaces;
-mod workflow_contract;
 mod workspace_registry;
 
 const TEST_SERVER_TOKEN: &str = "test-server-token-0123456789abcdefghijklmnop";
@@ -324,14 +323,13 @@ fn a_prefix_lookalike_sibling_of_a_trusted_directory_is_not_admitted() {
 }
 
 /// A `WorkspaceHost` for tests that need one but never open a real
-/// sandbox or workflow controller.
+/// sandbox.
 fn dummy_host(workspace_root: &Path, session_root: &Path) -> Arc<WorkspaceHost> {
     Arc::new(WorkspaceHost {
         builder: Arc::new(otto_runtime::fixtures::builder(
             workspace_root,
             session_root,
         )),
-        runtime: Runtime::default(),
         delivery_setup: None,
         reloader: None,
     })

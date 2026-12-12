@@ -109,21 +109,6 @@ mod tests {
         ) -> Result<(), super::super::WorkspaceRemoveError> {
             Err(super::super::WorkspaceRemoveError::NotFound)
         }
-
-        async fn workflow_controller(
-            &self,
-            _workspace: Option<&str>,
-        ) -> Option<Arc<otto_runtime::workflow::Controller>> {
-            None
-        }
-
-        async fn workflow_controllers(&self) -> Vec<Arc<otto_runtime::workflow::Controller>> {
-            Vec::new()
-        }
-
-        fn workflow_database(&self) -> std::path::PathBuf {
-            std::path::PathBuf::from("/nonexistent/.otto/workflows.db")
-        }
     }
 
     fn server() -> Arc<Server> {

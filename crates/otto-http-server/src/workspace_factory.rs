@@ -140,8 +140,7 @@ pub trait Factory: Send + Sync {
     /// Unloads `path` and removes it from the persisted workspace list.
     /// `path` is matched literally when it does not resolve (a deleted
     /// directory's persisted entry). The caller has already checked for open
-    /// sessions, which `Factory` cannot see; this checks active workflow
-    /// runs.
+    /// sessions, which `Factory` cannot see.
     async fn remove_workspace(&self, path: &str) -> Result<(), WorkspaceRemoveError>;
     /// The loaded workspace's command executor and sandbox environment, for
     /// `GET /v1/workspaces/diff`. `None` when the workspace has no usable
@@ -153,28 +152,12 @@ pub trait Factory: Send + Sync {
     ) -> Option<(Arc<dyn otto_runtime::sandbox::CommandExecutor>, Vec<String>)> {
         None
     }
-    /// The workflow controller for `workspace` (`None`: the startup
-    /// workspace). `None` when that workspace has no controller (workflows
-    /// disabled there).
-    async fn workflow_controller(
-        &self,
-        workspace: Option<&str>,
-    ) -> Option<Arc<otto_runtime::workflow::Controller>>;
-    /// Every loaded workspace's workflow controller, startup first then by
-    /// path. A workspace with workflows disabled is left out.
-    async fn workflow_controllers(&self) -> Vec<Arc<otto_runtime::workflow::Controller>>;
-    /// The path of the workflow database shared by every workspace of this
-    /// process (`<home>/.otto/workflows.db`), for the read-only observer
-    /// routes. They open it without composing a controller or taking a
-    /// workflow lock.
-    fn workflow_database(&self) -> std::path::PathBuf;
 }
 
 /// One workspace's registration state, independent of any open session.
 #[derive(Debug, Clone, Serialize)]
 pub struct WorkspaceInfo {
     pub path: String,
-    pub workflows: bool,
 }
 
 /// [`Factory::workspaces`]'s result.
@@ -205,7 +188,4 @@ pub enum WorkspaceRemoveError {
     NotFound,
     /// The startup workspace, which is never removable.
     IsStartup,
-    /// A session is open in that workspace or its workflow controller has an
-    /// active run. The message names which.
-    InUse(String),
 }

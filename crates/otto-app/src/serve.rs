@@ -133,43 +133,26 @@ pub async fn run(
     }
 
     let builder = Arc::new(builder);
-    // The delivery manager opens before the workflow controller is built, and
-    // the parent-tool slot is installed before that, so every parent runner
-    // this process builds -- workflow steps included -- composes the same
-    // tools. `Workspaces` is attached once it exists: it owns the workflow
-    // controller through its host, so the broker cannot take it as an
-    // argument here.
-    let delivery = match DeliveryManager::open(
-        &builder.shared.home,
-        &builder.shared,
-        runtime.clone(),
-        serve_cancel.clone(),
-    ) {
-        Ok(manager) => Arc::new(manager),
-        Err(error) => {
-            let _ = control.close().await;
-            return fail(stderr, &builder.redact_error(&error, Some(&runtime)));
-        }
-    };
+    // The delivery manager opens and the parent-tool slot is installed before
+    // any runner is built, so every parent runner this process builds
+    // composes the same tools. `Workspaces` is attached once it exists.
+    let delivery =
+        match DeliveryManager::open(&builder.shared.home, &builder.shared, serve_cancel.clone()) {
+            Ok(manager) => Arc::new(manager),
+            Err(error) => {
+                let _ = control.close().await;
+                return fail(stderr, &builder.redact_error(&error, Some(&runtime)));
+            }
+        };
     let _ = builder
         .shared
         .parent_tool_factory
         .install(Arc::new(DeliveryToolFactory::new(Arc::clone(&delivery))));
-    if !runtime.model.is_empty()
-        && let Err(error) =
-            super::workflow::build_controller(Arc::clone(&builder), &runtime, stderr).await
-    {
-        let redacted = builder.redact_error(&error, Some(&runtime));
-        if !redacted.is_empty() {
-            let _ = writeln!(stderr, "warning: workflows disabled: {redacted}");
-        }
-    }
     let info = builder.runtime_info(&runtime);
     let models = otto_runtime::config::configured_model_selectors(&builder.config);
     let workspace_path = builder.workspace_path.clone();
     let host = Arc::new(WorkspaceHost {
         builder: Arc::clone(&builder),
-        runtime: runtime.clone(),
         delivery_setup: match (delivery_setup_executor, delivery_setup_environment) {
             (Some(executor), Some(environment)) => Some(DeliverySetupCapability {
                 executor,
@@ -186,14 +169,7 @@ pub async fn run(
         config_path: builder.shared.config_path.clone(),
         loaded: tokio::sync::Mutex::new(BTreeMap::from([(workspace_path, Arc::clone(&host))])),
     });
-    load_persisted_workspaces(
-        &workspaces,
-        &builder.shared,
-        &runtime,
-        &serve_cancel,
-        stderr,
-    )
-    .await;
+    load_persisted_workspaces(&workspaces, &builder.shared, &serve_cancel, stderr).await;
     delivery.attach_workspaces(&workspaces);
     let factory: Arc<dyn Factory> = Arc::new(ServeFactory {
         workspaces: Arc::clone(&workspaces),
@@ -275,7 +251,7 @@ pub async fn run(
     }
     let close_error = server.close().await.err();
     delivery.shutdown().await;
-    // All sessions, workflows and deliveries have stopped. Report close
+    // All sessions and deliveries have stopped. Report close
     // failures from every loaded sandbox, not just the startup workspace.
     let mut sandbox_failed = control.close().await.is_err();
     for (path, host) in workspaces.list().await {

@@ -12,7 +12,7 @@
 - [`src/turn_routes.rs`](src/turn_routes.rs), [`src/turn_runner.rs`](src/turn_runner.rs), [`src/turn.rs`](src/turn.rs) — turn admission/execution and event recording. [`src/turn/lifecycle.rs`](src/turn/lifecycle.rs) holds the turn phases (queued, running, finished) and their transitions. [`src/turn/event_writer.rs`](src/turn/event_writer.rs), [`src/turn/event_store.rs`](src/turn/event_store.rs), [`src/turn/event_read.rs`](src/turn/event_read.rs) separate event writing, storage and reads.
 - [`src/workspaces.rs`](src/workspaces.rs), [`src/workspace_factory.rs`](src/workspace_factory.rs), [`src/fs.rs`](src/fs.rs), [`src/diff.rs`](src/diff.rs) — workspace selection, construction and filesystem-facing operations.
 - [`src/approvals.rs`](src/approvals.rs), [`src/tasks.rs`](src/tasks.rs), [`src/task_control.rs`](src/task_control.rs), [`src/agents.rs`](src/agents.rs) — approval and task/agent routes.
-- [`src/workflows.rs`](src/workflows.rs), [`src/workflow_observer.rs`](src/workflow_observer.rs), [`src/timers.rs`](src/timers.rs), [`src/schedule.rs`](src/schedule.rs) — workflow, timer and schedule endpoints.
+- [`src/timers.rs`](src/timers.rs), [`src/schedule.rs`](src/schedule.rs) — timer and schedule endpoints.
 - [`src/mcp.rs`](src/mcp.rs), [`src/skills.rs`](src/skills.rs), [`src/sandbox.rs`](src/sandbox.rs), [`src/config_routes.rs`](src/config_routes.rs) — supporting API route families and their DTOs.
 - [`src/tests.rs`](src/tests.rs), [`src/tests/`](src/tests/) and [`src/turn/tests.rs`](src/turn/tests.rs) — route, listener, event and behavior tests.
 

@@ -32,10 +32,6 @@ pub(super) struct HarnessOptions {
     pub(super) list_by_workspace: HashMap<String, ListResult>,
     pub(super) tasks: Option<Arc<otto_runtime::subagent::tasks::Tasks>>,
     pub(super) task_recorder: Option<Arc<otto_runtime::subagent::record::Store>>,
-    pub(super) workflows: Option<Arc<otto_runtime::workflow::Controller>>,
-    /// Extra workflow controllers keyed by workspace path, for a second
-    /// (non-startup) workspace's workflow routes.
-    pub(super) workflow_workspaces: HashMap<String, Arc<otto_runtime::workflow::Controller>>,
     /// `startup` is always overwritten with the harness's own workspace;
     /// set `admitted`/`error`/`gate` for `/v1/workspaces` tests.
     pub(super) workspaces: FakeWorkspaces,
@@ -179,10 +175,6 @@ impl Harness {
         }
         let mut workspaces = options.workspaces;
         workspaces.startup = builder.workspace_path.clone();
-        let mut workflows = options.workflow_workspaces;
-        if let Some(controller) = &options.workflows {
-            workflows.insert(builder.workspace_path.clone(), Arc::clone(controller));
-        }
         let factory = Arc::new(TestFactory {
             builder,
             provider: Arc::clone(&provider),
@@ -195,7 +187,6 @@ impl Harness {
             tasks: options.tasks,
             task_recorder: options.task_recorder,
             workspaces,
-            workflows,
             sandbox_reload: options.sandbox_reload,
             sandbox_reload_others: options.sandbox_reload_others,
             sandbox_control: options.sandbox_control,

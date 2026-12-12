@@ -66,11 +66,6 @@ async fn remote_call(remote: &Remote, ticket: &Ticket, request: Request) -> Resu
                 .map_err(|e| e.to_string())?
                 .into_iter(),
         ))),
-        Request::Workflows => client
-            .workflow_definitions(session)
-            .await
-            .map(Reply::Workflows)
-            .map_err(|error| error.to_string()),
         Request::Context => client
             .context(session)
             .await
@@ -80,42 +75,6 @@ async fn remote_call(remote: &Remote, ticket: &Ticket, request: Request) -> Resu
             .observer_snapshot(session)
             .await
             .map(Reply::ObserverSnapshot)
-            .map_err(|error| error.to_string()),
-        // The server resolves runs by its own workspace path, taken from the
-        // session's info (the ticket), not from local files.
-        Request::WorkflowRuns { limit } => client
-            .workflow_observer_runs(Some(&ticket.workspace), Some(limit))
-            .await
-            .map(Reply::WorkflowRuns)
-            .map_err(|error| error.to_string()),
-        Request::WorkflowRun(run) => client
-            .workflow_observer_run(Some(&ticket.workspace), &run)
-            .await
-            .map(|detail| Reply::WorkflowRun { run, detail })
-            .map_err(|error| error.to_string()),
-        Request::WorkflowStep { run, step } => client
-            .workflow_observer_step(Some(&ticket.workspace), &run, &step)
-            .await
-            .map(|detail| Reply::WorkflowStep { run, step, detail })
-            .map_err(|error| error.to_string()),
-        Request::WorkflowTranscript { run, step } => client
-            .workflow_observer_transcript(Some(&ticket.workspace), &run, &step, None)
-            .await
-            .map(|transcript| Reply::WorkflowTranscript {
-                run,
-                step,
-                transcript,
-            })
-            .map_err(|error| error.to_string()),
-        Request::WorkflowEvents { run, after } => client
-            .workflow_observer_events(
-                Some(&ticket.workspace),
-                &run,
-                after,
-                Some(super::WORKFLOW_EVENTS_LIMIT),
-            )
-            .await
-            .map(|page| Reply::WorkflowEvents { run, page })
             .map_err(|error| error.to_string()),
         Request::Agents(query) => client
             .tasks(&query)

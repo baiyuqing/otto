@@ -7,7 +7,7 @@ use ratatui::text::{Line, Span};
 use ratatui::widgets::{Paragraph, Widget};
 use unicode_width::{UnicodeWidthChar, UnicodeWidthStr};
 
-use crate::terminal::tui::app::{App, workflow::Activity};
+use crate::terminal::tui::app::App;
 use crate::terminal::tui::layout::{escape_single_line_text, footer_workspace};
 use otto_runtime::sandbox::info::SandboxMode;
 use otto_runtime::subagent::tasks::TaskStatus;
@@ -19,7 +19,7 @@ mod usage;
 pub(super) struct Footer<'a> {
     info: &'a Info,
     app: &'a App,
-    /// Status message, observer hint and workflow activity, in display order.
+    /// Status message and observer hint, in display order.
     warnings: Vec<String>,
 }
 
@@ -39,22 +39,6 @@ impl<'a> Footer<'a> {
                 "Press {} to view sub-agent observer",
                 app.observer.bindings.entry_label
             ));
-        }
-        if app.connected {
-            let suffix = if app.observer.bindings.workflow_available() {
-                " · F7 to view"
-            } else {
-                ""
-            };
-            match app.workflow.activity {
-                Activity::Known { waiting, .. } if waiting > 0 => {
-                    warnings.push(format!("workflow waiting{suffix}"))
-                }
-                Activity::Known { running, .. } if running > 0 => {
-                    warnings.push(format!("workflow running{suffix}"))
-                }
-                _ => {}
-            }
         }
         Self {
             info: &app.info,

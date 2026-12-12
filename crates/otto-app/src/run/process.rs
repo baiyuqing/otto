@@ -60,7 +60,7 @@ pub async fn run_process(
             "transcript passphrase must be consumed by the Otto binary",
         );
     }
-    // Subcommands such as `workflow` or `mcp` do not run a transcript
+    // Subcommands such as `mcp` do not run a transcript
     // session; `delete` is session cleanup and goes through the encrypted
     // session repository.
     if encrypted
@@ -86,32 +86,7 @@ pub async fn run_process(
     let startup_started = Instant::now();
     let mut startup_trace: StartupTrace;
 
-    let mut workflow_flags: Vec<String> = Vec::new();
-    let workflow_command = if args.first().is_some_and(|first| first == "workflow") {
-        match crate::workflow::parse_invocation(&args[1..]) {
-            Ok(crate::workflow::Invocation::Help) => {
-                crate::workflow::print_usage(stdout);
-                return 0;
-            }
-            Ok(crate::workflow::Invocation::Command { flags, command }) => {
-                workflow_flags = flags;
-                Some(command)
-            }
-            Err(message) => {
-                let _ = writeln!(stderr, "{message}");
-                return 2;
-            }
-        }
-    } else {
-        None
-    };
-    let flag_args: Vec<String> = if workflow_command.is_some() {
-        workflow_flags
-    } else {
-        args.to_vec()
-    };
-
-    let options = match parse_flags(&flag_args, stdout) {
+    let options = match parse_flags(args, stdout) {
         Ok(Parsed::Help | Parsed::Version) => return 0,
         Ok(Parsed::Options(options)) => *options,
         Err(ParseFailure::Unsafe) => {
@@ -294,7 +269,7 @@ pub async fn run_process(
     }
 
     let mut frontend = Frontend::Once;
-    if !options.acp && !options.serve && workflow_command.is_none() {
+    if !options.acp && !options.serve {
         let ui_mode = match resolve_ui_mode(&loaded.config, &configured.environment, &options.ui) {
             Ok(mode) => mode,
             Err(error) => return fail(stderr, &loaded.boundary.redact(&error.to_string())),
@@ -308,26 +283,21 @@ pub async fn run_process(
     }
 
     let sandbox_driver_override = options.sandbox_set.then(|| options.sandbox.clone());
-    // Stderr is free for serve, acp and workflow; the REPL, TUI and one-shot
+    // Stderr is free for serve and acp; the REPL, TUI and one-shot
     // frontends own the terminal or already print warnings there.
-    let logger = Arc::new(
-        if options.serve || options.acp || workflow_command.is_some() {
-            otto_platform::log::Logger::stderr()
-        } else {
-            otto_platform::log::Logger::discard()
-        },
-    );
+    let logger = Arc::new(if options.serve || options.acp {
+        otto_platform::log::Logger::stderr()
+    } else {
+        otto_platform::log::Logger::discard()
+    });
     let composed = match startup::compose(
         startup::ComposeOptions {
             memory_extension,
             sandbox_driver_override: sandbox_driver_override.clone(),
             no_session: options.no_session,
             passphrase_transcripts: encrypted,
-            // serve, acp and workflow commands also keep `Frontend::Once`.
-            headless: frontend == Frontend::Once
-                && !options.serve
-                && !options.acp
-                && workflow_command.is_none(),
+            // serve and acp also keep `Frontend::Once`.
+            headless: frontend == Frontend::Once && !options.serve && !options.acp,
             overrides: overrides_from(&options),
             explicit_config: options.explicit_config,
             logger,
@@ -415,12 +385,7 @@ pub async fn run_process(
     let reloader = composed.reloader;
 
     let dynamic_content = builder.boundary_allows_dynamic(Some(&resolved));
-    if (encrypted
-        || prepared_initial.is_some()
-        || options.serve
-        || options.acp
-        || workflow_command.is_some())
-        && !dynamic_content
+    if (encrypted || prepared_initial.is_some() || options.serve || options.acp) && !dynamic_content
     {
         let _ = control.close().await;
         return fail(stderr, SESSION_OPERATION_UNAVAILABLE);
@@ -439,41 +404,6 @@ pub async fn run_process(
     if cancel.is_cancelled() {
         let _ = control.close().await;
         return 130;
-    }
-
-    if let Some(command) = workflow_command {
-        let builder = Arc::new(builder);
-        let controller =
-            crate::workflow::build_controller(Arc::clone(&builder), &resolved, stderr).await;
-        let result = match controller {
-            Ok(controller) => {
-                let result =
-                    crate::workflow::run_interruptible(command, &controller, stdout, cancel).await;
-                controller.close().await;
-                result
-            }
-            Err(error) => Err(error),
-        };
-        let sandbox_error = control.close().await;
-        let approval_error = approval_executor
-            .as_ref()
-            .map(|executor| executor.close())
-            .transpose()
-            .err();
-        let memory_error = match &memory_client {
-            Some(client) => client.close(&CancellationToken::new()).await.err(),
-            None => None,
-        };
-        if let Some(error) = memory_error {
-            return fail(stderr, &format!("close memory: {error}"));
-        }
-        if sandbox_error.is_err() || approval_error.is_some() {
-            return fail(stderr, "close sandbox: sandbox runtime close failed");
-        }
-        return match result {
-            Ok(exit) => exit,
-            Err(error) => fail(stderr, &builder.redact_error(&error, Some(&resolved))),
-        };
     }
 
     if options.acp {

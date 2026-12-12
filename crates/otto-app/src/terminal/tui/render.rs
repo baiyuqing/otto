@@ -59,7 +59,6 @@ pub(crate) fn draw(frame: &mut Frame, app: &mut App) {
     }
     let connected = app.connected;
     match &mut app.screen {
-        super::app::Screen::Workflow(page) => page.render(frame, area),
         super::app::Screen::Observer => app.observer.draw(frame, area, connected),
         super::app::Screen::Chat => draw_shell(frame, app, area),
     }

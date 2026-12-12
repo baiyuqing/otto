@@ -375,7 +375,6 @@ pub async fn serve(
     cancel: &CancellationToken,
 ) -> Vec<Arc<Controller>> {
     let workspace = config.workspace.clone();
-    let workflow_builder = Arc::clone(&config.builder);
     let local = Local {
         config,
         sessions: Mutex::new(HashMap::new()),
@@ -399,7 +398,6 @@ pub async fn serve(
         },
     )
     .await;
-    otto_runtime::runtime::workflow::close(&workflow_builder).await;
     controllers
 }
 

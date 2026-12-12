@@ -16,7 +16,7 @@ async fn workflow_tools_and_durable_mailbox_exist_with_conversational_agents_dis
         controller.inspect("documentation-review").is_ok(),
         "internal workflow agents must still discover named definitions"
     );
-    let mut updates = crate::runtime::workflow_notifications::updates(runner.mailbox().as_ref());
+    let mut updates = crate::runtime::mailbox_updates::updates(runner.mailbox().as_ref());
     runner
         .mailbox()
         .enqueue(otto_core::mailbox::Notification {
@@ -99,7 +99,7 @@ async fn live_saved_workflow_human_gate_terminal_wake_reopen_and_new_isolation()
         Some(sidecar_path.clone())
     });
     let mailbox: Arc<dyn Mailbox> = inbox.clone();
-    let mut changes = crate::runtime::workflow_notifications::updates(mailbox.as_ref());
+    let mut changes = crate::runtime::mailbox_updates::updates(mailbox.as_ref());
     let old_mailbox: Arc<dyn Mailbox> = Arc::new(otto_core::mailbox::Inbox::default());
     let old_binding =
         crate::runtime::workflow_notifications::bind(&owner, source.clone(), &old_mailbox);

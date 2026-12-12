@@ -22,5 +22,4 @@ pub mod storage;
 pub mod terminal;
 pub mod terminate;
 pub mod trust;
-pub mod workflow;
 pub mod workspace_command;

@@ -7,28 +7,23 @@ use super::*;
 /// through loaded hosts or builders. It returns immutable previews only, never
 /// a target workspace handle or generic command executor.
 ///
-/// The workspace registry is attached after construction. The parent-tool slot
-/// must be installed before the workflow controller is built, while
-/// `Workspaces` owns that controller through its host, so the weak registry
+/// The workspace registry is attached after construction, so the weak registry
 /// reference cannot be a constructor argument.
 #[derive(Clone)]
 pub(super) struct DeliveryBroker {
     pub(super) workspaces: Arc<std::sync::RwLock<Option<Weak<Workspaces>>>>,
     pub(super) shared: Weak<otto_runtime::runtime::builder::Shared>,
-    pub(super) runtime: Runtime,
     pub(super) cancel: CancellationToken,
 }
 
 impl DeliveryBroker {
     pub(super) fn new(
         shared: &Arc<otto_runtime::runtime::builder::Shared>,
-        runtime: Runtime,
         cancel: CancellationToken,
     ) -> Self {
         Self {
             workspaces: Arc::new(std::sync::RwLock::new(None)),
             shared: Arc::downgrade(shared),
-            runtime,
             cancel,
         }
     }
@@ -84,14 +79,7 @@ impl DeliveryBroker {
             None => {
                 let mut stderr = std::io::sink();
                 workspaces
-                    .load(
-                        &admitted,
-                        &shared,
-                        &self.runtime,
-                        cancel,
-                        &mut stderr,
-                        false,
-                    )
+                    .load(&admitted, &shared, cancel, &mut stderr, false)
                     .await?
                     .0
             }
@@ -601,12 +589,11 @@ impl DeliveryManager {
     pub(super) fn open(
         home: &str,
         shared: &Arc<otto_runtime::runtime::builder::Shared>,
-        runtime: Runtime,
         cancel: CancellationToken,
     ) -> Result<Self, String> {
         let path = Path::new(home).join(".otto/delivery-receipts.db");
         let receipts = Arc::new(otto_runtime::delivery::ReceiptStore::open(&path)?);
-        let broker = DeliveryBroker::new(shared, runtime, cancel);
+        let broker = DeliveryBroker::new(shared, cancel);
         let service = Arc::new(DeliveryService::new(broker.clone(), Arc::clone(&receipts))?);
         Ok(Self {
             service,

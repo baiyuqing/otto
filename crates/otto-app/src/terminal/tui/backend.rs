@@ -14,20 +14,6 @@ use otto_runtime::app::{Controller, Info, ModelSummary};
 use otto_runtime::sandbox::config_edit::SandboxChange;
 use otto_runtime::subagent::record::{ListQuery, ListResult, TaskRow};
 
-/// Events read per request; the server default and maximum.
-pub(super) const WORKFLOW_EVENTS_LIMIT: usize = 200;
-
-/// Bounded single-line rendering of untrusted workflow configuration.
-pub(super) fn workflow_display_text(value: &str) -> String {
-    value
-        .chars()
-        .take(256)
-        .map(|c| if c.is_control() { ' ' } else { c })
-        .collect::<String>()
-        .trim()
-        .to_owned()
-}
-
 mod local;
 mod local_command;
 mod local_status;
@@ -64,26 +50,6 @@ pub(crate) enum Request {
     SandboxPath(String),
     Agents(ListQuery),
     ObserverSnapshot,
-    /// The workspace's workflow runs, newest first; `limit` 0 reads counts only.
-    WorkflowRuns {
-        limit: usize,
-    },
-    WorkflowRun(String),
-    /// One step's on-demand detail.
-    WorkflowStep {
-        run: String,
-        step: String,
-    },
-    /// The current attempt's activity of one step.
-    WorkflowTranscript {
-        run: String,
-        step: String,
-    },
-    /// Run events with a sequence number greater than `after` (one page).
-    WorkflowEvents {
-        run: String,
-        after: i64,
-    },
     AgentDetail {
         parent: String,
         id: String,
@@ -91,7 +57,6 @@ pub(crate) enum Request {
     ApprovalSnapshot,
     ApprovalActivity,
     Management(otto_runtime::app::management::Request),
-    Workflows,
     Command(Command),
 }
 
@@ -169,25 +134,6 @@ pub(crate) enum Reply {
     SandboxPath(String),
     Agents(ListResult),
     ObserverSnapshot(otto_runtime::subagent::tasks::observed::ObserverSnapshot),
-    WorkflowRuns(otto_runtime::workflow::observer::RunList),
-    WorkflowRun {
-        run: String,
-        detail: Option<otto_runtime::workflow::observer::RunDetail>,
-    },
-    WorkflowStep {
-        run: String,
-        step: String,
-        detail: Option<otto_runtime::workflow::observer::StepDetail>,
-    },
-    WorkflowTranscript {
-        run: String,
-        step: String,
-        transcript: Option<otto_runtime::workflow::observer::StepTranscript>,
-    },
-    WorkflowEvents {
-        run: String,
-        page: Option<otto_runtime::workflow::observer::EventPage>,
-    },
     AgentDetail {
         row: TaskRow,
         history: Vec<Message>,
@@ -197,7 +143,6 @@ pub(crate) enum Reply {
     ApprovalActivity(otto_runtime::approval::ApprovalActivity),
     Steering(Vec<otto_core::agent::steering::Message>),
     Management(otto_runtime::app::management::Reply),
-    Workflows(otto_http_client::WorkflowDefinitions),
     Operation {
         message: String,
         info: Info,
@@ -326,5 +271,3 @@ mod remote_route_tests;
 mod remote_tests;
 #[cfg(test)]
 mod tests;
-#[cfg(test)]
-mod workflow_tests;

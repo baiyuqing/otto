@@ -28,14 +28,7 @@ async fn a_persisted_workspace_reloads_at_startup_and_is_listed() {
         loaded: tokio::sync::Mutex::new(BTreeMap::new()),
     };
     first_run
-        .load(
-            &workspace_path,
-            &shared,
-            &runtime,
-            &cancel,
-            &mut stderr,
-            true,
-        )
+        .load(&workspace_path, &shared, &cancel, &mut stderr, true)
         .await
         .expect("load and persist");
 
@@ -48,7 +41,7 @@ async fn a_persisted_workspace_reloads_at_startup_and_is_listed() {
         config_path: PathBuf::new(),
         loaded: tokio::sync::Mutex::new(BTreeMap::new()),
     });
-    load_persisted_workspaces(&restarted, &shared, &runtime, &cancel, &mut stderr).await;
+    load_persisted_workspaces(&restarted, &shared, &cancel, &mut stderr).await;
     let factory = ServeFactory {
         workspaces: restarted,
         delivery: None,
@@ -81,7 +74,6 @@ async fn a_listed_path_outside_current_roots_is_skipped_others_load() {
     let outside = tempfile::tempdir().expect("outside");
     let outside_path = canonical_directory(outside.path()).expect("canonical");
     let shared = otto_runtime::fixtures::shared_with_offline_sandbox(home.path());
-    let runtime = runtime_for(&shared);
     let home_str = home.path().to_str().expect("utf-8 home");
     add_to_workspace_list(home_str, &admitted.to_string_lossy()).expect("add admitted");
     add_to_workspace_list(home_str, &outside_path.to_string_lossy()).expect("add outside");
@@ -95,7 +87,7 @@ async fn a_listed_path_outside_current_roots_is_skipped_others_load() {
     };
     let cancel = CancellationToken::new();
     let mut stderr = Vec::new();
-    load_persisted_workspaces(&workspaces, &shared, &runtime, &cancel, &mut stderr).await;
+    load_persisted_workspaces(&workspaces, &shared, &cancel, &mut stderr).await;
 
     let loaded = workspaces.loaded.lock().await;
     assert!(loaded.contains_key(&admitted.to_string_lossy().into_owned()));
@@ -122,7 +114,6 @@ async fn a_deleted_persisted_directory_is_skipped_with_a_warning() {
     let sessions = tempfile::tempdir().expect("sessions");
     let missing = home.path().join("does-not-exist");
     let shared = otto_runtime::fixtures::shared_with_offline_sandbox(home.path());
-    let runtime = runtime_for(&shared);
     add_to_workspace_list(
         home.path().to_str().expect("utf-8 home"),
         &missing.to_string_lossy(),
@@ -138,7 +129,7 @@ async fn a_deleted_persisted_directory_is_skipped_with_a_warning() {
     };
     let cancel = CancellationToken::new();
     let mut stderr = Vec::new();
-    load_persisted_workspaces(&workspaces, &shared, &runtime, &cancel, &mut stderr).await;
+    load_persisted_workspaces(&workspaces, &shared, &cancel, &mut stderr).await;
 
     assert!(workspaces.loaded.lock().await.is_empty());
     let warning = String::from_utf8(stderr).expect("utf-8");
@@ -159,7 +150,6 @@ async fn an_unparsable_workspace_list_file_warns_and_is_left_unchanged() {
     let startup_path = canonical_directory(startup.path()).expect("canonical");
     let sessions = tempfile::tempdir().expect("sessions");
     let shared = otto_runtime::fixtures::shared_with_offline_sandbox(home.path());
-    let runtime = runtime_for(&shared);
     let home_str = home.path().to_str().expect("utf-8 home");
     std::fs::create_dir_all(home.path().join(".otto")).expect(".otto dir");
     let garbage = b"not json".to_vec();
@@ -174,7 +164,7 @@ async fn an_unparsable_workspace_list_file_warns_and_is_left_unchanged() {
     };
     let cancel = CancellationToken::new();
     let mut stderr = Vec::new();
-    load_persisted_workspaces(&workspaces, &shared, &runtime, &cancel, &mut stderr).await;
+    load_persisted_workspaces(&workspaces, &shared, &cancel, &mut stderr).await;
 
     assert!(workspaces.loaded.lock().await.is_empty());
     let warning = String::from_utf8(stderr).expect("utf-8");
@@ -193,7 +183,6 @@ async fn the_startup_workspace_is_never_persisted_and_duplicate_adds_collapse() 
     let startup_path = canonical_directory(startup.path()).expect("canonical");
     let sessions = tempfile::tempdir().expect("sessions");
     let shared = otto_runtime::fixtures::shared_with_offline_sandbox(home.path());
-    let runtime = runtime_for(&shared);
     let cancel = CancellationToken::new();
     let mut stderr = Vec::new();
     let startup_host = dummy_host(&startup_path, sessions.path());
@@ -209,7 +198,7 @@ async fn the_startup_workspace_is_never_persisted_and_duplicate_adds_collapse() 
     };
 
     let (_, newly_loaded) = workspaces
-        .load(&startup_path, &shared, &runtime, &cancel, &mut stderr, true)
+        .load(&startup_path, &shared, &cancel, &mut stderr, true)
         .await
         .expect("load the already-loaded startup workspace");
     assert!(!newly_loaded);

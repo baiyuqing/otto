@@ -42,8 +42,6 @@ pub mod turn;
 mod turn_routes;
 mod turn_runner;
 mod wake_replies;
-mod workflow_observer;
-pub mod workflows;
 mod workspace_factory;
 pub mod workspaces;
 
@@ -398,9 +396,6 @@ impl Server {
 
     /// Cancels every in-flight turn, then closes every open controller.
     pub async fn close(&self) -> Result<(), String> {
-        for controller in self.factory.workflow_controllers().await {
-            controller.close().await;
-        }
         let sessions: Vec<Arc<OpenSession>> = {
             let mut map = self
                 .sessions
@@ -569,14 +564,6 @@ pub(crate) fn api_routes() -> OperationRoutes {
         .add(Op::SessionStreamHead, session_stream::head)
         .add(Op::SessionTurnStreamRead, session_stream::turn_read)
         .add(Op::SessionTurnStreamHead, session_stream::turn_head)
-        .add(Op::ObserverWorkflowList, workflow_observer::list)
-        .add(Op::ObserverWorkflowGet, workflow_observer::get)
-        .add(Op::ObserverWorkflowStep, workflow_observer::step)
-        .add(
-            Op::ObserverWorkflowTranscript,
-            workflow_observer::transcript,
-        )
-        .add(Op::ObserverWorkflowEvents, workflow_observer::events)
         .add(Op::SessionDeliveryGet, delivery::get)
         .add(Op::SessionTaskGet, tasks::get)
         .add(Op::SessionTaskCancel, tasks::cancel)
@@ -600,16 +587,6 @@ pub(crate) fn api_routes() -> OperationRoutes {
         .add(Op::ScheduleDelivered, schedule::delivered)
         .add(Op::TaskList, agents::list)
         .add(Op::TaskGet, agents::get)
-        .add(Op::SessionWorkflowDefinitions, workflows::definitions)
-        .add(Op::WorkflowList, workflows::list)
-        .add(Op::WorkflowStart, workflows::start)
-        .add(Op::WorkflowGet, workflows::get)
-        .add(Op::WorkflowEvents, workflows::events)
-        .add(Op::WorkflowResume, workflows::resume)
-        .add(Op::WorkflowFork, workflows::fork)
-        .add(Op::WorkflowCancel, workflows::cancel)
-        .add(Op::WorkflowRequestApprove, workflows::approve)
-        .add(Op::WorkflowRequestReject, workflows::reject)
         .add(Op::WorkspaceList, workspaces::list)
         .add(Op::WorkspaceRegister, workspaces::register)
         .add(Op::WorkspaceRemove, workspaces::remove)

@@ -48,23 +48,6 @@ impl App {
             self.surfaces.top_mut()?.state = interaction::State::new(&view);
             return None;
         }
-        if matches!(&self.screen, Screen::Workflow(_)) && !self.has_surface() {
-            // Observer entry keys and cancellation retain their meaning while
-            // the workflow page is open.
-            if self.observer.bindings.toggle(key) || self.observer.bindings.open(key) {
-                self.workflow_close();
-                self.open_observer();
-                return None;
-            }
-            if !super::super::input::is_ctrl_c(key) {
-                if self.observer.bindings.workflow(key) {
-                    self.workflow_close();
-                } else {
-                    self.workflow_key(key.code);
-                }
-                return None;
-            }
-        }
         if self
             .surfaces
             .top()
@@ -165,16 +148,6 @@ impl App {
                 }
             }
             return self.actions.pop_front();
-        }
-        if self.observer.bindings.workflow(key) {
-            if !self.has_surface() {
-                if matches!(&self.screen, Screen::Workflow(_)) {
-                    self.workflow_close();
-                } else {
-                    self.workflow_open();
-                }
-            }
-            return None;
         }
         if self.observer.bindings.toggle(key) {
             if matches!(&self.screen, Screen::Observer) {

@@ -5,7 +5,7 @@ The [repository rules](../../AGENTS.md) apply. Use the
 [package contracts](../../docs/development/architecture.md#package-boundaries).
 
 - Scope: the `otto serve` HTTP/SSE frontend: routes, listeners, TLS,
-  authentication middleware, workspaces, tasks, timers, workflows and
+  authentication middleware, workspaces, tasks, timers and
   schedule routes. Entry point: `src/lib.rs` (`otto_http_server::Server`).
 - Dependencies are one-way: `otto-core` <- `otto-runtime` <- `otto-http-server`. This
   crate imports `otto-runtime` and `otto-core` only. It never imports `otto-acp` or

@@ -48,7 +48,6 @@ async fn delivery_factory_preflight_and_apply_bind_source_before_effect_capabili
     builder.sandbox_environment = Some(Vec::new());
     let host = Arc::new(WorkspaceHost {
         builder: Arc::new(builder),
-        runtime: Runtime::default(),
         delivery_setup: None,
         reloader: None,
     });
@@ -62,12 +61,10 @@ async fn delivery_factory_preflight_and_apply_bind_source_before_effect_capabili
             host,
         )])),
     });
-    let runtime = otto_runtime::fixtures::initial_runtime(&workspaces.startup_host.builder);
     let manager = Arc::new(
         DeliveryManager::open(
             &home.path().to_string_lossy(),
             &shared,
-            runtime,
             CancellationToken::new(),
         )
         .expect("manager"),
@@ -138,11 +135,9 @@ async fn delivery_manager_owns_private_receipts_status_and_shutdown() {
         config_path: PathBuf::new(),
         loaded: tokio::sync::Mutex::new(BTreeMap::new()),
     });
-    let runtime = otto_runtime::fixtures::initial_runtime(&workspaces.startup_host.builder);
     let manager = DeliveryManager::open(
         &home.path().to_string_lossy(),
         &shared,
-        runtime,
         CancellationToken::new(),
     )
     .expect("manager");
@@ -210,7 +205,6 @@ async fn delivery_manager_owns_private_receipts_status_and_shutdown() {
     let restarted = DeliveryManager::open(
         &home.path().to_string_lossy(),
         &shared,
-        otto_runtime::fixtures::initial_runtime(&workspaces.startup_host.builder),
         CancellationToken::new(),
     )
     .expect("restarted manager");
@@ -238,13 +232,11 @@ async fn the_delivery_factory_is_installed_exactly_once_for_later_parent_runners
     );
 
     // Serve's order: the manager opens, the slot is installed, and every
-    // later parent runner -- the workflow controller included -- composes
-    // the same tools.
+    // later parent runner composes the same tools.
     let manager = Arc::new(
         DeliveryManager::open(
             &home.path().to_string_lossy(),
             &shared,
-            otto_runtime::fixtures::initial_runtime(&host.builder),
             CancellationToken::new(),
         )
         .expect("manager"),
@@ -278,11 +270,7 @@ async fn delivery_broker_refuses_unadmitted_target_before_loading_a_host() {
         config_path: PathBuf::new(),
         loaded: tokio::sync::Mutex::new(BTreeMap::new()),
     });
-    let broker = DeliveryBroker::new(
-        &shared,
-        otto_runtime::fixtures::initial_runtime(&workspaces.startup_host.builder),
-        CancellationToken::new(),
-    );
+    let broker = DeliveryBroker::new(&shared, CancellationToken::new());
     broker.attach_workspaces(&workspaces);
 
     let error = otto_runtime::delivery::Preflight::preview(

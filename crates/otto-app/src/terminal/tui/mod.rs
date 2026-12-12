@@ -38,7 +38,6 @@ mod transcript_selection;
 #[cfg(test)]
 mod transcript_selection_tests;
 mod widgets;
-mod workflow_observer;
 
 use std::future::Future;
 use std::io;
@@ -222,7 +221,7 @@ async fn run_app<B: Backend>(
     app.refresh_steering();
     let mut updates: Option<(
         Arc<dyn otto_core::mailbox::Mailbox>,
-        otto_runtime::runtime::workflow_notifications::Updates,
+        otto_runtime::runtime::mailbox_updates::Updates,
     )> = None;
     let mut notices = controller.notices_changed();
     let mut tick = tokio::time::interval(std::time::Duration::from_millis(500));
@@ -259,8 +258,7 @@ async fn run_app<B: Backend>(
                     .as_ref()
                     .is_none_or(|(held, _)| !Arc::ptr_eq(held, &tasks)) =>
             {
-                let receiver =
-                    otto_runtime::runtime::workflow_notifications::updates(tasks.as_ref());
+                let receiver = otto_runtime::runtime::mailbox_updates::updates(tasks.as_ref());
                 updates = Some((Arc::clone(&tasks), receiver));
             }
             None => updates = None,
@@ -325,7 +323,6 @@ async fn run_app<B: Backend>(
             }
             IdleEvent::Animation => {
                 app.poll_observer();
-                app.poll_workflow();
                 render::animation_tick(&mut app)
             }
             IdleEvent::FeaturesTick => {

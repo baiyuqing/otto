@@ -63,7 +63,6 @@ impl App {
             )
         ) {
             self.session_changes.insert((surface, g));
-            self.workflow_invalidate_reads();
         }
         let ticket = self.ticket(surface, g);
         if let Request::Command(backend::Command::AdmitLocalInput { input_id, .. }) = &request {

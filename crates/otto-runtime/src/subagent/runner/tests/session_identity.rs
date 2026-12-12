@@ -76,14 +76,7 @@ async fn session_info_concurrent_children_have_distinct_stable_own_ids() {
                 let store = otto_session::Store::create_child_lazy(
                     &parent,
                     &format!("{task_id}-{session_id}"),
-                    otto_core::session::Header {
-                        id: session_id.into(),
-                        workspace: parent.parent().unwrap().to_string_lossy().into_owned(),
-                        provider: "openai-compatible".into(),
-                        model: "test-model".into(),
-                        created_at: chrono::Utc::now(),
-                        ..Default::default()
-                    },
+                    crate::fixtures::header(session_id, parent.parent().unwrap()),
                 )
                 .map_err(|error| error.to_string())?;
                 let path =

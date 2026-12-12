@@ -15,14 +15,7 @@ async fn agent_records_the_spawning_tool_call_in_the_child_task_spec() {
         let store = otto_session::Store::create_child_lazy(
             &parent,
             &name,
-            otto_core::session::Header {
-                id: "child".into(),
-                workspace: parent.parent().expect("dir").to_string_lossy().into_owned(),
-                provider: "openai-compatible".into(),
-                model: "test-model".into(),
-                created_at: chrono::Utc::now(),
-                ..otto_core::session::Header::default()
-            },
+            crate::fixtures::header("child", parent.parent().expect("dir")),
         )
         .expect("child store");
         let path = otto_session::Store::child_path(&parent, &name);

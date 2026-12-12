@@ -15,14 +15,10 @@ use otto_session::Store;
 static NEXT: AtomicUsize = AtomicUsize::new(0);
 
 fn header(workspace: &Path) -> Header {
-    Header {
-        id: format!("conformance-{}", NEXT.fetch_add(1, Ordering::Relaxed)),
-        workspace: workspace.to_string_lossy().into_owned(),
-        provider: "openai-compatible".into(),
-        model: "test-model".into(),
-        created_at: chrono::Utc::now(),
-        ..Header::default()
-    }
+    otto_runtime::fixtures::header(
+        format!("conformance-{}", NEXT.fetch_add(1, Ordering::Relaxed)),
+        workspace,
+    )
 }
 
 fn reopen_store(store: Store) -> Store {

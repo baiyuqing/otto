@@ -17,7 +17,6 @@ use otto_core::agent::{Agent, Options};
 use otto_core::config::endpoint::TrustedEndpoint;
 use otto_core::model::ToolDefinition;
 use otto_core::operation::OperationControl;
-use otto_core::session::Header;
 use otto_core::tool::{ToolCall, ToolExecution, ToolExecutor, ToolResult};
 use otto_runtime::fixtures::scripted_provider::{Script, serve, text_reply};
 use otto_runtime::provider::openaicompat;
@@ -74,14 +73,7 @@ impl Fixture {
         Arc::new(
             Store::create(
                 root,
-                Header {
-                    id: "retraction-notices".into(),
-                    workspace: self.workspace.path().to_string_lossy().into_owned(),
-                    provider: "openai-compatible".into(),
-                    model: "test-model".into(),
-                    created_at: Utc::now(),
-                    ..Header::default()
-                },
+                otto_runtime::fixtures::header("retraction-notices", self.workspace.path()),
             )
             .expect("create session"),
         )

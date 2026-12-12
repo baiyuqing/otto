@@ -230,14 +230,7 @@ fn child_store(
     let store = otto_session::Store::create_child_lazy_with_driver(
         parent,
         &name,
-        otto_core::session::Header {
-            id: "child".into(),
-            workspace: parent.parent().expect("dir").to_string_lossy().into_owned(),
-            provider: "openai-compatible".into(),
-            model: "test-model".into(),
-            created_at: Utc::now(),
-            ..otto_core::session::Header::default()
-        },
+        crate::fixtures::header("child", parent.parent().expect("dir")),
         driver,
     )
     .expect("child store");
@@ -333,14 +326,7 @@ fn interrupted_fixture_with_capabilities(
     let store = otto_session::Store::create_child_lazy(
         parent,
         &name,
-        otto_core::session::Header {
-            id: "child".into(),
-            workspace: parent.parent().expect("dir").to_string_lossy().into_owned(),
-            provider: "openai-compatible".into(),
-            model: "test-model".into(),
-            created_at: Utc::now(),
-            ..otto_core::session::Header::default()
-        },
+        crate::fixtures::header("child", parent.parent().expect("dir")),
     )
     .expect("child store");
 

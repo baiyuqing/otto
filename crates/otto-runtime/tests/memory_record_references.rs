@@ -3,7 +3,6 @@
 //! Every fixture record carries `RECORD_TEXT_MARKER`; the assertions search
 //! the session file bytes for it.
 
-use std::path::Path;
 use std::sync::Arc;
 
 use otto_core::agent::memory::{
@@ -14,8 +13,8 @@ use otto_core::config::endpoint::TrustedEndpoint;
 use otto_core::model::{Block, FinishReason, Message, Role, ToolDefinition};
 use otto_core::operation::OperationControl;
 use otto_core::session::{
-    CompactionCheckpoint, CompactionDetails, Header, MemoryRecordRef, MemoryReferenceCoverage,
-    Session, encode_memory_recall,
+    CompactionCheckpoint, CompactionDetails, MemoryRecordRef, MemoryReferenceCoverage, Session,
+    encode_memory_recall,
 };
 use otto_core::tool::{ToolCall, ToolExecution, ToolExecutor, ToolResult};
 use otto_runtime::fixtures::scripted_provider::{Script, serve, text_reply};
@@ -27,17 +26,6 @@ use tokio_util::sync::CancellationToken;
 const RECORD_TEXT_MARKER: &str = "MARKER-7f3a-record-text";
 const RECORD_KIND_MARKER: &str = "kind-marker-5c1d";
 const RECORD_KEY_MARKER: &str = "key-marker-9b42";
-
-fn header(workspace: &Path) -> Header {
-    Header {
-        id: "memory-record-references".into(),
-        workspace: workspace.to_string_lossy().into_owned(),
-        provider: "openai-compatible".into(),
-        model: "test-model".into(),
-        created_at: chrono::Utc::now(),
-        ..Header::default()
-    }
-}
 
 fn message(id: &str, role: Role, text: &str) -> Message {
     let finish_reason = (role == Role::Assistant).then_some(FinishReason::Stop);
@@ -66,7 +54,11 @@ fn session_file_text(path: &str) -> String {
 async fn store_persists_recall_entries_and_checkpoint_references_without_text_across_a_reopen() {
     let root = tempfile::tempdir().expect("root");
     let workspace = tempfile::tempdir().expect("workspace");
-    let store = Store::create(root.path(), header(workspace.path())).expect("create");
+    let store = Store::create(
+        root.path(),
+        otto_runtime::fixtures::header("memory-record-references", workspace.path()),
+    )
+    .expect("create");
     let first_turn = [reference("rec-a", Some("1")), reference("rec-b", None)];
     let second_turn = [reference("rec-c", None)];
 
@@ -211,7 +203,13 @@ async fn agent_turn_persists_recalled_record_id_and_revision_but_sends_the_text_
         .expect("trust the loopback origin");
     let root = tempfile::tempdir().expect("root");
     let workspace = tempfile::tempdir().expect("workspace");
-    let store = Arc::new(Store::create(root.path(), header(workspace.path())).expect("create"));
+    let store = Arc::new(
+        Store::create(
+            root.path(),
+            otto_runtime::fixtures::header("memory-record-references", workspace.path()),
+        )
+        .expect("create"),
+    );
     let path = store.path();
     let agent = Agent::new(
         openaicompat::Client::new_trusted(&endpoint, "key"),

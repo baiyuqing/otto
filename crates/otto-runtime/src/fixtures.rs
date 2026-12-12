@@ -46,6 +46,19 @@ pub fn workspace_dir(name: &str) -> String {
     path.to_str().expect("utf-8 path").to_owned()
 }
 
+/// A session header for provider `openai-compatible` and model `test-model`
+/// in `workspace`, created now.
+pub fn header(id: impl Into<String>, workspace: impl AsRef<Path>) -> otto_core::session::Header {
+    otto_core::session::Header {
+        id: id.into(),
+        workspace: workspace.as_ref().to_string_lossy().into_owned(),
+        provider: "openai-compatible".into(),
+        model: "test-model".into(),
+        created_at: chrono::Utc::now(),
+        ..otto_core::session::Header::default()
+    }
+}
+
 pub fn config() -> File {
     let mut providers = std::collections::BTreeMap::new();
     for (name, model, key_env) in [

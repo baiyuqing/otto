@@ -13,7 +13,6 @@ use otto_core::agent::{Agent, CompactionSettings, Options};
 use otto_core::config::endpoint::TrustedEndpoint;
 use otto_core::model::{InputProvenance, InputSource, ToolDefinition};
 use otto_core::operation::OperationControl;
-use otto_core::session::Header;
 use otto_core::tool::{ToolCall, ToolExecution, ToolExecutor, ToolResult};
 use otto_runtime::fixtures::scripted_provider::{
     Script, serve, summary_reply, text_reply, tool_call_reply,
@@ -62,14 +61,7 @@ fn fixture(root: &std::path::Path, replies: Vec<String>) -> Fixture {
     let store = Arc::new(
         Store::create(
             root,
-            Header {
-                id: "not-in-request".into(),
-                workspace: workspace.path().to_string_lossy().into_owned(),
-                provider: "openai-compatible".into(),
-                model: "test-model".into(),
-                created_at: Utc::now(),
-                ..Header::default()
-            },
+            otto_runtime::fixtures::header("not-in-request", workspace.path()),
         )
         .expect("create session"),
     );

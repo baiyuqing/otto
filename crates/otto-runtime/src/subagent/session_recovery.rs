@@ -522,14 +522,7 @@ mod tests {
         let child = otto_session::Store::create_child_lazy(
             parent,
             &format!("{task_id}-child"),
-            otto_core::session::Header {
-                id: "child".into(),
-                workspace: workspace.to_string_lossy().into_owned(),
-                provider: "openai-compatible".into(),
-                model: "test-model".into(),
-                created_at: chrono::Utc::now(),
-                ..otto_core::session::Header::default()
-            },
+            crate::fixtures::header("child", workspace),
         )
         .expect("create child");
         child
@@ -657,14 +650,7 @@ mod tests {
         let child = otto_session::Store::create_child_lazy(
             &parent_path,
             "t1-child",
-            otto_core::session::Header {
-                id: "child".into(),
-                workspace: workspace.to_string_lossy().into_owned(),
-                provider: "openai-compatible".into(),
-                model: "test-model".into(),
-                created_at: chrono::Utc::now(),
-                ..otto_core::session::Header::default()
-            },
+            crate::fixtures::header("child", workspace),
         )
         .expect("create child");
         child

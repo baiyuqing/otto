@@ -17,13 +17,8 @@ use otto_session::Store;
 
 fn header(workspace: &Path) -> Header {
     Header {
-        id: "550e8400-e29b-41d4-a716-446655440000".into(),
-        workspace: workspace.to_string_lossy().into_owned(),
-        provider: "openai-compatible".into(),
         profile: "local".into(),
-        model: "test-model".into(),
-        created_at: chrono::Utc::now(),
-        ..Header::default()
+        ..otto_runtime::fixtures::header("550e8400-e29b-41d4-a716-446655440000", workspace)
     }
 }
 

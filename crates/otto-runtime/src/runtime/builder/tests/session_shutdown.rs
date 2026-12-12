@@ -160,14 +160,7 @@ fn child_store(parent: &Path, task_id: &str) -> (crate::subagent::runner::Transc
     let store = Store::create_child_lazy(
         parent,
         &name,
-        Header {
-            id: "child".into(),
-            workspace: parent.parent().expect("dir").to_string_lossy().into_owned(),
-            provider: "openai-compatible".into(),
-            model: "test-model".into(),
-            created_at: Utc::now(),
-            ..Header::default()
-        },
+        crate::fixtures::header("child", parent.parent().expect("dir")),
     )
     .expect("child store");
     let path = Store::child_path(parent, &name);

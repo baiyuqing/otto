@@ -128,14 +128,7 @@ async fn with_lease_guard_refuses_a_tool_call_once_the_session_lease_is_lost() {
     let tmp = tempfile::tempdir().expect("tmp");
     let lease = otto_session::lease::Lease::for_test(tmp.path());
     lease.mark_lost_for_test("test fence");
-    let header = Header {
-        id: "session-1".to_string(),
-        workspace: tmp.path().to_string_lossy().into_owned(),
-        provider: "openai-compatible".to_string(),
-        model: "test-model".to_string(),
-        created_at: Utc::now(),
-        ..Header::default()
-    };
+    let header = crate::fixtures::header("session-1", tmp.path());
     let store = Store::create_lazy(tmp.path().join("sessions"), header).expect("store");
     store.set_lease_check(Arc::clone(&lease) as Arc<dyn otto_session::WriterOwnership>);
     let session = SharedSession::new(Arc::new(store));

@@ -284,18 +284,7 @@ async fn resume_of_a_task_already_resumed_and_running_again_is_rejected() {
     let store = otto_session::Store::create_child_lazy(
         &parent_path,
         "t1-child",
-        otto_core::session::Header {
-            id: "child".into(),
-            workspace: parent_path
-                .parent()
-                .expect("dir")
-                .to_string_lossy()
-                .into_owned(),
-            provider: "openai-compatible".into(),
-            model: "test-model".into(),
-            created_at: Utc::now(),
-            ..otto_core::session::Header::default()
-        },
+        crate::fixtures::header("child", parent_path.parent().expect("dir")),
     )
     .expect("child store");
 

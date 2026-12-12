@@ -18,14 +18,7 @@ async fn a_child_store_refuses_to_append_after_the_parent_lease_is_lost() {
     let lease = otto_session::lease::Lease::for_test(workspace.path());
     let store = otto_session::Store::create(
         root.path(),
-        otto_core::session::Header {
-            id: "parent".into(),
-            workspace: workspace.path().to_string_lossy().into_owned(),
-            provider: "openai-compatible".into(),
-            model: "test-model".into(),
-            created_at: chrono::Utc::now(),
-            ..otto_core::session::Header::default()
-        },
+        crate::fixtures::header("parent", workspace.path()),
     )
     .expect("parent");
     store.set_lease_check(Arc::clone(&lease) as Arc<dyn otto_session::WriterOwnership>);
@@ -59,14 +52,7 @@ async fn children_of_a_session_file_are_written_beside_it() {
     let workspace = tempfile::tempdir().expect("workspace");
     let store = otto_session::Store::create(
         root.path(),
-        otto_core::session::Header {
-            id: "parent".into(),
-            workspace: workspace.path().to_string_lossy().into_owned(),
-            provider: "openai-compatible".into(),
-            model: "test-model".into(),
-            created_at: chrono::Utc::now(),
-            ..otto_core::session::Header::default()
-        },
+        crate::fixtures::header("parent", workspace.path()),
     )
     .expect("parent");
     let parent_path = store.path();
@@ -172,17 +158,6 @@ fn the_workspace_scope_is_derived_from_the_path_without_an_override() {
 // margin and calls `libc::_exit(75)` mid-test. `Prepared::prepare`'s
 // 7L/6 takeover wait is therefore about 7s per test.
 // -----------------------------------------------------------------
-
-fn recovery_test_header(workspace: &Path) -> otto_core::session::Header {
-    otto_core::session::Header {
-        id: "parent".into(),
-        workspace: workspace.to_string_lossy().into_owned(),
-        provider: "openai-compatible".into(),
-        model: "test-model".into(),
-        created_at: chrono::Utc::now(),
-        ..otto_core::session::Header::default()
-    }
-}
 
 fn recovery_dangling_call(id: &str, name: &str) -> otto_core::model::Message {
     otto_core::model::Message {
@@ -314,8 +289,9 @@ fn a_takeover_with_a_dangling_call_and_an_interrupted_child_pushes_one_recovery_
     let session_root = root.path().join("sessions");
     std::fs::create_dir_all(&session_root).expect("create session root");
 
-    let parent = otto_session::Store::create(&session_root, recovery_test_header(&workspace))
-        .expect("create parent");
+    let parent =
+        otto_session::Store::create(&session_root, crate::fixtures::header("parent", &workspace))
+            .expect("create parent");
     parent
         .append_message(&recovery_dangling_call("call-1", "read"))
         .expect("append dangling call");
@@ -346,14 +322,7 @@ fn a_takeover_with_a_dangling_call_and_an_interrupted_child_pushes_one_recovery_
     let child = otto_session::Store::create_child_lazy(
         &parent_path,
         "t1-child",
-        otto_core::session::Header {
-            id: "child".into(),
-            workspace: workspace.to_string_lossy().into_owned(),
-            provider: "openai-compatible".into(),
-            model: "test-model".into(),
-            created_at: chrono::Utc::now(),
-            ..otto_core::session::Header::default()
-        },
+        crate::fixtures::header("child", workspace),
     )
     .expect("create child");
     child
@@ -434,8 +403,9 @@ fn a_plain_reopen_after_process_loss_notifies_and_marks_children_interrupted() {
     let session_root = root.path().join("sessions");
     std::fs::create_dir_all(&session_root).expect("create session root");
 
-    let parent = otto_session::Store::create(&session_root, recovery_test_header(&workspace))
-        .expect("create parent");
+    let parent =
+        otto_session::Store::create(&session_root, crate::fixtures::header("parent", &workspace))
+            .expect("create parent");
     parent
         .append_custom_entry(
             otto_core::session::TURN_CUSTOM_TYPE,
@@ -454,14 +424,7 @@ fn a_plain_reopen_after_process_loss_notifies_and_marks_children_interrupted() {
     let child = otto_session::Store::create_child_lazy(
         &parent_path,
         "t1-child",
-        otto_core::session::Header {
-            id: "child".into(),
-            workspace: workspace.to_string_lossy().into_owned(),
-            provider: "openai-compatible".into(),
-            model: "test-model".into(),
-            created_at: chrono::Utc::now(),
-            ..otto_core::session::Header::default()
-        },
+        crate::fixtures::header("child", workspace),
     )
     .expect("create child");
     child
@@ -517,8 +480,9 @@ fn a_takeover_with_no_dangling_state_and_no_children_pushes_nothing() {
     let session_root = root.path().join("sessions");
     std::fs::create_dir_all(&session_root).expect("create session root");
 
-    let parent = otto_session::Store::create(&session_root, recovery_test_header(&workspace))
-        .expect("create parent");
+    let parent =
+        otto_session::Store::create(&session_root, crate::fixtures::header("parent", &workspace))
+            .expect("create parent");
     parent
         .append_message(&recovery_assistant_text("all done"))
         .expect("append finished turn");
@@ -559,8 +523,9 @@ fn a_second_build_subagents_for_the_same_store_pushes_nothing_more() {
     let session_root = root.path().join("sessions");
     std::fs::create_dir_all(&session_root).expect("create session root");
 
-    let parent = otto_session::Store::create(&session_root, recovery_test_header(&workspace))
-        .expect("create parent");
+    let parent =
+        otto_session::Store::create(&session_root, crate::fixtures::header("parent", &workspace))
+            .expect("create parent");
     parent
         .append_message(&recovery_dangling_call("call-1", "read"))
         .expect("append dangling call");

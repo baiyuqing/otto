@@ -61,30 +61,28 @@ pub struct WorkspaceSandbox {
 /// Shared by `run`'s startup composition and `load_workspace`, so a workspace
 /// admitted after startup gets the same `--sandbox` override, `/approve`
 /// support, and `/sandbox reload` wiring as the startup workspace.
-/// `elevate` gates `bash_approvals`; `sandbox_settings`, `config_path`,
-/// `explicit_config`, `driver_override`, and `api_key_env` are inputs the two
-/// callers resolve differently (startup from CLI flags and a resumed
-/// session's metadata, `load_workspace` from `Shared` alone), so they stay
-/// parameters rather than being resolved inside this function.
-#[allow(clippy::too_many_arguments)]
+/// `elevate` gates `bash_approvals`. `sandbox_settings` and `api_key_env` are
+/// inputs the callers resolve differently (startup from CLI flags and a
+/// resumed session's metadata, `load_workspace` from `Shared` alone), so they
+/// stay parameters. The configuration path, `explicit_config` and the
+/// `--sandbox` override come from `builder.shared`, which every caller built
+/// from the same values.
 pub async fn compose_workspace_sandbox(
     builder: &mut Builder,
     sandbox_settings: &SandboxSettings,
-    config_path: &Path,
-    explicit_config: bool,
-    driver_override: Option<&str>,
     api_key_env: &str,
     elevate: bool,
     cancel: &CancellationToken,
     stderr: &mut (dyn Write + Send),
 ) -> WorkspaceSandbox {
+    let provider_names = sandbox_provider_environment_names(&builder.config, api_key_env);
     let open_options = OpenOptions {
         settings: settings_from_config(sandbox_settings),
         workspace: builder.workspace_path.clone(),
         shell: builder.shell.clone(),
         home: builder.home.clone(),
         host_entries: builder.host_entries.clone(),
-        provider_names: sandbox_provider_environment_names(&builder.config, api_key_env),
+        provider_names: provider_names.clone(),
         managed_worktrees: crate::sandbox::worktrees::managed(Path::new(&builder.workspace_path)),
     };
     let sandbox = normalize_sandbox_runtime(open_sandbox_runtime(&open_options, cancel).await);
@@ -113,7 +111,7 @@ pub async fn compose_workspace_sandbox(
     if sandbox_info.mode == crate::sandbox::info::SandboxMode::Seatbelt {
         let elevated_environment = resolve_environment(&EnvironmentOptions {
             host_entries: builder.host_entries.clone(),
-            provider_names: sandbox_provider_environment_names(&builder.config, api_key_env),
+            provider_names,
             allow_names: sandbox_settings.allow_env.clone(),
             private_directories: None,
         });
@@ -158,9 +156,9 @@ pub async fn compose_workspace_sandbox(
     let reloader = (had_executor && builder.effective_sandbox_info().bash_available).then(|| {
         Arc::new(SandboxReloader {
             control: Arc::clone(&control),
-            config_path: config_path.to_path_buf(),
-            explicit_config,
-            driver_override: driver_override.map(str::to_string),
+            config_path: builder.config_path.clone(),
+            explicit_config: builder.explicit_config,
+            driver_override: builder.sandbox_driver_override.clone(),
             api_key_env: api_key_env.to_string(),
             reopen: open_options,
             cancel: cancel.child_token(),

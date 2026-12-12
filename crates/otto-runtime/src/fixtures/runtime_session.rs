@@ -340,9 +340,6 @@ async fn start(
     let sandbox = startup::compose_workspace_sandbox(
         &mut builder,
         &composed.sandbox_settings,
-        Path::new(&loaded.config_path),
-        options.explicit_config,
-        None,
         &runtime.api_key_env,
         true,
         cancel,

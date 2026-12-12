@@ -73,9 +73,6 @@ pub async fn load_workspace(
     let composed = compose_workspace_sandbox(
         &mut builder,
         &sandbox_settings,
-        &shared.config_path,
-        shared.explicit_config,
-        driver_override.as_deref(),
         &resolved.api_key_env,
         true,
         cancel,

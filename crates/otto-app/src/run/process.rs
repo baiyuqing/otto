@@ -427,9 +427,6 @@ pub async fn run_process(
     let composed = startup::compose_workspace_sandbox(
         &mut builder,
         &sandbox_settings,
-        Path::new(&loaded.config_path),
-        options.explicit_config,
-        sandbox_driver_override.as_deref(),
         &resolved.api_key_env,
         elevate,
         cancel,

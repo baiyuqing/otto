@@ -1,4 +1,5 @@
 use super::*;
+use crate::fixtures::subagent_doubles::child_store;
 
 /// The awaited process-exit path waits for the real MCP close, and the
 /// runner's own `close` afterwards neither panics nor closes anything twice.
@@ -153,20 +154,6 @@ impl Provider for UnusedParentProvider {
     }
 }
 
-/// A child transcript at `<parent without .jsonl>/<task_id>-child.jsonl`,
-/// matching the file `subagent::runner::spawn` creates.
-fn child_store(parent: &Path, task_id: &str) -> (crate::subagent::runner::Transcript, String) {
-    let name = format!("{task_id}-child");
-    let store = Store::create_child_lazy(
-        parent,
-        &name,
-        crate::fixtures::header("child", parent.parent().expect("dir")),
-    )
-    .expect("child store");
-    let path = Store::child_path(parent, &name);
-    (Arc::new(store), path.to_string_lossy().into_owned())
-}
-
 /// S7: the central migration path, exercised end to end from
 /// [`Runner::migrate`] down through [`crate::subagent::tasks::Tasks::begin_migration`]
 /// and [`crate::subagent::session_recovery::notify_moved`]: a running task and a
@@ -197,7 +184,7 @@ async fn migrate_cancels_running_and_queued_subagent_tasks_and_notifies_the_pare
     child_config.max_parallel = 1;
     let child_parent = parent_path.clone();
     child_config.child_session = Some(Arc::new(move |task_id: &str, _session_id: &str| {
-        Ok(Some(child_store(&child_parent, task_id)))
+        Ok(Some(child_store(&child_parent, task_id, None)))
     }));
     let (subagents, _) = crate::subagent::runner::Runner::new(child_config).expect("valid config");
     let subagents = Arc::new(subagents);

@@ -1,6 +1,7 @@
 mod session_delete;
 
 use super::*;
+use crate::fixtures::subagent_doubles::child_store;
 use crate::fixtures::{FakeSandbox, builder, controller, initial_runtime, seatbelt_info, user};
 use crate::sandbox::config_edit::SandboxChange;
 use crate::sandbox::info::SandboxNetwork;
@@ -22,23 +23,6 @@ fn lease_heartbeat_bytes(epoch: u64, host: &str, pid: u32, released: bool, seq: 
     bytes[..json.len()].copy_from_slice(json.as_bytes());
     bytes[511] = b'\n';
     bytes
-}
-
-/// A child transcript at `<parent without .jsonl>/<task_id>-child.jsonl`,
-/// matching the file `subagent::runner::spawn` creates. Duplicated from
-/// [`crate::runtime::builder::tests::child_store`]: both are
-/// `#[cfg(test)]`-private to their own module, and the fixture is 12
-/// lines.
-fn child_store(parent: &Path, task_id: &str) -> (crate::subagent::runner::Transcript, String) {
-    let name = format!("{task_id}-child");
-    let store = otto_session::Store::create_child_lazy(
-        parent,
-        &name,
-        crate::fixtures::header("child", parent.parent().expect("dir")),
-    )
-    .expect("child store");
-    let path = otto_session::Store::child_path(parent, &name);
-    (Arc::new(store), path.to_string_lossy().into_owned())
 }
 
 /// Reads a lease's fixed-size heartbeat file and reports whether its

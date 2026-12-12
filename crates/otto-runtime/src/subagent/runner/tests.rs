@@ -1,17 +1,15 @@
 use super::*;
 use crate::fixtures::subagent_doubles::{
-    FakeProvider, RouteStep, StubTool, assistant_text, assistant_tool_call, last_user_text,
-    match_any, match_prompt, raw, redaction, redactor, stub, test_config, test_prompt_for,
-    tool_names, wait_status,
+    FakeProvider, RouteStep, StubTool, assistant_text, assistant_tool_call, child_store,
+    last_user_text, match_any, match_prompt, raw, redaction, redactor, stub, test_config,
+    test_prompt_for, tool_names, wait_status,
 };
 use otto_core::agent::budget::RootBudget;
 use otto_core::agent::inbox::NotificationKind;
 use otto_core::model::{Block, BlockType, FinishReason, Message, Role, Usage};
 use otto_core::provider::Response;
-use otto_faults::files::{FaultyFileDriver, FileOp};
+use otto_faults::files::FileOp;
 use otto_faults::{Fault, FaultError, FaultPlan, Filter, Rule, Trigger};
-use otto_platform::fsops::PosixDriver;
-use otto_platform::fsops::files::FileDriver;
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicBool, Ordering};
 
@@ -213,29 +211,6 @@ fn tool_call_message(id: &str, tool_name: &str) -> Message {
         }],
         ..Message::default()
     }
-}
-
-/// A child store for task `task_id` beside `parent`. With a `plan`, the
-/// store's journal runs over a `FaultyFileDriver` for it.
-fn child_store(
-    parent: &std::path::Path,
-    task_id: &str,
-    plan: Option<Arc<FaultPlan<FileOp>>>,
-) -> (Transcript, String) {
-    let name = format!("{task_id}-child");
-    let driver: Arc<dyn FileDriver> = match plan {
-        Some(plan) => Arc::new(FaultyFileDriver::new(Arc::new(PosixDriver), plan)),
-        None => Arc::new(PosixDriver),
-    };
-    let store = otto_session::Store::create_child_lazy_with_driver(
-        parent,
-        &name,
-        crate::fixtures::header("child", parent.parent().expect("dir")),
-        driver,
-    )
-    .expect("child store");
-    let path = otto_session::Store::child_path(parent, &name);
-    (Arc::new(store), path.to_string_lossy().into_owned())
 }
 
 /// The `custom` entries in a child transcript file, as `(customType,

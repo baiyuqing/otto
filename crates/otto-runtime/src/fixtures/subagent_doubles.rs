@@ -18,10 +18,14 @@ use otto_core::provider::{
     Provider, ProviderError, ProviderSettlement, Request, Response, StreamEvent, StreamSink,
 };
 use otto_core::tool::ToolResult;
+use otto_faults::FaultPlan;
+use otto_faults::files::{FaultyFileDriver, FileOp};
+use otto_platform::fsops::PosixDriver;
+use otto_platform::fsops::files::FileDriver;
 use serde_json::value::RawValue;
 use tokio_util::sync::CancellationToken;
 
-use crate::subagent::runner::{Config, OptionsTemplate};
+use crate::subagent::runner::{Config, OptionsTemplate, Transcript};
 use crate::subagent::tasks::{Task, TaskStatus, Tasks};
 use crate::tool::{Tool, definition};
 
@@ -366,4 +370,29 @@ pub async fn wait_status(tasks: &Tasks, id: &str, status: TaskStatus) -> Task {
         "task {id} did not reach status {status} in time: {:?}",
         tasks.get(id)
     );
+}
+
+/// A child transcript for task `task_id` at
+/// `<parent without .jsonl>/<task_id>-child.jsonl`, matching the file
+/// `subagent::runner::spawn` creates, and its path. With a `plan`, the
+/// store's journal runs over a `FaultyFileDriver` for it.
+pub fn child_store(
+    parent: &std::path::Path,
+    task_id: &str,
+    plan: Option<Arc<FaultPlan<FileOp>>>,
+) -> (Transcript, String) {
+    let name = format!("{task_id}-child");
+    let driver: Arc<dyn FileDriver> = match plan {
+        Some(plan) => Arc::new(FaultyFileDriver::new(Arc::new(PosixDriver), plan)),
+        None => Arc::new(PosixDriver),
+    };
+    let store = otto_session::Store::create_child_lazy_with_driver(
+        parent,
+        &name,
+        crate::fixtures::header("child", parent.parent().expect("dir")),
+        driver,
+    )
+    .expect("child store");
+    let path = otto_session::Store::child_path(parent, &name);
+    (Arc::new(store), path.to_string_lossy().into_owned())
 }

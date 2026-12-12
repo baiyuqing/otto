@@ -55,26 +55,12 @@ async fn new_session_keeps_runtime_changed_in_the_current_session() {
 #[tokio::test]
 async fn resume_keeps_process_selection_and_appends_without_rewriting_history() {
     use crate::fixtures::subagent_doubles::{FakeProvider, assistant_text, match_any};
-    use crate::runtime::builder::TEST_PROVIDERS;
-    struct ProviderGuard(String);
-    impl Drop for ProviderGuard {
-        fn drop(&mut self) {
-            TEST_PROVIDERS
-                .lock()
-                .unwrap()
-                .retain(|(home, _)| home != &self.0);
-        }
-    }
     let workspace = tempfile::tempdir().expect("workspace");
     let sessions = tempfile::tempdir().expect("sessions");
     let provider = FakeProvider::new();
     provider.add_route(match_any, vec![assistant_text("done", Usage::default())]);
     let home = workspace.path().to_string_lossy().into_owned();
-    TEST_PROVIDERS
-        .lock()
-        .unwrap()
-        .push((home.clone(), provider.clone()));
-    let _provider_guard = ProviderGuard(home);
+    let _provider_guard = crate::fixtures::register_provider(home, provider.clone());
     let controller = controller(workspace.path(), sessions.path()).await;
     controller.set_thinking("low").await.unwrap();
     controller

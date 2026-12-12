@@ -90,25 +90,11 @@ async fn dropping_the_session_and_runner_releases_the_transcript() {
 #[tokio::test]
 async fn a_first_runner_without_a_subagent_executor_still_creates_the_task_registry() {
     use crate::fixtures::subagent_doubles::FakeProvider;
-    use crate::runtime::builder::TEST_PROVIDERS;
-    struct ProviderGuard(String);
-    impl Drop for ProviderGuard {
-        fn drop(&mut self) {
-            TEST_PROVIDERS
-                .lock()
-                .unwrap()
-                .retain(|(home, _)| home != &self.0);
-        }
-    }
     let dir = tempfile::tempdir().expect("temp dir");
     let builder = builder(dir.path());
     let session = SharedSession::memory(Header::default());
     let home = dir.path().to_string_lossy().into_owned();
-    TEST_PROVIDERS
-        .lock()
-        .unwrap()
-        .push((home.clone(), FakeProvider::new()));
-    let provider_guard = ProviderGuard(home);
+    let provider_guard = crate::fixtures::register_provider(home, FakeProvider::new());
 
     let scripted = builder
         .build_runner(&session, &runtime())

@@ -18,10 +18,7 @@ async fn session_info_main_runner_binds_actual_persisted_and_no_session_identity
             ],
         );
         let builder = builder_for(shared_with_no_session(dir.path(), no_session), dir.path());
-        TEST_PROVIDERS
-            .lock()
-            .unwrap()
-            .push((builder.home.clone(), provider));
+        let _provider_guard = crate::fixtures::register_provider(builder.home.clone(), provider);
         let session = builder.create_session(&runtime()).unwrap();
         let expected_id = session.header().id;
         assert!(otto_session::is_session_id(&expected_id));
@@ -53,9 +50,5 @@ async fn session_info_main_runner_binds_actual_persisted_and_no_session_identity
         }
         session.close_resources().await;
         runner.close();
-        TEST_PROVIDERS
-            .lock()
-            .unwrap()
-            .retain(|(home, _)| home != &builder.home);
     }
 }

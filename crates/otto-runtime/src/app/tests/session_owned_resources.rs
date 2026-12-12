@@ -2,24 +2,9 @@
 
 use super::*;
 use crate::fixtures::subagent_doubles::{FakeProvider, Hook, assistant_text, match_any};
-use crate::runtime::builder::{TEST_PROVIDERS, TEST_SCRIPTED_SUBAGENT_HOMES};
+use crate::runtime::builder::TEST_SCRIPTED_SUBAGENT_HOMES;
 use crate::subagent::runner::StartRequest;
 use crate::subagent::tasks::TaskStatus;
-
-/// Removes the scripted provider registered for a builder home on drop.
-struct ProviderGuard(String);
-impl Drop for ProviderGuard {
-    fn drop(&mut self) {
-        TEST_PROVIDERS
-            .lock()
-            .unwrap()
-            .retain(|(home, _)| home != &self.0);
-        TEST_SCRIPTED_SUBAGENT_HOMES
-            .lock()
-            .unwrap()
-            .retain(|home| home != &self.0);
-    }
-}
 
 /// A controller whose parent and children use one scripted provider. Every
 /// provider call sends `()` on `entered` and then waits for one
@@ -28,7 +13,7 @@ struct BlockingChildren {
     controller: Controller,
     entered: tokio::sync::mpsc::UnboundedReceiver<()>,
     release: Arc<tokio::sync::Notify>,
-    _provider_guard: ProviderGuard,
+    _provider_guard: crate::fixtures::ProviderGuard,
 }
 
 async fn blocking_children(
@@ -55,15 +40,11 @@ async fn blocking_children(
     };
     provider.set_hook(hook);
     let home = workspace.to_string_lossy().into_owned();
-    TEST_PROVIDERS
-        .lock()
-        .unwrap()
-        .push((home.clone(), provider.clone()));
     TEST_SCRIPTED_SUBAGENT_HOMES
         .lock()
         .unwrap()
         .push(home.clone());
-    let provider_guard = ProviderGuard(home);
+    let provider_guard = crate::fixtures::register_provider(home, provider.clone());
     let mut builder = builder(workspace, sessions);
     builder.shared_mut().config.agents.max_parallel = max_parallel;
     let runtime = initial_runtime(&builder);

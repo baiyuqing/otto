@@ -72,6 +72,36 @@ impl CapturedLog {
     }
 }
 
+/// Removes the scripted provider registered for a builder home when dropped.
+pub struct ProviderGuard(String);
+
+impl Drop for ProviderGuard {
+    fn drop(&mut self) {
+        crate::runtime::builder::TEST_PROVIDERS
+            .lock()
+            .unwrap()
+            .retain(|(home, _)| home != &self.0);
+        crate::runtime::builder::TEST_SCRIPTED_SUBAGENT_HOMES
+            .lock()
+            .unwrap()
+            .retain(|home| home != &self.0);
+    }
+}
+
+/// Registers `provider` as the scripted provider of the builder `home`, until
+/// the returned guard drops.
+pub fn register_provider(
+    home: impl Into<String>,
+    provider: Arc<dyn otto_core::provider::Provider + Send + Sync>,
+) -> ProviderGuard {
+    let home = home.into();
+    crate::runtime::builder::TEST_PROVIDERS
+        .lock()
+        .unwrap()
+        .push((home.clone(), provider));
+    ProviderGuard(home)
+}
+
 /// A session header for provider `openai-compatible` and model `test-model`
 /// in `workspace`, created now.
 pub fn header(id: impl Into<String>, workspace: impl AsRef<Path>) -> otto_core::session::Header {

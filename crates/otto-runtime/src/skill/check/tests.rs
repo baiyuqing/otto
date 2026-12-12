@@ -32,53 +32,66 @@ fn clean_answers_body() -> String {
 // ---------------------------------------------------------------------------
 
 #[test]
-fn context_reference_fires_on_each_phrase() {
-    for phrase in CONTEXT_REFERENCE_PATTERNS {
-        let body = format!("Continue the task {phrase} and finish it.");
-        assert!(context_reference_fires(&body), "{phrase}");
+fn context_reference_rule_cases() {
+    let mut cases: Vec<(String, String, bool)> = CONTEXT_REFERENCE_PATTERNS
+        .iter()
+        .map(|phrase| {
+            (
+                format!("fires on phrase {phrase:?}"),
+                format!("Continue the task {phrase} and finish it."),
+                true,
+            )
+        })
+        .collect();
+    cases.push((
+        "is case insensitive".to_string(),
+        "As Discussed, proceed.".to_string(),
+        true,
+    ));
+    cases.push((
+        "does not fire on a self-contained body".to_string(),
+        "Read the file named in `input.path` and summarize it.".to_string(),
+        false,
+    ));
+    for (case, body, expected) in cases {
+        assert_eq!(context_reference_fires(&body), expected, "{case}");
     }
 }
 
 #[test]
-fn context_reference_is_case_insensitive() {
-    assert!(context_reference_fires("As Discussed, proceed."));
-}
-
-#[test]
-fn context_reference_does_not_fire_on_self_contained_body() {
-    assert!(!context_reference_fires(
-        "Read the file named in `input.path` and summarize it."
-    ));
-}
-
-#[test]
-fn vague_output_fires_on_stock_phrases() {
+fn vague_output_rule_cases() {
+    let mut cases: Vec<(String, String, bool)> = Vec::new();
     for phrase in VAGUE_OUTPUT_PHRASES {
-        assert!(vague_output_fires(phrase), "{phrase}");
-        assert!(vague_output_fires(&phrase.to_uppercase()), "{phrase}");
+        cases.push((
+            format!("fires on stock phrase {phrase:?}"),
+            phrase.to_string(),
+            true,
+        ));
+        cases.push((
+            format!("fires on upper-case stock phrase {phrase:?}"),
+            phrase.to_uppercase(),
+            true,
+        ));
     }
-}
-
-#[test]
-fn vague_output_fires_under_four_words() {
-    assert!(vague_output_fires("three word text"));
-}
-
-#[test]
-fn vague_output_does_not_fire_at_four_words() {
-    assert!(!vague_output_fires("exactly four words here"));
-}
-
-#[test]
-fn vague_output_does_not_fire_on_specific_output() {
-    assert!(!vague_output_fires(
-        "A JSON object with `path` and `line` fields for each match."
-    ));
-}
-
-#[test]
-fn vague_output_ignores_trailing_punctuation() {
-    assert!(vague_output_fires("The result."));
+    for (case, text, expected) in [
+        ("fires under four words", "three word text", true),
+        (
+            "does not fire at four words",
+            "exactly four words here",
+            false,
+        ),
+        (
+            "does not fire on specific output",
+            "A JSON object with `path` and `line` fields for each match.",
+            false,
+        ),
+        ("ignores trailing punctuation", "The result.", true),
+    ] {
+        cases.push((case.to_string(), text.to_string(), expected));
+    }
+    for (case, text, expected) in cases {
+        assert_eq!(vague_output_fires(&text), expected, "{case}");
+    }
 }
 
 #[test]
@@ -307,89 +320,82 @@ fn answers_map(value: serde_json::Value) -> AnswerMap {
 }
 
 #[test]
-fn hint_flags_non_procedural_choice() {
-    let result = ResultJson::Answers {
-        answers: answers_map(serde_json::json!({
-            "procedural": {"type": "choice", "choice": "mixed", "confidence": 0.9},
-        })),
-    };
-    assert_eq!(hint_for("procedural", &result), Hint::Flagged);
-}
+fn hint_cases() {
+    // (case, question id, stored answer for that question, expected hint)
+    let cases = [
+        (
+            "flags a non-procedural choice",
+            "procedural",
+            serde_json::json!({"type": "choice", "choice": "mixed", "confidence": 0.9}),
+            Hint::Flagged,
+        ),
+        (
+            "ok for a procedural choice",
+            "procedural",
+            serde_json::json!({"type": "choice", "choice": "procedural", "confidence": 0.9}),
+            Hint::Ok,
+        ),
+        (
+            "flags low noul",
+            "self_contained",
+            serde_json::json!({"type": "noul", "noul": 0.2}),
+            Hint::Flagged,
+        ),
+        (
+            "ok for high noul",
+            "output_usable",
+            serde_json::json!({"type": "noul", "noul": 0.8}),
+            Hint::Ok,
+        ),
+        (
+            "flags a score below the threshold",
+            "body_matches_contract",
+            serde_json::json!({"type": "score", "score": 1.0, "confidence": 0.9}),
+            Hint::Flagged,
+        ),
+        (
+            "ok for a score at or above the threshold",
+            "body_matches_contract",
+            serde_json::json!({"type": "score", "score": 1.5, "confidence": 0.9}),
+            Hint::Ok,
+        ),
+        (
+            "uncertain ok below the confidence threshold",
+            "procedural",
+            serde_json::json!({"type": "choice", "choice": "procedural", "confidence": 0.4}),
+            Hint::OkUncertain,
+        ),
+        (
+            "uncertain flagged below the confidence threshold",
+            "procedural",
+            serde_json::json!({"type": "choice", "choice": "mixed", "confidence": 0.4}),
+            Hint::FlaggedUncertain,
+        ),
+    ];
+    for (case, question, answer, expected) in cases {
+        let result = ResultJson::Answers {
+            answers: answers_map(serde_json::json!({ question: answer })),
+        };
+        assert_eq!(hint_for(question, &result), expected, "{case}");
+    }
 
-#[test]
-fn hint_ok_for_procedural_choice() {
-    let result = ResultJson::Answers {
-        answers: answers_map(serde_json::json!({
-            "procedural": {"type": "choice", "choice": "procedural", "confidence": 0.9},
-        })),
-    };
-    assert_eq!(hint_for("procedural", &result), Hint::Ok);
-}
-
-#[test]
-fn hint_flags_low_noul() {
-    let result = ResultJson::Answers {
-        answers: answers_map(serde_json::json!({
-            "self_contained": {"type": "noul", "noul": 0.2},
-        })),
-    };
-    assert_eq!(hint_for("self_contained", &result), Hint::Flagged);
-}
-
-#[test]
-fn hint_ok_for_high_noul() {
-    let result = ResultJson::Answers {
-        answers: answers_map(serde_json::json!({
-            "output_usable": {"type": "noul", "noul": 0.8},
-        })),
-    };
-    assert_eq!(hint_for("output_usable", &result), Hint::Ok);
-}
-
-#[test]
-fn hint_flags_score_below_the_threshold() {
-    let result = ResultJson::Answers {
-        answers: answers_map(serde_json::json!({
-            "body_matches_contract": {"type": "score", "score": 1.0, "confidence": 0.9},
-        })),
-    };
-    assert_eq!(hint_for("body_matches_contract", &result), Hint::Flagged);
-}
-
-#[test]
-fn hint_ok_for_score_at_or_above_the_threshold() {
-    let result = ResultJson::Answers {
-        answers: answers_map(serde_json::json!({
-            "body_matches_contract": {"type": "score", "score": 1.5, "confidence": 0.9},
-        })),
-    };
-    assert_eq!(hint_for("body_matches_contract", &result), Hint::Ok);
-}
-
-#[test]
-fn hint_is_uncertain_below_confidence_threshold() {
-    let result = ResultJson::Answers {
-        answers: answers_map(serde_json::json!({
-            "procedural": {"type": "choice", "choice": "procedural", "confidence": 0.4},
-        })),
-    };
-    assert_eq!(hint_for("procedural", &result), Hint::OkUncertain);
-
-    let result = ResultJson::Answers {
-        answers: answers_map(serde_json::json!({
-            "procedural": {"type": "choice", "choice": "mixed", "confidence": 0.4},
-        })),
-    };
-    assert_eq!(hint_for("procedural", &result), Hint::FlaggedUncertain);
-}
-
-#[test]
-fn hint_not_asked_when_rules_answered_a_different_question() {
-    let result = ResultJson::Rules {
+    let rules = ResultJson::Rules {
         rules: vec!["context_reference".to_string()],
     };
-    assert_eq!(hint_for("procedural", &result), Hint::NotAsked);
-    assert_eq!(hint_for("self_contained", &result), Hint::Flagged);
+    for (case, question, expected) in [
+        (
+            "not asked when rules answered a different question",
+            "procedural",
+            Hint::NotAsked,
+        ),
+        (
+            "rules result flags the question the rule covers",
+            "self_contained",
+            Hint::Flagged,
+        ),
+    ] {
+        assert_eq!(hint_for(question, &rules), expected, "{case}");
+    }
 }
 
 // ---------------------------------------------------------------------------

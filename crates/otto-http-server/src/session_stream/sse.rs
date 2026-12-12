@@ -25,7 +25,6 @@ use super::fetch::{Fetched, Scope, Tail, fetch};
 use super::query::Start;
 use crate::Logger;
 use crate::session_event_log::SessionEventLog;
-use crate::status::StreamClient;
 
 /// What one connection holds while it streams.
 pub(super) struct Connection {
@@ -38,8 +37,6 @@ pub(super) struct Connection {
     /// Subscribed before the first read.
     pub(super) appended: watch::Receiver<u64>,
     pub(super) deadline: Instant,
-    /// Counts the connection in `otto_event_stream_clients` until dropped.
-    pub(super) _client: StreamClient,
 }
 
 /// What the stream does next.

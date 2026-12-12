@@ -106,7 +106,7 @@ Use the printed host, port and token to connect an HTTP API client.
 Every `/v1/` request must then carry `Authorization: Bearer <token>`; a
 missing or wrong token returns `401` with `WWW-Authenticate: Bearer`. The
 token is accepted from that header only, never from a query parameter. On a
-loopback listener `/healthz` and `/metrics` need no token; `/` and `/assets/`
+loopback listener `/healthz` needs no token; `/` and `/assets/`
 are not served. The random token is never logged and is not persisted;
 restarting the process issues a new one. The loopback port is for clients on
 the same machine and provides no CORS headers.
@@ -143,8 +143,7 @@ literal; hostnames are not resolved) is accepted only when TLS is configured
 and `OTTO_SERVER_TOKEN` is set. Without both, startup fails with an error
 naming the three requirements, so a plain-HTTP or random-token listener can
 never be exposed to the network. On such a listener every path except
-`GET /healthz` needs the token, including `/metrics` (its session labels
-carry session ids and model names) and unmatched paths, which answer `401`
+`GET /healthz` needs the token, including unmatched paths, which answer `401`
 instead of `404`. Each `http_request` log line carries the client address as
 `peer`. The token grants the same authority the host user has over the
 server, including approving elevated Bash commands, so treat it as that

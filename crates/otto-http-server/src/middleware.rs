@@ -1,4 +1,4 @@
-//! Request id, logging and metrics middleware plus shared turn error constants.
+//! Request id and logging middleware plus shared turn error constants.
 
 use super::*;
 
@@ -70,11 +70,11 @@ pub(super) fn session_id_in_path(path: &str) -> Option<&str> {
     otto_session::is_session_id(id).then_some(id)
 }
 
-/// Request-ID handling, token gating, structured logging and HTTP metrics.
-/// Token gating is folded in so a 401 is still logged and measured under its
+/// Request-ID handling, token gating and structured logging.
+/// Token gating is folded in so a 401 is still logged under its
 /// real route. The token gates `/v1/` routes; when the TCP listener is
 /// non-loopback it gates every route except `GET /healthz`, including
-/// `/metrics` and unmatched paths. A request that already carries a
+/// unmatched paths. A request that already carries a
 /// [`authorization::Principal`] ([`Server::router_for`]) is never gated. A
 /// request with the valid token, or any request when the server has no token,
 /// is attached [`authorization::Principal::Owner`]. The `http_request` log
@@ -140,9 +140,6 @@ pub(super) async fn instrument(
     }
 
     let status = response.status().as_u16();
-    server
-        .metrics
-        .http_request(&route, method.as_str(), status, elapsed);
     let mut fields: Vec<(&str, String)> = vec![
         ("method", method.to_string()),
         ("route", route),

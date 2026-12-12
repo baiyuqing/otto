@@ -44,8 +44,6 @@ use tokio_util::sync::CancellationToken;
 
 use otto_platform::log::Logger;
 
-use otto_runtime::metrics::{Metrics, ProviderOperationMetric};
-
 use crate::session_event_log::SessionEventLog;
 use event_store::{EventHub, FailureReport, ReadPlan, StoredEvent};
 use event_writer::WriterContext;
@@ -206,7 +204,6 @@ impl Turn {
         let report = Arc::new(FailureReport {
             log: Arc::clone(&self.log),
             ids: self.log_ids(),
-            metrics: Arc::clone(source.metrics()),
         });
         if !self
             .hub
@@ -360,11 +357,8 @@ impl Turn {
 
     /// The callback `Controller::prompt` and `WakeOperation::run` are given.
     /// It converts each event to wire form, accumulates text and usage,
-    /// records metrics, and hands the event to the event store.
-    pub fn emitter<'a>(
-        self: &'a std::sync::Arc<Self>,
-        metrics: &'a std::sync::Arc<Metrics>,
-    ) -> impl FnMut(Event) + Send + use<'a> {
+    /// and hands the event to the event store.
+    pub fn emitter<'a>(self: &'a std::sync::Arc<Self>) -> impl FnMut(Event) + Send + use<'a> {
         move |event: Event| {
             let mut wire = to_wire(&event);
             {
@@ -389,16 +383,15 @@ impl Turn {
                         state.add_usage(*usage);
                     }
                     Event::ProviderApiCall {
-                        operation_id,
                         kind: _,
                         provider,
                         model,
                         duration,
                         attempts,
                         status,
-                        outcome,
+                        ..
                     } => {
-                        // The metric is recorded and the call returns: the API
+                        // The call is logged and the closure returns: the API
                         // call is not part of the event stream.
                         state.provider_requests += 1;
                         state.provider_time += *duration;
@@ -412,26 +405,13 @@ impl Turn {
                             ("duration_ms", duration.as_millis().to_string()),
                         ]);
                         self.log.info("provider_request_finished", &fields);
-                        metrics.provider_api_request(ProviderOperationMetric {
-                            provider,
-                            model,
-                            status: status.name(),
-                            elapsed: *duration,
-                            operation_id,
-                            attempts: *attempts,
-                            outcome,
-                        });
                         return;
                     }
-                    Event::ToolCallStarted { tool_name, .. } => {
+                    Event::ToolCallStarted { .. } => {
                         state.tool_start = Some(Instant::now());
-                        metrics.operation_attempt(tool_name);
                     }
                     Event::ToolCallFinished {
-                        tool_name,
-                        result,
-                        outcome,
-                        ..
+                        tool_name, result, ..
                     } => {
                         let elapsed = state
                             .tool_start
@@ -449,13 +429,6 @@ impl Turn {
                             ("duration_ms", elapsed.as_millis().to_string()),
                         ]);
                         self.log.info("tool_call_finished", &fields);
-                        metrics.tool_call(&tool_name, is_error, elapsed);
-                        if outcome.effect_certainty == otto_core::model::EffectCertainty::Unknown {
-                            metrics.operation_unknown_effect(
-                                &tool_name,
-                                disposition_name(outcome.disposition),
-                            );
-                        }
                         self.store_event(wire);
                         return;
                     }
@@ -463,23 +436,7 @@ impl Turn {
                 }
             }
             self.store_event(wire);
-
-            if let Event::ProviderUsage { usage, present, .. } = &event
-                && *present
-            {
-                metrics.tokens(usage);
-            }
         }
-    }
-}
-
-fn disposition_name(disposition: otto_core::model::OperationDisposition) -> &'static str {
-    match disposition {
-        otto_core::model::OperationDisposition::Succeeded => "succeeded",
-        otto_core::model::OperationDisposition::Error => "error",
-        otto_core::model::OperationDisposition::Cancelled => "cancelled",
-        otto_core::model::OperationDisposition::DeadlineExceeded => "deadline_exceeded",
-        otto_core::model::OperationDisposition::Interrupted => "interrupted",
     }
 }
 

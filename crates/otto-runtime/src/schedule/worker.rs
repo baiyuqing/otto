@@ -19,7 +19,6 @@ use tokio_util::sync::CancellationToken;
 
 use super::store::{Item, WorkspaceAdmit, delivery_text, run_text};
 use super::{RunOutcome, ScheduleStore, Scope};
-use crate::metrics::Metrics;
 use otto_platform::log::Logger;
 use otto_session::origin::Origin;
 
@@ -70,15 +69,11 @@ pub struct Worker {
     pub run: Option<RunRole>,
     pub deliver: Option<DeliverRole>,
     pub logger: Arc<Logger>,
-    /// The `/metrics` registry of this process; `None` where there is no
-    /// `/metrics` endpoint.
-    pub metrics: Option<Arc<Metrics>>,
 }
 
-/// What the loops write their events and counters to.
+/// What the loops write their events to.
 struct Telemetry {
     logger: Arc<Logger>,
-    metrics: Option<Arc<Metrics>>,
 }
 
 impl Telemetry {
@@ -93,7 +88,7 @@ impl Telemetry {
     }
 }
 
-/// The stable `outcome` word of a run, in the log and the metric label.
+/// The stable `outcome` word of a run, in the log.
 fn outcome_label(outcome: &RunOutcome) -> &'static str {
     match outcome {
         RunOutcome::Reply(_) => "reply",
@@ -112,9 +107,8 @@ impl Worker {
             run,
             deliver,
             logger,
-            metrics,
         } = self;
-        let telemetry = Telemetry { logger, metrics };
+        let telemetry = Telemetry { logger };
         let runs = async {
             if let Some(role) = &run {
                 run_loop(store.as_ref(), role, &telemetry, &cancel).await;
@@ -235,9 +229,6 @@ async fn run_one(
             ("duration_ms", started.elapsed().as_millis().to_string()),
         ],
     );
-    if let Some(metrics) = &telemetry.metrics {
-        metrics.schedule_run(label);
-    }
 }
 
 async fn deliver_loop(
@@ -267,19 +258,16 @@ async fn deliver_loop(
             // The platform, or `terminal`/`web`: never the chat id, which grows
             // without bound.
             let channel = item.origin.chat_platform().unwrap_or(item.origin.as_str());
-            let (outcome, recorded) = match &sent {
+            let recorded = match &sent {
                 Ok(()) => {
                     telemetry.logger.info(
                         "schedule_delivery_finished",
                         &[("channel", channel.to_string()), ("outcome", "ok".into())],
                     );
-                    (
-                        "ok",
-                        store
-                            .delivered(item.id, item.due_at, Utc::now())
-                            .map(|_| ())
-                            .map_err(|error| ("delivered", error)),
-                    )
+                    store
+                        .delivered(item.id, item.due_at, Utc::now())
+                        .map(|_| ())
+                        .map_err(|error| ("delivered", error))
                 }
                 Err(error) => {
                     telemetry.logger.warn(
@@ -290,17 +278,11 @@ async fn deliver_loop(
                             ("error", error.clone()),
                         ],
                     );
-                    (
-                        "error",
-                        store
-                            .delivery_failed(item.id, item.due_at, error, Utc::now())
-                            .map_err(|error| ("delivery_failed", error)),
-                    )
+                    store
+                        .delivery_failed(item.id, item.due_at, error, Utc::now())
+                        .map_err(|error| ("delivery_failed", error))
                 }
             };
-            if let Some(metrics) = &telemetry.metrics {
-                metrics.schedule_delivery(channel, outcome);
-            }
             if let Err((operation, error)) = recorded {
                 telemetry.store_error(operation, error);
             }

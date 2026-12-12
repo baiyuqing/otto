@@ -45,7 +45,6 @@ use std::time::{Duration, Instant};
 
 use otto_core::wire::events::TURN_END;
 use otto_platform::log::Logger;
-use otto_runtime::metrics::Metrics;
 use otto_session::event_log::EventLog;
 use tokio::sync::watch;
 
@@ -65,17 +64,14 @@ pub(super) struct StoredEvent {
 pub(super) struct FailureReport {
     pub(super) log: Arc<Logger>,
     pub(super) ids: Vec<(&'static str, String)>,
-    pub(super) metrics: Arc<Metrics>,
 }
 
 impl FailureReport {
-    /// Logs `event_log_failed` with the turn's identifiers and `error`, and
-    /// counts the failure.
+    /// Logs `event_log_failed` with the turn's identifiers and `error`.
     pub(super) fn report(&self, error: &str) {
         let mut fields = self.ids.clone();
         fields.push(("error", error.to_string()));
         self.log.error("event_log_failed", &fields);
-        self.metrics.event_log_failed();
     }
 }
 

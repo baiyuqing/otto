@@ -4,7 +4,7 @@
 
 ### HTTP API
 
-API endpoints are under `/v1/`; `/`, `/assets/`, `/healthz`, and `/metrics`
+API endpoints are under `/v1/`; `/`, `/assets/` and `/healthz`
 are served at the root. Request and error bodies are JSON.
 
 | Method and path | Behavior |
@@ -77,7 +77,6 @@ are served at the root. Request and error bodies are JSON.
 | `GET /v1/usage/daily?days=30&session_id=<id>` | Return zero-filled daily usage and range totals for 1 to 365 UTC days. `session_id` is optional. |
 | `GET /v1/openapi.yaml` | The OpenAPI 3.1 document for this API. |
 | `GET /healthz` | `{"status":"ok","sessions_open":N}`. |
-| `GET /metrics` | Prometheus text-format metrics. |
 
 A turn keeps running after its client disconnects; `POST .../cancel` is the
 only way to stop it.
@@ -149,8 +148,8 @@ When writing the log fails (a failed write or `fsync`, more than 8 MiB of
 events waiting to be written, or a turn's file reaching 256 MiB), the turn
 continues and its result is recorded in the session file as usual, but no
 further event of that turn reaches readers and open event streams of that turn
-end. The server logs `event_log_failed` once for the turn and increments
-`otto_event_log_failures_total`. The next turn writes a new file.
+end. The server logs `event_log_failed` once for the turn. The next turn
+writes a new file.
 
 ### Session event stream
 
@@ -190,8 +189,7 @@ Every response carries `Cache-Control: no-store` and
   [turn event stream](#turn-event-stream) of one turn is closed at that point.
 - A session without a file (`--no-session`) has no stream: `404`. A session
   that has not run a turn yet has an empty stream.
-- `If-None-Match` is honored on catch-up requests only. Open SSE connections
-  are counted in `otto_event_stream_clients`.
+- `If-None-Match` is honored on catch-up requests only.
 - Waiting requests (long-poll, SSE) do not keep a session open. When the
   session is evicted while a request waits, the request ends at its 30 s or
   60 s limit and the next request re-opens the session. When the server shuts
@@ -401,31 +399,9 @@ provide no usage.
 `GET /v1/usage/daily` returns the same metrics grouped by UTC date and fills
 days without provider calls with zeroes.
 
-`GET /metrics` exposes `otto_http_requests_total{route,method,status}`,
-`otto_http_request_duration_seconds{route}`,
-`otto_provider_api_requests_total{provider,model,status}`,
-`otto_provider_api_request_duration_seconds{provider,model}`,
-`otto_sessions_open`, `otto_sessions_evicted_total`,
-`otto_session_context_window_tokens{session_id,provider,model}`,
-`otto_session_context_input_tokens{session_id,provider,model}`,
-`otto_session_context_input_tokens_pending{session_id,provider,model}`,
-`otto_turns_total{status}`, `otto_turn_stops_total{reason}`, `otto_turns_active`, `otto_turn_duration_seconds`,
-`otto_tool_calls_total{tool,status}`, `otto_tool_call_duration_seconds{tool}`,
-`otto_provider_tokens_total{kind}`, `otto_event_stream_clients`,
-`otto_event_log_failures_total`,
-`otto_tasks_started_total`, `otto_tasks_finished_total{status}`,
-`otto_tasks_running`, `otto_schedule_runs_total{outcome}`,
-`otto_schedule_deliveries_total{channel,outcome}`, `otto_build_info{version}`,
-`process_start_time_seconds`, `process_resident_memory_bytes`,
-`process_virtual_memory_bytes`, `process_cpu_seconds_total`, `process_threads`,
-and `process_open_fds`. Process resource samples describe the Otto server process
-only, not its child processes, and are omitted individually when the operating
-system cannot provide them. Otto logs a rate-limited
-`process_metrics_sample_incomplete` warning naming omitted samples.
-
 Otto logs one line per HTTP request, turn, provider request, and tool call.
 See [Logs, metrics, and request correlation](observability.md#logs-metrics-and-request-correlation)
-for the events, their fields, and a Prometheus scrape configuration.
+for the events and their fields.
 
 ### Sub-agent task records
 

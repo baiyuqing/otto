@@ -4,17 +4,17 @@ use super::*;
 use crate::session_event_log::{LoggingCount, Ticket};
 use crate::turn::event_read::ReadRule;
 use crate::turn::event_store::{EventHub, FailureReport, ReadPlan, StoredEvent};
+use otto_runtime::fixtures::CapturedLog;
 
 /// A ticket of a count no session reads.
 fn ticket() -> Ticket {
     LoggingCount::new().ticket()
 }
 
-fn report(metrics: &Arc<Metrics>) -> Arc<FailureReport> {
+fn report(log: &CapturedLog) -> Arc<FailureReport> {
     Arc::new(FailureReport {
-        log: Arc::new(otto_platform::log::Logger::discard()),
+        log: log.logger(),
         ids: vec![("turn_id", "t1".to_string())],
-        metrics: Arc::clone(metrics),
     })
 }
 
@@ -25,19 +25,20 @@ fn event(kind: &str, padding: usize) -> StoredEvent {
     }
 }
 
-fn failures(metrics: &Metrics) -> bool {
-    metrics.render().contains("otto_event_log_failures_total 1")
+/// How many `event_log_failed` lines the log holds.
+fn failures(log: &CapturedLog) -> usize {
+    log.text().matches("msg=event_log_failed").count()
 }
 
 #[test]
 fn a_full_pending_queue_fails_once_and_drops_the_queue() {
-    let metrics = Arc::new(Metrics::new());
+    let log = CapturedLog::default();
     let hub = EventHub::new();
-    assert!(hub.start_logging(report(&metrics), 100, ticket()));
+    assert!(hub.start_logging(report(&log), 100, ticket()));
     hub.push(event("text_delta", 60));
     hub.push(event("text_delta", 60));
     hub.push(event("text_delta", 1));
-    assert!(failures(&metrics), "{}", metrics.render());
+    assert_eq!(failures(&log), 1, "{}", log.text());
     assert!(hub.next_batch(Duration::ZERO, None).is_none());
     assert!(matches!(
         hub.plan_read(0),
@@ -46,16 +47,16 @@ fn a_full_pending_queue_fails_once_and_drops_the_queue() {
             rule: ReadRule::Closed
         }
     ));
-    // A second failure of the same turn is neither logged nor counted.
+    // A second failure of the same turn is not logged again.
     hub.fail("late");
-    assert!(failures(&metrics), "{}", metrics.render());
+    assert_eq!(failures(&log), 1, "{}", log.text());
 }
 
 #[test]
 fn a_turn_that_ends_without_a_session_file_falls_back_to_memory() {
-    let metrics = Arc::new(Metrics::new());
+    let log = CapturedLog::default();
     let hub = EventHub::new();
-    assert!(hub.start_logging(report(&metrics), 1 << 20, ticket()));
+    assert!(hub.start_logging(report(&log), 1 << 20, ticket()));
     hub.push(event("user_message", 0));
     hub.push(event("turn_end", 0));
     hub.fall_back_to_memory();
@@ -70,9 +71,9 @@ fn a_turn_that_ends_without_a_session_file_falls_back_to_memory() {
 
 #[test]
 fn a_batch_waits_for_the_interval_and_ends_at_turn_end() {
-    let metrics = Arc::new(Metrics::new());
+    let log = CapturedLog::default();
     let hub = EventHub::new();
-    assert!(hub.start_logging(report(&metrics), 1 << 20, ticket()));
+    assert!(hub.start_logging(report(&log), 1 << 20, ticket()));
     hub.push(event("agent_started", 0));
     let first = hub.next_batch(Duration::ZERO, None).expect("first batch");
     assert_eq!(first.len(), 1);
@@ -98,14 +99,14 @@ fn a_batch_waits_for_the_interval_and_ends_at_turn_end() {
     assert!(!hub.after_append(true));
     assert!(!hub.is_logging());
     assert!(hub.next_batch(Duration::ZERO, None).is_none());
-    assert!(!failures(&metrics));
+    assert_eq!(failures(&log), 0);
 }
 
 #[test]
 fn a_dropped_turn_before_turn_end_stops_the_writer_without_a_failure_report() {
-    let metrics = Arc::new(Metrics::new());
+    let log = CapturedLog::default();
     let hub = Arc::new(EventHub::new());
-    assert!(hub.start_logging(report(&metrics), 1 << 20, ticket()));
+    assert!(hub.start_logging(report(&log), 1 << 20, ticket()));
     let waiting = {
         let hub = Arc::clone(&hub);
         std::thread::spawn(move || hub.next_batch(Duration::ZERO, None).is_none())
@@ -113,14 +114,14 @@ fn a_dropped_turn_before_turn_end_stops_the_writer_without_a_failure_report() {
     std::thread::sleep(Duration::from_millis(50));
     hub.abandon();
     assert!(waiting.join().expect("writer"));
-    assert!(!metrics.render().contains("otto_event_log_failures_total 1"));
+    assert_eq!(failures(&log), 0);
 }
 
 #[test]
 fn a_dropped_turn_after_turn_end_leaves_its_batch_to_the_writer() {
-    let metrics = Arc::new(Metrics::new());
+    let log = CapturedLog::default();
     let hub = EventHub::new();
-    assert!(hub.start_logging(report(&metrics), 1 << 20, ticket()));
+    assert!(hub.start_logging(report(&log), 1 << 20, ticket()));
     hub.push(event("text_delta", 0));
     hub.push(event("turn_end", 0));
     hub.abandon();
@@ -139,16 +140,16 @@ fn a_dropped_turn_after_turn_end_leaves_its_batch_to_the_writer() {
         .collect();
     assert_eq!(kinds, ["text_delta", "turn_end"]);
     assert!(!hub.after_append(true));
-    assert!(!failures(&metrics));
+    assert_eq!(failures(&log), 0);
 }
 
 #[test]
 fn the_logging_count_drops_at_every_transition_out_of_logging() {
-    let metrics = Arc::new(Metrics::new());
+    let log = CapturedLog::default();
     let count = LoggingCount::new();
 
     let logged = EventHub::new();
-    assert!(logged.start_logging(report(&metrics), 1 << 20, count.ticket()));
+    assert!(logged.start_logging(report(&log), 1 << 20, count.ticket()));
     assert_eq!(count.turns(), 1);
     logged.push(event("turn_end", 0));
     logged.next_batch(Duration::ZERO, None).expect("batch");
@@ -157,29 +158,29 @@ fn the_logging_count_drops_at_every_transition_out_of_logging() {
     assert_eq!(count.turns(), 0);
 
     let failed = EventHub::new();
-    assert!(failed.start_logging(report(&metrics), 1 << 20, count.ticket()));
+    assert!(failed.start_logging(report(&log), 1 << 20, count.ticket()));
     failed.fail("write error");
     assert_eq!(count.turns(), 0);
 
     let overflowed = EventHub::new();
-    assert!(overflowed.start_logging(report(&metrics), 1, count.ticket()));
+    assert!(overflowed.start_logging(report(&log), 1, count.ticket()));
     overflowed.push(event("text_delta", 10));
     assert_eq!(count.turns(), 0);
 
     let in_memory = EventHub::new();
-    assert!(in_memory.start_logging(report(&metrics), 1 << 20, count.ticket()));
+    assert!(in_memory.start_logging(report(&log), 1 << 20, count.ticket()));
     in_memory.push(event("turn_end", 0));
     in_memory.fall_back_to_memory();
     assert_eq!(count.turns(), 0);
 
     let abandoned = EventHub::new();
-    assert!(abandoned.start_logging(report(&metrics), 1 << 20, count.ticket()));
+    assert!(abandoned.start_logging(report(&log), 1 << 20, count.ticket()));
     abandoned.abandon();
     assert_eq!(count.turns(), 0);
 
     // A hub that is not in `Memory` with no events does not start, and does
     // not keep a count.
-    assert!(!abandoned.start_logging(report(&metrics), 1 << 20, count.ticket()));
+    assert!(!abandoned.start_logging(report(&log), 1 << 20, count.ticket()));
     assert_eq!(count.turns(), 0);
 }
 
@@ -200,7 +201,7 @@ async fn settled_waits_for_the_count_to_reach_zero() {
 
 #[tokio::test]
 async fn events_after_turn_end_are_dropped_in_memory() {
-    let (turn, _) = turn();
+    let turn = turn();
     turn.finish(TurnOutcome::Ok);
     turn.push_event(WireEvent::user_message("late", false));
     let page = turn.read_events(0).await;
@@ -225,7 +226,7 @@ async fn a_turn_that_ends_while_queued_serves_its_turn_end_from_memory() {
 
 #[tokio::test]
 async fn a_record_never_contains_a_newline() {
-    let (turn, _) = turn();
+    let turn = turn();
     let mut event = WireEvent {
         event_type: "tool_call_started".to_string(),
         ..WireEvent::default()
@@ -274,7 +275,7 @@ fn memory_pages_are_open_until_turn_end_and_finished_after() {
 
 #[test]
 fn a_turn_end_in_an_empty_store_seals_memory_and_ends_the_outlook() {
-    let metrics = Arc::new(Metrics::new());
+    let log = CapturedLog::default();
     let hub = EventHub::new();
     hub.push(event("turn_end", 0));
     let ReadPlan::Page(page) = hub.plan_read(0) else {
@@ -283,15 +284,15 @@ fn a_turn_end_in_an_empty_store_seals_memory_and_ends_the_outlook() {
     assert_eq!(page.frames.len(), 1);
     assert_eq!(page.state, StreamState::Finished);
     assert_eq!(hub.segment_outlook(), SegmentOutlook::None);
-    assert!(!hub.start_logging(report(&metrics), 1 << 20, ticket()));
+    assert!(!hub.start_logging(report(&log), 1 << 20, ticket()));
 }
 
 #[test]
 fn start_logging_is_refused_once_an_event_is_in_memory() {
-    let metrics = Arc::new(Metrics::new());
+    let log = CapturedLog::default();
     let hub = EventHub::new();
     hub.push(event("user_message", 0));
-    assert!(!hub.start_logging(report(&metrics), 1 << 20, ticket()));
+    assert!(!hub.start_logging(report(&log), 1 << 20, ticket()));
     assert!(!hub.is_logging());
     assert_eq!(hub.segment_outlook(), SegmentOutlook::None);
 }

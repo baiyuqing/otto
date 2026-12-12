@@ -36,15 +36,6 @@ async fn posting_a_turn_streams_server_sent_events() {
     assert_eq!(summary["usage"]["input_tokens"], 5);
     assert_eq!(summary["usage"]["output_tokens"], 7);
     assert_eq!(summary["usage_present"], true);
-
-    let body = harness.metrics_body().await;
-    for want in [
-        r#"otto_turns_total{status="ok"} 1"#,
-        r#"otto_provider_tokens_total{kind="input"} 5"#,
-        r#"otto_provider_tokens_total{kind="output"} 7"#,
-    ] {
-        assert!(body.contains(want), "missing {want}:\n{body}");
-    }
 }
 
 #[tokio::test]
@@ -610,12 +601,6 @@ async fn cancelling_a_turn_finishes_it_as_canceled() {
 
     let summary = harness.wait_turn_done(&id, &turn_id).await;
     assert_eq!(summary["status"], turn::TURN_CANCELED);
-    assert!(
-        harness
-            .metrics_body()
-            .await
-            .contains(r#"otto_turns_total{status="canceled"} 1"#)
-    );
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
@@ -674,12 +659,6 @@ async fn a_failing_turn_finishes_with_the_error_status() {
         .json();
     assert_eq!(summary["status"], turn::TURN_ERROR);
     assert!(!summary["error"].as_str().expect("error").is_empty());
-    assert!(
-        harness
-            .metrics_body()
-            .await
-            .contains(r#"otto_turns_total{status="error"} 1"#)
-    );
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
@@ -712,42 +691,4 @@ async fn closing_the_server_cancels_the_active_turn() {
 
     Harness::wait_done(&active).await;
     assert_eq!(active.summary().status, turn::TURN_CANCELED);
-    assert!(
-        harness
-            .metrics_body()
-            .await
-            .contains("otto_sessions_open 0")
-    );
-}
-
-#[tokio::test]
-async fn a_stall_reported_through_a_diagnostics_scope_is_counted_in_metrics() {
-    use otto_core::agent::progress::{Stall, StallKind};
-    let harness = Harness::with(HarnessOptions::default());
-    let home = tempfile::tempdir().expect("home");
-    harness
-        .server
-        .log
-        .enable_diagnostics(home.path(), "test")
-        .expect("diagnostics");
-    let scope = harness
-        .server
-        .log
-        .diagnostic_scope(
-            "session-a",
-            "task-1",
-            otto_core::agent::redactor::Redactor::new(&[]),
-        )
-        .expect("scope");
-    scope.turn_stalled(&Stall {
-        kind: StallKind::RepeatedCycle,
-        tool: "read".into(),
-        count: 8,
-    });
-    assert!(
-        harness
-            .metrics_body()
-            .await
-            .contains(r#"otto_turn_stops_total{reason="repeated_cycle"} 1"#)
-    );
 }

@@ -117,11 +117,11 @@ fn start_running_on_a_finished_turn_changes_nothing() {
 
 #[test]
 fn usage_is_absent_and_zero_until_a_usage_event_arrives() {
-    let (turn, metrics) = turn();
+    let turn = turn();
     let summary = turn.summary();
     assert!(!summary.usage_present);
     assert_eq!(summary.usage, Usage::default());
-    let mut emit = turn.emitter(&metrics);
+    let mut emit = turn.emitter();
     emit(Event::ProviderUsage {
         usage: usage(5, 7, 0),
         present: false,

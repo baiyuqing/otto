@@ -1,4 +1,4 @@
-//! Status snapshot, health/info/usage/metrics routes and the status SSE streams.
+//! Status snapshot, health/info/usage routes and the status SSE streams.
 
 use super::*;
 
@@ -189,38 +189,7 @@ pub(super) async fn healthz(State(server): State<Arc<Server>>) -> Response {
     )
 }
 
-pub(super) async fn prometheus(State(server): State<Arc<Server>>) -> Response {
-    server
-        .metrics
-        .replace_session_contexts(server.session_context_metrics());
-    Response::builder()
-        .status(StatusCode::OK)
-        .header(
-            header::CONTENT_TYPE,
-            "text/plain; version=0.0.4; charset=utf-8",
-        )
-        .body(Body::from(server.metrics.render()))
-        .expect("static header values")
-}
-
 // ---- SSE streaming ----
-
-/// Decrements the stream-client gauge when the response body is dropped.
-pub(super) struct StreamClient(Arc<Metrics>);
-
-impl StreamClient {
-    /// Counts one connected stream client until the guard is dropped.
-    pub(super) fn new(metrics: &Arc<Metrics>) -> Self {
-        metrics.stream_clients(1);
-        Self(Arc::clone(metrics))
-    }
-}
-
-impl Drop for StreamClient {
-    fn drop(&mut self) {
-        self.0.stream_clients(-1);
-    }
-}
 
 /// Where [`stream_sse`] reads a turn's events from.
 pub(super) enum EventSource {
@@ -286,15 +255,14 @@ enum Step {
 /// Disconnecting never cancels the turn. The stream is finished after the
 /// `turn_end` frame, after the last durable frame of a turn whose log stopped
 /// being written, and after a read of the log failed.
-pub(super) fn stream_sse(metrics: &Arc<Metrics>, source: EventSource, after: u64) -> Response {
-    let guard = StreamClient::new(metrics);
+pub(super) fn stream_sse(source: EventSource, after: u64) -> Response {
     // Subscribe before the first read: a change that lands after the read
     // still wakes the reader.
     let reader = Reader::new(source);
 
     let stream = futures_util::stream::unfold(
-        (reader, Step::Read(after), guard),
-        |(mut reader, step, guard)| async move {
+        (reader, Step::Read(after)),
+        |(mut reader, step)| async move {
             let Step::Read(after) = step else {
                 return None;
             };
@@ -314,7 +282,7 @@ pub(super) fn stream_sse(metrics: &Arc<Metrics>, source: EventSource, after: u64
                     } else {
                         Step::Read(last.sequence + 1)
                     };
-                    return Some((Ok::<String, std::io::Error>(chunk), (reader, step, guard)));
+                    return Some((Ok::<String, std::io::Error>(chunk), (reader, step)));
                 }
                 if page.state.ends() || !reader.wait().await {
                     return None;

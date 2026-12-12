@@ -59,37 +59,10 @@ async fn creating_a_session_answers_201_and_counts_one_open_session() {
     assert_eq!(body["context_window"], 128_000);
     assert!(body["sandbox"]["summary"].as_str().is_some());
 
-    assert!(
-        harness
-            .metrics_body()
-            .await
-            .contains("otto_sessions_open 1")
-    );
     let health = harness.send("GET", "/healthz", None).await.json();
     assert_eq!(health["status"], "ok");
     assert_eq!(health["sessions_open"], 1);
     assert_eq!(harness.factory.create_calls.load(Ordering::SeqCst), 1);
-}
-
-#[tokio::test]
-async fn metrics_expose_each_open_session_context() {
-    let harness = Harness::with(HarnessOptions {
-        fixed_id: Some("ctx-session".to_string()),
-        ..HarnessOptions::default()
-    });
-    harness.create().await;
-
-    let body = harness.metrics_body().await;
-    let labels = r#"{session_id="ctx-session",provider="openai-compatible",model="test-model"}"#;
-    for want in [
-        format!("otto_session_context_window_tokens{labels} 128000"),
-        format!("otto_session_context_input_tokens_pending{labels} 0"),
-    ] {
-        assert!(body.contains(&want), "missing {want}:\n{body}");
-    }
-    // A session that has never counted its context reports no input
-    // gauge at all; the metric is documented "when available".
-    assert!(!body.contains(&format!("otto_session_context_input_tokens{labels}")));
 }
 
 #[tokio::test]
@@ -210,12 +183,8 @@ async fn a_session_is_gone_after_delete() {
             .status,
         StatusCode::NOT_FOUND
     );
-    assert!(
-        harness
-            .metrics_body()
-            .await
-            .contains("otto_sessions_open 0")
-    );
+    let health = harness.send("GET", "/healthz", None).await.json();
+    assert_eq!(health["sessions_open"], 0);
 }
 
 #[tokio::test]

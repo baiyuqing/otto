@@ -169,7 +169,6 @@ impl Server {
             .unwrap_or_else(|poison| poison.into_inner())
             .insert(id.clone(), Arc::clone(&session));
         self.forget_evicted(&id);
-        self.metrics.sessions_open(1);
         self.status_changed.send_modify(|version| *version += 1);
         self.restore_queued_turns(&session);
         self.start_wake_loop(&session);
@@ -263,8 +262,6 @@ impl Server {
             if !self.remove_if_idle(&id, &session) {
                 continue;
             }
-            self.metrics.sessions_open(-1);
-            self.metrics.session_evicted();
             self.remember_evicted(&id);
             let fields = [("session_id", id.clone()), ("idle_ms", idle.to_string())];
             self.log.info("session_evicted", &fields);
@@ -369,25 +366,5 @@ impl Server {
         }
         let ctrl = self.factory.open(id, workspace).await?;
         Ok((self.register(ctrl), false))
-    }
-
-    // ---- wire ----
-
-    pub(super) fn session_context_metrics(&self) -> Vec<SessionContext> {
-        self.all_sessions()
-            .iter()
-            .map(|session| {
-                let info = session.ctrl.info();
-                SessionContext {
-                    session_id: info.session_id,
-                    provider: info.provider_type,
-                    model: info.model,
-                    context_window: info.context_window,
-                    context_input_tokens: info.context_input_tokens,
-                    context_input_tokens_present: info.context_input_tokens_present,
-                    context_input_tokens_pending: info.context_input_tokens_pending,
-                }
-            })
-            .collect()
     }
 }

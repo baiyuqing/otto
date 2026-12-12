@@ -227,7 +227,6 @@ pub async fn run(
                 }),
                 deliver: None,
                 logger: Arc::clone(server.logger()),
-                metrics: Some(Arc::clone(server.metrics())),
             }
             .run(serve_cancel.child_token()),
         )

@@ -2,8 +2,8 @@ use super::*;
 
 #[test]
 fn turn_summary_preserves_cache_write_counts_and_does_not_invent_missing_breakdowns() {
-    let (turn, metrics) = turn();
-    let mut emit = turn.emitter(&metrics);
+    let turn = turn();
+    let mut emit = turn.emitter();
     let usage = Usage {
         input_tokens: 100,
         output_tokens: 2,

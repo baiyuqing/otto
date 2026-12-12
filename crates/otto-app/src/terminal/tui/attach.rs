@@ -289,7 +289,6 @@ pub async fn run_with_observer_bindings(
                 }),
                 // The terminal screen is owned by the TUI.
                 logger: Arc::new(otto_platform::log::Logger::discard()),
-                metrics: None,
             }
             .run(worker_cancel.clone()),
         )

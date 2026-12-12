@@ -148,12 +148,10 @@ async fn a_method_the_route_does_not_serve_is_left_to_the_router() {
 }
 
 #[tokio::test]
-async fn health_and_metrics_need_no_principal() {
+async fn health_needs_no_principal() {
     let harness = Harness::new();
-    for path in ["/healthz", "/metrics"] {
-        let (status, body) = send_as(&harness, client(), &Method::GET, path).await;
-        assert_eq!(status, StatusCode::OK, "{path}: {body}");
-    }
+    let (status, body) = send_as(&harness, client(), &Method::GET, "/healthz").await;
+    assert_eq!(status, StatusCode::OK, "{body}");
 }
 
 #[tokio::test]

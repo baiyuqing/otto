@@ -156,7 +156,7 @@ pub(super) async fn start_turn(
     };
 
     let mut response = if stream {
-        stream_sse(&server.metrics, EventSource::Live(Arc::clone(&turn)), 0)
+        stream_sse(EventSource::Live(Arc::clone(&turn)), 0)
     } else {
         wait_done(&turn).await;
         json_response(StatusCode::OK, &turn.summary())
@@ -242,7 +242,7 @@ pub(super) async fn turn_events(
             .unwrap_or(0),
     };
 
-    stream_sse(&server.metrics, source, after)
+    stream_sse(source, after)
 }
 
 /// The turn `turn_id` when the session's event log retains its segment. The

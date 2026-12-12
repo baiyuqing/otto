@@ -136,7 +136,7 @@ Set one to `0` to disable that condition; set both to `0` to disable the guard.
 Raise them if a deliberate poll loop, such as watching a long build, is being
 stopped early. Values must be between 0 and 1000.
 
-### Logs and metrics
+### Logs
 
 Every turn that stops this way writes one `turn_stalled` record to the
 diagnostic file `~/.otto/logs/diagnostic-<pid>-<random-id>.jsonl` (see
@@ -146,13 +146,8 @@ The record has `session_id`, `task_id` (present only for a sub-agent turn), `kin
 arguments or results. Find it with
 `rg turn_stalled ~/.otto/logs/diagnostic-*.jsonl*`.
 
-`otto serve` also counts these stops in `otto_turn_stops_total{reason}` on
-`/metrics`, with `reason` set to the same three `kind` values. The count covers
-main-session turns, sub-agent turns run by that process.
-The counter exists only in `otto serve`; the terminal UI, `otto --prompt` and the
-schedule worker write the log record but expose no metric. If the diagnostic file
-cannot be opened at startup, Otto prints a warning and neither the record nor the
-counter is produced.
+If the diagnostic file cannot be opened at startup, Otto prints a warning and
+the record is not produced.
 
 ## Turn budget
 
@@ -335,7 +330,7 @@ A budget is never written to a session file or a database. After a restart,
 recovered work gets a new budget with the same limits: a sub-agent task you resume, and the first turn of a loaded session.
 The tokens a root turn used before the restart are not counted again.
 
-### Logs and metrics
+### Logs
 
 Each holder that stops writes one `turn_budget_exceeded` record to the
 diagnostic file (see [Logs, metrics, and request correlation](observability.md#logs-metrics-and-request-correlation))
@@ -351,13 +346,6 @@ A wake turn that is not started, for tokens or for active time, writes one
 `turn_budget_wake_skipped` record for each root budget, with `session_id`, `budget_id` and `pending_notifications`
 (the number of queued notifications, never their text). A second refusal for the
 same root writes nothing; the next root budget can write one again.
-
-`otto serve` counts the stops in `otto_turn_stops_total{reason}` with
-`reason="budget_tokens"`, `reason="budget_steps"` or `reason="budget_duration"`,
-next to the no-progress
-reasons. Each holder's stop is counted, so one exhausted root can add more than
-1. The metric exists only in `otto serve`; the terminal UI, `otto --prompt` and
-the schedule worker write the log record only.
 
 ### Raising or disabling a limit
 

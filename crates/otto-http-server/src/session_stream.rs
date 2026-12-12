@@ -52,7 +52,6 @@ use self::cursor::{stream_cursor, unix_seconds_now};
 use self::fetch::{Failure, Fetched, Scope, Tail, fetch};
 use self::query::{Mode, QueryError, Start, StreamQuery};
 use crate::session_event_log::{SessionEventLog, StreamLimits};
-use crate::status::StreamClient;
 use crate::turn::{self, SegmentOutlook};
 use crate::{OpenSession, Server, bad_request, error_response, not_found};
 
@@ -255,7 +254,6 @@ async fn read_inner(
                 max_read_bytes: limits.max_read_bytes,
                 appended,
                 deadline: Instant::now() + limits.sse_lifetime,
-                _client: StreamClient::new(&server.metrics),
             };
             sse::response(connection, first)
         }

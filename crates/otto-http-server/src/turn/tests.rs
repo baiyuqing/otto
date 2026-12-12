@@ -3,14 +3,14 @@ use otto_core::agent::events::ApiStatus;
 use otto_core::tool::ToolResult;
 use std::sync::Arc;
 
-fn turn() -> (Arc<Turn>, Arc<Metrics>) {
+fn turn() -> Arc<Turn> {
     let turn = Arc::new(Turn::new(
         "t1".to_string(),
         TRIGGER_USER,
         CancellationToken::new(),
     ));
     turn.start_running(0);
-    (turn, Arc::new(Metrics::new()))
+    turn
 }
 
 /// The event a frame carries.
@@ -29,8 +29,8 @@ fn usage(input: i64, output: i64, cached: i64) -> Usage {
 
 #[tokio::test]
 async fn provider_recovery_summary_keeps_completed_steps_and_only_the_replacement() {
-    let (turn, metrics) = turn();
-    let mut emit = turn.emitter(&metrics);
+    let turn = turn();
+    let mut emit = turn.emitter();
     emit(Event::TextDelta {
         text: "earlier ✓".into(),
     });
@@ -65,8 +65,8 @@ async fn provider_recovery_summary_keeps_completed_steps_and_only_the_replacemen
 
 #[tokio::test]
 async fn emit_accumulates_text_and_usage() {
-    let (turn, metrics) = turn();
-    let mut emit = turn.emitter(&metrics);
+    let turn = turn();
+    let mut emit = turn.emitter();
     emit(Event::AgentStarted);
     emit(Event::TextDelta {
         text: "hel".to_string(),
@@ -105,9 +105,9 @@ async fn emit_accumulates_text_and_usage() {
 
 #[tokio::test]
 async fn delivered_guidance_remains_a_user_message_in_live_and_replayed_frames() {
-    let (turn, metrics) = turn();
+    let turn = turn();
     let text = "我发的 queued input 又看不到了";
-    let mut emit = turn.emitter(&metrics);
+    let mut emit = turn.emitter();
     emit(Event::Notification {
         input_id: String::new(),
         input_provenance: None,
@@ -151,8 +151,8 @@ async fn delivered_guidance_remains_a_user_message_in_live_and_replayed_frames()
 
 #[test]
 fn emit_accumulates_notification_usage() {
-    let (turn, metrics) = turn();
-    let mut emit = turn.emitter(&metrics);
+    let turn = turn();
+    let mut emit = turn.emitter();
     emit(Event::ProviderUsage {
         usage: usage(1, 2, 3),
         present: true,
@@ -174,8 +174,8 @@ fn emit_accumulates_notification_usage() {
 
 #[test]
 fn usage_presence_distinguishes_missing_from_explicit_zero() {
-    let (turn, metrics) = turn();
-    let mut emit = turn.emitter(&metrics);
+    let turn = turn();
+    let mut emit = turn.emitter();
     emit(Event::ProviderUsage {
         usage: Usage::default(),
         present: false,
@@ -194,9 +194,9 @@ fn usage_presence_distinguishes_missing_from_explicit_zero() {
 }
 
 #[tokio::test]
-async fn a_provider_api_call_is_measured_but_never_buffered() {
-    let (turn, metrics) = turn();
-    let mut emit = turn.emitter(&metrics);
+async fn a_provider_api_call_is_never_buffered() {
+    let turn = turn();
+    let mut emit = turn.emitter();
     emit(Event::ProviderApiCall {
         operation_id: otto_core::model::OperationId::new("provider_op").expect("operation id"),
         kind: otto_core::agent::ProviderOperationKind::Ordinary,
@@ -213,23 +213,12 @@ async fn a_provider_api_call_is_measured_but_never_buffered() {
     });
     drop(emit);
     assert!(turn.read_events(0).await.frames.is_empty());
-    assert!(metrics.render().contains(
-        r#"otto_provider_api_requests_total{provider="chatgpt",model="gpt-5",status="ok"} 1"#
-    ));
-    assert!(
-        metrics
-            .render()
-            .contains(r#"otto_provider_attempts_total{provider="chatgpt",model="gpt-5"} 1"#)
-    );
-    assert!(metrics.render().contains(
-        r#"otto_provider_operations_total{provider="chatgpt",model="gpt-5",disposition="succeeded",certainty="completed",stop_reason="none"} 1"#
-    ));
 }
 
 #[tokio::test]
-async fn a_finished_tool_call_is_measured_and_buffered() {
-    let (turn, metrics) = turn();
-    let mut emit = turn.emitter(&metrics);
+async fn a_finished_tool_call_is_buffered() {
+    let turn = turn();
+    let mut emit = turn.emitter();
     let operation_id = otto_core::model::OperationId::new("op_test").unwrap();
     emit(Event::ToolCallStarted {
         operation_id: operation_id.clone(),
@@ -255,74 +244,12 @@ async fn a_finished_tool_call_is_measured_and_buffered() {
     });
     drop(emit);
     assert_eq!(turn.read_events(0).await.frames.len(), 2);
-    assert!(
-        metrics
-            .render()
-            .contains(r#"otto_tool_calls_total{tool="bash",status="ok"} 1"#)
-    );
-    assert!(
-        metrics
-            .render()
-            .contains(r#"otto_operation_attempts_total{kind="tool_call",tool="bash"} 1"#)
-    );
-    assert!(!metrics.render().contains("op_test"));
-    assert!(!metrics.render().contains("content=\"ok\""));
-}
-
-#[test]
-fn an_unknown_effect_is_counted_without_operation_content() {
-    let (turn, metrics) = turn();
-    let mut emit = turn.emitter(&metrics);
-    let operation_id = otto_core::model::OperationId::new("op_secretish").unwrap();
-    emit(Event::ToolCallStarted {
-        operation_id: operation_id.clone(),
-        attempt: 1,
-        tool_name: "mcp_call_tool".to_string(),
-        tool_call_id: "c1".to_string(),
-        arguments: r#"{"secret":"do-not-store"}"#.to_string(),
-    });
-    emit(Event::ToolCallFinished {
-        operation_id,
-        attempt: 1,
-        tool_name: "mcp_call_tool".to_string(),
-        tool_call_id: "c1".to_string(),
-        result: ToolResult::error("raw upstream body"),
-        outcome: otto_core::model::OperationOutcome {
-            disposition: otto_core::model::OperationDisposition::Interrupted,
-            effect_certainty: otto_core::model::EffectCertainty::Unknown,
-            stop_reason: Some(otto_core::model::OperationStopReason::TransportLost),
-        },
-    });
-    drop(emit);
-
-    let rendered = metrics.render();
-    assert!(rendered.contains(
-        r#"otto_operation_unknown_effects_total{kind="tool_call",tool="mcp_call_tool",disposition="interrupted"} 1"#
-    ));
-    for sensitive in ["op_secretish", "do-not-store", "raw upstream body"] {
-        assert!(!rendered.contains(sensitive), "metrics leaked {sensitive}");
-    }
-}
-
-#[test]
-fn provider_tokens_are_counted_by_kind() {
-    let (turn, metrics) = turn();
-    let mut emit = turn.emitter(&metrics);
-    emit(Event::ProviderUsage {
-        usage: usage(5, 7, 0),
-        present: true,
-        cached_input_tokens_present: false,
-    });
-    drop(emit);
-    let body = metrics.render();
-    assert!(body.contains(r#"otto_provider_tokens_total{kind="input"} 5"#));
-    assert!(body.contains(r#"otto_provider_tokens_total{kind="output"} 7"#));
 }
 
 #[tokio::test]
 async fn a_read_starts_at_an_arbitrary_sequence() {
-    let (turn, metrics) = turn();
-    let mut emit = turn.emitter(&metrics);
+    let turn = turn();
+    let mut emit = turn.emitter();
     for index in 0..5 {
         emit(Event::TextDelta {
             text: index.to_string(),
@@ -342,7 +269,7 @@ async fn a_read_starts_at_an_arbitrary_sequence() {
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn concurrent_readers_observe_every_event() {
     const COUNT: usize = 50;
-    let (turn, metrics) = turn();
+    let turn = turn();
 
     let readers: Vec<_> = (0..4)
         .map(|_| {
@@ -366,7 +293,7 @@ async fn concurrent_readers_observe_every_event() {
 
     // Let every reader subscribe before the first event lands.
     tokio::task::yield_now().await;
-    let mut emit = turn.emitter(&metrics);
+    let mut emit = turn.emitter();
     for index in 0..COUNT {
         emit(Event::TextDelta {
             text: index.to_string(),

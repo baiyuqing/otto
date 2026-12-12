@@ -77,30 +77,6 @@ pub struct Finish {
     pub error_class: Option<ErrorClass>,
 }
 
-/// Why a turn was stopped by a limit rather than ending on its own. A new
-/// limit adds a variant here and its label value in [`TurnStop::as_str`].
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
-pub enum TurnStop {
-    /// The progress guard stopped the turn; see [`crate::agent::progress`].
-    NoProgress(crate::agent::progress::StallKind),
-    /// The turn reached `[agent.budget].max_tokens`, `max_steps` or
-    /// `max_duration`; see
-    /// [`crate::agent::budget`].
-    Budget(crate::agent::budget::BudgetKind),
-}
-
-impl TurnStop {
-    /// The stable name used as the `reason` metric label.
-    pub const fn as_str(self) -> &'static str {
-        match self {
-            Self::NoProgress(kind) => kind.as_str(),
-            Self::Budget(crate::agent::budget::BudgetKind::Tokens) => "budget_tokens",
-            Self::Budget(crate::agent::budget::BudgetKind::Steps) => "budget_steps",
-            Self::Budget(crate::agent::budget::BudgetKind::Duration) => "budget_duration",
-        }
-    }
-}
-
 /// IDs and tool names are metadata; the host still validates/redacts them.
 pub trait Diagnostics: Send + Sync {
     fn start(

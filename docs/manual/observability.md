@@ -96,8 +96,8 @@ rg 'SESSION_ID' ~/.otto/logs/diagnostic-*.jsonl*
 ```
 
 Existing frontend logs remain separate: `otto serve` and `otto-connect` write
-structured lines to stderr and expose Prometheus metrics on `/metrics`.
-To retain those stderr lines as well, redirect them or use a supervisor:
+structured lines to stderr, and `otto-connect` exposes Prometheus metrics on
+`/metrics`. To retain those stderr lines as well, redirect them or use a supervisor:
 
 ```sh
 otto serve --socket ~/.otto/otto.sock --listen 127.0.0.1:9464 2>>~/.otto/serve.log
@@ -211,13 +211,11 @@ events carry the ID.
 
 ### Automatic memory latency
 
-Use the local diagnostics log for individual measurements, or the running
-server's Prometheus endpoint for aggregates. These observations measure time,
-not relevance. They add nothing to the recalled message and require no new
-configuration. Root and child turns using the same recall path are counted
-together. The memory measurements carry no record IDs, keys, text, scope IDs
-or filesystem paths. With a standalone local TUI and no running server, there
-is no Prometheus endpoint; read the JSONL events directly:
+The local diagnostics log records the time of each automatic memory
+operation. These observations measure time, not relevance. They add nothing to
+the recalled message and require no new configuration. Root and child turns
+using the same recall path are counted together. The events carry no record
+IDs, keys, text, scope IDs or filesystem paths. Read the JSONL events directly:
 
 ```sh
 rg --no-filename 'automatic_memory_operation' ~/.otto/logs/diagnostic-*.jsonl*
@@ -225,57 +223,34 @@ rg --no-filename 'automatic_memory_operation' ~/.otto/logs/diagnostic-*.jsonl*
 
 Each `automatic_memory_operation` event reports `stage` and `outcome`.
 `duration_seconds` measures elapsed time and is absent for skipped operations.
+Read the stages separately:
 
-`otto_memory_operations_total{stage,outcome}` counts operations.
-`otto_memory_operation_duration_seconds{stage,outcome}` is a histogram of
-elapsed seconds measured with a monotonic clock. Read the stages separately:
-
-| Stage | What one sample measures |
+| Stage | What one event measures |
 | --- | --- |
 | `recall` | One automatic recall call per turn: the wait for the plugin's reply. Returning no records is still a success. |
 | `render` | Initial rendering and redaction of the recalled message, not backend access or provider execution. |
-| `lifecycle` | One actual lifecycle lookup before a provider step. A tool loop can produce multiple samples per turn. |
+| `lifecycle` | One actual lifecycle lookup before a provider step. A tool loop can produce multiple events per turn. |
 
-A skipped recall increments the counter without adding a zero-duration sample.
 Filter latency by outcome: `success`, `failure`, `timeout` and `cancelled`
 are not interchangeable. `timeout` includes both an operation deadline that
 expires before plugin admission and a deadline reached while the plugin command
-is running. The former can produce a near-zero sample: the histogram measures
+is running. The former can produce a near-zero duration: the value measures
 the caller's wait, not plugin execution time alone. Revocation of the plugin's
-source or trust is a failure. For example, to inspect successful recall latency separately from
-skips, use:
-
-```promql
-histogram_quantile(0.95, sum by (le) (rate(otto_memory_operation_duration_seconds_bucket{stage="recall",outcome="success"}[5m])))
-```
-
-```promql
-increase(otto_memory_operations_total{stage="recall",outcome="skipped"}[5m])
-```
+source or trust is a failure.
 
 ### Prometheus
 
-Prometheus cannot read a Unix socket, so start `otto serve` with a loopback
-TCP listener next to the socket (see [Listener](servers-and-connectors.md#listener)); on a loopback
-listener `/metrics` and `/healthz` need no token. On a non-loopback TLS
-listener `/metrics` needs the token: add `scheme: https`, a `tls_config` that
-trusts the certificate, and `authorization: {type: Bearer, credentials_file:
-...}` holding the value of `OTTO_SERVER_TOKEN` to the scrape job.
-`otto-connect` serves its metrics on `[metrics].listen`, by default
-`127.0.0.1:9465`.
+`otto serve` exposes no Prometheus metrics. `otto-connect` serves its metrics
+on `[metrics].listen`, by default `127.0.0.1:9465`.
 
 ```yaml
 scrape_configs:
-  - job_name: otto
-    static_configs:
-      - targets: ["127.0.0.1:9464"]
   - job_name: otto-connect
     static_configs:
       - targets: ["127.0.0.1:9465"]
 ```
 
-The serve metric families are listed under [HTTP API](http-api.md#http-api). The
-connector exports:
+The connector exports:
 
 | Metric | Type | Labels |
 | --- | --- | --- |

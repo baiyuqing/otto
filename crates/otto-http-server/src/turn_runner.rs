@@ -10,8 +10,7 @@ impl Server {
     /// signal and the end of any turn on `session` route through this one task,
     /// so every "is a notification pending and no turn active" check happens
     /// one at a time and no two wake turns can start for the same notification.
-    /// On every update signal it also diffs the task list into the task
-    /// metrics. It does nothing when the runner tracks no tasks.
+    /// On every task update signal it also bumps the status version.
     ///
     /// The turn is awaited here rather than started as its own task. A
     /// notification pushed while it runs bumps the registry's `watch` version,
@@ -26,7 +25,6 @@ impl Server {
         let server = Arc::clone(self);
         let session = Arc::clone(session);
         let handle = tokio::spawn(async move {
-            let mut seen = std::collections::BTreeMap::new();
             let mut task_updates = tasks.as_ref().map(|tasks| tasks.updates());
             // Recheck pre-existing queued inputs on open.
             server.wake_turn(&session).await;
@@ -42,15 +40,11 @@ impl Server {
                             None => std::future::pending::<()>().await,
                         }
                     } => {
-                        if let Some(view) = session.ctrl.tasks() { server.metrics.diff_tasks(&mut seen, &task_samples(&view.list())); }
                         server.status_changed.send_modify(|version| *version += 1);
                     }
                     changed = updates.changed() => {
                         if changed.is_err() {
                             return;
-                        }
-                        if let Some(view) = session.ctrl.tasks() {
-                            server.metrics.diff_tasks(&mut seen, &task_samples(&view.list()));
                         }
                         server.status_changed.send_modify(|version| *version += 1);
                     }
@@ -133,7 +127,6 @@ impl Server {
         };
         self.bump_status();
 
-        self.metrics.turn_started();
         let mut fields = turn.log_ids();
         fields.push(("trigger", trigger.to_string()));
         if let Some(kind) = session.ctrl.subagent_tasks().and_then(|tasks| {
@@ -257,7 +250,7 @@ impl Server {
         Box::pin(async move {
             let cancel = turn.cancel_token();
             let result = {
-                let mut buffer = turn.emitter(&self.metrics);
+                let mut buffer = turn.emitter();
                 // The agent_error frame carries the same provider error that
                 // turn_end carries redacted.
                 let mut emit = |event: Event| match event {
@@ -298,7 +291,6 @@ impl Server {
                 elapsed
             };
             self.bump_status();
-            self.metrics.turn_finished(status, elapsed);
             if let Some(message) = error {
                 let mut fields = turn.log_ids();
                 fields.extend([("trigger", trigger.to_string()), ("error", message)]);
@@ -618,7 +610,6 @@ impl Server {
         user_event.input_id = input_id.clone().unwrap_or_default();
         user_event.input_provenance = input_provenance;
         turn.push_event(user_event);
-        self.metrics.turn_started();
         let mut fields = turn.log_ids();
         fields.push(("trigger", TRIGGER_USER.to_string()));
         self.log.info("turn_started", &fields);
@@ -647,21 +638,4 @@ impl Server {
             session.turn_finished.notify_one();
         });
     }
-}
-
-fn task_samples(list: &[otto_runtime::app::Task]) -> Vec<otto_runtime::metrics::TaskSample> {
-    use otto_runtime::metrics::{TaskPhase, TaskSample};
-    list.iter()
-        .map(|task| TaskSample {
-            id: task.id.clone(),
-            status: task.status.as_str().to_string(),
-            phase: if task.status == otto_runtime::app::TaskStatus::Running {
-                TaskPhase::Running
-            } else if task.status.final_status() {
-                TaskPhase::Finished
-            } else {
-                TaskPhase::Pending
-            },
-        })
-        .collect()
 }

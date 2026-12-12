@@ -296,8 +296,7 @@ The other modules group native responsibilities:
   `subagent/tools.rs` owns the nonblocking `agent_yield` capability;
   `otto-core/src/agent/mod.rs` settles batches and yields safely, while
   `agent/progress.rs` owns the bounded per-turn edit-batching advisory.
-- **Runtime assembly:** `runtime/`, and `metrics.rs` (the HTTP and turn
-  metrics `otto-http-server` exposes and the schedule worker records).
+- **Runtime assembly:** `runtime/`.
 - **Test-only fault injection:** `faults/` (compiled under `cfg(test)` or the
   `fault-injection` feature) holds the decorators over `otto-runtime` traits
   (`faults/mcp.rs`, `faults/sandbox.rs`); the fault vocabulary, the file,

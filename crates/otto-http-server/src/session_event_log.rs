@@ -26,7 +26,6 @@ use std::sync::{Arc, Mutex, Weak};
 use std::time::Duration;
 
 use otto_runtime::app::Controller;
-use otto_runtime::metrics::Metrics;
 use otto_session::WriterOwnership;
 use otto_session::event_log::{EventLog, EventLogError};
 use tokio::sync::watch;
@@ -67,8 +66,7 @@ impl Default for StreamLimits {
     }
 }
 
-/// `[server].event_sync_interval` and `[server].event_retention`, plus the
-/// registry that counts event log failures.
+/// `[server].event_sync_interval` and `[server].event_retention`.
 #[derive(Clone)]
 pub(crate) struct EventLogSettings {
     /// The shortest time between the starts of two syncs of one turn's
@@ -76,7 +74,6 @@ pub(crate) struct EventLogSettings {
     pub(crate) sync_interval: Duration,
     /// How long an ended segment is kept; `None` keeps every segment.
     pub(crate) retention: Option<Duration>,
-    pub(crate) metrics: Arc<Metrics>,
 }
 
 /// How many turns of one session are in the `Logging` phase: their events are
@@ -216,10 +213,6 @@ impl SessionEventLog {
 
     pub(crate) fn sync_interval(&self) -> Duration {
         self.settings.sync_interval
-    }
-
-    pub(crate) fn metrics(&self) -> &Arc<Metrics> {
-        &self.settings.metrics
     }
 
     /// Counts a turn that starts logging until the ticket is dropped.

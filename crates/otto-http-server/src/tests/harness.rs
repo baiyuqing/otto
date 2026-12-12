@@ -308,10 +308,6 @@ impl Harness {
             .into_owned()
     }
 
-    pub(super) async fn metrics_body(&self) -> String {
-        self.send("GET", "/metrics", None).await.body
-    }
-
     /// Polls the turn until it leaves `running`.
     pub(super) async fn wait_turn_done(&self, session: &str, turn_id: &str) -> Value {
         for _ in 0..600 {

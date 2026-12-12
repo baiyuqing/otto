@@ -129,14 +129,13 @@ operations! {
     UsageDaily => GET "/v1/usage/daily",
     OpenApi => GET "/v1/openapi.yaml",
     Healthz => GET "/healthz",
-    Metrics => GET "/metrics",
 }
 
 impl OperationId {
-    /// False for the two routes the token gate serves without a token on a
-    /// loopback listener: they carry no principal and need no authorization.
+    /// False for the route the token gate serves without a token on a
+    /// loopback listener: it carries no principal and needs no authorization.
     pub fn requires_principal(self) -> bool {
-        !matches!(self, OperationId::Healthz | OperationId::Metrics)
+        !matches!(self, OperationId::Healthz)
     }
 
     /// The operations registered for `path`, a route pattern as axum's

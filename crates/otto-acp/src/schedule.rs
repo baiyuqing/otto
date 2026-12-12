@@ -81,7 +81,7 @@ pub(super) fn worker(connection: &Arc<Connection>, platforms: Vec<String>) -> Op
     if destinations.is_empty() {
         return None;
     }
-    let (store, run, logger, metrics) = match &connection.backend {
+    let (store, run, logger) = match &connection.backend {
         Backend::Local(local) => {
             let runner = LocalRunner {
                 builder: Arc::clone(&local.config.builder),
@@ -97,10 +97,8 @@ pub(super) fn worker(connection: &Arc<Connection>, platforms: Vec<String>) -> Op
                 local.config.builder.schedule.clone()?,
                 Some(run),
                 Arc::clone(&local.config.builder.logger),
-                None,
             )
         }
-        // `otto acp --attach` has no metrics registry of its own.
         Backend::Attach(relay) => {
             if !delivery_authorized(&relay.principal) {
                 relay.logger.info(
@@ -109,12 +107,7 @@ pub(super) fn worker(connection: &Arc<Connection>, platforms: Vec<String>) -> Op
                 );
                 return None;
             }
-            (
-                relay.schedule.clone()?,
-                None,
-                Arc::clone(&relay.logger),
-                None,
-            )
+            (relay.schedule.clone()?, None, Arc::clone(&relay.logger))
         }
     };
     let client_id = otto_platform::random::random_id().ok()?;
@@ -137,7 +130,6 @@ pub(super) fn worker(connection: &Arc<Connection>, platforms: Vec<String>) -> Op
             sink: Arc::new(sink),
         }),
         logger,
-        metrics,
     })
 }
 

@@ -341,11 +341,6 @@ async fn a_failed_write_ends_the_stream_and_the_turn_still_finishes() {
     assert_eq!(logged.matches("event_log_failed").count(), 1, "{logged}");
     assert!(logged.contains(&turn_id), "{logged}");
     assert!(logged.contains("lease lost"), "{logged}");
-    let metrics = harness.metrics_body().await;
-    assert!(
-        metrics.contains("otto_event_log_failures_total 1"),
-        "{metrics}"
-    );
     // The reader of a failed turn ends at once when it reconnects.
     let (status, again) = events_of(&harness, &id, &turn_id, "", &[]).await;
     assert_eq!(status, StatusCode::OK);
@@ -369,12 +364,6 @@ async fn a_full_pending_queue_fails_the_log_but_not_the_turn() {
     let logged = harness.logged();
     assert_eq!(logged.matches("event_log_failed").count(), 1, "{logged}");
     assert!(logged.contains("pending queue"), "{logged}");
-    assert!(
-        harness
-            .metrics_body()
-            .await
-            .contains("otto_event_log_failures_total 1")
-    );
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
@@ -498,11 +487,8 @@ pub(super) fn gated_ownership(gate: &Arc<AtomicBool>) -> Arc<GatedOwnership> {
     })
 }
 
-fn no_failure(metrics: &str) {
-    assert!(
-        !metrics.contains("otto_event_log_failures_total 1"),
-        "{metrics}"
-    );
+fn no_failure(logged: &str) {
+    assert!(!logged.contains("event_log_failed"), "{logged}");
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
@@ -528,7 +514,7 @@ async fn the_last_batch_of_a_turn_is_written_when_the_next_turn_starts() {
     assert_eq!(status, StatusCode::OK);
     assert_eq!(status_of_end(&first), turn::TURN_OK);
     assert_eq!(shape(&first), reference);
-    no_failure(&harness.metrics_body().await);
+    no_failure(&harness.logged());
     assert!(!harness.logged().contains("event_log_failed"));
 }
 
@@ -560,7 +546,7 @@ async fn a_session_whose_last_events_are_not_durable_is_not_evicted() {
     let (status, frames) = events_of(&harness, &id, &turn_id, "", &[]).await;
     assert_eq!(status, StatusCode::OK);
     assert_eq!(shape(&frames), reference);
-    no_failure(&harness.metrics_body().await);
+    no_failure(&harness.logged());
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
@@ -586,7 +572,7 @@ async fn archiving_right_after_a_turn_waits_for_its_events() {
     });
     assert_eq!(reply.status, StatusCode::OK, "{}", reply.body);
     assert!(!session.events.logging());
-    no_failure(&harness.metrics_body().await);
+    no_failure(&harness.logged());
     assert!(!harness.logged().contains("event_log_failed"));
 }
 
@@ -613,6 +599,6 @@ async fn closing_a_session_with_a_running_turn_writes_its_canceled_turn_end() {
     let last: Value = serde_json::from_str(text.lines().last().expect("records")).expect("record");
     assert_eq!(last["type"], "turn_end", "{text}");
     assert_eq!(last["status"], turn::TURN_CANCELED, "{text}");
-    no_failure(&harness.metrics_body().await);
+    no_failure(&harness.logged());
     assert!(!harness.logged().contains("event_log_failed"));
 }

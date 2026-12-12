@@ -8,6 +8,18 @@ See the [user manual](docs/user-manual.md) for current behavior and the
 
 ### Week of 2026-12-07
 
+- Removed Prometheus metrics from `otto serve`. `GET /metrics` no longer exists
+  (it answers `404`, or `401` on a non-loopback listener without the token),
+  and the `otto_*` and `process_*` metric families are no longer exported.
+  Remove the `otto serve` scrape job from your Prometheus configuration. No
+  configuration key or command-line flag changes, and `otto-connect` keeps its
+  own `/metrics` endpoint. Related changes:
+  - The usage store (`~/.otto/usage.db`), `GET /v1/usage`,
+    `GET /v1/usage/daily` and `otto storage window-peaks` are unchanged.
+  - Structured log lines and the diagnostic file records, including
+    `automatic_memory_operation`, `turn_stalled` and `turn_budget_exceeded`,
+    are unchanged.
+
 - Removed the TypeSafe skill contract check. Otto no longer reads
   `TYPESAFE_API_KEY`, no longer sends `SKILL.md` to `api.typesafe.ai` on the
   first delegation to a skill, and no longer opens the check result store

@@ -17,6 +17,31 @@ pub struct RunnerBuild<'a> {
     pub warnings: Option<&'a mut (dyn std::io::Write + Send)>,
 }
 
+/// Logs the stage, outcome and duration of each automatic memory operation as
+/// a content-free `automatic_memory_operation` event. A skipped operation
+/// reports no duration.
+fn memory_timing_observer(
+    logger: Arc<otto_platform::log::Logger>,
+) -> Arc<otto_core::agent::memory::MemoryObserver> {
+    use otto_core::agent::memory::{MemoryOutcome, MemoryStage};
+    Arc::new(move |stage, outcome, duration| {
+        let stage = match stage {
+            MemoryStage::Recall => "recall",
+            MemoryStage::Lifecycle => "lifecycle",
+            MemoryStage::Render => "render",
+        };
+        let label = match outcome {
+            MemoryOutcome::Success => "success",
+            MemoryOutcome::Failure => "failure",
+            MemoryOutcome::Timeout => "timeout",
+            MemoryOutcome::Cancelled => "cancelled",
+            MemoryOutcome::Skipped => "skipped",
+        };
+        let duration = duration.filter(|_| outcome != MemoryOutcome::Skipped);
+        logger.memory_timing(stage, label, duration);
+    })
+}
+
 impl Default for RunnerBuild<'_> {
     fn default() -> Self {
         Self {
@@ -554,7 +579,7 @@ impl Builder {
             memory_recall_limit: self.memory.recall_limit,
             memory_telemetry: Some(otto_core::agent::memory::MemoryTelemetry {
                 clock: otto_platform::clock::process_clock(),
-                observe: crate::metrics::memory_observer(self.logger.clone()),
+                observe: memory_timing_observer(self.logger.clone()),
             }),
             memory_recall_token_budget: self.memory.recall_token_budget,
             mailbox: Arc::clone(resources.notifications()) as Arc<dyn otto_core::mailbox::Mailbox>,

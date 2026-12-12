@@ -136,8 +136,8 @@ async fn retire(server: &Arc<Server>, id: &str, retirement: Retirement) -> Respo
         session.ctrl.request_close();
         session.closed.cancel();
     }
-    if registered && server.remove_if_same(id, &session) {
-        server.metrics.sessions_open(-1);
+    if registered {
+        server.remove_if_same(id, &session);
     }
     server.forget_evicted(id);
     session.ctrl.close_resources().await;

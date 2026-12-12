@@ -83,7 +83,6 @@ pub(super) async fn run(
                     ))),
                 }),
                 logger: Arc::clone(&controller.builder().logger),
-                metrics: None,
             }
             .run(cancel.child_token()),
         )),

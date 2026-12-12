@@ -705,7 +705,6 @@ pub(super) async fn delete_session(
             &[("session_id", id.clone()), ("error", error)],
         );
     }
-    server.metrics.sessions_open(-1);
     Response::builder()
         .status(StatusCode::NO_CONTENT)
         .body(Body::empty())

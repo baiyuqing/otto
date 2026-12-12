@@ -310,12 +310,8 @@ async fn an_idle_session_is_evicted_and_its_next_request_opens_it_again() {
     let evicted = harness.server.sweep_idle_sessions().await;
     assert_eq!(evicted, vec![id.clone()]);
     assert!(harness.server.lookup(&id).is_none());
-    let metrics = harness.metrics_body().await;
-    assert!(metrics.contains("otto_sessions_open 0"), "{metrics}");
-    assert!(
-        metrics.contains("otto_sessions_evicted_total 1"),
-        "{metrics}"
-    );
+    let health = harness.send("GET", "/healthz", None).await.json();
+    assert_eq!(health["sessions_open"], 0);
 
     // The client still holds the id: the next request re-opens the session
     // from disk and answers exactly as it did before the eviction.
@@ -325,8 +321,8 @@ async fn an_idle_session_is_evicted_and_its_next_request_opens_it_again() {
     assert_eq!(reply.status, StatusCode::OK, "{}", reply.body);
     assert_eq!(reply.json(), history);
     assert!(harness.server.lookup(&id).is_some());
-    let metrics = harness.metrics_body().await;
-    assert!(metrics.contains("otto_sessions_open 1"), "{metrics}");
+    let health = harness.send("GET", "/healthz", None).await.json();
+    assert_eq!(health["sessions_open"], 1);
 }
 
 #[tokio::test]

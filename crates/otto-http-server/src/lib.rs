@@ -2,8 +2,8 @@
 //!
 //! One [`app::Controller`] per session, a turn event store decoupled from the
 //! agent's synchronous emit callback ([`turn::Turn`]; the events of a session
-//! with a file go to its event log), Prometheus metrics
-//! ([`otto_runtime::metrics::Metrics`]), and structured request logging.
+//! with a file go to its event log), and structured request
+//! logging.
 //!
 //! Concurrency: `sessions` is a plain `Mutex<HashMap>` held only for map
 //! operations. Each [`OpenSession`] has its own `Mutex` for admission,
@@ -81,7 +81,6 @@ use otto_core::wire::events::WireEvent;
 pub use otto_platform::log::Logger;
 pub(crate) use otto_platform::log::request_id;
 use otto_runtime::app::{self, ApprovalDecision, ApprovalRequest, Channel, Controller, Step, Stop};
-use otto_runtime::metrics::{Metrics, SessionContext};
 use otto_runtime::runtime::task_control::DUPLICATE_INPUT;
 use otto_runtime::sandbox::info::SandboxInfo;
 #[cfg(test)]
@@ -131,8 +130,7 @@ pub struct Options {
     /// the Unix socket router never need the token.
     pub token: String,
     /// The TCP listener is bound to a non-loopback address. Every route except
-    /// `GET /healthz` then needs the token, because `/metrics` carries session
-    /// ids and model names.
+    /// `GET /healthz` then needs the token.
     pub remote_listener: bool,
     pub logger: Option<Arc<Logger>>,
     /// The scheduled-delivery store shared by every workspace; `None` when
@@ -291,7 +289,6 @@ pub struct Server {
     /// See [`Options::remote_listener`].
     remote_listener: bool,
     log: Arc<Logger>,
-    metrics: Arc<Metrics>,
     sessions: Mutex<HashMap<String, Arc<OpenSession>>>,
     /// Serializes every `Factory::open`, so two concurrent resumes of one id
     /// cannot build two controllers for the same session file at once.
@@ -342,20 +339,9 @@ impl Server {
                 .expect("approval domain registry");
         }
         let logger = options.logger.unwrap_or_else(|| Arc::new(Logger::stderr()));
-        let metrics = Arc::new(Metrics::with_logger(Arc::clone(&logger)));
-        // Every turn of this process, main or child, reports its stops
-        // through a diagnostics scope of this logger. The weak reference keeps
-        // the logger and the registry from owning each other.
-        let counting = Arc::downgrade(&metrics);
-        logger.on_turn_stop(Arc::new(move |stop| {
-            if let Some(metrics) = counting.upgrade() {
-                metrics.turn_stopped(stop);
-            }
-        }));
         let event_settings = EventLogSettings {
             sync_interval: options.event_sync_interval,
             retention: options.event_retention,
-            metrics: Arc::clone(&metrics),
         };
         Arc::new(Self {
             factory: options.factory,
@@ -364,7 +350,6 @@ impl Server {
             approvals,
             token: options.token,
             remote_listener: options.remote_listener,
-            metrics,
             log: logger,
             sessions: Mutex::new(HashMap::new()),
             open_gate: tokio::sync::Mutex::new(()),
@@ -384,10 +369,6 @@ impl Server {
     /// half of a graceful shutdown; [`Server::close`] is the second.
     pub fn cancel_token(&self) -> CancellationToken {
         self.cancel.clone()
-    }
-
-    pub fn metrics(&self) -> &Arc<Metrics> {
-        &self.metrics
     }
 
     pub fn logger(&self) -> &Arc<Logger> {
@@ -422,7 +403,6 @@ impl Server {
                 errors.push(error);
             }
         }
-        self.metrics.sessions_open(-(sessions.len() as i64));
         // Every loop was told to stop by `cancel_work` above, so this only
         // waits out an in-flight wake turn.
         let loops: Vec<_> = std::mem::take(
@@ -484,7 +464,7 @@ impl Server {
         self.router_for(authorization::Principal::Owner)
     }
 
-    /// Every API operation, plus the token-free `/healthz` and `/metrics`.
+    /// Every API operation, plus the token-free `/healthz`.
     pub fn router(self: &Arc<Self>) -> Router {
         let state = Arc::clone(self);
         api_routes()
@@ -598,7 +578,6 @@ pub(crate) fn api_routes() -> OperationRoutes {
         .add(Op::UsageDaily, daily_usage)
         .add(Op::OpenApi, openapi)
         .add(Op::Healthz, healthz)
-        .add(Op::Metrics, prometheus)
 }
 
 #[cfg(test)]

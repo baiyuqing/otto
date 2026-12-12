@@ -271,11 +271,9 @@ impl Log {
         session: &str,
         task: &str,
         redactor: Redactor,
-        stops: Arc<super::StopListener>,
     ) -> Arc<dyn Diagnostics> {
         let redactor = Arc::new(redactor);
         Arc::new(Scope {
-            stops,
             log: self.clone(),
             session: safe(session, &redactor),
             task: safe(task, &redactor),
@@ -298,7 +296,6 @@ fn safe(text: &str, redactor: &Redactor) -> String {
         .collect()
 }
 struct Scope {
-    stops: Arc<super::StopListener>,
     log: Arc<Log>,
     session: String,
     task: String,
@@ -372,7 +369,6 @@ impl Diagnostics for Scope {
     }
     fn for_task(&self, task: &str) -> Option<Arc<dyn Diagnostics>> {
         Some(Arc::new(Self {
-            stops: self.stops.clone(),
             log: self.log.clone(),
             session: self.session.clone(),
             task: safe(task, &self.redactor),
@@ -579,12 +575,7 @@ mod tests {
     fn tool_result_usage_records_counts_with_provider_operation_identity() {
         let home = tempfile::tempdir().unwrap();
         let log = Log::open(home.path(), "test").unwrap();
-        let scope = log.scope(
-            "session-a",
-            "task-a",
-            Redactor::new(&[]),
-            Default::default(),
-        );
+        let scope = log.scope("session-a", "task-a", Redactor::new(&[]));
         let observation = Observation::start(Some(&scope), Kind::Provider, "op_a", None, "", "");
         observation
             .observer()
@@ -622,7 +613,7 @@ mod tests {
         let log = Log::open(home.path(), "test").unwrap();
         let secret = "secret-abc";
         let redactor = Redactor::new(&[secret.into()]);
-        let scope = log.scope("session-a", "", redactor, Default::default());
+        let scope = log.scope("session-a", "", redactor);
         let child = scope.for_task("t1").unwrap();
         let mut observation = Observation::start(
             Some(&child),
@@ -667,7 +658,7 @@ mod tests {
     fn abandonment_and_missing_usage_are_not_reported_as_zero_success() {
         let home = tempfile::tempdir().unwrap();
         let log = Log::open(home.path(), "test").unwrap();
-        let scope = log.scope("session", "", Redactor::new(&[]), Default::default());
+        let scope = log.scope("session", "", Redactor::new(&[]));
         {
             let _pending = Observation::start(
                 Some(&scope),

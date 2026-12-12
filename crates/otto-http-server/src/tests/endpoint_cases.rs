@@ -24,7 +24,7 @@ async fn a_create_failure_answers_a_fixed_internal_error_and_logs_the_real_one()
 }
 
 #[tokio::test]
-async fn neither_the_log_nor_the_metrics_carry_prompt_text() {
+async fn the_log_does_not_carry_prompt_text() {
     const SECRET: &str = "quick-brown-fox-prompt-marker";
     let harness = Harness::with(HarnessOptions {
         script: Script {
@@ -49,7 +49,6 @@ async fn neither_the_log_nor_the_metrics_carry_prompt_text() {
         "log: {}",
         harness.logged()
     );
-    assert!(!harness.metrics_body().await.contains(SECRET));
 }
 
 #[tokio::test]
@@ -237,7 +236,7 @@ async fn every_documented_route_is_reachable_on_the_router() {
 }
 
 #[tokio::test]
-async fn a_token_gates_the_v1_routes_but_not_healthz_or_metrics() {
+async fn a_token_gates_the_v1_routes_but_not_healthz() {
     let harness = Harness::with(HarnessOptions {
         token: "secret".to_string(),
         ..HarnessOptions::default()
@@ -246,13 +245,11 @@ async fn a_token_gates_the_v1_routes_but_not_healthz_or_metrics() {
     assert_eq!(reply.status, StatusCode::UNAUTHORIZED);
     assert_eq!(reply.json()["error"]["code"], "unauthorized");
 
-    for path in ["/healthz", "/metrics"] {
-        assert_eq!(
-            harness.send("GET", path, None).await.status,
-            StatusCode::OK,
-            "{path} must not need a token"
-        );
-    }
+    assert_eq!(
+        harness.send("GET", "/healthz", None).await.status,
+        StatusCode::OK,
+        "/healthz must not need a token"
+    );
 
     let reply = harness
         .send_with(

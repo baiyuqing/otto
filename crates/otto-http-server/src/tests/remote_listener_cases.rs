@@ -13,9 +13,9 @@ fn harness_with(remote_listener: bool) -> Harness {
 }
 
 #[tokio::test]
-async fn a_remote_listener_gates_metrics_and_unmatched_paths_but_not_healthz() {
+async fn a_remote_listener_gates_unmatched_paths_but_not_healthz() {
     let harness = harness_with(true);
-    for path in ["/metrics", "/no-such-path", "/v1/info"] {
+    for path in ["/no-such-path", "/v1/info"] {
         assert_eq!(
             harness.send("GET", path, None).await.status,
             StatusCode::UNAUTHORIZED,
@@ -26,28 +26,22 @@ async fn a_remote_listener_gates_metrics_and_unmatched_paths_but_not_healthz() {
         harness.send("GET", "/healthz", None).await.status,
         StatusCode::OK
     );
-    for path in ["/metrics", "/v1/info"] {
-        let reply = harness
-            .send_with("GET", path, None, &[("authorization", b"Bearer secret")])
-            .await;
-        assert_eq!(reply.status, StatusCode::OK, "{path} with the token");
-    }
-}
-
-#[tokio::test]
-async fn a_loopback_listener_still_serves_metrics_without_a_token() {
-    let harness = harness_with(false);
-    assert_eq!(
-        harness.send("GET", "/metrics", None).await.status,
-        StatusCode::OK
-    );
+    let reply = harness
+        .send_with(
+            "GET",
+            "/v1/info",
+            None,
+            &[("authorization", b"Bearer secret")],
+        )
+        .await;
+    assert_eq!(reply.status, StatusCode::OK, "/v1/info with the token");
 }
 
 #[tokio::test]
 async fn the_socket_router_skips_the_gate_on_a_remote_listener() {
     let harness = harness_with(true);
     assert_eq!(
-        harness.send_on_socket("/metrics").await.status,
+        harness.send_on_socket("/v1/info").await.status,
         StatusCode::OK
     );
 }

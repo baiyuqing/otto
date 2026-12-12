@@ -20,7 +20,7 @@ components:
         "Authorization: Bearer <token>". Missing or wrong tokens get 401 with
         WWW-Authenticate: Bearer. On a non-loopback listener (which requires
         [server].tls_cert, [server].tls_key and OTTO_SERVER_TOKEN) every path
-        except GET /healthz needs the token, /metrics included. The
+        except GET /healthz needs the token. The
         Unix-socket listener has no token.
   schemas:
     ConfigChangeRequest:
@@ -4187,11 +4187,3 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Healthz"
-  /metrics:
-    get:
-      summary: Prometheus text exposition
-      responses:
-        "200":
-          description: OK
-          content:
-            text/plain: {}

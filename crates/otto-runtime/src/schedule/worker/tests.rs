@@ -124,7 +124,6 @@ impl PromptRunner for FakeRunner {
 
 struct Harness {
     log: CapturedLog,
-    metrics: Arc<Metrics>,
     store: Arc<Store>,
     sink: Arc<FakeSink>,
     runner: Arc<FakeRunner>,
@@ -138,7 +137,6 @@ fn start(runner: FakeRunner, deliver_scope: Scope, run_workspace: Option<&str>) 
     let runner = Arc::new(runner);
     let cancel = CancellationToken::new();
     let log = CapturedLog::default();
-    let metrics = Arc::new(Metrics::new());
     let store_port: Arc<dyn ScheduleStore> = store.clone();
     let worker = Worker {
         store: store_port,
@@ -153,12 +151,10 @@ fn start(runner: FakeRunner, deliver_scope: Scope, run_workspace: Option<&str>) 
             sink: sink.clone(),
         }),
         logger: log.logger(),
-        metrics: Some(Arc::clone(&metrics)),
     };
     let task = tokio::spawn(worker.run(cancel.clone()));
     Harness {
         log,
-        metrics,
         store,
         sink,
         runner,
@@ -234,17 +230,11 @@ async fn a_finished_run_writes_its_event_and_counts_it() {
     ] {
         assert!(line.contains(field), "{field} missing in {line}");
     }
-    assert!(
-        harness
-            .metrics
-            .render()
-            .contains("otto_schedule_runs_total{outcome=\"reply\"} 1")
-    );
     harness.stop().await;
 }
 
 #[tokio::test]
-async fn a_failed_delivery_writes_a_warning_and_counts_it() {
+async fn a_failed_delivery_writes_a_warning() {
     let harness = start(FakeRunner::default(), Scope::Any, None);
     *harness.sink.fail_with.lock().unwrap() = Some("platform down".into());
     // A distinctive opaque ID cannot accidentally match the log timestamp.
@@ -269,12 +259,6 @@ async fn a_failed_delivery_writes_a_warning_and_counts_it() {
         !line.contains(chat_id),
         "the chat id must not be logged: {line}"
     );
-    assert!(
-        harness
-            .metrics
-            .render()
-            .contains("otto_schedule_deliveries_total{channel=\"telegram\",outcome=\"error\"} 1")
-    );
     harness.stop().await;
 }
 
@@ -294,7 +278,6 @@ async fn a_store_failure_is_written_as_a_warning() {
         }),
         deliver: None,
         logger: log.logger(),
-        metrics: None,
     };
     let task = tokio::spawn(worker.run(cancel.clone()));
     wait_for(STEP, || log.text().contains("operation=claim_run")).await;

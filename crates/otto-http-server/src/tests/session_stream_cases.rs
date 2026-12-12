@@ -368,20 +368,8 @@ async fn sse_at_the_tail_sends_one_control_event_at_once_and_then_waits() {
         control["streamNextOffset"],
         end_of_segment(&harness, &id, 1)
     );
-    assert!(
-        harness
-            .metrics_body()
-            .await
-            .contains("otto_event_stream_clients 1")
-    );
     // Nothing else is sent until the lifetime ends the connection.
     assert!(within(reader.next()).await.is_none());
-    assert!(
-        harness
-            .metrics_body()
-            .await
-            .contains("otto_event_stream_clients 0")
-    );
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]

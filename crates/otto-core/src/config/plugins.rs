@@ -111,7 +111,8 @@ mod tests {
 pub struct Hook {
     #[serde(default)]
     pub command: Vec<String>,
-    /// Package-relative UTF-8 Lua source; mutually exclusive with command.
+    /// Not supported: a manifest that sets it fails to load. Kept so that the error names the
+    /// hook or tool instead of reporting an unknown field.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub lua: Option<String>,
     #[serde(default)]
@@ -176,7 +177,8 @@ pub struct Tool {
     pub input_schema: serde_json::Value,
     #[serde(default)]
     pub command: Vec<String>,
-    /// Package-relative UTF-8 Lua source; mutually exclusive with command.
+    /// Not supported: a manifest that sets it fails to load. Kept so that the error names the
+    /// hook or tool instead of reporting an unknown field.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub lua: Option<String>,
     #[serde(default)]

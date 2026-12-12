@@ -76,6 +76,16 @@ fn validate_command(command: &[String], timeout: &str) -> Result<Duration, Strin
     }
     Ok(value)
 }
+/// Lua handlers are no longer supported; a manifest that declares one fails to load.
+fn reject_lua(kind: &str, name: &str, lua: Option<&str>) -> Result<(), String> {
+    match lua {
+        None => Ok(()),
+        Some(path) => Err(format!(
+            "{kind} {name} declares the Lua handler {path}: Lua handlers are no longer supported; \
+             use a command handler"
+        )),
+    }
+}
 fn validate_matcher(event: &str, hook: &Hook) -> Result<(), String> {
     if !hook.matcher.is_empty() && !["before_tool", "after_tool"].contains(&event) {
         return Err("hook matcher is only supported for tool events".into());
@@ -98,7 +108,8 @@ pub(super) fn validate_components(name: &str, components: &Components) -> Result
     }
     for (event, hooks) in components.hooks.entries() {
         for hook in hooks {
-            lua_handler::validate(&hook.command, hook.lua.as_deref(), &hook.timeout)?;
+            reject_lua("hook", event, hook.lua.as_deref())?;
+            validate_command(&hook.command, &hook.timeout)?;
             validate_matcher(event, hook)?;
         }
     }
@@ -117,7 +128,8 @@ pub(super) fn validate_components(name: &str, components: &Components) -> Result
         {
             return Err("invalid or duplicate extension tool".into());
         }
-        lua_handler::validate(&tool.command, tool.lua.as_deref(), &tool.timeout)?;
+        reject_lua("tool", &tool.name, tool.lua.as_deref())?;
+        validate_command(&tool.command, &tool.timeout)?;
         schema(&tool.input_schema, None)?;
     }
     if let Some(memory) = &components.memory {
@@ -145,35 +157,24 @@ fn fingerprint_file(workspace: &Path, path: &Path) -> Result<String, String> {
     Ok(to_hex(&Sha256::digest(bytes)))
 }
 
-/// One configured hook in dispatch order: standalone Otto hooks first, then for each
-/// trusted package its Otto hooks followed by its Claude-format hooks.
+/// One configured hook in dispatch order: standalone hooks first, then the hooks of each
+/// trusted package.
 #[derive(Clone)]
-enum HookEntry {
-    Otto {
-        event: String,
-        hook: Hook,
-        package: Option<Package>,
-    },
-    Claude {
-        /// The Otto event that produces this hook's Claude event; see `claude_hooks::EVENTS`.
-        otto_event: &'static str,
-        hook: super::claude_hooks::ClaudeHook,
-        matcher: super::claude_hooks::matcher::Matcher,
-        package: Package,
-    },
+struct HookEntry {
+    event: String,
+    hook: Hook,
+    package: Option<Package>,
 }
 
 /// A process that exited on its own; a nonzero `exit_code` is reported, not an error.
 struct CommandOutput {
     exit_code: i32,
     stdout: String,
-    stderr: String,
 }
 
-/// The configured command or Lua handler and its execution timeout.
+/// The configured command and its execution timeout.
 struct Handler<'a> {
     command: &'a [String],
-    lua: Option<&'a str>,
     timeout: &'a str,
 }
 
@@ -187,8 +188,6 @@ struct Invocation<'a> {
 
 #[derive(Clone)]
 pub struct Runtime {
-    #[cfg(test)]
-    lua_observer: Arc<std::sync::Mutex<Option<Arc<lua_handler_tests::Observer>>>>,
     packages: Vec<Package>,
     hooks: Vec<HookEntry>,
     execution: Execution,
@@ -232,14 +231,10 @@ impl Runtime {
         let mut hooks = Vec::new();
         for (event, entries) in configured.entries() {
             for hook in entries {
-                if hook.lua.is_some() {
-                    return Err(
-                        "Lua hooks require an installed package, not standalone TOML".into(),
-                    );
-                }
+                reject_lua("hook", event, hook.lua.as_deref())?;
                 validate_command(&hook.command, &hook.timeout)?;
                 validate_matcher(event, hook)?;
-                hooks.push(HookEntry::Otto {
+                hooks.push(HookEntry {
                     event: event.into(),
                     hook: hook.clone(),
                     package: None,
@@ -250,33 +245,12 @@ impl Runtime {
             for (event, entries) in package.installed.package.otto.hooks.entries() {
                 for hook in entries {
                     validate_matcher(event, hook)?;
-                    hooks.push(HookEntry::Otto {
+                    hooks.push(HookEntry {
                         event: event.into(),
                         hook: hook.clone(),
                         package: Some(package.clone()),
                     });
                 }
-            }
-            for hook in &package.installed.package.claude_hooks {
-                // Discovery already dropped events that never fire; a stale registry entry
-                // written by another Otto version may still hold one.
-                let Some(otto_event) = super::claude_hooks::otto_event(&hook.event) else {
-                    continue;
-                };
-                let matcher = super::claude_hooks::matcher::Matcher::parse(&hook.matcher).map_err(
-                    |error| {
-                        format!(
-                            "plugin {}: invalid hook matcher {}: {error}",
-                            package.installed.name, hook.matcher
-                        )
-                    },
-                )?;
-                hooks.push(HookEntry::Claude {
-                    otto_event,
-                    hook: hook.clone(),
-                    matcher,
-                    package: package.clone(),
-                });
             }
         }
         let sources = crate::config::layered::command_sources(configured, &execution.workspace)
@@ -284,8 +258,6 @@ impl Runtime {
             .map(|path| fingerprint_file(&execution.workspace, &path).map(|digest| (path, digest)))
             .collect::<Result<_, _>>()?;
         Ok(Arc::new(Self {
-            #[cfg(test)]
-            lua_observer: Default::default(),
             sources,
             packages,
             hooks,
@@ -345,15 +317,7 @@ impl Runtime {
         control: &dyn OperationControl,
         guard: Option<&Arc<SessionGuard>>,
     ) -> Result<String, CommandError> {
-        let Handler {
-            command,
-            lua,
-            timeout,
-        } = handler;
-        lua_handler::validate(command, lua, timeout).map_err(CommandError::from)?;
-        if let Some(path) = lua {
-            return self.lua(path, timeout, package, data, control, guard).await;
-        }
+        let Handler { command, timeout } = handler;
         let event = data.get("event").and_then(Value::as_str).unwrap_or("tool");
         let timeout = validate_command(command, timeout).map_err(CommandError::from)?;
         let mut argv = command.to_vec();
@@ -511,8 +475,6 @@ impl Runtime {
         Ok(CommandOutput {
             exit_code: status.0.code,
             stdout: String::from_utf8_lossy(stdout.collector().bytes()).into_owned(),
-            // Collected up to 64 KiB; the rest is dropped.
-            stderr: String::from_utf8_lossy(stderr.collector().bytes()).into_owned(),
         })
     }
     pub fn tools(self: &Arc<Self>) -> Vec<Box<dyn crate::tool::Tool + Send + Sync>> {
@@ -536,7 +498,6 @@ enum CommandStop {
     Deadline,
     Cancelled,
     Revoked,
-    Other,
 }
 
 #[derive(Debug)]
@@ -554,9 +515,6 @@ impl CommandError {
             started: true,
             stop: None,
         }
-    }
-    fn interrupted(message: &str) -> Self {
-        Self::stopped(CommandStop::Other, message)
     }
     fn stopped(reason: CommandStop, message: &str) -> Self {
         Self {
@@ -638,13 +596,9 @@ impl crate::tool::Tool for CommandTool {
             version: self.package.installed.digest.clone(),
             title: format!("Run {}", self.definition().name),
             details:
-                json!({"tool":self.definition().name,"arguments":value,"command":self.spec.command,"lua":self.spec.lua})
+                json!({"tool":self.definition().name,"arguments":value,"command":self.spec.command})
                     .to_string(),
-            reason: if self.spec.lua.is_some() {
-                "Run a pure-computation Lua plugin handler (no host access)".into()
-            } else {
-                "Execute a plugin command in the current sandbox".into()
-            },
+            reason: "Execute a plugin command in the current sandbox".into(),
             persistent: false,
         }))
     }
@@ -700,7 +654,6 @@ impl CommandTool {
             .command(
                 Handler {
                     command: &self.spec.command,
-                    lua: self.spec.lua.as_deref(),
                     timeout: &self.spec.timeout,
                 },
                 Some(&self.package),
@@ -761,22 +714,15 @@ fn schema(spec: &Value, value: Option<&Value>) -> Result<(), String> {
     Ok(())
 }
 
-mod lua_engine;
-pub(crate) mod lua_handler;
 mod memory_source;
 #[cfg(test)]
 pub(crate) use memory_source::PluginMemoryService;
 
 mod binding;
-mod claude_binding;
-#[cfg(test)]
-mod claude_binding_tests;
 #[cfg(test)]
 mod memory_source_tests;
 pub(crate) use binding::SessionBinding;
 
-#[cfg(test)]
-mod lua_handler_tests;
 #[cfg(test)]
 mod provider_call_tests;
 #[cfg(test)]

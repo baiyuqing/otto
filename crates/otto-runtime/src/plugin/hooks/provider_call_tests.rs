@@ -1,10 +1,10 @@
 //! The `before_provider_call` and `after_provider_call` events in the hook runtime:
-//! configuration, response fields, edit merging, `handles` and Claude-format hooks.
+//! configuration, response fields, edit merging, `handles` and command hooks.
 use super::binding::check_response_fields;
 use super::*;
 use crate::sandbox::{Executor, FilesystemMode, NetworkMode, Policy, direct::DirectDriver};
 use otto_core::agent::hooks::Edit;
-use std::{collections::HashMap, fs};
+use std::fs;
 
 fn execution(workspace: PathBuf) -> Execution {
     let executor = Executor::new(
@@ -272,83 +272,4 @@ async fn handles_reports_only_configured_events() {
     let bound = empty.bind(super::tests::binding(), None);
     assert!(!bound.handles("before_provider_call"));
     assert!(!bound.handles("session_start"));
-}
-
-/// Installs and trusts a `claude` package whose hooks configure `PreToolUse`.
-fn install_claude_package(home: &Path) {
-    let source = home.join("source-claude-example");
-    fs::create_dir_all(source.join(".claude-plugin")).unwrap();
-    fs::create_dir_all(source.join("hooks")).unwrap();
-    fs::write(
-        source.join(".claude-plugin/plugin.json"),
-        json!({"name": "claude-example"}).to_string(),
-    )
-    .unwrap();
-    let handler = json!({"type": "command", "command": "exit 2", "timeout": 5});
-    fs::write(
-        source.join("hooks/hooks.json"),
-        json!({"hooks": {"PreToolUse": [{"hooks": [handler]}]}}).to_string(),
-    )
-    .unwrap();
-    let service = super::super::Service::new(home);
-    service.install(source.to_str().unwrap(), None).unwrap();
-    service.change("claude-example", "trust").unwrap();
-}
-
-#[tokio::test]
-async fn claude_format_hooks_never_receive_provider_call_events() {
-    assert!(
-        crate::plugin::claude_hooks::EVENTS
-            .iter()
-            .all(|(_, otto)| !otto.ends_with("_provider_call"))
-    );
-    let session = crate::plugin::claude_hooks::payload::SessionFields {
-        session_id: "s",
-        parent_session_id: None,
-        task_id: "t",
-        mode: "new",
-        history_path: "",
-    };
-    for event in ["before_provider_call", "after_provider_call"] {
-        let data = json!({"messages": [], "outcome": "success"});
-        assert!(
-            crate::plugin::claude_hooks::payload::translate(
-                event,
-                &data,
-                &session,
-                Path::new("/ws")
-            )
-            .is_none()
-        );
-    }
-
-    let home = tempfile::tempdir().unwrap();
-    install_claude_package(home.path());
-    let host = HashMap::from([(
-        "HOME".to_string(),
-        home.path().to_string_lossy().into_owned(),
-    )]);
-    let snapshot =
-        super::super::Snapshot::load(home.path(), &otto_core::config::File::default(), &host);
-    let (_workspace, runtime) = runtime(&snapshot, home.path(), Default::default());
-    let bound = runtime.bind(super::tests::binding(), None);
-    assert!(bound.handles("before_tool"));
-    assert!(!bound.handles("before_provider_call"));
-    // The `exit 2` handler would deny if it ran; the provider events reach no Claude hook.
-    for event in ["before_provider_call", "after_provider_call"] {
-        let response = bound
-            .run(event, json!({"messages": []}), &CancellationToken::new())
-            .await
-            .unwrap();
-        assert_eq!(response.decision, None, "{event}");
-    }
-    let denied = bound
-        .run(
-            "before_tool",
-            json!({"tool": "write", "arguments": {}}),
-            &CancellationToken::new(),
-        )
-        .await
-        .unwrap();
-    assert_eq!(denied.decision, Some(Decision::Deny));
 }

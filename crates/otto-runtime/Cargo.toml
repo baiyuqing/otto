@@ -32,7 +32,6 @@ otto-session.workspace = true
 otto-storage.workspace = true
 # Test support; linked only through the `fault-injection` feature.
 otto-faults = { workspace = true, optional = true }
-mlua.workspace = true
 async-trait.workspace = true
 base64.workspace = true
 futures-util.workspace = true

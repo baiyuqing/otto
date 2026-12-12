@@ -182,11 +182,13 @@ fn legacy_inline_mcp_and_custom_skill_paths_load_with_diagnostics() {
     f.install(&path);
     let snapshot = Snapshot::load(f.home.path(), &File::default(), &f.env());
     assert_eq!(snapshot.servers.len(), 1);
-    assert!(
+    assert_eq!(
         snapshot
             .diagnostics
             .iter()
-            .any(|s| s.contains("cannot read hooks file ./hooks.json"))
+            .filter(|s| s.contains("Claude Code hooks are not supported"))
+            .count(),
+        1
     );
     let mut catalog = crate::skill::Catalog::default();
     assert!(snapshot.extend_skills(&mut catalog).is_empty());
@@ -664,4 +666,73 @@ fn invalid_otto_components_fail_installation_without_running_commands() {
         fs::write(path.join("plugin.json"),json!({"$schema":package::PLUGIN_SCHEMA,"name":"bad-extension","extensions":{"dev.otto":extension}}).to_string()).unwrap();
         assert!(f.service().install(path.to_str().unwrap(), None).is_err());
     }
+}
+
+#[test]
+fn claude_code_hooks_are_ignored_with_one_warning_per_package() {
+    for (dir, format) in [(".claude-plugin", "claude"), (".codex-plugin", "codex")] {
+        let f = Fixture::new();
+        let path = f.package("example");
+        fs::remove_file(path.join("plugin.json")).unwrap();
+        fs::create_dir(path.join(dir)).unwrap();
+        // Both the manifest field and `hooks/hooks.json` carry hooks: still one warning.
+        fs::write(
+            path.join(dir).join("plugin.json"),
+            json!({"name":"example","hooks":"./hooks/hooks.json"}).to_string(),
+        )
+        .unwrap();
+        fs::create_dir(path.join("hooks")).unwrap();
+        fs::write(
+            path.join("hooks/hooks.json"),
+            json!({"hooks":{"PreToolUse":[{"hooks":[{"type":"command","command":"exit 2"}]}]}})
+                .to_string(),
+        )
+        .unwrap();
+        let installed = f.install(&path);
+        assert!(!installed.package.has_executables(), "{format}");
+        f.service().change("example", "trust").unwrap();
+        let snapshot = Snapshot::load(f.home.path(), &File::default(), &f.env());
+        let warnings: Vec<_> = snapshot
+            .diagnostics
+            .iter()
+            .filter(|s| s.contains("hooks"))
+            .collect();
+        assert_eq!(
+            warnings,
+            ["plugin example: Claude Code hooks are not supported and were ignored"],
+            "{format}"
+        );
+        let mut catalog = crate::skill::Catalog::default();
+        assert!(snapshot.extend_skills(&mut catalog).is_empty());
+        assert!(catalog.lookup("example:review").is_some(), "{format}");
+    }
+}
+#[test]
+fn lua_handlers_fail_the_plugin_load_and_other_plugins_still_load() {
+    let f = Fixture::new();
+    let good = f.package("good");
+    f.install(&good);
+    for (extension, expected) in [
+        (
+            json!({"version":1,"hooks":{"before_tool":[{"lua":"hook.lua"}]}}),
+            "hook before_tool declares the Lua handler hook.lua: Lua handlers are no longer supported",
+        ),
+        (
+            json!({"version":1,"tools":[{"name":"calc","description":"Calculate","lua":"calc.lua","input_schema":{"type":"object"}}]}),
+            "tool calc declares the Lua handler calc.lua: Lua handlers are no longer supported",
+        ),
+    ] {
+        let path = f.package_with_extension("lua-plugin", extension);
+        fs::write(path.join("hook.lua"), "return {}").unwrap();
+        fs::write(path.join("calc.lua"), "return {}").unwrap();
+        let error = f
+            .service()
+            .install(path.to_str().unwrap(), None)
+            .unwrap_err();
+        assert!(error.contains(expected), "{error}");
+    }
+    let snapshot = Snapshot::load(f.home.path(), &File::default(), &f.env());
+    let mut catalog = crate::skill::Catalog::default();
+    assert!(snapshot.extend_skills(&mut catalog).is_empty());
+    assert!(catalog.lookup("good:review").is_some());
 }

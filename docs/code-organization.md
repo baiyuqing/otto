@@ -277,13 +277,10 @@ The other modules group native responsibilities:
 - **Plugin packages:** `plugin/` owns snapshot installation, the user registry,
   package validation and Skills/MCP adaptation with content-bound trust.
   `plugin/hooks.rs` adapts authorized `dev.otto` hooks/tools through the native
-  sandbox or built-in pure-computation Lua handlers (`hooks/lua_engine.rs`,
-  `hooks/lua_handler.rs`; [security contract](development/lua-plugin-security.md));
-  `plugin/claude_hooks/` reads the Claude Code hook format
-  (manifest, matcher, payload, response and tool-name translation) and
-  `plugin/hooks/claude_binding.rs` runs those hooks through the shared
-  sandboxed process runner; `otto-core/src/agent/hooks.rs` is the neutral
-  lifecycle port.
+  sandbox; `otto-core/src/agent/hooks.rs` is the neutral lifecycle port.
+  Claude Code `hooks.json` is not read: `plugin/package.rs` reports one
+  diagnostic per package, and a `lua` handler in a `dev.otto` manifest fails
+  the package load.
   `otto-app/src/plugin.rs` exposes management commands; shared runner construction loads
   packages for every native frontend.
 - **Agent capabilities:** `tool/`, `sandbox/`, `skill/`, and `subagent/`.

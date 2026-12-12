@@ -143,7 +143,6 @@ impl Bound {
             .command(
                 super::Handler {
                     command: &hook.command,
-                    lua: hook.lua.as_deref(),
                     timeout: &hook.timeout,
                 },
                 package,
@@ -179,12 +178,7 @@ impl Bound {
 #[async_trait::async_trait]
 impl Hooks for Bound {
     fn handles(&self, event: &str) -> bool {
-        self.runtime.hooks.iter().any(|entry| match entry {
-            HookEntry::Otto {
-                event: hook_event, ..
-            } => hook_event == event,
-            HookEntry::Claude { otto_event, .. } => *otto_event == event,
-        })
+        self.runtime.hooks.iter().any(|entry| entry.event == event)
     }
 
     async fn run(
@@ -196,40 +190,21 @@ impl Hooks for Bound {
         let mut combined = Response::default();
         let mut diagnostics = Vec::new();
         for entry in &self.runtime.hooks {
-            let result = match entry {
-                HookEntry::Otto {
-                    event: hook_event,
-                    hook,
-                    package,
-                } => {
-                    if hook_event != event {
-                        continue;
-                    }
-                    let name = otto_matcher_name(&data);
-                    if !hook.matcher.is_empty() && !hook.matcher.iter().any(|p| matches(p, name)) {
-                        continue;
-                    }
-                    self.run_otto(event, &data, hook, package.as_ref(), control)
-                        .await
-                }
-                HookEntry::Claude {
-                    otto_event,
-                    hook,
-                    matcher,
-                    package,
-                } => {
-                    if *otto_event != event {
-                        continue;
-                    }
-                    match self
-                        .run_claude(event, &data, hook, matcher, package, control)
-                        .await
-                    {
-                        Some(result) => result,
-                        None => continue,
-                    }
-                }
-            };
+            let HookEntry {
+                event: hook_event,
+                hook,
+                package,
+            } = entry;
+            if hook_event != event {
+                continue;
+            }
+            let name = otto_matcher_name(&data);
+            if !hook.matcher.is_empty() && !hook.matcher.iter().any(|p| matches(p, name)) {
+                continue;
+            }
+            let result = self
+                .run_otto(event, &data, hook, package.as_ref(), control)
+                .await;
             match result {
                 Err(message) if event.starts_with("before_") || event == "session_start" => {
                     return Err(message);

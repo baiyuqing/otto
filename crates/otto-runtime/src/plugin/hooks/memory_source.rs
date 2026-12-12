@@ -109,7 +109,6 @@ async fn run_command<Res: DeserializeOwned>(
         .command(
             super::Handler {
                 command: &memory_command.command,
-                lua: None,
                 timeout: &memory_command.timeout,
             },
             Some(package),

@@ -124,9 +124,13 @@ packages means no added capability. A portable package contains `plugin.json`,
 the [TokenEconomizer bridge](../../examples/plugins/tokeneconomizer/README.md)
 runs an external hook host from a package.
 
-`claude` packages' Claude Code hooks run natively (see
-[Claude Code hook format](#claude-code-hook-format)); `codex` packages' hooks
-are still unsupported.
+Claude Code hooks in `claude` and `codex` packages are not supported. Such a
+package still loads its skills and MCP servers, and Otto ignores the hooks
+(`hooks/hooks.json` and the manifest `hooks` field) and reports one warning for
+the package, `plugin <name>: Claude Code hooks are not supported and were
+ignored`, in the `diagnostics` of `otto plugin inspect` and in the plugin load
+warnings. Use `dev.otto` command hooks
+instead.
 
 ```bash
 otto plugin install ./my-plugin
@@ -140,8 +144,7 @@ otto plugin revoke my-plugin
 otto plugin remove my-plugin
 ```
 
-Command handlers require their interpreters/dependencies; built-in Lua handlers
-need no external interpreter. Installation never runs npm/pip scripts. Git sources
+Command handlers require their interpreters/dependencies. Installation never runs npm/pip scripts. Git sources
 require full commit IDs, not tags/branches. Installer
 subprocesses exclude hooks, submodules, global/system filters/config and injected
 Git config overrides; SSH agent/configured askpass authentication is available.
@@ -228,102 +231,6 @@ in declaration order. Native CLI/TUI/HTTP/ACP, children and compaction share
 this path. Matchers use exact tool names or one `*`; omission matches all.
 MCP matching uses selected remote names; router arguments stay `{tool, arguments}`.
 
-### Claude Code hook format
-
-A `claude` package (`.claude-plugin/plugin.json`) runs its Claude Code
-`command` hooks natively. `codex` packages, hooks in Claude settings files
-(`~/.claude/settings.json`, `.claude/settings*.json`) and the portable
-`extensions.com.anthropic.hooks` field are not read; they are follow-up work.
-Trust, sandbox, redaction and limits are those of Otto hooks:
-`otto plugin inspect <name>` lists the hooks under `claude_hooks`, and
-`otto plugin trust <name>` prints `Claude hooks: <json>` before authorizing.
-A `claude` package trusted before this support existed runs its hooks after
-the upgrade; there is no re-trust step.
-
-**What is read.** `hooks/hooks.json` (an object with a `hooks` key and an
-optional `description`) and the manifest `hooks` field, which is a path string
-inside the package, an inline object, or an array of both. Only
-`type: command` handlers run. Each handler accepts `matcher` (on its group),
-`timeout` in seconds, `shell` (`sh` or `bash`), `args` and `async`. Handlers
-with another `type`, an `if` condition or another shell are skipped with a
-diagnostic. `once`, `onFailure` and `statusMessage` are ignored. `async: true`
-runs synchronously with a diagnostic.
-
-**Events and matchers.** One Otto event produces at most one Claude event.
-
-| Claude event | Otto event | Matcher value |
-| --- | --- | --- |
-| `SessionStart` | session start; `source` is `startup` or `resume` | `source` |
-| `SubagentStart` | session start of an Otto subagent session | `agent_type` (`otto-subagent`) |
-| `UserPromptSubmit` | before prompt | not used |
-| `PreToolUse` | before tool | tool name |
-| `PostToolUse` | after tool, no error | tool name |
-| `PostToolUseFailure` | after tool, error | tool name |
-| `Stop` | turn end, status `success` | not used |
-| `SubagentStop` | turn end of an Otto subagent session | `agent_type` |
-| `PreCompact` | before compaction; `trigger` is `manual` or `auto` | `trigger` |
-| `PostCompact` | after compaction | `trigger` |
-| `SessionEnd` | session end; `reason` is always `other` | `reason` |
-
-A matcher of `*` or empty matches everything, `A|B` is a list of exact names,
-and any other text is a regular expression. A configuration that names
-`Notification`, `PermissionRequest`, `PermissionDenied`, `FileChanged`,
-`CwdChanged`, `InstructionsLoaded`, `ConfigChange`, `WorktreeCreate`,
-`WorktreeRemove`, `TeammateIdle`, `TaskCompleted`, `TaskCreated`,
-`Elicitation` or `ElicitationResult` gets the diagnostic
-`hook event <Event> never fires in Otto`.
-
-**Payload.** The stdin JSON holds `session_id`, `transcript_path`, `cwd`,
-`hook_event_name` and `prompt_id`, plus the event fields; subagent sessions add
-`agent_id` and `agent_type`. `transcript_path` is Otto's session JSONL file,
-not the Claude transcript format. `permission_mode`, `effort` and
-`scratchpad_dir` are not sent. Tool names and inputs are translated, and
-`updatedInput` is translated back:
-
-| Otto tool | Claude `tool_name` | Input changes |
-| --- | --- | --- |
-| `bash` | `Bash` | none |
-| `read`, `write` | `Read`, `Write` | `path` becomes absolute `file_path` |
-| `edit` | `Edit` | `file_path`; `old_text`, `new_text` become `old_string`, `new_string` |
-| `mcp_call_tool` | the MCP tool's own name | `tool_input` is the call arguments |
-
-**Responses.** The exit code and the JSON on exit 0 are handled per event.
-
-| Result | Effect |
-| --- | --- |
-| Exit 2 on `PreToolUse`, `UserPromptSubmit`, `PreCompact` | blocks; stderr is the reason |
-| Exit 2 on `PostToolUse`, `PostToolUseFailure` | stderr is appended to the tool result |
-| Exit 2 on `SessionStart`, `SubagentStart`, `Stop`, `SubagentStop` | stderr is shown as a notice |
-| Other nonzero exit | notice `hook exited <code>: <stderr>`; does not block |
-| `continue: false` | blocks on `PreToolUse`, `UserPromptSubmit`, `PreCompact` with `stopReason` as the reason; a notice elsewhere |
-| `systemMessage` | notice |
-| `permissionDecision` `allow` or `deny` | applied; `ask` and `defer` are denied with a notice |
-| `updatedInput`, `updatedToolOutput` | rewrite the tool input or output |
-| `additionalContext` | context on `UserPromptSubmit`, `SessionStart`; appended to the tool result on `PostToolUse`, `PostToolUseFailure`; dropped on `PreToolUse` |
-| `decision: block` | deny on `UserPromptSubmit`, `PreCompact`; appended to the tool result on `PostToolUse`; a notice on `Stop`, `SubagentStop`, because Otto does not continue a turn |
-
-Plain-text stdout is context on `UserPromptSubmit` and `SessionStart` only. A
-timeout or a signal fails like an Otto hook: the action fails on
-`SessionStart`, `UserPromptSubmit`, `PreToolUse` and `PreCompact`. Claude Code
-treats a timeout as non-blocking; Otto does not.
-
-**Execution.** The command runs as `/bin/sh -c <command>` (`/bin/bash` when
-`shell` is `bash`); with `args`, the command and arguments are executed
-directly. `${CLAUDE_PLUGIN_ROOT}`, `${CLAUDE_PLUGIN_DATA}` and
-`${CLAUDE_PROJECT_DIR}` are substituted. The environment adds
-`CLAUDE_PLUGIN_ROOT`, `CLAUDE_PLUGIN_DATA`, `CLAUDE_PROJECT_DIR` and
-`CLAUDE_CODE_SESSION_ATTENDED` (`0` for `otto --prompt`, else `1`) next to
-`PLUGIN_ROOT` and `PLUGIN_DATA`. The default timeout is 60 seconds, 30 for
-`UserPromptSubmit` and 10 for `SessionEnd`; larger values are clamped to 300.
-The sandbox, redaction, 1 MiB input and 64 KiB output limits are those of
-Otto hooks. Hooks run sequentially, after the package's `dev.otto` hooks.
-
-**Diagnostics.** Skipped handlers are reported by `otto plugin install` and
-`otto plugin inspect`: unsupported hook type, condition or shell, invalid
-timeout or matcher, and events that never fire. The diagnostics
-`unsupported component hooks` and `unsupported hooks at hooks/hooks.json` no
-longer appear for `claude` packages; `codex` packages still get them.
-
 ### Hook protocol v1
 
 Each command receives one stdin JSON object followed by EOF:
@@ -395,7 +302,7 @@ Child-agent turns have a non-null `session.parent_session_id`.
 of the agent loop: once per step of the tool loop, and again for the retry
 that follows an automatic compaction after a context overflow. Compaction
 summary requests and other single-request completions do not run them. They
-accept no `matcher`. Claude Code format hooks do not receive them.
+accept no `matcher`.
 
 `before_provider_call` data lists every request message in order with its
 `role`, a `context_type` when the message has one, and one entry per block, so
@@ -447,70 +354,23 @@ redacted both ways. Cancellation/timeout kills and reaps the process group.
 Running package commands recheck authorization/resources every 500 ms. Hooked
 calls and unknown effects are never automatically replayed after process loss.
 
-### Lua handlers
+### Lua handlers are not supported
 
-Otto includes Lua 5.4 by default, including in source/install builds. An installed
-package's `dev.otto` hook or custom tool may use `"lua": "scripts/handler.lua"`
-instead of `command`. Choose exactly one handler: a nonempty `command` argv or a
-package-relative `.lua` source path (no absolute paths or `..`). Existing command
-packages keep working; their serialized registry entries omit the new `lua` field.
-Unknown fields are rejected. Older Otto binaries cannot read packages that use
-the new Lua field: remove those packages before downgrading. Standalone TOML hooks
-and memory sources do not accept Lua handlers.
-
-See the installable [Lua example](../../examples/plugins/lua-demo/README.md).
-Install, inspect and explicitly trust its exact digest, then start a new session
-or restart long-lived runtimes. Lua tools are discovered as `plugin__<package>__<tool>`
-through the same parent/child registry as command tools, with the declared input
-schema and normal tool approval. Hook responses may deny, never grant approval.
-Editing the original source does not change installed snapshots. To update,
-remove/reinstall, inspect/retrust the new digest and restart affected runtimes.
-Revoke/remove blocks existing runners and cooperatively stops running Lua calls;
-disable only changes subsequent runner builds.
-
-A Lua chunk receives the existing protocol object as its first argument:
-
-```lua
-local input = ...
-return {content = tostring(input.arguments.number * 2), is_error = false}
-```
-
-Return a Lua value matching the existing hook/tool JSON response protocol; no
-stdin/stdout parsing is needed. JSON objects map to string-keyed tables, arrays
-to consecutive integer-keyed tables and `null` to `json.null`. Use `json.array({})`
-for an empty array (an ordinary empty table returns `{}`). Cycles/shared tables,
-sparse/mixed keys, functions, non-finite numbers and invalid UTF-8 fail the call.
-
-Each call uses a fresh VM with only restricted base functions and `math` plus
-`json.null`/`json.array`. No `io`, `os`, environment, files, processes, network,
-package/module manager, `require`, debug/FFI, dynamic code loading, metatable
-mutation, protected calls, coroutine, string or table libraries, or Otto tool
-calls are available. Package credential environment bindings are not passed to
-Lua. Pure Lua spawns no process and does not need `--sandbox off`; command
-handlers retain the existing shell sandbox path.
-
-Limits: source text 256 KiB (UTF-8 only, no bytecode); redacted input 1 MiB;
-input/output depth 64 and 8192 nodes; encoded output 64 KiB; Lua allocations
-16 MiB; 2 million Lua instructions. `timeout` uses the existing default 10s and
-maximum 300s, additionally bounded by the operation deadline. Cancellation,
-revocation and deadlines are **cooperative**, checked during Lua instructions
-and at phase boundaries. Parsing, setup/destruction and bounded host conversion
-are not hard-preemptible. This is an in-process capability-restricted VM, **not
-OS isolation**; native engine vulnerabilities remain a risk. See the
-[security contract](../development/lua-plugin-security.md).
-
-Missing/escaping/oversized/binary sources and conflicting handlers fail install.
-Syntax/runtime/resource-limit errors fail calls using bounded, non-echoing error
-categories. Check source syntax, available functions, response fields and limits;
-fix and reinstall/retrust/restart. Do not disable security to recover. Existing
-error policies still determine whether hook failure blocks the operation.
+Otto no longer includes a Lua engine. A `dev.otto` manifest whose hook or
+custom tool sets `lua` fails to load with
+`hook <event> declares the Lua handler <path>: Lua handlers are no longer supported; use a command handler`
+(`tool <name> ...` for a custom tool). `otto plugin install` rejects the
+package. An already installed package of this kind is skipped at load with
+`plugin <name>: invalid snapshot manifest: <that error>`, and other packages
+still load. Replace the `lua` field with a `command` argv. A standalone TOML hook
+with `lua` fails the same way.
 
 ### Custom tools
 
 The example registers `plugin__demo__inspect` (complete name ≤64 chars; package
 dots become underscores). JSON Schema validates before launch; local references
 work, external file/HTTP references do not. Authorization binds exact args,
-command/Lua handler and package digest. Custom tools are never replayable.
+command and package digest. Custom tools are never replayable.
 
 Stdin is `{version: 1, event: "tool", workspace, tool, arguments, metadata}`;
 metadata includes tool-call/operation IDs, attempt and authorized native scope.

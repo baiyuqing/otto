@@ -12,6 +12,9 @@ use std::{
 pub(crate) const PLUGIN_SCHEMA: &str = "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json";
 pub(crate) const MCP_SCHEMA: &str = "https://agent-plugins.org/schemas/1.0.0/mcp.schema.json";
 const MAX_JSON: u64 = 1 << 20;
+/// The diagnostic for a `claude` or `codex` package that carries Claude Code hooks.
+pub(crate) const CLAUDE_HOOKS_IGNORED: &str =
+    "Claude Code hooks are not supported and were ignored";
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct Package {
@@ -26,16 +29,11 @@ pub struct Package {
         skip_serializing_if = "otto_core::config::plugins::Components::is_default"
     )]
     pub otto: otto_core::config::plugins::Components,
-    /// `command` hooks of a `claude` package in the Claude Code hook format; see
-    /// `super::claude_hooks`. Absent from registries written before this field existed.
-    #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    pub claude_hooks: Vec<super::claude_hooks::ClaudeHook>,
 }
 impl Package {
-    /// Whether trusting the package authorizes commands: `dev.otto` hooks, tools or memory,
-    /// or Claude-format hooks.
+    /// Whether trusting the package authorizes commands: `dev.otto` hooks, tools or memory.
     pub fn has_executables(&self) -> bool {
-        self.otto.has_executables() || !self.claude_hooks.is_empty()
+        self.otto.has_executables()
     }
 }
 
@@ -150,13 +148,11 @@ pub fn discover(path: &Path) -> Result<Package, String> {
         servers: Vec::new(),
         diagnostics: Vec::new(),
         otto: Default::default(),
-        claude_hooks: Vec::new(),
     };
     if let Some(value) = manifest.pointer("/extensions/dev.otto") {
         package.otto =
             serde_json::from_value(value.clone()).map_err(|_| "invalid dev.otto extension")?;
         super::hooks::validate_components(&package.name, &package.otto)?;
-        super::hooks::lua_handler::validate_sources(path, &package.otto)?;
     }
     if portable {
         for key in object.keys() {
@@ -216,15 +212,13 @@ pub fn discover(path: &Path) -> Result<Package, String> {
             }
         }
     } else {
-        // `claude` packages run their hooks natively; `codex` packages still report them.
-        let native_hooks = format == "claude";
-        if native_hooks {
-            let discovered = super::claude_hooks::manifest::discover(&root, &manifest);
-            package.claude_hooks = discovered.hooks;
-            package.diagnostics.extend(discovered.diagnostics);
+        // Claude Code hooks are not supported: one diagnostic per package, whether the
+        // manifest has a `hooks` field, the package has `hooks/hooks.json`, or both.
+        if manifest.get("hooks").is_some() || root.lstat(Path::new("hooks/hooks.json")).is_ok() {
+            package.diagnostics.push(CLAUDE_HOOKS_IGNORED.to_owned());
         }
-        for key in ["commands", "agents", "hooks", "apps", "lspServers"] {
-            if manifest.get(key).is_some() && !(native_hooks && key == "hooks") {
+        for key in ["commands", "agents", "apps", "lspServers"] {
+            if manifest.get(key).is_some() {
                 package
                     .diagnostics
                     .push(format!("unsupported component {key}"));
@@ -233,12 +227,8 @@ pub fn discover(path: &Path) -> Result<Package, String> {
         for (component, location) in [
             ("commands", "commands"),
             ("agents", "agents"),
-            ("hooks", "hooks/hooks.json"),
             ("LSP", ".lsp.json"),
         ] {
-            if native_hooks && component == "hooks" {
-                continue;
-            }
             if root.lstat(Path::new(location)).is_ok() {
                 package
                     .diagnostics

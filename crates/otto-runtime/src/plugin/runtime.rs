@@ -206,9 +206,16 @@ impl Snapshot {
             };
             let package = match package::discover(&path) {
                 Ok(p) if p.name == installed.name => p,
-                _ => {
+                Ok(_) => {
                     snapshot.diagnostics.push(format!(
                         "plugin {}: invalid snapshot manifest",
+                        installed.name
+                    ));
+                    continue;
+                }
+                Err(error) => {
+                    snapshot.diagnostics.push(format!(
+                        "plugin {}: invalid snapshot manifest: {error}",
                         installed.name
                     ));
                     continue;

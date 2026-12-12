@@ -8,6 +8,16 @@ See the [user manual](docs/user-manual.md) for current behavior and the
 
 ### Week of 2026-12-07
 
+- Claude Code `hooks.json` and the manifest `hooks` field of `claude` and
+  `codex` plugin packages are no longer run or inspected by `otto plugin trust`.
+  The package still loads its skills and MCP servers, and Otto reports one
+  warning per package: `plugin <name>: Claude Code hooks are not supported and
+  were ignored`. `otto plugin inspect` no longer reports `claude_hooks`.
+- Plugin hooks and custom tools can no longer use Lua handlers. A package whose
+  manifest sets `lua` fails to load with `Lua handlers are no longer supported`
+  naming the hook or tool, and other packages still load. The `mlua` dependency
+  and `docs/development/lua-plugin-security.md` are removed.
+
 - Removed `otto eval memory-retraction`, the `otto-eval` crate and the `eval`
   build feature of `otto-app`. The embedded dataset
   `testdata/memory-eval/retraction/items.jsonl` is removed with them.

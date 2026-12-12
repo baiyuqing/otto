@@ -76,7 +76,8 @@ async fn a_disabled_server_is_reported_without_connecting() {
     );
 
     let mut warnings = Vec::new();
-    let (tools, connected, servers) = builder.connect_mcp(65536, &mut warnings).await;
+    let (connected, servers) = builder.connect_mcp(65536, &mut warnings).await;
+    let tools = mcp_adapter_tools(&connected, 65536);
     assert!(tools.is_empty());
     assert!(connected.is_empty());
     let status = servers.status();
@@ -101,7 +102,8 @@ async fn a_command_that_cannot_be_spawned_is_reported_as_failed_and_does_not_sto
     );
 
     let mut warnings = Vec::new();
-    let (tools, connected, servers) = builder.connect_mcp(65536, &mut warnings).await;
+    let (connected, servers) = builder.connect_mcp(65536, &mut warnings).await;
+    let tools = mcp_adapter_tools(&connected, 65536);
     assert!(tools.is_empty());
     assert!(connected.is_empty());
     let status = servers.status();
@@ -151,7 +153,7 @@ async fn a_connected_and_a_failed_server_each_write_their_event() {
     ))));
 
     let mut warnings = Vec::new();
-    let (_tools, _connected, servers) = builder.connect_mcp(65536, &mut warnings).await;
+    let (_connected, servers) = builder.connect_mcp(65536, &mut warnings).await;
     let status = servers.status();
     let shown = match &status[1].state {
         mcp::ServerState::Failed(message) => message.clone(),
@@ -193,7 +195,8 @@ async fn a_server_whose_secrets_exceed_redaction_limits_fails_without_connecting
     let builder = builder_with_servers(directory.path(), vec![server]);
 
     let mut warnings = Vec::new();
-    let (tools, connected, servers) = builder.connect_mcp(65536, &mut warnings).await;
+    let (connected, servers) = builder.connect_mcp(65536, &mut warnings).await;
+    let tools = mcp_adapter_tools(&connected, 65536);
     assert!(tools.is_empty());
     assert!(connected.is_empty());
     let status = servers.status();
@@ -228,7 +231,8 @@ async fn connection_results_are_reported_in_configuration_order() {
     );
 
     let mut warnings = Vec::new();
-    let (tools, connected, servers) = builder.connect_mcp(65536, &mut warnings).await;
+    let (connected, servers) = builder.connect_mcp(65536, &mut warnings).await;
+    let tools = mcp_adapter_tools(&connected, 65536);
     assert!(tools.is_empty());
     assert!(connected.is_empty());
     let status = servers.status();

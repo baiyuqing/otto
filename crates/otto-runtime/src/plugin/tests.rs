@@ -333,12 +333,14 @@ done
     builder.mcp.enabled = true;
     builder.mcp.connect_timeout_secs = 2;
     let mut warnings = Vec::new();
-    let (tools, _, servers) = builder.connect_mcp(4096, &mut warnings).await;
+    let (connected, servers) = builder.connect_mcp(4096, &mut warnings).await;
+    let tools = crate::runtime::wiring::mcp_adapter_tools(&connected, 4096);
     assert!(tools.is_empty());
     assert_eq!(servers.status()[0].state, crate::mcp::ServerState::Disabled);
     assert!(!f.service().data_path("example").join("started").exists());
     f.service().change("example", "trust").unwrap();
-    let (tools, connected, servers) = builder.connect_mcp(4096, &mut warnings).await;
+    let (connected, servers) = builder.connect_mcp(4096, &mut warnings).await;
+    let tools = crate::runtime::wiring::mcp_adapter_tools(&connected, 4096);
     assert_eq!(servers.status()[0].name, "example:tools");
     assert!(
         matches!(

@@ -30,7 +30,7 @@ impl Builder {
         let mcp = resources
             .mcp
             .get_or_init(|| async {
-                let (_tools, connected, servers) = self
+                let (connected, servers) = self
                     .connect_mcp_with_plugins(max_output, cancellation_grace, warnings, plugins)
                     .await;
                 if let Some(guard) = crate::tool::project_guard::Guard::for_config(

@@ -2,6 +2,26 @@
 
 use super::*;
 
+/// The `/mcp` row of the server `name`, shown under the plugin's logical name
+/// when the server comes from a plugin. `era` is `None` until a connection
+/// supplies one.
+fn server_status(
+    plugins: &crate::plugin::Snapshot,
+    name: &str,
+    transport: &'static str,
+    state: mcp::ServerState,
+) -> mcp::ServerStatus {
+    mcp::ServerStatus {
+        name: plugins
+            .guards
+            .get(name)
+            .map_or_else(|| name.to_string(), |g| g.logical_name.clone()),
+        transport,
+        era: None,
+        state,
+    }
+}
+
 impl Builder {
     pub(crate) fn connecting_mcp_servers(&self) -> Arc<mcp::Servers> {
         let servers = Arc::new(mcp::Servers::default());
@@ -12,23 +32,39 @@ impl Builder {
             crate::plugin::Snapshot::load(Path::new(&self.home), &self.config, &self.environment);
         for server in self.mcp.servers.iter().chain(plugins.servers.iter()) {
             servers.push(
-                mcp::ServerStatus {
-                    name: plugins
-                        .guards
-                        .get(&server.name)
-                        .map_or_else(|| server.name.clone(), |g| g.logical_name.clone()),
-                    transport: transport_label(&server.transport),
-                    era: None,
-                    state: if server.enabled {
+                server_status(
+                    &plugins,
+                    &server.name,
+                    transport_label(&server.transport),
+                    if server.enabled {
                         mcp::ServerState::Connecting
                     } else {
                         mcp::ServerState::Disabled
                     },
-                },
+                ),
                 None,
             );
         }
         servers
+    }
+
+    /// Test entry: connects with the default cancellation grace and the
+    /// plugins installed under the builder's home.
+    #[cfg(test)]
+    pub(crate) async fn connect_mcp(
+        &self,
+        max_output: usize,
+        warnings: &mut (dyn Write + Send),
+    ) -> (Vec<ConnectedServer>, Arc<mcp::Servers>) {
+        let plugins =
+            crate::plugin::Snapshot::load(Path::new(&self.home), &self.config, &self.environment);
+        self.connect_mcp_with_plugins(
+            max_output,
+            mcp::DEFAULT_CANCELLATION_GRACE,
+            warnings,
+            &plugins,
+        )
+        .await
     }
 
     /// Connects enabled MCP servers concurrently, then processes every outcome
@@ -43,57 +79,20 @@ impl Builder {
     /// attempting to connect, so an oversized secret never falls back to
     /// blanking every tool result with an empty marker (Finding 5b).
     ///
-    /// Returns the parent's tools, the connected servers (for
-    /// [`mcp_adapter_tools`], since [`mcp::client::Client`] tools cannot be
-    /// cloned into a second registry), and the status handle.
-    #[cfg(test)]
-    pub(crate) async fn connect_mcp(
-        &self,
-        max_output: usize,
-        warnings: &mut (dyn Write + Send),
-    ) -> (
-        Vec<Box<dyn Tool + Send + Sync>>,
-        Vec<ConnectedServer>,
-        Arc<mcp::Servers>,
-    ) {
-        self.connect_mcp_with_grace(max_output, mcp::DEFAULT_CANCELLATION_GRACE, warnings)
-            .await
-    }
-
-    /// Connects MCP servers using the runtime cooperative cancellation grace.
-    #[cfg(test)]
-    pub(crate) async fn connect_mcp_with_grace(
-        &self,
-        max_output: usize,
-        cancellation_grace: Duration,
-        warnings: &mut (dyn Write + Send),
-    ) -> (
-        Vec<Box<dyn Tool + Send + Sync>>,
-        Vec<ConnectedServer>,
-        Arc<mcp::Servers>,
-    ) {
-        let plugins =
-            crate::plugin::Snapshot::load(Path::new(&self.home), &self.config, &self.environment);
-        self.connect_mcp_with_plugins(max_output, cancellation_grace, warnings, &plugins)
-            .await
-    }
-
+    /// Returns the connected servers (for [`mcp_adapter_tools`], since
+    /// [`mcp::client::Client`] tools cannot be cloned into a second registry)
+    /// and the status handle.
     pub(crate) async fn connect_mcp_with_plugins(
         &self,
         max_output: usize,
         cancellation_grace: Duration,
         warnings: &mut (dyn Write + Send),
         plugins: &crate::plugin::Snapshot,
-    ) -> (
-        Vec<Box<dyn Tool + Send + Sync>>,
-        Vec<ConnectedServer>,
-        Arc<mcp::Servers>,
-    ) {
+    ) -> (Vec<ConnectedServer>, Arc<mcp::Servers>) {
         let servers = Arc::new(mcp::Servers::default());
-        let mut tools: Vec<Box<dyn Tool + Send + Sync>> = Vec::new();
         let mut connected: Vec<ConnectedServer> = Vec::new();
         if !self.mcp.enabled {
-            return (tools, connected, servers);
+            return (connected, servers);
         }
 
         let cancel = CancellationToken::new();
@@ -164,29 +163,23 @@ impl Builder {
             match outcome.result {
                 McpConnectResult::Disabled => {
                     servers.push(
-                        mcp::ServerStatus {
-                            name: plugins
-                                .guards
-                                .get(&server.name)
-                                .map_or_else(|| server.name.clone(), |g| g.logical_name.clone()),
-                            transport: transport_kind,
-                            era: None,
-                            state: mcp::ServerState::Disabled,
-                        },
+                        server_status(
+                            plugins,
+                            &server.name,
+                            transport_kind,
+                            mcp::ServerState::Disabled,
+                        ),
                         None,
                     );
                 }
                 McpConnectResult::RedactionLimit => {
                     servers.push(
-                        mcp::ServerStatus {
-                            name: plugins
-                                .guards
-                                .get(&server.name)
-                                .map_or_else(|| server.name.clone(), |g| g.logical_name.clone()),
-                            transport: transport_kind,
-                            era: None,
-                            state: mcp::ServerState::Failed(SECRETS_EXCEED_REDACTION_LIMITS.into()),
-                        },
+                        server_status(
+                            plugins,
+                            &server.name,
+                            transport_kind,
+                            mcp::ServerState::Failed(SECRETS_EXCEED_REDACTION_LIMITS.into()),
+                        ),
                         None,
                     );
                     self.log_mcp_failed(
@@ -202,36 +195,35 @@ impl Builder {
                 }
                 McpConnectResult::Connected(client, bearer) => {
                     let client = Arc::new(client);
-                    let tool_server: Arc<dyn mcp::ToolServer> =
-                        if let Some(authorization) = plugins.guards.get(&server.name) {
-                            if !authorization.valid() {
-                                client.close().await;
-                                let _ = writeln!(
-                                    warnings,
-                                    "warning: plugin {} authorization changed during connection",
-                                    authorization.logical_name
-                                );
-                                servers.push(
-                                    mcp::ServerStatus {
-                                        name: authorization.logical_name.clone(),
-                                        transport: transport_kind,
-                                        era: None,
-                                        state: mcp::ServerState::Failed(
-                                            "plugin authorization changed".into(),
-                                        ),
-                                    },
-                                    None,
-                                );
-                                continue;
-                            }
-                            authorization.watch(&client, &servers);
-                            Arc::new(crate::plugin::GuardedServer::new(
-                                Arc::clone(&client),
-                                authorization.clone(),
-                            ))
-                        } else {
-                            Arc::clone(&client) as Arc<dyn mcp::ToolServer>
-                        };
+                    let tool_server: Arc<dyn mcp::ToolServer> = if let Some(authorization) =
+                        plugins.guards.get(&server.name)
+                    {
+                        if !authorization.valid() {
+                            client.close().await;
+                            let _ = writeln!(
+                                warnings,
+                                "warning: plugin {} authorization changed during connection",
+                                authorization.logical_name
+                            );
+                            servers.push(
+                                server_status(
+                                    plugins,
+                                    &server.name,
+                                    transport_kind,
+                                    mcp::ServerState::Failed("plugin authorization changed".into()),
+                                ),
+                                None,
+                            );
+                            continue;
+                        }
+                        authorization.watch(&client, &servers);
+                        Arc::new(crate::plugin::GuardedServer::new(
+                            Arc::clone(&client),
+                            authorization.clone(),
+                        ))
+                    } else {
+                        Arc::clone(&client) as Arc<dyn mcp::ToolServer>
+                    };
                     let mut secrets = server.secrets.clone();
                     if let Some(bearer) = &bearer {
                         for secret in bearer.secrets() {
@@ -272,15 +264,15 @@ impl Builder {
                     );
                     servers.push(
                         mcp::ServerStatus {
-                            name: plugins
-                                .guards
-                                .get(&server.name)
-                                .map_or_else(|| server.name.clone(), |g| g.logical_name.clone()),
-                            transport: transport_kind,
                             era: Some(client.era().clone()),
-                            state: mcp::ServerState::Connected {
-                                tools: tool_names.len(),
-                            },
+                            ..server_status(
+                                plugins,
+                                &server.name,
+                                transport_kind,
+                                mcp::ServerState::Connected {
+                                    tools: tool_names.len(),
+                                },
+                            )
                         },
                         Some(Arc::clone(&client)),
                     );
@@ -308,15 +300,12 @@ impl Builder {
                 }
                 McpConnectResult::NeedsLogin => {
                     servers.push(
-                        mcp::ServerStatus {
-                            name: plugins
-                                .guards
-                                .get(&server.name)
-                                .map_or_else(|| server.name.clone(), |g| g.logical_name.clone()),
-                            transport: transport_kind,
-                            era: None,
-                            state: mcp::ServerState::NeedsLogin,
-                        },
+                        server_status(
+                            plugins,
+                            &server.name,
+                            transport_kind,
+                            mcp::ServerState::NeedsLogin,
+                        ),
                         None,
                     );
                     let _ = writeln!(
@@ -328,15 +317,12 @@ impl Builder {
                 McpConnectResult::Failed(message) => {
                     self.log_mcp_failed(&server.name, transport_kind, &message);
                     servers.push(
-                        mcp::ServerStatus {
-                            name: plugins
-                                .guards
-                                .get(&server.name)
-                                .map_or_else(|| server.name.clone(), |g| g.logical_name.clone()),
-                            transport: transport_kind,
-                            era: None,
-                            state: mcp::ServerState::Failed(message.clone()),
-                        },
+                        server_status(
+                            plugins,
+                            &server.name,
+                            transport_kind,
+                            mcp::ServerState::Failed(message.clone()),
+                        ),
                         None,
                     );
                     let _ = writeln!(
@@ -347,8 +333,7 @@ impl Builder {
                 }
             }
         }
-        tools.extend(mcp_adapter_tools(&connected, max_output));
-        (tools, connected, servers)
+        (connected, servers)
     }
 
     /// `message` is the redacted text `/mcp` shows for the failure.

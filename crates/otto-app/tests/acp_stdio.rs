@@ -352,8 +352,6 @@ fn next_wake_reply(client: &mut Client) -> String {
 mod approval;
 #[path = "acp_stdio/commands.rs"]
 mod commands;
-#[path = "acp_stdio/memory.rs"]
-mod memory;
 #[path = "acp_stdio/protocol.rs"]
 mod protocol;
 #[path = "acp_stdio/tasks.rs"]

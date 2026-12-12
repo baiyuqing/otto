@@ -133,10 +133,6 @@ impl Controller {
             .map_err(AgentError::Other)?;
         self.record_unrun_followups(&runner, task_run.discarded(), &mut *emit)
             .await?;
-        let project_input = runner
-            .project_input
-            .as_ref()
-            .map(|input| input.begin(runner.session().handle().as_ref()));
         if images.is_empty() {
             self.run_prompt_step_with_recall(
                 &runner,
@@ -161,7 +157,6 @@ impl Controller {
                 )
                 .await?;
         }
-        drop(project_input);
         self.run_followups_held(&runner, &task_run, system_context, &mut *emit, cancel)
             .await
     }

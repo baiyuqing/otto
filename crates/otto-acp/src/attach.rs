@@ -264,9 +264,9 @@ impl Relay {
         };
         let call = async {
             match command {
-                Command::Memory { name, args } => self
+                Command::Remember { args } => self
                     .client
-                    .memory_command(session_id, name, args)
+                    .memory_command(session_id, "remember", args)
                     .await
                     .map(Some),
                 Command::Permissions { args } => self

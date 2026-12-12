@@ -30,7 +30,6 @@ mod endpoint_cases;
 mod event_log_cases;
 mod harness;
 mod local_command_cases;
-mod memory_route_cases;
 mod model_config_cases;
 mod observer_cases;
 mod openapi_provenance_cases;

@@ -17,9 +17,9 @@ const BASE_SAFETY: &[(&str, RetrySafety)] = &[
     crate::tool::edit::EDIT_RETRY,
     crate::tool::bash::PROCESS_RETRY,
     crate::tool::skill::SKILL_RETRY,
-    crate::tool::memory::MEMORY_SEARCH_RETRY,
-    crate::tool::memory::REMEMBER_RETRY,
-    crate::tool::memory::FORGET_RETRY,
+    crate::tool::memory_service::MEMORY_SEARCH_RETRY,
+    crate::tool::memory_service::REMEMBER_RETRY,
+    crate::tool::memory_service::FORGET_RETRY,
     crate::tool::otto::APPROVAL_QUEUE_RETRY,
     crate::tool::approval::REQUEST_APPROVAL_RETRY,
     crate::tool::models::LIST_MODELS_RETRY,
@@ -111,7 +111,7 @@ mod tests {
             &mut count,
         );
         assert!(
-            count >= 40,
+            count >= 35,
             "tool implementation scan must not be empty: {count}"
         );
     }

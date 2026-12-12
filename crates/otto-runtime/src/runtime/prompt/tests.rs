@@ -263,7 +263,7 @@ fn seatbelt_guidance_starts_confined_and_interprets_denials_before_escalating() 
 }
 
 #[test]
-fn memory_proposals_do_not_require_a_generic_confirmation_first() {
+fn remember_does_not_require_a_generic_confirmation_first() {
     let prompt = system_prompt_for(
         &definitions(&["remember", "request_approval"]),
         off(),
@@ -276,13 +276,10 @@ fn memory_proposals_do_not_require_a_generic_confirmation_first() {
         "{prompt}"
     );
     assert!(
-        prompt.contains("exact version-bound changes for review"),
+        prompt.contains("send the request to the configured memory service"),
         "{prompt}"
     );
-    assert!(
-        prompt.contains("host's delegated learning grant"),
-        "{prompt}"
-    );
+    assert!(!prompt.contains("version-bound"), "{prompt}");
     assert!(
         prompt.contains("Pending or unknown is not complete"),
         "{prompt}"
@@ -299,11 +296,10 @@ fn memory_policy_requires_a_registered_remember_tool() {
         "",
     );
     assert!(!prompt.contains("<memory_policy>"), "{prompt}");
-    assert!(!prompt.contains("Memory has its own exact"), "{prompt}");
     let prompt = system_prompt_for(&definitions(&["remember"]), off(), "", "", "");
     assert!(prompt.contains("<memory_policy>"), "{prompt}");
     assert!(
-        prompt.contains("without per-item approval claims"),
+        prompt.contains("Otto keeps no memory of its own"),
         "{prompt}"
     );
 }

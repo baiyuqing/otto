@@ -16,15 +16,13 @@ mod context_excluded;
 mod context_tests;
 #[cfg(test)]
 mod delete_tests;
-mod review;
 mod session_details;
 pub(super) mod skills;
 #[cfg(test)]
 mod tests;
-mod workspace_memory;
 
 pub(crate) use approval::Approval;
-pub(crate) use commands::{Catalog, WORKSPACE_MEMORY_COMMAND, WORKSPACE_MEMORY_DESCRIPTION};
+pub(crate) use commands::Catalog;
 
 use super::backend::{Reply, Request};
 use super::interaction::{Activation, View};

@@ -1,24 +1,23 @@
-//! Compaction summaries affected by retired memory records (issue #591 step
-//! 5). One session runs three turns and two manual compactions against a
+//! Compaction summaries affected by retired memory records. One session runs three turns and two manual compactions against a
 //! scripted provider; record A is retracted between them, and the session is
 //! reopened from its file. Assertions read the provider request bodies.
 
+mod fake_memory;
+
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
+
+use fake_memory::FakeMemory;
 
 use chrono::Utc;
 use otto_core::agent::memory_retraction::SUMMARY_INSTRUCTIONS_HEADING;
 use otto_core::agent::{Agent, CompactionSettings, Event, Options};
 use otto_core::config::endpoint::TrustedEndpoint;
-use otto_core::config::memory::MemoryRuntime;
 use otto_core::model::ToolDefinition;
 use otto_core::operation::OperationControl;
 use otto_core::session::Header;
 use otto_core::tool::{ToolCall, ToolExecution, ToolExecutor, ToolResult};
 use otto_runtime::fixtures::scripted_provider::{Script, serve, summary_reply, text_reply};
-use otto_runtime::memory::{
-    BindOptions, Record, RecordRef, RecordState, RememberRequest, Scope, Service, SetStateRequest,
-};
 use otto_runtime::provider::openaicompat;
 use otto_runtime::runtime::builder::{SessionHandle, SharedSession};
 use otto_session::Store;
@@ -40,10 +39,8 @@ impl ToolExecutor for NoTools {
 }
 
 struct Fixture {
-    _home: tempfile::TempDir,
     workspace: tempfile::TempDir,
-    service: Arc<Service>,
-    user_scope: Scope,
+    memory: Arc<FakeMemory>,
     provider_requests: Arc<Mutex<Vec<String>>>,
     endpoint: TrustedEndpoint,
 }
@@ -53,23 +50,7 @@ fn answer() -> String {
 }
 
 fn fixture() -> Fixture {
-    let home = tempfile::tempdir().expect("home");
     let workspace = tempfile::tempdir().expect("workspace");
-    let runtime = MemoryRuntime {
-        enabled: true,
-        backend: "files".into(),
-        dir: home
-            .path()
-            .join(".otto")
-            .join("memory")
-            .to_string_lossy()
-            .into_owned(),
-        ..MemoryRuntime::default()
-    };
-    let (service, user_scope, usable) =
-        otto_runtime::runtime::wiring::open_memory_service(&runtime, &[], &mut Vec::new())
-            .expect("open memory service");
-    assert!(usable, "the store must be usable");
     let (base_url, provider_requests) = serve(Script {
         // Requests in order: turn 1, turn 1b (kept verbatim by the compaction), summary 1, turn 2, summary 2, turn 3, turn 4.
         replies: vec![
@@ -87,48 +68,14 @@ fn fixture() -> Fixture {
     let endpoint = TrustedEndpoint::authorize(&base_url, "openai-compatible", &origin, &origin)
         .expect("trust the loopback origin");
     Fixture {
-        _home: home,
         workspace,
-        service,
-        user_scope,
+        memory: FakeMemory::new(),
         provider_requests,
         endpoint,
     }
 }
 
 impl Fixture {
-    fn remember(&self, key: &str, marker: &str) -> Record {
-        self.service
-            .remember(&RememberRequest {
-                scope: self.user_scope.clone(),
-                kind: "note".into(),
-                key: key.into(),
-                text: format!("{marker} noticefact {key}"),
-                ..RememberRequest::default()
-            })
-            .expect("remember")
-    }
-
-    fn reference(&self, record: &Record) -> RecordRef {
-        RecordRef {
-            scope: self.user_scope.clone(),
-            id: record.id.clone(),
-        }
-    }
-
-    fn retract(&self, record: &Record) {
-        let current = self.service.get(&self.reference(record)).expect("get");
-        self.service
-            .set_state(&SetStateRequest {
-                reference: self.reference(record),
-                expected_revision: current.revision,
-                state: RecordState::Retracted,
-                superseded_by: String::new(),
-                reason: "found to be wrong".into(),
-            })
-            .expect("set_state");
-    }
-
     fn create_session(&self, root: &std::path::Path) -> Arc<Store> {
         Arc::new(
             Store::create(
@@ -147,14 +94,6 @@ impl Fixture {
     }
 
     fn agent(&self, session: &Arc<Store>) -> Agent<openaicompat::Client, NoTools, SharedSession> {
-        let binding = self
-            .service
-            .bind(BindOptions {
-                scopes: vec![self.user_scope.clone()],
-                default_write_scope: self.user_scope.clone(),
-                ..BindOptions::default()
-            })
-            .expect("bind");
         let client = openaicompat::Client::new_trusted(&self.endpoint, "key");
         Agent::new(
             openaicompat::Client::new_trusted(&self.endpoint, "key"),
@@ -164,7 +103,7 @@ impl Fixture {
                 model: "test-model".into(),
                 request_sizer: Some(Arc::new(client)),
                 now: Box::new(Utc::now),
-                memory: Some(Arc::new(binding)),
+                memory: Some(self.memory.clone()),
                 memory_recall_limit: 12,
                 memory_recall_token_budget: 2000,
                 compaction: CompactionSettings {
@@ -259,7 +198,7 @@ async fn a_summary_from_a_retracted_record_is_marked_then_rebuilt_without_it() {
     let fixture = fixture();
     let sessions = tempfile::tempdir().expect("sessions");
     let session = fixture.create_session(sessions.path());
-    let record_a = fixture.remember("a", MARKER_A);
+    let record_a = fixture.memory.remember("a", MARKER_A);
 
     let (turn_one, _) = fixture.turn(&session, "first question").await;
     assert!(turn_one.contains(MARKER_A), "turn 1 must recall A");
@@ -271,7 +210,7 @@ async fn a_summary_from_a_retracted_record_is_marked_then_rebuilt_without_it() {
         file_one.contains("otto.memory_recall"),
         "turn 1 stores its references"
     );
-    assert!(file_one.contains(&record_a.id), "the reference names A");
+    assert!(file_one.contains(&record_a), "the reference names A");
 
     // A compaction summarizes every turn but the last, so a second turn precedes it.
     fixture.turn(&session, "first follow-up").await;
@@ -286,17 +225,17 @@ async fn a_summary_from_a_retracted_record_is_marked_then_rebuilt_without_it() {
             .details
             .memory_records
             .iter()
-            .any(|reference| reference.id == record_a.id),
+            .any(|reference| reference.id == record_a),
         "the checkpoint lists A: {:?}",
         first.details.memory_records
     );
     assert!(first.details.memory_retracted.is_empty());
 
-    fixture.retract(&record_a);
+    fixture.memory.retract(&record_a);
     let (turn_two, warnings) = fixture.turn(&session, "second question").await;
     let line_one = format!(
         "<memory_summary_affected checkpoint=\"{}\" record=\"{}\" reason=\"retracted\"/>",
-        first.id, record_a.id
+        first.id, record_a
     );
     assert!(
         turn_two.contains(&line_one),
@@ -304,7 +243,7 @@ async fn a_summary_from_a_retracted_record_is_marked_then_rebuilt_without_it() {
     );
     assert_eq!(affected_lines(&turn_two).len(), 1, "{turn_two}");
     assert!(
-        turn_two.contains(&format!("<memory_retraction id=\"{}\"", record_a.id)),
+        turn_two.contains(&format!("<memory_retraction id=\"{}\"", record_a)),
         "turn 2 lacks the record notice for A:\n{turn_two}"
     );
     let summary_warnings: Vec<&String> = warnings
@@ -322,7 +261,7 @@ async fn a_summary_from_a_retracted_record_is_marked_then_rebuilt_without_it() {
         second_summary_request.contains(SUMMARY_INSTRUCTIONS_HEADING),
         "the second summary request lacks the retraction block:\n{second_summary_request}"
     );
-    let instruction_line = format!("<memory_retraction id=\"{}\"", record_a.id);
+    let instruction_line = format!("<memory_retraction id=\"{}\"", record_a);
     let instruction = second_summary_request
         .lines()
         .skip_while(|line| !line.contains(SUMMARY_INSTRUCTIONS_HEADING))
@@ -340,7 +279,7 @@ async fn a_summary_from_a_retracted_record_is_marked_then_rebuilt_without_it() {
         .iter()
         .map(|reference| reference.id.as_str())
         .collect();
-    assert_eq!(retracted_ids, [record_a.id.as_str()]);
+    assert_eq!(retracted_ids, [record_a.as_str()]);
     assert!(second.details.memory_retracted[0].revision.is_some());
 
     let (turn_three, warnings_three) = fixture.turn(&session, "third question").await;

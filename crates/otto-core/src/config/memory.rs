@@ -1,22 +1,13 @@
 //! The `[memory]` table and its resolution.
 
 use std::collections::HashMap;
-use std::time::Duration;
 
 use serde::{Deserialize, Serialize};
 
-use super::{ConfigError, duration::parse_go_duration, paths};
+use super::ConfigError;
 
-const DEFAULT_MEMORY_BACKEND: &str = "files";
 const DEFAULT_MEMORY_RECALL_TOKENS: i64 = 2000;
 const DEFAULT_MEMORY_MAX_RESULTS: i64 = 12;
-
-/// The error for `backend = "remote"`, a value that earlier builds of main accepted.
-const REMOTE_BACKEND_REMOVED: &str = concat!(
-    "memory backend \"remote\" was removed: install the external memory service as an Otto plugin, ",
-    "such as otto-mem (https://github.com/baiyuqing/otto-mem), set backend = \"plugin:otto-mem\" ",
-    "in [memory], and bind its token under [plugins.bindings.otto-mem]"
-);
 
 /// The recall budget and page size a request may ask for. Hardcoded rather
 /// than imported from `otto_runtime::memory` because otto-core cannot depend on the
@@ -29,7 +20,6 @@ const MAX_RECALL_RECORDS: i64 = 64;
 #[serde(deny_unknown_fields)]
 pub struct Memory {
     pub enabled: Option<bool>,
-    pub auto_learn_project: Option<bool>,
     #[serde(default)]
     pub backend: String,
     #[serde(default)]
@@ -40,22 +30,6 @@ pub struct Memory {
     pub require_encryption: bool,
     #[serde(default)]
     pub workspace_ids: HashMap<String, String>,
-    #[serde(default)]
-    #[serde(alias = "sqlite")]
-    pub turso: MemoryTurso,
-}
-
-/// The `[memory.turso]` table (alias `[memory.sqlite]`). The name is kept so
-/// existing config files still parse under `deny_unknown_fields`.
-#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
-pub struct MemoryTurso {
-    /// Accepted for compatibility with earlier releases and ignored: the
-    /// memory store is a directory of files at `MemoryRuntime::dir`.
-    #[serde(default)]
-    pub path: String,
-    #[serde(default)]
-    pub busy_timeout: String,
 }
 
 /// The resolved `[memory]` configuration for one process.
@@ -68,14 +42,11 @@ pub struct MemoryRuntime {
     pub max_results: i64,
     pub require_encryption: bool,
     pub workspace_ids: HashMap<String, String>,
-    /// Absolute `{home}/.otto/memory`; not configurable.
-    pub dir: String,
-    /// The writer lock wait. Zero when `[memory.turso].busy_timeout` is absent.
-    pub store_busy_timeout: Duration,
 }
 
 impl MemoryRuntime {
-    /// The package name when `backend` is `plugin:<name>`.
+    /// The package name when `backend` is `plugin:<name>`. `None` when no
+    /// memory backend is configured.
     pub fn plugin_package(&self) -> Option<&str> {
         self.backend.strip_prefix("plugin:")
     }
@@ -96,35 +67,19 @@ fn valid_plugin_name(name: &str) -> bool {
         && !name.contains("..")
 }
 
-/// Resolves `[memory]`. The store directory is `$HOME/.otto/memory`;
-/// `[memory.turso].path` is parsed and ignored.
-///
-/// Add it back if a real memory override is introduced.
-pub fn resolve_memory(
-    file: &super::File,
-    env: &HashMap<String, String>,
-) -> Result<MemoryRuntime, ConfigError> {
+/// Resolves `[memory]`. `backend` is empty (no memory) or `plugin:<package>`.
+pub fn resolve_memory(file: &super::File) -> Result<MemoryRuntime, ConfigError> {
     let enabled = file.memory.enabled.unwrap_or(true);
 
-    let backend = if file.memory.backend.is_empty() {
-        DEFAULT_MEMORY_BACKEND.to_string()
-    } else {
-        file.memory.backend.clone()
-    };
-    // Earlier releases selected a SQL engine with `turso` or `sqlite`; existing
-    // config files keep working, and all three values select the file store.
-    let backend = match backend.as_str() {
-        "files" | "turso" | "sqlite" => DEFAULT_MEMORY_BACKEND.to_string(),
-        "remote" => return Err(ConfigError::new(REMOTE_BACKEND_REMOVED)),
-        other => match other.strip_prefix("plugin:") {
-            Some(name) if valid_plugin_name(name) => backend.clone(),
+    let backend = file.memory.backend.clone();
+    if !backend.is_empty() {
+        match backend.strip_prefix("plugin:") {
+            Some(name) if valid_plugin_name(name) => {}
             _ => {
-                return Err(ConfigError::new(format!(
-                    "unsupported memory backend \"{backend}\": must be files or plugin:<package>"
-                )));
+                return Err(ConfigError::new("memory backend must be plugin:<package>"));
             }
-        },
-    };
+        }
+    }
 
     let recall_tokens = match file.memory.recall_tokens {
         Some(value) if value <= 0 => {
@@ -156,26 +111,6 @@ pub fn resolve_memory(
         None => DEFAULT_MEMORY_MAX_RESULTS,
     };
 
-    let home = paths::home_from_env(env);
-    if home.is_empty() {
-        return Err(ConfigError::new(
-            "resolve home directory for memory directory: $HOME is not defined",
-        ));
-    }
-    let dir = paths::clean(&format!("{home}/.otto/memory"));
-
-    let mut store_busy_timeout = Duration::ZERO;
-    if !file.memory.turso.busy_timeout.is_empty() {
-        let nanos = parse_go_duration(&file.memory.turso.busy_timeout)
-            .map_err(|err| ConfigError::new(format!("invalid memory turso busy_timeout: {err}")))?;
-        if nanos <= 0 {
-            return Err(ConfigError::new(
-                "invalid memory turso busy_timeout: must be greater than zero",
-            ));
-        }
-        store_busy_timeout = Duration::from_nanos(nanos as u64);
-    }
-
     Ok(MemoryRuntime {
         enabled,
         backend,
@@ -184,8 +119,6 @@ pub fn resolve_memory(
         max_results,
         require_encryption: file.memory.require_encryption,
         workspace_ids: file.memory.workspace_ids.clone(),
-        dir,
-        store_busy_timeout,
     })
 }
 
@@ -194,77 +127,22 @@ mod tests {
     use super::*;
     use crate::config::File;
 
-    fn env(home: &str) -> HashMap<String, String> {
-        let mut env = HashMap::new();
-        env.insert("HOME".to_string(), home.to_string());
-        env
-    }
-
     #[test]
-    fn resolves_defaults() {
-        let runtime = resolve_memory(&File::default(), &env("/home/u")).expect("resolve");
+    fn resolves_defaults_with_no_backend() {
+        let runtime = resolve_memory(&File::default()).expect("resolve");
         assert!(runtime.enabled);
-        assert_eq!(runtime.backend, "files");
-        assert_eq!(runtime.dir, "/home/u/.otto/memory");
+        assert_eq!(runtime.backend, "");
+        assert_eq!(runtime.plugin_package(), None);
         assert_eq!(runtime.recall_tokens, 2000);
         assert_eq!(runtime.max_results, 12);
-        assert_eq!(runtime.store_busy_timeout, Duration::ZERO);
         assert!(runtime.workspace_ids.is_empty());
-    }
-
-    #[test]
-    fn project_learning_can_be_disabled_without_disabling_recall() {
-        let file: File = toml::from_str("[memory]\nauto_learn_project = false").unwrap();
-        assert!(resolve_memory(&file, &env("/home/u")).unwrap().enabled);
-    }
-
-    #[test]
-    fn legacy_configuration_resolves_to_files() {
-        let file: File = toml::from_str(
-            r#"
-[memory]
-backend = "sqlite"
-[memory.sqlite]
-path = "/custom/memory.db"
-busy_timeout = "10s"
-"#,
-        )
-        .expect("legacy config");
-        let runtime = resolve_memory(&file, &env("/home/u")).expect("resolve");
-        assert_eq!(runtime.backend, "files");
-        assert_eq!(runtime.dir, "/home/u/.otto/memory");
-        assert_eq!(runtime.store_busy_timeout, Duration::from_secs(10));
-    }
-
-    #[test]
-    fn the_legacy_database_path_is_accepted_and_does_not_change_the_store_directory() {
-        let mut file = File::default();
-        file.memory.turso.path = "/custom/memory.db".into();
-        let runtime = resolve_memory(&file, &env("/home/u")).expect("resolve");
-        assert_eq!(runtime.dir, "/home/u/.otto/memory");
-    }
-
-    #[test]
-    fn files_turso_and_sqlite_select_the_file_store() {
-        for name in ["files", "turso", "sqlite"] {
-            let mut file = File::default();
-            file.memory.backend = name.into();
-            let runtime = resolve_memory(&file, &env("/home/u")).expect("resolve");
-            assert_eq!(runtime.backend, "files", "{name}");
-        }
-    }
-
-    #[test]
-    fn rejects_unresolvable_home() {
-        let err = resolve_memory(&File::default(), &HashMap::new()).unwrap_err();
-        assert!(err.to_string().contains("home"), "{err}");
     }
 
     #[test]
     fn applies_toml_overrides() {
         let mut file = File::default();
         file.memory.enabled = Some(false);
-        file.memory.backend = "files".into();
+        file.memory.backend = "plugin:x".into();
         file.memory.required = true;
         file.memory.recall_tokens = Some(500);
         file.memory.max_results = Some(3);
@@ -272,12 +150,8 @@ busy_timeout = "10s"
         file.memory
             .workspace_ids
             .insert("/old/path".into(), "stable-id".into());
-        file.memory.turso = MemoryTurso {
-            path: "/custom/memory.db".into(),
-            busy_timeout: "10s".into(),
-        };
 
-        let runtime = resolve_memory(&file, &env("/home/u")).expect("resolve");
+        let runtime = resolve_memory(&file).expect("resolve");
         assert!(!runtime.enabled);
         assert!(runtime.required);
         assert_eq!(runtime.recall_tokens, 500);
@@ -287,45 +161,40 @@ busy_timeout = "10s"
             runtime.workspace_ids.get("/old/path"),
             Some(&"stable-id".to_string())
         );
-        assert_eq!(runtime.store_busy_timeout, Duration::from_secs(10));
     }
 
     #[test]
-    fn rejects_unsupported_backend() {
-        let mut file = File::default();
-        file.memory.backend = "postgres".into();
-        let err = resolve_memory(&file, &env("/home/u")).unwrap_err();
-        assert!(err.to_string().contains("postgres"), "{err}");
-        assert!(
-            err.to_string()
-                .contains("must be files or plugin:<package>"),
-            "{err}"
-        );
-        assert!(!err.to_string().contains("was removed"), "{err}");
-        assert!(!err.to_string().contains("remote"), "{err}");
+    fn rejects_every_backend_that_is_not_a_plugin() {
+        for name in ["files", "turso", "sqlite", "remote", "postgres"] {
+            let mut file = File::default();
+            file.memory.backend = name.into();
+            let err = resolve_memory(&file).unwrap_err();
+            assert_eq!(
+                err.to_string(),
+                "memory backend must be plugin:<package>",
+                "{name}"
+            );
+        }
     }
 
     #[test]
-    fn the_removed_remote_backend_gets_a_specific_error() {
-        let file: File = toml::from_str("[memory]\nbackend = \"remote\"\n").expect("config");
-        let err = resolve_memory(&file, &env("/home/u")).unwrap_err();
-        assert_eq!(err.to_string(), REMOTE_BACKEND_REMOVED);
-        assert!(err.to_string().contains("otto-mem"), "{err}");
-        assert!(
-            err.to_string().contains("backend = \"plugin:otto-mem\""),
-            "{err}"
-        );
+    fn removed_keys_are_unknown_fields() {
+        for text in [
+            "[memory]\nauto_learn_project = false\n",
+            "[memory.turso]\nbusy_timeout = \"10s\"\n",
+            "[memory.sqlite]\npath = \"x\"\n",
+        ] {
+            assert!(toml::from_str::<File>(text).is_err(), "{text}");
+        }
     }
 
     #[test]
     fn a_plugin_backend_names_its_package() {
         let mut file = File::default();
         file.memory.backend = "plugin:x".into();
-        let runtime = resolve_memory(&file, &env("/home/u")).expect("resolve");
+        let runtime = resolve_memory(&file).expect("resolve");
         assert_eq!(runtime.backend, "plugin:x");
         assert_eq!(runtime.plugin_package(), Some("x"));
-        let files = resolve_memory(&File::default(), &env("/home/u")).expect("resolve");
-        assert_eq!(files.plugin_package(), None);
     }
 
     #[test]
@@ -340,7 +209,7 @@ busy_timeout = "10s"
         ] {
             let mut file = File::default();
             file.memory.backend = value.into();
-            let err = resolve_memory(&file, &env("/home/u")).unwrap_err();
+            let err = resolve_memory(&file).unwrap_err();
             assert!(
                 err.to_string().contains("plugin:<package>"),
                 "{value}: {err}"
@@ -352,7 +221,7 @@ busy_timeout = "10s"
     fn rejects_non_positive_recall_tokens() {
         let mut file = File::default();
         file.memory.recall_tokens = Some(0);
-        let err = resolve_memory(&file, &HashMap::new()).unwrap_err();
+        let err = resolve_memory(&file).unwrap_err();
         assert!(err.to_string().contains("recall_tokens"), "{err}");
     }
 
@@ -360,7 +229,7 @@ busy_timeout = "10s"
     fn rejects_non_positive_max_results() {
         let mut file = File::default();
         file.memory.max_results = Some(-1);
-        let err = resolve_memory(&file, &HashMap::new()).unwrap_err();
+        let err = resolve_memory(&file).unwrap_err();
         assert!(err.to_string().contains("max_results"), "{err}");
     }
 
@@ -368,7 +237,7 @@ busy_timeout = "10s"
     fn rejects_recall_tokens_above_ceiling() {
         let mut file = File::default();
         file.memory.recall_tokens = Some(MAX_TOKEN_BUDGET + 1);
-        let err = resolve_memory(&file, &HashMap::new()).unwrap_err();
+        let err = resolve_memory(&file).unwrap_err();
         assert!(err.to_string().contains("recall_tokens"), "{err}");
     }
 
@@ -376,28 +245,7 @@ busy_timeout = "10s"
     fn rejects_max_results_above_ceiling() {
         let mut file = File::default();
         file.memory.max_results = Some(MAX_RECALL_RECORDS + 1);
-        let err = resolve_memory(&file, &HashMap::new()).unwrap_err();
+        let err = resolve_memory(&file).unwrap_err();
         assert!(err.to_string().contains("max_results"), "{err}");
-    }
-
-    #[test]
-    fn rejects_invalid_busy_timeout() {
-        // ponytail: core's `home_from_env` deliberately has no fallback to the
-        // real environment (core must never touch real env), so this test
-        // injects HOME itself to reach the busy_timeout validation below.
-        let mut file = File::default();
-        file.memory.turso.busy_timeout = "not-a-duration".into();
-        let err = resolve_memory(&file, &env("/home/u")).unwrap_err();
-        assert!(err.to_string().contains("busy_timeout"), "{err}");
-    }
-
-    #[test]
-    fn rejects_non_positive_busy_timeout() {
-        // ponytail: see rejects_invalid_busy_timeout above for why HOME is
-        // injected rather than passing an empty env.
-        let mut file = File::default();
-        file.memory.turso.busy_timeout = "0s".into();
-        let err = resolve_memory(&file, &env("/home/u")).unwrap_err();
-        assert!(err.to_string().contains("busy_timeout"), "{err}");
     }
 }

@@ -584,7 +584,7 @@ use otto_runtime::fixtures::{shared_with_offline_sandbox, shared_with_sandbox_dr
 /// service lives on `Shared`, and `load_workspace` only computes the new
 /// workspace's own scope.
 #[tokio::test]
-async fn load_workspace_reuses_the_shared_memory_service() {
+async fn load_workspace_keeps_the_shared_memory_wiring() {
     let shared_root = tempfile::tempdir().expect("shared root");
     let workspace = tempfile::tempdir().expect("workspace");
     let canonical = canonical_directory(workspace.path()).expect("canonical");
@@ -597,7 +597,7 @@ async fn load_workspace_reuses_the_shared_memory_service() {
             .await
             .expect("load workspace");
 
-    assert!(Arc::ptr_eq(&builder.memory.service, &shared.memory.service));
+    assert_eq!(builder.memory.usable, shared.memory.usable);
     assert_eq!(builder.workspace_path, canonical.to_string_lossy());
 }
 

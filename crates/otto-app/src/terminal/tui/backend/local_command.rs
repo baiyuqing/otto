@@ -217,21 +217,6 @@ pub(super) async fn local_command(c: Arc<Controller>, command: Command) -> Resul
                     .into()
             }
         },
-        Command::MemoryReview { id, accept } => {
-            blocking(c.clone(), move |c| {
-                c.management(otto_runtime::app::management::Request::MemoryReview {
-                    id,
-                    decision: if accept {
-                        ReviewDecision::Accept
-                    } else {
-                        ReviewDecision::Reject
-                    },
-                    transport: "tui",
-                })
-                .map(|reply| otto_runtime::app::management::format_management_reply(&reply))
-            })
-            .await?
-        }
         Command::WithdrawSteer(id) => {
             c.withdraw_steering(id)?;
             "Queued input withdrawn.".into()

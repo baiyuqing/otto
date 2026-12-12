@@ -1,5 +1,4 @@
 use super::*;
-use otto_core::agent::memory::live::RecallRow;
 
 fn recall(message_id: &str, outcome: RecallOutcome) -> LiveRecall {
     LiveRecall {
@@ -9,36 +8,20 @@ fn recall(message_id: &str, outcome: RecallOutcome) -> LiveRecall {
 }
 
 #[test]
-fn recall_outcomes_are_distinct_and_opaque_rows_are_counted() {
+fn recall_outcomes_are_distinct_and_a_result_shows_its_count() {
     for (outcome, expected) in [
         (RecallOutcome::NotRun, "Recall not run"),
         (RecallOutcome::Failed, "Recall failed"),
-        (RecallOutcome::Returned(vec![]), "No memories returned"),
-        (
-            RecallOutcome::Returned(vec![
-                RecallRow {
-                    standing: true,
-                    text: None,
-                },
-                RecallRow {
-                    standing: false,
-                    text: None,
-                },
-            ]),
-            "Standing (1)",
-        ),
+        (RecallOutcome::Returned(0), "No memories returned"),
+        (RecallOutcome::Returned(2), "Returned (2)"),
     ] {
-        let rendered = lines(&recall("user", outcome), true, 90)
+        let rendered = lines(&recall("user", outcome), 90)
             .iter()
             .map(ToString::to_string)
             .collect::<Vec<_>>()
             .join("\n");
         assert!(rendered.contains("Memory recall (not proof of send)"));
-        assert!(rendered.contains(expected));
-        if expected == "Standing (1)" {
-            assert!(rendered.contains("Returned (1)"));
-            assert_eq!(rendered.matches("Record details unavailable").count(), 2);
-        }
+        assert!(rendered.contains(expected), "{rendered}");
     }
 }
 

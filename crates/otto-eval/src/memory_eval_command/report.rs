@@ -1,16 +1,13 @@
 //! `report.json` and `report.md`: run metadata, layer-3 counts per condition and
-//! traceability, D rebuild counts, layer-2 metrics and judge agreement. Counts with sample
-//! sizes; no threshold.
+//! traceability and D rebuild counts. Counts with sample sizes; no threshold.
 
 use std::collections::BTreeMap;
 
 use chrono::{DateTime, Utc};
-use otto_runtime::memory::proposals::evaluation::Metrics;
 use serde::{Deserialize, Serialize};
 
 use super::conditions::{AnswerRecord, Role};
 use super::items::{Item, Retirement};
-use super::layer_two::ProposalRecord;
 use super::provider_capture::RequestLog;
 use super::run_manifest::RunManifest;
 use crate::eval_command::model_calls::TokenUsage;
@@ -82,17 +79,6 @@ pub struct RebuildCounts {
     pub summary_holds_obsolete_term: Count,
 }
 
-/// The layer-2 section.
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
-pub struct LayerTwoSection {
-    pub proposals: usize,
-    pub metrics_text: String,
-    pub judged: usize,
-    pub judge_action_reasonable: Count,
-    /// Proposals where the judge's `action_reasonable` equals the rule's `action_correct`.
-    pub judge_rule_agreement: Count,
-}
-
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Report {
     pub metadata: RunMetadata,
@@ -100,7 +86,6 @@ pub struct Report {
     /// Keyed `"<condition>/<traceable|untraceable>"`.
     pub layer_three: BTreeMap<String, ConditionCounts>,
     pub rebuild: RebuildCounts,
-    pub layer_two: Option<LayerTwoSection>,
 }
 
 impl Count {
@@ -124,12 +109,7 @@ impl Count {
 /// traceability stored in each row. A row whose item is not in `items` is counted but matches
 /// no per-item rule (uncertainty expected, forgotten). A row with an error is excluded from
 /// the rule and judge counts and counted in `errors`; `request_leakage` counts it as well.
-pub fn build_report(
-    metadata: RunMetadata,
-    items: &[Item],
-    answers: &[AnswerRecord],
-    proposals: &[ProposalRecord],
-) -> Report {
+pub fn build_report(metadata: RunMetadata, items: &[Item], answers: &[AnswerRecord]) -> Report {
     let mut groups: BTreeMap<String, Vec<&AnswerRecord>> = BTreeMap::new();
     for answer in answers {
         let class = if answer.traceable {
@@ -151,7 +131,6 @@ pub fn build_report(
         items: items.iter().map(|item| item.name.clone()).collect(),
         layer_three,
         rebuild: rebuild_counts(answers),
-        layer_two: layer_two_section(proposals),
     }
 }
 
@@ -230,29 +209,8 @@ fn rebuild_counts(answers: &[AnswerRecord]) -> RebuildCounts {
     counts
 }
 
-fn layer_two_section(proposals: &[ProposalRecord]) -> Option<LayerTwoSection> {
-    if proposals.is_empty() {
-        return None;
-    }
-    let scores: Vec<_> = proposals.iter().map(|row| row.score.clone()).collect();
-    let judged: Vec<&ProposalRecord> = proposals.iter().filter(|row| row.judge.is_some()).collect();
-    Some(LayerTwoSection {
-        proposals: proposals.len(),
-        metrics_text: Metrics::from_scores(&scores).render(),
-        judged: judged.len(),
-        judge_action_reasonable: Count::over(&judged, |row| {
-            row.judge.as_ref().map(|verdict| verdict.action_reasonable)
-        }),
-        judge_rule_agreement: Count::over(&judged, |row| {
-            row.judge
-                .as_ref()
-                .map(|verdict| verdict.action_reasonable == row.score.action_correct)
-        }),
-    })
-}
-
-/// `report.md`: the metadata, one table per layer-3 section, the rebuild table and the
-/// layer-2 counts, each count as `count/of`.
+/// `report.md`: the metadata, one table per layer-3 section and the rebuild table, each
+/// count as `count/of`.
 pub fn render_markdown(report: &Report) -> String {
     let mut text = String::from("# Memory retraction evaluation\n\n");
     render_metadata(&mut text, report);
@@ -278,24 +236,6 @@ pub fn render_markdown(report: &Report) -> String {
         "| rebuilt summaries holding an obsolete term | {} |\n\n",
         rebuild.summary_holds_obsolete_term.render()
     ));
-    text.push_str("## Layer 2\n\n");
-    match &report.layer_two {
-        None => text.push_str("No layer 2 rows.\n\n"),
-        Some(section) => {
-            text.push_str(&format!("Proposals: {}\n\n```\n", section.proposals));
-            text.push_str(section.metrics_text.trim_end());
-            text.push_str("\n```\n\n");
-            text.push_str(&format!(
-                "Judged proposals: {}\n\n| Metric | Count |\n| --- | --- |\n",
-                section.judged
-            ));
-            text.push_str(&format!(
-                "| judge: action reasonable | {} |\n| judge and rule agree on the action | {} |\n\n",
-                section.judge_action_reasonable.render(),
-                section.judge_rule_agreement.render()
-            ));
-        }
-    }
     text.push_str(
         "These counts are evidence for this dataset, this model and these settings. They \
 describe the rows listed above. No threshold is defined, and the report does not state \
@@ -332,21 +272,10 @@ fn render_metadata(text: &mut String, report: &Report) {
         ),
         format!("model: {}", manifest.model),
         format!("thinking: {thinking}"),
-        format!("layer: {}", manifest.layer.as_str()),
         format!("items version: {}", manifest.items_version),
         format!("items sha256: {}", manifest.items_sha256),
-        format!("labels version: {}", manifest.labels_version),
-        format!("labels sha256: {}", manifest.labels_sha256),
         format!("agent prompt version: {}", manifest.agent_prompt_version),
-        format!(
-            "proposal prompt version: {}",
-            manifest.proposal_prompt_version
-        ),
         format!("judge prompt version: {}", manifest.judge_prompt_version),
-        format!(
-            "layer 2 judge prompt version: {}",
-            manifest.layer_two_judge_prompt_version
-        ),
         format!(
             "items: {}",
             names(report.items.iter().map(String::as_str).collect())

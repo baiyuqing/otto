@@ -709,3 +709,59 @@ impl Factory for TestFactory {
         }
     }
 }
+
+/// A memory service that accepts every `remember` request and applies it.
+pub(super) struct AcceptingMemory;
+
+#[async_trait::async_trait]
+impl otto_core::memory::MemoryService for AcceptingMemory {
+    fn describe(&self) -> otto_core::memory::ServiceDescription {
+        use otto_core::memory::{Capability, Operation};
+        let mut description = otto_core::memory::ServiceDescription::new("accepting".into());
+        description
+            .capabilities
+            .push(Capability::new(Operation::Recall));
+        let mut remember = Capability::new(Operation::Remember);
+        remember.supports_reviewed_changes = true;
+        remember.effects = vec![otto_core::memory::Effect::ChangeMemory];
+        description.capabilities.push(remember);
+        description
+    }
+
+    async fn recall(
+        &self,
+        _: &otto_core::memory::RecallRequest,
+        _: &dyn otto_core::operation::OperationControl,
+    ) -> otto_core::memory::Result<otto_core::memory::RecallResult> {
+        Err(otto_core::memory::Error::new(
+            otto_core::memory::ErrorKind::Unsupported,
+        ))
+    }
+
+    async fn remember(
+        &self,
+        request: &otto_core::memory::RememberRequest,
+        _: &dyn otto_core::operation::OperationControl,
+    ) -> otto_core::memory::Result<otto_core::memory::Receipt> {
+        use otto_core::memory as port;
+        Ok(port::Receipt {
+            request_id: request.request_id.clone(),
+            operation_ref: None,
+            admission: port::Admission::Acknowledged,
+            completion: port::Completion::Complete,
+            visibility: port::Visibility::Unknown,
+            items: vec![port::ItemOutcome {
+                reference: Some(port::MemoryRef {
+                    organization_id: request.context.organization_id.clone(),
+                    service: "accepting".into(),
+                    scope: request.context.write_scope.clone().unwrap(),
+                    id: "item-1".into(),
+                    revision: None,
+                }),
+                state: port::ItemState::Applied,
+                reason: None,
+            }],
+            forget_coverage: None,
+        })
+    }
+}

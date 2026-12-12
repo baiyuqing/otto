@@ -61,33 +61,11 @@ fn heartbeat_released(session_path: &str) -> bool {
     text.contains("\"released\":true")
 }
 
-fn propose_pending(controller: &Controller, key: &str) {
-    let memory = controller.memory_wiring();
-    memory
-        .service
-        .propose(&crate::memory::ProposeRequest {
-            scope: controller.workspace_memory_scope().clone(),
-            kind: "preference".into(),
-            key: key.into(),
-            text: key.into(),
-            reason: "said so".into(),
-            confidence: 0.5,
-            source: crate::memory::Provenance {
-                origin: Some(crate::memory::Origin::Model),
-                session_id: controller.info().session_id,
-                ..crate::memory::Provenance::default()
-            },
-            ..crate::memory::ProposeRequest::default()
-        })
-        .expect("propose");
-}
-
 mod admission;
 mod approvals;
 mod context_report;
 mod herdr_metadata;
 mod lifecycle;
-mod memory_notice;
 mod migrate;
 mod permissions_command;
 mod resume_and_archive;

@@ -1,19 +1,17 @@
-//! Memory service opening and the straight-through `start` phase.
+//! Memory source selection and the straight-through `start` phase.
 
 use super::*;
 
-/// Opens the memory service and the workspace memory scope when the boundary
-/// allows dynamic content, then the advice audit log and the recall limits.
-/// The error is already redacted; the caller closes what it opened.
+/// Selects the memory source and the workspace memory scope when the boundary
+/// allows dynamic content, then sets the recall limits. With no extension and
+/// no `plugin:<package>` backend there is no memory. The error is already
+/// redacted; the caller closes what it opened.
 pub fn open_memory(
     builder: &mut Builder,
     memory_config: &MemoryRuntime,
     runtime: &Runtime,
     dynamic_content: bool,
-    home: &str,
-    stderr: &mut (dyn Write + Send),
 ) -> Result<(), String> {
-    let resolved = runtime;
     let workspace_path = builder.workspace_path.clone();
     if let (Some(_), Some(package)) = (&builder.memory.extension, memory_config.plugin_package()) {
         return Err(format!(
@@ -50,61 +48,12 @@ pub fn open_memory(
                 required: memory_config.required,
                 require_encryption: memory_config.require_encryption,
             });
-            shared.memory.user_scope = crate::memory::Scope::new("user", "default");
             shared.memory.usable = true;
-        } else {
-            let secrets = builder.secret_values(Some(resolved));
-            match crate::runtime::wiring::open_memory_service_with_storage(
-                &builder.storage,
-                memory_config,
-                &secrets,
-                stderr,
-            ) {
-                Ok((service, user_scope, usable)) => {
-                    let shared = builder.shared_mut();
-                    shared.memory.service = service;
-                    shared.memory.user_scope = user_scope;
-                    shared.memory.usable = usable;
-                    if usable {
-                        let adapter = crate::memory::adapter::BuiltinAdapter::new(
-                            shared.memory.service.clone(),
-                        )
-                        .map_err(|error| error.to_string())?;
-                        shared.memory.client = Some(Arc::new(
-                            crate::memory::client::Client::new(Arc::new(adapter))
-                                .map_err(|error| error.to_string())?,
-                        ));
-                    }
-                }
-                Err(error) => {
-                    return Err(builder.redact_error(&error, Some(resolved)));
-                }
-            }
         }
     }
-    let advice_audit = if builder.memory.usable && !builder.memory.external() {
-        match builder
-            .storage
-            .memory_advice(&Path::new(home).join(".otto/memory-advice.db"))
-        {
-            Ok(store) => Some(store),
-            Err(_) => {
-                let _ = writeln!(
-                    stderr,
-                    "warning: memory advice audit log unavailable, continuing without it"
-                );
-                None
-            }
-        }
-    } else {
-        None
-    };
-    {
-        let shared = builder.shared_mut();
-        shared.memory.recall_limit = memory_config.max_results;
-        shared.memory.recall_token_budget = memory_config.recall_tokens;
-        shared.memory.advice_audit = advice_audit;
-    }
+    let shared = builder.shared_mut();
+    shared.memory.recall_limit = memory_config.max_results;
+    shared.memory.recall_token_budget = memory_config.recall_tokens;
     Ok(())
 }
 
@@ -154,7 +103,7 @@ pub async fn start(
         &mut *stderr,
     )?;
     let workspace_path = canonical_workspace(&options.cwd, &loaded.boundary)?;
-    let prepared = prepare_workspace(&loaded, &configured.environment, &workspace_path)?;
+    let prepared = prepare_workspace(&loaded, &workspace_path)?;
     let composed = compose(
         ComposeOptions {
             memory_extension: options.memory_extension,
@@ -197,14 +146,7 @@ pub async fn start(
         let _ = sandbox.control.close().await;
         return Err(SESSION_OPERATION_UNAVAILABLE.to_string());
     }
-    if let Err(message) = open_memory(
-        &mut builder,
-        &prepared.memory_config,
-        &runtime,
-        true,
-        &loaded.home,
-        &mut *stderr,
-    ) {
+    if let Err(message) = open_memory(&mut builder, &prepared.memory_config, &runtime, true) {
         let _ = sandbox.control.close().await;
         return Err(message);
     }

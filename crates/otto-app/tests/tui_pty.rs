@@ -26,7 +26,6 @@
 
 use std::io::{Read as _, Write as _};
 use std::net::TcpListener;
-use std::path::Path;
 use std::process::Command;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, mpsc};
@@ -37,10 +36,7 @@ use binary_harness::pty::{
     Screen, raw_contains, wait_for_raw_bytes, wait_for_screen_text, wait_for_screen_text_gone,
     wait_until,
 };
-use otto_core::config::memory::MemoryRuntime;
 use otto_runtime::fixtures::scripted_provider;
-use otto_runtime::memory::RememberRequest;
-use otto_runtime::runtime::wiring::open_memory_service;
 
 /// The end of the composer action hint while a turn runs (`composer_title` in
 /// `crates/otto-app/src/terminal/tui/render.rs`): "Enter no action · Esc cancels
@@ -49,35 +45,6 @@ use otto_runtime::runtime::wiring::open_memory_service;
 /// an idle one hold fragments of the text separated by cursor movements.
 /// This test never queues an input, so the guidance hint does not occur here.
 const BUSY_HINT: &str = "Esc cancels turn";
-
-const STANDING_PREVIEW: &str = "Use a copper bookmark.";
-const RETURNED_PREVIEW: &str = "Use an indigo bookmark.";
-
-fn seed_recall_memories(home: &Path) {
-    let runtime = MemoryRuntime {
-        enabled: true,
-        required: true,
-        backend: "files".into(),
-        dir: home.join(".otto/memory").to_str().unwrap().into(),
-        ..MemoryRuntime::default()
-    };
-    let (service, user_scope, usable) =
-        open_memory_service(&runtime, &[], &mut Vec::new()).expect("open native memory store");
-    assert!(usable, "native memory store must be usable");
-    // A keyed user preference is standing; a fact with the same key is an
-    // ordinary lexical match. Using the same kind too would upsert one record.
-    for (kind, preview) in [("preference", STANDING_PREVIEW), ("fact", RETURNED_PREVIEW)] {
-        service
-            .remember(&RememberRequest {
-                scope: user_scope.clone(),
-                kind: kind.into(),
-                key: "bookmark".into(),
-                text: preview.into(),
-                ..RememberRequest::default()
-            })
-            .expect("seed native memory record");
-    }
-}
 
 /// Holds the first provider response until the test releases it, then holds
 /// the second stream after its first text delta until a separate release.
@@ -242,8 +209,6 @@ fn the_tui_renders_a_prompt_reply_and_restores_the_terminal_on_exit() {
     let (base_url, server_count, release_provider, allow_first) =
         serve_with_held_second_turn(REPLY, HELD_TEXT, RELEASED_SUFFIX);
 
-    seed_recall_memories(home.path());
-
     // Seatbelt's private state directory must pre-exist even though this
     // smoke test issues no tool calls (see binary_e2e.rs for the same
     // requirement on the sandboxed-turn test).
@@ -295,29 +260,15 @@ fn the_tui_renders_a_prompt_reply_and_restores_the_terminal_on_exit() {
     master
         .write_all(format!("{PROMPT}\r").as_bytes())
         .expect("type the prompt");
-    // Observe both body previews in the same automatic chat screen, under
-    // their respective headings, without typing a recall command. The first
-    // provider response is still blocked even after the request reaches it.
-    wait_until(
-        &shared,
-        "first provider request and both live recall previews",
-        |shared| {
-            if server_count.load(Ordering::SeqCst) != 1 {
-                return false;
-            }
-            let screen = shared.screen.lock().unwrap().dump();
-            let mut lines = screen.lines();
-            lines.any(|line| line.contains("Memory recall"))
-                && lines.any(|line| line.contains("Standing (1)"))
-                && lines.any(|line| line.contains(STANDING_PREVIEW))
-                && lines.any(|line| line.contains("Returned (1)"))
-                && lines.any(|line| line.contains(RETURNED_PREVIEW))
-                && !screen.contains(REPLY)
-        },
-    );
+    // The first provider response is still blocked even after the request
+    // reaches it.
+    wait_until(&shared, "first provider request", |shared| {
+        server_count.load(Ordering::SeqCst) == 1
+            && !shared.screen.lock().unwrap().dump().contains(REPLY)
+    });
     allow_first
         .send(())
-        .expect("release provider after seeing both recall previews");
+        .expect("release provider after the first request");
     eprintln!("[tui_pty] waiting for reply {REPLY:?}");
     wait_for_screen_text(&shared, REPLY);
     wait_for_raw_bytes(&shared, b"\x1b]7501;state=working:app=otto\x1b\\");
@@ -332,16 +283,9 @@ fn the_tui_renders_a_prompt_reply_and_restores_the_terminal_on_exit() {
     // `finish_turn` clears the busy state before it queues `done`; the
     // screen wait then covers the frame that replaces the busy hint.
     wait_for_screen_text_gone(&shared, BUSY_HINT);
-    wait_until(
-        &shared,
-        "completed turn retains both recall previews",
-        |shared| {
-            let screen = shared.screen.lock().unwrap().dump();
-            screen.contains(REPLY)
-                && screen.contains(STANDING_PREVIEW)
-                && screen.contains(RETURNED_PREVIEW)
-        },
-    );
+    wait_until(&shared, "completed turn shows the reply", |shared| {
+        shared.screen.lock().unwrap().dump().contains(REPLY)
+    });
     eprintln!("[tui_pty] turn finished");
     // The composer was cleared on Enter, so the only thing that can still
     // put the prompt on screen is the transcript entry the submission
@@ -362,26 +306,6 @@ fn the_tui_renders_a_prompt_reply_and_restores_the_terminal_on_exit() {
         .expect("list local input recovery");
     wait_for_screen_text(&shared, "Inputs for session");
     wait_for_screen_text(&shared, "Tui / Direct / delivered");
-
-    master
-        .write_all(b"/memory workspace\r")
-        .expect("inspect the project inventory");
-    wait_for_screen_text(&shared, "Project memory");
-    master.write_all(b"v").expect("inspect the last request");
-    wait_for_screen_text(&shared, "Most recent sent request");
-    wait_for_screen_text(&shared, "[q] Reveal");
-    master.write_all(b"q").expect("reveal the recall query");
-    wait_for_screen_text(&shared, "Recall query");
-    wait_for_screen_text(&shared, PROMPT);
-    master.write_all(b"\x1b").expect("fold the query");
-    wait_for_screen_text_gone(&shared, "Recall query");
-    master.write_all(b"\x1b").expect("close the inspector");
-    wait_for_screen_text_gone(&shared, "Most recent sent request");
-    assert_eq!(
-        server_count.load(Ordering::SeqCst),
-        1,
-        "read-only inspector sent a model request"
-    );
 
     master.write_all(b"/rename\r").expect("open rename form");
     wait_for_screen_text(&shared, "Rename session");

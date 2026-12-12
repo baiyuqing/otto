@@ -44,8 +44,7 @@ pub async fn load_workspace(
         scoped.config = loaded.file;
     }
     let workspace_path = canonical_path.to_string_lossy().into_owned();
-    let memory_config =
-        resolve_memory(&scoped.config, &scoped.environment).map_err(|error| error.to_string())?;
+    let memory_config = resolve_memory(&scoped.config).map_err(|error| error.to_string())?;
     let memory_override = memory_config
         .workspace_ids
         .get(&workspace_path)
@@ -255,11 +254,10 @@ pub struct PreparedWorkspace {
 /// the session root. Errors are already redacted.
 pub fn prepare_workspace(
     loaded: &Loaded,
-    environment: &HashMap<String, String>,
     workspace_path: &str,
 ) -> Result<PreparedWorkspace, String> {
     let startup = &loaded.boundary;
-    let memory_config = match resolve_memory(&loaded.config, environment) {
+    let memory_config = match resolve_memory(&loaded.config) {
         Ok(config) => config,
         Err(error) => return Err(error.to_string()),
     };

@@ -5,8 +5,8 @@
 //!
 //! Three properties of this wiring:
 //!
-//! - The file store is the only backend and never encrypts at rest, so
-//!   `require_encryption` always fails startup.
+//! - Memory comes only from a plugin memory source or an injected
+//!   [`MemoryExtension`]. With neither, there is no memory.
 //! - The memory binding is created last, after the provider client, so there
 //!   is no failure left to unwind.
 //! - Tools are boxed and cannot be cloned, so the sub-agent runner gets its
@@ -33,13 +33,8 @@ use tokio_util::sync::CancellationToken;
 
 use super::builder::{BuildError, Builder, ProviderClient, SharedSession};
 use crate::mcp;
-use crate::memory::files::FileStore;
-use crate::memory::guard::{CompositeGuard, DefaultGuard, ExactGuard};
-use crate::memory::repository::MemoryOptions as StoreOptions;
+use crate::memory::Scope;
 use crate::memory::scope::new_workspace_scope;
-use crate::memory::{
-    BindOptions, Binding, ErrorKind, MAX_EXACT_GUARD_VALUE_BYTES, Scope, Service, new_id,
-};
 use crate::schedule::remind;
 use crate::skill;
 use crate::subagent;
@@ -49,7 +44,6 @@ use crate::subagent::runner::{
 };
 use crate::tool::Tool;
 use crate::tool::mcp::{McpCatalogEntry, McpTool, router_tools, tools_for};
-use crate::tool::memory::{ForgetTool, MemorySearchTool, RememberTool};
 use crate::tool::result::redact_exact_text;
 use crate::tool::skill::SkillTool;
 
@@ -59,14 +53,10 @@ use crate::tool::skill::SkillTool;
 const SECRETS_EXCEED_REDACTION_LIMITS: &str =
     "secret values exceed the redaction limits (64 values, 8 KiB each, 16 KiB total)";
 
-/// The process-wide memory service and the parts of it that do not depend on
-/// one workspace. Lives on `Shared`, so every `Builder` a process loads reads
-/// the same service: opening a second workspace must not open a second
-/// memory store. The workspace scope stays on `Builder` (`Builder::for_workspace`),
+/// A memory service a host embeds in place of a plugin memory source. It
+/// lives on `Shared`, so every `Builder` a process loads reads the same
+/// service. The workspace scope stays on `Builder` (`Builder::for_workspace`),
 /// since it is derived from that workspace's own path.
-///
-/// The default is a null service reporting memory as disabled, which every
-/// operation answers without touching a store.
 #[derive(Clone)]
 pub struct MemoryExtension {
     pub organization_id: Option<String>,
@@ -154,22 +144,34 @@ pub struct PluginMemorySelection {
     pub require_encryption: bool,
 }
 
-#[derive(Clone)]
+/// The memory source of one process. With no extension and no plugin there is
+/// no memory.
+#[derive(Clone, Default)]
 pub struct MemoryWiring {
     pub extension: Option<MemoryExtension>,
     /// Set when a plugin package is the memory source. The client is built
     /// for each runner, not at startup.
     pub plugin: Option<PluginMemorySelection>,
     pub client: Option<Arc<crate::memory::client::Client>>,
-    pub service: Arc<Service>,
-    /// Whether the service is backed by a live store, and so worth exposing to
-    /// the agent.
+    /// Whether a memory source is selected, and so worth exposing to the
+    /// agent.
     pub usable: bool,
-    pub user_scope: Scope,
     pub recall_limit: i64,
     pub recall_token_budget: i64,
-    /// The append-only advice audit log, absent when it could not be opened.
-    pub advice_audit: Option<Arc<dyn crate::memory::advice::audit::AuditStore>>,
+}
+
+impl MemoryWiring {
+    /// The user scope of the memory context: the extension's, else the fixed
+    /// default scope of a plugin source.
+    pub fn user_scope(&self) -> otto_core::memory::Scope {
+        self.extension
+            .as_ref()
+            .map(|extension| extension.user_scope.clone())
+            .unwrap_or_else(|| otto_core::memory::Scope {
+                namespace: "user".into(),
+                id: "default".into(),
+            })
+    }
 }
 
 fn neutral_scope(scope: &Scope) -> otto_core::memory::Scope {
@@ -267,9 +269,6 @@ impl otto_core::agent::memory::MemoryRecall for ServiceBinding {
                             format!("Resource reference ({media_type}): {uri}")
                         }
                     },
-                    standing: false,
-                    topic: String::new(),
-                    in_project_file: false,
                 }
             })
             .collect();
@@ -281,15 +280,14 @@ impl otto_core::agent::memory::MemoryRecall for ServiceBinding {
             .min(port::MAX_TOKEN_BUDGET);
         for record in records {
             admitted.push(record);
-            if agent::render_memory_context(&admitted, None).len() > budget {
+            if agent::render_memory_context(&admitted).len() > budget {
                 admitted.pop();
             }
         }
-        let used_tokens = agent::render_memory_context(&admitted, None).len() as i64;
+        let used_tokens = agent::render_memory_context(&admitted).len() as i64;
         Ok(agent::RecallResult {
             records: admitted,
             used_tokens,
-            project: None,
         })
     }
 
@@ -335,153 +333,6 @@ impl otto_core::agent::memory::MemoryRecall for ServiceBinding {
         self.closed.store(true, Ordering::SeqCst);
         Ok(())
     }
-}
-
-impl MemoryWiring {
-    /// True when the memory source is not the file store.
-    pub fn external(&self) -> bool {
-        self.extension.is_some() || self.plugin.is_some()
-    }
-}
-
-impl Default for MemoryWiring {
-    fn default() -> Self {
-        Self {
-            extension: None,
-            plugin: None,
-            client: None,
-            service: Arc::new(Service::null(None)),
-            usable: false,
-            user_scope: Scope::default(),
-            recall_limit: 0,
-            recall_token_budget: 0,
-            advice_audit: None,
-        }
-    }
-}
-
-/// Disabled config, or an open failure when `required` is false, degrades to a
-/// null service with a stderr warning rather than failing startup.
-pub fn open_memory_service(
-    config: &MemoryRuntime,
-    secret_values: &[String],
-    stderr: &mut dyn Write,
-) -> Result<(Arc<Service>, Scope, bool), String> {
-    open_memory_service_with_storage(
-        &super::storage::Storage::default(),
-        config,
-        secret_values,
-        stderr,
-    )
-}
-
-/// The line `open_memory_service_with_storage` writes for each file the store
-/// skipped; `otto memory status` lists the same files from these lines.
-pub const SKIPPED_FILE_PREFIX: &str = "warning: memory file skipped: ";
-
-/// Opens the file store at `config.dir` and reports skipped files.
-fn open_file_store(
-    config: &MemoryRuntime,
-    options: StoreOptions,
-    stderr: &mut dyn Write,
-) -> crate::memory::Result<Arc<dyn crate::memory::MemoryStore>> {
-    let root = Path::new(&config.dir);
-    let store = FileStore::open(root, options)?;
-    for file in store.invalid_files()? {
-        let _ = writeln!(
-            stderr,
-            "{SKIPPED_FILE_PREFIX}{}: {}",
-            file.path.display(),
-            file.reason
-        );
-    }
-    Ok(Arc::new(store))
-}
-
-/// `_storage` is not read: the file store ignores storage routes since the
-/// database importer was removed. Callers still pass it so the signature stays.
-pub fn open_memory_service_with_storage(
-    _storage: &super::storage::Storage,
-    config: &MemoryRuntime,
-    secret_values: &[String],
-    stderr: &mut dyn Write,
-) -> Result<(Arc<Service>, Scope, bool), String> {
-    if !config.enabled {
-        return Ok((
-            Arc::new(Service::null(Some(ErrorKind::Disabled))),
-            Scope::default(),
-            false,
-        ));
-    }
-
-    let guard_values: Vec<String> = secret_values
-        .iter()
-        .filter(|value| value.len() <= MAX_EXACT_GUARD_VALUE_BYTES)
-        .cloned()
-        .collect();
-    let exact = ExactGuard::new(&guard_values)
-        .map_err(|error| format!("build memory secret guard: {error}"))?;
-
-    let options = StoreOptions {
-        busy_timeout: if config.store_busy_timeout.is_zero() {
-            StoreOptions::default().busy_timeout
-        } else {
-            config.store_busy_timeout
-        },
-        new_id: Box::new(new_id),
-        guard: Box::new(CompositeGuard::new(vec![
-            Box::new(DefaultGuard),
-            Box::new(exact),
-        ])),
-    };
-    let store = match open_file_store(config, options, stderr) {
-        Ok(store) => store,
-        Err(error) => {
-            if config.required {
-                return Err(format!("open memory store: {error}"));
-            }
-            let _ = writeln!(
-                stderr,
-                "warning: memory store unavailable, continuing without memory: {error}"
-            );
-            return Ok((
-                Arc::new(Service::null(Some(error.kind))),
-                Scope::default(),
-                false,
-            ));
-        }
-    };
-
-    // require_encryption is a security requirement, not an availability
-    // preference: reject adapters that cannot make that guarantee.
-    if config.require_encryption && !store.encryption_at_rest() {
-        let _ = store.close();
-        return Err(format!(
-            "memory backend {:?} does not support encryption at rest, but require_encryption is set",
-            config.backend
-        ));
-    }
-
-    let identity = match store.identity() {
-        Ok(identity) => identity,
-        Err(error) => {
-            let _ = store.close();
-            if config.required {
-                return Err(format!("read memory store identity: {error}"));
-            }
-            let _ = writeln!(
-                stderr,
-                "warning: memory store unavailable, continuing without memory: {error}"
-            );
-            return Ok((
-                Arc::new(Service::null(Some(error.kind))),
-                Scope::default(),
-                false,
-            ));
-        }
-    };
-    let service = Service::from_store(store, crate::memory::decide_default_policy);
-    Ok((Arc::new(service), identity.user_scope, true))
 }
 
 /// A configured stable id keeps a moved workspace's records reachable.

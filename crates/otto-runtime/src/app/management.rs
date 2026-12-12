@@ -1,10 +1,7 @@
 //! Shared command parsing and management operations used by frontends.
-use std::sync::Arc;
-
 use crate::app::Controller;
-use crate::memory::{self, RememberRequest, ReviewDecision, Scope, SearchResult, Service};
 use crate::skill;
-use chrono::Utc;
+use std::sync::Arc;
 
 #[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
 pub struct SkillManager {
@@ -27,140 +24,13 @@ pub struct SkillInfo {
     pub contract_check: Option<String>,
 }
 
-const SEARCH_LIMIT: usize = 20;
-const SEARCH_TOKEN_BUDGET: usize = 4000;
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum ScopeSelector {
-    Current,
-    User,
-    Workspace,
-    All,
-}
-
-/// The `/memory list` filters beyond scope and paging. Empty `states` lists
-/// active records only.
-#[derive(Debug, Clone, Default, PartialEq)]
-pub struct ListFilters {
-    pub states: Vec<memory::RecordState>,
-    pub kinds: Vec<String>,
-    pub labels: Vec<String>,
-    pub updated_after: Option<chrono::DateTime<Utc>>,
-    pub verified_after: Option<chrono::DateTime<Utc>>,
-    pub unverified_only: bool,
-    pub review_due_only: bool,
-}
-
-/// A review deadline `AGE` (`30d`, `12h`, `45m`) counted forward from now.
-pub fn review_deadline(age: &str) -> Option<chrono::DateTime<Utc>> {
-    if chrono::DateTime::parse_from_rfc3339(age).is_ok() {
-        // An absolute time is not an age, whether it is in the past or the future.
-        return None;
-    }
-    let now = Utc::now();
-    let past = parse_time_or_age(age, now)?;
-    now.checked_add_signed(now - past)
-}
-
-/// An absolute RFC 3339 time, or an age such as `30d`, `12h` or `45m`
-/// counted back from `now`.
-pub fn parse_time_or_age(value: &str, now: chrono::DateTime<Utc>) -> Option<chrono::DateTime<Utc>> {
-    if let Ok(time) = chrono::DateTime::parse_from_rfc3339(value) {
-        return Some(time.with_timezone(&Utc));
-    }
-    let (digits, unit) = value.split_at(value.len().checked_sub(1)?);
-    let count: i64 = digits.parse().ok()?;
-    if count <= 0 {
-        return None;
-    }
-    let age = match unit {
-        "d" => chrono::Duration::days(count),
-        "h" => chrono::Duration::hours(count),
-        "m" => chrono::Duration::minutes(count),
-        _ => return None,
-    };
-    now.checked_sub_signed(age)
-}
-
 #[derive(Debug, Clone)]
 pub enum Request {
-    MemoryList {
-        scope: ScopeSelector,
-        limit: usize,
-        cursor: String,
-        filters: ListFilters,
-    },
-    /// Moves a record to a lifecycle state; `superseded_by` is the
-    /// replacement for `Superseded` and empty otherwise.
-    MemoryState {
-        id: String,
-        state: memory::RecordState,
-        superseded_by: String,
-        reason: String,
-        /// The revision the caller saw; `None` uses the current revision.
-        expected_revision: Option<u64>,
-    },
-    /// Records a human verification with an optional next review deadline.
-    MemoryVerify {
-        id: String,
-        review_at: Option<chrono::DateTime<Utc>>,
-        expected_revision: Option<u64>,
-    },
-    /// Asks the proposal generator for the narrowest lifecycle change of a
-    /// record that `evidence` supports; the result is a pending candidate.
-    MemoryPropose {
-        id: String,
-        evidence: String,
-    },
-    /// Human-authorized replacement of evidence bindings, at an exact revision.
-    MemoryBind {
-        id: String,
-        expected_revision: u64,
-        evidence: Vec<memory::evidence::Evidence>,
-        applicability: String,
-    },
-    MemoryShow {
-        id: String,
-    },
-    MemorySearch {
-        query: String,
-    },
-    MemoryForget {
-        id: String,
-        expected_revision: Option<u64>,
-    },
-    MemoryHistory {
-        id: String,
-    },
-    /// Compares two revisions; `to` defaults to the current revision.
-    MemoryDiff {
-        id: String,
-        from: u64,
-        to: Option<u64>,
-    },
-    MemoryRestore {
-        id: String,
-        revision: u64,
-        expected_revision: Option<u64>,
-    },
-    MemoryReviewList,
-    /// One page of the candidates awaiting a human decision.
-    MemoryCandidatePage {
-        limit: usize,
-        cursor: String,
-    },
-    MemoryReview {
-        id: String,
-        decision: ReviewDecision,
-        /// The approval actor label of the frontend that decided.
-        transport: &'static str,
-    },
     Remember {
         scope: String,
         kind: String,
         key: String,
         text: String,
-        review_at: Option<chrono::DateTime<Utc>>,
     },
     Skills,
     SkillManager,
@@ -180,27 +50,6 @@ pub enum Request {
 
 #[derive(Debug, Clone)]
 pub enum Reply {
-    MemoryList(memory::RecordPage),
-    MemoryRecord(memory::Record),
-    MemorySearch(SearchResult),
-    MemoryCandidates(Vec<memory::Candidate>),
-    MemoryCandidatePage(memory::CandidatePage),
-    MemoryForgotten {
-        tombstone: memory::Tombstone,
-        previous_revision: u64,
-        cleanup: Vec<memory::ForgetCleanupEntry>,
-    },
-    MemoryHistory(memory::RecordHistory),
-    MemoryDiff {
-        from: Box<memory::Record>,
-        to: Box<memory::Record>,
-    },
-    MemoryRestored(memory::Record),
-    MemoryStateChanged(memory::Record),
-    MemoryVerified(memory::Record),
-    MemoryProposed(memory::proposals::Outcome),
-    MemoryReviewed(ReviewDecision, Box<memory::ReviewResult>),
-    Remembered(memory::Record),
     Skills(skill::Catalog),
     SkillManager(SkillManager),
     SkillInfo(SkillInfo),
@@ -228,26 +77,7 @@ impl Request {
     pub fn parse(command: &str, args: &str) -> Result<Self, String> {
         let fields: Vec<&str> = args.split_whitespace().collect();
         let usage = match command {
-            "memory" => {
-                "usage: /memory list [--scope current|user|workspace|all] [--limit N] \
-                    [--cursor CURSOR] [--state active|needs-review|superseded|retracted|all] \
-                    [--kind K] [--label L] [--updated-after TIME|AGE] \
-                    [--verified-after TIME|AGE] [--unverified] [--review-due] | \
-                    /memory show <id> | /memory search <query> | \
-                    /memory forget <id> | /memory history <id> | \
-                    /memory diff <id> <from> [<to>] | /memory restore <id> <revision> | \
-                    /memory state <id> active|needs-review|retracted [--reason TEXT] | \
-                    /memory state <id> superseded <replacement-id> [--reason TEXT] | \
-                    /memory verify <id> [--review-in AGE] | \
-                    /memory bind <id> <expected-revision> <compact-evidence-json> <applicability> | \
-                    /memory condition-changed <id> <reason> | \
-                    /memory propose <id> <evidence text> | \
-                    /memory review <id> accept|reject"
-            }
-            "remember" => {
-                "usage: /remember [--scope user|workspace] [--kind K] [--key K] \
-                    [--review-in AGE] <text>"
-            }
+            "remember" => "usage: /remember [--scope user|workspace] [--kind K] [--key K] <text>",
             "skill" => "usage: /skill | /skill <name> | /skill set <name> enabled|disabled",
             "mcp" => "usage: /mcp",
             "timers" => "usage: /timers [cancel <id>]",
@@ -257,169 +87,9 @@ impl Request {
         };
         let invalid = || usage.to_string();
         Ok(match command {
-            "memory" => match fields.as_slice() {
-                ["list", rest @ ..] => {
-                    let mut scope = ScopeSelector::Current;
-                    let mut limit = 20;
-                    let mut cursor = String::new();
-                    let mut filters = ListFilters::default();
-                    let now = Utc::now();
-                    let mut i = 0;
-                    while i < rest.len() {
-                        let value = |i: usize| rest.get(i + 1).copied().ok_or_else(invalid);
-                        match rest[i] {
-                            "--scope" => {
-                                scope = match value(i)? {
-                                    "current" => ScopeSelector::Current,
-                                    "all" => ScopeSelector::All,
-                                    "user" => ScopeSelector::User,
-                                    "workspace" => ScopeSelector::Workspace,
-                                    _ => return Err(invalid()),
-                                };
-                                i += 1;
-                            }
-                            "--limit" => {
-                                limit = value(i)?.parse().map_err(|_| invalid())?;
-                                i += 1;
-                            }
-                            "--cursor" => {
-                                cursor = value(i)?.to_owned();
-                                i += 1;
-                            }
-                            "--state" => {
-                                let state = value(i)?;
-                                if state == "all" {
-                                    filters.states = memory::RecordState::ALL.to_vec();
-                                } else {
-                                    filters.states.push(
-                                        memory::RecordState::parse(state).ok_or_else(invalid)?,
-                                    );
-                                }
-                                i += 1;
-                            }
-                            "--kind" => {
-                                filters.kinds.push(value(i)?.to_owned());
-                                i += 1;
-                            }
-                            "--label" => {
-                                filters.labels.push(value(i)?.to_owned());
-                                i += 1;
-                            }
-                            "--updated-after" => {
-                                filters.updated_after =
-                                    Some(parse_time_or_age(value(i)?, now).ok_or_else(invalid)?);
-                                i += 1;
-                            }
-                            "--verified-after" => {
-                                filters.verified_after =
-                                    Some(parse_time_or_age(value(i)?, now).ok_or_else(invalid)?);
-                                i += 1;
-                            }
-                            "--unverified" => filters.unverified_only = true,
-                            "--review-due" => filters.review_due_only = true,
-                            _ => return Err(invalid()),
-                        }
-                        i += 1;
-                    }
-                    Request::MemoryList {
-                        scope,
-                        limit,
-                        cursor,
-                        filters,
-                    }
-                }
-                ["state", id, state, rest @ ..] => {
-                    let state = memory::RecordState::parse(state).ok_or_else(invalid)?;
-                    let mut rest = rest;
-                    let mut superseded_by = String::new();
-                    if state == memory::RecordState::Superseded {
-                        let (replacement, tail) = rest.split_first().ok_or_else(invalid)?;
-                        if replacement.starts_with("--") {
-                            return Err(invalid());
-                        }
-                        superseded_by = (*replacement).to_owned();
-                        rest = tail;
-                    }
-                    let reason = match rest {
-                        [] => String::new(),
-                        ["--reason", words @ ..] if !words.is_empty() => words.join(" "),
-                        _ => return Err(invalid()),
-                    };
-                    Request::MemoryState {
-                        id: (*id).into(),
-                        state,
-                        superseded_by,
-                        reason,
-                        expected_revision: None,
-                    }
-                }
-                ["bind", id, revision, json, words @ ..] if !words.is_empty() => {
-                    Request::MemoryBind {
-                        id: (*id).into(),
-                        expected_revision: revision.parse().map_err(|_| invalid())?,
-                        evidence: serde_json::from_str(json).map_err(|_| invalid())?,
-                        applicability: words.join(" "),
-                    }
-                }
-                ["condition-changed", id, words @ ..] if !words.is_empty() => {
-                    Request::MemoryState {
-                        id: (*id).into(),
-                        state: memory::RecordState::NeedsReview,
-                        superseded_by: String::new(),
-                        reason: words.join(" "),
-                        expected_revision: None,
-                    }
-                }
-                ["verify", id] => Request::MemoryVerify {
-                    id: (*id).into(),
-                    review_at: None,
-                    expected_revision: None,
-                },
-                ["verify", id, "--review-in", age] => Request::MemoryVerify {
-                    id: (*id).into(),
-                    review_at: Some(review_deadline(age).ok_or_else(invalid)?),
-                    expected_revision: None,
-                },
-                ["propose", id, words @ ..] if !words.is_empty() => Request::MemoryPropose {
-                    id: (*id).into(),
-                    evidence: words.join(" "),
-                },
-                ["show", id] => Request::MemoryShow { id: (*id).into() },
-                ["search", rest @ ..] if !rest.is_empty() => Request::MemorySearch {
-                    query: rest.join(" "),
-                },
-                ["forget", id] => Request::MemoryForget {
-                    id: (*id).into(),
-                    expected_revision: None,
-                },
-                ["history", id] => Request::MemoryHistory { id: (*id).into() },
-                ["diff", id, from] => Request::MemoryDiff {
-                    id: (*id).into(),
-                    from: from.parse().map_err(|_| invalid())?,
-                    to: None,
-                },
-                ["diff", id, from, to] => Request::MemoryDiff {
-                    id: (*id).into(),
-                    from: from.parse().map_err(|_| invalid())?,
-                    to: Some(to.parse().map_err(|_| invalid())?),
-                },
-                ["restore", id, revision] => Request::MemoryRestore {
-                    id: (*id).into(),
-                    revision: revision.parse().map_err(|_| invalid())?,
-                    expected_revision: None,
-                },
-                ["review"] => Request::MemoryReviewList,
-                ["review", id, decision] => Request::MemoryReview {
-                    id: (*id).into(),
-                    decision: ReviewDecision::parse(decision).ok_or_else(invalid)?,
-                    transport: "memory-command",
-                },
-                _ => return Err(invalid()),
-            },
             "remember" => {
                 let (mut scope, mut kind, mut key) =
                     (String::new(), "note".to_string(), String::new());
-                let mut review_at = None;
                 let mut remaining = args;
                 loop {
                     let trimmed = remaining.trim();
@@ -428,7 +98,7 @@ impl Request {
                         break;
                     };
                     let Some(value_and_rest) = (match flag {
-                        "--scope" | "--kind" | "--key" | "--review-in" => Some(rest.trim_start()),
+                        "--scope" | "--kind" | "--key" => Some(rest.trim_start()),
                         _ => None,
                     }) else {
                         remaining = trimmed;
@@ -441,9 +111,6 @@ impl Request {
                         "--scope" => scope = value.to_string(),
                         "--kind" => kind = value.to_string(),
                         "--key" => key = value.to_string(),
-                        "--review-in" => {
-                            review_at = Some(review_deadline(value).ok_or_else(invalid)?)
-                        }
                         _ => unreachable!(),
                     }
                     remaining = tail.trim_start();
@@ -461,7 +128,6 @@ impl Request {
                     kind,
                     key,
                     text: text.to_string(),
-                    review_at,
                 }
             }
             "skill" => match fields.as_slice() {
@@ -510,16 +176,6 @@ impl Request {
 }
 
 impl Controller {
-    pub fn memory_manager(&self) -> Option<(Arc<Service>, Scope, Scope)> {
-        let wiring = self.memory_wiring();
-        (self.dynamic_content() && wiring.usable && !wiring.external()).then(|| {
-            (
-                Arc::clone(&wiring.service),
-                wiring.user_scope.clone(),
-                self.workspace_memory_scope().clone(),
-            )
-        })
-    }
     /// Exact current session destination; never redirects a producer after /new.
     pub fn notification_mailbox(&self) -> Option<Arc<dyn otto_core::mailbox::Mailbox>> {
         self.current_runner()
@@ -739,26 +395,17 @@ impl Controller {
                     .ok_or_else(|| "timers are not available".to_string())?;
                 Ok(Reply::TimerCancelled(reminders.cancel(&id)?))
             }
-            _ => unreachable!("memory requests are handled by management_typed"),
+            Remember { .. } => unreachable!("remember is handled by management_typed"),
         }
     }
 }
 
 mod management_dispatch;
 mod management_error;
-mod memory_requests;
 mod reply_text;
 
 pub use management_error::{ManagementError, ManagementErrorKind};
 pub use reply_text::{format_management_reply, format_mcp_report};
 
 #[cfg(test)]
-mod evidence_tests;
-#[cfg(test)]
-mod lifecycle_tests;
-#[cfg(test)]
-mod proposal_tests;
-#[cfg(test)]
 mod tests;
-#[cfg(test)]
-mod typed_management_tests;

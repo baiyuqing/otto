@@ -115,23 +115,6 @@ fn pending_approvals_are_presented_one_at_a_time() {
 }
 
 #[test]
-fn memory_review_availability_notifies_and_refreshes_approvals_without_a_surface() {
-    let (mut app, _) = app();
-
-    app.memory_review_available();
-
-    assert_eq!(
-        app.entries.last().map(|entry| entry.raw.as_str()),
-        Some(otto_runtime::app::MEMORY_REVIEW_AVAILABLE)
-    );
-    assert!(!app.has_surface());
-    assert!(matches!(
-        app.requests.last().map(|(_, request)| request),
-        Some(Request::ApprovalSnapshot)
-    ));
-}
-
-#[test]
 fn reviewing_approval_never_opens_an_approval_surface() {
     let (mut app, _) = app();
     let mut request = approval("reviewing");
@@ -144,20 +127,4 @@ fn reviewing_approval_never_opens_an_approval_surface() {
     });
     app.sync_shared_approval(&[request]);
     assert_eq!(app.surfaces.iter().count(), 0);
-}
-
-#[test]
-fn memory_review_surface_consumes_its_approval_without_an_extra_dialog() {
-    let (mut app, remote) = app();
-    app.attached = false;
-    app.dispatch_line(
-        "/memory review",
-        &Backend::Attach(&remote),
-        &CancellationToken::new(),
-    );
-    let mut request = approval("memory-1");
-    request.subject.source = "memory".into();
-    app.sync_shared_approval(&[request]);
-    assert_eq!(app.surfaces.iter().count(), 1);
-    assert_eq!(app.surfaces.top().unwrap().model.key(), "reviews");
 }

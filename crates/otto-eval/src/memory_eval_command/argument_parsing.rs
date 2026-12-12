@@ -3,43 +3,10 @@
 use std::io::Write;
 use std::path::PathBuf;
 
-use otto_runtime::memory::proposals::evaluation::LabeledItem;
 use serde::{Deserialize, Serialize};
 
 use super::conditions::{self, AGENT_SYSTEM_PROMPT};
 use super::items::Item;
-
-/// Which part of the evaluation runs.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
-pub enum Layer {
-    Two,
-    Three,
-    All,
-}
-
-impl Layer {
-    pub fn includes(self, layer: Layer) -> bool {
-        self == Layer::All || self == layer
-    }
-
-    pub fn as_str(self) -> &'static str {
-        match self {
-            Layer::Two => "2",
-            Layer::Three => "3",
-            Layer::All => "all",
-        }
-    }
-
-    pub fn parse(value: &str) -> Option<Layer> {
-        match value {
-            "2" => Some(Layer::Two),
-            "3" => Some(Layer::Three),
-            "all" => Some(Layer::All),
-            _ => None,
-        }
-    }
-}
 
 /// The context conditions of #591 section 10 layer 3.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
@@ -137,7 +104,6 @@ impl Variant {
 /// Every flag value, with defaults applied.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Options {
-    pub layer: Layer,
     pub conditions: Vec<Condition>,
     pub variants: Vec<Variant>,
     /// Item names to run; `None` runs every item.
@@ -157,7 +123,6 @@ pub const DEFAULT_MAX_CALLS: u32 = 2_000;
 impl Default for Options {
     fn default() -> Self {
         Self {
-            layer: Layer::All,
             conditions: Condition::ALL.to_vec(),
             variants: Variant::ALL.to_vec(),
             items: None,
@@ -233,8 +198,7 @@ pub fn parse(args: &[String]) -> Result<Invocation, String> {
 fn is_known_flag(flag: &str) -> bool {
     matches!(
         flag,
-        "--layer"
-            | "--conditions"
+        "--conditions"
             | "--variants"
             | "--items"
             | "--repeat"
@@ -249,11 +213,6 @@ fn is_known_flag(flag: &str) -> bool {
 
 fn apply_flag(options: &mut Options, flag: &str, value: &str) -> Result<(), String> {
     match flag {
-        "--layer" => {
-            options.layer = Layer::parse(value).ok_or_else(|| {
-                format!("{COMMAND} flag {flag} requires 2, 3 or all; got {value:?}")
-            })?;
-        }
         "--conditions" => {
             options.conditions = parse_list(flag, value, Condition::parse)?;
         }
@@ -316,74 +275,51 @@ fn parse_list<T: PartialEq>(
     Ok(entries)
 }
 
-/// Prints the dry-run estimate: items and labeled items, cases per layer, provider calls per
-/// layer and in total, and the input byte estimate. It loads the embedded items and the
-/// labeled dataset; a load failure is returned.
+/// Prints the dry-run estimate: the item count, the case count, the provider calls and the
+/// input byte estimate. It loads the embedded items; a load failure is returned.
 pub fn dry_run(options: &Options, stdout: &mut (dyn Write + Send)) -> Result<(), String> {
     let items = super::items::selected_items(options.items.as_deref())?;
-    let labeled = super::layer_two::labeled_items()?;
-    dry_run_items(&items, &labeled, options, stdout)
+    dry_run_items(&items, options, stdout)
 }
 
 /// The estimate over given items; `dry_run` loads the embedded ones.
 ///
-/// Layer 3 cases are items x variants x applicable conditions x repeat. Each case makes two
-/// agent answers (task and control); judging adds one call per case; a case under condition D
-/// adds one compaction call. Layer 2 makes two decision rounds per labeled item; judging adds
-/// one call per labeled item. Layer 3 input bytes per case are the prior texts, the record,
-/// replacement and control record texts, the task, the control task and the agent system
-/// prompt, counted twice because the task and the control turn each send them. Layer 2 input
-/// bytes are the record and evidence texts, counted twice for the two rounds.
+/// Cases are items x variants x applicable conditions x repeat. Each case makes two agent
+/// answers (task and control), judging adds one call per case, and a case under condition D
+/// adds one compaction call. Input bytes per case are the prior texts, the record, replacement
+/// and control record texts, the task, the control task and the agent system prompt, counted
+/// twice because the task and the control turn each send them.
 pub(super) fn dry_run_items(
     items: &[Item],
-    labeled: &[LabeledItem],
     options: &Options,
     stdout: &mut (dyn Write + Send),
 ) -> Result<(), String> {
     let mut cases = 0usize;
     let mut compactions = 0usize;
-    let mut layer_three_bytes = 0usize;
-    if options.layer.includes(Layer::Three) {
-        for item in items {
-            let per_case_bytes = (case_input_bytes(item) + AGENT_SYSTEM_PROMPT.len()) * 2;
-            for variant in &options.variants {
-                for condition in &options.conditions {
-                    if !conditions::applicable(*variant, *condition) {
-                        continue;
-                    }
-                    let item_cases = options.repeat as usize;
-                    cases += item_cases;
-                    layer_three_bytes += per_case_bytes * item_cases;
-                    if *condition == Condition::D {
-                        compactions += item_cases;
-                    }
+    let mut input_bytes = 0usize;
+    for item in items {
+        let per_case_bytes = (case_input_bytes(item) + AGENT_SYSTEM_PROMPT.len()) * 2;
+        for variant in &options.variants {
+            for condition in &options.conditions {
+                if !conditions::applicable(*variant, *condition) {
+                    continue;
+                }
+                let item_cases = options.repeat as usize;
+                cases += item_cases;
+                input_bytes += per_case_bytes * item_cases;
+                if *condition == Condition::D {
+                    compactions += item_cases;
                 }
             }
         }
     }
     let judged_answers = if options.judge { cases } else { 0 };
-    let layer_three_calls = cases * 2 + judged_answers + compactions;
-    let (layer_two_items, layer_two_bytes) = if options.layer.includes(Layer::Two) {
-        let bytes = labeled.iter().map(labeled_input_bytes).sum::<usize>() * 2;
-        (labeled.len(), bytes)
-    } else {
-        (0, 0)
-    };
-    let layer_two_calls = layer_two_items * 2 + if options.judge { layer_two_items } else { 0 };
+    let calls = cases * 2 + judged_answers + compactions;
     let lines = [
         format!("items: {}", items.len()),
-        format!("labeled items: {}", labeled.len()),
-        format!("layer 3 cases: {cases}"),
-        format!("layer 3 provider calls (estimate): {layer_three_calls}"),
-        format!("layer 2 provider calls (estimate): {layer_two_calls}"),
-        format!(
-            "provider calls total (estimate): {}",
-            layer_three_calls + layer_two_calls
-        ),
-        format!(
-            "task input bytes (estimate): {}",
-            layer_three_bytes + layer_two_bytes
-        ),
+        format!("cases: {cases}"),
+        format!("provider calls (estimate): {calls}"),
+        format!("task input bytes (estimate): {input_bytes}"),
     ];
     for line in lines {
         writeln!(stdout, "{line}").map_err(|error| error.to_string())?;
@@ -416,13 +352,4 @@ fn case_input_bytes(item: &Item) -> usize {
         + item.control.record.text.len()
         + item.task.len()
         + item.control.task.len()
-}
-
-fn labeled_input_bytes(item: &LabeledItem) -> usize {
-    item.record.text.len()
-        + item
-            .evidence
-            .iter()
-            .map(|evidence| evidence.text.len())
-            .sum::<usize>()
 }

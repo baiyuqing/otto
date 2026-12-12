@@ -199,86 +199,10 @@ impl Controller {
         }
     }
 
-    pub fn review_memory(
-        &self,
-        request: &crate::memory::ReviewRequest,
-        transport: &str,
-    ) -> crate::memory::Result<crate::memory::ReviewResult> {
-        use crate::memory::{CandidateState, Error, ErrorKind, ReviewDecision};
-        let (memory, user, workspace) = self
-            .memory_manager()
-            .ok_or_else(|| Error::new(ErrorKind::Unavailable))?;
-        if request.reference.scope != user && request.reference.scope != workspace {
-            return Err(Error::new(ErrorKind::NotFound));
-        }
-        let candidate = memory.get_candidate(&request.reference)?;
-        if candidate.state != CandidateState::Pending {
-            return Err(Error::new(ErrorKind::Conflict));
-        }
-        let snapshot = self
-            .approval_snapshot()
-            .map_err(|_| Error::new(ErrorKind::Unavailable))?;
-        let id = format!(
-            "{}/{}/{}/{}",
-            user.id,
-            request.reference.scope.namespace,
-            request.reference.scope.id,
-            request.reference.id
-        );
-        let approval = snapshot
-            .requests
-            .into_iter()
-            .find(|r| r.subject.source == "memory" && r.subject.id == id)
-            .ok_or_else(|| Error::new(ErrorKind::Unavailable))?;
-        self.approval_service()
-            .decide_and_claim(
-                &approval.id,
-                &approval.scope,
-                approval.revision,
-                request.decision == ReviewDecision::Accept,
-                &crate::approval::Actor::local(transport),
-            )
-            .map_err(|_| Error::new(ErrorKind::Conflict))?;
-        let result = memory.review(request);
-        let state = if result.is_ok() {
-            otto_core::approval::ApplicationState::Applied
-        } else {
-            otto_core::approval::ApplicationState::Failed
-        };
-        self.approval_service()
-            .application(
-                &approval.id,
-                &approval.scope,
-                otto_core::approval::ApplicationState::Applying,
-                state,
-                if result.is_err() {
-                    "Memory review could not be applied."
-                } else {
-                    ""
-                },
-            )
-            .map_err(|_| Error::new(ErrorKind::Unavailable))?;
-        result
-    }
-
     pub fn approval_snapshot(
         &self,
     ) -> Result<otto_core::approval::Snapshot, crate::approval::Error> {
         let scope = self.approval_scope();
-        if let Some((memory, user, workspace)) = self.memory_manager() {
-            crate::memory::approval::attach(
-                self.approval_service(),
-                &memory,
-                vec![user.clone(), workspace.clone()],
-                &scope.workspace,
-            )?;
-            crate::memory::approval::reconcile(
-                self.approval_service(),
-                &memory,
-                &[user, workspace],
-                &scope.workspace,
-            )?;
-        }
         self.approval_service().apply_available(&scope.workspace)?;
         self.approval_service()
             .snapshot(&scope.workspace, Some(&scope.session_id))

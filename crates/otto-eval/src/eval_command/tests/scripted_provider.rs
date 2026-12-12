@@ -29,11 +29,6 @@ impl ScriptedProvider {
         }
     }
 
-    /// A provider that fails the test when it is called.
-    pub fn never_called() -> Self {
-        Self::new(|_| panic!("the provider must not be called"))
-    }
-
     /// The reply the handler gives to `request`, without recording the request.
     pub fn reply(&self, request: &Request) -> Response {
         (self.handler)(request)

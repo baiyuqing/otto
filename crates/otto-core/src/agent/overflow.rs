@@ -74,9 +74,6 @@ pub struct RunDispatchState {
     /// The records recall returned this turn, before the per-step lifecycle
     /// filter; the filter re-renders `memory_context` from them.
     pub recalled: Vec<super::memory::Record>,
-    /// The project memory file `recalled` was selected from, when the store
-    /// keeps one; the filter renders the still-active project records from it.
-    pub memory_project: Option<super::memory::ProjectIndex>,
     /// The ids of recalled records that at least one request of this turn
     /// carried; a later retirement of one of them yields a notice.
     pub sent_record_ids: std::collections::BTreeSet<String>,

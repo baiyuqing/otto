@@ -40,9 +40,7 @@ impl ContextCostBreakdown {
                                 PromptPartKind::CoreInstructions | PromptPartKind::DocumentEnd,
                             ) => &mut result.core_tokens,
                             Some(
-                                PromptPartKind::WorkspaceInstructions
-                                | PromptPartKind::Environment
-                                | PromptPartKind::ProjectMemory,
+                                PromptPartKind::WorkspaceInstructions | PromptPartKind::Environment,
                             ) => &mut result.workspace_tokens,
                             Some(
                                 PromptPartKind::CapabilityContext

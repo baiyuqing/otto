@@ -236,17 +236,14 @@ pub async fn controller(workspace_root: &Path, session_root: &Path) -> Controlle
     Controller::new(builder, true, session, runner, info)
 }
 
-/// A controller whose builder carries a usable file-backed memory service.
-/// Shared with `tui::app`'s tests, which need the same fixture to exercise
-/// `/memory`/`/remember` dispatch; `cli/repl_commands`'s own memory tests
-/// keep their private copy since it predates this one.
-pub async fn controller_with_memory(
+/// A controller whose builder carries an injected memory service.
+pub async fn controller_with_memory_service(
     workspace: &Path,
     session_root: &Path,
-    store_path: &Path,
+    service: Arc<dyn otto_core::memory::MemoryService>,
 ) -> Controller {
     let mut builder = builder(workspace, session_root);
-    wire_file_memory(&mut builder, workspace, store_path);
+    wire_memory_service(&mut builder, workspace, service);
     let runtime = initial_runtime(&builder);
     let session = builder.create_session(&runtime).expect("session");
     let runner = builder
@@ -257,75 +254,33 @@ pub async fn controller_with_memory(
     Controller::new(builder, true, session, runner, info)
 }
 
-/// Gives `builder` a usable file-backed memory store at `store_path`, with
-/// the workspace scope of `workspace`, as startup does for `files` memory.
-pub fn wire_file_memory(builder: &mut Builder, workspace: &Path, store_path: &Path) {
-    let runtime = MemoryRuntime {
-        enabled: true,
-        backend: "files".into(),
-        dir: store_path.to_string_lossy().into_owned(),
-        ..MemoryRuntime::default()
-    };
-    let (service, user_scope, usable) =
-        crate::runtime::wiring::open_memory_service(&runtime, &[], &mut Vec::new())
-            .expect("open memory service");
-    assert!(usable, "the test store must be usable");
-    builder.shared_mut().memory = crate::runtime::wiring::MemoryWiring {
-        client: None,
-        extension: None,
-        plugin: None,
+/// Gives `builder` an injected memory service as a host would, with the
+/// workspace scope of `workspace`.
+pub fn wire_memory_service(
+    builder: &mut Builder,
+    workspace: &Path,
+    service: Arc<dyn otto_core::memory::MemoryService>,
+) {
+    let extension = crate::runtime::wiring::MemoryExtension::new(
         service,
-        usable,
-        user_scope,
+        otto_core::memory::Scope {
+            namespace: "user".into(),
+            id: "fixture-user".into(),
+        },
+    );
+    builder.shared_mut().memory = crate::runtime::wiring::MemoryWiring {
+        client: Some(Arc::new(extension.client().expect("memory client"))),
+        extension: Some(extension),
+        plugin: None,
+        usable: true,
         recall_limit: 8,
         recall_token_budget: 1000,
-        advice_audit: None,
     };
-    builder.workspace_scope =
-        crate::runtime::wiring::workspace_memory_scope(&runtime, &workspace.to_string_lossy())
-            .expect("workspace scope");
-}
-
-/// Writes three user-scope records of about 600 tokens each straight into the
-/// store directory `store_path`, past the 2000-token standing budget, as data written
-/// before the budget existed would be.
-pub fn seed_over_budget_standing(store_path: &Path) {
-    use crate::memory::files::FileStore;
-    use crate::memory::repository::MemoryOptions;
-    let runtime = MemoryRuntime {
-        enabled: true,
-        backend: "files".into(),
-        dir: store_path.to_string_lossy().into_owned(),
-        ..MemoryRuntime::default()
-    };
-    let (service, user_scope, _) =
-        crate::runtime::wiring::open_memory_service(&runtime, &[], &mut Vec::new()).expect("open");
-    service.close().expect("close");
-    let store = FileStore::open(store_path, MemoryOptions::default()).expect("open store");
-    for id in ["a", "b", "c"] {
-        let now = chrono::Utc::now();
-        store
-            .upsert(&crate::memory::UpsertRequest {
-                record: crate::memory::Record {
-                    id: id.into(),
-                    scope: user_scope.clone(),
-                    kind: "preference".into(),
-                    key: id.into(),
-                    text: id.repeat(2400),
-                    source: crate::memory::Provenance {
-                        origin: Some(crate::memory::Origin::Human),
-                        ..crate::memory::Provenance::default()
-                    },
-                    confidence: 0.5,
-                    created_at: now,
-                    updated_at: now,
-                    ..crate::memory::Record::default()
-                },
-                expected_revision: None,
-            })
-            .expect("legacy write");
-    }
-    store.close().expect("close store");
+    builder.workspace_scope = crate::runtime::wiring::workspace_memory_scope(
+        &MemoryRuntime::default(),
+        &workspace.to_string_lossy(),
+    )
+    .expect("workspace scope");
 }
 
 pub fn write_skill(root: &Path, name: &str, description: &str, body: &str) {

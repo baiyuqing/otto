@@ -8,9 +8,9 @@ use std::sync::atomic::{AtomicU64, Ordering};
 static NEXT_INVOCATION: AtomicU64 = AtomicU64::new(1);
 
 impl Controller {
-    /// Execute a memory slash command, including usage errors, without a model turn.
+    /// Execute `/remember`, including usage errors, without a model turn.
     pub fn memory_command(&self, name: &str, args: &str) -> Result<Reply, ManagementError> {
-        if !matches!(name, "memory" | "remember") {
+        if name != "remember" {
             return Err(ManagementError::new(
                 ManagementErrorKind::Invalid,
                 "not a memory command",
@@ -37,26 +37,8 @@ impl Controller {
             Ok(reply) => {
                 receipt.status = LocalCommandStatus::Success;
                 receipt.summary = reply_summary(reply);
-                receipt.output = match reply {
-                    Reply::Remembered(_)
-                    | Reply::MemoryForgotten { .. }
-                    | Reply::MemoryStateChanged(_)
-                    | Reply::MemoryRestored(_)
-                    | Reply::MemoryVerified(_)
-                    | Reply::MemoryReviewed(_, _) => String::new(),
-                    _ => memory_output(reply),
-                };
                 if let Reply::MemoryServiceResult { status, .. } = reply {
                     receipt.status = status.clone();
-                }
-                if matches!(
-                    reply,
-                    Reply::MemoryProposed(
-                        crate::memory::proposals::Outcome::Unavailable(_)
-                            | crate::memory::proposals::Outcome::Rejected(_)
-                    )
-                ) {
-                    receipt.status = LocalCommandStatus::Error;
                 }
                 if matches!(reply, Reply::Usage(_)) {
                     receipt.status = LocalCommandStatus::Error;
@@ -121,147 +103,27 @@ impl Controller {
 }
 
 pub(super) fn is_memory_request(request: &Request) -> bool {
-    matches!(
-        request,
-        Request::Remember { .. }
-            | Request::MemoryList { .. }
-            | Request::MemoryShow { .. }
-            | Request::MemorySearch { .. }
-            | Request::MemoryForget { .. }
-            | Request::MemoryHistory { .. }
-            | Request::MemoryDiff { .. }
-            | Request::MemoryRestore { .. }
-            | Request::MemoryBind { .. }
-            | Request::MemoryState { .. }
-            | Request::MemoryVerify { .. }
-            | Request::MemoryPropose { .. }
-            | Request::MemoryReviewList
-            | Request::MemoryCandidatePage { .. }
-            | Request::MemoryReview { .. }
-    )
+    matches!(request, Request::Remember { .. })
 }
 
 fn request_metadata(request: &Request) -> (&'static str, String) {
-    use Request::*;
-    let command = match request {
-        Remember { .. } => "/remember",
-        MemoryList { .. } => "/memory list",
-        MemoryShow { .. } => "/memory show",
-        MemorySearch { .. } => "/memory search",
-        MemoryForget { .. } => "/memory forget",
-        MemoryHistory { .. } => "/memory history",
-        MemoryDiff { .. } => "/memory diff",
-        MemoryRestore { .. } => "/memory restore",
-        MemoryBind { .. } => "/memory bind",
-        MemoryState { .. } => "/memory state",
-        MemoryVerify { .. } => "/memory verify",
-        MemoryPropose { .. } => "/memory propose",
-        _ => "/memory review",
-    };
-    // Explicitly omit mutation bodies: a receipt must not preserve a second
-    // copy of a remembered or retracted record's text.
-    let parameters = match request {
-        Remember {
+    // Explicitly omit the text: a receipt must not preserve a second copy of
+    // a remembered record's text.
+    match request {
+        Request::Remember {
             scope, kind, key, ..
-        } => format!("scope={scope:?} kind={kind} key={key}"),
-        MemoryBind {
-            id,
-            expected_revision,
-            ..
-        } => format!("id={id}; expected_revision={expected_revision}"),
-        MemoryShow { id }
-        | MemoryForget { id, .. }
-        | MemoryHistory { id }
-        | MemoryRestore { id, .. }
-        | MemoryState { id, .. }
-        | MemoryVerify { id, .. }
-        | MemoryPropose { id, .. }
-        | MemoryReview { id, .. }
-        | MemoryDiff { id, .. } => format!("id={id}; {request:?}"),
-        MemorySearch { query } => format!("query={query}"),
-        _ => format!("{request:?}"),
-    };
-    (command, parameters)
-}
-
-fn reply_summary(reply: &Reply) -> String {
-    use Reply::*;
-    match reply {
-        Remembered(record)
-        | MemoryRestored(record)
-        | MemoryStateChanged(record)
-        | MemoryVerified(record) => format!(
-            "{} scope={}:{} revision={} state={}",
-            record.id,
-            record.scope.namespace,
-            record.scope.id,
-            record.revision,
-            record.state().as_str()
+        } => (
+            "/remember",
+            format!("scope={scope:?} kind={kind} key={key}"),
         ),
-        MemoryReviewed(decision, result) => {
-            let mut summary = format!(
-                "{} candidate {}",
-                if *decision == crate::memory::ReviewDecision::Accept {
-                    "accepted"
-                } else {
-                    "rejected"
-                },
-                result.candidate.id
-            );
-            if let Some(record) = &result.record {
-                summary.push_str(&format!(
-                    " record={} scope={}:{} revision={} state={}",
-                    record.id,
-                    record.scope.namespace,
-                    record.scope.id,
-                    record.revision,
-                    record.state().as_str()
-                ));
-            }
-            if let Some(tombstone) = &result.tombstone {
-                summary.push_str(&format!(" forgot {}", tombstone.id));
-            }
-            summary
-        }
-        MemoryForgotten {
-            tombstone,
-            previous_revision,
-            ..
-        } => format!("forgot {} revision={previous_revision}", tombstone.id),
-        MemoryList(page) => format!("{} records", page.records.len()),
-        MemorySearch(result) => format!(
-            "{} records, {} candidates",
-            result.records.len(),
-            result.candidates.len()
-        ),
-        MemoryProposed(crate::memory::proposals::Outcome::Proposed(candidate)) => format!(
-            "proposed candidate={} target={} action={}",
-            candidate.id,
-            candidate.target_id,
-            candidate.action.as_str()
-        ),
-        MemoryProposed(crate::memory::proposals::Outcome::NoChange { .. }) => {
-            "no change proposed".into()
-        }
-        MemoryProposed(crate::memory::proposals::Outcome::Unavailable(_)) => {
-            "proposal unavailable".into()
-        }
-        MemoryProposed(crate::memory::proposals::Outcome::Rejected(_)) => {
-            "proposal rejected".into()
-        }
-        MemoryCandidates(rows) => format!("{} candidates", rows.len()),
-        MemoryCandidatePage(page) => format!("{} candidates", page.candidates.len()),
-        MemoryRecord(record) => format!(
-            "{} scope={}:{} revision={}",
-            record.id, record.scope.namespace, record.scope.id, record.revision
-        ),
-        MemoryServiceResult { text, .. } | Notice(text) => text.clone(),
-        Usage(_) => "invalid command".into(),
-        _ => "completed; expand for output".into(),
+        _ => ("/remember", String::new()),
     }
 }
 
-/// Complete safe human-facing query output. Mutations use metadata-only summaries.
-fn memory_output(reply: &Reply) -> String {
-    format!("{reply:#?}")
+fn reply_summary(reply: &Reply) -> String {
+    match reply {
+        Reply::MemoryServiceResult { text, .. } | Reply::Notice(text) => text.clone(),
+        Reply::Usage(_) => "invalid command".into(),
+        _ => "completed".into(),
+    }
 }

@@ -288,30 +288,6 @@ fn skill_checks(factory: &SqlRepositories, address: &str) -> Option<Handle> {
     })
 }
 
-fn memory_advice(factory: &SqlRepositories, address: &str) -> Option<Handle> {
-    use otto_runtime::memory::advice::audit::NewRow;
-    let store = factory.memory_advice(Path::new(address)).ok()?;
-    Some(Handle {
-        write: Box::new(move |_| {
-            let row = NewRow {
-                model: "m".into(),
-                auxiliary: false,
-                scope: "workspace".into(),
-                request: "{}".into(),
-                response: None,
-                outcome: "ok",
-                error: None,
-                latency_ms: 0,
-            };
-            match store.append(&row, None) {
-                Ok(()) => Outcome::Written,
-                Err(_) => Outcome::Opaque,
-            }
-        }),
-        list: None,
-    })
-}
-
 fn repos() -> Vec<Repo> {
     use Outcome::{Opaque, Unavailable, Unknown, Written};
     #[allow(clippy::too_many_arguments)]
@@ -393,16 +369,6 @@ fn repos() -> Vec<Repo> {
             "skill_checks",
             skill_checks,
             "skill_checks",
-            INSERT,
-            0,
-            Opaque,
-            Opaque,
-            "",
-        ),
-        repo(
-            "memory_advice",
-            memory_advice,
-            "memory_advice",
             INSERT,
             0,
             Opaque,

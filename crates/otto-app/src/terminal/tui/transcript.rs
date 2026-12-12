@@ -45,7 +45,7 @@ pub(crate) fn lines(entries: &[Entry], details: bool, width: usize) -> Vec<Line<
 /// markdown; a tool call is a header plus its result.
 pub(super) fn entry_lines(entry: &Entry, details: bool, width: usize) -> Vec<Line<'static>> {
     if let Some(recall) = &entry.recall {
-        return super::live_recall::lines(recall, details, width);
+        return super::live_recall::lines(recall, width);
     }
     if let Some(request) = &entry.approval {
         return super::approval_display::lines(request, width);

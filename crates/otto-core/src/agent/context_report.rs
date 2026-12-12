@@ -15,7 +15,6 @@ use super::context_estimate::{
     estimate_bytes, estimate_message, estimate_string, estimate_tool_definition,
 };
 use super::context_exclusion::NotInRequest;
-use super::memory;
 
 /// The prefix the native crate gives every MCP tool name.
 const MCP_TOOL_PREFIX: &str = "mcp__";
@@ -66,60 +65,6 @@ pub struct SentRequest {
     pub sections: Vec<ContextSection>,
 }
 
-/// Local-only evidence for the automatic recall associated with one ordinary
-/// provider handoff. It contains no record bodies or keys and is not part of
-/// the serialized context report.
-#[derive(Clone)]
-pub struct WorkspaceRecallSnapshot {
-    /// The same Unix millisecond timestamp as [`SentRequest::sent_at`].
-    pub sent_at: i64,
-    /// Exact redacted input supplied to the recall binding, not a claim about
-    /// how it selected records. `None` when recall was not run.
-    pub query: Option<String>,
-    pub status: WorkspaceRecallStatus,
-    /// All rows returned by the binding, in return order, before lifecycle filtering.
-    pub records: Vec<WorkspaceRecallItem>,
-    /// The position of the verified memory message in the sent context report.
-    pub position: Option<u32>,
-}
-
-impl std::fmt::Debug for WorkspaceRecallSnapshot {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.debug_struct("WorkspaceRecallSnapshot")
-            .field("sent_at", &self.sent_at)
-            .field("status", &self.status)
-            .field("records", &self.records)
-            .field("position", &self.position)
-            .finish_non_exhaustive()
-    }
-}
-
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
-pub enum WorkspaceRecallStatus {
-    #[default]
-    NotRun,
-    Failed,
-    /// The binding responded successfully, including an empty result.
-    Returned,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct WorkspaceRecallItem {
-    /// Empty if the binding did not provide a record identity.
-    pub id: String,
-    pub revision: Option<String>,
-    pub scope: memory::Scope,
-    pub standing: bool,
-    /// Whether the recalled revision's body was in the runtime memory message.
-    /// `None` means the association could not be proved. This does not
-    /// attest to other messages or to the model using the record.
-    pub sent: Option<bool>,
-    /// Whether that message carried an update notice for this recalled revision.
-    /// `None` means the association could not be proved. This is independent
-    /// of whether the body was sent.
-    pub updated_notice: Option<bool>,
-}
-
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum SectionKind {
@@ -147,7 +92,6 @@ pub enum PromptPartKind {
     CoreInstructions,
     WorkspaceInstructions,
     CapabilityContext,
-    ProjectMemory,
     SubagentModels,
     Environment,
     Skills,
@@ -161,7 +105,6 @@ impl PromptPartKind {
             Self::CoreInstructions => "Core instructions",
             Self::WorkspaceInstructions => "Workspace instructions",
             Self::CapabilityContext => "Capability context",
-            Self::ProjectMemory => "Project memory",
             Self::SubagentModels => "Sub-agent models",
             Self::Environment => "Environment",
             Self::Skills => "Skills",

@@ -21,8 +21,6 @@ pub mod fs;
 pub mod listen;
 mod local_commands;
 pub mod mcp;
-mod memory_dto;
-pub mod memory_routes;
 mod middleware;
 mod registry;
 mod responses;
@@ -585,19 +583,6 @@ pub(crate) fn api_routes() -> OperationRoutes {
         .add(Op::SessionTimerList, timers::list)
         .add(Op::SessionTimerCancel, timers::cancel)
         .add(Op::SessionMcpList, mcp::list)
-        .add(Op::MemoryRecordList, memory_routes::list)
-        .add(Op::MemoryRecordCreate, memory_routes::create)
-        .add(Op::MemoryRecordGet, memory_routes::show)
-        .add(Op::MemoryRecordForget, memory_routes::forget)
-        .add(Op::MemoryRecordStateSet, memory_routes::set_state)
-        .add(Op::MemoryRecordVerify, memory_routes::verify)
-        .add(Op::MemoryRecordHistory, memory_routes::history)
-        .add(Op::MemoryRecordDiff, memory_routes::diff)
-        .add(Op::MemoryRecordRestore, memory_routes::restore)
-        .add(Op::MemoryRecordPropose, memory_routes::propose)
-        .add(Op::MemorySearch, memory_routes::search)
-        .add(Op::MemoryCandidateList, memory_routes::candidates)
-        .add(Op::MemoryCandidateReview, memory_routes::review)
         .add(Op::SkillManagerList, skills::manager)
         .add(Op::SkillManagerInfo, skills::info)
         .add(Op::SkillList, skills::list)

@@ -373,12 +373,10 @@ const USAGE: &str = r"Usage: otto [options]
        otto logout             remove stored ChatGPT credentials
        otto storage window-peaks <usage.db> <session-id>
        otto workspace status|fork [--cwd PATH]
-       otto memory status|list|show|forget|history|diff|restore|state|verify ...
-       otto memory recall-trial
        otto mcp list|add|remove|enable|disable|login|logout ...
        otto plugin install|list|inspect|enable|disable|trust|revoke|remove ...
        otto workflow [options] run|status|resume|fork|approve|reject|cancel ...   (otto workflow --help)
-       otto eval memory-retraction [--layer 2|3|all] [--dry-run] ...   development evaluation of memory retraction (needs a build with --features eval)
+       otto eval memory-retraction [--dry-run] ...   development evaluation of memory retraction (needs a build with --features eval)
        otto sandbox setup [--config PATH] [--cwd PATH]
        otto setup [--config PATH]
        otto config explain|set ...

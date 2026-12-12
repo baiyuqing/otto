@@ -382,12 +382,11 @@ fn chat_metadata_becomes_an_origin_only_when_valid_and_consistent() {
 }
 
 #[test]
-fn channel_context_and_memory_review_capabilities_are_advertised() {
+fn channel_context_and_schedule_capabilities_are_advertised() {
     let reply = initialize_result().unwrap();
     let otto = &reply["agentCapabilities"]["_meta"]["otto"];
     assert_eq!(otto["channelContext"], true);
     assert_eq!(otto["scheduleDelivery"], true);
-    assert_eq!(otto["memoryReview"], true);
 }
 
 fn local_test_connection(
@@ -434,7 +433,11 @@ async fn memory_command_append_failure_is_protocol_error_without_stale_receipt_r
     let sessions = tempfile::tempdir().unwrap();
     let controller =
         Arc::new(otto_runtime::fixtures::controller(workspace.path(), sessions.path()).await);
-    assert!(controller.memory_command("memory", "list").is_err());
+    assert!(
+        controller
+            .memory_command("remember", "earlier text")
+            .is_err()
+    );
     let previous = controller.info().local_commands;
     assert_eq!(previous.len(), 1);
     let before = controller.history();

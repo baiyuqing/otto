@@ -3,7 +3,6 @@ use std::path::Path;
 use std::sync::Arc;
 
 use crate::approval::repository::ApprovalStore;
-use crate::memory::advice::audit::AuditStore;
 use crate::schedule::ScheduleStore;
 use crate::skill::check_repository::CheckStore;
 use crate::subagent::record::TaskRepository;
@@ -79,17 +78,6 @@ impl SqlRepositories {
             connection,
         )?))
     }
-    pub fn memory_advice(
-        &self,
-        path: &Path,
-    ) -> crate::memory::advice::audit::Result<Arc<dyn AuditStore>> {
-        let connection = self
-            .connection(path)
-            .map_err(|_| crate::memory::advice::audit::Error::Io)?;
-        Ok(Arc::new(
-            crate::memory::advice::sqlite::Store::from_connection(connection)?,
-        ))
-    }
 }
 
 /// Domain repositories at their local paths plus the POSIX session repository.
@@ -151,12 +139,6 @@ impl Storage {
         path: &Path,
     ) -> crate::skill::check_repository::StoreResult<Arc<dyn CheckStore>> {
         self.repositories.skill_checks(path)
-    }
-    pub fn memory_advice(
-        &self,
-        path: &Path,
-    ) -> crate::memory::advice::audit::Result<Arc<dyn AuditStore>> {
-        self.repositories.memory_advice(path)
     }
 }
 

@@ -33,7 +33,7 @@ impl port::MemoryService for RecallOnly {
                 content: port::Content::Text("Useful context".into()),
                 sources: vec![],
                 effective_at: None,
-                metadata: [("standing".into(), "true".into())].into(),
+                metadata: Default::default(),
             }],
             used_tokens: None,
             coverage: port::Coverage::Complete,
@@ -132,7 +132,7 @@ async fn recalled_items_carry_the_service_revision_or_none_without_a_reference()
 }
 
 #[tokio::test]
-async fn selected_readonly_service_recalls_without_granting_standing_authority() {
+async fn selected_readonly_service_recalls_and_exposes_only_memory_search() {
     let provider = Arc::new(RecallOnly::default());
     let client = Arc::new(crate::memory::client::Client::new(provider.clone()).unwrap());
     let binding = ServiceBinding {
@@ -153,7 +153,6 @@ async fn selected_readonly_service_recalls_without_granting_standing_authority()
         .await
         .unwrap();
     assert_eq!(result.records.len(), 1);
-    assert!(!result.records[0].standing);
     binding.close().unwrap();
     let request = otto_core::agent::memory::RecallRequest {
         query: "context".into(),

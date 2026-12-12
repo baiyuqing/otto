@@ -12,7 +12,7 @@ This crate is the last workspace dependency layer. It composes `otto-runtime`, `
 - [`src/lib.rs`](src/lib.rs) exposes the library modules, including `terminal`.
 - [`src/flags.rs`](src/flags.rs) parses ordinary CLI flags; [`src/run.rs`](src/run.rs) composes startup, dispatch, and exit status.
 - [`src/run/`](src/run/) contains lifecycle and dispatch details such as attach, eval feature gating, process handling, session setup, and subcommands.
-- Command modules at [`src/`](src/) include setup, config, storage, workflow, plugin, memory, serve, and ACP orchestration.
+- Command modules at [`src/`](src/) include setup, config, storage, workflow, plugin, serve, and ACP orchestration.
 - [`tests/`](tests/) exercises the executable boundary, including binary, serve, ACP, signals, PTY, version, and plugin behavior. [`tests/tui_pty.rs`](tests/tui_pty.rs) and [`tests/tui_attach_pty.rs`](tests/tui_attach_pty.rs) cover real terminal interaction. Unit tests also live beside implementation modules.
 
 ### Terminal frontend
@@ -25,13 +25,6 @@ This crate is the last workspace dependency layer. It composes `otto-runtime`, `
 For a user action in the terminal, trace terminal input → interaction/app state → backend or `otto-runtime` controller → events/state → presenter/rendering. For attach mode, follow the backend into the attach transport and then back into the same UI interaction/render path.
 
 For process-level behavior, a useful trace is `main` → `run` → flag/command dispatch → the owning crate's API → exit/diagnostic handling. For `otto eval`, trace [`src/run/eval_gate.rs`](src/run/eval_gate.rs) into the feature-gated `otto-eval` crate. Integration tests can be run individually with `cargo test -p otto-app --test <name>`.
-
-`otto memory recall-trial` takes no arguments and runs before the runtime starts.
-It reads only user and managed configuration and evaluates the existing built-in
-memory store, without initializing or modifying it. It prints anonymized
-JSON aggregates for stored workspace scopes; it does not check which current
-directories map to those scopes. Disabled memory, plugin backends, invalid
-configuration, and unavailable stores produce a short diagnostic instead.
 
 With the default `env-encrypted-transcripts` feature, `main.rs` removes
 `OTTO_TRANSCRIPT_KEY` from the process environment before any thread starts and
@@ -46,17 +39,6 @@ do not inherit the variable because it was removed first. `serve`, ACP, remote
 attach and other subcommands are rejected with the variable set. Without the feature
 the binary rejects the variable, so a requested encrypted session never writes
 plaintext. Do not put the value in CLI arguments or config files.
-
-## Workspace memory
-
-In the local TUI, `/memory workspace` opens project inventory and its comparison
-with the most recent sent request for this session. Press `v` to switch views,
-`n` for the next inventory page, `r` to refresh, or `c` to inspect repository
-instructions via `/context`. Select a project record and press Enter to verify
-and reveal its current revision. In the sent-request view, `q` reveals the
-recall input when available; that input does not prove keyword matching.
-Escape closes a disclosure. The command is read-only and unavailable in
-attach mode and the line REPL. Recent send evidence is not restored on restart.
 
 ## Session Inspector
 

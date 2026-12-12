@@ -16,9 +16,6 @@ pub(super) fn one_record() -> Vec<Record> {
         kind: "preference".into(),
         key: "editor".into(),
         text: "prefers vim".into(),
-        standing: false,
-        topic: String::new(),
-        in_project_file: false,
     }]
 }
 
@@ -231,14 +228,10 @@ async fn recall_runs_once_across_the_tool_loop() {
     let [view] = views.as_slice() else {
         panic!("expected one live view")
     };
-    let RecallOutcome::Returned(rows) = &view.outcome else {
+    let RecallOutcome::Returned(count) = &view.outcome else {
         panic!("expected returned records")
     };
-    assert_eq!(rows.len(), 1);
-    assert!(
-        rows[0].text.is_none(),
-        "unclassified binding must withhold contents"
-    );
+    assert_eq!(*count, 1);
     assert_eq!(
         view.message_id,
         agent.session().memory_references()[0].user_message_id

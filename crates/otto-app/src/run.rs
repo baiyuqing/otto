@@ -8,7 +8,7 @@
 //! [`otto_runtime::runtime::sandbox_switch::SandboxSwitch`], so `/sandbox reload`, `POST /v1/sandbox/reload` and the
 //! TUI all re-point bash at a new runtime without restarting the process.
 //!
-//! `sandbox`, `memory`, `login`, `logout`, `setup` and `trust` dispatch before flag
+//! `sandbox`, `login`, `logout`, `setup` and `trust` dispatch before flag
 //! parsing, because their argument grammars are their own; nothing is left
 //! unported.
 //!

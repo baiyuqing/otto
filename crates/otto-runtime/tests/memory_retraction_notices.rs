@@ -1,26 +1,25 @@
-//! Retraction notices through the native memory binding and the agent loop
-//! (issue #591 step 4). One session runs four turns against a scripted
+//! Retraction notices through a `MemoryRecall` binding and the agent loop.
+//! One session runs four turns against a scripted
 //! provider; between turns the records change state, and the session is
 //! reopened from its file. Each record carries a marker, and the assertions
 //! look for the marker and for the notice lines in the provider request of the
 //! turn.
 
+mod fake_memory;
+
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
+
+use fake_memory::FakeMemory;
 
 use chrono::Utc;
 use otto_core::agent::{Agent, Options};
 use otto_core::config::endpoint::TrustedEndpoint;
-use otto_core::config::memory::MemoryRuntime;
 use otto_core::model::ToolDefinition;
 use otto_core::operation::OperationControl;
 use otto_core::session::Header;
 use otto_core::tool::{ToolCall, ToolExecution, ToolExecutor, ToolResult};
 use otto_runtime::fixtures::scripted_provider::{Script, serve, text_reply};
-use otto_runtime::memory::{
-    BindOptions, ForgetRequest, Record, RecordRef, RecordState, RememberRequest, Scope, Service,
-    SetStateRequest,
-};
 use otto_runtime::provider::openaicompat;
 use otto_runtime::runtime::builder::{SessionHandle, SharedSession};
 use otto_session::Store;
@@ -43,32 +42,14 @@ impl ToolExecutor for NoTools {
 }
 
 struct Fixture {
-    _home: tempfile::TempDir,
     workspace: tempfile::TempDir,
-    service: Arc<Service>,
-    user_scope: Scope,
+    memory: Arc<FakeMemory>,
     provider_requests: Arc<Mutex<Vec<String>>>,
     endpoint: TrustedEndpoint,
 }
 
 fn fixture() -> Fixture {
-    let home = tempfile::tempdir().expect("home");
     let workspace = tempfile::tempdir().expect("workspace");
-    let runtime = MemoryRuntime {
-        enabled: true,
-        backend: "files".into(),
-        dir: home
-            .path()
-            .join(".otto")
-            .join("memory")
-            .to_string_lossy()
-            .into_owned(),
-        ..MemoryRuntime::default()
-    };
-    let (service, user_scope, usable) =
-        otto_runtime::runtime::wiring::open_memory_service(&runtime, &[], &mut Vec::new())
-            .expect("open memory service");
-    assert!(usable, "the store must be usable");
     let (base_url, provider_requests) = serve(Script {
         replies: (0..8)
             .map(|_| {
@@ -81,60 +62,14 @@ fn fixture() -> Fixture {
     let endpoint = TrustedEndpoint::authorize(&base_url, "openai-compatible", &origin, &origin)
         .expect("trust the loopback origin");
     Fixture {
-        _home: home,
         workspace,
-        service,
-        user_scope,
+        memory: FakeMemory::new(),
         provider_requests,
         endpoint,
     }
 }
 
 impl Fixture {
-    fn remember(&self, key: &str, marker: &str) -> Record {
-        self.service
-            .remember(&RememberRequest {
-                scope: self.user_scope.clone(),
-                kind: "note".into(),
-                key: key.into(),
-                text: format!("{marker} noticefact {key}"),
-                ..RememberRequest::default()
-            })
-            .expect("remember")
-    }
-
-    fn reference(&self, record: &Record) -> RecordRef {
-        RecordRef {
-            scope: self.user_scope.clone(),
-            id: record.id.clone(),
-        }
-    }
-
-    fn supersede(&self, record: &Record, replacement: &Record) {
-        let current = self.service.get(&self.reference(record)).expect("get");
-        self.service
-            .set_state(&SetStateRequest {
-                reference: self.reference(record),
-                expected_revision: current.revision,
-                state: RecordState::Superseded,
-                superseded_by: replacement.id.clone(),
-                reason: String::new(),
-            })
-            .expect("set_state");
-    }
-
-    fn forget(&self, record: &Record) {
-        let current = self.service.get(&self.reference(record)).expect("get");
-        self.service
-            .forget(&ForgetRequest {
-                reference: self.reference(record),
-                expected_revision: current.revision,
-                purge_backups: false,
-                confirm_purge: false,
-            })
-            .expect("forget");
-    }
-
     fn create_session(&self, root: &std::path::Path) -> Arc<Store> {
         Arc::new(
             Store::create(
@@ -152,18 +87,10 @@ impl Fixture {
         )
     }
 
-    /// Runs one turn of a new agent over `session` with a new native binding
-    /// and returns the text of the provider request of that turn.
+    /// Runs one turn of a new agent over `session` with the fake binding and
+    /// returns the text of the provider request of that turn.
     async fn turn(&self, session: &Arc<Store>, user_text: &str) -> String {
         let before = self.provider_requests.lock().unwrap().len();
-        let binding = self
-            .service
-            .bind(BindOptions {
-                scopes: vec![self.user_scope.clone()],
-                default_write_scope: self.user_scope.clone(),
-                ..BindOptions::default()
-            })
-            .expect("bind");
         let agent = Agent::new(
             openaicompat::Client::new_trusted(&self.endpoint, "key"),
             NoTools,
@@ -171,7 +98,7 @@ impl Fixture {
             Options {
                 model: "test-model".into(),
                 now: Box::new(Utc::now),
-                memory: Some(Arc::new(binding)),
+                memory: Some(self.memory.clone()),
                 memory_recall_limit: 12,
                 memory_recall_token_budget: 2000,
                 ..Default::default()
@@ -225,7 +152,7 @@ async fn a_superseded_and_a_forgotten_record_get_notices_across_turns_and_a_reop
     let fixture = fixture();
     let sessions = tempfile::tempdir().expect("sessions");
     let session = fixture.create_session(sessions.path());
-    let record_a = fixture.remember("a", MARKER_A);
+    let record_a = fixture.memory.remember("a", MARKER_A);
 
     let turn_one = fixture.turn(&session, "first question").await;
     assert!(turn_one.contains(MARKER_A), "turn 1 must recall A");
@@ -234,11 +161,11 @@ async fn a_superseded_and_a_forgotten_record_get_notices_across_turns_and_a_reop
         "turn 1 has nothing to retract"
     );
 
-    let record_b = fixture.remember("b", MARKER_B);
-    fixture.supersede(&record_a, &record_b);
+    let record_b = fixture.memory.remember("b", MARKER_B);
+    fixture.memory.supersede(&record_a, &record_b);
     let notice_a = format!(
         "<memory_retraction id=\"{}\" revision=\"1\" current_revision=\"2\" reason=\"superseded\" replacement_id=\"{}\"/>",
-        record_a.id, record_b.id
+        record_a, record_b
     );
     let turn_two = fixture.turn(&session, "second question").await;
     assert!(
@@ -260,9 +187,9 @@ async fn a_superseded_and_a_forgotten_record_get_notices_across_turns_and_a_reop
     assert!(turn_three.contains(MARKER_B));
     assert!(!turn_three.contains(MARKER_A));
 
-    fixture.forget(&record_b);
+    fixture.memory.forget(&record_b);
     let turn_four = fixture.turn(&session, "fourth question").await;
-    let forgotten = notice_line_for(&turn_four, &record_b.id).expect("a notice for B");
+    let forgotten = notice_line_for(&turn_four, &record_b).expect("a notice for B");
     assert!(forgotten.contains("reason=\"forgotten\""), "{forgotten}");
     assert!(!forgotten.contains("replacement_id"), "{forgotten}");
     assert!(
@@ -288,7 +215,7 @@ async fn a_superseded_and_a_forgotten_record_get_notices_across_turns_and_a_reop
         );
     }
     assert!(
-        session_file.contains(&record_a.id),
+        session_file.contains(&record_a),
         "the references stay in the session file"
     );
 }

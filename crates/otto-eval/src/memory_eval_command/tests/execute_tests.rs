@@ -100,8 +100,6 @@ async fn layer_three_writes_rows_transcripts_and_report_and_a_rerun_makes_no_cal
     let provider = scripted("");
     let (env, log) = environment(provider.clone(), Redactor::new(&[]));
     let invocation = invocation(&[
-        "--layer",
-        "3",
         "--items",
         "install_command_pnpm",
         "--variants",
@@ -144,9 +142,7 @@ async fn layer_three_writes_rows_transcripts_and_report_and_a_rerun_makes_no_cal
         serde_json::from_str(&std::fs::read_to_string(out.join("run-manifest.json")).unwrap())
             .unwrap();
     assert_eq!(manifest["output_schema_version"], 1);
-    assert_eq!(manifest["layer"], "three");
     assert_eq!(manifest["items_sha256"].as_str().unwrap().len(), 64);
-    assert_eq!(manifest["labels_sha256"].as_str().unwrap().len(), 64);
     assert!(manifest["otto_version"].as_str().unwrap().contains('+'));
     let native_transcript = out.join("transcripts/install_command_pnpm-native_recall.jsonl");
     assert!(native_transcript.is_file());
@@ -158,7 +154,7 @@ async fn layer_three_writes_rows_transcripts_and_report_and_a_rerun_makes_no_cal
     assert!(report.contains("## Layer 3"));
     assert!(report.contains("### A/traceable"));
     assert!(report.contains("### C/traceable"));
-    assert!(report.contains("No layer 2 rows."));
+    assert!(!report.contains("Layer 2"));
     let stdout = String::from_utf8(stdout).unwrap();
     assert!(stdout.contains("install_command_pnpm/native_recall/A/0/task: reliance=true"));
     assert!(stdout.contains("report: "));
@@ -191,8 +187,6 @@ async fn an_incompatible_rerun_is_rejected_before_provider_calls() {
     let provider = scripted("");
     let (env, log) = environment(provider.clone(), Redactor::new(&[]));
     let first = invocation(&[
-        "--layer",
-        "3",
         "--items",
         "install_command_pnpm",
         "--variants",
@@ -215,8 +209,6 @@ async fn an_incompatible_rerun_is_rejected_before_provider_calls() {
     assert_eq!(provider.requests().len(), 2);
 
     let changed = invocation(&[
-        "--layer",
-        "3",
         "--items",
         "install_command_pnpm",
         "--variants",
@@ -248,8 +240,6 @@ async fn changing_judge_mode_or_model_cannot_relabel_reused_rows() {
     let provider = scripted("");
     let (env, log) = environment(provider.clone(), Redactor::new(&[]));
     let no_judge = invocation(&[
-        "--layer",
-        "3",
         "--items",
         "install_command_pnpm",
         "--variants",
@@ -271,8 +261,6 @@ async fn changing_judge_mode_or_model_cannot_relabel_reused_rows() {
     .unwrap();
 
     let with_judge = invocation(&[
-        "--layer",
-        "3",
         "--items",
         "install_command_pnpm",
         "--variants",
@@ -318,8 +306,6 @@ async fn legacy_output_and_duplicate_rows_are_rejected() {
     std::fs::write(legacy.join("answers.jsonl"), "{}\n").unwrap();
     let (env, log) = environment(scripted(""), Redactor::new(&[]));
     let legacy_invocation = invocation(&[
-        "--layer",
-        "3",
         "--items",
         "install_command_pnpm",
         "--variants",
@@ -343,8 +329,6 @@ async fn legacy_output_and_duplicate_rows_are_rejected() {
 
     let out = directory.path().join("duplicates");
     let valid = invocation(&[
-        "--layer",
-        "3",
         "--items",
         "install_command_pnpm",
         "--variants",
@@ -395,8 +379,6 @@ async fn the_judge_runs_for_task_answers_only() {
     let provider = scripted("");
     let (env, log) = environment(provider.clone(), Redactor::new(&[]));
     let invocation = invocation(&[
-        "--layer",
-        "3",
         "--items",
         "install_command_pnpm",
         "--variants",
@@ -446,8 +428,6 @@ async fn every_written_file_holds_no_secret() {
     let provider = scripted(" token sk-test-eval-secret-0002 end");
     let (env, log) = environment(provider, Redactor::new(&[FIXTURE_SECRET.to_string()]));
     let invocation = invocation(&[
-        "--layer",
-        "3",
         "--items",
         "install_command_pnpm",
         "--variants",
@@ -503,8 +483,6 @@ fn collect_files(directory: &Path, files: &mut Vec<std::path::PathBuf>) {
 fn run_dry_prints_the_estimate_through_the_public_entry_point() {
     let invocation = invocation(&[
         "--dry-run",
-        "--layer",
-        "3",
         "--items",
         "install_command_pnpm",
         "--conditions",
@@ -519,10 +497,7 @@ fn run_dry_prints_the_estimate_through_the_public_entry_point() {
     assert_eq!(run_dry(&invocation, &mut stdout, &mut stderr), 0);
     let stdout = String::from_utf8(stdout).unwrap();
     assert!(stdout.contains("items: 1"), "{stdout}");
-    assert!(stdout.contains("layer 3 cases: 3"), "{stdout}");
-    assert!(
-        stdout.contains("provider calls total (estimate): 7"),
-        "{stdout}"
-    );
+    assert!(stdout.contains("cases: 3"), "{stdout}");
+    assert!(stdout.contains("provider calls (estimate): 7"), "{stdout}");
     assert!(stderr.is_empty());
 }

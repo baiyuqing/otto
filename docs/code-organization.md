@@ -149,8 +149,8 @@ principal modules are:
 - `agent`: provider/tool turn orchestration and emitted events.
 - `mailbox`: I/O-free FIFO notification contract, delivery acknowledgement semantics, and the default in-memory adapter. Native runtime code composes persistence or external implementations.
 - `memory`: service-neutral capabilities, scoped requests, context projections,
-  prepared changes and receipts; native `memory::client::Client` admits calls,
-  and `memory::adapter::BuiltinAdapter` projects the existing domain service.
+  prepared changes and receipts; native `memory::client::Client` admits calls
+  to a plugin or injected memory service. Otto keeps no memory store of its own.
 - `config`, `wire`, and `safetext`: shared configuration resolution, frontend
   DTOs, and secret-safe text handling.
 
@@ -170,7 +170,7 @@ contract or format and `otto-runtime` holds the implementation:
 | --- | --- | --- |
 | `session` | `Session` trait, `MemorySession`, Pi v3 codec, context, compaction and fork planning, trace building (`session::trace`) | `SessionHandle`; the JSONL `Store`, `PosixSessionRepository` and the writer lease live in the `otto-session` crate (`src/store.rs`, `src/posix_repository.rs`, `src/lease.rs`) |
 | `config` | configuration schema, layered merge, provenance, managed constraints, resolution, `config::edit` | source discovery, executable trust, the compare-and-swap writer |
-| `memory` | `MemoryService` open contract, scoped requests, context projections | built-in domain `Service`, validation, `client::Client`, `adapter::BuiltinAdapter`; file store in `memory/files/` |
+| `memory` | `MemoryService` open contract, scoped requests, context projections | content guard, `client::Client` (admission to a plugin or injected service), scope helpers |
 | `approval` | approval requests, choices, modes and lifecycle values | durable approval authority `Service`, policy, repository port; SQLite store in `approval/sqlite.rs` |
 | `provider` | `Provider` trait; wire codecs in `openaicompat` and `openairesponses` | HTTP transports in `provider/openaicompat.rs` and `provider/chatgpt.rs` |
 | `tool` | tool definitions, schema assembly, `ToolExecutor` trait | `Tool` trait, `Registry` (implements `ToolExecutor`), native tool execution, MCP tool adapter |
@@ -215,7 +215,8 @@ of production code, and scans the `src` of every crate for `otto_faults`. See [p
 Integration tests that need no frontend stay in `crates/otto-runtime/tests/`:
 `definition_parity`, `fault_*`, `faults_boundary`, `herdr_report`,
 `layer_boundary`, `mcp_stdio`, `memory_plugin_source`,
-`memory_review_boundary`, `memory_service_conformance`, `session_conformance`,
+`memory_record_references`, `memory_retraction_notices`,
+`memory_service_conformance`, `memory_summary_invalidation`, `session_conformance`,
 `smart_approval`, `sqlite_storage`, `storage_boundary`,
 `tool_argument_contract`, and `testdata/`.
 
@@ -223,7 +224,7 @@ Integration tests that need no frontend stay in `crates/otto-runtime/tests/`:
 
 `src/lib.rs` defines `otto_http_client::Client`, `Error`, `TurnStream` and
 `StatusStream`; one module per route family (`sessions.rs`, `approvals.rs`,
-`tasks.rs`, `timers.rs`, `mcp.rs`, `memory_review.rs`, `sandbox.rs`,
+`tasks.rs`, `timers.rs`, `mcp.rs`, `sandbox.rs`,
 `session_operations.rs`). It depends on `otto-runtime` and `otto-core`. Its tests are
 in the crate (`src/tests.rs`, `src/tests/`). Run them with
 `cargo test -p otto-http-client`.
@@ -248,7 +249,7 @@ attach client mode, `dispatcher.rs` and `command.rs` route requests, and
 
 `src/eval_command.rs` parses `otto eval <target>` and dispatches it;
 `src/memory_eval_command.rs` and its directory implement the
-`memory-retraction` target (layer 2 and layer 3 evaluations, report, tests).
+`memory-retraction` target (layer 3 evaluation, report, tests).
 It depends on `otto-runtime` and `otto-core`. Run its tests with
 `cargo test -p otto-eval`; run the command with
 `cargo run -p otto-app --features eval -- eval memory-retraction --dry-run`.
@@ -257,7 +258,7 @@ It depends on `otto-runtime` and `otto-core`. Run its tests with
 
 `src/main.rs` starts the process and calls `otto_app::run` (`src/run.rs`),
 the composition root. Command modules: `acp`, `config_command`,
-`flags/`, `mcp/`, `memory_command/`,
+`flags/`, `mcp/`,
 `panic_cleanup`, `plugin`, `run/`, `sandbox_setup`, `serve/`, `setup`, `storage`,
 `terminate`, `trust`, `workflow`, `workspace_command`, and `terminal/`, the
 terminal frontend. `terminal/tui/` is the TUI (see below). `terminal/cli/`
@@ -331,8 +332,7 @@ The other modules group native responsibilities:
   talk to. Dependent crates enable `test-support` through a dev-dependency.
   It also holds `runtime_session` (starts the `runtime::startup` composition for a test), `plugin_package` and `subagent_doubles`, and
   exposes test-only constructors the dependent crates use (`Runner::scripted`,
-  `Controller::push_notice`, `tool::testutil`, `memory::advice::testing`,
-  `memory::files::testsupport`, in-memory SQLite store constructors,
+  `Controller::push_notice`, `tool::testutil`, in-memory SQLite store constructors,
   `workflow::Catalog::from_definitions`). Such items are public and gated
   `#[cfg(any(test, feature = "test-support"))]`, not `#[cfg(test)]`.
 - **Cross-cutting native helpers** (all in `crates/otto-platform/src/`): `deadline.rs`, `retry.rs`, `sse.rs`, `gourl.rs`,
@@ -360,7 +360,6 @@ consumers. Backend packages retain their physical mappings and I/O.
 | State | Domain owner | Current adapter |
 | --- | --- | --- |
 | Approval authority and isolated smart review | `approval/{contracts,repository,service,reviewer}.rs`, `runtime/approval_review.rs`, `otto-core/src/approval/` | `approval/sqlite.rs`; `workflow/approval.rs` (workflow steps), `approval/model_change.rs` (model and provider changes) |
-| Memory and review advice | `memory/{repository,service}.rs`, `memory/advice/audit_contracts.rs` | `memory/files/` (records, tombstones, candidates) and `memory/advice/sqlite.rs` (advice audit) |
 | Session transcripts | `otto-core/src/session/`, `otto-session/src/repository.rs` | `otto-session/src/{store,prepared,list,fork,lease}.rs` |
 | Schedules and workflows | `schedule/store.rs`, `workflow/{contracts,repository,service,settlement}.rs` | `schedule/sqlite.rs`, `workflow/sqlite.rs` |
 | Tasks, skill checks | Their domain repository modules | `subagent/sqlite.rs`, `skill/sqlite.rs` |

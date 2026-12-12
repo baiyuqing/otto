@@ -1,7 +1,7 @@
 //! The standalone `otto mcp login|logout <server>` CLI.
 //!
 //! Dispatched before the main flag set is parsed, since its argument grammar
-//! is its own (`memory_command.rs` and `login.rs` follow the same pattern).
+//! is its own (`login.rs` follows the same pattern).
 //! It resolves `[mcp]` on its own and never builds a runner or controller;
 //! restarting Otto is what picks up a token this command wrote or removed.
 

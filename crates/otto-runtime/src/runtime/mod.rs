@@ -8,7 +8,6 @@
 //! parsing, the REPL and process lifecycle stay in `cli`, which
 //! composes this layer with the frontends.
 
-pub mod advice;
 pub mod approval_review;
 pub mod boundary;
 pub mod builder;

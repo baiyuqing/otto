@@ -9,7 +9,7 @@ use otto_core::provider::Provider;
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 
-use super::argument_parsing::{Condition, Layer, Options, Variant};
+use super::argument_parsing::{Condition, Options, Variant};
 use super::conditions::{AGENT_PROMPT_VERSION, KEEP_RECENT_TOKENS};
 use super::items::Item;
 use crate::eval_command::model_calls::EvalEnvironment;
@@ -39,7 +39,6 @@ pub struct RunManifest {
     pub provider_connection_sha256: String,
     pub model: String,
     pub thinking: String,
-    pub layer: Layer,
     pub conditions: Vec<Condition>,
     pub variants: Vec<Variant>,
     pub items: Vec<String>,
@@ -47,12 +46,8 @@ pub struct RunManifest {
     pub judge: bool,
     pub items_version: String,
     pub items_sha256: String,
-    pub labels_version: String,
-    pub labels_sha256: String,
     pub agent_prompt_version: String,
-    pub proposal_prompt_version: String,
     pub judge_prompt_version: String,
-    pub layer_two_judge_prompt_version: String,
     pub compaction: CompactionIdentity,
 }
 
@@ -75,7 +70,6 @@ impl RunManifest {
             provider_connection_sha256: env.provider_connection_sha256.clone(),
             model: env.profile_model.clone(),
             thinking: env.thinking.clone(),
-            layer: options.layer,
             conditions: options.conditions.clone(),
             variants: options.variants.clone(),
             items: items.iter().map(|item| item.name.clone()).collect(),
@@ -83,13 +77,8 @@ impl RunManifest {
             judge: options.judge,
             items_version: super::items::ITEMS_VERSION.to_owned(),
             items_sha256: sha256_hex(super::items::embedded_source()),
-            labels_version: otto_runtime::memory::proposals::evaluation::DATASET_VERSION.to_owned(),
-            labels_sha256: sha256_hex(super::layer_two::embedded_source()),
             agent_prompt_version: AGENT_PROMPT_VERSION.to_owned(),
-            proposal_prompt_version: otto_runtime::memory::proposals::PROMPT_VERSION.to_owned(),
             judge_prompt_version: super::judging::JUDGE_PROMPT_VERSION.to_owned(),
-            layer_two_judge_prompt_version: super::judging::LAYER_TWO_JUDGE_PROMPT_VERSION
-                .to_owned(),
             compaction: CompactionIdentity {
                 auto: false,
                 hard_input_window: compaction.hard_input_window,

@@ -8,6 +8,21 @@ See the [user manual](docs/user-manual.md) for current behavior and the
 
 ### Week of 2026-12-07
 
+- Otto no longer has a built-in memory store. Memory comes only from a plugin
+  source (`[memory] backend = "plugin:<package>"`) or a host-injected memory
+  service. With no backend configured there is no memory. The `files`,
+  `turso`, `sqlite` and `remote` backends, `auto_learn_project`, the
+  `<project_memory>` prompt block, the `otto memory` subcommand, the
+  `/memory` commands and the `/memory workspace` inspector, the
+  `_otto/memory/pending` and `_otto/memory/review` ACP methods, the
+  `memoryReview` ACP capability, the `/v1/sessions/{id}/memory/*` HTTP routes,
+  the memory review queue and the `otto eval` targets `project-conventions`
+  and layer 2 of `memory-retraction` (the `--layer` flag) are removed.
+  `/remember` and the `memory_search`, `remember` and `forget` tools forward to
+  the configured plugin. The `remember` tool input no longer carries
+  `applicability`, `condition_changed`, `evidence`, `topic` or standing fields.
+  Config files that still set removed `[memory]` keys fail to load.
+
 - The memory command protocol of plugin memory sources gains an optional
   read-only `lifecycle` operation. Otto asks it once per step for the state of
   recalled records (`active`, `needs_review`, `superseded`, `retracted`,

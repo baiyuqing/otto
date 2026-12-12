@@ -120,10 +120,10 @@ fn collection_renders_the_selected_rows_full_detail() {
 }
 
 #[test]
-fn unloaded_memory_review_collection_has_a_visible_loading_state() {
+fn unloaded_collection_has_a_visible_loading_state() {
     let view = View {
         collection: true,
-        title: "Memory review".into(),
+        title: "Items".into(),
         loading: true,
         ..View::default()
     };
@@ -151,11 +151,11 @@ fn unloaded_memory_review_collection_has_a_visible_loading_state() {
 }
 
 #[test]
-fn memory_review_empty_state_is_visible() {
+fn collection_empty_state_is_visible() {
     let view = View {
         collection: true,
-        title: "Memory review".into(),
-        document: "No pending memory candidates.".into(),
+        title: "Items".into(),
+        document: "No pending items.".into(),
         ..View::default()
     };
     let state = State::new(&view);
@@ -174,14 +174,14 @@ fn memory_review_empty_state_is_visible() {
         .map(|cell| cell.symbol())
         .collect::<Vec<_>>()
         .join("");
-    assert!(screen.contains("No pending memory candidates."));
+    assert!(screen.contains("No pending items."));
 }
 
 #[test]
-fn memory_review_loading_failure_is_visible_with_retry() {
+fn collection_loading_failure_is_visible_with_retry() {
     let view = View {
         collection: true,
-        title: "Memory review".into(),
+        title: "Items".into(),
         loading: false,
         actions: vec![Action {
             id: "otto:retry".into(),
@@ -192,7 +192,7 @@ fn memory_review_loading_failure_is_visible_with_retry() {
         ..View::default()
     };
     let mut state = State::new(&view);
-    state.error = Some("Memory review is unavailable.".into());
+    state.error = Some("The list is unavailable.".into());
     let backend = TestBackend::new(70, 20);
     let mut terminal = Terminal::new(backend).expect("terminal");
     terminal
@@ -208,7 +208,7 @@ fn memory_review_loading_failure_is_visible_with_retry() {
         .map(|cell| cell.symbol())
         .collect::<Vec<_>>()
         .join("");
-    assert!(screen.contains("Memory review is unavailable."));
+    assert!(screen.contains("The list is unavailable."));
     assert!(screen.contains("Retry"));
 }
 

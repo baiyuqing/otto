@@ -91,7 +91,6 @@ impl MemoryRecall for TypedError {
             Ok(RecallResult {
                 records: memory_context::one_record(),
                 used_tokens: 1,
-                project: None,
             })
         } else {
             Err(self.error())

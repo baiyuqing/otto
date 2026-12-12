@@ -1,14 +1,9 @@
-//! The REPL's memory and sub-agent commands.
+//! The REPL's `/remember` and sub-agent commands.
 //!
-//! `/memory review` lists pending candidates (queued by the model's `remember`
-//! tool or any other non-human writer) and `/memory review <id> accept|reject`
-//! decides one. Like `/memory forget`, it is a human command.
-//!
-//! `repl_memory_command` and `repl_remember_command` are free functions,
-//! not [`Repl`] methods, so `tui::app`'s `/memory`/`/remember` dispatch can
-//! call them directly against its own captured-output buffers; [`Repl`]'s own
-//! `memory_command`/`remember_command` are thin wrappers over the same two
-//! functions.
+//! `repl_remember_command` is a free function, not a [`Repl`] method, so
+//! `tui::app`'s `/remember` dispatch can call it directly against its own
+//! captured-output buffers; [`Repl`]'s own `remember_command` is a thin
+//! wrapper over it.
 
 use std::io::Write;
 use std::path::Path;
@@ -20,8 +15,6 @@ use chrono::Utc;
 use otto_core::config::{McpAuth, McpTransport};
 use tokio_util::sync::CancellationToken;
 
-#[cfg(test)]
-use otto_runtime::memory::RememberRequest;
 use otto_runtime::schedule::remind::{NO_TIMERS, timer_line};
 use otto_runtime::subagent::format::{first_runes, one_line, task_line, task_steps};
 use otto_runtime::subagent::record::{self, TaskRow};
@@ -35,31 +28,6 @@ use super::repl::{Error, Repl};
 mod mcp_reports;
 pub(crate) use mcp_reports::*;
 
-#[cfg(test)]
-const DEFAULT_KIND: &str = "note";
-/// `pub(crate)` so the TUI's `tui::app` dispatch can assert on the exact usage
-/// text it reuses via [`repl_memory_command`]/[`repl_remember_command`] instead
-/// of duplicating the literal.
-#[cfg(test)]
-pub(crate) const MEMORY_USAGE: &str = "usage: /memory list [--scope current|user|workspace|all] [--limit N] \
-    [--cursor CURSOR] [--state active|needs-review|superseded|retracted|all] \
-    [--kind K] [--label L] [--updated-after TIME|AGE] \
-    [--verified-after TIME|AGE] [--unverified] [--review-due] | \
-    /memory show <id> | /memory search <query> | \
-    /memory forget <id> | /memory history <id> | \
-    /memory diff <id> <from> [<to>] | /memory restore <id> <revision> | \
-    /memory state <id> active|needs-review|retracted [--reason TEXT] | \
-    /memory state <id> superseded <replacement-id> [--reason TEXT] | \
-    /memory verify <id> [--review-in AGE] | \
-    /memory bind <id> <expected-revision> <compact-evidence-json> <applicability> | \
-    /memory condition-changed <id> <reason> | \
-    /memory propose <id> <evidence text> | \
-    /memory review <id> accept|reject";
-#[cfg(test)]
-pub(crate) const REMEMBER_USAGE: &str =
-    "usage: /remember [--scope user|workspace] [--kind K] [--key K] [--review-in AGE] <text>";
-#[cfg(test)]
-pub(crate) const MEMORY_UNAVAILABLE: &str = "memory is not available";
 /// The message printed when no runner carries a registry.
 const SUBAGENTS_UNAVAILABLE: &str = "sub-agents are not available";
 /// The `/task` argument forms, as the README and the user manual document
@@ -118,34 +86,6 @@ pub(crate) fn timers_report(controller: &Controller, args: &str) -> Result<Strin
     }
 }
 
-#[cfg(test)]
-fn split_first_token(value: &str) -> (&str, &str) {
-    let value = value.trim();
-    match value.find(char::is_whitespace) {
-        Some(index) => (&value[..index], value[index..].trim()),
-        None => (value, ""),
-    }
-}
-
-/// The `--scope`/`--kind`/`--key` flags and the trailing free text.
-#[cfg(test)]
-fn parse_remember_argument(argument: &str) -> (&str, &str, &str, &str) {
-    let (mut scope, mut kind, mut key) = ("", DEFAULT_KIND, "");
-    let mut remaining = argument;
-    loop {
-        let trimmed = remaining.trim();
-        if let Some(rest) = trimmed.strip_prefix("--scope ") {
-            (scope, remaining) = split_first_token(rest);
-        } else if let Some(rest) = trimmed.strip_prefix("--kind ") {
-            (kind, remaining) = split_first_token(rest);
-        } else if let Some(rest) = trimmed.strip_prefix("--key ") {
-            (key, remaining) = split_first_token(rest);
-        } else {
-            return (scope, kind, key, trimmed);
-        }
-    }
-}
-
 pub(crate) fn skill_report(controller: &Controller, args: &str) -> String {
     use otto_runtime::app::management::Request;
     let request = match Request::parse("skill", args) {
@@ -165,37 +105,9 @@ fn command_error(command: &str, message: impl std::fmt::Display) -> Error {
     }
 }
 
-/// A free function, rather than a `Repl` method, so `tui::app`'s `/memory`
+/// A free function, rather than a `Repl` method, so `tui::app`'s `/remember`
 /// dispatch can reuse it against its own captured-output buffers instead of a
 /// line-oriented `Repl`'s stdout/ stderr.
-pub(crate) fn repl_memory_command(
-    controller: &Controller,
-    args: &str,
-    stdout: &mut (dyn Write + Send),
-    stderr: &mut (dyn Write + Send),
-) -> Result<(), Error> {
-    if args.split_whitespace().next() == Some("workspace") {
-        let _ = writeln!(stderr, "/memory workspace: only available in the local TUI");
-        return Ok(());
-    }
-    match controller.memory_command("memory", args) {
-        Ok(otto_runtime::app::management::Reply::Usage(message)) => {
-            let _ = writeln!(stderr, "{message}");
-            Ok(())
-        }
-        Ok(reply) => {
-            let _ = writeln!(stdout, "{}", format_management_reply(&reply));
-            Ok(())
-        }
-        Err(error) if error.kind == otto_runtime::app::management::ManagementErrorKind::Invalid => {
-            let _ = writeln!(stderr, "{}", error.message);
-            Ok(())
-        }
-        Err(error) => Err(command_error("/memory", error.message)),
-    }
-}
-
-/// See [`repl_memory_command`] for why this is a free function.
 pub(crate) fn repl_remember_command(
     controller: &Controller,
     args: &str,
@@ -220,10 +132,6 @@ pub(crate) fn repl_remember_command(
 }
 
 impl Repl<'_> {
-    pub(super) fn memory_command(&mut self, args: &str) -> Result<(), Error> {
-        repl_memory_command(self.controller, args, &mut *self.stdout, &mut *self.stderr)
-    }
-
     pub(super) fn remember_command(&mut self, args: &str) -> Result<(), Error> {
         repl_remember_command(self.controller, args, &mut *self.stdout, &mut *self.stderr)
     }

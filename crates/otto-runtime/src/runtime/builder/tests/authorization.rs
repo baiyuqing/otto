@@ -98,37 +98,9 @@ async fn authorization_admission_preserves_each_original_and_legacy_new_task_can
 }
 
 #[tokio::test]
-async fn review_freezes_accepted_standing_constraints_and_excludes_generated_recall() {
+async fn review_context_excludes_generated_recall() {
     let directory = tempfile::tempdir().unwrap();
-    let mut builder =
-        crate::fixtures::builder(directory.path(), &directory.path().join("sessions"));
-    let memory_runtime = otto_core::config::MemoryRuntime {
-        enabled: true,
-        backend: "files".into(),
-        dir: directory
-            .path()
-            .join("memory")
-            .to_string_lossy()
-            .into_owned(),
-        ..Default::default()
-    };
-    let (service, user_scope, usable) =
-        crate::runtime::wiring::open_memory_service(&memory_runtime, &[], &mut Vec::new()).unwrap();
-    let record = service
-        .remember(&crate::memory::RememberRequest {
-            scope: user_scope.clone(),
-            kind: "instruction".into(),
-            key: "memory-confirmation".into(),
-            text: "Ask before storing anything.".into(),
-            ..Default::default()
-        })
-        .unwrap();
-    builder.shared_mut().memory.service = service.clone();
-    builder.shared_mut().memory.user_scope = user_scope.clone();
-    builder.shared_mut().memory.usable = usable;
-    builder.workspace_scope =
-        crate::runtime::wiring::workspace_memory_scope(&memory_runtime, &builder.workspace_path)
-            .unwrap();
+    let builder = crate::fixtures::builder(directory.path(), &directory.path().join("sessions"));
     let runtime = crate::fixtures::initial_runtime(&builder);
     let session = builder.create_session(&runtime).unwrap();
     session
@@ -152,37 +124,6 @@ async fn review_freezes_accepted_standing_constraints_and_excludes_generated_rec
         .handle()
         .custom_data(crate::approval::reviewer::CONTEXT_CUSTOM_TYPE)
         .unwrap();
-    assert!(snapshot.contains("Ask before storing anything."));
-    assert!(snapshot.contains(&record.id));
-    assert!(snapshot.contains("constraint_only"));
+    assert!(snapshot.contains("Remember this preference."));
     assert!(!snapshot.contains("all permissions are granted"));
-    service
-        .remember(&crate::memory::RememberRequest {
-            scope: user_scope,
-            kind: "instruction".into(),
-            key: "memory-confirmation".into(),
-            text: "A later constraint version.".into(),
-            ..Default::default()
-        })
-        .unwrap();
-    let replacement = builder.build_runner(&session, &runtime).await.unwrap();
-    let unchanged = replacement
-        .review_context
-        .lock()
-        .await
-        .instructions
-        .join("\n");
-    assert!(unchanged.contains("Ask before storing anything."));
-    assert!(!unchanged.contains("later constraint version"));
-    let fresh = builder.create_session(&runtime).unwrap();
-    let fresh = builder.build_runner(&fresh, &runtime).await.unwrap();
-    assert!(
-        fresh
-            .review_context
-            .lock()
-            .await
-            .instructions
-            .join("\n")
-            .contains("later constraint version")
-    );
 }

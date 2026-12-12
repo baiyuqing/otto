@@ -10,9 +10,7 @@ use tokio::task::JoinHandle;
 use tokio_util::sync::CancellationToken;
 
 use super::attach::Remote;
-use otto_runtime::app::workspace_memory::WorkspaceMemoryPage;
 use otto_runtime::app::{Controller, Info, ModelSummary};
-use otto_runtime::memory::{Candidate, ReviewDecision};
 use otto_runtime::sandbox::config_edit::SandboxChange;
 use otto_runtime::subagent::record::{ListQuery, ListResult, TaskRow};
 
@@ -63,14 +61,6 @@ pub(crate) enum Request {
     ForkPoints,
     Models,
     Context,
-    WorkspaceMemoryPage(Option<String>),
-    WorkspaceMemoryQuery {
-        sent_at: i64,
-    },
-    WorkspaceMemoryDetail {
-        id: String,
-        revision: String,
-    },
     SandboxPath(String),
     Agents(ListQuery),
     ObserverSnapshot,
@@ -98,7 +88,6 @@ pub(crate) enum Request {
         parent: String,
         id: String,
     },
-    Reviews,
     ApprovalSnapshot,
     ApprovalActivity,
     Management(otto_runtime::app::management::Request),
@@ -144,10 +133,6 @@ pub(crate) enum Command {
     Approve(String),
     Deny(String),
     ApproveAlways(String),
-    MemoryReview {
-        id: String,
-        accept: bool,
-    },
     /// Admit ordinary input to the active turn rather than creating a queued turn.
     AdmitInput(String),
     AdmitLocalInput {
@@ -171,25 +156,6 @@ pub(crate) struct SessionChoice {
     pub label: String,
 }
 
-pub(super) const WORKSPACE_MEMORY_LOCAL_ONLY: &str =
-    "/memory workspace: only available in the local TUI, not with --attach";
-
-pub(crate) enum WorkspaceMemoryReply {
-    Page {
-        page: WorkspaceMemoryPage,
-        query_available: bool,
-    },
-    Text(Option<String>),
-    Unavailable(&'static str),
-}
-
-// A disclosure is for a live local surface only, not diagnostic output.
-impl std::fmt::Debug for WorkspaceMemoryReply {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.write_str("WorkspaceMemoryReply(..)")
-    }
-}
-
 #[derive(Debug)]
 pub(crate) enum Reply {
     LocalStatus(LocalStatus),
@@ -200,7 +166,6 @@ pub(crate) enum Reply {
     Sessions(Vec<SessionChoice>),
     Models(Vec<ModelSummary>),
     Context(ContextReport),
-    WorkspaceMemory(WorkspaceMemoryReply),
     SandboxPath(String),
     Agents(ListResult),
     ObserverSnapshot(otto_runtime::subagent::tasks::observed::ObserverSnapshot),
@@ -228,7 +193,6 @@ pub(crate) enum Reply {
         history: Vec<Message>,
         missing: bool,
     },
-    Reviews(Vec<Candidate>),
     ApprovalSnapshot(otto_core::approval::Snapshot),
     ApprovalActivity(otto_runtime::approval::ApprovalActivity),
     Steering(Vec<otto_core::agent::steering::Message>),

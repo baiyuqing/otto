@@ -75,7 +75,6 @@ impl Controller {
             ReplacementCommit::Installed(displaced) => {
                 let close_error = displaced.and_then(|current| current.discard().err());
                 drop(admission);
-                self.notify_memory_state();
                 match close_error {
                     Some(error) => Err(self.builder.redact_error(&error, None)),
                     None => Ok(path),
@@ -157,7 +156,7 @@ impl Controller {
     }
 
     pub(super) fn from_current(builder: Arc<Builder>, current: Current) -> Self {
-        let controller = Self {
+        Self {
             builder,
             dynamic_content: true,
             sandbox: None,
@@ -171,9 +170,7 @@ impl Controller {
             herdr: std::sync::RwLock::new(None),
             trace_cache: trace::TraceCache::default(),
             observer_cache: task_observer::ObserverCache::default(),
-        };
-        controller.notify_memory_state();
-        controller
+        }
     }
 }
 

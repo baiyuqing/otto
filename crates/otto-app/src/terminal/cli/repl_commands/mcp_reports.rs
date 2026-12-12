@@ -81,7 +81,7 @@ async fn mcp_login(
 }
 
 /// A free function, rather than a `Repl` method, for the same reason as
-/// [`repl_memory_command`].
+/// [`repl_remember_command`].
 pub(crate) async fn repl_mcp_command(
     controller: &Controller,
     args: &str,

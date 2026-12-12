@@ -2,11 +2,10 @@
 use super::*;
 use otto_core::session::local_command::LocalCommandStatus;
 
-#[tokio::test]
-async fn local_command_receipts_cover_success_queries_errors_and_forget_without_messages() {
-    let store = tempfile::tempdir().expect("store");
+#[tokio::test(flavor = "multi_thread")]
+async fn local_command_receipts_cover_success_and_errors_without_messages() {
     let harness = Harness::with(HarnessOptions {
-        memory_store: Some(store.path().join("memory")),
+        memory_service: Some(Arc::new(AcceptingMemory)),
         persistent: true,
         ..Default::default()
     });
@@ -17,7 +16,7 @@ async fn local_command_receipts_cover_success_queries_errors_and_forget_without_
         .send(
             "POST",
             &endpoint,
-            Some(&run("remember", "--scope workspace receipt-only-body")),
+            Some(&run("remember", "receipt-only-body")),
         )
         .await;
     assert_eq!(remembered.status, StatusCode::OK, "{}", remembered.body);
@@ -27,79 +26,22 @@ async fn local_command_receipts_cover_success_queries_errors_and_forget_without_
     assert_eq!(receipts.len(), 1);
     assert_eq!(receipts[0]["status"], "success");
     let controller = harness.server.lookup(&id).unwrap().ctrl.clone();
-    let record_id = receipts[0]["summary"]
-        .as_str()
-        .unwrap()
-        .split_whitespace()
-        .next()
-        .unwrap()
-        .to_owned();
-    assert!(
-        receipts[0]["summary"]
-            .as_str()
-            .unwrap()
-            .contains(&record_id)
-    );
     assert!(!receipts[0].to_string().contains("receipt-only-body"));
-    let state = harness
-        .send(
-            "POST",
-            &endpoint,
-            Some(&run("memory", &format!("state {record_id} retracted"))),
-        )
-        .await;
-    assert_eq!(state.json()["error"], false, "{}", state.body);
-    assert!(
-        state.json()["local_commands"][1]["summary"]
-            .as_str()
-            .unwrap()
-            .contains(&record_id)
-    );
-    assert!(
-        state.json()["local_commands"][1]["summary"]
-            .as_str()
-            .unwrap()
-            .contains("retracted")
-    );
-    let shown = harness
-        .send(
-            "POST",
-            &endpoint,
-            Some(&run("memory", &format!("show {record_id}"))),
-        )
-        .await;
-    assert!(
-        shown.json()["local_commands"][2]["output"]
-            .as_str()
-            .unwrap()
-            .contains("receipt-only-body")
-    );
     let invalid = harness
-        .send("POST", &endpoint, Some(&run("memory", "not-a-command")))
+        .send("POST", &endpoint, Some(&run("memory", "list")))
         .await;
-    assert_eq!(invalid.json()["local_commands"][3]["status"], "error");
-    let missing = harness
-        .send("POST", &endpoint, Some(&run("memory", "show absent")))
+    assert_eq!(invalid.json()["error"], true, "{}", invalid.body);
+    let no_text = harness
+        .send("POST", &endpoint, Some(&run("remember", "")))
         .await;
-    assert_eq!(missing.json()["local_commands"][4]["status"], "error");
-    let forgotten = harness
-        .send(
-            "POST",
-            &endpoint,
-            Some(&run("memory", &format!("forget {record_id}"))),
-        )
-        .await;
-    assert_eq!(forgotten.json()["error"], false, "{}", forgotten.body);
-    let last = forgotten.json()["local_commands"][5].clone();
-    assert!(last["summary"].as_str().unwrap().contains(&record_id));
-    assert!(!last.to_string().contains("receipt-only-body"));
+    assert_eq!(no_text.json()["local_commands"][1]["status"], "error");
     assert!(
         controller.history().is_empty(),
         "local commands must not become model messages"
     );
     use otto_core::session::Session;
     assert!(controller.current_session().model_messages().is_empty());
-    assert_eq!(controller.info().local_commands.len(), 6);
+    assert_eq!(controller.info().local_commands.len(), 2);
     assert_eq!(
         controller.info().local_commands[0].status,
         LocalCommandStatus::Success
@@ -112,7 +54,7 @@ async fn local_command_receipts_cover_success_queries_errors_and_forget_without_
             .as_array()
             .unwrap()
             .len(),
-        6
+        2
     );
 
     // Attached clients must stop before fetching/replaying the older receipts
@@ -135,5 +77,5 @@ async fn local_command_receipts_cover_success_queries_errors_and_forget_without_
             .contains("reconcile before retrying")
     );
     assert!(failure.get("local_commands").is_none());
-    assert_eq!(controller.info().local_commands.len(), 6);
+    assert_eq!(controller.info().local_commands.len(), 2);
 }

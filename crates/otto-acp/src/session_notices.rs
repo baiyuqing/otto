@@ -26,53 +26,6 @@ impl Connection {
         );
     }
 
-    /// Memory review. A local session uses the controller it owns; an attached
-    /// session forwards to serve's session memory routes. Either way only a
-    /// session this connection opened is reviewed.
-    pub(super) async fn memory_request(&self, method: &str, params: Value) -> Reply {
-        let pending = method == memory::PENDING_METHOD;
-        match &self.backend {
-            Backend::Local(local) => {
-                let controller = |id: &str| {
-                    local
-                        .session(id)
-                        .map(|session| Arc::clone(&session.controller))
-                        .ok_or_else(unknown_session)
-                };
-                if pending {
-                    let params: memory::PendingParams = serde_json::from_value(params)
-                        .map_err(|failure| invalid_params(failure.to_string()))?;
-                    memory::pending(controller(&params.session_id)?.as_ref(), &params)
-                } else {
-                    let params: memory::ReviewParams = serde_json::from_value(params)
-                        .map_err(|failure| invalid_params(failure.to_string()))?;
-                    memory::review(controller(&params.session_id)?.as_ref(), &params)
-                }
-            }
-            Backend::Attach(relay) => {
-                let result = if pending {
-                    let params: memory::PendingParams = serde_json::from_value(params)
-                        .map_err(|failure| invalid_params(failure.to_string()))?;
-                    if relay.slot(&params.session_id).is_none() {
-                        return Err(unknown_session());
-                    }
-                    memory::attached_pending(&relay.client, &params).await
-                } else {
-                    let params: memory::ReviewParams = serde_json::from_value(params)
-                        .map_err(|failure| invalid_params(failure.to_string()))?;
-                    if relay.slot(&params.session_id).is_none() {
-                        return Err(unknown_session());
-                    }
-                    memory::attached_review(&relay.client, &params).await
-                };
-                result.map_err(|failure| match failure {
-                    memory::AttachedFailure::Reply(reply) => reply,
-                    memory::AttachedFailure::Unreachable(failure) => relay.fail(failure),
-                })
-            }
-        }
-    }
-
     pub(super) async fn list_sessions(&self, params: Value) -> Reply {
         let workspace = match params.get("cwd") {
             None | Some(Value::Null) => self.workspace.clone(),

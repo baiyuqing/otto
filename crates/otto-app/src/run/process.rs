@@ -78,7 +78,6 @@ pub async fn run_process(
         stderr,
         &environment_entries,
         cancel,
-        memory_extension.is_some(),
     )
     .await
     {
@@ -231,11 +230,10 @@ pub async fn run_process(
         )
         .await;
     }
-    let prepared =
-        match startup::prepare_workspace(&loaded, &configured.environment, &workspace_path) {
-            Ok(prepared) => prepared,
-            Err(message) => return fail(stderr, &message),
-        };
+    let prepared = match startup::prepare_workspace(&loaded, &workspace_path) {
+        Ok(prepared) => prepared,
+        Err(message) => return fail(stderr, &message),
+    };
     let session_root = &prepared.session_root;
     // The workspace identity exists from here on; each encrypted transcript
     // is bound to it.
@@ -467,14 +465,11 @@ pub async fn run_process(
         &prepared.memory_config,
         &resolved,
         dynamic_content,
-        &loaded.home,
-        stderr,
     ) {
         let _ = control.close().await;
         return fail(stderr, &message);
     }
     startup_trace.mark("memory/open");
-    let memory_service = Arc::clone(&builder.memory.service);
     let memory_client = builder.memory.client.clone();
     if cancel.is_cancelled() {
         let _ = control.close().await;
@@ -504,7 +499,6 @@ pub async fn run_process(
             Some(client) => client.close(&CancellationToken::new()).await.err(),
             None => None,
         };
-        let _ = memory_service.close();
         if let Some(error) = memory_error {
             return fail(stderr, &format!("close memory: {error}"));
         }
@@ -704,7 +698,6 @@ pub async fn run_process(
         &control,
         approval_executor.as_ref(),
         memory_client.as_ref(),
-        &memory_service,
     )
     .await
 }

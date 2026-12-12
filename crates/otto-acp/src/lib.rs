@@ -24,7 +24,6 @@ pub mod attach;
 mod command;
 mod dispatcher;
 mod local_session;
-mod memory;
 mod params;
 mod prompt_slot;
 mod prompt_turns;
@@ -75,10 +74,6 @@ const INVALID_PARAMS: i32 = -32602;
 const INTERNAL_ERROR: i32 = -32603;
 const RESOURCE_NOT_FOUND: i32 = -32002;
 const TASK_CONTROL_UNSUPPORTED: &str = "task control is unavailable on the attached otto serve; upgrade and restart the server to enable it";
-/// `_otto/memory/*`: memory is disabled or not usable in the session.
-const MEMORY_UNAVAILABLE: i32 = -32010;
-/// `_otto/memory/review`: the candidate was already decided or changed.
-const MEMORY_CONFLICT: i32 = -32011;
 const TITLE_CHARS: usize = 80;
 
 /// What [`serve`] needs from the composition root.

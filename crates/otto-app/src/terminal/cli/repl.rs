@@ -72,11 +72,6 @@ const HELP: &str = concat!(
     "/sandbox exclude <entry> run matching commands outside the sandbox\n",
     "\n",
     "Memory\n",
-    "/memory list [--scope current|user|workspace|all] [--limit N] [--cursor CURSOR] | /memory show <id> | /memory search <query> | /memory forget <id> | /memory review <id> accept|reject\n",
-    "/memory history <id> | /memory diff <id> <from> [<to>] | /memory restore <id> <revision>\n",
-    "/memory list [--state active|needs-review|superseded|retracted|all] [--kind K] [--label L] [--updated-after TIME|AGE] [--verified-after TIME|AGE] [--unverified] [--review-due]\n",
-    "/memory state <id> active|needs-review|retracted [--reason TEXT] | /memory state <id> superseded <replacement-id> [--reason TEXT] | /memory verify <id> [--review-in AGE]\n",
-    "/memory bind <id> <expected-revision> <compact-evidence-json> <applicability> | /memory condition-changed <id> <reason>\n",
     "/remember [--scope user|workspace] [--kind K] [--key K] <text>\n",
     "\n",
     "Tasks\n",
@@ -209,8 +204,6 @@ impl<'a> Repl<'a> {
             otto_runtime::runtime::workflow_notifications::Updates,
         )> = None;
         let mut notices = self.controller.notices_changed();
-        let mut memory_review = self.controller.memory_review_available_changed();
-        let mut memory_review_notice = false;
         let mut shown_approvals = std::collections::BTreeSet::new();
         let mut approval_tick = tokio::time::interval(std::time::Duration::from_millis(500));
         loop {
@@ -232,14 +225,6 @@ impl<'a> Repl<'a> {
                     .await?;
                 }
                 continue;
-            }
-            if memory_review_notice {
-                let _ = writeln!(
-                    self.stdout,
-                    "{}",
-                    otto_runtime::app::MEMORY_REVIEW_AVAILABLE
-                );
-                memory_review_notice = false;
             }
             // Lines background operations queued while a turn or command ran.
             for line in self.controller.take_notices() {
@@ -310,10 +295,6 @@ impl<'a> Repl<'a> {
                     open = signal => Err(Some(open)),
                     // The top of the loop prints it and shows the prompt again.
                     _ = notices.changed() => Err(None),
-                    _ = memory_review.changed() => {
-                        memory_review_notice = true;
-                        Err(None)
-                    }
                     line = lines.recv() => Ok(line),
                 }
             };

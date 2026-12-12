@@ -6,7 +6,7 @@ use std::sync::Arc;
 use otto_core::agent::redactor::Redactor;
 use otto_core::config::{resolve::Runtime, ui::ObserverBindings};
 use otto_runtime::app::Controller;
-use otto_runtime::memory::{Service, client::Client};
+use otto_runtime::memory::client::Client;
 use otto_runtime::runtime::sandbox_switch::SandboxSwitch;
 use otto_runtime::runtime::startup::{EnvironmentLookup, redact_with};
 use otto_runtime::sandbox::Executor;
@@ -40,7 +40,6 @@ pub(super) async fn run(
     control: &SandboxSwitch,
     approval_executor: Option<&Arc<Executor>>,
     memory_client: Option<&Arc<Client>>,
-    memory_service: &Service,
 ) -> i32 {
     // Only the frontend that *is* the agent in a Herdr pane reports: `otto
     // serve`, `--acp`, `--attach` and headless runs are not it. Reporting is
@@ -180,7 +179,6 @@ pub(super) async fn run(
         Some(client) => client.close(&CancellationToken::new()).await.err(),
         None => None,
     };
-    let _ = memory_service.close();
     if let Some(error) = memory_error {
         return fail(stderr, &format!("close memory: {error}"));
     }

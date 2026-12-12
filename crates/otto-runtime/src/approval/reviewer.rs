@@ -9,8 +9,6 @@ pub(crate) const CONTEXT_CUSTOM_TYPE: &str = "otto.authorization";
 pub(crate) const MAX_INPUT_BYTES: usize = 64 * 1024;
 pub(crate) const INCOMPLETE_EVIDENCE: &str =
     "Authorization evidence is incomplete; require human review.";
-pub(crate) const STANDING_CONSTRAINTS_UNAVAILABLE: &str =
-    "Accepted standing user constraints could not be read; require human review.";
 pub(crate) const FRESH_EVIDENCE_ONLY: &str = "Historical authorization evidence is unavailable. Use only the newly \
     admitted original user request for this task. If the operation relies \
     on earlier scope, prior decisions or omitted constraints, ask the user. \

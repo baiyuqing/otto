@@ -79,8 +79,8 @@ pub(super) struct HarnessOptions {
     /// `[server].event_retention` for the harness's server. `None` (the
     /// default) keeps every segment.
     pub(super) event_retention: Option<Duration>,
-    /// Wires a file memory store in this directory into every session.
-    pub(super) memory_store: Option<std::path::PathBuf>,
+    /// Wires this memory service into every session as an injected extension.
+    pub(super) memory_service: Option<Arc<dyn otto_core::memory::MemoryService>>,
 }
 
 pub(super) struct Harness {
@@ -164,8 +164,8 @@ impl Harness {
             std::fs::write(&builder.shared.config_path, config_text).expect("write config fixture");
         }
         builder.shared_mut().schedule = options.schedule.clone();
-        if let Some(store) = &options.memory_store {
-            fixtures::wire_file_memory(&mut builder, &canonical_workspace, store);
+        if let Some(service) = &options.memory_service {
+            fixtures::wire_memory_service(&mut builder, &canonical_workspace, Arc::clone(service));
         }
         let builder = Arc::new(builder);
         let provider = ScriptedProvider::new(options.script);

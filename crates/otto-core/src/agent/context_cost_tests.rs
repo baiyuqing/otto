@@ -113,20 +113,20 @@ fn splitting_prompt_preserves_total_and_prefix_mismatch_is_unattributed() {
 }
 
 #[test]
-fn typed_attribution_ignores_labels_and_distinguishes_project_memory() {
+fn typed_attribution_ignores_labels_and_distinguishes_the_environment_part() {
     let mut section = section(SectionKind::SystemPrompt, &[("Core instructions", 3)]);
     section.items[0].prompt_kind = None;
     assert_eq!(
         ContextCostBreakdown::from_sections(&[section.clone()]).other_prompt_tokens,
         3
     );
-    section.items[0].prompt_kind = Some(PromptPartKind::ProjectMemory);
+    section.items[0].prompt_kind = Some(PromptPartKind::Environment);
     section.items[0].label = "arbitrary private label".into();
     let cost = ContextCostBreakdown::from_sections(&[section]);
     assert_eq!(cost.workspace_tokens, 3);
     assert_eq!(cost.core_tokens, 0);
     assert_eq!(cost.capability_tokens, 0);
-    assert_eq!(PromptPartKind::ProjectMemory.label(), "Project memory");
+    assert_eq!(PromptPartKind::Environment.label(), "Environment");
 }
 
 #[test]
@@ -145,7 +145,7 @@ fn cumulative_estimates_preserve_rounding_for_unicode_empty_parts_and_suffixes()
                     c.to_string(),
                 )
             })
-            .chain([(PromptPartKind::ProjectMemory, String::new())])
+            .chain([(PromptPartKind::Skills, String::new())])
             .collect();
         for suffix in ["", "a", "记忆"] {
             let request = Request {

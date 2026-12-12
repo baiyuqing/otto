@@ -1,8 +1,5 @@
 //! Subcommands whose argument grammar is their own and that run before flag parsing.
 
-use std::ffi::OsStr;
-use std::os::unix::ffi::OsStrExt;
-
 use super::*;
 
 /// Runs the subcommand named by `args[0]` and returns its exit code, or `None` when `args[0]`
@@ -15,30 +12,7 @@ pub(super) async fn run_subcommand(
     stderr: &mut (dyn Write + Send),
     environment_entries: &[Vec<u8>],
     cancel: &CancellationToken,
-    memory_extension: bool,
 ) -> Option<i32> {
-    if memory_extension && args.first().is_some_and(|argument| argument == "memory") {
-        return Some(fail(
-            stderr,
-            "memory operation is unsupported by the native record management interface; use the Rust memory service API",
-        ));
-    }
-    if let [command, subcommand, rest @ ..] = args
-        && command == "memory"
-        && subcommand == "recall-trial"
-    {
-        let home = environment_entries
-            .iter()
-            .rev()
-            .find_map(|entry| entry.strip_prefix(b"HOME="))
-            .map(OsStr::from_bytes);
-        return Some(crate::memory_command::recall_trial::run(
-            !rest.is_empty(),
-            home,
-            stdout,
-            stderr,
-        ));
-    }
     if args
         .first()
         .is_some_and(|a| matches!(a.as_str(), "config" | "plugin"))
@@ -70,7 +44,7 @@ pub(super) async fn run_subcommand(
     // These dispatch before flag parsing, because their argument grammars are
     // their own.
     if let Some(first) = args.first()
-        && matches!(first.as_str(), "sandbox" | "memory")
+        && first == "sandbox"
     {
         let host_entries = match capture_environment(environment_entries.to_vec()) {
             Ok(entries) => entries,
@@ -80,14 +54,6 @@ pub(super) async fn run_subcommand(
             Ok(lookup) => lookup,
             Err(message) => return Some(fail(stderr, &message)),
         };
-        if first == "memory" {
-            return Some(crate::memory_command::run(
-                &args[1..],
-                stdout,
-                stderr,
-                &lookup,
-            ));
-        }
         return Some(
             crate::sandbox_setup::run(
                 &args[1..],

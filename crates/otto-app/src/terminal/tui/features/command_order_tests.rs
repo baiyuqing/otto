@@ -29,7 +29,6 @@ fn catalog_lists_commands_by_workflow_group() {
             "/permissions",
             "/approve",
             "/sandbox",
-            "/memory",
             "/remember",
             "/task",
             "/agents",
@@ -101,8 +100,8 @@ fn help_prints_group_headings_in_order_with_blank_line_separators() {
     }
     let position = |name: &str| help.find(&format!("\n{name}  ")).unwrap();
     assert!(position("/init") < position("/permissions"));
-    assert!(position("/permissions") < position("/memory"));
-    assert!(position("/memory") < position("/task"));
+    assert!(position("/permissions") < position("/remember"));
+    assert!(position("/remember") < position("/task"));
     assert!(position("/task") < position("/new"));
     assert!(position("/new") < position("/exit"));
 }

@@ -11,7 +11,6 @@ Its workspace dependencies are `otto-runtime` and `otto-core`. It must not impor
 - [`src/lib.rs`](src/lib.rs) exports the two command modules and defines shared failure formatting.
 - [`src/eval_command.rs`](src/eval_command.rs) owns command parsing, dispatch, and shared infrastructure; its submodules cover model calls, tool executors, output files, and tests.
 - [`src/memory_eval_command.rs`](src/memory_eval_command.rs) is the `memory-retraction` target entry point. Its submodules divide argument parsing, items/conditions, memory binding, transcript/provider capture, judging/checks, reports, manifests, and tests.
-- [`src/project_conventions.rs`](src/project_conventions.rs) holds evaluation project conventions.
 - The evaluation embeds its [fixtures](../../testdata/memory-eval/) from the repository root with `include_str!`.
 
 Trace an invocation from the CLI feature gate ([`../otto-app/src/run/eval_gate.rs`](../otto-app/src/run/eval_gate.rs)) through `eval_command` parsing/dispatch into the target, then follow target execution through fixture loading, evaluation, and report output. Keep fixtures and output handling isolated from live session state.

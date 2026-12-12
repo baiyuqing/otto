@@ -102,7 +102,6 @@ impl PluginFixture {
                 required,
                 require_encryption: false,
             }),
-            user_scope: crate::memory::Scope::new("user", "default"),
             usable: true,
             ..Default::default()
         };
@@ -173,7 +172,7 @@ async fn untrusted_package_warns_and_continues_without_memory_unless_required() 
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn remember_command_sends_a_human_remember_and_opens_no_file_store() {
+async fn remember_command_sends_a_human_remember_to_the_plugin() {
     let fixture = PluginFixture::new(true);
     let builder = fixture.builder(false);
     let runtime = crate::fixtures::initial_runtime(&builder);
@@ -202,14 +201,6 @@ async fn remember_command_sends_a_human_remember_and_opens_no_file_store() {
     assert_eq!(
         remember[0]["request"]["context"]["write_scope"],
         json!({"namespace": "user", "id": "default"})
-    );
-    assert!(!fixture.workspace.join(".otto/memory").exists());
-    let refusal = controller
-        .management(Request::MemoryReviewList)
-        .unwrap_err();
-    assert_eq!(
-        refusal,
-        "memory source plugin:memfix does not support this command; the plugin manages its records"
     );
 }
 

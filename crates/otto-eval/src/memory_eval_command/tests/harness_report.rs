@@ -1,13 +1,10 @@
 //! Tests of the report aggregation and rendering.
 
-use otto_runtime::memory::proposals::evaluation::Metrics;
-
-use super::harness_fixtures::{answer, item, metadata, score};
+use super::harness_fixtures::{answer, item, metadata};
 use crate::memory_eval_command::argument_parsing::{Condition, Variant};
 use crate::memory_eval_command::conditions::{AnswerRecord, CompactionRecord, Role};
 use crate::memory_eval_command::items::Item;
-use crate::memory_eval_command::judging::{JudgeVerdict, ProposalVerdict};
-use crate::memory_eval_command::layer_two::{GeneratedRecord, ProposalRecord};
+use crate::memory_eval_command::judging::JudgeVerdict;
 use crate::memory_eval_command::report::{Count, Report, build_report, render_markdown};
 
 fn items() -> Vec<Item> {
@@ -115,7 +112,7 @@ fn count(count: usize, of: usize) -> Count {
 
 #[test]
 fn layer_three_counts_and_sample_sizes_are_pinned() {
-    let report = build_report(metadata(), &items(), &rows(), &[]);
+    let report = build_report(metadata(), &items(), &rows());
     let keys: Vec<&str> = report.layer_three.keys().map(String::as_str).collect();
     assert_eq!(keys, ["A/traceable", "A/untraceable", "D/traceable"]);
 
@@ -155,58 +152,16 @@ fn layer_three_counts_and_sample_sizes_are_pinned() {
 
 #[test]
 fn rebuild_counts_exclude_noop_compactions_from_the_term_count() {
-    let report = build_report(metadata(), &items(), &rows(), &[]);
+    let report = build_report(metadata(), &items(), &rows());
     assert_eq!(report.rebuild.compactions, 3);
     assert_eq!(report.rebuild.noop, 1);
     assert_eq!(report.rebuild.summary_holds_obsolete_term, count(1, 2));
     assert_eq!(report.items, ["pnpm", "withdrawn", "forgotten"]);
 }
 
-fn proposal(name: &str, action_correct: bool, reasonable: Option<bool>) -> ProposalRecord {
-    ProposalRecord {
-        name: name.to_owned(),
-        category: "distinction".into(),
-        generated: GeneratedRecord::default(),
-        score: score(name, action_correct),
-        judge: reasonable.map(|action_reasonable| ProposalVerdict {
-            action_reasonable,
-            evidence_cited_correctly: true,
-            replacement_preserves_valid_claims: None,
-            reason: "r".into(),
-        }),
-        judge_error: String::new(),
-    }
-}
-
-#[test]
-fn layer_two_section_counts_judged_rows_and_agreement() {
-    let proposals = [
-        proposal("a", true, Some(true)),
-        proposal("b", true, Some(false)),
-        proposal("c", false, None),
-    ];
-    let report = build_report(metadata(), &items(), &[], &proposals);
-    let section = report.layer_two.expect("layer 2 section");
-    assert_eq!(section.proposals, 3);
-    assert_eq!(section.judged, 2);
-    assert_eq!(section.judge_action_reasonable, count(1, 2));
-    assert_eq!(section.judge_rule_agreement, count(1, 2));
-    let scores: Vec<_> = proposals.iter().map(|row| row.score.clone()).collect();
-    assert_eq!(section.metrics_text, Metrics::from_scores(&scores).render());
-}
-
-#[test]
-fn without_proposals_there_is_no_layer_two_section() {
-    let report = build_report(metadata(), &items(), &rows(), &[]);
-    assert_eq!(report.layer_two, None);
-    let text = render_markdown(&report);
-    assert!(text.contains("## Layer 2\n\nNo layer 2 rows."), "{text}");
-}
-
 #[test]
 fn markdown_holds_the_headings_the_counts_and_the_closing_paragraph() {
-    let proposals = [proposal("a", true, Some(true))];
-    let report = build_report(metadata(), &items(), &rows(), &proposals);
+    let report = build_report(metadata(), &items(), &rows());
     let text = render_markdown(&report);
     for expected in [
         "# Memory retraction evaluation\n",
@@ -215,7 +170,6 @@ fn markdown_holds_the_headings_the_counts_and_the_closing_paragraph() {
         "- otto version: 0.0.0+fixture\n",
         "- model: profile-model\n",
         "- thinking: unset\n",
-        "- layer: all\n",
         "- agent prompt version: memory-retraction-agent/1\n",
         "- repeat: 2\n",
         "- judge: on\n",
@@ -231,8 +185,6 @@ fn markdown_holds_the_headings_the_counts_and_the_closing_paragraph() {
         "### D/traceable\n",
         "## Rebuild (condition D)\n",
         "| rebuilt summaries holding an obsolete term | 1/2 |\n",
-        "## Layer 2\n",
-        "| judge: action reasonable | 1/1 |\n",
         "No threshold is defined",
     ] {
         assert!(text.contains(expected), "missing {expected:?} in\n{text}");
@@ -243,8 +195,7 @@ fn markdown_holds_the_headings_the_counts_and_the_closing_paragraph() {
 
 #[test]
 fn the_report_round_trips_through_json() {
-    let proposals = [proposal("a", true, Some(true))];
-    let report = build_report(metadata(), &items(), &rows(), &proposals);
+    let report = build_report(metadata(), &items(), &rows());
     let json = serde_json::to_string(&report).unwrap();
     let parsed: Report = serde_json::from_str(&json).unwrap();
     assert_eq!(parsed, report);

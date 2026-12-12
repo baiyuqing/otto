@@ -30,9 +30,6 @@ fn record_a() -> Record {
         kind: "fact".into(),
         key: "rec-a".into(),
         text: "MARKER-A prefers vim".into(),
-        standing: false,
-        topic: String::new(),
-        in_project_file: false,
     }
 }
 

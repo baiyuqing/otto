@@ -34,45 +34,14 @@ pub(super) fn retain(entries: &mut Vec<Entry>, previous: &[Entry]) {
     }
 }
 
-pub(super) fn lines(recall: &LiveRecall, details: bool, width: usize) -> Vec<Line<'static>> {
+pub(super) fn lines(recall: &LiveRecall, width: usize) -> Vec<Line<'static>> {
     let mut rows = vec![Line::from("Memory recall (not proof of send)")];
     match &recall.outcome {
         RecallOutcome::NotRun => rows.push(Line::from("Recall not run")),
         RecallOutcome::Failed => rows.push(Line::from("Recall failed")),
-        RecallOutcome::Returned(records) if records.is_empty() => {
-            rows.push(Line::from("No memories returned"));
-        }
-        RecallOutcome::Returned(records) => {
-            for (standing, label) in [(true, "Standing"), (false, "Returned")] {
-                let count = records
-                    .iter()
-                    .filter(|record| record.standing == standing)
-                    .count();
-                rows.push(Line::from(format!("{label} ({count})")));
-                for record in records.iter().filter(|record| record.standing == standing) {
-                    if let Some(text) = &record.text {
-                        rows.push(Line::from(format!("• {}", text.title())));
-                        if details && text.body() != text.title() {
-                            rows.extend(
-                                text.body()
-                                    .lines()
-                                    .map(|line| Line::from(format!("  {line}"))),
-                            );
-                        }
-                    } else {
-                        rows.push(Line::from("• Record details unavailable"));
-                    }
-                }
-            }
-            if !details
-                && records.iter().any(|row| {
-                    row.text
-                        .as_ref()
-                        .is_some_and(|text| text.body() != text.title())
-                })
-            {
-                rows.push(Line::from("Ctrl+O for recall details"));
-            }
+        RecallOutcome::Returned(0) => rows.push(Line::from("No memories returned")),
+        RecallOutcome::Returned(count) => {
+            rows.push(Line::from(format!("Returned ({count})")));
         }
     }
     gutter::block(

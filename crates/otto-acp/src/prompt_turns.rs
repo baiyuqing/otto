@@ -207,12 +207,11 @@ impl Connection {
             (Backend::Local(local), command) => {
                 let session = local.session(session_id).ok_or_else(unknown_session)?;
                 match command {
-                    command::Command::Memory { name, args } => {
+                    command::Command::Remember { args } => {
                         let controller = session.controller.clone();
-                        let name = name.to_owned();
                         let args = args.to_owned();
                         tokio::task::spawn_blocking(move || {
-                            controller.memory_command(&name, &args)
+                            controller.memory_command("remember", &args)
                         })
                         .await
                         .map_err(|error| super::error(INTERNAL_ERROR, error.to_string()))?
@@ -334,10 +333,10 @@ impl Connection {
                     )),
                 }
             }
-            (Backend::Attach(relay), command::Command::Memory { name, args }) => {
+            (Backend::Attach(relay), command::Command::Remember { args }) => {
                 relay
                     .client
-                    .memory_command(session_id, name, args)
+                    .memory_command(session_id, "remember", args)
                     .await
                     .map_err(|error| super::error(INTERNAL_ERROR, error.to_string()))?;
                 let info = relay

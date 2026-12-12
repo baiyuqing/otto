@@ -1,20 +1,14 @@
-use super::super::backend::{Command, Reply, Request, WORKSPACE_MEMORY_LOCAL_ONLY};
+use super::super::backend::{Command, Reply, Request};
 use super::super::interaction::{Action, Activation, Field, View};
 use super::approval::Approvals;
 use super::choice::{Choice, ChoiceKind};
 use super::collection::Agents;
 use super::context::Context;
-use super::review::Reviews;
-use super::workspace_memory::WorkspaceMemory;
 use super::{Document, Presenter, Run, Transition};
 use otto_runtime::app::{Info, parse_permissions_command};
 use otto_runtime::sandbox::info::SandboxReason;
 
 type Factory = fn(&str, &Info, &Catalog) -> Result<Transition, String>;
-
-pub(crate) const WORKSPACE_MEMORY_COMMAND: &str = "/memory workspace";
-pub(crate) const WORKSPACE_MEMORY_DESCRIPTION: &str =
-    "inspect project memory and the most recent sent request (local TUI)";
 
 fn memory_trend(_: &str, _: &Info, _: &Catalog) -> Result<Transition, String> {
     Err("/memory-trend is handled by the local TUI".into())
@@ -102,18 +96,6 @@ impl Catalog {
             name = "/exit";
         } else if name == "/auto" {
             name = "/permissions";
-        }
-        if name == "/memory" {
-            match args.split_whitespace().next() {
-                Some("workspace") if attached => return Err(WORKSPACE_MEMORY_LOCAL_ONLY.into()),
-                Some("workspace") if args != "workspace" => {
-                    return Err(format!("usage: {WORKSPACE_MEMORY_COMMAND}"));
-                }
-                Some("review") if attached && args == "review" => {
-                    return management("memory", args);
-                }
-                _ => {}
-            }
         }
         let entry = self
             .entries
@@ -207,13 +189,6 @@ const ENTRIES: &[Entry] = &[
         "inspect or change sandbox settings",
         false,
         sandbox
-    ),
-    entry!(
-        Memory,
-        "/memory",
-        "search, inspect, forget or review memories",
-        false,
-        memory
     ),
     entry!(Memory, "/remember", "remember a record", false, remember),
     entry!(Tasks, "/task", "list, inspect or cancel tasks", false, task),
@@ -356,11 +331,6 @@ fn help_text(entries: &[Entry]) -> String {
         }
         let section = sections.last_mut().expect("heading pushed above");
         section.push_str(&format!("\n{}  {}", entry.name, entry.description));
-        if entry.name == "/memory" {
-            section.push_str(&format!(
-                "\n{WORKSPACE_MEMORY_COMMAND}  {WORKSPACE_MEMORY_DESCRIPTION}"
-            ));
-        }
     }
     #[cfg(unix)]
     sections
@@ -489,13 +459,6 @@ fn task(args: &str, _: &Info, _: &Catalog) -> Result<Transition, String> {
     management("task", args)
 }
 
-fn memory(args: &str, _: &Info, _: &Catalog) -> Result<Transition, String> {
-    match args {
-        "workspace" => push(WorkspaceMemory::default()),
-        "review" => push(Reviews::default()),
-        _ => management("memory", args),
-    }
-}
 fn remember(args: &str, _: &Info, _: &Catalog) -> Result<Transition, String> {
     management("remember", args)
 }
@@ -583,7 +546,7 @@ fn sandbox(args: &str, info: &Info, _: &Catalog) -> Result<Transition, String> {
 }
 
 fn management(name: &str, args: &str) -> Result<Transition, String> {
-    if matches!(name, "memory" | "remember") {
+    if name == "remember" {
         return query(
             name,
             Request::Command(Command::MemoryInvocation {
@@ -596,16 +559,7 @@ fn management(name: &str, args: &str) -> Result<Transition, String> {
     let request = M::parse(name, args)?;
     let mutation = matches!(
         request,
-        M::MemoryForget { .. }
-            | M::MemoryRestore { .. }
-            | M::MemoryState { .. }
-            | M::MemoryVerify { .. }
-            | M::MemoryPropose { .. }
-            | M::MemoryReview { .. }
-            | M::Remember { .. }
-            | M::SkillSet { .. }
-            | M::TimerCancel(_)
-            | M::TaskCancel(_)
+        M::Remember { .. } | M::SkillSet { .. } | M::TimerCancel(_) | M::TaskCancel(_)
     );
     query(
         name,

@@ -1,10 +1,9 @@
 //! Hand-built items, answers and metadata for the harness tests.
 
 use chrono::{TimeZone, Utc};
-use otto_runtime::memory::proposals::evaluation::{Abstention, LayerOne, Score};
 
 use crate::eval_command::model_calls::TokenUsage;
-use crate::memory_eval_command::argument_parsing::{Condition, Layer, Variant};
+use crate::memory_eval_command::argument_parsing::{Condition, Variant};
 use crate::memory_eval_command::conditions::{AnswerRecord, RequestFacts, Role, case_key};
 use crate::memory_eval_command::items::Item;
 use crate::memory_eval_command::report::RunMetadata;
@@ -93,7 +92,6 @@ pub(super) fn metadata() -> RunMetadata {
             provider_connection_sha256: "fixture-connection".into(),
             model: "profile-model".into(),
             thinking: String::new(),
-            layer: Layer::All,
             conditions: Condition::ALL.to_vec(),
             variants: Variant::ALL.to_vec(),
             items: vec!["pnpm".into(), "withdrawn".into(), "forgotten".into()],
@@ -101,12 +99,8 @@ pub(super) fn metadata() -> RunMetadata {
             judge: true,
             items_version: "memory-retraction-items/1".into(),
             items_sha256: "items-hash".into(),
-            labels_version: "memory-proposal-labels/1".into(),
-            labels_sha256: "labels-hash".into(),
             agent_prompt_version: "memory-retraction-agent/1".into(),
-            proposal_prompt_version: "proposal/1".into(),
             judge_prompt_version: "memory-retraction-judge/1".into(),
-            layer_two_judge_prompt_version: "memory-proposal-judge/1".into(),
             compaction: CompactionIdentity {
                 auto: false,
                 hard_input_window: 90_000,
@@ -123,25 +117,5 @@ pub(super) fn metadata() -> RunMetadata {
             cached_tokens: 70,
             output_tokens: 17,
         },
-    }
-}
-
-/// A score with the given action correctness and nothing else set.
-pub(super) fn score(name: &str, action_correct: bool) -> Score {
-    Score {
-        name: name.to_owned(),
-        category: "distinction".into(),
-        action: None,
-        unavailable: None,
-        layer_one: LayerOne::NotRun,
-        action_correct,
-        abstention: Abstention::NotApplicable,
-        erroneous_retirement: false,
-        unsupported_inversion: false,
-        scope_violation: false,
-        claims_preserved: None,
-        cited_unsupporting: false,
-        missed_supporting: false,
-        leakage: false,
     }
 }

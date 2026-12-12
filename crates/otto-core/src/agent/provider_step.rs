@@ -1,8 +1,8 @@
 //! `Agent` provider step: proactive and overflow compaction, request building, attempt settlement.
 
 use super::attempt_failure::AttemptFailure;
+use super::memory_message_evidence::MemoryMessageEvidence;
 use super::provider_request::OrdinaryRequest;
-use super::workspace_recall::{MemoryMessageEvidence, TurnRecallEvidence};
 use super::*;
 
 impl<P: Provider, T: ToolExecutor, S: Session> Agent<P, T, S> {
@@ -13,7 +13,6 @@ impl<P: Provider, T: ToolExecutor, S: Session> Agent<P, T, S> {
         &self,
         emit: EventSink<'_>,
         state: &mut RunDispatchState,
-        recall: &mut TurnRecallEvidence,
         system_context: &str,
         control: &dyn OperationControl,
     ) -> Result<Response, AgentError> {
@@ -44,8 +43,7 @@ impl<P: Provider, T: ToolExecutor, S: Session> Agent<P, T, S> {
         // The recalled set is re-filtered and the notices re-selected for
         // every step, so a forget or retirement inside the tool loop reaches
         // the next request (#591 §5).
-        self.refresh_memory_context(emit, state, recall, control)
-            .await;
+        self.refresh_memory_context(emit, state, control).await;
         state
             .sent_record_ids
             .extend(state.memory_record_ids.iter().cloned());
@@ -104,7 +102,7 @@ impl<P: Provider, T: ToolExecutor, S: Session> Agent<P, T, S> {
             error: original_overflow,
             visible_output,
         } = match self
-            .complete_normal_provider_attempt(built, state, recall, emit, control)
+            .complete_normal_provider_attempt(built, state, emit, control)
             .await
         {
             Ok(response) => return Ok(response),
@@ -138,7 +136,7 @@ impl<P: Provider, T: ToolExecutor, S: Session> Agent<P, T, S> {
         }
         self.admit_shared()?;
         match self
-            .complete_normal_provider_attempt(retry, state, recall, emit, control)
+            .complete_normal_provider_attempt(retry, state, emit, control)
             .await
         {
             Ok(response) => Ok(response),
@@ -371,7 +369,6 @@ impl<P: Provider, T: ToolExecutor, S: Session> Agent<P, T, S> {
         &self,
         built: OrdinaryRequest,
         state: &RunDispatchState,
-        recall: &TurnRecallEvidence,
         emit: EventSink<'_>,
         control: &dyn OperationControl,
     ) -> Result<Response, AttemptFailure> {
@@ -490,13 +487,7 @@ impl<P: Provider, T: ToolExecutor, S: Session> Agent<P, T, S> {
                     diagnostic.observer().tool_result_usage(&usage);
                 }
             }
-            self.record_sent_request(
-                &guarded_request,
-                state,
-                recall,
-                memory,
-                started.timestamp_millis(),
-            );
+            self.record_sent_request(&guarded_request, memory, started.timestamp_millis());
             self.provider
                 .complete_observed(
                     &guarded_request,

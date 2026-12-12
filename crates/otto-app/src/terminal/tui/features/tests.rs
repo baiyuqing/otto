@@ -5,17 +5,14 @@ use super::approval::{Approval, Approvals};
 use super::choice::{Choice, ChoiceKind};
 use super::collection::Agents;
 use super::commands::{CommandGroup, Entry};
-use super::review::Reviews;
 use super::{Catalog, Document, Presenter, Run, Transition};
 use crate::terminal::tui::app::{Action, Backend};
 use crate::terminal::tui::attach::Remote;
 use crate::terminal::tui::backend::{Command, Reply, Request as BackendRequest};
 use crate::terminal::tui::interaction::{Activation, Focus, Intent, State};
 use crate::terminal::tui::render::plan_line;
-use chrono::{DateTime, Utc};
 use otto_runtime::app::Info;
 use otto_runtime::approval::{ApprovalActivity, ApprovalCounts};
-use otto_runtime::memory::{Candidate, CandidateAction, CandidateState, Record, Scope};
 use tokio_util::sync::CancellationToken;
 
 #[test]
@@ -91,29 +88,6 @@ fn approval_request() -> otto_core::approval::Request {
         application: otto_core::approval::ApplicationState::NotRequired,
         application_error: String::new(),
         review: None,
-    }
-}
-
-fn candidate(id: &str) -> Candidate {
-    Candidate {
-        id: id.into(),
-        proposed: Record {
-            scope: Scope::new("workspace", "/work"),
-            kind: "fact".into(),
-            key: "color".into(),
-            text: "favorite color is blue".into(),
-            ..Record::default()
-        },
-        action: CandidateAction::Create,
-        target_id: String::new(),
-        base_revision: 0,
-        reason: "stated directly".into(),
-        state: CandidateState::Pending,
-        created_at: DateTime::<Utc>::UNIX_EPOCH,
-        decided_at: None,
-        decision_source: None,
-        result_record_id: String::new(),
-        result_revision: 0,
     }
 }
 
@@ -234,55 +208,6 @@ fn approval_refresh_keeps_the_exact_revision_and_approve_default() {
             feedback,
             ..
         })) if feedback.is_empty()
-    ));
-}
-
-#[test]
-fn empty_memory_review_has_an_explicit_empty_state() {
-    let mut reviews = Reviews::default();
-    assert!(matches!(
-        reviews.receive(Reply::Reviews(Vec::new())),
-        Transition::Stay
-    ));
-
-    let view = reviews.view();
-    assert_eq!(view.document, "No pending memory candidates.");
-    assert!(!view.loading);
-    assert!(view.rows.is_empty());
-    assert!(view.actions.iter().all(|action| !action.enabled));
-}
-
-#[test]
-fn memory_review_exposes_full_candidate_information_as_selected_row_detail() {
-    let mut reviews = Reviews::default();
-    reviews.receive(Reply::Reviews(vec![candidate("candidate-2")]));
-
-    let view = reviews.view();
-    let detail = &view.rows[0].detail;
-    assert_eq!(detail, "favorite color is blue\nReason: stated directly");
-}
-
-#[test]
-fn memory_review_defaults_to_accept_but_only_dispatches_on_activation() {
-    let mut reviews = Reviews::default();
-    assert!(matches!(
-        reviews.receive(Reply::Reviews(vec![candidate("candidate-2")])),
-        Transition::Stay
-    ));
-    let view = reviews.view();
-    assert_eq!(view.default_action.as_deref(), Some("accept"));
-    assert!(matches!(
-        reviews.activate(Activation::Open("candidate-2".into())),
-        Transition::Stay
-    ));
-
-    let mut state = State::new(&view);
-    assert_eq!(state.selected_action.as_deref(), Some("accept"));
-    let activation = state.handle(&view, Intent::Activate).unwrap();
-    assert!(matches!(
-        reviews.activate(activation),
-        Transition::Request(BackendRequest::Command(Command::MemoryReview { id, accept: true }))
-            if id == "candidate-2"
     ));
 }
 
@@ -771,21 +696,11 @@ fn registered_commands_extend_help_completion_and_dispatch() {
 }
 
 #[test]
-fn memory_commands_route_raw_input_through_receipt_boundary_locally_and_attached() {
+fn remember_routes_raw_input_through_receipt_boundary_locally_and_attached() {
     let catalog = Catalog::default();
     for attached in [false, true] {
-        for args in [
-            "restore r1 2",
-            "history r1",
-            "diff r1 1 2",
-            "state r1 retracted",
-            "verify r1",
-            "propose r1 changed",
-            "list --state all",
-            "invalid",
-            "",
-        ] {
-            let command = format!("/memory {args}");
+        for args in ["--scope user text", "invalid --flag", ""] {
+            let command = format!("/remember {args}");
             let Transition::Push(mut presenter) =
                 catalog.open(&command, &Info::default(), attached).unwrap()
             else {
@@ -793,8 +708,13 @@ fn memory_commands_route_raw_input_through_receipt_boundary_locally_and_attached
             };
             assert!(
                 matches!(presenter.start(), Some(BackendRequest::Command(Command::MemoryInvocation { name, args: actual }))
-                if name == "memory" && actual == args)
+                if name == "remember" && actual == args)
             );
         }
     }
+    assert!(
+        catalog
+            .open("/memory list", &Info::default(), false)
+            .is_err()
+    );
 }

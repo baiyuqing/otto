@@ -1,6 +1,6 @@
-//! The content guards every write passes through.
+//! The content guards every memory request and result passes through.
 //!
-//! Nothing the guards reject is ever written to the store. `DefaultGuard`
+//! Nothing the guards reject is sent to or accepted from a memory service. `DefaultGuard`
 //! recognises credential shapes; `ExactGuard` recognises the literal secret
 //! values the process already holds (API keys, tokens) without keeping them in
 //! memory as plaintext. `CompositeGuard` runs both and collapses the error to a
@@ -12,9 +12,8 @@ use regex::Regex;
 use sha2::{Digest, Sha256};
 
 use super::contracts::{
-    Candidate, Error, ErrorKind, GuardField, GuardInput, MAX_EXACT_GUARD_SPANS,
-    MAX_EXACT_GUARD_VALUE_BYTES, MAX_EXACT_GUARD_VALUES, MAX_GUARD_BYTES, MAX_GUARD_FIELDS, Record,
-    Result, invalid_request, sensitive,
+    Error, ErrorKind, GuardInput, MAX_EXACT_GUARD_SPANS, MAX_EXACT_GUARD_VALUE_BYTES,
+    MAX_EXACT_GUARD_VALUES, MAX_GUARD_BYTES, MAX_GUARD_FIELDS, Result, invalid_request, sensitive,
 };
 
 static GUARD_URI_PATTERN: LazyLock<Regex> = LazyLock::new(|| {
@@ -293,100 +292,6 @@ impl ContentGuard for CompositeGuard {
     }
 }
 
-fn field(name: &str, value: &str, opaque: bool) -> GuardField {
-    GuardField {
-        name: name.to_string(),
-        value: value.to_string(),
-        opaque,
-    }
-}
-
-fn record_fields(fields: &mut Vec<GuardField>, record: &Record, prefix: &str) {
-    fields.push(field(&format!("{prefix}ID"), &record.id, true));
-    fields.push(field(
-        &format!("{prefix}scope namespace"),
-        &record.scope.namespace,
-        false,
-    ));
-    fields.push(field(&format!("{prefix}scope ID"), &record.scope.id, true));
-    fields.push(field(&format!("{prefix}kind"), &record.kind, false));
-    fields.push(field(&format!("{prefix}key"), &record.key, false));
-    fields.push(field(&format!("{prefix}text"), &record.text, false));
-    for label in &record.labels {
-        fields.push(field(&format!("{prefix}label"), label, false));
-    }
-    for (key, value) in &record.metadata {
-        fields.push(field(&format!("{prefix}metadata key"), key, false));
-        fields.push(field(&format!("{prefix}metadata value"), value, false));
-    }
-    let origin = record
-        .source
-        .origin
-        .map(|origin| origin.as_str())
-        .unwrap_or_default();
-    fields.push(field(&format!("{prefix}source origin"), origin, false));
-    fields.push(field(
-        &format!("{prefix}source session ID"),
-        &record.source.session_id,
-        true,
-    ));
-    for id in &record.source.message_ids {
-        fields.push(field(&format!("{prefix}source message ID"), id, true));
-    }
-    fields.push(field(
-        &format!("{prefix}source observation ID"),
-        &record.source.observation_id,
-        true,
-    ));
-    let decision = record
-        .source
-        .decision_source
-        .map(|origin| origin.as_str())
-        .unwrap_or_default();
-    fields.push(field(
-        &format!("{prefix}source decision source"),
-        decision,
-        false,
-    ));
-}
-
-fn candidate_fields(fields: &mut Vec<GuardField>, candidate: &Candidate) {
-    fields.push(field("candidate ID", &candidate.id, true));
-    record_fields(fields, &candidate.proposed, "candidate proposed ");
-    fields.push(field("candidate action", candidate.action.as_str(), false));
-    fields.push(field("candidate target ID", &candidate.target_id, true));
-    fields.push(field("candidate reason", &candidate.reason, false));
-    fields.push(field("candidate state", candidate.state.as_str(), false));
-    let decision = candidate
-        .decision_source
-        .map(|origin| origin.as_str())
-        .unwrap_or_default();
-    fields.push(field("candidate decision source", decision, false));
-    fields.push(field(
-        "candidate result record ID",
-        &candidate.result_record_id,
-        true,
-    ));
-}
-
-pub(crate) fn guard_record(guard: &dyn ContentGuard, record: &Record) -> Result<()> {
-    let mut fields = Vec::new();
-    record_fields(&mut fields, record, "record ");
-    run_guard(guard, fields)
-}
-
-pub(crate) fn guard_candidate(guard: &dyn ContentGuard, candidate: &Candidate) -> Result<()> {
-    let mut fields = Vec::new();
-    candidate_fields(&mut fields, candidate);
-    run_guard(guard, fields)
-}
-
-fn run_guard(guard: &dyn ContentGuard, fields: Vec<GuardField>) -> Result<()> {
-    let input = GuardInput { fields };
-    validate_guard_input(&input)?;
-    guard.check(&input)
-}
-
 /// The guard memory writes pass through: shape rules plus the literal secret
 /// values the process holds. Values longer than `MAX_EXACT_GUARD_VALUE_BYTES`
 /// are left out of the exact set.
@@ -409,6 +314,15 @@ pub(crate) fn content_guard(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::memory::contracts::GuardField;
+
+    fn field(name: &str, value: &str, opaque: bool) -> GuardField {
+        GuardField {
+            name: name.to_string(),
+            value: value.to_string(),
+            opaque,
+        }
+    }
 
     fn input(value: &str, opaque: bool) -> GuardInput {
         GuardInput {
@@ -522,19 +436,5 @@ mod tests {
             guard.check(&big).expect_err("bytes").detail.as_deref(),
             Some("byte limit")
         );
-    }
-
-    #[test]
-    fn guard_record_walks_every_field() {
-        let guard = CompositeGuard::new(vec![Box::new(DefaultGuard)]);
-        let mut record = Record {
-            text: "plain".into(),
-            ..Record::default()
-        };
-        guard_record(&guard, &record).expect("clean record");
-        record
-            .metadata
-            .insert("note".into(), "password=hunter2".into());
-        assert!(guard_record(&guard, &record).is_err());
     }
 }

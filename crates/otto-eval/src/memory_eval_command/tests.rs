@@ -8,6 +8,5 @@ mod execute_tests;
 mod harness_dry_run;
 mod harness_fixtures;
 mod harness_judging;
-mod harness_layer_two;
 mod harness_parsing;
 mod harness_report;

@@ -330,10 +330,6 @@ impl App {
         entries::project_local_commands(&mut self.entries, &self.info.local_commands);
         self.usage = self.info.usage;
     }
-    pub(crate) fn memory_review_available(&mut self) {
-        self.push_system(otto_runtime::app::MEMORY_REVIEW_AVAILABLE);
-        self.request_approvals();
-    }
     pub(crate) fn push_system(&mut self, text: impl Into<String>) {
         self.entries.push(Entry {
             id: format!("system-{}", self.entries.len()),

@@ -17,19 +17,8 @@ impl App {
                 .split_once(char::is_whitespace)
                 .map(|(name, args)| (name, args.trim()))
                 .unwrap_or((line.trim(), ""));
-            let workspace_memory =
-                name == "/memory" && args.split_whitespace().next() == Some("workspace");
             if !self.connected {
-                if workspace_memory {
-                    let message = if self.attached {
-                        backend::WORKSPACE_MEMORY_LOCAL_ONLY
-                    } else {
-                        "TUI disconnected"
-                    };
-                    self.show_composer_notice(message);
-                } else {
-                    self.push_system("TUI disconnected");
-                }
+                self.push_system("TUI disconnected");
                 return None;
             }
             if name == "/memory-trend" && !self.attached {
@@ -87,7 +76,6 @@ impl App {
             }
             match self.catalog.open(line, &self.info, self.attached) {
                 Ok(t) => self.transition(self.top_id().unwrap_or(0), t),
-                Err(e) if workspace_memory => self.show_composer_notice(&e),
                 Err(e) => self.push_system(e),
             }
         } else if self.busy() {
@@ -425,12 +413,6 @@ impl App {
             return self.skill_completions(argument);
         }
         let prefix = line.as_str();
-        let workspace_memory = !self.attached
-            && (features::WORKSPACE_MEMORY_COMMAND.starts_with(prefix)
-                || prefix.strip_prefix("/memory").is_some_and(|argument| {
-                    argument.starts_with(char::is_whitespace)
-                        && "workspace".starts_with(argument.trim_start())
-                }));
         self.catalog
             .entries()
             .iter()
@@ -439,10 +421,6 @@ impl App {
                 replacement: entry.name.into(),
                 description: entry.description.into(),
             })
-            .chain(workspace_memory.then(|| Suggestion {
-                replacement: features::WORKSPACE_MEMORY_COMMAND.into(),
-                description: features::WORKSPACE_MEMORY_DESCRIPTION.into(),
-            }))
             .collect()
     }
 }

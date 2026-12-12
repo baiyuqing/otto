@@ -472,7 +472,6 @@ fn help_groups_and_command_order_follow_the_tui_catalog() {
         "/permissions",
         "/approve",
         "/sandbox",
-        "/memory",
         "/remember",
         "/task",
         "/agents",

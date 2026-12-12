@@ -10,7 +10,6 @@ use std::time::Duration;
 
 mod authorization;
 mod child_recovery;
-mod memory_proposals;
 mod provider_turns;
 mod runtime_info;
 mod session_identity;
@@ -103,22 +102,6 @@ fn two_builders_from_one_shared_stay_independent_per_workspace() {
 
     // Both still share the one process-wide `Shared`.
     assert!(Arc::ptr_eq(&a.shared, &b.shared));
-}
-
-/// Loading a second workspace must not open a second memory service: the
-/// service lives on `Shared`, so every `Builder` built from one `Shared`
-/// sees the identical `Arc`.
-#[test]
-fn two_builders_from_one_shared_use_the_same_memory_service() {
-    let shared_root = tempfile::tempdir().expect("shared root");
-    let workspace_a = tempfile::tempdir().expect("workspace a");
-    let workspace_b = tempfile::tempdir().expect("workspace b");
-    let shared = shared(shared_root.path());
-
-    let a = builder_for(Arc::clone(&shared), workspace_a.path());
-    let b = builder_for(Arc::clone(&shared), workspace_b.path());
-
-    assert!(Arc::ptr_eq(&a.memory.service, &b.memory.service));
 }
 
 fn with_bash(builder: &mut Builder, root: &Path) {

@@ -163,29 +163,7 @@ impl Builder {
         workspace_instructions: &str,
         redactor: &Redactor,
     ) -> Vec<String> {
-        let mut instructions = vec![redactor.redact_string(workspace_instructions)];
-        if !self.memory.external() && self.config.memory.enabled != Some(false) {
-            match self
-                .memory
-                .service
-                .standing_records(&self.memory.user_scope)
-            {
-                Ok(records) => {
-                    instructions.extend(records.into_iter().map(|record| {
-                        serde_json::json!({
-                            "constraint_only": true, "source": "accepted_standing_user_memory",
-                            "id": record.id, "revision": record.revision, "kind": record.kind,
-                            "key": record.key, "text": redactor.redact_string(&record.text),
-                        })
-                        .to_string()
-                    }));
-                }
-                Err(error) if error.kind == crate::memory::ErrorKind::Disabled => {}
-                Err(_) => instructions
-                    .push(crate::approval::reviewer::STANDING_CONSTRAINTS_UNAVAILABLE.into()),
-            }
-        }
-        instructions
+        vec![redactor.redact_string(workspace_instructions)]
     }
 
     pub fn boundary_allows_dynamic(&self, runtime: Option<&Runtime>) -> bool {

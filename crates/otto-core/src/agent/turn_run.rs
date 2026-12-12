@@ -1,9 +1,8 @@
 //! `Agent` entry points and the body of one admitted turn.
 
 use super::budget::HolderHandle;
-use super::memory::live::RecallSink;
+use super::memory::live::{LiveRecall, RecallOutcome, RecallSink};
 use super::step_control::StepControl;
-use super::workspace_recall::TurnRecallEvidence;
 use super::*;
 use crate::session::{MEMORY_RECALL_CUSTOM_TYPE, encode_memory_recall};
 
@@ -515,7 +514,7 @@ impl<P: Provider, T: ToolExecutor, S: Session> Agent<P, T, S> {
             progress: ProgressGuard::new(self.options.progress),
             ..RunDispatchState::default()
         };
-        let mut recall = TurnRecallEvidence::default();
+        let mut recall = RecallOutcome::NotRun;
         self.replay_pending_calls(emit, &mut state, control).await?;
         if let Some(limit) = state.tool_call_limit_hit {
             return Err(self.fail(emit, AgentError::ToolCallLimit(limit)));
@@ -606,7 +605,10 @@ impl<P: Provider, T: ToolExecutor, S: Session> Agent<P, T, S> {
                 );
             }
             if let (Some(sink), Some(message_id)) = (local_recall, recall_message) {
-                self.publish_local_recall(sink, message_id, recall.status, &state.recalled);
+                sink(LiveRecall {
+                    message_id,
+                    outcome: recall,
+                });
             }
             if !followup
                 && let Err(source) = self
@@ -645,13 +647,7 @@ impl<P: Provider, T: ToolExecutor, S: Session> Agent<P, T, S> {
             let step = StepControl::new(control, holder.clone());
             steering.arm(step.cancellation_token());
             let provider_step = self
-                .dispatch_normal_provider_step(
-                    emit,
-                    &mut state,
-                    &mut recall,
-                    &system_context,
-                    &step,
-                )
+                .dispatch_normal_provider_step(emit, &mut state, &system_context, &step)
                 .await;
             steering.disarm();
             let response = match provider_step {

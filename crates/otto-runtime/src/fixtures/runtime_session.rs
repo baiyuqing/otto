@@ -215,7 +215,6 @@ impl Runtime {
         {
             failure.get_or_insert_with(|| format!("close memory: {error}"));
         }
-        let _ = self.builder.memory.service.close();
         match failure {
             None => Ok(()),
             Some(message) => Err(format!("close: {}", self.redact(&message))),

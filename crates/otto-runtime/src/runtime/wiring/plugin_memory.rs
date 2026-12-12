@@ -3,8 +3,8 @@
 use super::*;
 
 impl Builder {
-    /// The memory client of one runner. The file store and an injected
-    /// extension share the client opened at startup; a plugin source starts
+    /// The memory client of one runner. An injected extension
+    /// shares the client opened at startup; a plugin source starts
     /// the package's memory command here, where the runner's plugin runtime
     /// exists. A failure is an error when the source is `required`, otherwise
     /// a warning and no memory.
@@ -49,7 +49,7 @@ impl Builder {
             .await?;
         let grant = otto_core::memory::LearningGrant {
             scopes: vec![
-                neutral_scope(&self.memory.user_scope),
+                self.memory.user_scope(),
                 neutral_scope(&self.workspace_scope),
             ],
             input_classes: ["message", "tool_result", "explicit_memory"]

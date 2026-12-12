@@ -53,32 +53,6 @@ fn project_authority_cannot_redirect_secrets_or_enable_untrusted_processes() {
     );
 }
 #[test]
-fn removed_memory_remote_table_fails_in_every_layer_with_the_source_name() {
-    for layer in [Layer::User, Layer::Shared, Layer::Local] {
-        let error = Merged::default()
-            .add(
-                "[memory.remote]\nurl='https://host.test'",
-                "host.toml",
-                layer,
-                true,
-            )
-            .unwrap_err()
-            .to_string();
-        assert!(
-            error.starts_with("host.toml: [memory.remote] was removed:"),
-            "{error}"
-        );
-    }
-    let error = Merged::default()
-        .add("[server]\nremote=1", "host.toml", Layer::User, true)
-        .unwrap_err()
-        .to_string();
-    assert!(
-        error.starts_with("invalid configuration in host.toml at line"),
-        "{error}"
-    );
-}
-#[test]
 fn arrays_replace_including_empty_and_named_entries_can_disable() {
     let mut m = Merged::default();
     m.add(

@@ -81,7 +81,6 @@ async fn extension_conformance() {
         .join("\n");
     assert!(content.contains("neutral external memory"), "{content}");
     assert!(content.contains(otto_core::agent::memory::MEMORY_CONTEXT_PREAMBLE));
-    assert!(!content.contains(otto_core::agent::memory::STANDING_CONTEXT_PREAMBLE));
     let tools = request["tools"].as_array().unwrap();
     assert!(!tools.iter().any(|tool| {
         ["remember", "forget"].contains(&tool["function"]["name"].as_str().unwrap_or_default())

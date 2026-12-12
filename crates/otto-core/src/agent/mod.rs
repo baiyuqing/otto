@@ -39,6 +39,7 @@ pub mod hooks;
 mod image_input;
 pub mod inbox;
 pub mod memory;
+mod memory_message_evidence;
 pub mod memory_retraction;
 mod memory_step;
 pub mod oneshot;
@@ -58,7 +59,6 @@ pub mod summary_validate;
 mod tool_dispatch;
 mod tool_result_usage;
 mod turn_run;
-mod workspace_recall;
 
 /// The built-in task `/init` submits through the ordinary agent turn.
 pub const INIT_PROMPT: &str = "Create an AGENTS.md contributor guide for this repository. First \
@@ -222,7 +222,7 @@ pub struct Agent<P, T, S> {
     /// The memory block the last user turn recalled, for the context report.
     last_memory_context: std::sync::Mutex<String>,
     /// Context sections and local recall evidence from the same guarded handoff.
-    last_sent_request: std::sync::Mutex<Option<sent_request::SentOrdinaryRequest>>,
+    last_sent_request: std::sync::Mutex<Option<Arc<context_report::SentRequest>>>,
     tool_result_usage: std::sync::Mutex<tool_result_usage::ToolResultTracker>,
     hook_turn_id: std::sync::Mutex<String>,
     /// Messages appended during the current hooked run; `None` when no hooks are active.
@@ -332,7 +332,7 @@ impl<P: Provider, T: ToolExecutor, S: Session> Agent<P, T, S> {
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner)
             .as_ref()
-            .map(|entry| Arc::clone(&entry.context));
+            .map(Arc::clone);
         let settings = &self.options.compaction;
         let compaction_threshold = match automatic_compaction_triggers(settings) {
             Some((working, _)) if settings.auto => working,

@@ -1,23 +1,13 @@
-//! The typed error of the memory management requests.
+//! The error of the management requests.
 //!
-//! Frontends that print text keep the exact message through `Display`; the
-//! HTTP frontend maps [`ManagementErrorKind`] to a status code instead of
-//! parsing the message.
+//! Frontends that print text keep the exact message through `Display`.
 
-use crate::memory;
-
-/// What a client can do about a failed memory management request.
+/// What a client can do about a failed management request.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ManagementErrorKind {
-    /// Memory is disabled, closed, busy or not wired for this session.
+    /// Memory is not wired for this session.
     Unavailable,
-    /// The selected memory source manages its own records.
-    Unsupported,
-    /// The record, revision or candidate does not exist in the session scopes.
-    NotFound,
-    /// The record moved to another revision, or the candidate was decided.
-    Conflict,
-    /// The request or its cursor is malformed or rejected by validation.
+    /// The request or its arguments are malformed.
     Invalid,
     /// Anything else; the message is for operators, not clients.
     Internal,
@@ -40,10 +30,6 @@ impl ManagementError {
     pub fn unavailable() -> Self {
         Self::new(ManagementErrorKind::Unavailable, "memory is not available")
     }
-
-    pub fn not_found(message: impl Into<String>) -> Self {
-        Self::new(ManagementErrorKind::NotFound, message)
-    }
 }
 
 impl std::fmt::Display for ManagementError {
@@ -53,25 +39,3 @@ impl std::fmt::Display for ManagementError {
 }
 
 impl std::error::Error for ManagementError {}
-
-impl From<memory::Error> for ManagementError {
-    fn from(error: memory::Error) -> Self {
-        use memory::ErrorKind as Store;
-        let kind = match error.kind {
-            Store::Disabled
-            | Store::Unavailable
-            | Store::Closed
-            | Store::PersistenceDisabled
-            | Store::Busy => ManagementErrorKind::Unavailable,
-            Store::Unsupported => ManagementErrorKind::Unsupported,
-            Store::NotFound => ManagementErrorKind::NotFound,
-            Store::Conflict => ManagementErrorKind::Conflict,
-            Store::InvalidRequest
-            | Store::InvalidCursor
-            | Store::InvalidRecord
-            | Store::SensitiveMemory => ManagementErrorKind::Invalid,
-            _ => ManagementErrorKind::Internal,
-        };
-        Self::new(kind, error.to_string())
-    }
-}

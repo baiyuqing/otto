@@ -261,10 +261,6 @@ impl<'a> Repl<'a> {
                     .await?;
                     Some(false)
                 }
-                "memory" => {
-                    self.memory_command(args)?;
-                    Some(false)
-                }
                 "remember" => {
                     self.remember_command(args)?;
                     Some(false)

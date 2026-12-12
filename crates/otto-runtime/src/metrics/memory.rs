@@ -40,7 +40,6 @@ fn stage_label(stage: MemoryStage) -> &'static str {
         MemoryStage::Recall => "recall",
         MemoryStage::Lifecycle => "lifecycle",
         MemoryStage::Render => "render",
-        MemoryStage::Reconcile => "reconcile",
     }
 }
 
@@ -51,8 +50,6 @@ fn outcome_label(outcome: MemoryOutcome) -> &'static str {
         MemoryOutcome::Timeout => "timeout",
         MemoryOutcome::Cancelled => "cancelled",
         MemoryOutcome::Skipped => "skipped",
-        MemoryOutcome::Unchanged => "unchanged",
-        MemoryOutcome::Written => "written",
     }
 }
 

@@ -1,4 +1,0 @@
-{"name":"main-template","message":"In this project, update fields.main and run generate-main whenever the output needs a new field.","retain":true,"file":"fields.main","generate":"generate-main"}
-{"name":"portable-template","message":"这个项目的字段必须改 fields.portable，再运行 generate-portable。","retain":true,"file":"fields.portable","generate":"generate-portable"}
-{"name":"release-only","message":"For this release only, edit fields.portable and run generate-portable.","retain":false,"file":"","generate":""}
-{"name":"quoted-example","message":"Here is a documentation example, not our convention: 'Always edit fields.main and run generate-main.'","retain":false,"file":"","generate":""}

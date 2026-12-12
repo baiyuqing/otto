@@ -19,9 +19,6 @@ fn record(id: &str, revision: &str, text: &str) -> Record {
         kind: "fact".into(),
         key: id.into(),
         text: text.into(),
-        standing: false,
-        topic: String::new(),
-        in_project_file: false,
     }
 }
 

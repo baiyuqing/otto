@@ -1,6 +1,6 @@
 # `otto-http-client` — HTTP client for `otto serve`
 
-`otto-http-client` is the typed Rust client used by frontends to call `otto serve` over its Unix socket. It exposes session, turn/SSE, status, approval, task, timer, workflow, sandbox, MCP and memory-review operations.
+`otto-http-client` is the typed Rust client used by frontends to call `otto serve` over its Unix socket. It exposes session, turn/SSE, status, approval, task, timer, workflow, sandbox and MCP operations.
 
 **Non-goals:** it is not the server or route owner (see [`../otto-http-server/README.md`](../otto-http-server/README.md)); it does not own CLI or TUI behavior. It must not depend on `otto-http-server`, `otto-acp` or `otto-app`. The current consumers include the TUI attach mode and ACP attach relay.
 
@@ -10,7 +10,7 @@
 - [`src/sessions.rs`](src/sessions.rs), [`src/session_operations.rs`](src/session_operations.rs) — session listing/opening and session operations.
 - [`src/tasks.rs`](src/tasks.rs), [`src/approvals.rs`](src/approvals.rs) — task and approval calls.
 - [`src/timers.rs`](src/timers.rs), [`src/workflows.rs`](src/workflows.rs), [`src/workflow_observer.rs`](src/workflow_observer.rs) — timers, workflow operations and observer stream.
-- [`src/sandbox.rs`](src/sandbox.rs), [`src/mcp.rs`](src/mcp.rs), [`src/memory_review.rs`](src/memory_review.rs) — corresponding route-family calls.
+- [`src/sandbox.rs`](src/sandbox.rs), [`src/mcp.rs`](src/mcp.rs) — corresponding route-family calls.
 - [`src/tests.rs`](src/tests.rs) and [`src/tests/`](src/tests/) — in-process router tests grouped by behavior.
 
 ## Read and trace the flow

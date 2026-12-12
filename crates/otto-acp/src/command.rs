@@ -17,7 +17,7 @@ use otto_core::wire::events::WireCompaction;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(super) enum Command<'a> {
-    Memory { name: &'a str, args: &'a str },
+    Remember { args: &'a str },
     Context,
     Permissions { args: &'a str },
     Compact { focus: &'a str },
@@ -29,15 +29,10 @@ pub(super) enum Command<'a> {
 /// `Some` when the whole prompt is one of the supported slash commands.
 pub(super) fn parse(text: &str) -> Option<Command<'_>> {
     let text = text.trim_end();
-    for name in ["memory", "remember"] {
-        if let Some(rest) = text.strip_prefix(&format!("/{name}"))
-            && (rest.is_empty() || rest.starts_with(char::is_whitespace))
-        {
-            return Some(Command::Memory {
-                name,
-                args: rest.trim(),
-            });
-        }
+    if let Some(rest) = text.strip_prefix("/remember")
+        && (rest.is_empty() || rest.starts_with(char::is_whitespace))
+    {
+        return Some(Command::Remember { args: rest.trim() });
     }
     // `/auto` is a hidden alias of `/permissions`.
     if let Some(rest) = text
@@ -317,20 +312,14 @@ mod tests {
     }
 
     #[test]
-    fn memory_commands_are_local_even_when_invalid_and_never_match_prefixes() {
-        for input in [
-            "/memory list",
-            "/memory invalid",
-            "/memory",
-            "/remember text",
-            "/remember",
-        ] {
+    fn remember_is_local_even_when_invalid_and_never_matches_prefixes() {
+        for input in ["/remember text", "/remember"] {
             assert!(
-                matches!(parse(input), Some(Command::Memory { .. })),
+                matches!(parse(input), Some(Command::Remember { .. })),
                 "{input}"
             );
         }
-        for input in ["/memoryx list", "/remembered text", "please /memory list"] {
+        for input in ["/memory list", "/remembered text", "please /remember text"] {
             assert!(parse(input).is_none(), "{input}");
         }
     }

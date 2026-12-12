@@ -20,7 +20,6 @@ pub(crate) mod bash_output;
 pub mod edit;
 pub mod goal;
 pub mod mcp;
-pub mod memory;
 pub mod memory_service;
 pub mod models;
 pub mod otto;

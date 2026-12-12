@@ -8,9 +8,7 @@ use otto_core::approval::{Request, ReviewAssessment, ReviewOutcome, RiskLevel, U
 use otto_core::tool::ToolExecutor;
 use tokio_util::sync::CancellationToken;
 
-use crate::approval::reviewer::{
-    MAX_INPUT_BYTES, ReviewContext, ReviewProvider, STANDING_CONSTRAINTS_UNAVAILABLE,
-};
+use crate::approval::reviewer::{MAX_INPUT_BYTES, ReviewContext, ReviewProvider};
 use crate::runtime::builder::{ProviderClient, SharedSession};
 use otto_platform::deadline::{Control, Deadline};
 
@@ -64,13 +62,6 @@ impl<T: ToolExecutor + Send + Sync + 'static> ReviewProvider for SessionReviewer
     ) -> std::result::Result<ReviewAssessment, String> {
         if context.trusted_user_messages.is_empty() {
             return Err("Original user authorization evidence is missing.".into());
-        }
-        if context
-            .instructions
-            .iter()
-            .any(|instruction| instruction == STANDING_CONSTRAINTS_UNAVAILABLE)
-        {
-            return Err(STANDING_CONSTRAINTS_UNAVAILABLE.into());
         }
         if let Ok(details) = serde_json::from_str::<serde_json::Value>(&request.subject.details) {
             let missing_files = details

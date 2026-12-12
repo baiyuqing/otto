@@ -123,8 +123,7 @@ pub(super) fn initialize_result() -> Reply {
         .session_capabilities(SessionCapabilities::new().list(SessionListCapabilities::new()))
         .meta(serde_json::Map::from_iter([(
             "otto".to_string(),
-            json!({"memoryReview": true,
-                "approvalDialogue":true,
+            json!({"approvalDialogue":true,
                 "channelContext": true,
                 "taskControl": true,
                 "scheduleDelivery": true,

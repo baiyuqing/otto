@@ -7,15 +7,14 @@
 
 use std::collections::BTreeMap;
 
+use otto_core::memory::Operation;
 use otto_core::model::ToolDefinition;
 use otto_runtime::runtime::verification::verification_definition;
 use otto_runtime::subagent::tools::tool_definitions as agent_tool_definitions;
 use otto_runtime::tool::Tool;
 use otto_runtime::tool::bash::process_definition;
 use otto_runtime::tool::edit::edit_definition;
-use otto_runtime::tool::memory::{
-    forget_definition, memory_search_definition, remember_definition,
-};
+use otto_runtime::tool::memory_service::service_definition;
 use otto_runtime::tool::models::list_models_definition;
 use otto_runtime::tool::read::read_definition;
 use otto_runtime::tool::skill::skill_definition;
@@ -61,9 +60,9 @@ fn every_tool_schema_matches_the_recorded_schema() {
         edit_definition(),
         skill_definition(),
         process_definition(),
-        memory_search_definition(),
-        remember_definition(),
-        forget_definition(),
+        service_definition(Operation::Recall),
+        service_definition(Operation::Remember),
+        service_definition(Operation::Forget),
         list_models_definition(),
         verification_definition(),
         fetch_definition(),

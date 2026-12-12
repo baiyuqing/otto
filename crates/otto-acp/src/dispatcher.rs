@@ -264,12 +264,6 @@ impl Dispatcher {
                     connection.reply(id, reply);
                 });
             }
-            memory::PENDING_METHOD | memory::REVIEW_METHOD => {
-                self.tasks.spawn(async move {
-                    let reply = connection.memory_request(&method, params).await;
-                    connection.reply(id, reply);
-                });
-            }
             _ => connection.reply(
                 id,
                 Err(error(METHOD_NOT_FOUND, format!("unknown method {method}"))),

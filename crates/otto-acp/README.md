@@ -11,7 +11,7 @@
 - [`src/local_session.rs`](src/local_session.rs), [`src/session_lifecycle.rs`](src/session_lifecycle.rs), [`src/session_notices.rs`](src/session_notices.rs) — local session setup/lifecycle and outward notifications.
 - [`src/prompt_slot.rs`](src/prompt_slot.rs), [`src/prompt_turns.rs`](src/prompt_turns.rs) — prompt admission, turn execution, steering and queue coordination.
 - [`src/approval.rs`](src/approval.rs), [`src/shared_approval.rs`](src/shared_approval.rs) — permission requests and shared approval behavior.
-- [`src/memory.rs`](src/memory.rs), [`src/schedule.rs`](src/schedule.rs), [`src/update.rs`](src/update.rs) — memory and schedule operations and ACP updates.
+- [`src/schedule.rs`](src/schedule.rs), [`src/update.rs`](src/update.rs) — schedule operations and ACP updates.
 - [`src/attach.rs`](src/attach.rs) — relay to `otto serve` using `otto-http-client`; attached requests pass workspace admission/canonicalization to the server.
 - [`src/channel_tests.rs`](src/channel_tests.rs), [`src/prompt_slot_tests.rs`](src/prompt_slot_tests.rs), [`src/schedule/tests.rs`](src/schedule/tests.rs) — focused unit tests.
 

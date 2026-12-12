@@ -8,9 +8,8 @@ impl Controller {
         &self.builder.auth_path
     }
 
-    /// The process-wide memory service, its user scope, and the recall
-    /// limits. `/memory` and `/remember` read them through
-    /// `Controller::memory_manager`.
+    /// The process-wide memory source and the recall limits. `/remember`
+    /// reads them.
     pub(crate) fn memory_wiring(&self) -> &crate::runtime::wiring::MemoryWiring {
         &self.builder.memory
     }
@@ -33,12 +32,6 @@ impl Controller {
     ) -> otto_core::memory::MemoryContext {
         self.builder
             .memory_context(origin, Some(self.info().session_id))
-    }
-
-    /// This session's memory workspace scope, unlike `memory_wiring`'s
-    /// process-wide service and user scope.
-    pub(crate) fn workspace_memory_scope(&self) -> &crate::memory::Scope {
-        &self.builder.workspace_scope
     }
 
     /// The runner currently in force. `/tasks` and `/task` read its sub-agent

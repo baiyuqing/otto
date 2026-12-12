@@ -43,7 +43,7 @@ pub use agents::{Agents, AgentsRuntime, resolve_agents};
 pub use approval::ApprovalConfig;
 pub use failover::{Failover, FailoverRuntime, resolve_failover};
 pub use mcp::{Mcp, McpAuth, McpRuntime, McpServer, McpServerRuntime, McpTransport, resolve_mcp};
-pub use memory::{Memory, MemoryRuntime, MemoryTurso, resolve_memory};
+pub use memory::{Memory, MemoryRuntime, resolve_memory};
 pub use model_limits::ModelLimits;
 pub use model_selector::ModelSelector;
 pub use plugins::{PluginBindings, Plugins};
@@ -221,34 +221,13 @@ pub fn parse(text: &str) -> Result<File, ConfigError> {
             Ok(file)
         }
         Err(err) => {
-            if let Some(removed) = removed_table_error(text, &err) {
-                Err(ConfigError::new(removed))
-            } else if err.message().contains("unknown field") {
+            if err.message().contains("unknown field") {
                 Err(ConfigError::new(format!("unknown field: {err}")))
             } else {
                 Err(ConfigError::new(err.to_string()))
             }
         }
     }
-}
-
-/// The migration message when `err` rejects the `[memory.remote]` table that
-/// earlier releases accepted. Only a table that the document really holds
-/// matches, so an unrelated `remote` key keeps the generic error.
-pub(crate) fn removed_table_error(text: &str, err: &toml::de::Error) -> Option<&'static str> {
-    if !err.message().starts_with("unknown field `remote`") {
-        return None;
-    }
-    let table = toml::from_str::<toml::Table>(text).ok()?;
-    let memory_has_remote = table
-        .get("memory")
-        .and_then(toml::Value::as_table)
-        .is_some_and(|memory| memory.contains_key("remote"));
-    memory_has_remote.then_some(concat!(
-        "[memory.remote] was removed: install the external memory service as an Otto plugin, ",
-        "such as otto-mem (https://github.com/baiyuqing/otto-mem), set backend = \"plugin:otto-mem\" ",
-        "in [memory], bind its token under [plugins.bindings.otto-mem], and delete [memory.remote] from config.toml"
-    ))
 }
 
 /// Sets the top-level `default_model` of `content` to the selector `model`,
@@ -318,15 +297,6 @@ mod tests {
             assert!(message.starts_with("unknown field:"), "{message}");
             assert!(message.contains(&format!("`{name}`")), "{message}");
         }
-    }
-
-    #[test]
-    fn removed_memory_remote_table_gets_a_specific_error() {
-        let text = parse("[memory.remote]\nurl = \"https://mem.example\"\n")
-            .expect_err("memory.remote is removed")
-            .to_string();
-        assert!(text.starts_with("[memory.remote] was removed:"), "{text}");
-        assert!(text.contains("[plugins.bindings.otto-mem]"), "{text}");
     }
 
     #[test]

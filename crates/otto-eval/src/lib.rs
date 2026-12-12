@@ -9,7 +9,6 @@ use std::io::Write;
 
 pub mod eval_command;
 pub mod memory_eval_command;
-mod project_conventions;
 
 /// Writes `otto: {message}\n` to `stderr` and returns exit code 1. It has the same output
 /// format and return code as `otto-app`'s `run::fail`.

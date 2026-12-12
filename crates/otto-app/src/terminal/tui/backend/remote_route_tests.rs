@@ -200,25 +200,6 @@ fn management(request: otto_runtime::app::management::Request) -> Request {
 }
 
 #[tokio::test]
-async fn workspace_memory_attach_declines_before_any_http_request() {
-    let (remote, log, _dir) = serve_stand_in();
-    for request in [
-        Request::WorkspaceMemoryPage(None),
-        Request::WorkspaceMemoryQuery { sent_at: 1 },
-        Request::WorkspaceMemoryDetail {
-            id: "record".into(),
-            revision: "1".into(),
-        },
-    ] {
-        assert_eq!(
-            run(&remote, request).await.unwrap_err(),
-            WORKSPACE_MEMORY_LOCAL_ONLY
-        );
-    }
-    assert!(log.lock().unwrap().is_empty());
-}
-
-#[tokio::test]
 async fn attached_workflow_reads_send_the_session_workspace_and_preserve_wire_values() {
     let (remote, log, _dir) = serve_stand_in();
     let Reply::WorkflowRuns(list) = run(&remote, Request::WorkflowRuns { limit: 100 })

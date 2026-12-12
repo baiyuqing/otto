@@ -13,7 +13,7 @@
 - [`src/workspaces.rs`](src/workspaces.rs), [`src/workspace_factory.rs`](src/workspace_factory.rs), [`src/fs.rs`](src/fs.rs), [`src/diff.rs`](src/diff.rs) — workspace selection, construction and filesystem-facing operations.
 - [`src/approvals.rs`](src/approvals.rs), [`src/tasks.rs`](src/tasks.rs), [`src/task_control.rs`](src/task_control.rs), [`src/agents.rs`](src/agents.rs) — approval and task/agent routes.
 - [`src/workflows.rs`](src/workflows.rs), [`src/workflow_observer.rs`](src/workflow_observer.rs), [`src/timers.rs`](src/timers.rs), [`src/schedule.rs`](src/schedule.rs) — workflow, timer and schedule endpoints.
-- [`src/memory_routes.rs`](src/memory_routes.rs), [`src/memory_dto.rs`](src/memory_dto.rs), [`src/mcp.rs`](src/mcp.rs), [`src/skills.rs`](src/skills.rs), [`src/sandbox.rs`](src/sandbox.rs), [`src/config_routes.rs`](src/config_routes.rs) — supporting API route families and their DTOs.
+- [`src/mcp.rs`](src/mcp.rs), [`src/skills.rs`](src/skills.rs), [`src/sandbox.rs`](src/sandbox.rs), [`src/config_routes.rs`](src/config_routes.rs) — supporting API route families and their DTOs.
 - [`src/tests.rs`](src/tests.rs), [`src/tests/`](src/tests/) and [`src/turn/tests.rs`](src/turn/tests.rs) — route, listener, event and behavior tests.
 
 ## Read and trace the flow

@@ -95,12 +95,12 @@ mod tests {
     }
 
     #[test]
-    fn a_prefix_matches_memory_and_memory_trend_commands() {
+    fn a_prefix_matches_memory_trend_and_remember_commands() {
         let names: Vec<&str> = matching_slash_commands("/mem")
             .iter()
             .map(|c| c.name)
             .collect();
-        assert_eq!(names, ["/memory-trend", "/memory"]);
+        assert_eq!(names, ["/memory-trend"]);
     }
 
     #[test]

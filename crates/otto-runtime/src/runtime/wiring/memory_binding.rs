@@ -8,12 +8,7 @@ impl Builder {
         origin: otto_core::memory::Origin,
         session_id: Option<String>,
     ) -> otto_core::memory::MemoryContext {
-        let user = self
-            .memory
-            .extension
-            .as_ref()
-            .map(|extension| extension.user_scope.clone())
-            .unwrap_or_else(|| neutral_scope(&self.memory.user_scope));
+        let user = self.memory.user_scope();
         let workspace = neutral_scope(&self.workspace_scope);
         let organization_id = self
             .memory
@@ -39,133 +34,20 @@ impl Builder {
         }
     }
 
-    /// The memory tools, in the order they are registered.
-    pub(crate) fn memory_tools(
-        &self,
-        max_output: usize,
-        advisor: Option<Arc<crate::memory::advice::Advisor>>,
-        turn: Option<(
-            Arc<dyn otto_session::SessionHandle>,
-            Arc<otto_session::origin::TurnOrigin>,
-        )>,
-        learning: Option<crate::tool::memory::project_learning::ProjectLearning>,
-    ) -> Vec<Box<dyn Tool + Send + Sync>> {
-        if self.memory.external() {
-            return self
-                .memory
-                .client
-                .as_ref()
-                .map(|client| {
-                    crate::tool::memory_service::tools(
-                        client.clone(),
-                        self.memory_context(otto_core::memory::Origin::Model, None),
-                        max_output,
-                    )
-                })
-                .unwrap_or_default();
-        }
-        let scopes = vec![self.memory.user_scope.clone(), self.workspace_scope.clone()];
-        let mut remember = RememberTool::new(
-            Arc::clone(&self.memory.service),
-            self.memory.user_scope.clone(),
-            self.workspace_scope.clone(),
-        );
-        let mut forget = ForgetTool::new(Arc::clone(&self.memory.service), scopes.clone());
-        let mut search =
-            MemorySearchTool::new(Arc::clone(&self.memory.service), scopes, max_output);
-        forget.project_learning = learning.clone();
-        remember.project_learning = learning;
-        if let Some((session, origin)) = turn {
-            let session_id = session.header().id;
-            remember = remember.with_turn_context(&session_id, Arc::clone(&origin));
-            forget = forget.with_turn_context(session_id, origin);
-            search.session = Some(session);
-            let storage = self.storage.clone();
-            let root = self.session_root.clone();
-            let workspace = self.workspace_path.clone();
-            search.source_status = Some(Box::new(move |id| {
-                let Ok(rows) = storage.sessions().list_for_delete(&root, &workspace) else {
-                    return "unavailable";
-                };
-                let mut found = rows.iter().filter(|s| s.id == id);
-                match (found.next(), found.next()) {
-                    (None, _) => "missing",
-                    (Some(_), Some(_)) => "ambiguous",
-                    (Some(row), None) if row.archived => "archived",
-                    _ => "available",
-                }
-            }));
-        }
-        vec![
-            Box::new(search),
-            Box::new(remember.with_advisor(advisor)),
-            Box::new(forget),
-        ]
-    }
-
-    /// The advisor that adds review hints to memory candidates: the auxiliary
-    /// Jev model when `TYPESAFE_API_KEY` is non-empty, otherwise the session
-    /// model through `agent`, a tool-less agent over the runner's provider.
-    /// `None` when memory is unusable.
-    pub fn advisor(
-        &self,
-        agent: super::super::builder::AdviceAgent,
-        model: &str,
-        usage: Option<crate::usage::Collector>,
-    ) -> Option<Arc<crate::memory::advice::Advisor>> {
-        if !self.memory.usable || self.memory.external() {
-            return None;
-        }
-        let backend = self.advice_backend(agent, model, usage);
-        Some(Arc::new(crate::memory::advice::Advisor::new(
-            backend,
-            self.memory.advice_audit.clone(),
-        )))
-    }
-
-    /// The generator behind `/memory propose`, over the same kind of backend
-    /// as [`Self::advisor`] and the same audit log. `None` when memory is
-    /// unusable or external.
-    pub(crate) fn proposal_generator(
-        &self,
-        agent: super::super::builder::AdviceAgent,
-        model: &str,
-        usage: Option<crate::usage::Collector>,
-    ) -> Option<Arc<crate::memory::proposals::Generator>> {
-        if !self.memory.usable || self.memory.external() {
-            return None;
-        }
-        let backend = self.advice_backend(agent, model, usage);
-        Some(Arc::new(crate::memory::proposals::Generator::new(
-            backend,
-            self.memory.advice_audit.clone(),
-        )))
-    }
-
-    /// The auxiliary Jev backend when `TYPESAFE_API_KEY` is non-empty,
-    /// otherwise the session model through `agent`.
-    fn advice_backend(
-        &self,
-        agent: super::super::builder::AdviceAgent,
-        model: &str,
-        usage: Option<crate::usage::Collector>,
-    ) -> Box<dyn crate::decision::Backend> {
-        let key = self
-            .environment
-            .get("TYPESAFE_API_KEY")
-            .map_or("", String::as_str);
-        if key.is_empty() {
-            Box::new(super::super::advice::SessionBackend::new(
-                agent,
-                model.to_owned(),
-                usage,
-            ))
-        } else {
-            Box::new(crate::decision::jev::Jev::new(
-                crate::typesafe::BASE_URL,
-                key,
-            ))
-        }
+    /// The memory tools of the selected plugin or extension source. Empty
+    /// when no client is available.
+    pub(crate) fn memory_tools(&self, max_output: usize) -> Vec<Box<dyn Tool + Send + Sync>> {
+        self.memory
+            .client
+            .as_ref()
+            .map(|client| {
+                crate::tool::memory_service::tools(
+                    client.clone(),
+                    self.memory_context(otto_core::memory::Origin::Model, None),
+                    max_output,
+                )
+            })
+            .unwrap_or_default()
     }
 
     /// Whether memory tools belong in this build. The boundary half of the
@@ -176,31 +58,14 @@ impl Builder {
 }
 
 impl Builder {
-    /// Binds the memory service for one session.
-    pub(crate) fn bind_memory(&self) -> Result<Binding, BuildError> {
-        self.memory
-            .service
-            .bind(BindOptions {
-                scopes: vec![self.memory.user_scope.clone(), self.workspace_scope.clone()],
-                default_write_scope: self.workspace_scope.clone(),
-                ..BindOptions::default()
-            })
-            .map_err(|error| format!("bind memory: {error}"))
-    }
-
     /// Binds the memory source of the runner for one session. `client` is the
-    /// runner's client; it is ignored for the file store.
+    /// runner's client.
     pub(crate) fn bind_selected_memory(
         &self,
         session_id: String,
         client: Option<Arc<crate::memory::client::Client>>,
     ) -> Result<Option<Arc<dyn otto_core::agent::memory::MemoryRecall + Send + Sync>>, BuildError>
     {
-        if !self.memory.external() {
-            return Ok(Some(Arc::new(self.bind_memory()?.with_reconcile_observer(
-                crate::metrics::memory_observer(self.logger.clone()),
-            ))));
-        }
         Ok(client.map(|client| {
             let observes = client.mode() == otto_core::memory::AuthorizationMode::DelegatedLearning
                 && client
@@ -231,7 +96,7 @@ impl Builder {
                 .map(crate::tool::memory_service::service_definition)
                 .collect();
         }
-        self.memory_tools(max_output, None, None, None)
+        self.memory_tools(max_output)
             .iter()
             .map(|tool| tool.definition())
             .collect()

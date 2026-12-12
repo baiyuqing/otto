@@ -31,21 +31,6 @@ fn main() -> std::process::ExitCode {
     }
     // First, while the process has one thread: no child may inherit the token.
     otto_app::resume_token::capture();
-    // The read-only trial must not construct a runtime or start signal tasks.
-    let mut args = std::env::args_os().skip(1);
-    if passphrase.is_none()
-        && args.next().is_some_and(|arg| arg == "memory")
-        && args.next().is_some_and(|arg| arg == "recall-trial")
-    {
-        let home = std::env::var_os("HOME");
-        let code = otto_app::memory_command::recall_trial::run(
-            args.next().is_some(),
-            home.as_deref(),
-            &mut std::io::stdout(),
-            &mut std::io::stderr(),
-        );
-        return std::process::ExitCode::from(u8::try_from(code).unwrap_or(1));
-    }
     // Release builds abort on panic, so `Drop` cleanup does not run; see the module.
     otto_app::panic_cleanup::install();
     let runtime = match tokio::runtime::Builder::new_multi_thread()

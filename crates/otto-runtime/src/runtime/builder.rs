@@ -228,9 +228,6 @@ impl RequestSizer for ScriptedSizer {
 pub struct Runner {
     /// The memory client of this runner; `/remember` uses it.
     pub(crate) memory_client: Option<Arc<crate::memory::client::Client>>,
-    /// The lifecycle proposal generator over the advice backend; `/memory
-    /// propose` uses it. Absent without a usable native memory store.
-    pub(crate) memory_proposals: Option<Arc<crate::memory::proposals::Generator>>,
     authorization_run: Arc<Mutex<String>>,
     approvals: Option<(Arc<crate::approval::Service>, otto_core::approval::Scope)>,
     /// Reviewer registered for this runner; `close` unregisters it.
@@ -261,16 +258,12 @@ pub struct Runner {
     /// Exact passive-presentation origin for the current logical user turn.
     /// Unlike scheduling, a wake turn clears this instead of inheriting it.
     pub(crate) presentation_origin: Arc<otto_session::origin::TurnOrigin>,
-    pub(crate) project_input: Option<Arc<crate::tool::memory::project_learning::ProjectInput>>,
     /// The session's most recent root turn budget, shared with every runner of
     /// the session (see `session_resources`).
     pub(crate) budget: Arc<otto_core::agent::budget::SessionBudgetCell>,
     /// The policy a root turn of this runner starts with.
     pub(crate) budget_policy: otto_core::agent::budget::BudgetPolicy,
 }
-
-/// The tool-less agent behind the session-model advice backend.
-pub(crate) type AdviceAgent = Agent<ProviderClient, Registry, SharedSession>;
 
 /// Everything the composition root builds once per process, independent of
 /// any one workspace: config, environment, provider-runtime inputs, auth,

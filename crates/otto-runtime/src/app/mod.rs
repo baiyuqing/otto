@@ -81,8 +81,6 @@ pub mod management;
 pub mod task_control;
 pub mod turn_queue;
 
-/// Fixed, content-free frontend notice for a successful memory proposal.
-pub const MEMORY_REVIEW_AVAILABLE: &str = "Memory review available. Run /memory review.";
 mod encrypted_transcripts;
 mod inspection;
 mod lifecycle;
@@ -102,7 +100,6 @@ mod task_observer;
 pub mod tasks;
 mod trace;
 pub mod wake;
-pub mod workspace_memory;
 
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Condvar, Mutex, MutexGuard};
@@ -114,7 +111,6 @@ use otto_core::agent::{AgentError, CompactionResult, EventSink};
 use otto_core::config::resolve::Runtime;
 use otto_core::model::{Block, Message, Usage};
 use otto_core::session::{ListResult, RuntimeMetadata, Session};
-use tokio::sync::watch;
 use tokio_util::sync::CancellationToken;
 
 use crate::runtime::SESSION_OPERATION_UNAVAILABLE;
@@ -449,7 +445,7 @@ impl Controller {
         runner: Runner,
         info: RuntimeInfo,
     ) -> Self {
-        let controller = Self {
+        Self {
             builder,
             dynamic_content,
             sandbox: None,
@@ -463,9 +459,7 @@ impl Controller {
             herdr: std::sync::RwLock::new(None),
             trace_cache: trace::TraceCache::default(),
             observer_cache: task_observer::ObserverCache::default(),
-        };
-        controller.notify_memory_state();
-        controller
+        }
     }
 
     /// Wires the process sandbox. The control reports the state now in effect,
@@ -478,13 +472,6 @@ impl Controller {
 
     pub fn builder(&self) -> &Arc<Builder> {
         &self.builder
-    }
-
-    /// A content-free generation signal for successfully queued memory review
-    /// candidates. Frontends still use their normal scoped commands to inspect
-    /// or decide a candidate.
-    pub fn memory_review_available_changed(&self) -> watch::Receiver<u64> {
-        self.builder.memory.service.review_available_changed()
     }
 
     fn lock(&self) -> MutexGuard<'_, State> {

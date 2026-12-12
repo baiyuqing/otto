@@ -30,9 +30,6 @@ async fn remote_call(remote: &Remote, ticket: &Ticket, request: Request) -> Resu
     let session = &ticket.session;
     match request {
         Request::LocalStatus => Err("local status is unavailable over attach".into()),
-        Request::WorkspaceMemoryPage(_)
-        | Request::WorkspaceMemoryDetail { .. }
-        | Request::WorkspaceMemoryQuery { .. } => Err(WORKSPACE_MEMORY_LOCAL_ONLY.into()),
         Request::Sessions => Ok(Reply::Sessions(
             client
                 .list_sessions(&ticket.workspace)
@@ -394,7 +391,6 @@ async fn remote_call(remote: &Remote, ticket: &Ticket, request: Request) -> Resu
                 prompt,
             })
         }
-        _ => Err("not available with --attach".into()),
     }
 }
 

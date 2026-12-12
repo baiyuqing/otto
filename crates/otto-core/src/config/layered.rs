@@ -53,9 +53,6 @@ impl Merged {
     ) -> Result<(), ConfigError> {
         // Validate unknown fields/types before filtering: ignored does not mean invalid TOML.
         toml::from_str::<File>(text).map_err(|error| {
-            if let Some(removed) = super::removed_table_error(text, &error) {
-                return ConfigError::new(format!("{source}: {removed}"));
-            }
             let at = error.span().map_or(0, |span| span.start.min(text.len()));
             let line = text[..at].bytes().filter(|b| *b == b'\n').count() + 1;
             let unknown = error

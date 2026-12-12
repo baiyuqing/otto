@@ -1,8 +1,7 @@
-//! `otto eval memory-retraction`: the layer-2 and layer-3 evaluation of memory retraction
-//! (issue #591 section 10). Layer 3 runs the real agent loop over synthetic transcripts under
-//! four context conditions with an evaluation-only memory binding and measures whether the
-//! answer still relies on an obsolete record; layer 2 runs the proposal generator over the
-//! labeled dataset and scores the proposals. It calls a live provider through
+//! `otto eval memory-retraction`: the layer-3 evaluation of memory retraction (issue #591
+//! section 10). It runs the real agent loop over synthetic transcripts under four context
+//! conditions with an evaluation-only memory binding and measures whether the answer still
+//! relies on an obsolete record. It calls a live provider through
 //! `otto_core::agent::Agent` with the runtime's redactor; every text it writes passes that
 //! redactor. It changes no session and registers no product tool or memory binding.
 
@@ -11,7 +10,6 @@ mod argument_parsing;
 mod conditions;
 mod items;
 mod judging;
-mod layer_two;
 mod memory_binding;
 mod provider_capture;
 mod report;
@@ -33,7 +31,7 @@ use otto_core::config::resolve::Runtime;
 use otto_core::provider::Provider;
 use tokio_util::sync::CancellationToken;
 
-pub use argument_parsing::{Condition, Invocation, Layer, Options, Variant, parse};
+pub use argument_parsing::{Condition, Invocation, Options, Variant, parse};
 pub use items::{ITEMS_PATH, ITEMS_VERSION, Item, Retirement, embedded_items};
 
 use crate::eval_command::Roots;
@@ -145,24 +143,16 @@ pub async fn execute<P: Provider + Clone + Send + Sync + 'static>(
         run_manifest::RunManifest::candidate(env, options, &items, candidate_run_id, created_at);
     let manifest = run_manifest::load_or_create(&out, &candidate)?;
     out.write_json(ITEMS_FILE, &items)?;
-    let mut answers: Vec<AnswerRecord> =
-        if options.layer.includes(Layer::Three) && out.exists(ANSWERS_FILE) {
-            out.read_jsonl(ANSWERS_FILE)?
-        } else {
-            Vec::new()
-        };
-    validate_answer_rows(&answers, options, &items)?;
-    if options.layer.includes(Layer::Three) {
-        write_transcripts(&out, &items, &options.variants).await?;
-        run_layer_three(env, log, options, &items, &out, &mut answers, stdout).await?;
-    }
-    let proposals = if options.layer.includes(Layer::Two) {
-        layer_two::run_layer_two(env, &out, options.judge, stdout).await?
+    let mut answers: Vec<AnswerRecord> = if out.exists(ANSWERS_FILE) {
+        out.read_jsonl(ANSWERS_FILE)?
     } else {
         Vec::new()
     };
+    validate_answer_rows(&answers, options, &items)?;
+    write_transcripts(&out, &items, &options.variants).await?;
+    run_layer_three(env, log, options, &items, &out, &mut answers, stdout).await?;
     let metadata = report::RunMetadata::collect(&manifest, options.max_calls, log);
-    let report = report::build_report(metadata, &items, &answers, &proposals);
+    let report = report::build_report(metadata, &items, &answers);
     out.write_json(REPORT_JSON_FILE, &report)?;
     out.write_text(REPORT_MARKDOWN_FILE, &report::render_markdown(&report))?;
     writeln!(

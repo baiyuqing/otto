@@ -7,15 +7,13 @@ use super::memory::{MemoryOutcome, MemoryStage};
 use std::collections::BTreeSet;
 
 use super::budget::BudgetScope;
-use super::context_report::WorkspaceRecallStatus;
-use super::memory::live::{LiveRecall, RecallOutcome, RecallRow, RecallSink};
-use super::memory::{RecallRequest, Record, RecordLifecycle, RecordStatus, render_memory_context};
+use super::memory::live::{RecallOutcome, RecallSink};
+use super::memory::{RecallRequest, RecordLifecycle, RecordStatus, render_memory_context};
 use super::memory_retraction::{
-    RetractionReason, SummaryNotice, memory_request_text, render_retraction_block,
-    select_retraction_notices, select_summary_notices,
+    SummaryNotice, memory_request_text, render_retraction_block, select_retraction_notices,
+    select_summary_notices,
 };
 use super::overflow::RunDispatchState;
-use super::workspace_recall::TurnRecallEvidence;
 use super::{Agent, AgentError, Event, EventSink};
 use crate::model::{Block, Role};
 use crate::operation::OperationControl;
@@ -110,10 +108,10 @@ impl<P: Provider, T: ToolExecutor, S: Session> Agent<P, T, S> {
         state: &mut RunDispatchState,
         emit: EventSink<'_>,
         control: &dyn OperationControl,
-    ) -> TurnRecallEvidence {
+    ) -> RecallOutcome {
         let Some(binding) = &self.options.memory else {
             self.memory_sample(MemoryStage::Recall, MemoryOutcome::Skipped, None);
-            return TurnRecallEvidence::default();
+            return RecallOutcome::NotRun;
         };
         let request = RecallRequest {
             query: redacted,
@@ -132,10 +130,9 @@ impl<P: Provider, T: ToolExecutor, S: Session> Agent<P, T, S> {
         match result {
             Ok(result) => {
                 let started = self.memory_started();
-                let rendered = render_memory_context(&result.records, result.project.as_ref());
+                let rendered = render_memory_context(&result.records);
                 state.memory_context = self.redactor.redact_string(&rendered);
                 self.memory_sample(MemoryStage::Render, MemoryOutcome::Success, started);
-                state.memory_project = result.project;
                 state.memory_record_ids = result
                     .records
                     .iter()
@@ -149,60 +146,18 @@ impl<P: Provider, T: ToolExecutor, S: Session> Agent<P, T, S> {
                         revision: record.revision.clone(),
                     })
                     .collect();
-                let recall = TurnRecallEvidence {
-                    query: Some(request.query),
-                    status: WorkspaceRecallStatus::Returned,
-                    retained: vec![true; result.records.len()],
-                    bodies_redacted: state.memory_context != rendered,
-                    ..TurnRecallEvidence::default()
-                };
+                let outcome = RecallOutcome::Returned(result.records.len());
                 state.recalled = result.records;
-                recall
+                outcome
             }
             Err(_) => {
                 // Error details can contain a private query or backend payload.
                 emit(Event::MemoryWarning {
                     message: "Automatic memory recall failed".into(),
                 });
-                TurnRecallEvidence {
-                    query: Some(request.query),
-                    status: WorkspaceRecallStatus::Failed,
-                    ..TurnRecallEvidence::default()
-                }
+                RecallOutcome::Failed
             }
         }
-    }
-
-    pub(super) fn publish_local_recall(
-        &self,
-        sink: RecallSink<'_>,
-        message_id: String,
-        status: WorkspaceRecallStatus,
-        records: &[Record],
-    ) {
-        let outcome = match status {
-            WorkspaceRecallStatus::NotRun => RecallOutcome::NotRun,
-            WorkspaceRecallStatus::Failed => RecallOutcome::Failed,
-            WorkspaceRecallStatus::Returned => {
-                let show_text = self
-                    .options
-                    .memory
-                    .as_ref()
-                    .is_some_and(|b| b.allows_local_recall_text());
-                RecallOutcome::Returned(
-                    records
-                        .iter()
-                        .map(|record| {
-                            RecallRow::for_local_display(record, &self.redactor, show_text)
-                        })
-                        .collect(),
-                )
-            }
-        };
-        sink(LiveRecall {
-            message_id,
-            outcome,
-        });
     }
 
     /// Refreshes `state.memory_context` and `state.retraction_context` for the
@@ -212,7 +167,6 @@ impl<P: Provider, T: ToolExecutor, S: Session> Agent<P, T, S> {
         &self,
         emit: EventSink<'_>,
         state: &mut RunDispatchState,
-        recall: &mut TurnRecallEvidence,
         control: &dyn OperationControl,
     ) {
         let Some(binding) = &self.options.memory else {
@@ -247,20 +201,17 @@ impl<P: Provider, T: ToolExecutor, S: Session> Agent<P, T, S> {
                 return;
             }
         };
-        recall.retained.clear();
         let mut active = Vec::new();
         for record in &state.recalled {
             let retained = status_of(&lifecycle, &record.id).is_none_or(|status| {
                 matches!(status, RecordStatus::Active | RecordStatus::Unknown)
             });
-            recall.retained.push(retained);
             if retained {
                 active.push(record.clone());
             }
         }
-        let rendered = render_memory_context(&active, state.memory_project.as_ref());
+        let rendered = render_memory_context(&active);
         state.memory_context = self.redactor.redact_string(&rendered);
-        recall.bodies_redacted = state.memory_context != rendered;
         state.memory_record_ids = active.iter().map(|record| record.id.clone()).collect();
         let notices = select_retraction_notices(&referenced, &lifecycle);
         let latest = self.session.latest_compaction();
@@ -278,15 +229,6 @@ impl<P: Provider, T: ToolExecutor, S: Session> Agent<P, T, S> {
         }
         let rendered = render_retraction_block(&notices, &summary_notices);
         state.retraction_context = self.redactor.redact_string(&rendered);
-        recall.notices_redacted = state.retraction_context != rendered;
-        recall.updated_notices = notices
-            .into_iter()
-            .filter(|notice| notice.reason == RetractionReason::Updated)
-            .map(|notice| MemoryRecordRef {
-                id: notice.id,
-                revision: notice.revision,
-            })
-            .collect();
         *self
             .last_memory_context
             .lock()

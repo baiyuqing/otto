@@ -192,7 +192,6 @@ enum IdleEvent {
     FeaturesTick,
     Completion(Box<backend::Completion>),
     Notices,
-    MemoryReviewAvailable,
 }
 
 /// Draws only the current UI snapshot. Backend reads run independently.
@@ -226,7 +225,6 @@ async fn run_app<B: Backend>(
         otto_runtime::runtime::workflow_notifications::Updates,
     )> = None;
     let mut notices = controller.notices_changed();
-    let mut memory_review = controller.memory_review_available_changed();
     let mut tick = tokio::time::interval(std::time::Duration::from_millis(500));
     tick.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
     let mut frames = render::spinner_interval();
@@ -295,7 +293,6 @@ async fn run_app<B: Backend>(
                 _=frames.tick()=>IdleEvent::Animation,
                 _=feature_tick.tick()=>IdleEvent::FeaturesTick,
                 _=notices.changed()=>IdleEvent::Notices,
-                _=memory_review.changed()=>IdleEvent::MemoryReviewAvailable,
             }
         };
         let mut should_redraw = match event {
@@ -334,10 +331,6 @@ async fn run_app<B: Backend>(
             IdleEvent::FeaturesTick => {
                 app.tick_features();
                 false
-            }
-            IdleEvent::MemoryReviewAvailable => {
-                app.memory_review_available();
-                true
             }
             IdleEvent::Notices => true,
             IdleEvent::Registry(false) => {

@@ -404,3 +404,23 @@ func (c *chat) decideShared(card *sharedCard, allow bool, feedback string) {
 		c.finishSharedCard(ctx, card, status)
 	}()
 }
+
+// cmdApprovalButton handles a normalized, admitted button event: a shared
+// approval card first, otherwise the pending Bash permission request.
+func (c *chat) cmdApprovalButton(m Message) {
+	if c.decideSharedCard(m) {
+		return
+	}
+	c.cmdDecide(m, m.Text == "/allow")
+}
+
+// refreshApprovals shows the shared approval requests that wait for a human
+// in session sid. It does nothing when the agent has no shared approvals.
+func (c *chat) refreshApprovals(ctx context.Context, sid string) {
+	if ctx.Err() != nil {
+		return
+	}
+	if page, err := c.b.opts.Agent.SharedApprovals(ctx, sid); err == nil {
+		c.showApprovals(ctx, sid, page.Requests)
+	}
+}

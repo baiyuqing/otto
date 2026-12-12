@@ -9,7 +9,7 @@ import (
 )
 
 func noticeChunk(fields map[string]any) acp.SessionUpdate {
-	return wakeChunk(map[string]any{"otto": fields}, acp.TextBlock("memory proposals are pending"))
+	return wakeChunk(map[string]any{"otto": fields}, acp.TextBlock("background work is pending"))
 }
 
 func TestSessionNoticeShape(t *testing.T) {
@@ -20,7 +20,7 @@ func TestSessionNoticeShape(t *testing.T) {
 		fields := valid()
 		fields["presentationOrigin"] = origin
 		text, gotOrigin, ok := SessionNotice(noticeChunk(fields))
-		if !ok || text != "memory proposals are pending" || gotOrigin != origin {
+		if !ok || text != "background work is pending" || gotOrigin != origin {
 			t.Fatalf("notice = %q, %q, %v", text, gotOrigin, ok)
 		}
 	}

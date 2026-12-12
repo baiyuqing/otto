@@ -26,7 +26,7 @@ func TestSessionNoticeReachesOnlyItsOriginChatAsPlainText(t *testing.T) {
 		t.Fatal(err)
 	}
 	callsBefore := slices.Clone(fake.Calls(h.dir))
-	h.b.Update(sid, sessionNotice("chat:telegram:c1", "memory: **1 candidate** queued"))
+	h.b.Update(sid, sessionNotice("chat:telegram:c1", "sync: **1 job** queued"))
 	h.waitSent(2)
 	settle()
 	h.plat.mu.Lock()
@@ -35,7 +35,7 @@ func TestSessionNoticeReachesOnlyItsOriginChatAsPlainText(t *testing.T) {
 		t.Fatalf("sent = %+v", h.plat.sent)
 	}
 	notice := h.plat.sent[1]
-	if notice.chat != "c1" || notice.markdown || notice.text != "memory: **1 candidate** queued" {
+	if notice.chat != "c1" || notice.markdown || notice.text != "sync: **1 job** queued" {
 		t.Fatalf("notice = %+v", notice)
 	}
 	if calls := fake.Calls(h.dir); !slices.Equal(calls, callsBefore) {
@@ -77,7 +77,7 @@ func TestSessionNoticeRespectsRevokedAccess(t *testing.T) {
 			}
 			h := newHarness(t, s)
 			h.b.chat(h.plat, "revoked")
-			h.b.Update(id, sessionNotice("chat:fake:revoked", "private memory notice"))
+			h.b.Update(id, sessionNotice("chat:fake:revoked", "private notice"))
 			settle()
 			if got := h.plat.texts(); len(got) != 0 {
 				t.Fatalf("notice reached revoked chat: %q", got)
@@ -92,13 +92,13 @@ func TestSessionNoticeWaitsForTheCurrentChatReply(t *testing.T) {
 	h.say("block")
 	h.waitCall("start:block")
 	sid := h.store.Session("telegram:c1")
-	h.b.Update(sid, sessionNotice("chat:telegram:c1", "memory proposals are pending"))
+	h.b.Update(sid, sessionNotice("chat:telegram:c1", "background work is pending"))
 	settle()
 	if got := h.plat.texts(); len(got) != 0 {
 		t.Fatalf("notice preceded task reply: %q", got)
 	}
 	h.say("/stop")
-	if got := h.waitSent(2); !slices.Equal(got, []string{"Stopped.", "memory proposals are pending"}) {
+	if got := h.waitSent(2); !slices.Equal(got, []string{"Stopped.", "background work is pending"}) {
 		t.Fatalf("sent = %q", got)
 	}
 }

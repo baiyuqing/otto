@@ -55,9 +55,7 @@ type process struct {
 	tail        *tail
 	exited      chan struct{} // closed after Wait returns and endedAt is set
 
-	startedAt time.Time
-	// memoryReview is set from the initialize response.
-	memoryReview     bool
+	startedAt        time.Time
 	approvalDialogue bool
 	sharedApprovals  bool
 	approvalPolicy   bool
@@ -235,7 +233,6 @@ func (a *Agent) initialize(ctx context.Context, p *process) (*process, error) {
 		}
 		return nil, err
 	}
-	p.memoryReview = advertisesMemoryReview(resp.AgentCapabilities.Meta)
 	otto, _ := resp.AgentCapabilities.Meta["otto"].(map[string]any)
 	p.approvalDialogue, _ = otto["approvalDialogue"].(bool)
 	p.sharedApprovals = advertisesSharedApprovals(resp.AgentCapabilities.Meta)
@@ -255,13 +252,6 @@ func (a *Agent) clientMeta() map[string]any {
 		meta["scheduleDeliveryChats"] = a.deliveryChats
 	}
 	return map[string]any{"otto": meta}
-}
-
-// advertisesMemoryReview reads _meta.otto.memoryReview.
-func advertisesMemoryReview(meta map[string]any) bool {
-	otto, _ := meta["otto"].(map[string]any)
-	on, _ := otto["memoryReview"].(bool)
-	return on
 }
 
 func advertisesSharedApprovals(meta map[string]any) bool {

@@ -67,7 +67,6 @@ func TestMenuCommandOrder(t *testing.T) {
 		"config", "models", // setup
 		"model", "context", "compact", "steer", "queue", "stop", // during a task
 		"permissions", "allow", "deny", // approvals
-		"memory",                 // memory
 		"new", "sessions", "use", // sessions
 	}
 	var got []string

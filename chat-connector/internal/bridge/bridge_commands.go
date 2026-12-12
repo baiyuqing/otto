@@ -4,13 +4,11 @@ import (
 	"context"
 	"crypto/rand"
 	"encoding/hex"
-	"errors"
 	"fmt"
 	"log/slog"
 	"strings"
 	"time"
 
-	"github.com/baiyuqing/otto/chat-connector/internal/agent"
 	"github.com/coder/acp-go-sdk"
 )
 
@@ -304,8 +302,6 @@ func (c *chat) cmdUse(m Message, arg string) {
 			c.finishSwitchLocked()
 			c.mu.Unlock()
 		}()
-		c.memoryMu.Lock()
-		defer c.memoryMu.Unlock()
 		reply := func(text string) { c.send(c.b.workCtx, m.MessageID, text) }
 		if arg == "" {
 			reply("Usage: /use <session id>")
@@ -356,146 +352,6 @@ func (c *chat) cmdUse(m Message, arg string) {
 		}
 		reply("Using session " + id + ": " + t)
 	}()
-}
-
-const memoryUsage = "Usage: /memory | /memory accept <id> | /memory reject <id>"
-
-// cmdMemory is the human side of memory review: it lists the chat session's
-// pending candidates, or accepts or rejects one. It never goes through the
-// model, and it does not wait for a running turn.
-func (c *chat) cmdMemory(m Message, args []string) {
-	if len(args) == 1 && args[0] == "review" {
-		args = nil
-	}
-	go func() {
-		c.memoryMu.Lock()
-		defer c.memoryMu.Unlock()
-		reply := func(text string) { c.send(c.b.workCtx, m.MessageID, text) }
-		if len(args) != 0 && (len(args) != 2 || args[0] != "accept" && args[0] != "reject") {
-			reply(memoryUsage)
-			return
-		}
-		sid := c.b.opts.Store.Session(c.key)
-		if sid == "" {
-			reply("This chat has no session yet; send a message first.")
-			return
-		}
-		ctx, stop := context.WithTimeout(c.b.workCtx, 2*time.Minute)
-		defer stop()
-		if err := c.b.load(ctx, sid); err != nil {
-			reply("Error: could not load session " + sid + ": " + err.Error())
-			return
-		}
-		if len(args) == 0 {
-			c.showMemory(ctx, sid, m.MessageID, true)
-			return
-		}
-		id, err := c.findCandidate(ctx, sid, args[1])
-		if err != nil {
-			reply(memoryError(err))
-			return
-		}
-		if id == "" {
-			reply(fmt.Sprintf("No single pending candidate starts with %q.", args[1]))
-			return
-		}
-		res, err := c.b.opts.Agent.MemoryReview(ctx, sid, id, args[0])
-		if err == nil || errors.Is(err, agent.ErrMemoryConflict) || errors.Is(err, agent.ErrCandidateNotFound) {
-			c.finishMemory(ctx, sid, id, memoryStatus(args[0], err))
-		}
-		if err != nil {
-			reply(memoryError(err))
-			return
-		}
-		short := id[:min(len(id), shortID)]
-		switch {
-		case res.Decision == "reject":
-			reply("Rejected " + short + ".")
-		case res.Record != nil:
-			reply(fmt.Sprintf("Accepted %s as record %s (revision %d).", short, res.Record.ID, res.Record.Revision))
-		case res.Forgotten != "":
-			reply(fmt.Sprintf("Accepted %s: forgot %s.", short, res.Forgotten))
-		default:
-			reply("Accepted " + short + ".")
-		}
-	}()
-}
-
-const (
-	shortID       = 8
-	candidateText = 200
-)
-
-func memoryError(err error) string {
-	switch {
-	case errors.Is(err, agent.ErrMemoryUnsupported):
-		return "This agent does not support memory review."
-	case errors.Is(err, agent.ErrMemoryUnavailable):
-		return "Memory is not available in this session."
-	case errors.Is(err, agent.ErrMemoryConflict):
-		return "That candidate was already decided or changed; send /memory to refresh."
-	case errors.Is(err, agent.ErrCandidateNotFound):
-		return "That candidate no longer exists; send /memory to refresh."
-	}
-	var ee *agent.ExitError
-	if errors.As(err, &ee) {
-		return ee.Error()
-	}
-	return "Error: " + err.Error()
-}
-
-func renderPending(page agent.MemoryPage) string {
-	list := page.Candidates
-	if len(list) == 0 {
-		return "No pending memory candidates."
-	}
-	var sb strings.Builder
-	fmt.Fprintf(&sb, "%d pending memory candidates (reply /memory accept <id> or /memory reject <id>):", len(list))
-	for _, cand := range list {
-		text := strings.Join(strings.Fields(cand.Text), " ")
-		if r := []rune(text); len(r) > candidateText {
-			text = string(r[:candidateText]) + "…"
-		}
-		fmt.Fprintf(&sb, "\n%s  %s %s/%s  %s  (%s)", cand.ID[:min(len(cand.ID), shortID)], cand.Action, cand.Kind, cand.Key, text, cand.Origin)
-		if cand.Advice != "" {
-			fmt.Fprintf(&sb, "\n    %s", cand.Advice)
-		}
-	}
-	if page.NextCursor != "" {
-		sb.WriteString("\nMore are pending; decide some, then send /memory again.")
-	}
-	return sb.String()
-}
-
-// maxPendingPages bounds the search for a candidate id across pages.
-const maxPendingPages = 10
-
-// findCandidate returns the id of the one pending candidate that arg names,
-// either in full or as a prefix of at least minPrefix characters, reading
-// pages until it is found or the pages end. It returns "" when no single
-// candidate matches.
-func (c *chat) findCandidate(ctx context.Context, sid, arg string) (string, error) {
-	var matches []string
-	cursor := ""
-	for range maxPendingPages {
-		page, err := c.b.opts.Agent.MemoryPending(ctx, sid, cursor)
-		if err != nil {
-			return "", err
-		}
-		for _, cand := range page.Candidates {
-			if cand.ID == arg || len(arg) >= minPrefix && strings.HasPrefix(cand.ID, arg) {
-				matches = append(matches, cand.ID)
-			}
-		}
-		if page.NextCursor == "" {
-			break
-		}
-		cursor = page.NextCursor
-	}
-	if len(matches) != 1 {
-		return "", nil
-	}
-	return matches[0], nil
 }
 
 // chatInputID is the idempotency key Otto receives for a chat message:

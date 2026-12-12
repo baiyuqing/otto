@@ -4,7 +4,6 @@
 //
 // Behavior is chosen by the prompt text:
 //
-//	remember     a tool call titled "remember", then "Queued."
 //	chunks       "Hello", a thought, " world", a tool call, "After tool"
 //	block        waits for session/cancel, then ends with stop reason cancelled
 //	sleep        waits 300 ms, then echoes
@@ -22,12 +21,6 @@
 //	exit         writes "fatal: boom" to stderr and exits with status 3
 //	other        replies "echo: <text>"
 //
-// The agent advertises _meta.otto.memoryReview unless FAKE_NO_MEMORY=1 and
-// serves _otto/memory/pending and _otto/memory/review over the candidates in
-// <dir>/memory (FAKE_PAGE=<n> pages pending n at a time, FAKE_MEMORY_UNAVAILABLE=1
-// answers it with -32010; a candidate id starting with "dddd" conflicts on
-// review), one "<id>\t<kind>\t<text>" per line. A review removes the
-// line and is logged as review:<id>:<decision>.
 // It advertises _meta.otto.taskControl unless FAKE_NO_TASK_CONTROL=1 and
 // serves _otto/tasks/control and _otto/tasks/steer while a prompt is active.
 // FAKE_NO_TASK_CONTROL_METHODS=1 keeps the capability but returns method-not-found.
@@ -185,9 +178,6 @@ func (a *agent) Initialize(_ context.Context, req acp.InitializeRequest) (acp.In
 	if os.Getenv("FAKE_APPROVAL_POLICY") != "" {
 		meta["approvalPolicy"] = map[string]any{"version": 1}
 	}
-	if os.Getenv("FAKE_NO_MEMORY") == "" {
-		meta["memoryReview"] = true
-	}
 	if os.Getenv("FAKE_APPROVAL_DIALOGUE") != "" {
 		meta["approvalDialogue"] = true
 	}
@@ -334,9 +324,6 @@ func (a *agent) Prompt(ctx context.Context, p acp.PromptRequest) (acp.PromptResp
 		a.chunk(ctx, p.SessionId, " world")
 		_ = a.conn.Load().SessionUpdate(ctx, acp.SessionNotification{SessionId: p.SessionId, Update: acp.StartToolCall("t1", "ls")})
 		a.chunk(ctx, p.SessionId, "After tool")
-	case text == "remember":
-		_ = a.conn.Load().SessionUpdate(ctx, acp.SessionNotification{SessionId: p.SessionId, Update: acp.StartToolCall("t2", "remember")})
-		a.chunk(ctx, p.SessionId, "Queued.")
 	case text == "block":
 		a.mu.Lock()
 		a.blocked++
@@ -438,14 +425,8 @@ func (a *agent) Prompt(ctx context.Context, p acp.PromptRequest) (acp.PromptResp
 	return end, nil
 }
 
-// HandleExtensionMethod serves the _otto/memory/* methods.
+// HandleExtensionMethod serves the _otto/* client-to-agent extension methods.
 func (a *agent) HandleExtensionMethod(ctx context.Context, method string, params json.RawMessage) (any, error) {
-	path := a.dir + "/memory"
-	raw, _ := os.ReadFile(path)
-	var lines []string
-	if s := strings.TrimSpace(string(raw)); s != "" {
-		lines = strings.Split(s, "\n")
-	}
 	switch method {
 	case "_otto/approval_policy/get", "_otto/approval_policy/set":
 		if os.Getenv("FAKE_APPROVAL_POLICY") == "" {
@@ -475,60 +456,6 @@ func (a *agent) HandleExtensionMethod(ctx context.Context, method string, params
 		}
 		value, err := os.ReadFile(path)
 		return map[string]bool{"automatic": err != nil || string(value) == "true"}, nil
-	case "_otto/memory/pending":
-		if os.Getenv("FAKE_MEMORY_UNAVAILABLE") != "" {
-			return nil, &acp.RequestError{Code: -32010, Message: "memory is not available in this session"}
-		}
-		var req struct{ Cursor string }
-		_ = json.Unmarshal(params, &req)
-		start, _ := strconv.Atoi(req.Cursor)
-		next := ""
-		if n, _ := strconv.Atoi(os.Getenv("FAKE_PAGE")); n > 0 {
-			end := min(start+n, len(lines))
-			if end < len(lines) {
-				next = strconv.Itoa(end)
-			}
-			lines = lines[min(start, len(lines)):end]
-		}
-		out := []map[string]string{}
-		for _, l := range lines {
-			f := strings.SplitN(l, "\t", 4)
-			c := map[string]string{"id": f[0], "action": "create", "kind": f[1], "key": "k", "text": f[2], "reason": "because", "origin": "model"}
-			if len(f) > 3 {
-				c["advice"] = f[3] // optional fourth seed column
-			}
-			out = append(out, c)
-		}
-		return map[string]any{"candidates": out, "nextCursor": next}, nil
-	case "_otto/memory/review":
-		var req struct{ CandidateID, Decision string }
-		if err := json.Unmarshal(params, &req); err != nil {
-			return nil, err
-		}
-		var keep []string
-		found := false
-		for _, l := range lines {
-			if strings.SplitN(l, "\t", 2)[0] == req.CandidateID {
-				found = true
-				continue
-			}
-			keep = append(keep, l)
-		}
-		if !found {
-			return nil, &acp.RequestError{Code: -32002, Message: "candidate " + req.CandidateID + " not found"}
-		}
-		if strings.HasPrefix(req.CandidateID, "dddd") {
-			return nil, &acp.RequestError{Code: -32011, Message: "memory revision conflict"}
-		}
-		if err := os.WriteFile(path, []byte(strings.Join(keep, "\n")+"\n"), 0o600); err != nil {
-			return nil, err
-		}
-		a.log("review:%s:%s", req.CandidateID, req.Decision)
-		out := map[string]any{"decision": req.Decision, "candidateId": req.CandidateID}
-		if req.Decision == "accept" {
-			out["record"] = map[string]any{"id": "rec-" + req.CandidateID, "revision": 1}
-		}
-		return out, nil
 	case "_otto/approvals/message":
 		var req struct {
 			SessionID string `json:"sessionId"`

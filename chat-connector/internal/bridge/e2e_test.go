@@ -1,7 +1,6 @@
 package bridge
 
 import (
-	"context"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -330,95 +329,6 @@ func TestEndToEndSharedSession(t *testing.T) {
 	h.plat.mu.Unlock()
 	if !slices.Equal(order, []string{"echo: from one", "echo: from two"}) {
 		t.Fatalf("reply order = %q", order)
-	}
-}
-
-// The real ACP agent must turn remember's pending candidate into an actionable
-// connector card; a tool-call notification alone is not a permission request.
-func TestEndToEndMemoryApprovalCard(t *testing.T) {
-	for _, attach := range []bool{false, true} {
-		t.Run(fmt.Sprintf("attach=%t", attach), func(t *testing.T) { testEndToEndMemoryApprovalCard(t, attach) })
-	}
-}
-
-func testEndToEndMemoryApprovalCard(t *testing.T, attach bool) {
-	bin := ottoBin(t)
-	var calls int
-	provider := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		calls++
-		w.Header().Set("Content-Type", "text/event-stream")
-		if calls == 1 {
-			args, _ := json.Marshal(`{"kind":"preference","key":"tabs","text":"prefers tabs"}`)
-			fmt.Fprintf(w, "data: {\"choices\":[{\"delta\":{\"tool_calls\":[{\"index\":0,\"id\":\"call-memory\","+
-				"\"type\":\"function\",\"function\":{\"name\":\"remember\",\"arguments\":%s}}]},"+
-				"\"finish_reason\":null}]}\n\n", args)
-			fmt.Fprint(w, "data: {\"choices\":[{\"delta\":{},\"finish_reason\":\"tool_calls\"}]}\n\ndata: [DONE]\n\n")
-		} else {
-			fmt.Fprint(w, "data: {\"choices\":[{\"delta\":{\"content\":\"Queued.\"}}]}\n\ndata: {\"choices\":[{\"delta\":{},\"finish_reason\":\"stop\"}]}\n\ndata: [DONE]\n\n")
-		}
-	}))
-	defer provider.Close()
-	home := ottoHome(t, provider.URL)
-	workspace, err := filepath.EvalSymlinks(t.TempDir())
-	if err != nil {
-		t.Fatal(err)
-	}
-	options := &agent.Options{Command: []string{bin, "acp", "--sandbox", "off"}, Dir: workspace, Env: ottoEnv(home)}
-	if attach {
-		sock, _ := startOttoServer(t, bin, home, workspace)
-		options = &agent.Options{Command: []string{bin, "acp", "--attach", "--socket", sock}, Dir: workspace, Env: ottoEnv(home)}
-	}
-	h := newHarness(t, setup{platform: "telegram", agent: options})
-	h.say("Remember my preference for tabs.")
-	waitCards(h, 1)
-	if got := h.waitSent(2); !strings.Contains(got[1], "prefers tabs") {
-		t.Fatal(got)
-	}
-	token := h.plat.approvalID()
-	firstChat := h.b.chat(h.plat, "c1")
-	firstChat.mu.Lock()
-	var initial agent.SharedApproval
-	for _, card := range firstChat.sharedCards {
-		if card.token == token {
-			initial = card.request
-			break
-		}
-	}
-	firstChat.mu.Unlock()
-	// Restart with the persisted chat binding. The pending card must return
-	// without sending a new message or creating another approval identity.
-	store := h.store
-	if err := h.shutdown(); err != nil {
-		t.Fatal(err)
-	}
-	h = newHarness(t, setup{platform: "telegram", agent: options, store: store})
-	waitCards(h, 1)
-	if h.plat.approvalID() != token {
-		restoredChat := h.b.chat(h.plat, "c1")
-		restoredChat.mu.Lock()
-		var restored agent.SharedApproval
-		for _, card := range restoredChat.sharedCards {
-			restored = card.request
-			break
-		}
-		restoredChat.mu.Unlock()
-		t.Fatalf("restart replaced the durable approval identity: initial=%+v restored=%+v initial_review=%+v restored_review=%+v", initial, restored, initial.Review, restored.Review)
-	}
-	h.agent.Kill() // a card must still work after ACP transport/process reconnect
-	memoryClick(h, "c1", "u1", token, "/allow")
-	h.waitFor(func() bool { h.plat.mu.Lock(); defer h.plat.mu.Unlock(); return len(h.plat.statuses) == 1 }, "real memory review")
-	sid := h.store.Session("telegram:c1")
-	page, err := h.agent.MemoryPending(context.Background(), sid, "")
-	if err != nil {
-		t.Fatal(err)
-	}
-	if len(page.Candidates) != 0 {
-		t.Fatalf("accepted candidate is still pending: %+v", page)
-	}
-	h.plat.mu.Lock()
-	defer h.plat.mu.Unlock()
-	if h.plat.statuses[0] != "Approved." {
-		t.Fatal(h.plat.statuses)
 	}
 }
 

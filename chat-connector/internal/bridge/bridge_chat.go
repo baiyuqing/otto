@@ -37,14 +37,10 @@ type chat struct {
 	perm               *permission
 	reply              strings.Builder
 	brk                bool // a tool call followed text; the next text starts a paragraph
-	// proposed is set when the turn called remember or forget.
-	proposed          bool
-	memoryMu          sync.Mutex             // serializes card refreshes and memory reviews
-	memoryCards       map[string]*memoryCard // request token -> original session/candidate
-	manageMu          sync.Mutex
-	change            *pendingChange // one connector-bound config confirmation
-	approvalStatusSID string
-	approvalStatuses  map[string]agent.SharedApproval
+	manageMu           sync.Mutex
+	change             *pendingChange // one connector-bound config confirmation
+	approvalStatusSID  string
+	approvalStatuses   map[string]agent.SharedApproval
 }
 
 type pendingChange struct {
@@ -346,7 +342,6 @@ func (c *chat) turn(m Message) {
 		task = c.beginTaskControlLocked(ctx, sid)
 		c.reply.Reset()
 		c.brk = false
-		c.proposed = false
 		c.mu.Unlock()
 		c.b.mu.Lock()
 		c.b.bySession[sid] = c
@@ -370,8 +365,6 @@ func (c *chat) turn(m Message) {
 	c.cancelReboundApprovalDialogueLocked()
 	text := strings.TrimSpace(c.reply.String())
 	c.reply.Reset()
-	proposed := c.proposed
-	c.proposed = false
 	c.mu.Unlock()
 	if ctx.Err() != nil {
 		return
@@ -402,20 +395,12 @@ func (c *chat) turn(m Message) {
 		}
 		c.sendReply(ctx, m.RequestID, m.MessageID, text+"Stop reason: "+string(stop))
 	default:
-		if proposed {
-			if text != "" {
-				text += "\n\n"
-			}
-			text += memoryHint
-		}
 		if text != "" {
 			c.sendReply(ctx, m.RequestID, m.MessageID, text)
 		}
 	}
 	if err == nil && stop == acp.StopReasonEndTurn {
-		c.memoryMu.Lock()
-		c.showMemory(ctx, sid, "", false)
-		c.memoryMu.Unlock()
+		c.refreshApprovals(ctx, sid)
 	}
 }
 
@@ -438,10 +423,6 @@ func (c *chat) sendBackground(sessionID, text string, markdown bool) {
 		}
 	}()
 }
-
-// memoryHint follows a turn that proposed a memory change. Only a person can
-// decide it, through the connector's commands, not by writing to the model.
-const memoryHint = "Memory changes are proposals. Send /memory to review them."
 
 // chatPrompt is the legacy fallback for agents that do not advertise
 // _meta.otto.channelContext. Current Otto receives this platform as structured
@@ -532,8 +513,5 @@ func (c *chat) collect(u acp.SessionUpdate) {
 		c.reply.WriteString(t.Text)
 	case u.ToolCall != nil:
 		c.brk = strings.TrimSpace(c.reply.String()) != ""
-		if t := u.ToolCall.Title; t == "remember" || t == "forget" {
-			c.proposed = true
-		}
 	}
 }

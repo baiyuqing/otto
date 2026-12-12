@@ -172,13 +172,6 @@ func (b *Bridge) Run(ctx context.Context) error {
 		chats = append(chats, c)
 	}
 	b.mu.Unlock()
-	for _, c := range chats {
-		c.memoryMu.Lock()
-		for token := range c.memoryCards {
-			c.closeMemory(context.Background(), token, "Closed; connector stopped. Send /memory after restart.")
-		}
-		c.memoryMu.Unlock()
-	}
 	if err := b.opts.Agent.Close(); err != nil {
 		slog.Warn("closing agent", "error", err)
 	}
@@ -288,7 +281,7 @@ type Command struct {
 }
 
 // Commands lists the commands in menu order, grouped like Otto's TUI
-// commands: setup, during a task, approvals, memory, sessions.
+// commands: setup, during a task, approvals, sessions.
 // TestMenuCommandOrder checks the order. Keep it in sync with the dispatch in
 // deliver and cmdManage, and with the commands `otto acp` advertises;
 // TestMenuCommandsAreHandled checks it.
@@ -304,7 +297,6 @@ var Commands = []Command{
 	{"permissions", "Approval mode and policy: /permissions [manual|auto]", false},
 	{"allow", "Allow the pending permission request once", false},
 	{"deny", "Deny the pending permission request", false},
-	{"memory", "List or review pending memory candidates", false},
 	{"new", "Start a new session on the next message", false},
 	{"sessions", "List the newest sessions", false},
 	{"use", "Switch to a session: /use <id>", false},
@@ -390,10 +382,6 @@ func (b *Bridge) deliver(m Message) {
 	}
 	if arg, ok := strings.CutPrefix(text, "/use"); ok && (arg == "" || arg[0] == ' ' || arg[0] == '\t') {
 		c.cmdUse(m, strings.TrimSpace(arg))
-		return
-	}
-	if arg, ok := strings.CutPrefix(text, "/memory"); ok && (arg == "" || arg[0] == ' ' || arg[0] == '\t') {
-		c.cmdMemory(m, strings.Fields(arg))
 		return
 	}
 	if m.Attachment {

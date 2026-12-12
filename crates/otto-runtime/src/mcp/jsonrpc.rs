@@ -323,104 +323,125 @@ mod tests {
     use super::*;
 
     #[test]
-    fn test_request_serialization() {
-        let req = Request::new(1, "tools/list", json!({}));
-        let json = serde_json::to_string(&req).unwrap();
-        assert!(json.contains("\"jsonrpc\":\"2.0\""));
-        assert!(json.contains("\"id\":1"));
-        assert!(json.contains("\"method\":\"tools/list\""));
-    }
-
-    #[test]
-    fn test_notification_serialization_with_params() {
-        let notif = Notification::new("notifications/cancelled", json!({"requestId": 42}));
-        let json = serde_json::to_string(&notif).unwrap();
-        assert!(json.contains("\"jsonrpc\":\"2.0\""));
-        assert!(json.contains("\"method\":\"notifications/cancelled\""));
-        assert!(json.contains("\"params\""));
-    }
-
-    #[test]
-    fn test_notification_serialization_without_params() {
-        let notif = Notification::new("some_method", Value::Null);
-        let json = serde_json::to_string(&notif).unwrap();
-        assert!(!json.contains("\"params\""));
-    }
-
-    #[test]
-    fn test_parse_response_with_result() {
-        let text = r#"{"jsonrpc":"2.0","id":42,"result":{"key":"value"}}"#;
-        let msg = parse_incoming(text).unwrap();
-        match msg {
-            Incoming::Response { id, result } => {
-                assert_eq!(id, json!(42));
-                assert_eq!(result, json!({"key": "value"}));
+    fn serialization_has_expected_fields() {
+        // (case, serialized message, fields that must equal, fields that must be absent)
+        let cases = [
+            (
+                "request",
+                serde_json::to_value(Request::new(1, "tools/list", json!({}))).unwrap(),
+                vec![
+                    ("jsonrpc", json!("2.0")),
+                    ("id", json!(1)),
+                    ("method", json!("tools/list")),
+                ],
+                vec![],
+            ),
+            (
+                "notification with params",
+                serde_json::to_value(Notification::new(
+                    "notifications/cancelled",
+                    json!({"requestId": 42}),
+                ))
+                .unwrap(),
+                vec![
+                    ("jsonrpc", json!("2.0")),
+                    ("method", json!("notifications/cancelled")),
+                    ("params", json!({"requestId": 42})),
+                ],
+                vec![],
+            ),
+            (
+                "notification without params",
+                serde_json::to_value(Notification::new("some_method", Value::Null)).unwrap(),
+                vec![("method", json!("some_method"))],
+                vec!["params"],
+            ),
+        ];
+        for (case, value, present, absent) in cases {
+            for (key, expected) in present {
+                assert_eq!(value.get(key), Some(&expected), "{case}: field {key}");
             }
-            _ => panic!("expected Response"),
+            for key in absent {
+                assert!(
+                    value.get(key).is_none(),
+                    "{case}: field {key} must be absent"
+                );
+            }
         }
     }
 
     #[test]
-    fn test_parse_error_response() {
+    fn parse_incoming_yields_expected_variant() {
+        let cases = [
+            (
+                "response with result",
+                r#"{"jsonrpc":"2.0","id":42,"result":{"key":"value"}}"#,
+                Incoming::Response {
+                    id: json!(42),
+                    result: json!({"key": "value"}),
+                },
+            ),
+            (
+                "notification",
+                r#"{"jsonrpc":"2.0","method":"tools/list","params":{"cursor":null}}"#,
+                Incoming::Notification {
+                    method: "tools/list".to_string(),
+                    params: json!({"cursor": null}),
+                },
+            ),
+            (
+                "request",
+                r#"{"jsonrpc":"2.0","id":99,"method":"echo","params":{}}"#,
+                Incoming::Request {
+                    id: json!(99),
+                    method: "echo".to_string(),
+                    params: json!({}),
+                },
+            ),
+        ];
+        for (case, text, expected) in cases {
+            let msg = parse_incoming(text).unwrap_or_else(|e| panic!("{case}: {e}"));
+            assert_eq!(
+                format!("{msg:?}"),
+                format!("{expected:?}"),
+                "{case}: parsed variant"
+            );
+        }
+
         let text =
             r#"{"jsonrpc":"2.0","id":"abc","error":{"code":-32600,"message":"Invalid Request"}}"#;
-        let msg = parse_incoming(text).unwrap();
-        match msg {
+        match parse_incoming(text).unwrap() {
             Incoming::Error { id, error } => {
-                assert_eq!(id, json!("abc"));
-                assert_eq!(error.code, -32600);
-                assert_eq!(error.message, "Invalid Request");
+                assert_eq!(id, json!("abc"), "error response: id");
+                assert_eq!(error.code, -32600, "error response: code");
+                assert_eq!(error.message, "Invalid Request", "error response: message");
             }
-            _ => panic!("expected Error"),
+            other => panic!("error response: expected Error, got {other:?}"),
         }
     }
 
     #[test]
-    fn test_parse_notification() {
-        let text = r#"{"jsonrpc":"2.0","method":"tools/list","params":{"cursor":null}}"#;
-        let msg = parse_incoming(text).unwrap();
-        match msg {
-            Incoming::Notification { method, params } => {
-                assert_eq!(method, "tools/list");
-                assert_eq!(params, json!({"cursor": null}));
-            }
-            _ => panic!("expected Notification"),
+    fn parse_incoming_rejects_invalid_messages() {
+        let cases = [
+            (
+                "batch",
+                r#"[{"jsonrpc":"2.0","id":1,"method":"foo","params":{}}]"#,
+                "batch",
+            ),
+            ("missing jsonrpc", r#"{"id":1,"method":"foo"}"#, "jsonrpc"),
+            (
+                "both result and error",
+                r#"{"jsonrpc":"2.0","id":1,"result":{},"error":{"code":-1,"message":"err"}}"#,
+                "both result and error",
+            ),
+        ];
+        for (case, text, needle) in cases {
+            let err = parse_incoming(text).unwrap_err();
+            assert!(
+                err.contains(needle),
+                "{case}: error {err:?} lacks {needle:?}"
+            );
         }
-    }
-
-    #[test]
-    fn test_parse_request() {
-        let text = r#"{"jsonrpc":"2.0","id":99,"method":"echo","params":{}}"#;
-        let msg = parse_incoming(text).unwrap();
-        match msg {
-            Incoming::Request { id, method, params } => {
-                assert_eq!(id, json!(99));
-                assert_eq!(method, "echo");
-                assert_eq!(params, json!({}));
-            }
-            _ => panic!("expected Request"),
-        }
-    }
-
-    #[test]
-    fn test_parse_rejects_batch() {
-        let text = r#"[{"jsonrpc":"2.0","id":1,"method":"foo","params":{}}]"#;
-        let err = parse_incoming(text).unwrap_err();
-        assert!(err.contains("batch"));
-    }
-
-    #[test]
-    fn test_parse_rejects_missing_jsonrpc() {
-        let text = r#"{"id":1,"method":"foo"}"#;
-        let err = parse_incoming(text).unwrap_err();
-        assert!(err.contains("jsonrpc"));
-    }
-
-    #[test]
-    fn test_parse_rejects_both_result_and_error() {
-        let text = r#"{"jsonrpc":"2.0","id":1,"result":{},"error":{"code":-1,"message":"err"}}"#;
-        let err = parse_incoming(text).unwrap_err();
-        assert!(err.contains("both result and error"));
     }
 
     #[test]
@@ -467,166 +488,186 @@ mod tests {
     }
 
     #[test]
-    fn test_decode_initialize_success() {
-        let result = json!({"protocolVersion": "2025-11-25"});
-        let version = decode_initialize(&result).unwrap();
-        assert_eq!(version, "2025-11-25");
-    }
-
-    #[test]
-    fn test_decode_initialize_missing_version() {
-        let result = json!({});
-        let err = decode_initialize(&result).unwrap_err();
-        assert!(err.contains("protocolVersion"));
-    }
-
-    #[test]
-    fn test_decode_initialize_empty_version() {
-        let result = json!({"protocolVersion": ""});
-        let err = decode_initialize(&result).unwrap_err();
-        assert!(err.contains("must not be empty"));
-    }
-
-    #[test]
-    fn test_decode_tools_list_success() {
-        let result = json!({
-            "tools": [
-                {"name": "tool1", "description": "desc1"},
-                {"name": "tool2"}
-            ],
-            "nextCursor": "abc123"
-        });
-        let (tools, cursor) = decode_tools_list(&result).unwrap();
-        assert_eq!(tools.len(), 2);
-        assert_eq!(tools[0].name, "tool1");
-        assert_eq!(cursor, Some("abc123".to_string()));
-    }
-
-    #[test]
-    fn test_decode_tools_list_skips_undecodable() {
-        let result = json!({
-            "tools": [
-                {"name": "tool1"},
-                {"invalid": "entry"},
-                {"name": "tool2"}
-            ]
-        });
-        let (tools, _) = decode_tools_list(&result).unwrap();
-        assert_eq!(tools.len(), 2);
-    }
-
-    #[test]
-    fn test_decode_tools_list_empty_cursor_ignored() {
-        let result = json!({
-            "tools": [{"name": "t"}],
-            "nextCursor": ""
-        });
-        let (_, cursor) = decode_tools_list(&result).unwrap();
-        assert_eq!(cursor, None);
-    }
-
-    #[test]
-    fn test_decode_call_result_text_content() {
-        let result = json!({
-            "content": [
-                {"type": "text", "text": "hello"}
-            ],
-            "isError": false
-        });
-        let outcome = decode_call_result(&result, &Era::Legacy("2025-11-25".to_string())).unwrap();
-        assert_eq!(outcome.content.len(), 1);
-        assert!(matches!(outcome.content[0], ContentBlock::Text { .. }));
-    }
-
-    #[test]
-    fn test_decode_call_result_image_content() {
-        let result = json!({
-            "content": [
-                {"type": "image", "data": "dGVzdA==", "mimeType": "image/png"}
-            ]
-        });
-        let outcome = decode_call_result(&result, &Era::Legacy("2025-11-25".to_string())).unwrap();
-        assert_eq!(outcome.content.len(), 1);
-        match &outcome.content[0] {
-            ContentBlock::Image { data_len, .. } => assert_eq!(*data_len, 8),
-            _ => panic!("expected Image"),
-        }
-    }
-
-    #[test]
-    fn test_decode_call_result_resource_link() {
-        let result = json!({
-            "content": [
-                {"type": "resource_link", "uri": "file:///test", "name": "file.txt", "title": "My File"}
-            ]
-        });
-        let outcome = decode_call_result(&result, &Era::Legacy("2025-11-25".to_string())).unwrap();
-        match &outcome.content[0] {
-            ContentBlock::ResourceLink { uri, title, .. } => {
-                assert_eq!(uri, "file:///test");
-                assert_eq!(title, &Some("My File".to_string()));
+    fn decode_initialize_cases() {
+        // (case, result, expected Ok version or Err substring)
+        let cases = [
+            (
+                "success",
+                json!({"protocolVersion": "2025-11-25"}),
+                Ok("2025-11-25"),
+            ),
+            ("missing version", json!({}), Err("protocolVersion")),
+            (
+                "empty version",
+                json!({"protocolVersion": ""}),
+                Err("must not be empty"),
+            ),
+        ];
+        for (case, result, expected) in cases {
+            match (decode_initialize(&result), expected) {
+                (Ok(version), Ok(want)) => assert_eq!(version, want, "{case}"),
+                (Err(err), Err(needle)) => {
+                    assert!(
+                        err.contains(needle),
+                        "{case}: error {err:?} lacks {needle:?}"
+                    )
+                }
+                (got, want) => panic!("{case}: got {got:?}, want {want:?}"),
             }
-            _ => panic!("expected ResourceLink"),
         }
     }
 
     #[test]
-    fn test_decode_call_result_resource_with_blob() {
-        let result = json!({
-            "content": [
+    fn decode_tools_list_cases() {
+        // (case, result, expected tool names, expected cursor)
+        let cases = [
+            (
+                "success",
+                json!({
+                    "tools": [
+                        {"name": "tool1", "description": "desc1"},
+                        {"name": "tool2"}
+                    ],
+                    "nextCursor": "abc123"
+                }),
+                vec!["tool1", "tool2"],
+                Some("abc123".to_string()),
+            ),
+            (
+                "skips undecodable entries",
+                json!({
+                    "tools": [
+                        {"name": "tool1"},
+                        {"invalid": "entry"},
+                        {"name": "tool2"}
+                    ]
+                }),
+                vec!["tool1", "tool2"],
+                None,
+            ),
+            (
+                "empty cursor ignored",
+                json!({"tools": [{"name": "t"}], "nextCursor": ""}),
+                vec!["t"],
+                None,
+            ),
+        ];
+        for (case, result, names, cursor) in cases {
+            let (tools, got_cursor) = decode_tools_list(&result).unwrap();
+            let got: Vec<&str> = tools.iter().map(|t| t.name.as_str()).collect();
+            assert_eq!(got, names, "{case}: tool names");
+            assert_eq!(got_cursor, cursor, "{case}: cursor");
+        }
+    }
+
+    #[test]
+    fn decode_call_result_content_blocks() {
+        let legacy = Era::Legacy("2025-11-25".to_string());
+        let text = decode_call_result(
+            &json!({"content": [{"type": "text", "text": "hello"}], "isError": false}),
+            &legacy,
+        )
+        .unwrap();
+        assert_eq!(text.content.len(), 1, "text: block count");
+        assert!(
+            matches!(text.content[0], ContentBlock::Text { .. }),
+            "text: block kind"
+        );
+
+        let image = decode_call_result(
+            &json!({"content": [{"type": "image", "data": "dGVzdA==", "mimeType": "image/png"}]}),
+            &legacy,
+        )
+        .unwrap();
+        assert_eq!(image.content.len(), 1, "image: block count");
+        match &image.content[0] {
+            ContentBlock::Image {
+                mime_type,
+                data_len,
+            } => {
+                assert_eq!(mime_type, "image/png", "image: mime_type");
+                assert_eq!(*data_len, 8, "image: data_len");
+            }
+            other => panic!("image: expected Image, got {other:?}"),
+        }
+
+        let link = decode_call_result(
+            &json!({"content": [
+                {"type": "resource_link", "uri": "file:///test", "name": "file.txt", "title": "My File"}
+            ]}),
+            &legacy,
+        )
+        .unwrap();
+        match &link.content[0] {
+            ContentBlock::ResourceLink { uri, title, .. } => {
+                assert_eq!(uri, "file:///test", "resource_link: uri");
+                assert_eq!(title, &Some("My File".to_string()), "resource_link: title");
+            }
+            other => panic!("resource_link: expected ResourceLink, got {other:?}"),
+        }
+
+        let blob = decode_call_result(
+            &json!({"content": [
                 {"type": "resource", "resource": {"uri": "data:", "blob": "dGVzdGRhdGE="}}
-            ]
-        });
-        let outcome = decode_call_result(&result, &Era::Legacy("2025-11-25".to_string())).unwrap();
-        match &outcome.content[0] {
-            ContentBlock::Resource { blob_len, .. } => assert_eq!(*blob_len, 12),
-            _ => panic!("expected Resource"),
+            ]}),
+            &legacy,
+        )
+        .unwrap();
+        match &blob.content[0] {
+            ContentBlock::Resource { blob_len, .. } => {
+                assert_eq!(*blob_len, 12, "resource: blob_len")
+            }
+            other => panic!("resource: expected Resource, got {other:?}"),
         }
-    }
 
-    #[test]
-    fn test_decode_call_result_unknown_content_type_skipped() {
-        let result = json!({
-            "content": [
+        let unknown = decode_call_result(
+            &json!({"content": [
                 {"type": "unknown_type", "data": "ignored"},
                 {"type": "text", "text": "real"}
-            ]
-        });
-        let outcome = decode_call_result(&result, &Era::Legacy("2025-11-25".to_string())).unwrap();
-        assert_eq!(outcome.content.len(), 1);
-    }
+            ]}),
+            &legacy,
+        )
+        .unwrap();
+        assert_eq!(unknown.content.len(), 1, "unknown type skipped");
 
-    #[test]
-    fn test_decode_call_result_modern_unsupported_result_type() {
-        let result = json!({
-            "resultType": "progress",
-            "content": []
-        });
-        let err = decode_call_result(&result, &Era::Modern).unwrap_err();
-        assert!(err.contains("unsupported resultType"));
-    }
+        let is_error = decode_call_result(
+            &json!({"content": [{"type": "text", "text": "boom"}], "isError": true}),
+            &legacy,
+        )
+        .unwrap();
+        assert!(is_error.is_error, "isError: true propagates");
+        assert!(!text.is_error, "isError: false propagates");
 
-    #[test]
-    fn test_decode_call_result_modern_complete_result_type() {
-        let result = json!({
-            "resultType": "complete",
-            "content": []
-        });
-        let outcome = decode_call_result(&result, &Era::Modern).unwrap();
-        assert_eq!(outcome.content.len(), 0);
-    }
-
-    #[test]
-    fn test_decode_call_result_structured_content() {
-        let result = json!({
-            "content": [],
-            "structuredContent": {"nested": {"data": true}}
-        });
-        let outcome = decode_call_result(&result, &Era::Legacy("2025-11-25".to_string())).unwrap();
+        let structured = decode_call_result(
+            &json!({"content": [], "structuredContent": {"nested": {"data": true}}}),
+            &legacy,
+        )
+        .unwrap();
         assert_eq!(
-            outcome.structured_content,
-            Some(json!({"nested": {"data": true}}))
+            structured.structured_content,
+            Some(json!({"nested": {"data": true}})),
+            "structured content"
         );
+    }
+
+    #[test]
+    fn decode_call_result_modern_result_type() {
+        let err = decode_call_result(
+            &json!({"resultType": "progress", "content": []}),
+            &Era::Modern,
+        )
+        .unwrap_err();
+        assert!(
+            err.contains("unsupported resultType"),
+            "progress: error {err:?}"
+        );
+
+        let outcome = decode_call_result(
+            &json!({"resultType": "complete", "content": []}),
+            &Era::Modern,
+        )
+        .unwrap();
+        assert_eq!(outcome.content.len(), 0, "complete: block count");
     }
 
     #[test]

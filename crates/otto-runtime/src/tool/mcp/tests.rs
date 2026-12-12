@@ -374,116 +374,98 @@ fn schema_falls_back_to_a_bare_object_when_absent_or_not_an_object() {
 // --- content block rendering ---
 
 #[tokio::test]
-async fn text_blocks_render_verbatim_and_join_with_newlines() {
-    let outcome = CallOutcome {
-        content: vec![
-            ContentBlock::Text {
-                text: "one".to_owned(),
-            },
-            ContentBlock::Text {
-                text: "two".to_owned(),
-            },
-        ],
-        ..Default::default()
-    };
-    let server = FakeServer::new("s", ok(outcome));
-    let tool = tool(server, &info("t"), 1024);
-    let result = run(&tool, "{}").await;
-    assert_eq!(result.content, "one\ntwo");
-    assert!(!result.is_error);
-}
-
-#[tokio::test]
-async fn image_and_audio_blocks_report_mime_and_length_only() {
-    let outcome = CallOutcome {
-        content: vec![
-            ContentBlock::Image {
-                mime_type: "image/png".to_owned(),
-                data_len: 42,
-            },
-            ContentBlock::Audio {
-                mime_type: "audio/wav".to_owned(),
-                data_len: 7,
-            },
-        ],
-        ..Default::default()
-    };
-    let server = FakeServer::new("s", ok(outcome));
-    let tool = tool(server, &info("t"), 1024);
-    let result = run(&tool, "{}").await;
-    assert_eq!(
-        result.content,
-        "[image image/png, 42 bytes base64 omitted]\n[audio audio/wav, 7 bytes base64 omitted]"
-    );
-}
-
-#[tokio::test]
-async fn resource_link_prefers_title_over_name() {
-    let outcome = CallOutcome {
-        content: vec![ContentBlock::ResourceLink {
-            uri: "file:///a".to_owned(),
-            name: "a.txt".to_owned(),
-            title: Some("A file".to_owned()),
-        }],
-        ..Default::default()
-    };
-    let server = FakeServer::new("s", ok(outcome));
-    let tool = tool(server, &info("t"), 1024);
-    let result = run(&tool, "{}").await;
-    assert_eq!(result.content, "[resource file:///a] A file");
-}
-
-#[tokio::test]
-async fn resource_link_falls_back_to_name_without_a_title() {
-    let outcome = CallOutcome {
-        content: vec![ContentBlock::ResourceLink {
-            uri: "file:///a".to_owned(),
-            name: "a.txt".to_owned(),
-            title: None,
-        }],
-        ..Default::default()
-    };
-    let server = FakeServer::new("s", ok(outcome));
-    let tool = tool(server, &info("t"), 1024);
-    let result = run(&tool, "{}").await;
-    assert_eq!(result.content, "[resource file:///a] a.txt");
-}
-
-#[tokio::test]
-async fn an_embedded_resource_prefers_its_text() {
-    let outcome = CallOutcome {
-        content: vec![ContentBlock::Resource {
-            uri: "file:///a".to_owned(),
-            mime_type: Some("text/plain".to_owned()),
-            text: Some("body".to_owned()),
-            blob_len: 99,
-        }],
-        ..Default::default()
-    };
-    let server = FakeServer::new("s", ok(outcome));
-    let tool = tool(server, &info("t"), 1024);
-    let result = run(&tool, "{}").await;
-    assert_eq!(result.content, "body");
-}
-
-#[tokio::test]
-async fn an_embedded_resource_without_text_reports_its_blob_length() {
-    let outcome = CallOutcome {
-        content: vec![ContentBlock::Resource {
-            uri: "file:///a".to_owned(),
-            mime_type: Some("image/png".to_owned()),
-            text: None,
-            blob_len: 99,
-        }],
-        ..Default::default()
-    };
-    let server = FakeServer::new("s", ok(outcome));
-    let tool = tool(server, &info("t"), 1024);
-    let result = run(&tool, "{}").await;
-    assert_eq!(
-        result.content,
-        "[resource file:///a, image/png, 99 bytes blob omitted]"
-    );
+async fn content_blocks_render_to_expected_text() {
+    let text = |t: &str| ContentBlock::Text { text: t.to_owned() };
+    // (case, content blocks, is_error, expected rendered content)
+    let cases = vec![
+        (
+            "text blocks join with newlines",
+            vec![text("one"), text("two")],
+            false,
+            "one\ntwo",
+        ),
+        (
+            "image and audio report mime and length only",
+            vec![
+                ContentBlock::Image {
+                    mime_type: "image/png".to_owned(),
+                    data_len: 42,
+                },
+                ContentBlock::Audio {
+                    mime_type: "audio/wav".to_owned(),
+                    data_len: 7,
+                },
+            ],
+            false,
+            "[image image/png, 42 bytes base64 omitted]\n[audio audio/wav, 7 bytes base64 omitted]",
+        ),
+        (
+            "resource link prefers title over name",
+            vec![ContentBlock::ResourceLink {
+                uri: "file:///a".to_owned(),
+                name: "a.txt".to_owned(),
+                title: Some("A file".to_owned()),
+            }],
+            false,
+            "[resource file:///a] A file",
+        ),
+        (
+            "resource link falls back to name without a title",
+            vec![ContentBlock::ResourceLink {
+                uri: "file:///a".to_owned(),
+                name: "a.txt".to_owned(),
+                title: None,
+            }],
+            false,
+            "[resource file:///a] a.txt",
+        ),
+        (
+            "embedded resource prefers its text",
+            vec![ContentBlock::Resource {
+                uri: "file:///a".to_owned(),
+                mime_type: Some("text/plain".to_owned()),
+                text: Some("body".to_owned()),
+                blob_len: 99,
+            }],
+            false,
+            "body",
+        ),
+        (
+            "embedded resource without text reports blob length",
+            vec![ContentBlock::Resource {
+                uri: "file:///a".to_owned(),
+                mime_type: Some("image/png".to_owned()),
+                text: None,
+                blob_len: 99,
+            }],
+            false,
+            "[resource file:///a, image/png, 99 bytes blob omitted]",
+        ),
+        (
+            "is_error carried through with content present",
+            vec![text("boom")],
+            true,
+            "boom",
+        ),
+        (
+            "error outcome with no content gets a placeholder",
+            Vec::new(),
+            true,
+            "mcp s: tool reported an error",
+        ),
+    ];
+    for (case, content, is_error, expected) in cases {
+        let outcome = CallOutcome {
+            content,
+            structured_content: None,
+            is_error,
+        };
+        let server = FakeServer::new("s", ok(outcome));
+        let tool = tool(server, &info("t"), 1024);
+        let result = run(&tool, "{}").await;
+        assert_eq!(result.content, expected, "{case}: content");
+        assert_eq!(result.is_error, is_error, "{case}: is_error");
+    }
 }
 
 // --- structured content fallback ---
@@ -503,36 +485,6 @@ async fn empty_content_falls_back_to_structured_content_as_json() {
 }
 
 // --- is_error propagation ---
-
-#[tokio::test]
-async fn is_error_is_carried_through_with_content_present() {
-    let outcome = CallOutcome {
-        content: vec![ContentBlock::Text {
-            text: "boom".to_owned(),
-        }],
-        structured_content: None,
-        is_error: true,
-    };
-    let server = FakeServer::new("s", ok(outcome));
-    let tool = tool(server, &info("t"), 1024);
-    let result = run(&tool, "{}").await;
-    assert!(result.is_error);
-    assert_eq!(result.content, "boom");
-}
-
-#[tokio::test]
-async fn an_error_outcome_with_no_content_gets_a_placeholder_message() {
-    let outcome = CallOutcome {
-        content: Vec::new(),
-        structured_content: None,
-        is_error: true,
-    };
-    let server = FakeServer::new("s", ok(outcome));
-    let tool = tool(server, &info("t"), 1024);
-    let result = run(&tool, "{}").await;
-    assert!(result.is_error);
-    assert_eq!(result.content, "mcp s: tool reported an error");
-}
 
 // --- redaction and cap ---
 
@@ -567,36 +519,117 @@ async fn output_beyond_the_cap_is_truncated() {
 
 // --- errors ---
 
-#[tokio::test]
-async fn an_rpc_error_is_reported_with_the_server_name() {
-    let server = FakeServer::new(
-        "s",
-        Err(CallError::Rpc {
-            code: -32601,
-            message: "not found".to_owned(),
-        }),
-    );
-    let tool = tool(server, &info("t"), 1024);
-    let result = run(&tool, "{}").await;
-    assert!(result.is_error);
-    assert_eq!(result.content, "mcp s: -32601 not found");
-    assert!(result.outcome_override.is_none());
+/// Expected typed outcome of a failed call. `None` means no override is set.
+struct ExpectedOverride {
+    disposition: Option<OperationDisposition>,
+    certainty: Option<EffectCertainty>,
+    stop_reason: Option<OperationStopReason>,
 }
 
 #[tokio::test]
-async fn a_transport_error_is_reported_with_the_server_name() {
-    let server = FakeServer::new(
-        "s",
-        Err(CallError::Transport("child exited (1)".to_owned())),
-    );
-    let tool = tool(server, &info("t"), 1024);
-    let result = run(&tool, "{}").await;
-    assert!(result.is_error);
-    assert_eq!(result.content, "mcp s: child exited (1)");
-    assert_eq!(
-        result.outcome_override.unwrap().effect_certainty,
-        otto_core::model::EffectCertainty::Unknown
-    );
+async fn call_errors_map_to_content_and_outcome() {
+    // (case, error, expected content if asserted, expected typed outcome)
+    let cases = vec![
+        (
+            "rpc error",
+            CallError::Rpc {
+                code: -32601,
+                message: "not found".to_owned(),
+            },
+            Some("mcp s: -32601 not found".to_owned()),
+            None,
+        ),
+        (
+            "transport error",
+            CallError::Transport("child exited (1)".to_owned()),
+            Some("mcp s: child exited (1)".to_owned()),
+            Some(ExpectedOverride {
+                disposition: None,
+                certainty: Some(EffectCertainty::Unknown),
+                stop_reason: None,
+            }),
+        ),
+        (
+            "timeout",
+            CallError::Timeout,
+            Some("mcp s: timed out".to_owned()),
+            Some(ExpectedOverride {
+                disposition: Some(OperationDisposition::DeadlineExceeded),
+                certainty: Some(EffectCertainty::Unknown),
+                stop_reason: None,
+            }),
+        ),
+        (
+            "cancelled call",
+            CallError::Cancelled,
+            Some(CONTEXT_CANCELED.to_owned()),
+            Some(ExpectedOverride {
+                disposition: Some(OperationDisposition::Cancelled),
+                certainty: Some(EffectCertainty::Unknown),
+                stop_reason: None,
+            }),
+        ),
+        (
+            "interrupted collateral call",
+            CallError::Interrupted,
+            None,
+            Some(ExpectedOverride {
+                disposition: Some(OperationDisposition::Interrupted),
+                certainty: Some(EffectCertainty::Unknown),
+                stop_reason: Some(OperationStopReason::TransportLost),
+            }),
+        ),
+        (
+            "stopping server rejects before dispatch",
+            CallError::Stopping,
+            None,
+            Some(ExpectedOverride {
+                disposition: Some(OperationDisposition::Error),
+                certainty: Some(EffectCertainty::NotStarted),
+                stop_reason: None,
+            }),
+        ),
+        (
+            "needs login names the server twice",
+            CallError::NeedsLogin,
+            Some("mcp s: authorization required; run 'otto mcp login s'".to_owned()),
+            // The original test did not assert the typed outcome fields.
+            Some(ExpectedOverride {
+                disposition: None,
+                certainty: None,
+                stop_reason: None,
+            }),
+        ),
+    ];
+    for (case, error, content, expected) in cases {
+        let server = FakeServer::new("s", Err(error));
+        let tool = tool(server, &info("t"), 1024);
+        let result = run(&tool, "{}").await;
+        if let Some(content) = content {
+            assert!(result.is_error, "{case}: is_error");
+            assert_eq!(result.content, content, "{case}: content");
+        }
+        match expected {
+            None => assert!(result.outcome_override.is_none(), "{case}: no override"),
+            Some(expected) => {
+                let outcome = result
+                    .outcome_override
+                    .unwrap_or_else(|| panic!("{case}: typed outcome"));
+                if let Some(disposition) = expected.disposition {
+                    assert_eq!(outcome.disposition, disposition, "{case}: disposition");
+                }
+                if let Some(certainty) = expected.certainty {
+                    assert_eq!(outcome.effect_certainty, certainty, "{case}: certainty");
+                }
+                if expected.stop_reason.is_some() {
+                    assert_eq!(
+                        outcome.stop_reason, expected.stop_reason,
+                        "{case}: stop_reason"
+                    );
+                }
+            }
+        }
+    }
 }
 
 #[tokio::test]
@@ -615,78 +648,6 @@ async fn a_secret_in_a_transport_error_message_is_redacted() {
     assert!(result.is_error);
     assert!(!result.content.contains("SECRET123"), "{result:?}");
     assert!(result.content.contains("token="), "{result:?}");
-}
-
-#[tokio::test]
-async fn a_timeout_is_reported_with_the_server_name() {
-    let server = FakeServer::new("s", Err(CallError::Timeout));
-    let tool = tool(server, &info("t"), 1024);
-    let result = run(&tool, "{}").await;
-    assert!(result.is_error);
-    assert_eq!(result.content, "mcp s: timed out");
-    let outcome = result.outcome_override.unwrap();
-    assert_eq!(
-        outcome.disposition,
-        otto_core::model::OperationDisposition::DeadlineExceeded
-    );
-    assert_eq!(
-        outcome.effect_certainty,
-        otto_core::model::EffectCertainty::Unknown
-    );
-}
-
-#[tokio::test]
-async fn a_cancelled_call_error_is_the_fixed_cancellation_text() {
-    let server = FakeServer::new("s", Err(CallError::Cancelled));
-    let tool = tool(server, &info("t"), 1024);
-    let result = run(&tool, "{}").await;
-    assert!(result.is_error);
-    assert_eq!(result.content, CONTEXT_CANCELED);
-    let outcome = result.outcome_override.unwrap();
-    assert_eq!(
-        outcome.disposition,
-        otto_core::model::OperationDisposition::Cancelled
-    );
-    assert_eq!(
-        outcome.effect_certainty,
-        otto_core::model::EffectCertainty::Unknown
-    );
-}
-
-#[tokio::test]
-async fn an_interrupted_collateral_call_is_interrupted_unknown() {
-    let server = FakeServer::new("s", Err(CallError::Interrupted));
-    let tool = tool(server, &info("t"), 1024);
-    let result = run(&tool, "{}").await;
-    let outcome = result.outcome_override.expect("typed outcome");
-    assert_eq!(outcome.disposition, OperationDisposition::Interrupted);
-    assert_eq!(outcome.effect_certainty, EffectCertainty::Unknown);
-    assert_eq!(
-        outcome.stop_reason,
-        Some(OperationStopReason::TransportLost)
-    );
-}
-
-#[tokio::test]
-async fn a_stopping_server_rejects_before_dispatch() {
-    let server = FakeServer::new("s", Err(CallError::Stopping));
-    let tool = tool(server, &info("t"), 1024);
-    let result = run(&tool, "{}").await;
-    let outcome = result.outcome_override.expect("typed outcome");
-    assert_eq!(outcome.disposition, OperationDisposition::Error);
-    assert_eq!(outcome.effect_certainty, EffectCertainty::NotStarted);
-}
-
-#[tokio::test]
-async fn needs_login_names_the_server_twice() {
-    let server = FakeServer::new("s", Err(CallError::NeedsLogin));
-    let tool = tool(server, &info("t"), 1024);
-    let result = run(&tool, "{}").await;
-    assert!(result.is_error);
-    assert_eq!(
-        result.content,
-        "mcp s: authorization required; run 'otto mcp login s'"
-    );
 }
 
 // --- cancellation and arguments ---

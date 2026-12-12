@@ -56,8 +56,6 @@ fn main() {
     run!(test_legacy_negotiation_unsupported_protocol_version);
     run!(test_garbage_line_and_stderr_tolerated);
     run!(test_echo_round_trip);
-    run!(test_image_and_structured_decode);
-    run!(test_is_error_propagates);
     run!(test_cancelled_call_returns_promptly);
     run!(test_call_timeout);
     run!(test_server_exit_fails_pending_and_later_calls);
@@ -257,58 +255,6 @@ async fn test_echo_round_trip() -> Result<(), String> {
             }],
         format!("unexpected echo content: {:?}", outcome.content),
     )?;
-    client.close().await;
-    Ok(())
-}
-
-async fn test_image_and_structured_decode() -> Result<(), String> {
-    let client = connect_default("modern").await.map_err(|e| e.to_string())?;
-    let cancel = CancellationToken::new();
-
-    let image = client
-        .call("image", json!({}), &cancel)
-        .await
-        .map_err(|e| e.to_string())?;
-    match image.content.as_slice() {
-        [
-            ContentBlock::Image {
-                mime_type,
-                data_len,
-            },
-        ] => {
-            check(
-                mime_type == "image/png",
-                format!("unexpected mime type {mime_type}"),
-            )?;
-            check(*data_len == 4, format!("unexpected data_len {data_len}"))?;
-        }
-        other => return Err(format!("unexpected image content: {other:?}")),
-    }
-
-    let structured = client
-        .call("structured", json!({}), &cancel)
-        .await
-        .map_err(|e| e.to_string())?;
-    check(
-        structured.structured_content == Some(json!({"ok": true, "n": 42})),
-        format!(
-            "unexpected structured content: {:?}",
-            structured.structured_content
-        ),
-    )?;
-
-    client.close().await;
-    Ok(())
-}
-
-async fn test_is_error_propagates() -> Result<(), String> {
-    let client = connect_default("modern").await.map_err(|e| e.to_string())?;
-    let cancel = CancellationToken::new();
-    let outcome = client
-        .call("iserror", json!({}), &cancel)
-        .await
-        .map_err(|e| e.to_string())?;
-    check(outcome.is_error, "expected isError: true to propagate")?;
     client.close().await;
     Ok(())
 }

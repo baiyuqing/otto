@@ -148,14 +148,10 @@ pub fn compose(
 
 /// The process runtime from CLI, environment and configuration, independent of
 /// the conversation history being resumed.
-pub fn initial_runtime(
-    builder: &Builder,
-    metadata: Option<&RuntimeMetadata>,
-) -> Result<Runtime, String> {
+pub fn initial_runtime(builder: &Builder) -> Result<Runtime, String> {
     match resolve_initial_runtime(
         &builder.config,
         &builder.environment,
-        metadata,
         &builder.overrides,
     ) {
         Ok(runtime) => Ok(runtime),

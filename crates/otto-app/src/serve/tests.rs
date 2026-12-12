@@ -425,7 +425,6 @@ fn runtime_for(shared: &Arc<otto_runtime::runtime::builder::Shared>) -> Runtime 
     otto_runtime::runtime::builder::resolve_initial_runtime(
         &shared.config,
         &shared.environment,
-        None,
         &shared.overrides,
     )
     .expect("runtime")

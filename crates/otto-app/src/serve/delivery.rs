@@ -408,7 +408,6 @@ impl DeliveryService {
         let runtime = otto_runtime::runtime::builder::resolve_initial_runtime(
             &builder.config,
             &builder.environment,
-            None,
             &builder.overrides,
         )
         .map_err(|error| error.to_string())?;

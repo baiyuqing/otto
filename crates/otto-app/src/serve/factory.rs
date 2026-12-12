@@ -107,7 +107,6 @@ impl Factory for ServeFactory {
         let runtime = otto_runtime::runtime::builder::resolve_initial_runtime(
             &host.builder.config,
             &host.builder.environment,
-            None,
             &host.builder.overrides,
         )
         .map_err(|error| error.to_string())?;
@@ -132,7 +131,6 @@ impl Factory for ServeFactory {
         let runtime = otto_runtime::runtime::builder::resolve_initial_runtime(
             &host.builder.config,
             &host.builder.environment,
-            None,
             &host.builder.overrides,
         )
         .map_err(|error| error.to_string())?;

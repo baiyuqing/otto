@@ -149,8 +149,7 @@ impl Controller {
         builder: Arc<Builder>,
         path: &Path,
     ) -> Result<(Self, Vec<String>), PiError> {
-        let runtime =
-            crate::runtime::startup::initial_runtime(&builder, None).map_err(PiError::other)?;
+        let runtime = crate::runtime::startup::initial_runtime(&builder).map_err(PiError::other)?;
         let (current, warnings) = open_current(&builder, path, &runtime).await?;
         Ok((Self::from_current(builder, current), warnings))
     }

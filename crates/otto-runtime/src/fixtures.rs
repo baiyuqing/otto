@@ -215,13 +215,8 @@ pub fn shared_with_sandbox_driver_override(root: &Path, driver: &str) -> Arc<Sha
 
 /// The startup resolution path: no stored session metadata.
 pub fn initial_runtime(builder: &Builder) -> Runtime {
-    resolve_initial_runtime(
-        &builder.config,
-        &builder.environment,
-        None,
-        &builder.overrides,
-    )
-    .expect("resolve")
+    resolve_initial_runtime(&builder.config, &builder.environment, &builder.overrides)
+        .expect("resolve")
 }
 
 pub async fn controller(workspace_root: &Path, session_root: &Path) -> Controller {

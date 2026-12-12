@@ -618,7 +618,6 @@ pub(crate) fn shell_timeout(timeout: Duration) -> Duration {
 pub fn resolve_initial_runtime(
     file: &File,
     environment: &HashMap<String, String>,
-    _metadata: Option<&RuntimeMetadata>,
     overrides: &Overrides,
 ) -> Result<Runtime, ConfigError> {
     otto_core::config::resolve::resolve(file, environment, &SessionDefaults::default(), overrides)

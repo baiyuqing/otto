@@ -166,7 +166,7 @@ fn runtime_info_reports_the_resolved_runtime_when_the_boundary_is_open() {
 }
 
 #[test]
-fn resolve_initial_runtime_ignores_session_selection() {
+fn resolve_initial_runtime_follows_configuration_overrides_and_environment() {
     let mut file = File {
         default_model: "work/profile-model".to_string(),
         ..File::default()
@@ -187,36 +187,24 @@ fn resolve_initial_runtime_ignores_session_selection() {
     );
     let environment = HashMap::from([("WORK_KEY".to_string(), "sk-1".to_string())]);
 
-    let fresh = resolve_initial_runtime(&file, &environment, None, &Overrides::default())
-        .expect("fresh runtime");
+    let fresh =
+        resolve_initial_runtime(&file, &environment, &Overrides::default()).expect("fresh runtime");
     assert_eq!(fresh.model, "profile-model");
-
-    let metadata = RuntimeMetadata {
-        profile: "removed-profile".to_string(),
-        provider: "removed-provider".to_string(),
-        model: "session-model".to_string(),
-    };
-    let resumed =
-        resolve_initial_runtime(&file, &environment, Some(&metadata), &Overrides::default())
-            .expect("resumed runtime");
-    assert_eq!(resumed.model, "profile-model");
-    assert_eq!(resumed.provider_name, fresh.provider_name);
-    assert_eq!(resumed.thinking, fresh.thinking);
-    assert_eq!(resumed.model_selector.to_string(), "work/profile-model");
+    assert_eq!(fresh.model_selector.to_string(), "work/profile-model");
 
     let overrides = Overrides {
         model: "work/profile-model".to_string(),
         ..Overrides::default()
     };
-    let overridden = resolve_initial_runtime(&file, &environment, Some(&metadata), &overrides)
-        .expect("overridden runtime");
+    let overridden =
+        resolve_initial_runtime(&file, &environment, &overrides).expect("overridden runtime");
     assert_eq!(overridden.model, "profile-model");
     let overrides = Overrides {
         model: "work/session-model".to_string(),
         thinking: "high".to_string(),
         ..overrides
     };
-    let overridden = resolve_initial_runtime(&file, &environment, Some(&metadata), &overrides)
+    let overridden = resolve_initial_runtime(&file, &environment, &overrides)
         .expect("explicit model and thinking");
     assert_eq!(overridden.model, "session-model");
     assert_eq!(overridden.thinking, "high");
@@ -224,9 +212,8 @@ fn resolve_initial_runtime_ignores_session_selection() {
         ("WORK_KEY".to_string(), "sk-1".to_string()),
         ("OTTO_MODEL".to_string(), "work/session-model".to_string()),
     ]);
-    let from_environment =
-        resolve_initial_runtime(&file, &environment, Some(&metadata), &Overrides::default())
-            .expect("environment selection");
+    let from_environment = resolve_initial_runtime(&file, &environment, &Overrides::default())
+        .expect("environment selection");
     assert_eq!(from_environment.model, "session-model");
 }
 

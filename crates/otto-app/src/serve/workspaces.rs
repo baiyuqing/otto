@@ -183,7 +183,6 @@ impl Workspaces {
         let workspace_runtime = otto_runtime::runtime::builder::resolve_initial_runtime(
             &builder.config,
             &builder.environment,
-            None,
             &builder.overrides,
         )
         .map_err(|error| builder.redact_error(&error.to_string(), Some(runtime)))?;

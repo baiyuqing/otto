@@ -368,7 +368,6 @@ pub async fn run_process(
     let mut builder = composed.builder;
 
     let mut prepared_initial: Option<Box<dyn otto_session::PreparedSession>> = None;
-    let mut metadata = None;
     if !session_path.is_empty() {
         let create_lease = match builder.create_lease() {
             Ok(create_lease) => create_lease,
@@ -390,12 +389,6 @@ pub async fn run_process(
                 return fail(stderr, &builder.redact_error(&error, None));
             }
         };
-        let info = prepared.info();
-        metadata = Some(RuntimeMetadata {
-            profile: info.profile.clone(),
-            provider: info.provider.clone(),
-            model: info.model.clone(),
-        });
         prepared_initial = Some(prepared);
     }
 
@@ -407,7 +400,7 @@ pub async fn run_process(
         )
         .map_err(|error| builder.redact_error(&error.to_string(), None))
     } else {
-        startup::initial_runtime(&builder, metadata.as_ref())
+        startup::initial_runtime(&builder)
     };
     let resolved = match initial_runtime {
         Ok(runtime) => runtime,

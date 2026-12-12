@@ -135,7 +135,6 @@ impl Runtime {
                     let resolved = resolve_initial_runtime(
                         &builder.config,
                         &builder.environment,
-                        None,
                         &builder.overrides,
                     )
                     .map_err(|error| self.redact(&error.to_string()))?;
@@ -336,7 +335,7 @@ async fn start(
         &mut *stderr,
     )?;
     let mut builder = composed.builder;
-    let runtime = startup::initial_runtime(&builder, None)?;
+    let runtime = startup::initial_runtime(&builder)?;
     let sandbox = startup::compose_workspace_sandbox(
         &mut builder,
         &composed.sandbox_settings,

@@ -167,7 +167,6 @@ async fn load_builds_the_workspace_once_under_concurrent_callers() {
     let runtime = otto_runtime::runtime::builder::resolve_initial_runtime(
         &shared.config,
         &shared.environment,
-        None,
         &shared.overrides,
     )
     .expect("runtime");
@@ -288,7 +287,6 @@ async fn a_failed_load_leaves_the_registry_unchanged() {
     let runtime = otto_runtime::runtime::builder::resolve_initial_runtime(
         &shared.config,
         &shared.environment,
-        None,
         &shared.overrides,
     )
     .expect("runtime");

@@ -652,7 +652,6 @@ async fn load_workspace_binds_a_delivery_worktree_as_its_own_file_root() {
     let runtime = otto_runtime::runtime::builder::resolve_initial_runtime(
         &builder.config,
         &builder.environment,
-        None,
         &builder.overrides,
     )
     .expect("runtime");

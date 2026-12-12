@@ -28,7 +28,7 @@ use std::time::Instant;
 use otto_core::config::UiMode;
 use otto_core::config::resolve::{Overrides, Runtime};
 use otto_core::config::{resolve_server, resolve_ui_mode};
-use otto_core::session::{CURRENT_VERSION, Header, RuntimeMetadata};
+use otto_core::session::{CURRENT_VERSION, Header};
 use tokio::task::JoinHandle;
 use tokio_util::sync::CancellationToken;
 

@@ -397,14 +397,6 @@ recovered as in plaintext mode: its transcript is marked interrupted, its
 unanswered tool calls get an interrupted result, and `agent` with `resume`
 continues it.
 
-Workflows started from the session with `workflow_start` write each step
-attempt's transcript as a `.jsonl.ottoenc` file under
-`~/.otto/workflow-sessions`, with its own salt; the TUI workflow view decrypts
-it with the process passphrase. A run started by a process without
-`OTTO_TRANSCRIPT_KEY` keeps its earlier plaintext step transcripts, and a later
-attempt is written in the mode of the process that runs it. The `otto workflow`
-subcommand is not available in this mode.
-
 Files that are not transcripts are written in plaintext, as without a
 passphrase:
 
@@ -416,8 +408,6 @@ passphrase:
 - Sub-agent research directories under `.otto/tool-output/`, sub-agent
   reports under `.otto/reports/`, `~/.otto/approvals.db`, `~/.otto/tasks.db`,
   `~/.otto/usage.db`.
-- `~/.otto/workflows.db`, which holds each workflow run's input and each
-  step's result and error text.
 
 `otto delete` lists and matches encrypted sessions by ID only.
 
@@ -678,65 +668,6 @@ behavior.
   and actual HTTP attempts are counted separately.
 - If the terminal is smaller than `40x8`, Otto shows a resize message.
 
-### Workflow observer
-
-Press `F7` in the main conversation to see workflow **runs** in this workspace.
-You do not need to open the page first: while a run is active, the main view
-shows workflow activity and the key to open the observer. Runs waiting for
-approval are identified separately. The hint disappears once no runs are
-active, without adding messages to the conversation. F7 is fixed. If an existing sub-agent
-observer binding already uses F7, that binding keeps precedence and the
-workflow activity hint omits the shortcut.
-
-Read the graph from left to right. Each node is a **step**, not a distinct
-agent: two steps may call the same agent, and an approval step calls none.
-Branches show dependencies; a step does not have to wait for unrelated work
-in the same column. Icons and colors reflect recorded step status: green ✓
-succeeded, cyan ▶ running, yellow ◇ waiting, red ✕ failed, magenta !
-interrupted, gray ⊘ canceled, ○ pending and ◌ ready. A step with all its
-prerequisites satisfied is not shown as running until it actually starts. The
-second line of a node shows its agent and the duration of its current attempt,
-`×N` from the second attempt on, and `reused` when the result came from the run
-this run was forked from; an approval step shows how long it has waited.
-
-The first header line shows the workflow, run id, run status, start time,
-duration and model. The second line counts steps per status. When a run is
-opened, the first failed step is selected, otherwise the first waiting, then
-the first running step, otherwise the first step; later refreshes keep your
-selection.
-
-| Key | Effect |
-| --- | --- |
-| `←`/`→` | Select a prerequisite or a dependent step |
-| `↑`/`↓` | Select another step in the same column |
-| `Enter` | Show the selected step's details on the whole page |
-| `PgUp`/`PgDn` | Scroll the details |
-| `i` | Show the run's model, times, fork source and input (first 512 characters) |
-| `t` | Show the run's events, newest at the bottom |
-| `r` | Choose another run |
-| `Esc` | Return to the graph, or from the graph to the conversation |
-
-At 120 columns or more, the details of the selected step stay beside the graph
-and follow the selection. They list the step's kind, agent, attempt, start and
-end times, duration, the status of each prerequisite and dependent step, and
-the error with its own line breaks. For a step that has started, **Activity**
-shows the last 20 entries of its current attempt's transcript: assistant text
-(up to 6 lines each) and tool calls with the first line of their result
-(✓ succeeded, ✕ failed, … still running). It is refreshed every 2 seconds
-while the step runs; reasoning and prompts are not shown, and tool output was
-already redacted when it was saved. Below that they show each attempt with its
-status, start time, duration and the first line of its error; for an approval
-step the request's status, times and prompt; the step's prompt and result (the
-first 2,048 characters of each); and the step's events. These are read when
-you select the step and refreshed every 2 seconds until the step has finished.
-The event list (`t`) follows the newest events until you scroll up with
-`PgUp`. Times use the terminal's time zone.
-The observer is read-only: opening a gate's details does not decide it.
-An attached terminal reads the server session's workspace, not the local
-terminal's files. Update both `otto` and `otto serve` when upgrading. Other
-programs can read the same data over HTTP; see
-[workflow observer routes](http-api.md#workflow-observer-routes).
-
 ### Sub-agent observer
 
 By default, `F6` toggles the read-only **Sub-agents** page and `Esc` returns
@@ -916,7 +847,7 @@ Turns:
 
 Commands available while attached: `/help`, `/init`, `/session`, `/new`,
 `/clear`, `/resume` (the sessions of the workspace), `/fork`, `/rename`, `/compact`,
-`/context`, `/agents`, `/workflows`, `/model`, `/thinking`, `/remember`, `/skill`,
+`/context`, `/agents`, `/model`, `/thinking`, `/remember`, `/skill`,
 `/permissions`, `/sandbox`, `/sandbox reload`, `/sandbox allow|network|exclude`,
 `/approve [<id>]`, `/approve <id> always`, `/task`, `/tasks`,
 `/timers`, `/mcp` (status only), `/archive`, `/delete`, and `/exit`.

@@ -149,16 +149,10 @@ Provider runtime events shared by non-interactive frontends:
 | `schedule_run_finished` | `schedule_id`, `due_at`, `outcome`, `duration_ms` |
 | `schedule_delivery_finished` | `channel`, `outcome`, `error` on failure |
 | `schedule_store_error` | `operation`, `error` |
-| `workflow_step_finished` | `run_id`, `workflow`, `step_id`, `status`, `duration_ms` |
-| `workflow_run_finished` | `run_id`, `workflow`, `status`, `duration_ms` |
-| `workflow_driver_error` | `run_id`, `reason`, `status` |
-| `workflow_gate_retire_failed` | `run_id`, `error` |
 | `mcp_server_connected` | `server`, `transport`, `tools` |
 | `mcp_server_failed` | `server`, `transport`, `error` |
 
-`request_id` is present only on turns whose request carried one. The
-schedule, workflow, and MCP events are also written by `otto acp` and
-`otto workflow`, which run the same code.
+`request_id` is present only on turns whose request carried one. The schedule and MCP events are also written by `otto acp`, which runs the same code.
 
 - `schedule_run_finished`: `outcome` is `reply`, `failed_before_tools`, or
   `failed`. It is written after the run is recorded; if recording fails, a
@@ -166,20 +160,6 @@ schedule, workflow, and MCP events are also written by `otto acp` and
 - `schedule_delivery_finished`: `outcome` is `ok` or `error` (`WARN`, with the
   same error text the schedule store records). `channel` is `telegram`,
   `terminal`, or `web`.
-- `workflow_step_finished`: `status` is `succeeded`, `failed`, `canceled`, or
-  `interrupted` (the run's deadline passed). `workflow_run_finished` is
-  written once, when the run ends as `succeeded`, `failed`, or `canceled`; its
-  `duration_ms` counts from the run's creation, approval waits included. A
-  rejected or canceled run that waited for in-flight attempts writes it when
-  the last attempt ends.
-- `workflow_driver_error` (`ERROR`): a run's driver stopped on a store or
-  runtime error. The in-flight attempts of a running or waiting run were
-  interrupted. `status` is the run status that followed: `paused` for an
-  explicit resume or retry, or `waiting`, `canceling` or a final status.
-- `workflow_gate_retire_failed` (`WARN`): the approval of a gate that a
-  failure, cancel or rejection canceled could not be superseded. It is
-  superseded when an approval surface next reads it or at the next start;
-  answering it is refused.
 - `mcp_server_connected`: `tools` is the number of tools kept after filtering.
   `mcp_server_failed` is `WARN` and carries the error `/mcp` shows. A server
   that needs `otto mcp login` or is disabled writes neither event.

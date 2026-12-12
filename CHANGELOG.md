@@ -8,6 +8,25 @@ See the [user manual](docs/user-manual.md) for current behavior and the
 
 ### Week of 2026-12-07
 
+- Removed the workflow engine. The `workflow_list`, `workflow_inspect`,
+  `workflow_start` and `workflow_status` tools, `otto workflow`, the TUI
+  workflow observer (`F7`) and the `/workflows` command, and the HTTP routes
+  `/v1/workflows*`, `/v1/observer/workflows*` and
+  `/v1/sessions/{id}/workflow-definitions` no longer exist. Otto no longer
+  reads workflow definition files (`~/.otto/workflows/*.toml`,
+  `.otto/workflows/*.toml`) or the workflow store (`~/.otto/workflows.db`, the
+  `~/.otto/workflow-sessions` directory and `~/.otto/workflow-locks`). You can
+  delete them. Related changes:
+  - The `[agent] workflow_step_timeout` setting is removed. A config file that
+    sets it fails to load with an unknown-field error until you delete the key.
+  - `GET /v1/workspaces` entries no longer have a `workflows` field.
+  - The `otto_workflow_runs` and `otto_workflow_steps` metrics and the
+    `workflow_*` diagnostic log events are removed.
+  - `otto serve` no longer validates a workspace's runtime configuration when
+    it loads the workspace.
+  Agent `write_policy` and `write_paths` frontmatter, the approval store and
+  existing session files are unchanged.
+
 - Claude Code `hooks.json` and the manifest `hooks` field of `claude` and
   `codex` plugin packages are no longer run or inspected by `otto plugin trust`.
   The package still loads its skills and MCP servers, and Otto reports one

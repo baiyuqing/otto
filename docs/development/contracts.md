@@ -44,7 +44,7 @@ workspace requests cannot borrow them.
 
 - Confined operations execute directly. `never` rejects additional authority.
   AUTO reviews eligible session-owned operations; explicit checkpoints,
-  questions, workflow human gates and security permission changes still require
+  questions and security permission changes still require
   a person. User/managed rules precede isolated review: deny > ask > allow.
 - Shell prefix matching parses every simple command with tree-sitter-bash.
   Allow requires a fully static list/pipeline with every segment matching;
@@ -63,8 +63,7 @@ workspace requests cannot borrow them.
   and domain version. Commit decisions/events together. Application claims use
   process identity; never steal a live owner's work. Review lease expiry allows
   re-review, not replay of an unknown operation effect.
-- Reconcile domain effects through canonical receipts (workflows,
-  config previews, vetted skills). Never automatically replay uncertain external
+- Reconcile domain effects through canonical receipts (config previews, vetted skills). Never automatically replay uncertain external
   actions. Creation/decision and review/application states remain distinct.
 - Confirmation/rejection forces a new provider step: later calls in the same
   batch get `NotStarted`. Skill proposals fail closed if approval composition is

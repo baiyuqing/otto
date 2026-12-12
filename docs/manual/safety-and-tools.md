@@ -53,8 +53,7 @@ ambiguous choice, missing evidence, an oversized review or a reviewer failure
 asks you. Three consecutive review denials stop further escalation attempts in
 the logical task; Otto must use a safer path or obtain concrete user direction.
 
-User questions, explicit approval checkpoints, workflow human gates and security
-authority changes still require you in AUTO. A previously authorized operation
+User questions, explicit approval checkpoints and security authority changes still require you in AUTO. A previously authorized operation
 does not need the same confirmation again. The model cannot invent a new choice.
 User/managed permission rules are checked first: deny takes precedence over ask,
 which takes precedence over allow. Otto parses the command and checks each
@@ -168,8 +167,7 @@ loses later decisions. `/permissions manual` disables automatic review without a
 restore.
 
 
-Otto uses one approval service for tool permissions, workflow
-gates, generated skills and model configuration changes. Pending requests survive in
+Otto uses one approval service for tool permissions, generated skills and model configuration changes. Pending requests survive in
 `~/.otto/approvals.db`. A decision and the outcome of applying it are separate:
 approving an operation does not mean it has succeeded.
 
@@ -199,7 +197,7 @@ Mandatory runtime and domain reviews still follow their own approval flows.
 The same request closes on all connected surfaces after a decision. Old
 buttons cannot approve a new request. Ordinary messages while a foreground
 request waits use a restricted discussion; they do not silently approve it.
-Workflow reviews remain independent of the foreground turn.
+
 
 Generated skills still pass the rule scan and configured model review, then
 wait for human approval: YOLO decides the review, and the rule scan, the
@@ -420,8 +418,7 @@ An item belongs to the origin of the turn that created it:
 | web | HTTP turns assigned the `web` origin | HTTP clients that read scheduled notices |
 | a chat | a Telegram chat through `otto-connect` | that chat, through `otto-connect` (see [Messages and replies](chat-connector.md#messages-and-replies)) |
 
-Turns from an editor ACP client, scheduled runs, sub-agents, and workflows
-have no origin; there the three tools return an error. If
+Turns from an editor ACP client, scheduled runs, and sub-agents have no origin; there the three tools return an error. If
 `~/.otto/schedule.db` cannot be opened at startup, Otto prints a warning and
 the tools return an error that names the file.
 
@@ -558,16 +555,6 @@ recover discovery, check the selected provider and endpoint, export its configur
 API-key variable or renew ChatGPT authentication with `otto login`, then start a
 new connection. A provider can reject a catalog ID; inspect partial work and
 possible side effects before deciding whether retrying the child is safe.
-
-### Workflow tools
-
-Parent conversations can discover, inspect, start and check existing durable
-workflows with `workflow_list`, `workflow_inspect`, `workflow_start` and
-`workflow_status`. These are distinct from interactive sub-agent delegation
-and from scheduling a future prompt. See [conversational workflow selection
-and setup](automation.md#choosing-workflows-from-conversation) for the tool
-roles, examples, human gates and recovery limitations. Child agents and
-workflow steps do not receive the parent workflow controls.
 
 ### Sub-agents
 

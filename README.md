@@ -72,7 +72,7 @@ one-off CLI flags, the launcher script and Docker setup.
 | Terminal interaction, sessions and headless scripts | [Interactive use](docs/manual/interactive-use.md) |
 | Approvals, sandboxing, tools and sub-agents | [Safety and tools](docs/manual/safety-and-tools.md) |
 | HTTP API, ACP or Telegram | [Servers and connectors](docs/manual/servers-and-connectors.md) |
-| Durable workflows and workspace identity | [Automation](docs/manual/automation.md) |
+| Agent definitions, write policies and workspace identity | [Automation](docs/manual/automation.md) |
 | Memory, skills, MCP and extensions | [Memory and extensions](docs/manual/memory-and-extensions.md) |
 | Diagnose failures | [Troubleshooting](docs/manual/troubleshooting.md) |
 

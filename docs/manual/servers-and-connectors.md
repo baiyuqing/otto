@@ -197,7 +197,7 @@ Trust affects admission only; the sandbox and approval policy are the same
 for every workspace.
 
 - `GET /v1/workspaces` lists loaded workspaces, startup first, then by path:
-  `{"startup": path, "roots": [path...], "workspaces": [{"path", "open_sessions", "workflows"}...]}`.
+  `{"startup": path, "roots": [path...], "workspaces": [{"path", "open_sessions"}...]}`.
 - `POST /v1/workspaces {"path": "..."}` admits and loads a workspace,
   returning one `workspaces` entry: `201` when it was newly loaded, `200`
   when it was already loaded. With `"trust": true`, a path refused as
@@ -213,12 +213,7 @@ for every workspace.
   INVALID_PATH` for a relative path or a non-directory, `403
   PATH_NOT_ALLOWED` outside those directories.
 - `POST /v1/sessions` takes an optional `"workspace"`; the default is the
-  startup workspace. `GET /v1/sessions` and `GET/POST /v1/workflows` take an
-  optional `?workspace=`; absent, `GET /v1/sessions` covers every loaded
-  workspace, and the workflow list and start use the startup workspace.
-  Run-scoped workflow routes (`GET /v1/workflows/{id}`, `.../resume`,
-  `.../fork`, `.../cancel`, and the approval routes) search every loaded
-  workspace for the run or request id. Every workspace value is admitted
+  startup workspace. `GET /v1/sessions` takes an optional `?workspace=`; absent, it covers every loaded workspace. Every workspace value is admitted
   before any lookup, so an unadmitted path is `403` even for a read.
 - `POST /v1/sandbox/reload` reloads every loaded workspace's sandbox and
   keeps the single-workspace `409` guard: it fails while any open session in
@@ -231,25 +226,13 @@ for every workspace.
   string array `skipped_deny_paths`, which lists built-in denylist entries that
   contain a writable root and are not applied. Each array is present only when
   it is non-empty.
-- Each loaded workspace with a workflow database keeps its own file lock
-  (`~/.otto/workflow-locks/{key}.lock`); while another process holds it, the
-  workspace has no workflow controller (`GET/POST /v1/workflows` returns the
-  same `501` a single-workspace server returns when workflows are disabled,
-  and `GET /v1/workspaces` reports `workflows: false`), while its sessions
-  and turns still work. The server composes the controller when the lock is
-  free at the next `GET/POST /v1/workflows` request for that workspace, the
-  next session start in it or the next workflow tool call of a session in it.
-  A workspace has one controller: the workflow
-  routes, `GET /v1/workspaces`, `DELETE /v1/workspaces` (`409` while a run is
-  active), `/metrics` and server shutdown all use it.
 - `DELETE /v1/workspaces?path=...` unloads a workspace and removes it from
   the persisted list: `204` on success, `404 WORKSPACE_NOT_FOUND` when it is
   neither loaded nor listed, `409 WORKSPACE_IS_STARTUP` for the startup
-  workspace, and `409 WORKSPACE_IN_USE` while a session in it is open or a
-  workflow run in it is active. A listed path whose directory no longer
+  workspace, and `409 WORKSPACE_IN_USE` while a session in it is open. A listed path whose directory no longer
   exists can still be removed. Nothing on disk under the workspace changes.
 - A workspace newly loaded by any request that names it
-  (`POST /v1/workspaces`, or a `workspace` on a session or workflow request)
+  (`POST /v1/workspaces`, or a `workspace` on a session request)
   is added to `~/.otto/serve-workspaces.json` (`{"workspaces": [path...]}`,
   sorted, one file shared by every `otto serve` process). The startup
   workspace is not written. At startup, after the startup workspace, each
@@ -338,8 +321,7 @@ stored, returned, sent in `agent_error` or `turn_end`, or logged.
 
 `approval_pending` queries the pending requests visible to this session. `approval_revoke` withdraws it by exact ID. It cannot approve, undo an
 executed command, remove permanent grants, or affect another session. It
-refuses a workspace approval such as a workflow gate, which only a person
-decides, and a request of another session.
+refuses a workspace approval, which only a person decides, and a request of another session.
 
 While approval waits, you can ask why it is needed or ask Otto to withdraw it.
 This conversation has only approval query/withdrawal and queue tools;

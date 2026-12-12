@@ -12,7 +12,7 @@ This crate is the last workspace dependency layer. It composes `otto-runtime`, `
 - [`src/lib.rs`](src/lib.rs) exposes the library modules, including `terminal`.
 - [`src/flags.rs`](src/flags.rs) parses ordinary CLI flags; [`src/run.rs`](src/run.rs) composes startup, dispatch, and exit status.
 - [`src/run/`](src/run/) contains lifecycle and dispatch details such as attach, process handling, session setup, and subcommands.
-- Command modules at [`src/`](src/) include setup, config, storage, workflow, plugin, serve, and ACP orchestration.
+- Command modules at [`src/`](src/) include setup, config, storage, plugin, serve, and ACP orchestration.
 - [`tests/`](tests/) exercises the executable boundary, including binary, serve, ACP, signals, PTY, version, and plugin behavior. [`tests/tui_pty.rs`](tests/tui_pty.rs) and [`tests/tui_attach_pty.rs`](tests/tui_attach_pty.rs) cover real terminal interaction. Unit tests also live beside implementation modules.
 
 ### Terminal frontend
@@ -32,8 +32,7 @@ passes the passphrase to `run_process`. After the workspace identity exists,
 `src/run/encrypted.rs` moves it into an `otto_session::PassphraseSessionRepository`
 and installs that repository as the process `Storage` session repository, so
 startup, `--continue`, `--prompt`, `--archive`, `otto delete` and the in-session
-`/new`, `/resume`, `/fork`, `/archive`, `/delete`, sub-agent transcripts and
-workflow step transcripts read and write `.jsonl.ottoenc` files. The repository keeps the passphrase and the
+`/new`, `/resume`, `/fork`, `/archive`, `/delete`, sub-agent transcripts read and write `.jsonl.ottoenc` files. The repository keeps the passphrase and the
 keys derived from it in zeroized buffers until the process exits; it has no `Debug` output or accessor for it, and child processes
 do not inherit the variable because it was removed first. `serve`, ACP, remote
 attach and other subcommands are rejected with the variable set. Without the feature

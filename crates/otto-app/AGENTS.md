@@ -7,7 +7,7 @@ The [repository rules](../../AGENTS.md) apply. Use the
 - Scope: the application assembly layer. The `otto` binary (`[[bin]]
   name = "otto"`, `src/main.rs`) and the composition root `otto_app::run` in
   `src/run.rs`. It owns command parsing, flags, subcommands (`serve`, `acp`,
-  `config`, `setup`, `plugin`, `storage`, `workflow`, ...), process
+  `config`, `setup`, `plugin`, `storage`, ...), process
   lifecycle and the terminal frontend in `src/terminal/`: `terminal::tui` is
   the full-screen TUI, local and `--attach`, and `terminal::cli` holds
   `login`, `repl` and `repl_commands` (the line REPL, the slash commands and

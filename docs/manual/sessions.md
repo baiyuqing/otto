@@ -297,18 +297,6 @@ the same time with the same `~/.otto`, each on its own sessions.
   `file is already locked by another process`. To use one session from
   several clients, run one `otto serve` and connect the clients to it
   (see [Agent server](servers-and-connectors.md#agent-server)).
-- Workflows of one workspace run in one process at a time, the first that
-  starts its workflow runtime there (`~/.otto/workflow-locks/<key>.lock`).
-  A TUI or REPL session takes the lock when its runner is built, at session
-  start or resume. If another process holds it then, each workflow tool call
-  in that session tries to take the lock again; while the other process holds
-  it, the call returns `Workflow controller unavailable: workflow runtime is
-  already active for this workspace`. The first call after the other process
-  exits takes the lock, and the session receives workflow lifecycle notices
-  from then on.
-  `otto serve` checks the lock when it loads a workspace and again on the next
-  workflow request or session start in that workspace (see
-  [Agent server](servers-and-connectors.md#agent-server)).
 - `config.toml`, ChatGPT and MCP OAuth credentials,
   `workspace.json`, `serve-workspaces.json` and the plugin registry are
   written under a file lock and re-read under that lock, so a write from one
@@ -316,7 +304,7 @@ the same time with the same `~/.otto`, each on its own sessions.
   token that another process refreshed instead of spending the rotated
   refresh token again.
 - The SQLite databases (`usage.db`, `schedule.db`, `tasks.db`,
-  `approvals.db`, `workflows.db`, `delivery-receipts.db`) wait up to 5 s for
+  `approvals.db`, `delivery-receipts.db`) wait up to 5 s for
   another process's write. Startup recovery of pending approvals and Git
   deliveries changes only records whose owning process has exited.
 - At most one `otto-connect` runs per user; a second one exits at startup
@@ -435,8 +423,7 @@ lease in `<session-id>.lease/` beside the session file.
   kernel can still reach the workspace, `<session-id>.inbox.json`,
   `<session-id>.reminders.json`, and sub-agent transcripts. The lease assumes
   clock-rate differences and process suspensions between hosts stay under a
-  third of `lease_seconds`. Workflow runs, usage, and task records
-  stay on the host that wrote them. Every host must run an Otto version that
+  third of `lease_seconds`. Usage and task records stay on the host that wrote them. Every host must run an Otto version that
   checks for `<session-id>.lease/`; an older version writes the session with
   only the file lock.
 

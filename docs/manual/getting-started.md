@@ -193,7 +193,6 @@ runtime.
 | `otto trust DIR` | Admit a workspace to the server; not executable trust |
 | `otto serve` | Shared local agent server |
 | `otto acp` | ACP agent server |
-| `otto workflow --help` | Durable workflow lifecycle commands |
 | `otto --version` | Version and build identity |
 
 See [interactive commands](slash-commands.md#slash-commands),
@@ -494,7 +493,7 @@ and `OTTO_PROFILE` are no longer read. A configuration file that still holds
 one of these keys fails to load with an unknown-field error, and `--profile` is
 an unknown option. Define models under `[providers.<name>.models]` and select
 one with `default_model`, `approval.reviewer_model`, `--model` or `OTTO_MODEL`.
-Session history, usage records and workflows keep their stored `profile` field
+Session history and usage records keep their stored `profile` field
 names.
 
 Subagents normally use authenticated `list_models` discovery, falling back to

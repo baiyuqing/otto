@@ -90,7 +90,7 @@ not part of this table.
 | --- | --- | --- |
 | persistence | `usage`, `workspace` | The usage store and workspace helpers |
 | capability | `auth`, `provider`, `typesafe`, `sandbox`, `config`, `tool`, `mcp`, `skill`, `memory`, `approval` | What one agent turn uses: model access, the `Tool` trait and `Registry` with the file, Bash and web tools, sandboxed execution, memory, approval |
-| orchestration | `subagent`, `workflow`, `schedule`, `delivery`, `plugin`, `failover`, `metrics` | Features that combine capabilities across turns, sessions or processes |
+| orchestration | `subagent`, `schedule`, `delivery`, `plugin`, `failover`, `metrics` | Features that combine capabilities across turns, sessions or processes |
 | assembly | `runtime` | Building one runnable agent from resolved configuration |
 | application | `app` | Session lifecycle shared by every frontend |
 | test support | `fixtures`, `faults` | Compiled only for tests or the `fault-injection` feature; production code never imports them. `faults` holds the doubles that need `otto-runtime` modules (`mcp`, `sandbox`); the rest is the `otto-faults` crate |
@@ -106,7 +106,7 @@ non-test source of every module. Rules:
   import upward.
 - `tool` holds the `Tool` trait, the `Registry`, and tools that need only the
   persistence and capability layers and `otto-platform`. A tool that belongs to a
-  feature (scheduling, sub-agents, workflows, task control, delivery) lives in
+  feature (scheduling, sub-agents, task control, delivery) lives in
   that feature's module and is registered by `runtime`. Inside the capability
   layer `tool` imports `sandbox`, `skill`, `config`, `approval`, `memory` and
   `mcp`; those modules do not import `tool`. A type they share with `tool`
@@ -358,7 +358,7 @@ phases cannot represent. A turn's goal correction is `NotSent`, `Queued` or
 
 Session replacement must preserve shared state and admitted work; avoid
 frontend-specific execution paths. `runtime/session_resources.rs` owns one
-session's inbox, tasks, timers, output leases, MCP connections and workflow
+session's inbox, tasks, timers, output leases, MCP connections and
 notification binding. Runner replacement for model/thinking changes or a
 background MCP swap borrows these resources; it must not close them or cancel
 existing children. Children retain their original executor, while new calls

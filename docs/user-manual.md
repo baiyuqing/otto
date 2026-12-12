@@ -19,7 +19,7 @@ for commands available in your installed version.
 | [ACP](manual/acp.md) | Stdio and Unix socket attach |
 | [Chat connector guide](manual/chat-connector.md) | Telegram setup and operation |
 | [Logs and diagnostics](manual/observability.md) | Logs, metrics and input identity |
-| [Automation](manual/automation.md) | Durable workflows and workspace identity |
+| [Automation](manual/automation.md) | Agent definitions, write policies and workspace identity |
 | [Memory and extensions](manual/memory-and-extensions.md) | Memory, skills, MCP, plugins and hooks |
 | [Skills and extensions](manual/extensions.md) | Skills, MCP, plugins and hooks |
 | [Troubleshooting](manual/troubleshooting.md) | Common failures and recovery |

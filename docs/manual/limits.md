@@ -16,7 +16,6 @@ Restart long-lived processes (`otto serve`, chat connectors) after changing them
 | `[agent].cancellation_grace` | Wait for a cancelled operation to settle | `5s` | rejected at load | The operation is reported as stopped without waiting longer |
 | `[agent].subagent_timeout` | One sub-agent task, including queue time | `5m` | rejected at load | The task ends as `interrupted` with `task deadline exceeded` |
 | Native sub-agent tool-call limit (built in) | One task attempt | 64 | not configurable | Further calls do not start; the attempt ends with `tool-call limit reached` |
-| `[agent].workflow_step_timeout` | One workflow step attempt | none | rejected at load | The step becomes `interrupted` and the run `paused` |
 | `[agent].shell_timeout` | Default for one `bash` call; its `timeout_seconds` argument (1 to 3600) overrides it | `180s` | rejected at load | The command is killed; the result reads `status: timed out after <duration>` |
 | `[agent].max_output_bytes` | Text returned by one tool call | `51200` | uses the default | The text is cut and ends with `[truncated: <n> bytes omitted]` |
 | `[agent].no_progress_repeats` | Identical consecutive tool calls, or unchanged cycles of 2-8 calls | `8` | disables this condition | The turn ends with a `no progress:` error |
@@ -24,9 +23,8 @@ Restart long-lived processes (`otto serve`, chat connectors) after changing them
 | `[agent.budget].max_tokens` | Tokens one turn uses: input plus output over every model response, compaction responses included | `4200000` | disables this limit | The turn ends with a `budget exceeded:` error; the session continues |
 | `[agent.budget].max_steps` | Model calls one turn makes, not counting compaction requests | `54` | disables this limit | The turn ends with a `budget exceeded:` error; the session continues |
 | `[agent.budget].max_duration` | Active time of one root turn and the work it starts; idle time and time spent waiting for your approval do not count | `40m` | disables this limit | The turn ends with a `budget exceeded:` error; the session continues |
-| `[agents].max_parallel` | Concurrent sub-agent tasks; concurrent workflow steps | `4` | rejected at load | Further tasks or steps wait in a queue |
+| `[agents].max_parallel` | Concurrent sub-agent tasks | `4` | rejected at load | Further tasks wait in a queue |
 | Scheduled run limit (built in) | One scheduled run | `10m` | not configurable | The run is cancelled and recorded as failed |
-| Workflow step count (built in) | Steps in one workflow definition | 32 | not configurable | The definition is rejected |
 
 A value that is out of range fails at load with an error that names the key.
 
@@ -69,9 +67,9 @@ is the configured value). The turn continues and the model sees the result.
 [Bash output](shell-sandbox.md#bash-output). Omitting the key, or setting `0`,
 gives `51200`.
 
-## Sub-agents and workflows
+## Sub-agents
 
-Sub-agent and workflow deadlines are independent of the deadline of the turn that
+Sub-agent deadlines are independent of the deadline of the turn that
 started them:
 
 - Sub-agent tasks default to a five-minute deadline, including time queued.
@@ -84,23 +82,15 @@ started them:
 - A task that hits `subagent_timeout` ends as `interrupted` with the error
   `task deadline exceeded`. It can be resumed explicitly; see
   [sub-agents](safety-and-tools.md#sub-agents).
-- A workflow step attempt gets its own deadline from `workflow_step_timeout`. When
-  it expires the attempt and step become `interrupted` with
-  `workflow step deadline exceeded`, and the run becomes `paused`. See
-  [workflows](automation.md).
 
 `[agents].max_parallel` (1 to 16) is the number of sub-agent tasks that run at
-once and, separately, the number of workflow steps that run at once. Tasks and
-steps over the limit are queued.
+once. Tasks over the limit are queued.
 
-## Scheduled runs and workflow size
+## Scheduled runs
 
 A scheduled run is cancelled after 10 minutes (`RUN_TIMEOUT`,
 `crates/otto-runtime/src/schedule/worker.rs`). The run is recorded with the failure
 `the run did not finish within 10 min`. There is no configuration key for it.
-A workflow definition must contain 1 to 32 steps (`MAX_STEPS`,
-`crates/otto-runtime/src/workflow/service.rs`); a definition outside this range is
-rejected when it is loaded.
 
 ## Stopping a turn that makes no progress
 
@@ -152,15 +142,14 @@ stopped early. Values must be between 0 and 1000.
 Every turn that stops this way writes one `turn_stalled` record to the
 diagnostic file `~/.otto/logs/diagnostic-<pid>-<random-id>.jsonl` (see
 [Logs, metrics, and request correlation](observability.md#logs-metrics-and-request-correlation)).
-The record has `session_id`, `task_id` (present only for a sub-agent or workflow
-step turn), `kind` (`repeated_call`, `repeated_failure` or `repeated_cycle`),
+The record has `session_id`, `task_id` (present only for a sub-agent turn), `kind` (`repeated_call`, `repeated_failure` or `repeated_cycle`),
 `tool` (the tool of the last call) and `count`. It never contains tool
 arguments or results. Find it with
 `rg turn_stalled ~/.otto/logs/diagnostic-*.jsonl*`.
 
 `otto serve` also counts these stops in `otto_turn_stops_total{reason}` on
 `/metrics`, with `reason` set to the same three `kind` values. The count covers
-main-session turns, sub-agent turns and workflow step turns run by that process.
+main-session turns, sub-agent turns run by that process.
 The counter exists only in `otto serve`; the terminal UI, `otto --prompt` and the
 schedule worker write the log record but expose no metric. If the diagnostic file
 cannot be opened at startup, Otto prints a warning and neither the record nor the
@@ -196,8 +185,7 @@ names the key.
 
 `max_duration` is not the time since the turn started. For one root budget, Otto
 adds up the time during which work of that budget runs. The work that counts is
-called a holder: the root turn, each approval continuation of it, each running
-sub-agent, each running workflow step attempt, and each wake or follow-up turn.
+called a holder: the root turn, each approval continuation of it, each running sub-agent, and each wake or follow-up turn.
 The clock runs while at least one holder is running and at least one running
 holder is not waiting for you to decide an approval. Otherwise it adds nothing:
 
@@ -232,8 +220,7 @@ independently and the first one reached stops the work:
 - `turn_timeout` and `unattended_turn_timeout` bound the wall-clock time of one
   turn, including time spent waiting for an approval. They do not know about
   `max_duration`.
-- `subagent_timeout` and `workflow_step_timeout` bound one task or step attempt.
-  A task that ends at its own deadline stops counting.
+- `subagent_timeout` bounds one task attempt. A task that ends at its own deadline stops counting.
 - The built-in scheduled run limit of 10 minutes cancels the run at 10 wall-clock
   minutes, which is below the default `max_duration`.
 - `shell_timeout` bounds one `bash` call. See the overshoot below.
@@ -253,22 +240,17 @@ schedule prompt, or a chat message. Each root turn creates one budget with its
 own `budget_id`, and it replaces the budget of the session's previous root turn.
 
 - **Tokens and active time are shared.** The root turn and everything it starts
-  charge one `max_tokens` total and one `max_duration` total: the sub-agents it starts (including a resumed task), each
-  step attempt of a workflow it starts, and the wake and follow-up turns that
+  charge one `max_tokens` total and one `max_duration` total: the sub-agents it starts (including a resumed task), and the wake and follow-up turns that
   run afterwards. Tokens used by a sub-agent therefore reduce what the parent
   and the other sub-agents may still use.
 - **Steps are per controller turn.** `max_steps` counts the model calls of one
   turn of the controller. When a Bash approval interrupts a turn, the turn
   continues after the decision with the token total and step count it had
-  before the approval; an approval does not reset either. Each sub-agent task,
-  each workflow step attempt, each wake turn and each follow-up turn counts its
+  before the approval; an approval does not reset either. Each sub-agent task, each wake turn and each follow-up turn counts its
   own steps from 0 against the same `max_steps`.
-- A sub-agent or workflow run keeps the budget of the root turn that started it
+- A sub-agent run keeps the budget of the root turn that started it
   after that turn has ended. A sub-agent that is still running when the shared
   tokens or active time run out stops at its next check.
-- A workflow run that no turn started (one started through the `otto serve`
-  workflow routes, a fork, or a retry with `otto workflow resume --retry`) gets
-  one root budget of its own, shared by all steps of the run.
 - Sub-agents cannot start sub-agents, so no budget is shared with a deeper level.
 - An external ACP sub-agent runs in its own process with its own model
   provider. Otto does not receive its token usage and it is not a holder, so
@@ -291,7 +273,7 @@ own `budget_id`, and it replaces the budget of the session's previous root turn.
   `max_tokens` or the active time is at least `max_duration`, so a summary
   request cannot add usage after the limit was reached.
 - Nothing is cancelled when a shared limit is reached. Each holder of the budget
-  (the parent turn, each running sub-agent, each running workflow step) stops
+  (the parent turn, each running sub-agent) stops
   at its own next check. A call is never interrupted while it streams. A holder
   that was running when the limit was crossed can therefore make at most one
   more model call and run the tool batch of that call; with several holders
@@ -318,13 +300,7 @@ ask the model to continue.
 - **Sub-agent.** A sub-agent that stops at the budget ends with task status
   `failed`; its error text is the line above, and the parent receives the usual
   completion notification with that text.
-- **Workflow step.** The step attempt ends as `failed` with the same text as its
-  error, and the run fails. A budget stop is never retried: Otto does not retry
-  failed workflow steps automatically. To run the step again, use
-  `otto workflow resume RUN_ID --retry STEP_ID`; that retry starts a new root
-  budget.
-- **Wake and follow-up turns.** A wake turn delivers sub-agent, timer and
-  workflow notifications. It is not started when the shared tokens or the active
+- **Wake and follow-up turns.** A wake turn delivers sub-agent and timer notifications. It is not started when the shared tokens or the active
   time of the session's most recent root turn are used up. The notifications stay
   queued and are delivered with your next input, which starts a new root turn with
   a new budget. The idle time before a wake does not count toward
@@ -361,15 +337,14 @@ ask the model to continue.
 ### Not persisted
 
 A budget is never written to a session file or a database. After a restart,
-recovered work gets a new budget with the same limits: a sub-agent task you
-resume, a workflow run that continues, and the first turn of a loaded session.
+recovered work gets a new budget with the same limits: a sub-agent task you resume, and the first turn of a loaded session.
 The tokens a root turn used before the restart are not counted again.
 
 ### Logs and metrics
 
 Each holder that stops writes one `turn_budget_exceeded` record to the
 diagnostic file (see [Logs, metrics, and request correlation](observability.md#logs-metrics-and-request-correlation))
-with `session_id`, `task_id` (present only for a sub-agent or workflow step
+with `session_id`, `task_id` (present only for a sub-agent
 turn), `budget_id`, `limit` (`tokens`, `steps` or `duration`), `limit_value` and `used`
 (for `duration`, both in seconds). One
 exhausted root can write several records, one for each holder that stops; they

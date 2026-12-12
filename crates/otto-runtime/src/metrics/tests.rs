@@ -4,25 +4,7 @@ use std::sync::Arc;
 #[path = "memory_telemetry_tests.rs"]
 mod memory_telemetry;
 
-#[derive(Clone)]
-struct CapturedLog(Arc<Mutex<Vec<u8>>>);
-
-impl std::io::Write for CapturedLog {
-    fn write(&mut self, bytes: &[u8]) -> std::io::Result<usize> {
-        self.0.lock().unwrap().extend_from_slice(bytes);
-        Ok(bytes.len())
-    }
-
-    fn flush(&mut self) -> std::io::Result<()> {
-        Ok(())
-    }
-}
-
-impl CapturedLog {
-    fn text(&self) -> String {
-        String::from_utf8(self.0.lock().unwrap().clone()).expect("UTF-8 log")
-    }
-}
+use crate::fixtures::CapturedLog;
 
 fn millis(value: u64) -> Duration {
     Duration::from_millis(value)
@@ -269,10 +251,8 @@ fn process_resource_metrics_render_with_their_documented_names() {
 
 #[test]
 fn process_sample_failures_log_once_during_the_warning_interval() {
-    let captured = CapturedLog(Arc::new(Mutex::new(Vec::new())));
-    let metrics = Metrics::with_logger(Arc::new(otto_platform::log::Logger::new(Box::new(
-        captured.clone(),
-    ))));
+    let captured = CapturedLog::default();
+    let metrics = Metrics::with_logger(captured.logger());
     let sample = process::Sample {
         failures: vec!["resident_memory", "open_fds"],
         ..process::Sample::default()

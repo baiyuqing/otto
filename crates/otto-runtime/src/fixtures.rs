@@ -46,6 +46,31 @@ pub fn workspace_dir(name: &str) -> String {
     path.to_str().expect("utf-8 path").to_owned()
 }
 
+/// A log destination that keeps what is written, for asserting on log lines.
+#[derive(Clone, Default)]
+pub struct CapturedLog(Arc<Mutex<Vec<u8>>>);
+
+impl std::io::Write for CapturedLog {
+    fn write(&mut self, bytes: &[u8]) -> std::io::Result<usize> {
+        self.0.lock().unwrap().extend_from_slice(bytes);
+        Ok(bytes.len())
+    }
+
+    fn flush(&mut self) -> std::io::Result<()> {
+        Ok(())
+    }
+}
+
+impl CapturedLog {
+    pub fn logger(&self) -> Arc<otto_platform::log::Logger> {
+        Arc::new(otto_platform::log::Logger::new(Box::new(self.clone())))
+    }
+
+    pub fn text(&self) -> String {
+        String::from_utf8(self.0.lock().unwrap().clone()).expect("UTF-8 log")
+    }
+}
+
 /// A session header for provider `openai-compatible` and model `test-model`
 /// in `workspace`, created now.
 pub fn header(id: impl Into<String>, workspace: impl AsRef<Path>) -> otto_core::session::Header {

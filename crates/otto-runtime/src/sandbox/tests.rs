@@ -101,16 +101,6 @@ fn valid_request(workspace: &Path) -> Request {
     }
 }
 
-struct Sink;
-impl std::io::Write for Sink {
-    fn write(&mut self, buf: &[u8]) -> std::io::Result<usize> {
-        Ok(buf.len())
-    }
-    fn flush(&mut self) -> std::io::Result<()> {
-        Ok(())
-    }
-}
-
 fn new_test_executor() -> (Arc<FakeDriver>, Executor, tempfile::TempDir) {
     let temp = tempfile::tempdir().expect("temp dir");
     let workspace = std::fs::canonicalize(temp.path()).expect("canonical workspace");
@@ -121,7 +111,7 @@ fn new_test_executor() -> (Arc<FakeDriver>, Executor, tempfile::TempDir) {
 }
 
 async fn run(executor: &Executor, request: Request) -> Result<ExitStatus, Error> {
-    let (mut out, mut err) = (Sink, Sink);
+    let (mut out, mut err) = (std::io::sink(), std::io::sink());
     let (status, result) = executor
         .execute(
             request,
@@ -423,7 +413,7 @@ async fn executor_reports_cancellation_without_calling_the_driver() {
     let workspace = std::fs::canonicalize(temp.path()).unwrap();
     let cancel = CancellationToken::new();
     cancel.cancel();
-    let (mut out, mut err) = (Sink, Sink);
+    let (mut out, mut err) = (std::io::sink(), std::io::sink());
     let (status, result) = executor
         .execute(
             valid_request(&workspace),
@@ -480,7 +470,7 @@ async fn execute_racing_close_is_refused_after_close_starts() {
         let executor = executor.clone();
         let workspace = workspace.clone();
         tokio::spawn(async move {
-            let (mut out, mut err) = (Sink, Sink);
+            let (mut out, mut err) = (std::io::sink(), std::io::sink());
             executor
                 .execute(
                     valid_request(&workspace),

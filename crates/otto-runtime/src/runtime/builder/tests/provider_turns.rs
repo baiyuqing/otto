@@ -1,21 +1,9 @@
 use super::*;
+use crate::fixtures::CapturedLog;
 
 struct PendingProvider {
     polls: Arc<AtomicUsize>,
     dropped: Arc<AtomicBool>,
-}
-
-struct LogSink(Arc<Mutex<Vec<u8>>>);
-
-impl std::io::Write for LogSink {
-    fn write(&mut self, buffer: &[u8]) -> std::io::Result<usize> {
-        self.0.lock().expect("log bytes").extend_from_slice(buffer);
-        Ok(buffer.len())
-    }
-
-    fn flush(&mut self) -> std::io::Result<()> {
-        Ok(())
-    }
 }
 
 struct DropFlag(Arc<AtomicBool>);
@@ -43,8 +31,8 @@ impl Provider for PendingProvider {
 
 #[tokio::test]
 async fn remote_compaction_logs_safe_diagnostic_metadata_without_opaque_content() {
-    let bytes = Arc::new(Mutex::new(Vec::new()));
-    let logger = otto_platform::log::Logger::new(Box::new(LogSink(Arc::clone(&bytes))));
+    let log = CapturedLog::default();
+    let logger = otto_platform::log::Logger::new(Box::new(log.clone()));
     let session = SharedSession::memory(Header::default());
     session
         .append_remote_compaction(otto_core::session::RemoteCompaction {
@@ -87,7 +75,7 @@ async fn remote_compaction_logs_safe_diagnostic_metadata_without_opaque_content(
         },
     );
 
-    let text = String::from_utf8(bytes.lock().expect("log bytes").clone()).unwrap();
+    let text = log.text();
     for expected in [
         "msg=provider_operation_finished",
         "operation_id=operation-1",
@@ -111,8 +99,8 @@ async fn remote_compaction_logs_safe_diagnostic_metadata_without_opaque_content(
 
 #[tokio::test]
 async fn a_noop_compaction_does_not_log_an_unnamed_remote_checkpoint() {
-    let bytes = Arc::new(Mutex::new(Vec::new()));
-    let logger = otto_platform::log::Logger::new(Box::new(LogSink(Arc::clone(&bytes))));
+    let log = CapturedLog::default();
+    let logger = otto_platform::log::Logger::new(Box::new(log.clone()));
     let session = SharedSession::memory(Header::default());
     session
         .append_remote_compaction(otto_core::session::RemoteCompaction {
@@ -134,7 +122,7 @@ async fn a_noop_compaction_does_not_log_an_unnamed_remote_checkpoint() {
         },
     );
 
-    let text = String::from_utf8(bytes.lock().expect("log bytes").clone()).unwrap();
+    let text = log.text();
     assert!(!text.contains("remote_compaction_finished"), "{text}");
 }
 

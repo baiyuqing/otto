@@ -1,4 +1,5 @@
 use super::*;
+use crate::fixtures::CapturedLog;
 use crate::runtime::mcp_server_fixture_tests::shell_mcp_server;
 use otto_core::config::{McpRuntime, McpServerRuntime};
 
@@ -119,19 +120,6 @@ async fn a_command_that_cannot_be_spawned_is_reported_as_failed_and_does_not_sto
     assert!(text.starts_with("warning: "), "{text:?}");
 }
 
-struct CapturedLog(Arc<std::sync::Mutex<Vec<u8>>>);
-
-impl Write for CapturedLog {
-    fn write(&mut self, buf: &[u8]) -> std::io::Result<usize> {
-        self.0.lock().unwrap().extend_from_slice(buf);
-        Ok(buf.len())
-    }
-
-    fn flush(&mut self) -> std::io::Result<()> {
-        Ok(())
-    }
-}
-
 #[tokio::test]
 async fn a_connected_and_a_failed_server_each_write_their_event() {
     let directory = tempfile::tempdir().expect("directory");
@@ -147,10 +135,8 @@ async fn a_connected_and_a_failed_server_each_write_their_event() {
             ),
         ],
     );
-    let bytes = Arc::new(std::sync::Mutex::new(Vec::new()));
-    builder.shared_mut().logger = Arc::new(otto_platform::log::Logger::new(Box::new(CapturedLog(
-        Arc::clone(&bytes),
-    ))));
+    let log = CapturedLog::default();
+    builder.shared_mut().logger = log.logger();
 
     let mut warnings = Vec::new();
     let (_connected, servers) = builder.connect_mcp(65536, &mut warnings).await;
@@ -159,7 +145,7 @@ async fn a_connected_and_a_failed_server_each_write_their_event() {
         mcp::ServerState::Failed(message) => message.clone(),
         other => panic!("{other:?}"),
     };
-    let text = String::from_utf8(bytes.lock().unwrap().clone()).unwrap();
+    let text = log.text();
     let connected = text
         .lines()
         .find(|line| line.contains("msg=mcp_server_connected"))

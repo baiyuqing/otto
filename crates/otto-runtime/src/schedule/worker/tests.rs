@@ -2,6 +2,7 @@ use std::collections::VecDeque;
 use std::sync::Mutex;
 
 use super::*;
+use crate::fixtures::CapturedLog;
 use crate::schedule::{Kind, NewItem, State, Store};
 
 #[tokio::test(start_paused = true)]
@@ -121,32 +122,8 @@ impl PromptRunner for FakeRunner {
     }
 }
 
-#[derive(Clone, Default)]
-struct Capture(Arc<Mutex<Vec<u8>>>);
-
-impl std::io::Write for Capture {
-    fn write(&mut self, buf: &[u8]) -> std::io::Result<usize> {
-        self.0.lock().unwrap().extend_from_slice(buf);
-        Ok(buf.len())
-    }
-
-    fn flush(&mut self) -> std::io::Result<()> {
-        Ok(())
-    }
-}
-
-impl Capture {
-    fn logger(&self) -> Arc<Logger> {
-        Arc::new(Logger::new(Box::new(self.clone())))
-    }
-
-    fn text(&self) -> String {
-        String::from_utf8(self.0.lock().unwrap().clone()).unwrap()
-    }
-}
-
 struct Harness {
-    log: Capture,
+    log: CapturedLog,
     metrics: Arc<Metrics>,
     store: Arc<Store>,
     sink: Arc<FakeSink>,
@@ -160,7 +137,7 @@ fn start(runner: FakeRunner, deliver_scope: Scope, run_workspace: Option<&str>) 
     let sink = Arc::new(FakeSink::default());
     let runner = Arc::new(runner);
     let cancel = CancellationToken::new();
-    let log = Capture::default();
+    let log = CapturedLog::default();
     let metrics = Arc::new(Metrics::new());
     let store_port: Arc<dyn ScheduleStore> = store.clone();
     let worker = Worker {
@@ -305,7 +282,7 @@ async fn a_failed_delivery_writes_a_warning_and_counts_it() {
 async fn a_store_failure_is_written_as_a_warning() {
     let store = Arc::new(Store::open_in_memory().unwrap());
     store.poison_for_test();
-    let log = Capture::default();
+    let log = CapturedLog::default();
     let cancel = CancellationToken::new();
     let worker = Worker {
         store,

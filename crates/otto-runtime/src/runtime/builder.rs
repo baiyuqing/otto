@@ -267,7 +267,7 @@ pub struct Runner {
 
 /// Everything the composition root builds once per process, independent of
 /// any one workspace: config, environment, provider-runtime inputs, auth,
-/// usage, task recording, the skill checker, and the session root. `Builder`
+/// usage, task recording, and the session root. `Builder`
 /// holds one of these behind an `Arc` and adds what one workspace needs.
 ///
 /// The split exists because a server process that later loads
@@ -329,10 +329,6 @@ pub struct Shared {
     /// The scheduled-delivery store (`~/.otto/schedule.db`). `None` when it
     /// could not be opened; the schedule tools then report it as unavailable.
     pub schedule: Option<Arc<dyn crate::schedule::ScheduleStore>>,
-    /// The automatic skill contract check. `None` when the feature is disabled
-    /// or its database could not be opened; either way
-    /// `Builder::session_resources` wires no checker in and delegation is unaffected.
-    pub skill_checker: Option<Arc<crate::skill::check::Checker>>,
     /// The process-wide memory service, its user scope, and the recall
     /// limits: one file store for the whole process, shared by every
     /// loaded workspace. Each workspace's `Builder` keeps only its own

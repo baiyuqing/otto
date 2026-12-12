@@ -29,6 +29,5 @@ pub mod schedule;
 pub mod skill;
 pub mod subagent;
 pub mod tool;
-pub mod typesafe;
 pub mod usage;
 pub mod workspace;

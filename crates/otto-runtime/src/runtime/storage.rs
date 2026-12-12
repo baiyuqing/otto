@@ -4,7 +4,6 @@ use std::sync::Arc;
 
 use crate::approval::repository::ApprovalStore;
 use crate::schedule::ScheduleStore;
-use crate::skill::check_repository::CheckStore;
 use crate::subagent::record::TaskRepository;
 use crate::usage::repository::UsageRepository;
 use otto_session::SessionRepository;
@@ -55,17 +54,6 @@ impl SqlRepositories {
             .connection(path)
             .map_err(|_| crate::subagent::record::Error)?;
         Ok(Arc::new(crate::subagent::sqlite::Store::from_connection(
-            connection,
-        )?))
-    }
-    pub fn skill_checks(
-        &self,
-        path: &Path,
-    ) -> crate::skill::check_repository::StoreResult<Arc<dyn CheckStore>> {
-        let connection = self
-            .connection(path)
-            .map_err(|_| crate::skill::check_repository::StoreError::Io)?;
-        Ok(Arc::new(crate::skill::sqlite::Store::from_connection(
             connection,
         )?))
     }
@@ -121,12 +109,6 @@ impl Storage {
     }
     pub fn tasks(&self, path: &Path) -> crate::subagent::record::Result<Arc<dyn TaskRepository>> {
         self.repositories.tasks(path)
-    }
-    pub fn skill_checks(
-        &self,
-        path: &Path,
-    ) -> crate::skill::check_repository::StoreResult<Arc<dyn CheckStore>> {
-        self.repositories.skill_checks(path)
     }
 }
 

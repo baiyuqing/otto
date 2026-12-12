@@ -333,7 +333,6 @@ pub fn test_config(
         usage: None,
         child_session: None,
         sessions: None,
-        checker: None,
         children_dir: None,
         lease: None,
         workspace_path: std::path::PathBuf::new(),

@@ -22,7 +22,7 @@ pub struct Composed {
 }
 
 /// Resolves the shell and the sandbox settings, opens MCP configuration, the
-/// usage, task, schedule, skill-check stores and the approval
+/// usage, task, schedule stores and the approval
 /// service, then builds `Shared` and the workspace `Builder`. Warnings go to
 /// `stderr` as each store fails to open; errors are already redacted.
 #[allow(clippy::too_many_arguments)]
@@ -87,10 +87,7 @@ pub fn compose(
             None
         }
     };
-    let (schedule, skill_checker) = (
-        open_schedule(storage, home, &mut *stderr),
-        skill_checker(storage, config_file, environment, home, &mut *stderr),
-    );
+    let schedule = open_schedule(storage, home, &mut *stderr);
     let approvals = match storage
         .approvals(&Path::new(home).join(".otto/approvals.db"))
         .and_then(crate::approval::Service::from_store)
@@ -123,7 +120,6 @@ pub fn compose(
         usage,
         task_recorder,
         schedule,
-        skill_checker,
         memory: super::super::wiring::MemoryWiring {
             extension: options.memory_extension,
             ..Default::default()

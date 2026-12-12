@@ -271,7 +271,6 @@ The other modules group native responsibilities:
 - **Remote and external integrations:** `provider/`, `mcp/`, `plugin/`, `memory/` (client of a memory plugin or injected service), `auth/`, and
   the `otto-http-client` crate (the client for a running `otto serve`).
 - **Local state and reliability:** `approval/` (shared authority and domain adapters), the `otto-session` crate (session files, writer lease, workspace identity), `config/`,
-  `typesafe/`,
   `usage/`, `failover/` (lease and commit guard), and `schedule/` (typed store port, tools, worker).
 - **Plugin packages:** `plugin/` owns snapshot installation, the user registry,
   package validation and Skills/MCP adaptation with content-bound trust.
@@ -342,7 +341,7 @@ consumers. Backend packages retain their physical mappings and I/O.
 | Approval authority and isolated smart review | `approval/{contracts,repository,service,reviewer}.rs`, `runtime/approval_review.rs`, `otto-core/src/approval/` | `approval/sqlite.rs`; `approval/model_change.rs` (model and provider changes) |
 | Session transcripts | `otto-core/src/session/`, `otto-session/src/repository.rs` | `otto-session/src/{store,prepared,list,fork,lease}.rs` |
 | Schedules | `schedule/store.rs` | `schedule/sqlite.rs` |
-| Tasks, skill checks | Their domain repository modules | `subagent/sqlite.rs`, `skill/sqlite.rs` |
+| Tasks | Their domain repository modules | `subagent/sqlite.rs` |
 | Usage | `usage/{mod,repository}.rs` | `usage/sqlite.rs` |
 
 `runtime::storage::Storage` uses the local SQLite driver for SQL-backed

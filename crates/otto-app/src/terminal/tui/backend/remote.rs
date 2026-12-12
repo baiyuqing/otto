@@ -462,7 +462,6 @@ async fn remote_management(
             ManagementReply::SkillDetail {
                 skill: info.skill,
                 body: info.body,
-                contract_check: info.contract_check,
             }
         }
         Request::SkillSet { name, enabled } => ManagementReply::SkillSet(

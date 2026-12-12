@@ -195,7 +195,7 @@ See [hooks and custom tools](extensions.md#hooks-and-custom-tools) for package b
 
 ### Storage operations
 
-Approvals, schedule, usage, tasks and skill checks are stored in
+Approvals, schedule, usage and tasks are stored in
 local SQLite databases under `~/.otto/`; sessions are POSIX files under
 `~/.otto/sessions/`. Otto stores no memory records locally: a memory plugin
 owns its own storage.

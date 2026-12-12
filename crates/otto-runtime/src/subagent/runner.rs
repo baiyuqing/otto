@@ -233,9 +233,6 @@ pub struct Config {
     /// read in for [`Runner::resume`] and recovery. `None` reads plaintext
     /// `.jsonl` children.
     pub sessions: Option<Arc<dyn otto_session::SessionRepository>>,
-    /// The automatic skill contract check. `None` disables it: `AgentTool`
-    /// then triggers no check, regardless of the definition delegated to.
-    pub checker: Option<Arc<crate::skill::check::Checker>>,
     /// Locates the current session's children directory for [`Runner::resume`],
     /// read lazily because a lazy parent session has no path until its first
     /// write; returns `None` while that is still the case. `None` (the field
@@ -508,11 +505,6 @@ impl Runner {
     /// The runner's clock, which the status tool uses for elapsed columns.
     pub fn now(&self) -> DateTime<Utc> {
         (self.config.template.now)()
-    }
-
-    /// The automatic skill contract checker, when enabled.
-    pub fn checker(&self) -> Option<&Arc<crate::skill::check::Checker>> {
-        self.config.checker.as_ref()
     }
 
     /// The tool definitions a child with no named definition would see.

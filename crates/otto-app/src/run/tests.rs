@@ -1,9 +1,8 @@
 use super::*;
-use otto_core::config::File;
 use otto_platform::fsops::canonical_directory;
 use otto_runtime::runtime::startup::{
     MAX_CAPTURED_ENVIRONMENT_BYTES, MAX_CAPTURED_ENVIRONMENT_ENTRIES, config_environment,
-    load_workspace, skill_checker,
+    load_workspace,
 };
 use std::collections::HashMap;
 use std::io::Cursor;
@@ -43,119 +42,6 @@ fn an_oversized_environment_is_refused() {
         ])
         .is_err()
     );
-}
-
-#[test]
-fn skill_checker_is_none_when_skills_are_disabled() {
-    let mut file = File::default();
-    file.skills.enabled = Some(false);
-    let environment = HashMap::from([("TYPESAFE_API_KEY".to_string(), "key".to_string())]);
-    let mut stderr = Cursor::new(Vec::new());
-
-    assert!(
-        skill_checker(
-            &otto_runtime::runtime::storage::Storage::default(),
-            &file,
-            &environment,
-            "/nonexistent",
-            &mut stderr,
-        )
-        .is_none()
-    );
-    assert!(stderr.get_ref().is_empty());
-}
-
-#[test]
-fn skill_checker_is_none_when_explicitly_disabled() {
-    let mut file = File::default();
-    file.skills.typesafe_skill_check = Some(false);
-    let environment = HashMap::from([("TYPESAFE_API_KEY".to_string(), "key".to_string())]);
-    let mut stderr = Cursor::new(Vec::new());
-
-    assert!(
-        skill_checker(
-            &otto_runtime::runtime::storage::Storage::default(),
-            &file,
-            &environment,
-            "/nonexistent",
-            &mut stderr,
-        )
-        .is_none()
-    );
-    assert!(stderr.get_ref().is_empty());
-}
-
-#[test]
-fn skill_checker_is_none_without_an_api_key() {
-    let file = File::default();
-    let environment = HashMap::new();
-    let mut stderr = Cursor::new(Vec::new());
-
-    assert!(
-        skill_checker(
-            &otto_runtime::runtime::storage::Storage::default(),
-            &file,
-            &environment,
-            "/nonexistent",
-            &mut stderr,
-        )
-        .is_none()
-    );
-    assert!(stderr.get_ref().is_empty());
-}
-
-#[test]
-fn skill_checker_is_enabled_by_default_with_an_api_key() {
-    let home = tempfile::tempdir().expect("home");
-    let file = File::default();
-    let environment = HashMap::from([("TYPESAFE_API_KEY".to_string(), "key".to_string())]);
-    let mut stderr = Cursor::new(Vec::new());
-
-    let checker = skill_checker(
-        &otto_runtime::runtime::storage::Storage::default(),
-        &file,
-        &environment,
-        &home.path().to_string_lossy(),
-        &mut stderr,
-    );
-
-    assert!(checker.is_some());
-    assert!(stderr.get_ref().is_empty());
-    assert!(home.path().join(".otto/skill-checks.db").exists());
-}
-
-#[test]
-fn skill_checker_honors_the_skills_setting() {
-    let home = tempfile::tempdir().expect("home");
-    let mut file = File::default();
-    file.skills.typesafe_skill_check = Some(false);
-    let environment = HashMap::from([("TYPESAFE_API_KEY".to_string(), "key".to_string())]);
-    let mut stderr = Cursor::new(Vec::new());
-
-    assert!(
-        skill_checker(
-            &otto_runtime::runtime::storage::Storage::default(),
-            &file,
-            &environment,
-            &home.path().to_string_lossy(),
-            &mut stderr,
-        )
-        .is_none()
-    );
-    assert!(stderr.get_ref().is_empty());
-    assert!(!home.path().join(".otto/skill-checks.db").exists());
-    file.skills.typesafe_skill_check = Some(true);
-    assert!(
-        skill_checker(
-            &otto_runtime::runtime::storage::Storage::default(),
-            &file,
-            &environment,
-            &home.path().to_string_lossy(),
-            &mut stderr,
-        )
-        .is_some()
-    );
-    assert!(stderr.get_ref().is_empty());
 }
 
 #[test]

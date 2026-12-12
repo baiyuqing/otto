@@ -46,7 +46,6 @@ fn shared_with_no_session(root: &Path, no_session: bool) -> Arc<Shared> {
         usage: None,
         task_recorder: None,
         schedule: None,
-        skill_checker: None,
         memory: Default::default(),
         logger: Arc::new(otto_platform::log::Logger::discard()),
         parent_tool_factory: ParentToolSlot::default(),

@@ -190,12 +190,11 @@ impl Presenter for Detail {
                 })
                 .unwrap_or_default();
             self.text = Some(format!(
-                "Description: {}\nLocation: {}\nSource file: {}{}\n{}\n\nInstructions (untrusted skill text):\n{}",
+                "Description: {}\nLocation: {}\nSource file: {}{}\n\nInstructions (untrusted skill text):\n{}",
                 info.skill.description,
                 info.skill.directory.display(),
                 info.skill.path.display(),
                 contract,
-                info.contract_check.as_deref().unwrap_or(""),
                 info.body
             ));
         }
@@ -375,7 +374,6 @@ mod tests {
             otto_runtime::app::management::SkillInfo {
                 skill: rows().remove(0).skill,
                 body: "instruction\n".repeat(100),
-                contract_check: Some("Contract check: valid".into()),
             },
         )));
         let view = detail.view();
@@ -385,7 +383,6 @@ mod tests {
             "SKILL.md",
             "Contract input: input",
             "Contract output: output",
-            "Contract check: valid",
             "instruction",
         ] {
             assert!(view.document.contains(text), "{text}");

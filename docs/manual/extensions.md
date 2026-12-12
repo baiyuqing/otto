@@ -15,7 +15,6 @@ that Otto runs in, and `agent-message` for
 ```toml
 [skills]
 enabled = true
-typesafe_skill_check = true
 paths = ["~/.otto/skills", ".otto/skills"]
 disabled = []
 ```
@@ -40,17 +39,6 @@ pairs warn and are ignored without disabling the skill. Delegation gives fresh
 context and returns only results; inline loading remains available. Skills
 cannot choose extra tools/model/write authority. Explicit same-name `AGENT.md`
 wins; disabled agents prevent registration.
-
-### Automatic contract check
-
-When skills/checking are enabled and `TYPESAFE_API_KEY` is nonempty, the first
-delegation to each contract skill version sends full `SKILL.md`, including
-frontmatter, to `https://api.typesafe.ai` to review self-containment/contract
-quality. Locally flagged patterns are judged without sending. Append-only
-results in `~/.otto/skill-checks.db` appear in skill details. Disable with
-`[skills].typesafe_skill_check = false`; without the key or when disabled,
-nothing is sent and the database is not opened. Treat this as external data
-sharing, not a safety guarantee or approval grant.
 
 ## MCP servers
 

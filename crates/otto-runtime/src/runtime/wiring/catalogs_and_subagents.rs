@@ -212,7 +212,6 @@ impl Builder {
             )),
             sessions: Some(self.storage.shared_sessions()),
             child_mailbox: (!self.no_session).then(child_mailbox),
-            checker: self.skill_checker.clone(),
             lease: Some(Arc::new(move || session_for_lease.lease())),
             workspace_path: PathBuf::from(&self.workspace_path),
             workspace: Some(Arc::clone(&self.workspace)),

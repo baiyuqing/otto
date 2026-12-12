@@ -21,7 +21,6 @@ pub struct ManagedSkill {
 pub struct SkillInfo {
     pub skill: skill::Skill,
     pub body: String,
-    pub contract_check: Option<String>,
 }
 
 #[derive(Debug, Clone)]
@@ -56,7 +55,6 @@ pub enum Reply {
     SkillDetail {
         skill: skill::Skill,
         body: String,
-        contract_check: Option<String>,
     },
     SkillSet(String),
     McpStatus(Vec<crate::mcp::ServerStatus>),
@@ -330,14 +328,9 @@ impl Controller {
                     .lookup(&name)
                     .ok_or_else(|| format!("unknown skill: {name}"))?;
                 let body = skill::load(found).map_err(|e| format!("skill {name}: {e}"))?;
-                let contract_check = found.contract.as_ref().and_then(|_| {
-                    self.skill_checker()
-                        .map(|c| format!("Contract check: {}", c.display(found)))
-                });
                 Ok(Reply::SkillInfo(crate::app::management::SkillInfo {
                     skill: found.clone(),
                     body,
-                    contract_check,
                 }))
             }
             SkillDetail(name) => {
@@ -346,14 +339,9 @@ impl Controller {
                     .lookup(&name)
                     .ok_or_else(|| format!("unknown skill: {name}"))?;
                 let body = skill::load(found).map_err(|e| format!("skill {name}: {e}"))?;
-                let contract_check = found.contract.as_ref().and_then(|_| {
-                    self.skill_checker()
-                        .map(|c| format!("Contract check: {}", c.display(found)))
-                });
                 Ok(Reply::SkillDetail {
                     skill: found.clone(),
                     body,
-                    contract_check,
                 })
             }
             SkillSet { name, enabled } => {

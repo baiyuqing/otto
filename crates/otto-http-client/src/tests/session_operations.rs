@@ -37,7 +37,7 @@ async fn skill_manager_client_uses_session_routes_and_encodes_qualified_names() 
         } else if path.contains("/skill-manager/") {
             json_body(
                 StatusCode::OK,
-                r#"{"skill":{"name":"plugin:lint","description":"lint","contract":null,"directory":"/skills/lint","path":"/skills/lint/SKILL.md"},"body":"instructions","contract_check":null}"#,
+                r#"{"skill":{"name":"plugin:lint","description":"lint","contract":null,"directory":"/skills/lint","path":"/skills/lint/SKILL.md"},"body":"instructions"}"#,
             )
         } else {
             json_body(

@@ -953,8 +953,7 @@ components:
       properties:
         skill: {$ref: "#/components/schemas/ManagedSkillMetadata"}
         body: {type: string, description: Read-only skill instructions, never executed by this endpoint}
-        contract_check: {type: [string, "null"]}
-      required: [skill, body, contract_check]
+      required: [skill, body]
     SkillMutation:
       type: object
       properties:
@@ -3476,7 +3475,7 @@ paths:
         schema: {type: string}
         description: Exact discovered skill name, including qualified plugin names
     get:
-      summary: Read a discovered skill's full instructions and supported contract check without execution
+      summary: Read a discovered skill's full instructions without execution
       responses:
         "200":
           description: Read-only details, including disabled skills

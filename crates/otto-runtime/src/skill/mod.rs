@@ -19,11 +19,8 @@
 //! Scope: `allowed-tools` is parsed but never turned into an enforcement
 //! decision; see the README for the features that are deliberately absent.
 
-pub mod check;
-pub mod check_repository;
 pub mod frontmatter;
 pub mod prompt;
-pub mod sqlite;
 
 use std::io;
 use std::io::Read;

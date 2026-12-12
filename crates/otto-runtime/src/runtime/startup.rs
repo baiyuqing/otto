@@ -50,48 +50,6 @@ const ENVIRONMENT_SNAPSHOT_TOO_LARGE: &str = "process environment snapshot is to
 /// The process environment, parsed into names and values.
 pub type EnvironmentLookup = HashMap<String, String>;
 
-/// Builds the automatic skill contract checker when skills and the check are
-/// enabled and `TYPESAFE_API_KEY` is non-empty. The check defaults to enabled
-/// and is set by `[skills].typesafe_skill_check`.
-/// A database open failure prints one warning here, before any UI starts, and
-/// leaves the checker off for the process; `TYPESAFE_API_KEY` never appears in
-/// that warning.
-pub fn skill_checker(
-    storage: &crate::runtime::storage::Storage,
-    config: &File,
-    environment: &HashMap<String, String>,
-    home: &str,
-    stderr: &mut (dyn Write + Send),
-) -> Option<Arc<crate::skill::check::Checker>> {
-    if config.skills.enabled == Some(false) {
-        return None;
-    }
-    if !config.skills.typesafe_skill_check.unwrap_or(true) {
-        return None;
-    }
-    let api_key = environment
-        .get("TYPESAFE_API_KEY")
-        .map(String::as_str)
-        .unwrap_or("");
-    if api_key.is_empty() {
-        return None;
-    }
-    let db_path = Path::new(home).join(".otto/skill-checks.db");
-    match storage.skill_checks(&db_path) {
-        Ok(store) => Some(Arc::new(crate::skill::check::Checker::with_store(
-            store,
-            crate::typesafe::Client::new(crate::typesafe::BASE_URL, api_key),
-        ))),
-        Err(message) => {
-            let _ = writeln!(
-                stderr,
-                "warning: skill check store unavailable ({message}), continuing without automatic contract checks"
-            );
-            None
-        }
-    }
-}
-
 /// The boundary that exists before a profile is resolved.
 pub struct StartupBoundary {
     pub sandbox_secrets: Vec<String>,

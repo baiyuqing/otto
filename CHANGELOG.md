@@ -8,6 +8,20 @@ See the [user manual](docs/user-manual.md) for current behavior and the
 
 ### Week of 2026-12-07
 
+- Removed the TypeSafe skill contract check. Otto no longer reads
+  `TYPESAFE_API_KEY`, no longer sends `SKILL.md` to `api.typesafe.ai` on the
+  first delegation to a skill, and no longer opens the check result store
+  `~/.otto/skill-checks.db`. You can delete that file. Related changes:
+  - The `[skills] typesafe_skill_check` setting is removed. A config file that
+    sets it fails to load with an unknown-field error until you delete the
+    key.
+  - `/skill <name>` and the TUI skill detail view no longer show a
+    `Contract check:` line.
+  - `GET /v1/sessions/{id}/skill-manager/{name}` no longer returns the
+    `contract_check` field.
+  Skills with `input` and `output` frontmatter still register skill-derived
+  agents.
+
 - Removed the workflow engine. The `workflow_list`, `workflow_inspect`,
   `workflow_start` and `workflow_status` tools, `otto workflow`, the TUI
   workflow observer (`F7`) and the `/workflows` command, and the HTTP routes

@@ -51,25 +51,6 @@ fn block_until(release: CancellationToken) -> crate::fixtures::subagent_doubles:
     })
 }
 
-fn write_skill_with_vague_output(directory: &std::path::Path) {
-    std::fs::create_dir_all(directory).expect("mkdir");
-    std::fs::write(
-            directory.join("SKILL.md"),
-            "---\nname: reviewer\ndescription: reviews things\ninput: a path\noutput: the result\n---\nBody.\n",
-        )
-        .expect("write SKILL.md");
-}
-
-fn checked_skill(directory: &std::path::Path) -> crate::skill::Skill {
-    crate::skill::Skill {
-        name: "reviewer".to_string(),
-        description: String::new(),
-        contract: None,
-        directory: directory.to_path_buf(),
-        path: directory.join("SKILL.md"),
-    }
-}
-
 mod messaging;
 mod reports;
 mod start;

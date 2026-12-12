@@ -1,4 +1,4 @@
-//! Helpers shared by the provider and skill-check tests that run against a
+//! Helpers shared by the provider tests that run against a
 //! loopback HTTP origin on [`otto_faults::http`].
 
 use std::time::Duration;

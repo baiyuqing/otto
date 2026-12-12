@@ -58,12 +58,11 @@ pub fn format_management_reply(reply: &crate::app::management::Reply) -> String 
             }
         }
         Reply::SkillInfo(info) => format!(
-            "Skill: {}\nDescription: {}\nLocation: {}\nSource: {}\n{}\n\n{}",
+            "Skill: {}\nDescription: {}\nLocation: {}\nSource: {}\n\n{}",
             info.skill.name,
             info.skill.description,
             info.skill.directory.display(),
             info.skill.path.display(),
-            info.contract_check.as_deref().unwrap_or(""),
             info.body
         ),
         Reply::Skills(catalog) => {
@@ -81,21 +80,12 @@ pub fn format_management_reply(reply: &crate::app::management::Reply) -> String 
         | Reply::SkillSet(message)
         | Reply::Notice(message)
         | Reply::Usage(message) => message.clone(),
-        Reply::SkillDetail {
-            skill: found,
-            body,
-            contract_check,
-        } => {
-            let contract = contract_check
-                .as_ref()
-                .map(|v| format!("\n{v}"))
-                .unwrap_or_default();
+        Reply::SkillDetail { skill: found, body } => {
             format!(
-                "Skill: {}\nLocation: {}\nDescription: {}{}\n\n{}",
+                "Skill: {}\nLocation: {}\nDescription: {}\n\n{}",
                 found.name,
                 found.directory.display(),
                 found.description,
-                contract,
                 body.trim_end()
             )
         }

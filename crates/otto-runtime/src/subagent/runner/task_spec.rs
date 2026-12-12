@@ -68,7 +68,7 @@ impl TaskSpecDefinition {
     /// Rebuilds a [`Definition`] from this snapshot, for a resumed task: the
     /// fields a spawn actually reads (`name`, `body`, `tools`, `write_policy`,
     /// `write_paths`) come from the recording; `description`, `model`,
-    /// `context`, `directory`, `path` and `is_skill_derived` are not part of
+    /// `context`, `directory` and `path` are not part of
     /// the `otto.task_spec` snapshot and are left at their default.
     ///
     /// Fails when `write_policy` is not one of the recognized values, naming

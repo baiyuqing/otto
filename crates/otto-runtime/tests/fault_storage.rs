@@ -228,31 +228,6 @@ fn usage(factory: &SqlRepositories, address: &str) -> Option<Handle> {
     })
 }
 
-fn skill_checks(factory: &SqlRepositories, address: &str) -> Option<Handle> {
-    use otto_runtime::skill::check_repository::{NewRow, ResultJson};
-    let store = factory.skill_checks(Path::new(address)).ok()?;
-    Some(Handle {
-        write: Box::new(move |n| {
-            let result = ResultJson::Rules { rules: Vec::new() };
-            let row = NewRow {
-                content_sha256: &format!("{n:064}"),
-                questions_sha256: &"b".repeat(64),
-                skill: "contract",
-                path: "/contract",
-                source: "rules",
-                model: "m",
-                checked_at: &chrono::Utc::now().to_rfc3339(),
-                result: &result,
-            };
-            match store.append(&row) {
-                Ok(()) => Outcome::Written,
-                Err(_) => Outcome::Opaque,
-            }
-        }),
-        list: None,
-    })
-}
-
 fn repos() -> Vec<Repo> {
     use Outcome::{Opaque, Unavailable, Unknown, Written};
     #[allow(clippy::too_many_arguments)]
@@ -314,16 +289,6 @@ fn repos() -> Vec<Repo> {
             "usage",
             usage,
             "usage_events",
-            INSERT,
-            0,
-            Opaque,
-            Opaque,
-            "",
-        ),
-        repo(
-            "skill_checks",
-            skill_checks,
-            "skill_checks",
             INSERT,
             0,
             Opaque,

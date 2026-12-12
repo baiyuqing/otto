@@ -436,18 +436,6 @@ impl AgentTool {
             Err(error) => return error_result(error),
         };
 
-        if !task.agent.is_empty()
-            && let Some(checker) = self.runner.checker()
-            && let Some(definition) = self.runner.catalog().lookup(&task.agent)
-            && definition.is_skill_derived
-        {
-            checker.trigger(
-                definition.name.clone(),
-                definition.directory.clone(),
-                definition.path.clone(),
-            );
-        }
-
         let name = agent_label(&task);
         let started = if running_before >= self.runner.max_parallel() {
             format!(

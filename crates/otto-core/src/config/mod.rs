@@ -501,9 +501,11 @@ api_key = "secret"
     }
 
     #[test]
-    fn typesafe_skill_check_is_a_skills_setting() {
-        let file = parse("[skills]\ntypesafe_skill_check = false\n").expect("parse");
-        assert_eq!(file.skills.typesafe_skill_check, Some(false));
+    fn the_removed_typesafe_skill_check_setting_is_rejected() {
+        let error = parse("[skills]\ntypesafe_skill_check = false\n")
+            .unwrap_err()
+            .to_string();
+        assert!(error.contains("typesafe_skill_check"), "{error}");
     }
 }
 

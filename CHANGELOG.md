@@ -8,6 +8,12 @@ See the [user manual](docs/user-manual.md) for current behavior and the
 
 ### Week of 2026-12-07
 
+- Added the `chatgpt/gpt-6.3-astra` model preset and context/output limits,
+  retaining existing defaults and the conservative 272,000-token working
+  window. Updated ChatGPT model discovery to Codex compatibility version
+  0.177.1, invalidating earlier-version catalog caches. Account access is still
+  required; this does not add native audio/video or persistent reasoning.
+
 - Breaking: Otto no longer has a built-in memory store. Memory comes only from
   a plugin source (`[memory] backend = "plugin:<package>"`) or a host-injected
   memory service. With no backend configured there is no memory, and Otto does

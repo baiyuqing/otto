@@ -431,6 +431,28 @@ compatibility. An unknown provider name is an error.
 | `--provider P --model ID`, `OTTO_PROVIDER=P` with `OTTO_MODEL=ID` | Deprecated; same as `P/ID`. |
 | `--model ID` without `--provider` | Error; Otto does not take the provider from `default_model`. |
 
+### GPT-6.3 Astra
+
+Select the `gpt-6.3-astra` preset in `/model`, or start a run with
+`otto --model chatgpt/gpt-6.3-astra`. Existing defaults are unchanged.
+Otto recognizes a 1,050,000-token context window, 922,000-token hard input
+limit and 128,000-token output limit; its conservative built-in working
+window remains 272,000 tokens. Supported thinking settings are `low`,
+`medium`, `high`, `xhigh` and `max`. See the official
+[model specification](https://developers.openai.com/api/docs/models/gpt-6.3-astra).
+
+ChatGPT sign-in and account access are required. Otto's catalog request uses
+Codex compatibility version 0.177.1 and refreshes caches from earlier versions.
+Restart running Otto processes after upgrading; a preset does not guarantee
+account availability. This integration uses the existing text/image and tool
+Responses path, not native audio/video or persistent reasoning. No new Pro
+or Ultrafast controls are added.
+
+This change targets Otto's `chatgpt` provider and its existing Responses path.
+OpenAI also lists Chat Completions for this model in the
+[API changelog](https://developers.openai.com/api/docs/changelog); this change
+does not verify the `openai-compatible` provider against that endpoint.
+
 ### GPT-6.2
 
 OpenAI's official model IDs are `gpt-6.2-sol` and `gpt-6.2-astra`, not

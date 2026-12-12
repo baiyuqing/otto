@@ -13,7 +13,8 @@ fn model_presets_overlay_preserves_raw_config_and_explicit_entries() {
     )
     .unwrap();
     let chatgpt = file.provider_entry("chatgpt").unwrap();
-    assert_eq!(chatgpt.models.len(), 7);
+    assert_eq!(chatgpt.models.len(), 8);
+    assert!(chatgpt.models.contains_key("gpt-6.3-astra"));
     assert_eq!(chatgpt.models["gpt-6-luna"].thinking, "high");
     assert!(chatgpt.models.contains_key("gpt-5.6-terra"));
     assert_eq!(file.providers["chatgpt"].models.len(), 1);
@@ -31,6 +32,42 @@ fn model_presets_overlay_preserves_raw_config_and_explicit_entries() {
     assert!(File::default().default_model.is_empty());
     assert!(parse("[providers.deepseek]\ntype='deepseek'").is_err());
     assert!(parse("[providers.other]\ntype='deepseek'").is_err());
+}
+
+#[test]
+fn gpt_6_3_astra_preset_resolves_limits_without_changing_saved_configuration() {
+    let file = parse("[providers.chatgpt]\ntype='chatgpt'").unwrap();
+    for thinking in ["low", "medium", "high", "xhigh", "max"] {
+        let runtime = resolve(
+            &file,
+            &HashMap::new(),
+            &Default::default(),
+            &Overrides {
+                model: "chatgpt/gpt-6.3-astra".into(),
+                thinking: thinking.into(),
+                ..Default::default()
+            },
+        )
+        .unwrap();
+        assert_eq!(runtime.provider_type, "chatgpt");
+        assert_eq!(runtime.model, "gpt-6.3-astra");
+        assert_eq!(runtime.thinking, thinking);
+        assert_eq!(runtime.compaction.context_window, 1_050_000);
+        assert_eq!(runtime.compaction.hard_input_window, 922_000);
+        assert_eq!(runtime.compaction.working_window, 272_000);
+        assert_eq!(runtime.compaction.max_output_tokens, 128_000);
+    }
+    assert!(file.default_model.is_empty());
+    assert!(file.providers["chatgpt"].models.is_empty());
+
+    let opted_out = parse("[providers.chatgpt]\ninclude_preset_models=false").unwrap();
+    assert!(
+        opted_out
+            .provider_entry("chatgpt")
+            .unwrap()
+            .models
+            .is_empty()
+    );
 }
 
 #[test]

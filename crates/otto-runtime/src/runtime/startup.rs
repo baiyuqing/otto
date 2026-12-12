@@ -2,11 +2,12 @@
 //! capture, layered configuration, the redaction boundary, storage, the
 //! workspace, the sandbox and the memory service.
 //!
-//! `otto_app::run` calls the phase functions in order and keeps its own steps
-//! between them (flag-specific checks, session resume, frontend selection).
-//! [`start`] runs the same phases straight through, as `otto acp` does. Every
-//! warning goes to the `stderr` writer at the moment its step emits it, and
-//! every error string is already redacted by the boundary.
+//! `otto_app::run` calls the phase functions in order, for every frontend, and
+//! keeps its own steps between them (flag-specific checks, session resume,
+//! frontend selection). `fixtures::runtime_session` runs the same phases
+//! straight through for tests. Every warning goes to the `stderr` writer at
+//! the moment its step emits it, and every error string is already redacted by
+//! the boundary.
 
 use std::collections::{BTreeSet, HashMap};
 use std::io::Write;
@@ -27,7 +28,6 @@ use crate::sandbox::{Executor, FilesystemMode, NetworkMode, Policy};
 
 use crate::workspace::confined::Workspace;
 
-use super::SESSION_OPERATION_UNAVAILABLE;
 use super::boundary::{self, BoundaryInputs};
 use super::builder::{Builder, Shared, resolve_initial_runtime};
 use super::sandbox_runtime::{
@@ -149,15 +149,10 @@ fn merge_redactions(first: &[String], second: &[String]) -> (Vec<String>, bool) 
 
 mod compose;
 mod environment;
-mod memory_start;
 mod sandbox;
 mod workspace;
 
 pub use compose::*;
 pub use environment::*;
-pub use memory_start::*;
 pub use sandbox::*;
 pub use workspace::*;
-
-#[cfg(test)]
-mod tests;

@@ -8,10 +8,12 @@
 
 use std::collections::BTreeMap;
 use std::future::Future;
+use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, Weak};
 
 use otto_core::agent::EventSink;
+use otto_core::config::resolve::Overrides;
 use otto_core::config::resolve::Runtime as ResolvedRuntime;
 use otto_core::memory::{MemoryContext, Origin};
 use tokio_util::sync::CancellationToken;
@@ -21,7 +23,7 @@ use crate::app::approval::{ApprovalDecision, ApprovalRequest, Step, Stop};
 use crate::memory::client::Client;
 use crate::runtime::builder::{Builder, resolve_initial_runtime};
 use crate::runtime::sandbox_switch::SandboxReloader;
-use crate::runtime::startup::{self, StartOptions, WorkspaceSandbox};
+use crate::runtime::startup::{self, WorkspaceSandbox};
 use crate::runtime::wiring::MemoryExtension;
 use crate::sandbox::control::SandboxControl;
 
@@ -38,7 +40,7 @@ pub struct Options {
 /// A workspace opened after startup, with the reloader of its sandbox.
 type Loaded = (Arc<Builder>, Option<Arc<SandboxReloader>>);
 
-/// The runtime `startup::start` composed, plus the workspaces and sessions
+/// The runtime [`start`] composed, plus the workspaces and sessions
 /// opened on it.
 pub struct Runtime {
     builder: Arc<Builder>,
@@ -64,8 +66,8 @@ fn entry(name: &str, value: &str) -> Vec<u8> {
 }
 
 impl Runtime {
-    /// Runs `startup::start` for `options.workspace` with the default config
-    /// path. The error text is the redacted message `startup::start` returns.
+    /// Runs [`start`] for `options.workspace` with the default config
+    /// path. The error text is the redacted message [`start`] returns.
     pub async fn start(options: Options) -> Result<Self, String> {
         let cancel = CancellationToken::new();
         let host_entries = options
@@ -73,7 +75,7 @@ impl Runtime {
             .iter()
             .map(|(name, value)| entry(name, value))
             .collect();
-        let started = startup::start(
+        let started = start(
             StartOptions {
                 memory_extension: options.memory_extension,
                 host_entries,
@@ -87,7 +89,7 @@ impl Runtime {
             &mut std::io::stderr(),
         )
         .await?;
-        let startup::Started {
+        let Started {
             builder,
             runtime,
             workspace_path,
@@ -265,5 +267,175 @@ impl Session {
     /// Closes MCP, then the session file. Idempotent.
     pub async fn close(&self) -> Result<(), String> {
         close_controller(Arc::clone(&self.controller)).await
+    }
+}
+
+struct StartOptions {
+    pub memory_extension: Option<MemoryExtension>,
+    pub host_entries: Vec<Vec<u8>>,
+    pub config_path: String,
+    pub explicit_config: bool,
+    pub cwd: String,
+    pub overrides: Overrides,
+    pub logger: Arc<otto_platform::log::Logger>,
+}
+
+struct Started {
+    pub builder: Builder,
+    pub runtime: ResolvedRuntime,
+    pub workspace_path: String,
+    pub sandbox: WorkspaceSandbox,
+}
+
+/// Runs the startup phases straight through, from environment capture to the
+/// memory service, without a frontend. Warnings go to `stderr` as each step
+/// emits them; `Err` is the text the CLI would pass to `fail`.
+async fn start(
+    options: StartOptions,
+    cancel: &CancellationToken,
+    stderr: &mut (dyn Write + Send),
+) -> Result<Started, String> {
+    let host_entries = startup::capture_environment(options.host_entries)?;
+    let lookup = startup::environment_lookup(&host_entries)?;
+    let mut loaded = startup::load(
+        &host_entries,
+        &lookup,
+        &options.config_path,
+        options.explicit_config,
+        &options.cwd,
+        &options.overrides.base_url,
+    )?;
+    let storage = Arc::new(crate::runtime::storage::Storage::default());
+    let configured = startup::configure(
+        &mut loaded,
+        &host_entries,
+        &lookup,
+        &options.overrides,
+        &mut *stderr,
+    )?;
+    let workspace_path = startup::canonical_workspace(&options.cwd, &loaded.boundary)?;
+    let prepared = startup::prepare_workspace(&loaded, &workspace_path)?;
+    let composed = startup::compose(
+        startup::ComposeOptions {
+            memory_extension: options.memory_extension,
+            sandbox_driver_override: None,
+            no_session: false,
+            passphrase_transcripts: false,
+            headless: false,
+            overrides: options.overrides.clone(),
+            explicit_config: options.explicit_config,
+            logger: options.logger,
+        },
+        &loaded,
+        &configured,
+        &host_entries,
+        &lookup,
+        &storage,
+        &prepared,
+        &workspace_path,
+        &mut *stderr,
+    )?;
+    let mut builder = composed.builder;
+    let runtime = startup::initial_runtime(&builder, None)?;
+    let sandbox = startup::compose_workspace_sandbox(
+        &mut builder,
+        &composed.sandbox_settings,
+        Path::new(&loaded.config_path),
+        options.explicit_config,
+        None,
+        &runtime.api_key_env,
+        true,
+        cancel,
+        &mut *stderr,
+    )
+    .await;
+    if cancel.is_cancelled() {
+        let _ = sandbox.control.close().await;
+        return Err("startup cancelled".to_string());
+    }
+    if !builder.boundary_allows_dynamic(Some(&runtime)) {
+        let _ = sandbox.control.close().await;
+        return Err(crate::runtime::SESSION_OPERATION_UNAVAILABLE.to_string());
+    }
+    if let Err(message) =
+        startup::open_memory(&mut builder, &prepared.memory_config, &runtime, true)
+    {
+        let _ = sandbox.control.close().await;
+        return Err(message);
+    }
+    Ok(Started {
+        builder,
+        runtime,
+        workspace_path,
+        sandbox,
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// `start` composes the `otto acp` runtime without a frontend: `[mcp]
+    /// enabled = false` reaches the builder and the usage and task stores open.
+    #[tokio::test]
+    async fn start_composes_the_runtime_from_the_user_config() {
+        let directory = tempfile::tempdir().expect("tempdir");
+        let home = directory.path().join("home");
+        let workspace = directory.path().join("workspace");
+        std::fs::create_dir_all(home.join(".config/otto")).expect("config dir");
+        std::fs::create_dir_all(&workspace).expect("workspace dir");
+        std::fs::write(
+            home.join(".config/otto/config.toml"),
+            r#"
+    default_model = "alpha/gpt-test"
+
+    [providers.alpha]
+    type = "claude"
+    base_url = "https://api.anthropic.com"
+    api_key_env = "ALPHA_KEY"
+    models."gpt-test" = {}
+
+    [memory]
+    enabled = false
+
+    [mcp]
+    enabled = false
+
+    [sandbox]
+    driver = "off"
+    "#,
+        )
+        .expect("write config");
+        let cancel = CancellationToken::new();
+        let mut stderr = Vec::new();
+
+        let started = start(
+            StartOptions {
+                memory_extension: None,
+                host_entries: vec![
+                    format!("HOME={}", home.to_string_lossy()).into_bytes(),
+                    b"ALPHA_KEY=sk-alpha".to_vec(),
+                ],
+                config_path: String::new(),
+                explicit_config: false,
+                cwd: workspace.to_string_lossy().into_owned(),
+                overrides: Overrides::default(),
+                logger: Arc::new(otto_platform::log::Logger::discard()),
+            },
+            &cancel,
+            &mut stderr,
+        )
+        .await
+        .unwrap_or_else(|message| panic!("start: {message}"));
+
+        assert!(!started.builder.mcp.enabled);
+        assert!(home.join(".otto/usage.db").exists());
+        assert!(home.join(".otto/tasks.db").exists());
+        started
+            .sandbox
+            .control
+            .close()
+            .await
+            .expect("close sandbox");
     }
 }

@@ -166,3 +166,58 @@ pub fn initial_runtime(
         Err(error) => Err(builder.redact_error(&error.to_string(), None)),
     }
 }
+
+/// Selects the memory source and the workspace memory scope when the boundary
+/// allows dynamic content, then sets the recall limits. With no extension and
+/// no `plugin:<package>` backend there is no memory. The error is already
+/// redacted; the caller closes what it opened.
+pub fn open_memory(
+    builder: &mut Builder,
+    memory_config: &MemoryRuntime,
+    runtime: &Runtime,
+    dynamic_content: bool,
+) -> Result<(), String> {
+    let workspace_path = builder.workspace_path.clone();
+    if let (Some(_), Some(package)) = (&builder.memory.extension, memory_config.plugin_package()) {
+        return Err(format!(
+            "an injected memory extension cannot be combined with backend = \"plugin:{package}\""
+        ));
+    }
+    if dynamic_content && memory_config.enabled {
+        builder.workspace_scope =
+            crate::runtime::wiring::workspace_memory_scope(memory_config, &workspace_path)?;
+        if let Some(extension) = builder.memory.extension.clone() {
+            extension
+                .user_scope
+                .validate()
+                .map_err(|error| error.to_string())?;
+            let guard = crate::memory::guard::content_guard(&builder.secret_values(Some(runtime)))?;
+            let client = extension
+                .client()
+                .map_err(|error| error.to_string())?
+                .with_guard(Arc::new(guard))
+                .map_err(|error| builder.redact_error(&error.to_string(), Some(runtime)))?;
+            if memory_config.require_encryption
+                && client.describe().encryption_at_rest != Some(true)
+            {
+                return Err("selected memory service does not guarantee encryption at rest".into());
+            }
+            let shared = builder.shared_mut();
+            shared.memory.client = Some(Arc::new(client));
+            shared.memory.usable = true;
+        } else if let Some(package) = memory_config.plugin_package() {
+            // The client is built for each runner, where the plugin runtime exists.
+            let shared = builder.shared_mut();
+            shared.memory.plugin = Some(crate::runtime::wiring::PluginMemorySelection {
+                package: package.to_string(),
+                required: memory_config.required,
+                require_encryption: memory_config.require_encryption,
+            });
+            shared.memory.usable = true;
+        }
+    }
+    let shared = builder.shared_mut();
+    shared.memory.recall_limit = memory_config.max_results;
+    shared.memory.recall_token_budget = memory_config.recall_tokens;
+    Ok(())
+}

@@ -285,9 +285,8 @@ Stdout is one JSON object, `{"result":{...}}` or `{"error":{"kind":"unavailable"
 
 - `operation` is `describe`, which has no `request` and returns a
   `ServiceDescription`, or an operation the description declares: `recall`,
-  `observe`, `remember`, `forget`, `inspect`, `feedback`, `prepare`, `apply`,
-  `operation_status`, or `reflect`. The `reflect` operation name is part of the
-  plugin protocol only; Otto's removed reflection feature does not invoke it.
+  `observe`, `remember`, `forget`, `inspect`, `lifecycle`, `feedback`,
+  `prepare`, `apply` or `operation_status`.
 - `request` and `result` are the JSON forms of the request and result types in
   `crates/otto-core/src/memory/memory_types.rs`, for example `RecallRequest`
   and `RecallResult`, `RememberRequest` and `Receipt`. Unknown output fields
@@ -299,9 +298,35 @@ Stdout is one JSON object, `{"result":{...}}` or `{"error":{"kind":"unavailable"
 - A non-zero exit, invalid JSON or output over the limit is `unavailable`. A
   timeout, cancellation or revocation after the process started is
   `outcome_unknown` for operations with effects and `unavailable` for
-  `describe`, `recall`, `inspect` and `operation_status`.
+  `describe`, `recall`, `inspect`, `lifecycle` and `operation_status`.
 - Results pass the scope, receipt and content checks Otto applies to every
   memory service.
+
+#### Record lifecycle
+
+`lifecycle` is optional and read-only: its capability in the description has an
+empty `effects` list, and the protocol version stays 1. Otto calls it once per
+model step to learn whether records recalled earlier in the session have
+changed, and shows the model a retraction notice for each record that is no
+longer valid. The request is
+`{"context":{...},"ids":["rec-1","rec-2"]}` with 1 to 256 distinct record ids.
+The result is:
+
+```json
+{"result":{"items":[{"id":"rec-1","state":"superseded","revision":"3","replacement_id":"rec-9"}]}}
+```
+
+- `state` is one of `active`, `needs_review`, `superseded`, `retracted`,
+  `expired`, `forgotten` or `unknown`. `revision` is the current revision of
+  the record, or `null`. `replacement_id` is allowed only with `superseded`
+  and names the record that replaces it.
+- An item whose `id` was not requested, or a repeated `id`, fails the call. An
+  id the result leaves out is treated as `unknown`, which produces no notice.
+- A package whose description does not declare `lifecycle` is never called for
+  it. Otto then treats every recalled record as `unknown` and shows no
+  retraction notices, with no warning.
+- An `unsupported` error from the package is treated as `unknown` for every id.
+  Any other error is a memory warning for that step.
 
 #### Turn observation
 

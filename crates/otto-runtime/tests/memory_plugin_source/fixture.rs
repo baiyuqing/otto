@@ -31,7 +31,22 @@ fn capability(operation: Operation, effects: Vec<Effect>) -> Capability {
     capability
 }
 
-fn description() -> ServiceDescription {
+/// How the fixture package handles `lifecycle` and whether `recall` returns a
+/// referenced record (`REFERENCED_ID`).
+#[derive(Clone, Default)]
+pub struct Lifecycle {
+    /// The recalled record carries a reference, so Otto tracks it.
+    pub referenced: bool,
+    /// The description declares the `lifecycle` operation.
+    pub declared: bool,
+    /// The state the `lifecycle` reply reports for `REFERENCED_ID` from the start.
+    pub state: Option<LifecycleState>,
+    pub replacement_id: Option<String>,
+}
+
+pub const REFERENCED_ID: &str = "rec-1";
+
+fn description(lifecycle: &Lifecycle) -> ServiceDescription {
     let mut description = ServiceDescription::new("plugin-fixture".into());
     let mut forget = capability(Operation::Forget, vec![Effect::ChangeMemory]);
     forget.forget_targets = vec![ForgetTargetKind::Item];
@@ -43,6 +58,11 @@ fn description() -> ServiceDescription {
         forget,
         capability(Operation::Observe, vec![Effect::ChangeMemory]),
     ];
+    if lifecycle.declared {
+        description
+            .capabilities
+            .push(capability(Operation::Lifecycle, vec![]));
+    }
     description
 }
 
@@ -62,10 +82,21 @@ fn receipt() -> Receipt {
     }
 }
 
-fn recall_result() -> RecallResult {
+fn recall_result(referenced: bool) -> RecallResult {
     RecallResult {
         items: vec![RecallItem {
-            reference: None,
+            // The shell command replaces the scope placeholders with the
+            // first scope of the request.
+            reference: referenced.then(|| MemoryRef {
+                organization_id: None,
+                service: "plugin-fixture".into(),
+                scope: Scope {
+                    namespace: "__SCOPE_NS__".into(),
+                    id: "__SCOPE_ID__".into(),
+                },
+                id: REFERENCED_ID.into(),
+                revision: Some("1".into()),
+            }),
             content: Content::Text(RECALL_MARKER.into()),
             sources: vec![],
             effective_at: None,
@@ -97,24 +128,39 @@ impl Fixture {
     }
     /// Installs package `PACKAGE`; `recall_exits` makes the command fail for `recall`.
     pub fn install(&self, trust: bool, recall_exits: bool) {
+        self.install_with(trust, recall_exits, &Lifecycle::default());
+    }
+    /// Like `install`, with `lifecycle` choosing the recalled reference and the
+    /// `lifecycle` operation. A `state` is answered even when `declared` is
+    /// false, so a call to an undeclared operation would be visible.
+    pub fn install_with(&self, trust: bool, recall_exits: bool, lifecycle: &Lifecycle) {
         let replies = self.root.path().join("replies");
         std::fs::create_dir_all(&replies).unwrap();
         let write = |name: &str, value: Value| {
             std::fs::write(replies.join(format!("{name}.json")), value.to_string()).unwrap()
         };
-        write("describe", json!({"result": description()}));
+        write("describe", json!({"result": description(lifecycle)}));
+        if let Some(state) = lifecycle.state {
+            self.set_lifecycle(state, lifecycle.replacement_id.clone());
+        }
         write("remember", json!({"result": receipt()}));
         write("forget", json!({"result": receipt()}));
         write("observe", json!({"result": receipt()}));
         if !recall_exits {
-            write("recall", json!({"result": recall_result()}));
+            write(
+                "recall",
+                json!({"result": recall_result(lifecycle.referenced)}),
+            );
         }
         // Match operation independently of JSON member order; missing replies fail.
+        // The request JSON has sorted keys: `"scopes":[{"id":...,"namespace":...`.
         let body = format!(
             "read -r line; printf '%s\\n' \"$line\" >> {log}\n\
              op=$(printf '%s' \"$line\" | sed -n 's/.*\"operation\":\"\\([a-z_]*\\)\".*/\\1/p')\n\
              id=$(printf '%s' \"$line\" | sed -n 's/.*\"request_id\":\"\\([^\"]*\\)\".*/\\1/p')\n\
-             sed \"s/__REQUEST_ID__/$id/\" {replies}/$op.json",
+             ns=$(printf '%s' \"$line\" | sed -n 's/.*\"scopes\":\\[{{\"id\":\"[^\"]*\",\"namespace\":\"\\([^\"]*\\)\".*/\\1/p')\n\
+             sid=$(printf '%s' \"$line\" | sed -n 's/.*\"scopes\":\\[{{\"id\":\"\\([^\"]*\\)\",\"namespace\".*/\\1/p')\n\
+             sed -e \"s/__REQUEST_ID__/$id/\" -e \"s/__SCOPE_NS__/$ns/\" -e \"s/__SCOPE_ID__/$sid/\" {replies}/$op.json",
             log = self.log().display(),
             replies = replies.display()
         );
@@ -139,6 +185,20 @@ impl Fixture {
         if trust {
             service.change(PACKAGE, "trust").unwrap();
         }
+    }
+    /// Replaces the `lifecycle` reply: `REFERENCED_ID` is now in `state`.
+    pub fn set_lifecycle(&self, state: LifecycleState, replacement_id: Option<String>) {
+        let replies = self.root.path().join("replies");
+        std::fs::create_dir_all(&replies).unwrap();
+        let reply = json!({"result": LifecycleResult {
+            items: vec![LifecycleItem {
+                id: REFERENCED_ID.into(),
+                state,
+                revision: None,
+                replacement_id,
+            }],
+        }});
+        std::fs::write(replies.join("lifecycle.json"), reply.to_string()).unwrap();
     }
     /// The requests the memory command received, in order.
     pub fn requests(&self) -> Vec<Value> {

@@ -326,6 +326,24 @@ impl Client {
         Ok(result)
     }
 
+    pub async fn lifecycle(
+        &self,
+        request: &LifecycleRequest,
+        control: &dyn OperationControl,
+    ) -> Result<LifecycleResult> {
+        request.validate().map_err(safe)?;
+        self.admit(Operation::Lifecycle, control)?;
+        self.guarded(request)?;
+        let result = self
+            .service
+            .lifecycle(request, control)
+            .await
+            .map_err(safe)?;
+        result.validate(request).map_err(safe)?;
+        self.guarded(&result)?;
+        Ok(result)
+    }
+
     pub async fn remember(
         &self,
         request: &RememberRequest,

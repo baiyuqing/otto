@@ -521,3 +521,120 @@ fn semantic_key_and_effective_scope_filter_have_closed_contracts() {
 fn removed_reflect_operation_is_not_deserializable() {
     assert!(serde_json::from_str::<Operation>(r#""reflect""#).is_err());
 }
+
+fn lifecycle_request(ids: Vec<String>) -> LifecycleRequest {
+    LifecycleRequest {
+        context: context(),
+        ids,
+    }
+}
+fn lifecycle_item(id: &str, state: LifecycleState, replacement: Option<&str>) -> LifecycleItem {
+    LifecycleItem {
+        id: id.into(),
+        state,
+        revision: None,
+        replacement_id: replacement.map(String::from),
+    }
+}
+
+#[test]
+fn lifecycle_capability_must_have_no_effects() {
+    let mut descriptor = RecallOnly.describe();
+    descriptor
+        .capabilities
+        .push(Capability::new(Operation::Lifecycle));
+    descriptor.validate().unwrap();
+    descriptor.capabilities[1]
+        .effects
+        .push(Effect::ChangeMemory);
+    assert!(descriptor.validate().is_err());
+}
+
+#[test]
+fn lifecycle_requests_bound_the_ids() {
+    let ids = |count: usize| (0..count).map(|n| format!("id-{n}")).collect::<Vec<_>>();
+    lifecycle_request(ids(1)).validate().unwrap();
+    lifecycle_request(ids(MAX_LIFECYCLE_IDS))
+        .validate()
+        .unwrap();
+    assert!(lifecycle_request(vec![]).validate().is_err());
+    assert!(
+        lifecycle_request(ids(MAX_LIFECYCLE_IDS + 1))
+            .validate()
+            .is_err()
+    );
+    assert!(
+        lifecycle_request(vec!["a".into(), "a".into()])
+            .validate()
+            .is_err()
+    );
+    assert!(
+        lifecycle_request(vec!["has space".into()])
+            .validate()
+            .is_err()
+    );
+}
+
+#[test]
+fn lifecycle_results_only_answer_requested_ids_once() {
+    let request = lifecycle_request(vec!["a".into(), "b".into()]);
+    // Ids the service leaves out are allowed: the caller treats them as unknown.
+    LifecycleResult { items: vec![] }
+        .validate(&request)
+        .unwrap();
+    LifecycleResult {
+        items: vec![lifecycle_item("a", LifecycleState::Retracted, None)],
+    }
+    .validate(&request)
+    .unwrap();
+    assert!(
+        LifecycleResult {
+            items: vec![lifecycle_item("other", LifecycleState::Active, None)],
+        }
+        .validate(&request)
+        .is_err()
+    );
+    assert!(
+        LifecycleResult {
+            items: vec![
+                lifecycle_item("a", LifecycleState::Active, None),
+                lifecycle_item("a", LifecycleState::Retracted, None),
+            ],
+        }
+        .validate(&request)
+        .is_err()
+    );
+}
+
+#[test]
+fn lifecycle_replacement_id_requires_superseded() {
+    let request = lifecycle_request(vec!["a".into()]);
+    let result = |state| LifecycleResult {
+        items: vec![lifecycle_item("a", state, Some("b"))],
+    };
+    result(LifecycleState::Superseded)
+        .validate(&request)
+        .unwrap();
+    for state in [
+        LifecycleState::Active,
+        LifecycleState::NeedsReview,
+        LifecycleState::Retracted,
+        LifecycleState::Expired,
+        LifecycleState::Forgotten,
+        LifecycleState::Unknown,
+    ] {
+        assert!(result(state).validate(&request).is_err(), "{state:?}");
+    }
+}
+
+#[test]
+fn lifecycle_wire_names_are_snake_case() {
+    assert_eq!(
+        serde_json::to_string(&Operation::Lifecycle).unwrap(),
+        "\"lifecycle\""
+    );
+    assert_eq!(
+        serde_json::to_string(&LifecycleState::NeedsReview).unwrap(),
+        "\"needs_review\""
+    );
+}

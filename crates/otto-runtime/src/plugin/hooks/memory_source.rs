@@ -5,9 +5,9 @@ use otto_core::{
     config::plugins::MemoryCommand,
     memory::{
         ApplyRequest, Error, ErrorKind, FeedbackRequest, ForgetRequest, InspectRequest,
-        InspectResult, MemoryService, ObserveRequest, Operation, OperationStatusRequest,
-        PrepareRequest, PreparedChanges, RecallRequest, RecallResult, Receipt, RememberRequest,
-        Result, ServiceDescription,
+        InspectResult, LifecycleRequest, LifecycleResult, MemoryService, ObserveRequest, Operation,
+        OperationStatusRequest, PrepareRequest, PreparedChanges, RecallRequest, RecallResult,
+        Receipt, RememberRequest, Result, ServiceDescription,
     },
     operation::OperationControl,
 };
@@ -213,6 +213,13 @@ impl MemoryService for PluginMemoryService {
         control: &dyn OperationControl,
     ) -> Result<InspectResult> {
         self.call(Operation::Inspect, request, control).await
+    }
+    async fn lifecycle(
+        &self,
+        request: &LifecycleRequest,
+        control: &dyn OperationControl,
+    ) -> Result<LifecycleResult> {
+        self.call(Operation::Lifecycle, request, control).await
     }
     async fn feedback(
         &self,

@@ -53,6 +53,13 @@ pub trait MemoryService: Send + Sync {
     ) -> Result<InspectResult> {
         Err(Error::new(ErrorKind::Unsupported))
     }
+    async fn lifecycle(
+        &self,
+        _request: &LifecycleRequest,
+        _control: &dyn OperationControl,
+    ) -> Result<LifecycleResult> {
+        Err(Error::new(ErrorKind::Unsupported))
+    }
     async fn feedback(
         &self,
         _request: &FeedbackRequest,

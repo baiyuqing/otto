@@ -7,6 +7,7 @@ struct Fake {
     calls: AtomicUsize,
     close_calls: AtomicUsize,
     recall: Option<RecallResult>,
+    lifecycle: Option<LifecycleResult>,
     completion: Completion,
     fail_close: bool,
     bad_receipt: bool,
@@ -41,6 +42,7 @@ impl Fake {
             calls: AtomicUsize::new(0),
             close_calls: AtomicUsize::new(0),
             recall: None,
+            lifecycle: None,
             completion: Completion::Complete,
             fail_close: false,
             bad_receipt: false,
@@ -86,6 +88,17 @@ impl MemoryService for Fake {
             used_tokens: Some(0),
             coverage: Coverage::Unknown,
         }))
+    }
+    async fn lifecycle(
+        &self,
+        _: &LifecycleRequest,
+        _: &dyn OperationControl,
+    ) -> Result<LifecycleResult> {
+        self.calls.fetch_add(1, Ordering::SeqCst);
+        Ok(self
+            .lifecycle
+            .clone()
+            .unwrap_or(LifecycleResult { items: vec![] }))
     }
     async fn remember(
         &self,
@@ -554,4 +567,85 @@ async fn workspace_write_cannot_return_user_scope_effect() {
         fake.remember_contexts.lock().unwrap()[0].scopes,
         vec![workspace]
     );
+}
+
+fn lifecycle_request(ids: &[&str]) -> LifecycleRequest {
+    LifecycleRequest {
+        context: context(Origin::Model),
+        ids: ids.iter().map(|id| id.to_string()).collect(),
+    }
+}
+
+#[tokio::test]
+async fn lifecycle_requires_the_declared_capability_before_calling_the_service() {
+    let fake = Arc::new(Fake::new(&[]));
+    let client = Client::new(fake.clone()).unwrap();
+    let error = client
+        .lifecycle(&lifecycle_request(&["a"]), &CancellationToken::new())
+        .await
+        .unwrap_err();
+    assert_eq!(error.kind, ErrorKind::Unsupported);
+    assert_eq!(fake.calls.load(Ordering::SeqCst), 0);
+}
+
+#[tokio::test]
+async fn lifecycle_returns_a_validated_result_and_rejects_invalid_ones() {
+    let token = CancellationToken::new();
+    let item = |id: &str| LifecycleItem {
+        id: id.into(),
+        state: LifecycleState::Retracted,
+        revision: Some("2".into()),
+        replacement_id: None,
+    };
+    let mut raw = Fake::new(&[Operation::Lifecycle]);
+    raw.lifecycle = Some(LifecycleResult {
+        items: vec![item("a")],
+    });
+    let fake = Arc::new(raw);
+    let client = Client::new(fake.clone()).unwrap();
+    let result = client
+        .lifecycle(&lifecycle_request(&["a", "b"]), &token)
+        .await
+        .unwrap();
+    assert_eq!(result.items, vec![item("a")]);
+    // An invalid request never reaches the service.
+    for ids in [vec![], vec!["a", "a"], vec!["has space"]] {
+        assert_eq!(
+            client
+                .lifecycle(&lifecycle_request(&ids), &token)
+                .await
+                .unwrap_err()
+                .kind,
+            ErrorKind::InvalidInput
+        );
+    }
+    assert_eq!(fake.calls.load(Ordering::SeqCst), 1);
+    // An id the request did not ask for is rejected.
+    assert_eq!(
+        client
+            .lifecycle(&lifecycle_request(&["b"]), &token)
+            .await
+            .unwrap_err()
+            .kind,
+        ErrorKind::InvalidInput
+    );
+}
+
+#[tokio::test]
+async fn lifecycle_rejects_a_secret_in_the_returned_replacement_id() {
+    let mut raw = Fake::new(&[Operation::Lifecycle]);
+    raw.lifecycle = Some(LifecycleResult {
+        items: vec![LifecycleItem {
+            id: "a".into(),
+            state: LifecycleState::Superseded,
+            revision: None,
+            replacement_id: Some("password=hunter2".into()),
+        }],
+    });
+    let client = Client::new(Arc::new(raw)).unwrap();
+    let error = client
+        .lifecycle(&lifecycle_request(&["a"]), &CancellationToken::new())
+        .await
+        .unwrap_err();
+    assert_eq!(error.kind, ErrorKind::Rejected);
 }

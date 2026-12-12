@@ -278,3 +278,112 @@ fn an_injected_extension_with_a_plugin_backend_fails_startup() {
         assert!(fixture.operations().is_empty());
     });
 }
+
+/// Two turns over a package whose recalled record has a reference. The record
+/// is `active` during the first turn and `state` (with `replacement_id`)
+/// before the second. Returns the text of the first and second provider
+/// requests and the operations the package received.
+async fn two_turns(
+    declared: bool,
+    state: otto_core::memory::LifecycleState,
+    replacement_id: Option<&str>,
+) -> (String, String, Vec<String>) {
+    let fixture = Fixture::new();
+    fixture.install_with(
+        true,
+        false,
+        &fixture::Lifecycle {
+            referenced: true,
+            declared,
+            state: Some(otto_core::memory::LifecycleState::Active),
+            replacement_id: None,
+        },
+    );
+    let (url, requests) = serve(vec![
+        scripted_provider::text_reply("first answer"),
+        scripted_provider::text_reply("second answer"),
+    ]);
+    let otto = Runtime::start(fixture.options(&url, &plugin_memory_config()))
+        .await
+        .unwrap();
+    let session = otto.new_session(None).await.unwrap();
+    let first = turn(&session, "first question").await;
+    fixture.set_lifecycle(state, replacement_id.map(String::from));
+    let second = turn(&session, "second question").await;
+    assert!(
+        first.is_empty() && second.is_empty(),
+        "{first:?} {second:?}"
+    );
+    let bodies = requests.lock().unwrap().clone();
+    let texts = (
+        message_text(&request_json(&bodies, 0)),
+        message_text(&request_json(&bodies, 1)),
+        fixture.operations(),
+    );
+    session.close().await.unwrap();
+    otto.close().await.unwrap();
+    texts
+}
+
+#[test]
+fn a_retracted_record_gets_a_notice_in_the_next_request() {
+    run(async {
+        let (first, second, operations) =
+            two_turns(true, otto_core::memory::LifecycleState::Retracted, None).await;
+        assert!(first.contains(RECALL_MARKER));
+        assert!(!first.contains("memory_retraction"), "{first}");
+        assert!(
+            second.contains(&format!(
+                "<memory_retraction id=\"{}\" revision=\"1\" reason=\"retracted\"/>",
+                fixture::REFERENCED_ID
+            )),
+            "{second}"
+        );
+        assert!(
+            operations.contains(&"lifecycle".to_string()),
+            "{operations:?}"
+        );
+        assert!(
+            !operations.contains(&"inspect".to_string()),
+            "{operations:?}"
+        );
+    });
+}
+
+#[test]
+fn a_superseded_record_notice_carries_the_replacement_id() {
+    run(async {
+        let (_, second, _) = two_turns(
+            true,
+            otto_core::memory::LifecycleState::Superseded,
+            Some("rec-2"),
+        )
+        .await;
+        assert!(
+            second.contains(&format!(
+                "<memory_retraction id=\"{}\" revision=\"1\" reason=\"superseded\" \
+                 replacement_id=\"rec-2\"/>",
+                fixture::REFERENCED_ID
+            )),
+            "{second}"
+        );
+    });
+}
+
+#[test]
+fn a_package_without_the_lifecycle_operation_is_never_asked_and_yields_no_notice() {
+    run(async {
+        let (first, second, operations) =
+            two_turns(false, otto_core::memory::LifecycleState::Retracted, None).await;
+        assert!(first.contains(RECALL_MARKER) && second.contains(RECALL_MARKER));
+        assert!(!second.contains("memory_retraction"), "{second}");
+        assert!(
+            !operations.contains(&"lifecycle".to_string()),
+            "{operations:?}"
+        );
+        assert!(
+            !operations.contains(&"inspect".to_string()),
+            "{operations:?}"
+        );
+    });
+}

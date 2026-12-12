@@ -355,3 +355,40 @@ fn memory_component_validation_requires_a_runnable_command() {
     assert!(validate_components("m", &memory(vec!["run".into()], "301s")).is_err());
     assert!(validate_components("m", &memory(vec!["run".into()], "5s")).is_ok());
 }
+
+#[tokio::test]
+async fn lifecycle_is_forwarded_as_a_read_operation_with_its_request() {
+    let reply = r#"{"result":{"items":[{"id":"a","state":"superseded","revision":"2","replacement_id":"b"}]}}"#;
+    let f = MemoryFixture::new();
+    let body = format!(
+        "read line; printf '%s\\n' \"$line\" >> {log}\n\
+         case \"$line\" in\n\
+         *'\"operation\":\"describe\"'*) printf '%s' '{DESCRIBE_REPLY}';;\n\
+         *'\"operation\":\"lifecycle\"'*) printf '%s' '{reply}';;\n\
+         esac",
+        log = f.log.display()
+    );
+    f.install_memory("mem", &body);
+    let service = f.source("mem").await.unwrap();
+    let request = otto_core::memory::LifecycleRequest {
+        context: memory_context(),
+        ids: vec!["a".into(), "c".into()],
+    };
+    let result = service
+        .lifecycle(&request, &CancellationToken::new())
+        .await
+        .unwrap();
+    assert_eq!(
+        result.items,
+        vec![otto_core::memory::LifecycleItem {
+            id: "a".into(),
+            state: otto_core::memory::LifecycleState::Superseded,
+            revision: Some("2".into()),
+            replacement_id: Some("b".into()),
+        }]
+    );
+    assert_eq!(
+        f.log_lines()[1],
+        json!({"version":1,"operation":"lifecycle","request":serde_json::to_value(&request).unwrap()})
+    );
+}

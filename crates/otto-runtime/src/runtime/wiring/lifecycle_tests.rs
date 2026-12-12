@@ -5,26 +5,28 @@ use super::*;
 use otto_core::agent::memory::{MemoryRecall, RecordStatus};
 use otto_core::{memory as port, operation::OperationControl};
 
-type InspectRecord = (String, String, String, Vec<(String, String)>);
-
-/// Answers `inspect` Get from a table of (scope id, record id) to
-/// (revision, metadata), `Conflict` for an absent record, and counts calls.
-struct InspectTable {
-    records: Vec<InspectRecord>,
-    failing_id: Option<String>,
+/// Answers `lifecycle` from a fixed list of items, optionally fails, and
+/// counts calls. `declared` controls whether the description declares the
+/// `lifecycle` capability.
+struct LifecycleTable {
+    items: Vec<port::LifecycleItem>,
+    declared: bool,
+    error: Option<port::ErrorKind>,
     calls: std::sync::atomic::AtomicUsize,
 }
 
 #[async_trait::async_trait]
-impl port::MemoryService for InspectTable {
+impl port::MemoryService for LifecycleTable {
     fn describe(&self) -> port::ServiceDescription {
         let mut description = port::ServiceDescription::new("table-service".into());
         description
             .capabilities
             .push(port::Capability::new(port::Operation::Recall));
-        description
-            .capabilities
-            .push(port::Capability::new(port::Operation::Inspect));
+        if self.declared {
+            description
+                .capabilities
+                .push(port::Capability::new(port::Operation::Lifecycle));
+        }
         description
     }
     async fn recall(
@@ -34,56 +36,50 @@ impl port::MemoryService for InspectTable {
     ) -> port::Result<port::RecallResult> {
         Err(port::Error::new(port::ErrorKind::Unsupported))
     }
-    async fn inspect(
+    async fn lifecycle(
         &self,
-        request: &port::InspectRequest,
+        request: &port::LifecycleRequest,
         _: &dyn OperationControl,
-    ) -> port::Result<port::InspectResult> {
+    ) -> port::Result<port::LifecycleResult> {
         self.calls.fetch_add(1, Ordering::SeqCst);
-        let port::InspectQuery::Get(reference) = &request.query else {
-            return Err(port::Error::new(port::ErrorKind::Unsupported));
-        };
-        if self.failing_id.as_deref() == Some(reference.id.as_str()) {
-            return Err(port::Error::new(port::ErrorKind::Unavailable));
+        if let Some(kind) = self.error {
+            return Err(port::Error::new(kind));
         }
-        let found = self
-            .records
-            .iter()
-            .find(|(scope, id, _, _)| *scope == reference.scope.id && *id == reference.id);
-        let Some((_, _, revision, metadata)) = found else {
-            return Err(port::Error::new(port::ErrorKind::Conflict));
-        };
-        Ok(port::InspectResult {
-            items: vec![port::RecallItem {
-                reference: Some(port::MemoryRef {
-                    revision: Some(revision.clone()),
-                    ..reference.clone()
-                }),
-                content: port::Content::Text("record text".into()),
-                sources: vec![],
-                effective_at: None,
-                metadata: metadata.iter().cloned().collect(),
-            }],
-            next_cursor: String::new(),
-            state: "ready".into(),
+        Ok(port::LifecycleResult {
+            items: self
+                .items
+                .iter()
+                .filter(|item| request.ids.contains(&item.id))
+                .cloned()
+                .collect(),
         })
     }
 }
 
-fn entry(
-    scope: &str,
+fn item(
     id: &str,
-    revision: &str,
-    metadata: &[(&str, &str)],
-) -> (String, String, String, Vec<(String, String)>) {
-    let metadata = metadata
-        .iter()
-        .map(|(key, value)| (key.to_string(), value.to_string()))
-        .collect();
-    (scope.into(), id.into(), revision.into(), metadata)
+    state: port::LifecycleState,
+    revision: Option<&str>,
+    replacement_id: Option<&str>,
+) -> port::LifecycleItem {
+    port::LifecycleItem {
+        id: id.into(),
+        state,
+        revision: revision.map(Into::into),
+        replacement_id: replacement_id.map(Into::into),
+    }
 }
 
-fn binding_over(table: InspectTable) -> (Arc<InspectTable>, ServiceBinding) {
+fn table(items: Vec<port::LifecycleItem>) -> LifecycleTable {
+    LifecycleTable {
+        items,
+        declared: true,
+        error: None,
+        calls: Default::default(),
+    }
+}
+
+fn binding_over(table: LifecycleTable) -> (Arc<LifecycleTable>, ServiceBinding) {
     let table = Arc::new(table);
     let client = Arc::new(crate::memory::client::Client::new(table.clone()).unwrap());
     let binding = ServiceBinding {
@@ -93,14 +89,6 @@ fn binding_over(table: InspectTable) -> (Arc<InspectTable>, ServiceBinding) {
         closed: AtomicBool::new(false),
     };
     (table, binding)
-}
-
-fn table(records: Vec<InspectRecord>) -> InspectTable {
-    InspectTable {
-        records,
-        failing_id: None,
-        calls: Default::default(),
-    }
 }
 
 async fn lifecycles(
@@ -114,26 +102,28 @@ async fn lifecycles(
         .unwrap()
 }
 
-/// Fails when an `otto.state` value maps to the wrong status, when the
-/// replacement id is not read from `otto.superseded_by`, when a missing state
-/// is not `Active`, or when the revision is not taken from the reference.
+/// Fails when a state maps to the wrong status, when the replacement id or
+/// revision is not carried over, or when an id the service does not return is
+/// not `Unknown`. Also fails when one call per step becomes several.
 #[tokio::test]
-async fn port_lifecycle_maps_each_otto_state_to_a_record_status() {
-    let (_, binding) = binding_over(table(vec![
-        entry("host-user", "a", "1", &[("otto.state", "active")]),
-        entry("host-user", "b", "2", &[("otto.state", "needs_review")]),
-        entry(
-            "host-user",
-            "c",
-            "3",
-            &[("otto.state", "superseded"), ("otto.superseded_by", "z")],
-        ),
-        entry("host-user", "d", "4", &[("otto.state", "retracted")]),
-        entry("host-user", "e", "5", &[]),
-        entry("host-user", "f", "6", &[("otto.state", "superseded")]),
+async fn port_lifecycle_maps_each_state_to_a_record_status_in_one_call() {
+    use port::LifecycleState as S;
+    let (table, binding) = binding_over(table(vec![
+        item("a", S::Active, Some("1"), None),
+        item("b", S::NeedsReview, Some("2"), None),
+        item("c", S::Superseded, Some("3"), Some("z")),
+        item("d", S::Retracted, Some("4"), None),
+        item("e", S::Expired, None, None),
+        item("f", S::Forgotten, None, None),
+        item("g", S::Superseded, Some("7"), None),
+        item("h", S::Unknown, None, None),
     ]));
 
-    let got = lifecycles(&binding, &["a", "b", "c", "d", "e", "f"]).await;
+    let got = lifecycles(
+        &binding,
+        &["a", "b", "c", "d", "e", "f", "g", "h", "missing"],
+    )
+    .await;
 
     let summary: Vec<(&str, Option<&str>, RecordStatus)> = got
         .iter()
@@ -158,49 +148,31 @@ async fn port_lifecycle_maps_each_otto_state_to_a_record_status() {
                 }
             ),
             ("d", Some("4"), RecordStatus::Retracted),
-            ("e", Some("5"), RecordStatus::Active),
+            ("e", None, RecordStatus::Expired),
+            ("f", None, RecordStatus::Forgotten),
             (
-                "f",
-                Some("6"),
+                "g",
+                Some("7"),
                 RecordStatus::Superseded {
                     replacement_id: String::new()
                 }
             ),
+            ("h", None, RecordStatus::Unknown),
+            ("missing", None, RecordStatus::Unknown),
         ]
     );
+    assert_eq!(table.calls.load(Ordering::SeqCst), 1);
 }
 
-/// Fails when an absent record is an error or has a status other than
-/// `Unknown`, or when the second scope is not searched after the first.
-#[tokio::test]
-async fn port_lifecycle_searches_every_scope_and_reports_an_absent_record_as_unknown() {
-    let (table, binding) = binding_over(table(vec![entry(
-        "host-workspace",
-        "in-workspace",
-        "7",
-        &[("otto.state", "retracted")],
-    )]));
-
-    let got = lifecycles(&binding, &["in-workspace", "absent"]).await;
-
-    assert_eq!(got[0].status, RecordStatus::Retracted);
-    assert_eq!(got[0].revision.as_deref(), Some("7"));
-    assert_eq!(got[1].status, RecordStatus::Unknown);
-    assert_eq!(got[1].revision, None);
-    // in-workspace: user (absent) then workspace; absent: both scopes.
-    assert_eq!(table.calls.load(Ordering::SeqCst), 4);
-}
-
-/// Fails when a service failure other than not-found is swallowed.
+/// Fails when a service failure other than Unsupported is swallowed.
 #[tokio::test]
 async fn port_lifecycle_fails_the_call_on_a_service_error() {
-    let mut failing = table(vec![entry("host-user", "ok", "1", &[])]);
-    failing.failing_id = Some("broken".into());
+    let mut failing = table(vec![]);
+    failing.error = Some(port::ErrorKind::Unavailable);
     let (_, binding) = binding_over(failing);
 
-    let ids = vec!["ok".to_string(), "broken".to_string()];
     let error = binding
-        .lifecycle(&ids, &CancellationToken::new())
+        .lifecycle(&["ok".to_string()], &CancellationToken::new())
         .await
         .expect_err("service error");
 
@@ -210,10 +182,41 @@ async fn port_lifecycle_fails_the_call_on_a_service_error() {
     );
 }
 
-/// Fails when a recall-only service (no Inspect operation) makes the call fail
-/// instead of answering `Unknown` for every id.
+/// Fails when an Unsupported answer from a service that declares `lifecycle`
+/// fails the step instead of yielding `Unknown`.
 #[tokio::test]
-async fn port_lifecycle_answers_unknown_when_the_service_has_no_inspect() {
+async fn port_lifecycle_answers_unknown_when_the_service_reports_unsupported() {
+    let mut unsupported = table(vec![]);
+    unsupported.error = Some(port::ErrorKind::Unsupported);
+    let (_, binding) = binding_over(unsupported);
+
+    let got = lifecycles(&binding, &["a"]).await;
+
+    assert_eq!(got[0].status, RecordStatus::Unknown);
+}
+
+/// Fails when a service that does not declare `lifecycle` is called, or when
+/// it does not answer `Unknown` for every id.
+#[tokio::test]
+async fn port_lifecycle_does_not_call_a_service_that_does_not_declare_it() {
+    let mut undeclared = table(vec![item("a", port::LifecycleState::Retracted, None, None)]);
+    undeclared.declared = false;
+    let (table, binding) = binding_over(undeclared);
+
+    let got = lifecycles(&binding, &["a", "b"]).await;
+
+    assert_eq!(got.len(), 2);
+    assert!(
+        got.iter()
+            .all(|entry| entry.status == RecordStatus::Unknown)
+    );
+    assert_eq!(table.calls.load(Ordering::SeqCst), 0);
+}
+
+/// Fails when a recall-only service makes the call fail instead of answering
+/// `Unknown` for every id.
+#[tokio::test]
+async fn port_lifecycle_answers_unknown_for_a_recall_only_service() {
     let client =
         Arc::new(crate::memory::client::Client::new(Arc::new(RecallOnly::default())).unwrap());
     let binding = ServiceBinding {
@@ -235,7 +238,7 @@ async fn port_lifecycle_answers_unknown_when_the_service_has_no_inspect() {
 /// Fails when a closed binding still queries the service.
 #[tokio::test]
 async fn port_lifecycle_on_a_closed_binding_fails_with_the_closed_error() {
-    let (table, binding) = binding_over(table(vec![entry("host-user", "a", "1", &[])]));
+    let (table, binding) = binding_over(table(vec![]));
     binding.closed.store(true, Ordering::SeqCst);
 
     let error = binding

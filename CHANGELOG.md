@@ -8,6 +8,15 @@ See the [user manual](docs/user-manual.md) for current behavior and the
 
 ### Week of 2026-12-07
 
+- The memory command protocol of plugin memory sources gains an optional
+  read-only `lifecycle` operation. Otto asks it once per step for the state of
+  recalled records (`active`, `needs_review`, `superseded`, `retracted`,
+  `expired`, `forgotten`, `unknown`) to show retraction notices. A plugin that
+  does not declare `lifecycle` yields no retraction notices. Otto no longer
+  reads the `otto.state` and `otto.superseded_by` metadata keys of `inspect`
+  results for this, and the manual no longer lists the unused `reflect`
+  operation.
+
 - Claude requests read the prompt cache again across tool-loop steps while a
   goal is set. The per-request goal snapshot previously held the last cache
   breakpoint, so each step re-wrote the conversation at the cache-write price.

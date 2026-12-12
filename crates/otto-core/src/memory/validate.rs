@@ -247,7 +247,10 @@ impl ServiceDescription {
             require(capability.effects.len() <= 3)?;
             if matches!(
                 capability.operation,
-                Operation::Recall | Operation::Inspect | Operation::OperationStatus
+                Operation::Recall
+                    | Operation::Inspect
+                    | Operation::Lifecycle
+                    | Operation::OperationStatus
             ) {
                 require(capability.effects.is_empty())?;
             }
@@ -379,6 +382,30 @@ impl InspectResult {
             self.next_cursor.is_empty() || valid_opaque_id(&self.next_cursor, MAX_CURSOR_BYTES),
         )?;
         text(&self.state, MAX_CONTENT_BYTES, true)
+    }
+}
+pub const MAX_LIFECYCLE_IDS: usize = 256;
+impl LifecycleRequest {
+    pub fn validate(&self) -> Result<()> {
+        self.context.validate()?;
+        require(!self.ids.is_empty() && self.ids.len() <= MAX_LIFECYCLE_IDS)?;
+        unique(&self.ids)?;
+        self.ids.iter().try_for_each(|value| id(value))
+    }
+}
+impl LifecycleResult {
+    pub fn validate(&self, request: &LifecycleRequest) -> Result<()> {
+        request.validate()?;
+        require(self.items.len() <= request.ids.len())?;
+        let requested: HashSet<&str> = request.ids.iter().map(String::as_str).collect();
+        let mut returned = HashSet::new();
+        for item in &self.items {
+            require(requested.contains(item.id.as_str()) && returned.insert(item.id.as_str()))?;
+            optional_id(&item.revision)?;
+            optional_id(&item.replacement_id)?;
+            require(item.replacement_id.is_none() || item.state == LifecycleState::Superseded)?;
+        }
+        Ok(())
     }
 }
 impl FeedbackRequest {

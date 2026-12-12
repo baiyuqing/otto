@@ -187,6 +187,7 @@ pub enum Operation {
     Remember,
     Forget,
     Inspect,
+    Lifecycle,
     Feedback,
     Prepare,
     Apply,
@@ -361,6 +362,38 @@ pub struct InspectResult {
     pub items: Vec<RecallItem>,
     pub next_cursor: String,
     pub state: String,
+}
+/// Lifecycle states a service reports for a record it returned earlier.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum LifecycleState {
+    Active,
+    NeedsReview,
+    Superseded,
+    Retracted,
+    Expired,
+    Forgotten,
+    Unknown,
+}
+/// Asks for the current lifecycle state of records by id, within the scopes
+/// of the context.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct LifecycleRequest {
+    pub context: MemoryContext,
+    pub ids: Vec<String>,
+}
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct LifecycleItem {
+    pub id: String,
+    pub state: LifecycleState,
+    pub revision: Option<String>,
+    /// Only with `superseded`: the id of the record that replaces this one.
+    pub replacement_id: Option<String>,
+}
+/// Ids missing from `items` are treated as `unknown` by the caller.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct LifecycleResult {
+    pub items: Vec<LifecycleItem>,
 }
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]

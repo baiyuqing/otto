@@ -12,96 +12,16 @@
 //! never reexport `otto_core`; each of its items has the single path
 //! `otto_core::...`.
 
+mod source_scan;
+
 use std::path::{Path, PathBuf};
+
+use source_scan::{non_test, sources};
 
 const DOMAIN_MODULES: &[&str] = &[
     "approval", "memory", "schedule", "workflow", "skill", "usage", "subagent",
 ];
 const FRONTENDS: &[&str] = &["cli", "tui", "acp", "server", "client"];
-
-fn sources(path: &Path) -> Vec<PathBuf> {
-    if path.is_file() {
-        return vec![path.to_path_buf()];
-    }
-    let mut found = Vec::new();
-    for entry in std::fs::read_dir(path).expect("read source directory") {
-        let path = entry.expect("read source entry").path();
-        let name = path.file_name().unwrap().to_string_lossy();
-        // Out-of-line test modules: `tests`, `tests.rs`, `*_tests`, `*_tests.rs`.
-        let stem = name.trim_end_matches(".rs");
-        if stem == "tests" || stem.ends_with("_tests") {
-            continue;
-        }
-        if path.is_dir() {
-            found.extend(sources(&path));
-        } else if path.extension().is_some_and(|extension| extension == "rs") {
-            found.push(path);
-        }
-    }
-    found.sort();
-    found
-}
-
-/// Net `{` minus `}` on one line, ignoring braces inside string and char
-/// literals (format strings hold `{{` and `}}`).
-fn brace_balance(line: &str) -> i32 {
-    let mut balance = 0;
-    let mut in_string = false;
-    let mut chars = line.chars().peekable();
-    while let Some(character) = chars.next() {
-        match character {
-            '\\' if in_string => {
-                chars.next();
-            }
-            '"' => in_string = !in_string,
-            '\'' if !in_string => {
-                // A char literal such as '{' or '\''; a lifetime has no closing quote.
-                let mut ahead = chars.clone();
-                let first = ahead.next();
-                let close = if first == Some('\\') {
-                    ahead.next();
-                    ahead.next()
-                } else {
-                    ahead.next()
-                };
-                if close == Some('\'') {
-                    chars = ahead;
-                }
-            }
-            '{' if !in_string => balance += 1,
-            '}' if !in_string => balance -= 1,
-            _ => {}
-        }
-    }
-    balance
-}
-
-/// Remove `#[cfg(test)]` items so persistence tests may inspect SQL directly.
-fn non_test(source: &str) -> String {
-    let lines: Vec<&str> = source.lines().collect();
-    let mut kept = Vec::new();
-    let mut index = 0;
-    while index < lines.len() {
-        if lines[index].trim() != "#[cfg(test)]" {
-            kept.push(lines[index]);
-            index += 1;
-            continue;
-        }
-        index += 1;
-        let mut depth = 0i32;
-        let mut opened = false;
-        while index < lines.len() {
-            let line = lines[index];
-            index += 1;
-            depth += brace_balance(line);
-            opened |= line.contains('{');
-            if (opened && depth <= 0) || (!opened && line.trim_end().ends_with(';')) {
-                break;
-            }
-        }
-    }
-    kept.join("\n")
-}
 
 fn without_line_comments(source: &str) -> String {
     source
@@ -487,8 +407,6 @@ fn fixtures_prove_forbidden_edges_are_detected() {
         .len()
             == 1
     );
-    let test_only_sql = "#[cfg(test)]\nmod tests { const SQL: &str = \"SELECT * FROM runs\"; }";
-    assert!(domain_violations(service, test_only_sql).is_empty());
     assert!(!core_reexport_violations("pub use otto_core::approval::*;").is_empty());
     assert!(
         !core_reexport_violations(
@@ -498,10 +416,4 @@ fn fixtures_prove_forbidden_edges_are_detected() {
     );
     assert!(core_reexport_violations("use otto_core::approval::ApprovalMode;").is_empty());
     assert!(core_reexport_violations("//! pub use otto_core::x;").is_empty());
-    assert!(
-        core_reexport_violations(
-            "#[cfg(test)]\nmod tests {\n    pub use otto_core::approval::*;\n}"
-        )
-        .is_empty()
-    );
 }

@@ -13,7 +13,11 @@
 //! `docs/development/architecture.md#layers-inside-otto-runtime`.
 
 use std::collections::{BTreeMap, BTreeSet};
+mod source_scan;
+
 use std::path::{Path, PathBuf};
+
+use source_scan::{non_test, sources};
 
 /// The layers, lowest first, with the top-level modules of each.
 const LAYERS: &[(&str, &[&str])] = &[
@@ -42,64 +46,6 @@ const TEST_SUPPORT: &str = "test-support";
 
 /// The crate root file, which declares every module and is not a layer.
 const ROOT_FILES: &[&str] = &["lib.rs"];
-
-fn sources(path: &Path) -> Vec<PathBuf> {
-    if path.is_file() {
-        return vec![path.to_path_buf()];
-    }
-    let mut found = Vec::new();
-    for entry in std::fs::read_dir(path).expect("a readable source directory") {
-        let path = entry.expect("a readable entry").path();
-        let name = path.file_name().unwrap().to_string_lossy().into_owned();
-        // Out-of-line test modules: `tests`, `tests.rs`, `*_tests`, `*_tests.rs`.
-        let stem = name.trim_end_matches(".rs");
-        if stem == "tests" || stem.ends_with("_tests") {
-            continue;
-        }
-        if path.is_dir() {
-            found.extend(sources(&path));
-        } else if path.extension().is_some_and(|ext| ext == "rs") {
-            found.push(path);
-        }
-    }
-    found.sort();
-    found
-}
-
-/// The source without its test-only items (their lines become empty, so line
-/// numbers stay valid): each item after a
-/// `#[cfg(test)]` or `#[cfg(any(test, feature = "test-support"))]` line, whether a test module of any name or a test helper,
-/// up to its closing brace or semicolon.
-fn non_test(source: &str) -> String {
-    let lines: Vec<&str> = source.lines().collect();
-    let mut kept = Vec::new();
-    let mut index = 0;
-    while index < lines.len() {
-        let attribute = lines[index].trim();
-        if attribute != "#[cfg(test)]"
-            && attribute != "#[cfg(any(test, feature = \"test-support\"))]"
-        {
-            kept.push(lines[index]);
-            index += 1;
-            continue;
-        }
-        kept.push("");
-        index += 1;
-        let mut depth = 0i32;
-        let mut opened = false;
-        while index < lines.len() {
-            let line = lines[index];
-            index += 1;
-            kept.push("");
-            depth += line.matches('{').count() as i32 - line.matches('}').count() as i32;
-            opened |= line.contains('{');
-            if (opened && depth <= 0) || (!opened && line.trim_end().ends_with(';')) {
-                break;
-            }
-        }
-    }
-    kept.join("\n")
-}
 
 /// The first path segment of each top-level item in a `{...}` group, given
 /// the text after its opening brace.
@@ -406,10 +352,14 @@ fn test_only_items_are_not_scanned() {
                   #[cfg(test)]\nmod mcp_tests {\n    use crate::cli::flags;\n}\n\
                   #[cfg(test)]\npub(crate) fn helper() {\n    use crate::cli::flags::parse;\n}\n\
                   #[cfg(test)]\nuse crate::tui::app;\n\
+                  #[cfg(any(test, feature = \"test-support\"))]\nmod support {\n    \
+                  const BRACE: &str = \"}\";\n    const CHAR: char = '}';\n    \
+                  // }\n    /* }\n    } */\n    const RAW: &str = r#\"}\"#;\n    \
+                  use crate::tui::app;\n}\n\
                   fn production() { crate::client::connect(); }\n";
     assert_eq!(
         module_references(&non_test(source), true, &modules),
-        vec![("app".to_string(), 1), ("client".to_string(), 12)]
+        vec![("app".to_string(), 1), ("client".to_string(), 22)]
     );
 }
 

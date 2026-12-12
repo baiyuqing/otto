@@ -9,7 +9,11 @@
 //! and may reference them. The same upward rule for the code in `otto-faults`
 //! is enforced by Cargo: that crate cannot depend on `otto-runtime`.
 
-use std::path::{Path, PathBuf};
+mod source_scan;
+
+use std::path::Path;
+
+use source_scan::{non_test, sources};
 
 /// Modules compiled only for tests or a test feature; see `src/lib.rs`.
 const TEST_ONLY: &[&str] = &["faults", "fixtures"];
@@ -17,56 +21,6 @@ const TEST_ONLY: &[&str] = &["faults", "fixtures"];
 const UPWARD: &[&str] = &[
     "cli", "tui", "acp", "server", "client", "app", "runtime", "provider", "tool",
 ];
-
-fn sources(path: &Path) -> Vec<PathBuf> {
-    if path.is_file() {
-        return vec![path.to_path_buf()];
-    }
-    let mut found = Vec::new();
-    for entry in std::fs::read_dir(path).expect("read source directory") {
-        let path = entry.expect("read source entry").path();
-        let name = path.file_name().unwrap().to_string_lossy();
-        // Out-of-line test modules: `tests`, `tests.rs`, `*_tests`, `*_tests.rs`.
-        let stem = name.trim_end_matches(".rs");
-        if stem == "tests" || stem.ends_with("_tests") {
-            continue;
-        }
-        if path.is_dir() {
-            found.extend(sources(&path));
-        } else if path.extension().is_some_and(|extension| extension == "rs") {
-            found.push(path);
-        }
-    }
-    found.sort();
-    found
-}
-
-/// Remove `#[cfg(test)]` items.
-fn non_test(source: &str) -> String {
-    let lines: Vec<&str> = source.lines().collect();
-    let mut kept = Vec::new();
-    let mut index = 0;
-    while index < lines.len() {
-        if lines[index].trim() != "#[cfg(test)]" {
-            kept.push(lines[index]);
-            index += 1;
-            continue;
-        }
-        index += 1;
-        let mut depth = 0i32;
-        let mut opened = false;
-        while index < lines.len() {
-            let line = lines[index];
-            index += 1;
-            depth += line.matches('{').count() as i32 - line.matches('}').count() as i32;
-            opened |= line.contains('{');
-            if (opened && depth <= 0) || (!opened && line.trim_end().ends_with(';')) {
-                break;
-            }
-        }
-    }
-    kept.join("\n")
-}
 
 fn code(source: &str) -> String {
     non_test(source)
@@ -163,7 +117,6 @@ fn fixtures_prove_forbidden_edges_are_detected() {
     assert!(!check("use crate::faults::mcp;").is_empty());
     assert!(!check("use otto_faults::http;").is_empty());
     assert!(!check("let _ = otto_faults::FaultPlan::new();").is_empty());
-    assert!(check("#[cfg(test)]\nmod tests { use otto_faults::http; }").is_empty());
     assert!(check("// otto_faults::http").is_empty());
     assert!(check("pub mod faults;").is_empty());
     assert!(

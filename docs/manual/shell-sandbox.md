@@ -105,6 +105,24 @@ sandbox variables. `allow_env` restores only exact names after filtering and is
 high risk because it grants the restored value to untrusted command code.
 Restored values are still added to Otto's exact-value redactor.
 
+Otto also withholds variables that are likely to carry a secret. You can
+restore one with `[sandbox] allow_env`, by exact name. A variable is withheld
+when its name:
+
+- ends in `_TOKEN`, `_SECRET`, `PASSWORD`, `PASSWD`, `PWD`, `_KEY`, `_DSN`,
+  `_CREDENTIAL` or `_CREDENTIALS`, which covers `PGPASSWORD`, `MYSQL_PWD`,
+  `STRIPE_KEY`, `GPG_KEY` and `SENTRY_DSN`. `PWD` and `OLDPWD` (the working
+  directory) and names ending in `_PUBLIC_KEY` are not withheld. `SSH_KEYCHAIN`
+  does not end in `_KEY` and is not withheld.
+- is one of the fixed names for cloud and CI credentials, such as
+  `AWS_ACCESS_KEY_ID` or `GOOGLE_APPLICATION_CREDENTIALS`.
+
+A variable is also withheld when its value is a URL with a non-empty password,
+such as `DATABASE_URL=postgres://user:secret@db.example/app`. A URL with only a
+username (`ssh://git@host`) is passed. Proxy variables (`HTTPS_PROXY` and the
+like) are passed even with a password, so an authenticating proxy keeps
+working. Their credentials are redacted from output.
+
 If Otto would need to retain more than 512 sensitive values or more than 1 MiB
 of sensitive-value bytes for exact redaction, it fails closed by disabling
 `bash` for that process. Exact-value redaction is defense in depth only: if a

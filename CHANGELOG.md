@@ -8,6 +8,16 @@ See the [user manual](docs/user-manual.md) for current behavior and the
 
 ### Week of 2026-12-07
 
+- The sandbox now withholds more environment variables that are likely to hold
+  a secret. A sandboxed command no longer receives a variable whose name ends
+  in `PASSWORD`, `PASSWD`, `PWD`, `_KEY` or `_DSN` (for example `PGPASSWORD`,
+  `MYSQL_PWD`, `STRIPE_KEY`, `GPG_KEY` and `SENTRY_DSN`), or whose value is a
+  URL with a password (`DATABASE_URL=postgres://user:secret@host/db`). `PWD`,
+  `OLDPWD`, names ending in `_PUBLIC_KEY` and proxy variables are unchanged.
+  A command that needs one of these variables fails until you add its exact
+  name to `[sandbox] allow_env`; the restored value is still redacted from
+  output.
+
 - Extended the built-in sandbox read denylist. A sandboxed command can no
   longer read these paths below your home directory: `.otto/sessions` (Otto's
   session transcripts), `.config/helm`, `.config/op`, `.oci`, `.pgpass`,

@@ -253,3 +253,94 @@ fn an_exact_allow_restores_only_automatic_non_provider_names() {
         ],
     );
 }
+
+#[test]
+fn secret_bearing_names_are_withheld_unless_restored_by_exact_name() {
+    let withheld = [
+        "PGPASSWORD=pg-secret",
+        "MYSQL_PWD=my-secret",
+        "DB_PASSWORD=db-secret",
+        "DBPASSWORD=db-secret",
+        "ROOT_PASSWD=root-secret",
+        "STRIPE_KEY=stripe-secret",
+        "GPG_KEY=gpg-id",
+        "SENTRY_DSN=https://abc@sentry.test/1",
+        "lower_key=lower-secret",
+    ];
+    let passed = [
+        "PWD=/work/project",
+        "OLDPWD=/work",
+        "SSH_PUBLIC_KEY=ssh-ed25519 AAAA",
+        "SSH_KEYCHAIN=login",
+        "KEYBOARD=us",
+        "HOMEBREW_KEYS=none",
+        "ORDINARY=preserved",
+    ];
+    let host: Vec<&str> = withheld.iter().chain(&passed).copied().collect();
+    let snapshot = resolve_environment(&options(&host)).expect("environment");
+    let environment = snapshot_environment(&snapshot);
+    for entry in withheld {
+        let (name, value) = entry.split_once('=').expect("entry");
+        assert!(!environment.contains_key(name), "{name} was passed");
+        assert_redactions_contain(snapshot.redaction_values(), &[value]);
+    }
+    for entry in passed {
+        let (name, value) = entry.split_once('=').expect("entry");
+        assert_eq!(environment.get(name), Some(&value), "{name}");
+    }
+
+    let restored = resolve_environment(&EnvironmentOptions {
+        host_entries: entries(&["PGPASSWORD=pg-secret", "STRIPE_KEY=stripe-secret"]),
+        allow_names: vec!["PGPASSWORD".into()],
+        ..EnvironmentOptions::default()
+    })
+    .expect("environment");
+    assert_environment_names(&restored, &["PGPASSWORD"]);
+    assert_redactions_contain(restored.redaction_values(), &["pg-secret", "stripe-secret"]);
+}
+
+#[test]
+fn urls_with_a_password_are_withheld_whatever_the_name() {
+    let withheld = [
+        "DATABASE_URL=postgres://app:db-secret@db.test:5432/app",
+        "BROKER=amqp://guest:broker-secret@mq.test",
+        "MONGO=mongodb://u:mongo-secret@h1.test:27017,h2.test:27017/app",
+    ];
+    let passed = [
+        "GIT_REMOTE=ssh://git@example.test/repo.git",
+        "EMPTY_PASSWORD_URL=postgres://app:@db.test/app",
+        "HOMEPAGE=https://example.test/a@b",
+        "CONTACT=person@example.test",
+        "HTTPS_PROXY=http://proxy-user:proxy-secret@proxy.test:3128",
+    ];
+    let host: Vec<&str> = withheld.iter().chain(&passed).copied().collect();
+    let snapshot = resolve_environment(&options(&host)).expect("environment");
+    let environment = snapshot_environment(&snapshot);
+    for entry in withheld {
+        let name = entry.split_once('=').expect("entry").0;
+        assert!(!environment.contains_key(name), "{name} was passed");
+    }
+    for entry in passed {
+        let (name, value) = entry.split_once('=').expect("entry");
+        assert_eq!(environment.get(name), Some(&value), "{name}");
+    }
+    assert_redactions_contain(
+        snapshot.redaction_values(),
+        &[
+            "postgres://app:db-secret@db.test:5432/app",
+            "app:db-secret",
+            "db-secret",
+            "broker-secret",
+            "mongo-secret",
+            "proxy-user:proxy-secret",
+        ],
+    );
+
+    let restored = resolve_environment(&EnvironmentOptions {
+        host_entries: entries(&["DATABASE_URL=postgres://app:db-secret@db.test/app"]),
+        allow_names: vec!["DATABASE_URL".into()],
+        ..EnvironmentOptions::default()
+    })
+    .expect("environment");
+    assert_environment_names(&restored, &["DATABASE_URL"]);
+}

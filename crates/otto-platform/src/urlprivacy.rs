@@ -95,6 +95,42 @@ pub fn userinfo_forms(raw: &[u8]) -> (Vec<String>, bool) {
     }
 }
 
+/// Whether `raw` is a `scheme://user:password@host...` URL whose password is
+/// non-empty. A username without a password (`ssh://git@host`) and an empty
+/// password (`user:@host`) are not credentials. A value that does not parse
+/// as a URL, such as a multi-host connection string, is checked on its
+/// authority text: everything between `://` and the first `/`, `?` or `#`.
+pub fn has_userinfo_password(raw: &[u8]) -> bool {
+    if raw.len() > MAX_USERINFO_INPUT_BYTES || !raw.contains(&b'@') {
+        return false;
+    }
+    let Some(scheme_end) = find(raw, b"://") else {
+        return false;
+    };
+    if let Ok(url) = gourl::parse(raw)
+        && !url.host.is_empty()
+    {
+        return url
+            .user
+            .as_ref()
+            .and_then(|user| user.password())
+            .is_some_and(|password| !password.is_empty());
+    }
+    let rest = &raw[scheme_end + 3..];
+    let authority_end = rest
+        .iter()
+        .position(|b| matches!(b, b'/' | b'?' | b'#'))
+        .unwrap_or(rest.len());
+    let authority = &rest[..authority_end];
+    let Some(at) = authority.iter().rposition(|&b| b == b'@') else {
+        return false;
+    };
+    authority[..at]
+        .iter()
+        .position(|&b| b == b':')
+        .is_some_and(|colon| colon + 1 < at)
+}
+
 /// The authority of `raw` when it has the shape of a normal URL, that is
 /// `scheme://authority...` or `//authority...` with a non-empty authority.
 /// The `host[:port]` of `url`, never its userinfo, path, or query, which may
@@ -442,8 +478,29 @@ fn find(haystack: &[u8], needle: &[u8]) -> Option<usize> {
 
 #[cfg(test)]
 mod tests {
-    use super::{endpoint_host, url_secret_forms, userinfo_forms};
+    use super::{endpoint_host, has_userinfo_password, url_secret_forms, userinfo_forms};
     use otto_core::safetext;
+
+    #[test]
+    fn has_userinfo_password_requires_a_non_empty_password() {
+        for (value, want) in [
+            ("postgres://user:pass@db.test:5432/app", true),
+            ("postgresql+psycopg2://user:p%40ss@db.test/app", true),
+            ("mongodb://user:pass@h1.test:27017,h2.test:27017/app", true),
+            ("redis://:pass@cache.test:6379", true),
+            ("https://user:pass@example.test", true),
+            ("ssh://git@example.test/repo.git", false),
+            ("postgres://user:@db.test/app", false),
+            ("https://example.test/path?next=a:b@c", false),
+            ("https://example.test/a@b", false),
+            ("user:pass@example.test", false),
+            ("person@example.test", false),
+            ("/usr/local/bin:/usr/bin", false),
+            ("", false),
+        ] {
+            assert_eq!(has_userinfo_password(value.as_bytes()), want, "{value}");
+        }
+    }
 
     #[test]
     fn endpoint_host_is_the_host_and_port_only() {

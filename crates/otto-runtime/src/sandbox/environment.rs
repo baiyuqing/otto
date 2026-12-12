@@ -160,7 +160,7 @@ pub(crate) fn resolve_environment(
             continue;
         };
 
-        let (proxy_values, proxy_ambiguous) = proxy_userinfo_redactions(name, value);
+        let (proxy_values, proxy_ambiguous) = userinfo_redactions(name, value);
         if proxy_ambiguous {
             unsafe_input = true;
             redactions_complete = false;
@@ -172,7 +172,7 @@ pub(crate) fn resolve_environment(
                 break;
             }
         }
-        if classify_environment_name(name, &provider_names) != Classification::Ordinary
+        if classify_environment_entry(name, value, &provider_names) != Classification::Ordinary
             && !collector.add(value)
         {
             unsafe_input = true;
@@ -196,7 +196,7 @@ pub(crate) fn resolve_environment(
 
     let mut resolved: BTreeMap<String, String> = BTreeMap::new();
     for (name, value) in &host {
-        let classification = classify_environment_name(name, &provider_names);
+        let classification = classify_environment_entry(name, value, &provider_names);
         if classification == Classification::Ordinary
             || (classification == Classification::Automatic && allow_names.contains(name))
         {
@@ -281,6 +281,26 @@ enum Classification {
     NonRestorable,
 }
 
+/// [`classify_environment_name`], then [`Classification::Automatic`] for an
+/// otherwise ordinary variable whose value is a URL with a non-empty password
+/// in its userinfo, such as `DATABASE_URL=postgres://user:pass@host/db`.
+/// Proxy variables keep their own treatment: they are passed and their
+/// userinfo is redacted, so an authenticating proxy keeps working.
+fn classify_environment_entry(
+    name: &str,
+    value: &str,
+    provider_names: &HashSet<String>,
+) -> Classification {
+    let classification = classify_environment_name(name, provider_names);
+    if classification == Classification::Ordinary
+        && !is_proxy_environment_name(name)
+        && urlprivacy::has_userinfo_password(value.as_bytes())
+    {
+        return Classification::Automatic;
+    }
+    classification
+}
+
 fn classify_environment_name(name: &str, provider_names: &HashSet<String>) -> Classification {
     let upper = name.to_uppercase();
     if upper == "OTTO_API_KEY"
@@ -319,11 +339,22 @@ fn is_non_restorable_environment_name(upper: &str) -> bool {
 }
 
 fn has_sensitive_environment_suffix(upper: &str) -> bool {
+    // `PWD` and `OLDPWD` are the working directory, not a password.
+    if matches!(upper, "PWD" | "OLDPWD") {
+        return false;
+    }
+    // A public key is not a secret.
+    if upper.ends_with("_PUBLIC_KEY") {
+        return false;
+    }
     [
         "_TOKEN",
         "_SECRET",
-        "_PASSWORD",
-        "_PASSWD",
+        "PASSWORD",
+        "PASSWD",
+        "PWD",
+        "_KEY",
+        "_DSN",
         "_API_KEY",
         "_ACCESS_KEY",
         "_PRIVATE_KEY",
@@ -420,12 +451,14 @@ fn add_private_environment_redaction(collector: &mut SecretCollector, path: &Pat
     collector.add(text)
 }
 
-/// Userinfo forms hidden inside a proxy setting, plus whether extraction was
-/// ambiguous. Bypass lists (`NO_PROXY`) are never scanned: their `@` is a host
-/// pattern, not a credential.
-fn proxy_userinfo_redactions(name: &str, value: &str) -> (Vec<String>, bool) {
-    if value.is_empty() || !is_proxy_environment_name(name) || name.eq_ignore_ascii_case("NO_PROXY")
-    {
+/// Userinfo forms hidden inside a proxy setting or a URL with a password,
+/// plus whether extraction was ambiguous. Bypass lists (`NO_PROXY`) are never
+/// scanned: their `@` is a host pattern, not a credential.
+fn userinfo_redactions(name: &str, value: &str) -> (Vec<String>, bool) {
+    if value.is_empty() || name.eq_ignore_ascii_case("NO_PROXY") {
+        return (Vec::new(), false);
+    }
+    if !is_proxy_environment_name(name) && !urlprivacy::has_userinfo_password(value.as_bytes()) {
         return (Vec::new(), false);
     }
     urlprivacy::userinfo_forms(value.as_bytes())

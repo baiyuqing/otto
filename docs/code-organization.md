@@ -213,8 +213,8 @@ re-export, a constructor-only `legacy.rs`). `crates/otto-runtime/tests/faults_bo
 of production code, and scans the `src` of every crate for `otto_faults`. See [package boundaries](development/architecture.md#package-boundaries).
 
 Integration tests that need no frontend stay in `crates/otto-runtime/tests/`:
-`definition_parity`, `fault_*`, `faults_boundary`, `herdr_report`,
-`layer_boundary`, `mcp_stdio`, `memory_plugin_source`,
+`context_not_in_request`, `definition_parity`, `fault_*`, `faults_boundary`, `herdr_report`,
+`layer_boundary`, `mailbox_boundary`, `mcp_stdio`, `memory_plugin_source`,
 `memory_record_references`, `memory_retraction_notices`,
 `memory_service_conformance`, `memory_summary_invalidation`, `session_conformance`,
 `smart_approval`, `sqlite_storage`, `storage_boundary`,
@@ -284,9 +284,9 @@ dependency directions inside `terminal/tui/`.
 The other modules group native responsibilities:
 
 - **User entry points:** the terminal frontend (`terminal/tui/`, `terminal/cli/{login,repl,repl_commands}`) and the binary are in `otto-app`. The HTTP server, ACP frontends and the `otto serve` client are in `otto-http-server`, `otto-acp` and `otto-http-client`.
-- **Remote and external integrations:** `provider/`, `mcp/`, `plugin/`, `auth/`, and
+- **Remote and external integrations:** `provider/`, `mcp/`, `plugin/`, `memory/` (client of a memory plugin or injected service), `auth/`, and
   the `otto-http-client` crate (the client for a running `otto serve`).
-- **Local state and reliability:** `approval/` (shared authority and domain adapters), the `otto-session` crate (session files, writer lease, workspace identity), `config/`, `memory/`,
+- **Local state and reliability:** `approval/` (shared authority and domain adapters), the `otto-session` crate (session files, writer lease, workspace identity), `config/`,
   `typesafe/`,
   `usage/`, `failover/` (lease and commit guard), `workflow/` (including `workflow/approval.rs`, its approval adapter), and `schedule/` (typed store port, tools, worker).
 - **Plugin packages:** `plugin/` owns snapshot installation, the user registry,
@@ -441,7 +441,8 @@ ACP v1. See the [ACP guide](manual/acp.md#acp-agent-server).
 | ACP integrations | `crates/otto-acp/src/` | `crates/otto-http-client/` for attach mode; `chat-connector/` for chat connector behavior |
 | Wake-turn replies sent outside a prompt | `app/approval.rs` (`run_with_channel`), `crates/otto-acp/src/lib.rs` wake loop | the `wake-replies` HTTP route, `crates/otto-http-client/`, `chat-connector/internal/bridge` |
 | Scheduled deliveries (`schedule` tools, due runs, delivery and write-back) | `crates/otto-runtime/src/schedule/`, `app/scheduled.rs` | turn origin in `app/approval.rs`, the worker spawn in `otto-app/src/run/process.rs` and `serve.rs`, HTTP schedule routes, ACP `_otto/schedule/deliver`, `chat-connector/internal/bridge` |
-| Persistent memories, sessions, workflow runs, or token aggregates | The matching native state module | Its store and lifecycle tests |
+| Memory recall, observation, `/remember` and retraction notices | `crates/otto-core/src/memory`, `crates/otto-runtime/src/memory/client.rs`, `runtime/wiring/plugin_memory.rs`, `otto-core/src/agent/memory*.rs` | The plugin command protocol in the [manual](manual/memory-and-extensions.md#memory-command-protocol), `crates/otto-runtime/tests/memory_*`, the [decision record](specs/2026-12-12-remove-builtin-memory-store.md) |
+| Persistent sessions, workflow runs, or token aggregates | The matching native state module | Its store and lifecycle tests |
 | Cross-workspace delivery tasks (target admission, approval, worktree setup, handoff) | `crates/otto-runtime/src/delivery.rs`, then `crates/otto-app/src/serve/delivery.rs` (`DeliveryManager`, `DeliveryBroker`, `DeliveryToolFactory`) | [user manual](manual/servers-and-connectors.md#cross-workspace-deliveries), `runtime/workspace_admission.rs`, `ParentToolSlot` in `runtime/builder.rs`, the receipt/task ledger tests |
 
 ## Dependency and documentation rules

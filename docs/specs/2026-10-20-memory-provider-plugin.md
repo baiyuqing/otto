@@ -9,16 +9,17 @@ The Rust service contract is described in the
 
 ## One source, not an extra hook-based memory
 
-One source is active at a time. Selecting `plugin:<package>` replaces built-in
-file memory; `enabled = false` disables all memory sources. Installing or
+Memory has one source, the plugin selected by `plugin:<package>`, since Otto
+has no built-in memory store (see the
+[decision record](2026-12-12-remove-builtin-memory-store.md)). `enabled = false`
+disables the source, and an empty `backend` means no memory. Installing or
 trusting a package alone never selects it. The package declares a memory
 component; Otto must not infer that role from its name. External service wire
 protocols, tenant membership and learning algorithms belong to the plugin, not
-a special Otto `remote` backend.
+an Otto-defined backend.
 
-General hooks and custom tools can still coexist with file memory. They are not
-implicitly routed through the selected memory source. The former design in
-which an external memory necessarily ran beside built-in memory was superseded.
+General hooks and custom tools can still coexist with a memory plugin. They are
+not implicitly routed through the selected memory source.
 
 ## Version-one command contract
 
@@ -36,17 +37,27 @@ boundary, not arbitrary plugin error text. Receipt, scope and content checks
 still apply. Timeout/cancellation after an effectful command starts is an
 unknown outcome, not proof that nothing happened.
 
+`lifecycle` is an optional operation added to version 1 without changing the
+version number. It is read-only: its capability must declare no effects. Otto
+calls it once per model step with 1 to 256 distinct record ids and receives, for
+each, one of the states `active`, `needs_review`, `superseded`, `retracted`,
+`expired`, `forgotten` or `unknown`, a revision and, for `superseded`, a
+replacement id. It feeds retraction notices and compaction summary marks. A
+package that does not declare it is never called, and Otto treats every
+recalled record as `unknown`, which produces no notices. The request and result
+types are in `otto_core::memory`.
+
 ## Authority and downgrade boundary
 
 Selecting the source in user/managed configuration grants delegated learning
 for the supported user/workspace scopes and input classes. Package execution
 trust remains separately required. The service owns resulting changes; Otto
-must not fabricate a local review queue or silently fall back to files. Missing
+must not fabricate a local review queue or silently fall back to another source. Missing
 optional memory yields a warning and no memory; required memory fails runner
 construction. The manual owns the exact supported consumer matrix.
 
 The parsed registry uses strict component fields. A package installed with a
 `memory` component is not readable by a binary predating that component.
 Before such a downgrade, remove that package with the newer binary. No session
-history migration is needed. Configuration without an explicit backend keeps
-file memory; removed `remote` settings fail with plugin migration guidance.
+history migration is needed. Configuration without an explicit backend has no
+memory.

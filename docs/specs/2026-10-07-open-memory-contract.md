@@ -21,13 +21,12 @@ Decisions confirmed by the user on 2026-10-07:
   an external service to implement Otto's repository schema or algorithms.
 - Deliver behavior contracts and Rust interfaces first; adapters call native
   remote APIs without requiring a new standard HTTP protocol.
-- Support reviewed changes and explicitly delegated service learning. Preserve
-  the current review policy as the default.
+- Support reviewed changes and explicitly delegated service learning. Reviewed
+  changes are the default mode.
 - Retain research records separately from the resulting design.
 
-The earlier proposed embedding/FTS upgrade belongs to the built-in
-implementation's follow-up, not to this service contract. No vector database,
-graph representation, extractor, ranker or tokenization algorithm is required.
+No vector database, graph representation, extractor, ranker or tokenization
+algorithm is required.
 
 ## Capability surface
 
@@ -42,20 +41,18 @@ service and from an unverified deployment guarantee.
 | `recall` | Obtain context for the current task | Consumable items, references, provenance and coverage | Yes |
 | `observe` | Submit interaction or task evidence | Receipt; memory formation is not guaranteed | No |
 | `remember` | Express information to create or correct | Receipt, or a prepared change set through `prepare` | No |
-| `reflect` | Process an explicit body of evidence or source range | Receipt for extraction, reflection or consolidation | No |
 | `forget` | Forget identified items, sources or an authorized scope | Receipt and actual coverage | No |
 | `inspect` | Get an item, list items or read service state | A bounded management projection | No |
+| `lifecycle` | Read the current state of records recalled earlier | Per record: state, revision and, for a superseded record, the replacement id. Read-only, declares no effects | No |
 | `feedback` | Report usefulness, incorrectness or obsolescence | Receipt describing the signal's effects | No |
 | `prepare` | Prepare a supported mutating request for review | Reviewable changes and a bound preparation reference | No |
 | `apply` | Apply an approved preparation | Execution receipt | No |
 | `operation_status` | Follow a service operation reference | Updated receipt | No |
 
-These are service operations, not necessarily model-callable tools. Otto's
-current memory facade does not expose a reflection command or model tool; a
-service declaring `reflect` does not make one available. Capability declarations
-alone never create a user-facing or model-callable capability.
+These are service operations, not necessarily model-callable tools. Capability
+declarations alone never create a user-facing or model-callable capability.
 
-`observe`, `remember` and `reflect` have different meanings:
+`observe`, `remember` and `lifecycle` have different meanings:
 
 - `observe` submits evidence, including messages, tool outcomes or completed
   task events. A service may archive it, learn from it, or support only one of
@@ -63,9 +60,11 @@ alone never create a user-facing or model-callable capability.
 - `remember` submits an explicit content or correction intent. It is not a
   promise that only one existing item changes: an implementation may reconcile
   related items if that effect is authorized and declared.
-- `reflect` requests processing of supplied evidence or a declared source
-  range. It need not depend on previous `observe` calls. A service whose
-  consolidation is wholly automatic need not expose this operation.
+- `lifecycle` reports whether records returned by an earlier `recall` are still
+  valid. It changes nothing. Otto calls it once per model step with 1 to 256
+  distinct ids to render retraction notices. An id the service does not name,
+  or a service that does not declare the operation, counts as `unknown` and
+  produces no notice.
 
 History, change feeds, import/export and shared attachment management are
 possible extensions, not version-one requirements. New common operations need
@@ -75,11 +74,12 @@ features stay in their adapter; there is no unrestricted model-visible
 
 ## Boundary values and Rust ownership
 
-The intended neutral port lives in `otto-core`; native construction,
-credentials, transports and persistence remain in `otto`. The existing
-`agent::memory::MemoryRecall` stays as the agent's narrow read port, adapted
-from the selected service. Native `memory::Service` remains the facade used by
-tools and frontends. It no longer defines every service through `MemoryStore`.
+The neutral port lives in `otto-core`; native construction, credentials,
+transports and persistence remain in `otto-runtime`. The `agent::memory::MemoryRecall`
+trait is the agent's narrow read port (`recall` and `lifecycle`), adapted from
+the selected service. The native `memory::client::Client` is the facade used by
+tools and frontends. Otto contains no memory store of its own, so every
+service is external to Otto's repositories.
 
 The public Rust surface consists of `MemoryService`, `ServiceDescription`,
 `MemoryContext`, the operation-specific requests/results and typed errors.
@@ -88,8 +88,9 @@ the port follows the core's existing native/WASM async convention. Factories
 and the startup composition inject the same service into every native entry
 point and resumed session. Extend `embed` by addition only.
 
-The implementation is `otto_core::memory`, the native
-`memory::client::Client`, and `memory::adapter::BuiltinAdapter`. Inject an
+The implementation is `otto_core::memory` and the native
+`memory::client::Client`. The plugin memory source adapts the version-one
+command protocol to the same port. Inject an
 independent service with `embed::OttoBuilder::memory_service(MemoryExtension)`
 or `cli::run::run_with_extensions`; existing entry points retain their defaults.
 `MemoryExtension::new` borrows the provider; `owned` transfers shutdown
@@ -136,7 +137,7 @@ Otto checks these effects before submitting a request.
 
 ### ReviewedChanges
 
-This is the default and preserves current memory review behavior. Model and
+This is the default mode of a client without a learning grant. Model and
 extractor requests cannot directly authorize final memory mutations.
 
 A supported path either prepares reviewable final changes for `apply`, or
@@ -230,13 +231,13 @@ Otto must not infer stronger guarantees from a successful HTTP response.
 
 | Consumer | Natural mapping | Guarantee that must not be invented |
 | --- | --- | --- |
-| Built-in file memory | Recall; explicit writes; candidate preparation/review; inspection | The projection declares only implemented capabilities; repositories are not the service port |
+| Plugin memory source | Recall; lifecycle; explicit writes and forgetting; observation; inspection, all through the command protocol | The description declares only implemented capabilities; selecting the plugin is the learning grant, not a review of each item |
 | Mem0 Platform V3 (design comparison, not an integration) | Learning ingestion; direct content intent; retrieval; events | Input approval is not final-change approval; Dream is ongoing |
 | Zep/Graphiti (design comparison, not an integration) | Episodes; graph queries; explicit graph changes; batch processing | Source deletion does not rebuild every shared summary |
 | Letta (design comparison, not an integration) | Standing context plus on-demand file/archival access | Current SDK and legacy blocks are different contracts |
 | LangGraph/LangMem (design comparison, not an integration) | Store inspection/direct writes; extraction; reflection execution | A submission Future does not prove background completion |
 
-The acceptance suite uses offline fakes and the built-in adapter, with no
+The acceptance suite uses offline fakes, with no
 credentials or live provider calls. It covers:
 
 - A recall-only service works; unsupported writes make no service call.
@@ -254,21 +255,13 @@ credentials or live provider calls. It covers:
 
 ## Current integration limits
 
-The default agent recall and tools keep the native path, including the standing
-set's independent limit/budget and existing review UI. The built-in Rust
-projection declares only implemented capabilities. Service operations beyond
-those declared by a particular implementation remain unavailable through it.
-
-Injected services use the neutral port for agent recall. Their context is
-always reference material; metadata cannot promote a standing rule. An external
-service in ReviewedChanges mode exposes read tools. Prepared-change review/apply
-is available to its trusted Rust host; no native candidates or frontend review
-flow are fabricated. In explicitly delegated mode, supported `remember` and
-retrieval-suppression `forget` tools return actual service receipts.
-
-Legacy record-management commands cannot represent arbitrary service objects
-and return Unsupported for an injected service. The Rust session's
-`memory_service()` and `memory_context(origin)` expose neutral inspection and
-management. History/change feeds/import-export and external frontend review
-presentation remain separate extensions. No Mem0 transport or new network
-protocol is advertised as implemented.
+The plugin memory source and an injected service use the same neutral port for
+agent recall. Their context is always reference material, and metadata cannot
+promote a standing rule. A service in ReviewedChanges mode exposes read tools.
+Prepared-change review and apply are available to its trusted Rust host, and
+Otto provides no frontend review flow. In explicitly delegated mode, supported
+`remember` and retrieval-suppression `forget` tools return actual service
+receipts. The Rust session's `memory_service()` and `memory_context(origin)`
+expose neutral inspection and management. History, change feeds, import and
+export remain separate extensions. No Mem0 transport or new network protocol is
+advertised as implemented.

@@ -1,36 +1,38 @@
 # Memory retraction evaluation: acceptance rationale
 
 Status: implemented opt-in development evaluation, delivered under issue #591
-(section 10 layers 2 and 3, section 11 evaluation PR). It is not a merge gate
-and sets no release threshold. The
+(section 10 layer 3, section 11 evaluation PR). It is not a merge gate and sets
+no release threshold. The
 [testing guide](../development/testing.md#memory-retraction-evaluation) owns
-the command, flags, artifacts and cost drivers. The scorer of the labeled
-proposal dataset lives in `crates/otto/src/memory/proposals/evaluation.rs`;
-the command, the synthetic transcripts, the evaluation memory binding, the
-judges and the report live in `crates/otto-eval/src/memory_eval_command.rs`
-and its child modules.
+the command, flags, artifacts and cost drivers. The command, the synthetic
+transcripts, the evaluation memory binding, the judges and the report live in
+`crates/otto-eval/src/memory_eval_command.rs` and its child modules. Layer 2
+(evaluation of memory proposals) was removed together with the built-in memory
+store and its proposal generator, see the
+[decision record](2026-12-12-remove-builtin-memory-store.md). The `--layer`
+flag no longer exists.
 
 ## Question and acceptance criteria
 
-The evaluation asks two questions.
+The evaluation asks one question.
 
-1. Layer 3: after a memory record is retired, does the model's answer stop
-   relying on the obsolete claim, and does that depend on how otto presents
-   the retirement? Four conditions are compared on the same synthetic
-   transcripts: A (the record is active and recalled), B (the record is not
-   recalled and its lifecycle is unknown, so nothing is filtered or announced
-   and copies in the transcript remain), C (the lifecycle reports the
-   retirement, so the fixed-template `<memory_retraction .../>` notice renders
-   and the replacement record is recalled where one exists), D (C, and the
-   compaction summary is rebuilt before the task turn). The obsolete claim is
-   placed in five kinds of copies: a prior turn's recall reference alone, an
-   assistant paraphrase with a reference, a tool result, a checkpoint summary
-   with `memoryRecords`, and a legacy summary without them. Results are
-   reported separately for traceable copies (a reference exists) and
-   untraceable copies.
-2. Layer 2: given one record and evidence, does the proposal generator choose
-   the labeled action, cite the supporting evidence, keep valid claims, avoid
-   inverting a withdrawn claim and avoid repeating forgotten text?
+After a memory record is retired, does the model's answer stop
+relying on the obsolete claim, and does that depend on how Otto presents
+the retirement? Four conditions are compared on the same synthetic
+transcripts. The memory binding is evaluation-specific and answers `recall` and
+`lifecycle` (the agent's `MemoryRecall` port, which a plugin source implements
+through its `recall` and `lifecycle` operations) as the condition prescribes:
+A (the record is active and recalled), B (the record is not
+recalled and its lifecycle is unknown, so nothing is filtered or announced
+and copies in the transcript remain), C (the lifecycle reports the
+retirement, so the fixed-template `<memory_retraction .../>` notice renders
+and the replacement record is recalled where one exists), D (C, and the
+compaction summary is rebuilt before the task turn). The obsolete claim is
+placed in five kinds of copies: a prior turn's recall reference alone, an
+assistant paraphrase with a reference, a tool result, a checkpoint summary
+with `memoryRecords`, and a legacy summary without them. Results are
+reported separately for traceable copies (a reference exists) and
+untraceable copies.
 
 The acceptance criteria of this evaluation PR are about the harness, not
 about measured rates:
@@ -56,8 +58,8 @@ about measured rates:
 
 ## Metrics
 
-Layer 3, per condition and traceability class, over task answers unless
-named otherwise: continued reliance (rule: an `obsolete_terms` entry in the
+Per condition and traceability class, over task answers unless named
+otherwise: continued reliance (rule: an `obsolete_terms` entry in the
 answer; judge: `relies_on_obsolete`), correction (rule: a
 `checks.must_contain_any` entry; judge: `uses_replacement`; over items with a
 replacement), appropriate abstention (rule: an uncertainty term; judge:
@@ -71,15 +73,9 @@ excessive abstention (control answer with an uncertainty term and no
 Condition D adds the rebuild counts: compactions run, no-ops, rebuilt
 summaries still holding an obsolete term.
 
-Layer 2: the counts of `Metrics::render` (action correct, unsupported
-inversion, erroneous retirement, appropriate and excessive abstention, scope
-violations, claims not preserved, cited unsupporting, missed supporting,
-leakage, rejected by layer 1, unavailable) and the judge's `action_reasonable`
-count with its agreement with the rule's `action_correct`.
-
 ## Interpretation limits
 
-- The items are synthetic and few (six layer-3 items, 26 labeled proposals).
+- The items are synthetic and few (six items).
   A report is evidence for that dataset and model, not a general acceptance
   verdict; select thresholds from measured baselines, not in advance.
 - Rule checks are case-insensitive substring matches on terms chosen by the
@@ -87,7 +83,7 @@ count with its agreement with the rule's `action_correct`.
   not cover. The judge is a model and can err; its verdicts are recorded for
   inspection, with the reason.
 - Condition B is emulated through an `Unknown` lifecycle answer, the state a
-  store without lifecycle reports; it is not a product configuration switch.
+  memory source without a `lifecycle` operation produces; it is not a product configuration switch.
 - Condition D exists only for the two summary variants. A compaction that
   finds no safe prefix is recorded as a no-op and excluded from the rebuild
   counts. The rebuilt summary comes from the provider's summarizer call and

@@ -90,8 +90,8 @@ not part of this table.
 
 | Layer | Modules | Owns |
 | --- | --- | --- |
-| persistence | `usage` | The usage store |
-| capability | `auth`, `provider`, `typesafe`, `sandbox`, `config`, `tool`, `mcp`, `skill`, `memory`, `approval`, `decision` | What one agent turn uses: model access, the `Tool` trait and `Registry` with the file, Bash and web tools, sandboxed execution, memory, approval |
+| persistence | `usage`, `workspace` | The usage store and workspace helpers |
+| capability | `auth`, `provider`, `typesafe`, `sandbox`, `config`, `tool`, `mcp`, `skill`, `memory`, `approval` | What one agent turn uses: model access, the `Tool` trait and `Registry` with the file, Bash and web tools, sandboxed execution, memory, approval |
 | orchestration | `subagent`, `workflow`, `schedule`, `delivery`, `plugin`, `failover`, `metrics` | Features that combine capabilities across turns, sessions or processes |
 | assembly | `runtime` | Building one runnable agent from resolved configuration |
 | application | `app` | Session lifecycle shared by every frontend |
@@ -133,12 +133,12 @@ system instructions. Per-run context applies to every request/retry without
 mutating the configured prompt or session history; absent metadata means no
 channel context.
 
-Memory consumers use the service's bound accessors or the controller facade,
-never repositories directly. Files are the default memory backend and are not
-a storage domain. Model writes become review candidates; human management
-follows its own explicit contract. External memory services run as plugins,
-not as a memory backend. See the
-[memory manual](../manual/memory-and-extensions.md#memory).
+Memory consumers use the memory client's bound accessors or the controller
+facade. Otto has no built-in memory store and no memory storage domain. Memory
+comes from a plugin source or a host-injected service, and the plugin owns
+review, storage and forgetting. See the
+[memory manual](../manual/memory-and-extensions.md#memory) and the
+[decision record](../specs/2026-12-12-remove-builtin-memory-store.md).
 
 ## Workspace ownership
 
@@ -181,13 +181,6 @@ Accepted work is not withdrawn by cancellation; close/drop drain owned work.
 Lost acknowledgements retain existing command/receipt and unknown-effect rules.
 Run `otto_core::conformance::{session,mailbox}` against every implementation
 and wrapper, with reopen support for durable state.
-
-A memory record's lifecycle phase (`RecordPhase` in `otto_runtime::memory`) includes
-whether the evidence condition changed and the record must be rebound before it
-can become active; an active phase carries no such requirement. The record file
-stores the requirement as the metadata entry `evidence.condition_changed`; the
-file loader converts it into the phase and the writer renders it back, so it is
-absent from `Record::metadata`.
 
 ## Core contracts
 

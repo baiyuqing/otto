@@ -16,19 +16,18 @@ and restart Otto to make a newly added built-in available in an existing process
 
 Previous: [Interactive use](interactive-use.md) · [Documentation index](../README.md) · Next: [Servers and connectors](servers-and-connectors.md)
 
-Approval titles, reasons, proposal details, reviewer context/reasons and decision
+Approval titles, reasons, request details, reviewer context/reasons and decision
 feedback are not secret-scanned, including credential-shaped text, redaction
 markers and configured exact secret values. This content may be displayed and
 persisted: **do not include actual secrets**. Approval policy, permissions and
-human checkpoints still apply; model redaction and memory secret
-protections still apply. No extra configuration is needed.
+human checkpoints still apply; model redaction and the memory content
+guard still apply. No extra configuration is needed.
 
 ## Unified approvals
 
 Otto proceeds within the task you requested. It asks when a material choice is
 missing, the scope changes, or you requested a checkpoint. Your original task
-provides the authorization evidence; accepted instructions and standing memory
-versions constrain its scope. Assistant replies, tool output and generated
+provides the authorization evidence; accepted instructions constrain its scope. Assistant replies, tool output and generated
 sub-agent instructions cannot grant new authority.
 Children inherit their root session's current settings.
 
@@ -45,7 +44,7 @@ and a reviewer (`user`, `auto_review` or `bypass`). The familiar modes are prese
 
 AUTO reviews shell escalations, sandboxed shell commands that change external
 state ([classified commands](shell-sandbox.md#classified-commands-wait-for-approval-inside-the-sandbox)),
-external MCP calls, memory/skill writes, ordinary
+external MCP calls, skill writes, ordinary
 model configuration changes, schedules and cross-workspace delivery. Task-related low or
 medium risk operations can proceed; ordinary persistent writes need evidence
 covering their contents and scope. High risk needs exact user authorization and
@@ -167,7 +166,7 @@ loses later decisions. `/permissions manual` disables automatic review without a
 restore.
 
 
-Otto uses one approval service for tool permissions, memory review, workflow
+Otto uses one approval service for tool permissions, workflow
 gates, generated skills and model configuration changes. Pending requests survive in
 `~/.otto/approvals.db`. A decision and the outcome of applying it are separate:
 approving an operation does not mean it has succeeded.
@@ -186,9 +185,9 @@ Mandatory runtime and domain reviews still follow their own approval flows.
   or Deny closes the panel immediately and advances to the next pending request.
 - Passive chat delivery is separate from approval visibility. An approval made
   during a Telegram turn is presented only to that exact originating
-  chat. Workspace-visible memory reviews remain discoverable from authorized
-  approval or `/memory` lists, but an originless or unrelated request is not
-  broadcast to every chat bound to the session or workspace.
+  chat. A workspace-visible request remains discoverable from authorized
+  approval lists, but an originless or unrelated request is not broadcast to
+  every chat bound to the session or workspace.
 - Web: the approval queue shows the full proposal, feedback input, approve,
   reject and withdraw controls. It refreshes pending state across clients.
 - Telegram: use the request's card buttons, or
@@ -198,7 +197,7 @@ Mandatory runtime and domain reviews still follow their own approval flows.
 The same request closes on all connected surfaces after a decision. Old
 buttons cannot approve a new request. Ordinary messages while a foreground
 request waits use a restricted discussion; they do not silently approve it.
-Memory/workflow reviews remain independent of the foreground turn.
+Workflow reviews remain independent of the foreground turn.
 
 Generated skills still pass the rule scan and configured model review, then
 wait for human approval: YOLO decides the review, and the rule scan, the
@@ -228,7 +227,7 @@ Sandboxing controls what an agent can access; it does not by itself control what
 an authorized read may send to a remote model. Before every provider call, Otto
 therefore inspects an ephemeral copy of the complete request locally. This
 boundary covers ordinary turns, local and remote context compaction, sub-agents,
-and one-shot model calls used by approvals, advice and memory.
+and one-shot model calls used by approvals and generated-skill review.
 
 The guard first removes credential values Otto already knows from its runtime
 configuration. It also recognizes a conservative set of high-confidence secret
@@ -677,7 +676,7 @@ start fresh for that attempt.
 Terminal lifecycle facts precede completion notification. Stable task/attempt
 input IDs let reopening regenerate pending notices without duplicate delivery.
 Persistence failures stay visible; they never count as a successfully recorded
-completion. Independent custom events, including local memory receipts, do not
+completion. Independent custom events, including local command receipts, do not
 turn a completed attempt back into an unfinished one. Upgrade using the normal
 source-install procedure and restart all processes before reopening saved sessions.
 

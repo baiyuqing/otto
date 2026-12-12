@@ -135,7 +135,7 @@ untracked, not ignored, code file in the worktree.
 
 `crates/otto-app/tests/acp_stdio.rs` and `acp_attach.rs` own the process/JSON-RPC
 harnesses. Scenario modules under their matching directories cover protocol,
-memory, approvals, commands, tasks and relay behavior. Add cases to the owning
+approvals, commands, tasks and relay behavior. Add cases to the owning
 scenario module rather than duplicating harnesses.
 
 ## Secret scanning

@@ -21,7 +21,7 @@ the deprecated `--provider`, `--sandbox`, `--shell-timeout`, and
 
 Local `otto acp` serves one workspace: `--cwd`, else the process working
 directory. A request whose `cwd` resolves to another directory is rejected.
-The workspace's sandbox and memory are set up at startup as for `otto serve`;
+The workspace's sandbox and memory source are set up at startup as for `otto serve`;
 MCP servers start when a session is created or loaded. A process may hold
 several sessions. A second prompt in a session that is already running one
 is rejected.
@@ -37,8 +37,6 @@ is rejected.
 | `session/prompt` | Runs one turn. Text blocks are joined with newlines; a `resource_link` block becomes a line `<name>: <uri>`. Optional `_meta.otto.channel` (`telegram`) selects fixed guidance for this turn without altering the user's text or permissions. Optional `_meta.otto.chat` (`<platform>:<chat id>`) is the turn's chat origin for [`schedule`](safety-and-tools.md#schedule); an invalid value, or a platform that differs from `_meta.otto.channel`, is ignored with a warning on stderr. Optional `_meta.otto.inputId` is the prompt's [`input_id`](servers-and-connectors.md#agent-server): a retry with the same value in the same session runs once, and a malformed value is rejected; `_meta.otto.requestId` only correlates logs. Returns `end_turn`, or `cancelled` after `session/cancel`. |
 | `_otto/approvals/message` | Restricted pending-approval dialogue with `sessionId` and `text`; advertised by `_meta.otto.approvalDialogue`. Returns `null` or `{"text","queued"}`. Available in local and attach mode. |
 | `session/cancel` | Cancels the session's running prompt and any pending permission request. |
-| `_otto/memory/pending` | Extension. Params `{sessionId, cursor?, limit?}` (`limit` 1 to 50, default 20); returns `{candidates, nextCursor}` with candidates as `{id, action, kind, key, text, reason, origin, scope}` plus an optional string `advice` (the one-line advice, omitted when there is none); `nextCursor` is `""` on the last page. |
-| `_otto/memory/review` | Extension. Params `{sessionId, candidateId, decision}` with `decision` `accept` or `reject`; decides one candidate as a human review and returns `{decision, candidateId, record, forgotten}`. Errors: `-32010` memory is not available in the session, `-32011` the candidate was already decided or changed, `-32002` unknown session or candidate, `-32602` bad parameters or cursor. `otto acp` and `otto acp --attach` advertise both with `agentCapabilities._meta.otto.memoryReview`; a relay reviews only sessions it opened and forwards to `GET /v1/sessions/{id}/memory/candidates` and `POST /v1/sessions/{id}/memory/candidates/{candidate_id}/review`. |
 
 `mcpServers` in `session/new` and `session/load` must be empty: MCP servers
 come from Otto's own configuration (see [MCP servers](extensions.md#mcp-servers)). Otto
@@ -173,8 +171,7 @@ otto acp --attach [--socket PATH]
 running `otto serve` over its Unix socket. Other clients connected to the
 same server can open the session at the same time. The relay runs no model or
 tool and reads no provider credentials. The socket defaults to `[server].socket`, then
-`~/.otto/otto.sock`; TCP is not supported. The `initialize` response, the
-memory-review capabilities are those of attach mode. Unlike local ACP,
+`~/.otto/otto.sock`; TCP is not supported. Unlike local ACP,
 `session/new` and `session/load` select an admitted workspace using each
 request's absolute `cwd`. `session/list` filters by its `cwd`, or uses the
 connection's startup workspace when omitted. Admission stays in `otto serve`; ACP does not implicitly

@@ -127,11 +127,13 @@ history was deleted; see [Sessions](sessions.md#sessions).
   phases, retries and heartbeats. Do not interpret network activity as proof
   that a tool/provider is making useful progress. See [logging](observability.md#logs-metrics-and-request-correlation).
 
-### Startup fails with `[memory.remote] was removed` or `memory backend "remote" was removed`
+### Startup fails with `unknown field` in `[memory]` or `memory backend must be plugin:<package>`
 
-The remote memory backend no longer exists. Delete `[memory.remote]` and
-`backend = "remote"` from `config.toml`. To use an external memory service,
-install it as a plugin package and set `backend = "plugin:<package>"`; see
+`[memory]` accepts only `enabled`, `backend`, `required`, `require_encryption`,
+`recall_tokens`, `max_results` and `workspace_ids`, and `backend` must be empty
+or `plugin:<package>`. Delete any other key from the user or managed
+`config.toml`. Otto has no built-in memory store. To use memory, install a
+memory plugin package and set `backend = "plugin:<package>"`; see
 [plugin memory source](memory-and-extensions.md#plugin-memory-source).
 
 ### Claude reports `invalid Claude stream sequence`

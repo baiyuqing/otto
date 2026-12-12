@@ -397,7 +397,7 @@ session IDs and execution leases. The marker is local state: keep it out of
 Git so new clones and independently created Git worktrees get new identities.
 
 Stop Otto before moving the directory. Moving it with its marker keeps its
-session and memory ownership.
+session and memory scope.
 A directory without a marker gets a new identity on first initialization: a
 random UUID and a random 32-character session key, which names the directory
 under `~/.otto/sessions` that holds the workspace's sessions. The memory scope
@@ -411,8 +411,8 @@ Do not delete the marker casually: the next startup creates a new identity with
 a new session key, so the workspace's earlier sessions are no longer listed. Preserve an existing scope using
 `[memory.workspace_ids]` before reinitialization; conflicting overrides fail
 rather than silently rebinding. Stop all affected processes before repairing
-identity or replacing a marker. This does not move the actual memory/session
-files.
+identity or replacing a marker. This does not move session files or records held by a
+memory plugin.
 
 ```bash
 otto workspace status --cwd /path/to/workspace
@@ -427,7 +427,7 @@ otto workspace fork --cwd /path/to/copy
 
 This assigns a new UUID, session key, and workspace memory scope
 (`<directory name>-<first 12 hex digits of the new UUID>`). Old sessions
-and memory remain in storage; user-scope memory remains shared. Remove any
+remain in storage, and the memory plugin keeps its records of the old scope. Remove any
 `[memory.workspace_ids]` override for the copy before starting it with the new
 identity. Status is read-only and does not initialize a marker.
 

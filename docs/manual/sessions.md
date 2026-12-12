@@ -31,7 +31,7 @@ and again one minute after each completed pass. If Otto is stopped, files may
 remain on disk until the next pass. Cleanup never assumes an unknown owner is
 dead merely because its heartbeat is old. Ambiguous ownership, unexpected files
 or a split family are left alone rather than deleted. This policy concerns the
-session history, not saved memories, exports or backups.
+session history, not memory plugin data, exports or backups.
 
 For record types, payloads and model-context visibility, see the
 [Session JSONL reference](#session-jsonl-reference). The lifecycle sections below
@@ -309,7 +309,7 @@ the same time with the same `~/.otto`, each on its own sessions.
   `otto serve` checks the lock when it loads a workspace and again on the next
   workflow request or session start in that workspace (see
   [Agent server](servers-and-connectors.md#agent-server)).
-- Memory records, `config.toml`, ChatGPT and MCP OAuth credentials,
+- `config.toml`, ChatGPT and MCP OAuth credentials,
   `workspace.json`, `serve-workspaces.json` and the plugin registry are
   written under a file lock and re-read under that lock, so a write from one
   process does not overwrite a write from another. A token refresh adopts a
@@ -435,7 +435,7 @@ lease in `<session-id>.lease/` beside the session file.
   kernel can still reach the workspace, `<session-id>.inbox.json`,
   `<session-id>.reminders.json`, and sub-agent transcripts. The lease assumes
   clock-rate differences and process suspensions between hosts stay under a
-  third of `lease_seconds`. Workflow runs, memory, usage, and task records
+  third of `lease_seconds`. Workflow runs, usage, and task records
   stay on the host that wrote them. Every host must run an Otto version that
   checks for `<session-id>.lease/`; an older version writes the session with
   only the file lock.

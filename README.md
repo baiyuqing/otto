@@ -8,7 +8,7 @@ resuming a session or having the agent ask before running a command.
 You can try it in a terminal or in Telegram through `otto-connect`. Clients
 connected to `otto serve` can share sessions.
 
-The runtime, session history and default memory store are local. For model
+The runtime and session history are local. Memory comes only from an optional plugin. For model
 requests, you can use the Claude API, an OpenAI-compatible endpoint, or ChatGPT.
 
 ## Architecture

@@ -410,7 +410,7 @@ passphrase:
   can contain prompt and model text.
 - Sub-agent research directories under `.otto/tool-output/`, sub-agent
   reports under `.otto/reports/`, `~/.otto/approvals.db`, `~/.otto/tasks.db`,
-  `~/.otto/usage.db` and the memory store.
+  `~/.otto/usage.db`.
 - `~/.otto/workflows.db`, which holds each workflow run's input and each
   step's result and error text.
 
@@ -908,7 +908,7 @@ Turns:
 
 Commands available while attached: `/help`, `/init`, `/session`, `/new`,
 `/clear`, `/resume` (the sessions of the workspace), `/fork`, `/rename`, `/compact`,
-`/context`, `/agents`, `/workflows`, `/model`, `/thinking`, `/memory`, `/remember`, `/skill`,
+`/context`, `/agents`, `/workflows`, `/model`, `/thinking`, `/remember`, `/skill`,
 `/permissions`, `/sandbox`, `/sandbox reload`, `/sandbox allow|network|exclude`,
 `/approve [<id>]`, `/approve <id> always`, `/task`, `/tasks`,
 `/timers`, `/mcp` (status only), `/archive`, `/delete`, and `/exit`.

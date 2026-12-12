@@ -456,7 +456,7 @@ package-relative `.lua` source path (no absolute paths or `..`). Existing comman
 packages keep working; their serialized registry entries omit the new `lua` field.
 Unknown fields are rejected. Older Otto binaries cannot read packages that use
 the new Lua field: remove those packages before downgrading. Standalone TOML hooks
-and memory backends do not accept Lua handlers.
+and memory sources do not accept Lua handlers.
 
 See the installable [Lua example](../../examples/plugins/lua-demo/README.md).
 Install, inspect and explicitly trust its exact digest, then start a new session

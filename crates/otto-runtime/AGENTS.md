@@ -44,8 +44,8 @@ and [package contracts](../../docs/development/architecture.md#package-boundarie
 - Use `otto_platform::fsops` and workspace directory handles for confined/atomic operations;
   the confined `Workspace` and the `.git` read-only list are `src/workspace/`.
   Keep native session storage append-only and Pi-compatible.
-- Memory callers use `memory::Service` for the built-in domain or
-  `memory::client::Client` for the neutral service, not a store directly.
+- Memory callers use `memory::client::Client` for the neutral service. Otto
+  has no built-in memory store; memory comes from a plugin or injected service.
 - Bash uses `sandbox`. macOS Seatbelt is the supported confined driver;
   Linux has no confined driver and bash stays unavailable unless the user
   explicitly selects `--sandbox off`. Keep platform code behind `cfg`, and

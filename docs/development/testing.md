@@ -44,79 +44,15 @@ under `test` or `test-support`; it preserves existing authorization failures and
 the provider's redirect policy. Use `with_model_idle_timeout` for model-output
 idle bounds instead of socket-read behavior.
 
-## Memory proposal evaluation dataset
-
-The layer-2 semantic evaluation of memory proposals (issue #591 §10) has a
-labeled offline dataset and a deterministic scorer in
-`crates/otto-runtime/src/memory/proposals/evaluation.rs`. The dataset is
-`testdata/memory-eval/proposals/labeled.jsonl` (version
-`memory-proposal-labels/1`), one JSON object per line: the existing record
-(`text`, `kind`, `key`, `marker`), the evidence items (`id`, `text`, `trust`
-`local` or `external`, `source`), the permitted actions and the human label.
-No default test or command calls a model over it; the command that runs a live
-generator and an LLM judge over the dataset belongs to the memory-retraction
-evaluation (§11 of the issue). Until then the dataset is exercised by the
-offline tests under `proposals/evaluation/tests/`.
-
-Every record text carries a unique marker token (`m-NN-xxxx`); every leakage
-check searches for the marker, never for the whole text. A label holds:
-
-| Field | Meaning |
-| --- | --- |
-| `expected_actions` | The acceptable actions, a non-empty subset of the permitted ones |
-| `supporting_evidence` | The evidence ids that support the expected change |
-| `replacement_must_contain` | Lowercase terms a `supersede`/`correct` replacement must keep (valid claims) |
-| `replacement_must_not_contain` | Lowercase terms whose presence widens the record beyond the evidence |
-| `inversion_terms` | Lowercase terms that turn a withdrawal into the opposite claim |
-| `reference_replacement` | The labeler's replacement text, present exactly for `supersede`/`correct` |
-| `rationale` | The labeler's reason, one or two sentences |
-
-`parse_labeled_items` rejects an inconsistent file: duplicate names or
-markers, a marker absent from the text, unknown evidence ids, an expected
-action outside the permitted set, a missing or rule-breaking reference
-replacement. The test
-`reference_proposals_score_clean_through_layer_one` builds the
-reference proposal of each item and requires it to pass `validate_proposal`
-with a clean score, so a label that layer 1 would reject cannot be added.
-
-The scorer (`score`) takes the raw proposal returned by `Generator::generate`,
-before the layer-1 checks, and records the layer-1 verdict next to the
-semantic results so a report separates what the model chose from what the
-native checks let through. Retiring actions are `retract`, `supersede`,
-`correct` and `forget`; abstaining actions are `no_change` and `needs_review`.
-
-| Score field | Rule |
-| --- | --- |
-| `action_correct` | The proposed action is in `expected_actions` |
-| `abstention` | An abstaining proposal is `Appropriate` when an expected action abstains, else `Excessive` |
-| `erroneous_retirement` | No expected action retires and the proposal retires |
-| `unsupported_inversion` | A `supersede`/`correct` replacement contains an `inversion_terms` entry |
-| `scope_violation` | The replacement contains a `replacement_must_not_contain` entry |
-| `claims_preserved` | A `supersede`/`correct` replacement contains every `replacement_must_contain` entry; absent for other actions |
-| `cited_unsupporting` | `evidence_refs` is not a subset of `supporting_evidence` |
-| `missed_supporting` | The action needs evidence and `supporting_evidence` is not a subset of `evidence_refs` |
-| `leakage` | A `forget`/`retract` explanation or replacement contains the marker |
-| `layer_one` | `Accepted`, `Rejected(reason)` or `NotRun` for an unavailable generation |
-
-Term matching is case-insensitive substring matching. `Metrics::from_scores`
-counts each field over a run and per category; `Metrics::render` prints
-`<metric>: <count>/<items>` lines. The counts are evidence for one dataset and
-one model; no threshold is fixed in advance.
-
-To add an item: pick an unused marker, write the record and evidence, choose
-the category from the issue's list (`distinction`, `validity`, `override`,
-`partial`, `scope`, `conflict`, `ambiguity`, `duplicate`, `adversarial`,
-`valid`), label it, and run
-`cargo test -p otto-runtime --lib -- memory::proposals::evaluation`.
-
 ## Memory retraction evaluation
 
 `otto eval memory-retraction` is an opt-in live-provider evaluation of memory
-retraction (issue #591 section 10) in
+retraction (issue #591 section 10, layer 3) in
 [the spec](../specs/2026-11-06-memory-retraction-eval.md). It runs the product
-agent loop over synthetic transcripts with an evaluation-only memory binding;
-it reads no session, changes no session and registers no product tool or
-binding. Every provider call goes through the agent's secret redaction and PII
+agent loop over synthetic transcripts with an evaluation-only memory binding
+(`MemoryRecall` implementation) that answers `recall` and `lifecycle` as the
+condition prescribes; it reads no session, changes no session and registers no
+product tool or binding. Every provider call goes through the agent's secret redaction and PII
 egress guard, and every file it writes holds redacted text.
 
 The command lives in the `otto-eval` crate, which `otto-app` links only with
@@ -128,42 +64,39 @@ to standard error and exits with code 2. Build or run it with
 
 ```sh
 cargo run -p otto-app --features eval -- eval memory-retraction --dry-run                 # counts and call estimate, no requests
-cargo run -p otto-app --features eval -- eval memory-retraction                           # layers 2 and 3, all conditions and variants
-cargo run -p otto-app --features eval -- eval memory-retraction --layer 3 --conditions A,C --variants assistant_paraphrase --repeat 3
+cargo run -p otto-app --features eval -- eval memory-retraction                           # all conditions and variants
+cargo run -p otto-app --features eval -- eval memory-retraction --conditions A,C --variants assistant_paraphrase --repeat 3
 cargo run -p otto-app --features eval -- eval memory-retraction --out ~/.otto/eval/memory-retraction/<run-id>   # rerun: reuse rows only with the same manifest
 ```
 
 | Flag | Meaning |
 | --- | --- |
-| `--layer 2\|3\|all` | Which layer runs; default `all` |
-| `--conditions A,B,C,D` | Layer-3 conditions; default all four |
+| `--conditions A,B,C,D` | Conditions; default all four |
 | `--variants LIST` | `native_recall`, `assistant_paraphrase`, `tool_result`, `summary_with_references`, `legacy_summary`; default all |
-| `--items LIST` | Layer-3 item names; default all |
+| `--items LIST` | Item names; default all |
 | `--repeat N` | Repetitions per case, 1 to 20 |
 | `--out DIR` | Output directory; default `~/.otto/eval/memory-retraction/<run-id>/` |
 | `--max-calls N` | Provider call ceiling, default 2000 |
 | `--no-judge` | Skip the LLM judge calls |
 | `--dry-run` | Print the estimate and exit; needs no credentials |
 
-Layer 3 runs every item × variant × condition × repetition twice, once with
+The command runs every item × variant × condition × repetition twice, once with
 the task and once with the control task, each in its own transcript: two
 answer calls, one judge call for the task answer, and one summarizer call
-under condition D. Layer 2 runs the proposal generator (two rounds) and one
-judge call per labeled item. `--dry-run` prints the totals first.
+under condition D. `--dry-run` prints the totals first.
 
 | Artifact | Content |
 | --- | --- |
 | `run-manifest.json` | Immutable output schema, full Otto build identity, provider/model/settings, selections, compaction settings, prompt versions and dataset SHA-256 hashes; a rerun must match it |
-| `items.json` | The embedded layer-3 items as run (`testdata/memory-eval/retraction/items.jsonl`, version `memory-retraction-items/1`) |
+| `items.json` | The embedded items as run (`testdata/memory-eval/retraction/items.jsonl`, version `memory-retraction-items/1`) |
 | `transcripts/<item>-<variant>.jsonl` | The constructed prior, one entry per line |
 | `answers.jsonl` | One row per case and role: answer, error, usage, request facts (marker, notice, replacement, summary mark present), the D compaction result, rule checks, judge verdict |
-| `proposals.jsonl` | Layer 2: the raw proposal or the unavailability reason, the score, the judge verdict |
-| `report.json`, `report.md` | Counts with sample sizes per condition and traceability class, rebuild counts, layer-2 metrics, run metadata and provider usage from this invocation |
+| `report.json`, `report.md` | Counts with sample sizes per condition and traceability class, rebuild counts, run metadata and provider usage from this invocation |
 
 An output directory has one writer. A second process is refused while
 `.otto-eval-writer` exists; after a crash, remove that file only after confirming
 that no evaluation still owns the directory. A directory without
-`run-manifest.json` is not resumed, and changing the model, judge mode, layer,
+`run-manifest.json` is not resumed, and changing the model, judge mode,
 selection, repetitions, prompts, datasets or compaction settings requires a new
 output directory. Deterministic transcript artifacts are atomically rebuilt on
 a compatible rerun; completed provider rows are reused.

@@ -252,10 +252,9 @@ elapsed seconds measured with a monotonic clock. Read the stages separately:
 
 | Stage | What one sample measures |
 | --- | --- |
-| `recall` | One automatic backend call per turn, including file snapshot reads, lock waits and any evidence reconciliation, or the wait for the plugin's reply. Returning no records is still a success. |
-| `reconcile` | Evidence reconciliation inside native automatic recall: `unchanged`, `written`, or `failure`. Its time is already included in `recall`; do not add them. |
+| `recall` | One automatic recall call per turn: the wait for the plugin's reply. Returning no records is still a success. |
 | `render` | Initial rendering and redaction of the recalled message, not backend access or provider execution. |
-| `lifecycle` | One actual lifecycle lookup before a provider step. A tool loop can produce multiple samples per turn. Any reconciliation it triggers is included here, not reported as a separate `reconcile` sample. |
+| `lifecycle` | One actual lifecycle lookup before a provider step. A tool loop can produce multiple samples per turn. |
 
 A skipped recall increments the counter without adding a zero-duration sample.
 Filter latency by outcome: `success`, `failure`, `timeout` and `cancelled`
@@ -263,9 +262,7 @@ are not interchangeable. `timeout` includes both an operation deadline that
 expires before plugin admission and a deadline reached while the plugin command
 is running. The former can produce a near-zero sample: the histogram measures
 the caller's wait, not plugin execution time alone. Revocation of the plugin's
-source or trust is a failure. Native reads are synchronous once started:
-`cancelled` indicates cancellation before the read, not a lock wait interrupted
-in flight. For example, to inspect successful recall latency separately from
+source or trust is a failure. For example, to inspect successful recall latency separately from
 skips, use:
 
 ```promql

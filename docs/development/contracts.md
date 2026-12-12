@@ -63,13 +63,12 @@ workspace requests cannot borrow them.
   and domain version. Commit decisions/events together. Application claims use
   process identity; never steal a live owner's work. Review lease expiry allows
   re-review, not replay of an unknown operation effect.
-- Reconcile domain effects through canonical receipts (memory, workflows,
+- Reconcile domain effects through canonical receipts (workflows,
   config previews, vetted skills). Never automatically replay uncertain external
   actions. Creation/decision and review/application states remain distinct.
 - Confirmation/rejection forces a new provider step: later calls in the same
   batch get `NotStarted`. Skill proposals fail closed if approval composition is
-  absent. Memory review bodies stay in candidates; journal references/digests
-  are not copies of review text.
+  absent. Journal references/digests are not copies of review text.
 
 HTTP exposes durable requests, decisions/withdrawals and resumable events. ACP
 uses permission requests for tools, negotiated elicitation for confirmation and
@@ -86,8 +85,7 @@ TUI presenters are centered panels over the session, never full-terminal
 replacements. Decisions share a horizontal row, default to left-side
 Approve/Accept and use Left/Right. Read-only document clicks do not steal action
 focus. Successful decisions close immediately; pending requests appear in
-creation order. Esc leaves a request pending and `/approve` reopens it. Memory
-availability refreshes this shared queue, not a separate approval surface.
+creation order. Esc leaves a request pending and `/approve` reopens it.
 
 ### Agent self-help and approval conversations
 
@@ -134,8 +132,9 @@ crash replay even for an otherwise read-only tool. Session hook state survives
 runner replacement. Async graceful close awaits session-end hooks; synchronous
 close starts bounded cleanup; crashes promise no delivery. See
 [hooks and custom tools](../manual/extensions.md#hooks-and-custom-tools).
-Plugin memory adds a versioned command/serde compatibility surface and a
-registry downgrade constraint; see the retained
+Plugin memory is the only memory source. It adds a versioned command/serde
+compatibility surface, including the optional read-only `lifecycle` operation,
+and a registry downgrade constraint; see the retained
 [protocol decisions](../specs/2026-10-20-memory-provider-plugin.md).
 
 ## Agent implementation contracts

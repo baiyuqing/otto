@@ -141,6 +141,10 @@ Shared commands:
   described in
   [Git metadata is read-only](shell-sandbox.md#git-metadata-is-read-only-in-the-seatbelt-sandbox)
   for git commands.
+- `/remember [--scope user|workspace] [--kind K] [--key K] <text>` sends the text
+  to the configured [memory plugin](memory-and-extensions.md#plugin-memory-source)
+  as an explicit human memory write and records a local command receipt. Without
+  a memory source it fails with `memory is not available`.
 - `/skill` opens the skill manager in the TUI; text frontends list the current
   session's available skills. `/skill <name>` displays one skill's description,
   location, contract-check status, and instructions, without executing it.
@@ -171,8 +175,6 @@ command after the turn driver finishes cleanup.
 
 TUI-only commands:
 
-- `/memory workspace` opens the [local workspace memory inspector](memory-and-extensions.md#inspect-this-workspace-and-the-last-sent-request).
-  Compare current project records with the memory returned for this session's last sent request.
 - `/context` opens a centered panel that lists what a provider request contains:
   the system prompt parts (core instructions, capability guidance, environment,
   workspace instructions, skills and agents), built-in and MCP tool definitions, the compaction summary, the

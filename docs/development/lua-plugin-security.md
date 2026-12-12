@@ -45,7 +45,7 @@ validation. Core holds only portable manifest fields; native execution lives in
   Lua errors, source, or arbitrary error-object formatting.
 - Existing schemas, exact-argument approval and digest binding, response fields,
   hook deny-only authority, parent/child registration and non-replayability
-  apply unchanged. Standalone TOML Lua hooks and memory Lua are unsupported.
+  apply unchanged. Standalone TOML Lua hooks and Lua memory sources are unsupported.
 
 ## Cooperative limits, not OS isolation
 

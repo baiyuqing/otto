@@ -7,8 +7,8 @@
 Install the toolchains pinned in `rust-toolchain.toml` and
 `chat-connector/go.mod` (Rust and Go), then configure the first-party
 **Claude API**, an **OpenAI-compatible** endpoint, or the **ChatGPT** provider.
-Model requests leave your machine; sessions, configuration and default memory
-remain local.
+Model requests leave your machine; sessions and configuration
+remain local. Otto has no built-in memory; a memory plugin is optional.
 
 ### Platform support
 
@@ -194,7 +194,6 @@ runtime.
 | `otto serve` | Shared local agent server |
 | `otto acp` | ACP agent server |
 | `otto workflow --help` | Durable workflow lifecycle commands |
-| `otto memory --help` | Local memory inspection/management |
 | `otto --version` | Version and build identity |
 
 See [interactive commands](slash-commands.md#slash-commands),

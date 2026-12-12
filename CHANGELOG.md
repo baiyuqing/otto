@@ -8,20 +8,34 @@ See the [user manual](docs/user-manual.md) for current behavior and the
 
 ### Week of 2026-12-07
 
-- Otto no longer has a built-in memory store. Memory comes only from a plugin
-  source (`[memory] backend = "plugin:<package>"`) or a host-injected memory
-  service. With no backend configured there is no memory. The `files`,
-  `turso`, `sqlite` and `remote` backends, `auto_learn_project`, the
-  `<project_memory>` prompt block, the `otto memory` subcommand, the
-  `/memory` commands and the `/memory workspace` inspector, the
-  `_otto/memory/pending` and `_otto/memory/review` ACP methods, the
-  `memoryReview` ACP capability, the `/v1/sessions/{id}/memory/*` HTTP routes,
-  the memory review queue and the `otto eval` targets `project-conventions`
-  and layer 2 of `memory-retraction` (the `--layer` flag) are removed.
+- Breaking: Otto no longer has a built-in memory store. Memory comes only from
+  a plugin source (`[memory] backend = "plugin:<package>"`) or a host-injected
+  memory service. With no backend configured there is no memory, and Otto does
+  not migrate or read data of the removed store. Removed:
+  - the `files`, `turso`, `sqlite` and `remote` backends, `auto_learn_project`
+    and the `<project_memory>` prompt block. `[memory]` now accepts only
+    `enabled`, `backend`, `required`, `require_encryption`, `recall_tokens`,
+    `max_results` and `workspace_ids`. A config file that sets another key
+    fails to load, and a `backend` other than empty or `plugin:<package>` is a
+    configuration error;
+  - the `otto memory` subcommand, the `/memory` commands (also as an ACP
+    available command) and the `/memory workspace` inspector;
+  - the `/v1/sessions/{id}/memory/*` HTTP routes (with their `memory_conflict`,
+    `memory_unsupported` and `memory_unavailable` errors), the
+    `_otto/memory/pending` and `_otto/memory/review` ACP methods and the
+    `memoryReview` capability;
+  - the memory review queue, memory proposals and advice, and the TUI memory
+    review panels;
+  - the `otto eval` targets `project-conventions` and layer 2 of
+    `memory-retraction` (the `--layer` flag).
+
   `/remember` and the `memory_search`, `remember` and `forget` tools forward to
   the configured plugin. The `remember` tool input no longer carries
   `applicability`, `condition_changed`, `evidence`, `topic` or standing fields.
-  Config files that still set removed `[memory]` keys fail to load.
+  Retraction notices, compaction summary invalidation, recall rendering and
+  the layer 3 evaluation stay. Session entries written only by the removed
+  features, such as memory candidate approvals, are no longer interpreted. See
+  [the decision record](docs/specs/2026-12-12-remove-builtin-memory-store.md).
 
 - The memory command protocol of plugin memory sources gains an optional
   read-only `lifecycle` operation. Otto asks it once per step for the state of

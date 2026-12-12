@@ -278,9 +278,6 @@ Any other text, including other words starting with `/`, is a prompt.
 | `/deny` | Answers the pending permission request with Deny. |
 | `/sessions` | Lists the 10 newest sessions of the workspace, one per line: `*` for the chat's session or a space, the first 8 characters of the id, the last change as `YYYY-MM-DD HH:MM` (`-` when unknown), and the title (`(untitled)` when empty). With none: "No sessions." |
 | `/use <id>` | Binds the chat to a session and loads it. `<id>` is a full session id, or a prefix of at least 4 characters of a session that `session/list` returns (the newest 20). Reply: "Using session `<id>`: `<title>`". |
-| `/memory` (or `/memory review`) | Lists the chat session's pending memory candidates, one per line: the first 8 characters of the id, the action, `kind/key`, the text (200 characters at most), and the origin. With none: "No pending memory candidates." |
-| `/memory accept <id>` | Accepts one pending candidate, which writes the record. `<id>` is a full candidate id or a unique prefix of at least 4 characters. |
-| `/memory reject <id>` | Rejects one pending candidate; no record is written. |
 
 At startup `otto-connect` sets the Telegram bot's command menu to these
 commands, including `/compact`, `/context`, `/model`, `/skill`, `/steer`, and `/queue`, and to `/models` and `/config` (see
@@ -350,43 +347,6 @@ sent.
 Restart `otto serve` after saving; existing sessions never silently switch.
 On failed previews search connector/server logs for `request_id`. Logs contain
 IDs/selectors/outcomes, not text, config bytes or credential values.
-
-### Memory review
-
-`remember` and `forget` queue candidates through the shared approval service.
-AUTO may review and apply a change covered by your original task. A change
-requiring your decision, or any request in MANUAL, stays pending. In a
-chat, **Approve / Deny** buttons and `/memory accept` / `/memory reject` make
-that decision: the connector
-sends them to `otto acp` as the ACP extension requests `_otto/memory/pending`
-and `_otto/memory/review`, which Otto records as a human review. The model has
-no tool for this, and text in the chat such as "approve" is just a prompt.
-The commands need the chat to have a session (otherwise "This chat has no
-session yet; send a message first."), work while a turn is running, and
-reply "This agent does not support memory review." when the agent does not
-advertise it; `otto acp` and `otto acp --attach` both do. An id that is not a unique
-pending prefix gets "No single pending candidate starts with \"`<id>`\"."; other
-arguments get "Usage: /memory | /memory accept <id> | /memory reject <id>".
-After each successful turn, Telegram shows pending memory candidates
-as cards with **Approve / Deny** buttons, including create, update, and forget
-proposals. `/memory` refreshes the cards; old buttons become inactive. Buttons
-are bound to the original chat session and candidate, and use the same chat and
-sender allowlists as text commands. A successful decision or a conflict removes
-the buttons. Failed card delivery falls back to text commands. After restarting
-the connector, use `/memory` to get fresh cards.
-
-`/memory` shows the first page (20) and says when more are pending; an id
-is looked up across pages. When a turn called `remember` or `forget`, the
-reply ends with "Memory changes are proposals. Send /memory to review them."
-The tool results of `remember` and `forget` also tell the model that only the
-user decides a candidate and how, so the model can point the user to
-`/memory`; it still cannot decide one. Editing a candidate during review is
-not available from the chat; use `/memory review` in the REPL or TUI.
-
-Local REPL/TUI announces pending reviews; the TUI also refreshes its unified
-approval queue. `/memory review` opens memory-only browsing: arrows select,
-`a` accepts, `r` rejects, Esc closes unchanged. This content-free notice is
-process-local; attached/web/chat clients use their own refresh behavior.
 
 ### Permission requests
 

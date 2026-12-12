@@ -444,74 +444,67 @@ mod tests {
     }
 
     #[test]
-    fn parent_traversal_is_rejected() {
-        let root = tempfile::tempdir().unwrap();
-        let error = workspace(root.path())
-            .resolve_for_write(Path::new("../escape.txt"))
-            .expect_err("traversal should be rejected");
-        assert!(error.to_string().contains("escapes workspace"), "{error}");
-    }
-
-    #[test]
-    fn a_symlink_leaving_the_workspace_is_rejected() {
+    fn resolve_for_write_accepts_or_rejects_paths() {
         let root = tempfile::tempdir().unwrap();
         let outside = tempfile::tempdir().unwrap();
-        std::os::unix::fs::symlink(outside.path(), root.path().join("link")).unwrap();
-        let error = workspace(root.path())
-            .resolve_for_write(Path::new("link/new.txt"))
-            .expect_err("symlink escape should be rejected");
-        assert!(error.to_string().contains("escapes workspace"), "{error}");
-    }
-
-    #[test]
-    fn a_missing_nested_relative_path_resolves_under_the_root() {
-        let root = tempfile::tempdir().unwrap();
         let canonical_root = canonical(root.path());
-        let got = workspace(root.path())
-            .resolve_for_write(Path::new("nested/dir/file.txt"))
-            .unwrap();
-        assert_eq!(got, canonical_root.join("nested/dir/file.txt"));
-    }
-
-    #[test]
-    fn an_absolute_path_inside_the_workspace_resolves_to_itself() {
-        let root = tempfile::tempdir().unwrap();
-        let canonical_root = canonical(root.path());
-        let want = canonical_root.join("nested/file.txt");
-        let got = workspace(root.path()).resolve_for_write(&want).unwrap();
-        assert_eq!(got, want);
-    }
-
-    #[test]
-    fn an_absolute_path_outside_the_workspace_is_rejected() {
-        let root = tempfile::tempdir().unwrap();
-        let outside = tempfile::tempdir().unwrap();
-        let error = workspace(root.path())
-            .resolve_for_write(&outside.path().join("file.txt"))
-            .expect_err("outside path should be rejected");
-        assert!(error.to_string().contains("escapes workspace"), "{error}");
-    }
-
-    #[test]
-    fn a_symlink_that_stays_inside_resolves_to_its_target() {
-        let root = tempfile::tempdir().unwrap();
-        let canonical_root = canonical(root.path());
+        std::os::unix::fs::symlink(outside.path(), root.path().join("escape_link")).unwrap();
         std::fs::create_dir_all(root.path().join("inside")).unwrap();
-        std::os::unix::fs::symlink(root.path().join("inside"), root.path().join("link")).unwrap();
-        let got = workspace(root.path())
-            .resolve_for_write(Path::new("link/new.txt"))
+        std::os::unix::fs::symlink(root.path().join("inside"), root.path().join("inside_link"))
             .unwrap();
-        assert_eq!(got, canonical_root.join("inside/new.txt"));
-    }
+        let workspace = workspace(root.path());
 
-    #[test]
-    fn the_root_itself_resolves_to_the_canonical_root() {
-        let root = tempfile::tempdir().unwrap();
-        let canonical_root = canonical(root.path());
-        let got = workspace(root.path())
-            .resolve_for_write(root.path())
-            .unwrap();
-        assert_eq!(got, canonical_root);
+        // (case, path, expected resolved path or None when "escapes workspace")
+        let cases = [
+            ("parent traversal", PathBuf::from("../escape.txt"), None),
+            (
+                "symlink leaving the workspace",
+                PathBuf::from("escape_link/new.txt"),
+                None,
+            ),
+            (
+                "missing nested relative path",
+                PathBuf::from("nested/dir/file.txt"),
+                Some(canonical_root.join("nested/dir/file.txt")),
+            ),
+            (
+                "absolute path inside",
+                canonical_root.join("nested/file.txt"),
+                Some(canonical_root.join("nested/file.txt")),
+            ),
+            (
+                "absolute path outside",
+                outside.path().join("file.txt"),
+                None,
+            ),
+            (
+                "symlink that stays inside",
+                PathBuf::from("inside_link/new.txt"),
+                Some(canonical_root.join("inside/new.txt")),
+            ),
+            (
+                "the root itself",
+                root.path().to_path_buf(),
+                Some(canonical_root.clone()),
+            ),
+        ];
+        for (case, path, expected) in cases {
+            let got = workspace.resolve_for_write(&path);
+            match expected {
+                Some(want) => assert_eq!(
+                    got.unwrap_or_else(|e| panic!("{case}: {e}")),
+                    want,
+                    "{case}"
+                ),
+                None => {
+                    let error = got.expect_err(case);
+                    assert!(
+                        error.to_string().contains("escapes workspace"),
+                        "{case}: {error}"
+                    );
+                }
+            }
+        }
     }
 
     #[test]

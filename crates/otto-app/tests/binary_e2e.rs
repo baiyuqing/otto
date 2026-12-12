@@ -53,23 +53,15 @@ fn configure(home: &std::path::Path, base_url: &str) {
 }
 
 #[test]
-fn the_binary_runs_one_prompt_turn_with_process_and_write_under_seatbelt() {
+fn the_binary_runs_one_prompt_turn_with_bash_and_write_under_seatbelt() {
     let home = tempfile::tempdir().expect("home");
     let workspace = tempfile::tempdir().expect("workspace");
-    std::fs::write(
-        workspace.path().join("Makefile"),
-        "check:\n\t@printf 'hello-%s\\n' from-make\n",
-    )
-    .unwrap();
+    std::fs::write(workspace.path().join("README.md"), "# fixture\n").expect("seed README");
 
     let served = Arc::new(AtomicUsize::new(0));
     let (base_url, _requests) = serve(Script {
         replies: vec![
-            tool_call_reply(
-                "call-1",
-                "run_process",
-                r#"{"program":"make","args":["check"]}"#,
-            ),
+            tool_call_reply("call-1", "bash", r#"{"command":"echo hello-from-bash"}"#),
             tool_call_reply(
                 "call-2",
                 "write",
@@ -112,7 +104,7 @@ fn the_binary_runs_one_prompt_turn_with_process_and_write_under_seatbelt() {
         "Seatbelt did not come up:\n{stderr}"
     );
     assert!(
-        stdout.contains("[tool] run_process (call-1)"),
+        stdout.contains("[tool] bash (call-1)"),
         "stdout:\n{stdout}\nstderr:\n{stderr}"
     );
     assert!(
@@ -126,9 +118,12 @@ fn the_binary_runs_one_prompt_turn_with_process_and_write_under_seatbelt() {
     );
     assert!(stdout.contains("all done"), "stdout:\n{stdout}");
 
+    // The REPL renders only a tool result's first line, and bash's begins with
+    // the "stdout:" header, so the sandboxed command's own output is asserted
+    // from the session transcript instead.
     let transcript = only_session_transcript(home.path());
     assert!(
-        transcript.contains("exit_code: 0"),
+        transcript.contains("hello-from-bash"),
         "transcript:\n{transcript}"
     );
 
@@ -145,24 +140,14 @@ fn the_binary_runs_one_prompt_turn_with_process_and_write_under_seatbelt() {
 fn a_zsh_here_document_writes_its_file_under_seatbelt() {
     let home = tempfile::tempdir().expect("home");
     let workspace = tempfile::tempdir().expect("workspace");
-    std::fs::write(
-        workspace.path().join("fixture.zsh"),
-        "cat > heredoc.txt <<'EOF'\nfrom-heredoc\nEOF\n",
-    )
-    .unwrap();
-    std::fs::write(
-        workspace.path().join("Makefile"),
-        "check:\n\t@/bin/zsh fixture.zsh\n",
-    )
-    .unwrap();
 
     let served = Arc::new(AtomicUsize::new(0));
     let (base_url, _requests) = serve(Script {
         replies: vec![
             tool_call_reply(
                 "call-1",
-                "run_process",
-                r#"{"program":"make","args":["check"]}"#,
+                "bash",
+                r#"{"command":"cat > heredoc.txt <<'EOF'\nfrom-heredoc\nEOF"}"#,
             ),
             text_reply("all done"),
         ],
@@ -218,8 +203,7 @@ fn an_interactive_approval_runs_one_exact_command_outside_seatbelt() {
     std::fs::write(home.path().join("elevated.txt"), "outside-seatbelt\n").expect("home fixture");
 
     let arguments = serde_json::json!({
-        "program": "/bin/bash",
-        "args": ["-c", "tee approval-output.txt < \"$HOME/elevated.txt\""],
+        "command": "tee approval-output.txt < \"$HOME/elevated.txt\"",
         "sandbox_permissions": "require_escalated",
         "justification": "read the reviewed home fixture",
     })
@@ -227,7 +211,7 @@ fn an_interactive_approval_runs_one_exact_command_outside_seatbelt() {
     let served = Arc::new(AtomicUsize::new(0));
     let (base_url, _requests) = serve(Script {
         replies: vec![
-            tool_call_reply("call-1", "run_process", &arguments),
+            tool_call_reply("call-1", "bash", &arguments),
             text_reply("done"),
         ],
         served: Arc::clone(&served),

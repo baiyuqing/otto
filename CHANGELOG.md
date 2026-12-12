@@ -71,7 +71,7 @@ See the [user manual](docs/user-manual.md) for current behavior and the
   turn, matching `--attach`. Use `/queue <message>` in either TUI for a
   separate turn.
 
-- `run_process` returns redacted stdout and stderr directly, at most 4 KiB per
+- `bash` returns redacted stdout and stderr directly, at most 4 KiB per
   stream, and the session transcript keeps the same text. A longer stream keeps
   its beginning and end and reports the omitted byte count. Temporary command
   logs under `.otto/tool-output/` and the `return_stdout` argument are removed,
@@ -81,7 +81,7 @@ See the [user manual](docs/user-manual.md) for current behavior and the
 - Native sub-agent attempts stop after 64 admitted tool calls if the model
   requests more. Sub-agent deadlines default to five minutes.
 
-- TUI cards preview `run_process` commands while running and retain the preview
+- TUI cards for stored `run_process` calls preview commands while running and retain the preview
   alongside the exit status when finished. Press Ctrl+O to inspect literal arguments.
 
 - The idle local TUI batches consecutive text submissions into one prompt
@@ -91,11 +91,12 @@ See the [user manual](docs/user-manual.md) for current behavior and the
   the conversation instead of opening approval dialogs. Sandbox permission
   requests and mandatory runtime reviews keep their existing approval flows.
 
-- The model-facing `bash` tool is replaced by `run_process`, which launches a
-  program with literal arguments and no implicit shell. Ordinary commands, including explicit Bash calls, use default sandbox
-  permissions without per-call approval. Existing effect and permission
-  approval policies still apply. A call can specify a
-  longer deadline for a slow check. Existing transcripts are not rewritten.
+- The model-facing `run_process` tool is replaced by `bash` again. `bash`
+  runs a command string with the configured shell and accepts an optional
+  `timeout_seconds` (1 to 3600) for a slow check. The sandbox, approval and
+  `[sandbox] excluded_commands` policies are those of `bash` before
+  `run_process`, and ordinary commands run without per-call approval.
+  Existing transcripts are not rewritten.
 
 - Provider diagnostics report tool-result text bytes and repeated result counts
   by tool, without logging the results themselves.

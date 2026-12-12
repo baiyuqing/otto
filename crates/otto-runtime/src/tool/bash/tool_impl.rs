@@ -34,6 +34,7 @@ impl Tool for BashTool {
     ) -> Result<Option<super::super::ApprovalSpec>, ToolResult> {
         let args: BashArgs = decode_strict_json(arguments.get(), &["command"])
             .map_err(|e| self.argument_error(&e))?;
+        self.call_timeout(&args)?;
         let excluded = self
             .excluded
             .as_ref()

@@ -4,10 +4,9 @@ use super::*;
 fn cancelling_an_attached_active_tool_closes_its_display_as_failed_once() {
     let (home, workspace, base_url) = fixture(vec![tool_call_reply(
         "cancel-tool",
-        "run_process",
-        r#"{"program":"make","args":["check"]}"#,
+        "bash",
+        r#"{"command":"sleep 60"}"#,
     )]);
-    std::fs::write(workspace.path().join("Makefile"), "check:\n\t@sleep 60\n").unwrap();
     configure(home.path(), &base_url, None);
     let server = Serve::start(home.path(), workspace.path(), "off");
     let mut client = Client::attach(home.path(), workspace.path(), Some(&server.socket));

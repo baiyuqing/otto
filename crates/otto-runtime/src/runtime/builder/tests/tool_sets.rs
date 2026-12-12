@@ -258,18 +258,11 @@ async fn the_bash_tool_is_added_only_when_the_sandbox_is_usable() {
         .await
         .expect("runner");
     let names = tool_names(&runner);
-    assert_eq!(names.iter().position(|name| name == "run_process"), Some(7));
-    assert!(!names.iter().any(|name| name == "bash"));
-    assert!(
-        builder
-            .boundary_tool_definitions(None)
-            .iter()
-            .all(|definition| definition.name != "bash")
-    );
+    assert_eq!(names.iter().position(|name| name == "bash"), Some(7));
 }
 
 #[tokio::test]
-async fn run_process_advertises_the_read_denylist_and_no_private_home() {
+async fn bash_advertises_the_read_denylist_and_no_private_home() {
     let dir = tempfile::tempdir().expect("temp dir");
     for mode in [SandboxMode::Seatbelt, SandboxMode::Off] {
         let mut builder = builder(dir.path());
@@ -278,8 +271,8 @@ async fn run_process_advertises_the_read_denylist_and_no_private_home() {
         let advertised = builder
             .boundary_tool_definitions(None)
             .into_iter()
-            .find(|definition| definition.name == "run_process")
-            .expect("advertised process tool");
+            .find(|definition| definition.name == "bash")
+            .expect("advertised bash");
         let session = SharedSession::memory(Header::default());
         let runner = builder
             .build_runner(&session, &runtime())
@@ -288,15 +281,15 @@ async fn run_process_advertises_the_read_denylist_and_no_private_home() {
         let built = runner
             .definitions()
             .into_iter()
-            .find(|definition| definition.name == "run_process")
-            .expect("built process tool");
+            .find(|definition| definition.name == "bash")
+            .expect("built bash");
         let children = builder
             .child_tools(&runtime(), 65536, &[], &Catalog::default(), "session-x")
             .expect("child tools")
             .iter()
             .map(|tool| tool.definition())
-            .find(|definition| definition.name == "run_process")
-            .expect("child process tool");
+            .find(|definition| definition.name == "bash")
+            .expect("child bash");
         for definition in [&advertised, &built, &children] {
             assert!(
                 definition.description.contains(
@@ -313,7 +306,7 @@ async fn run_process_advertises_the_read_denylist_and_no_private_home() {
 }
 
 #[tokio::test]
-async fn parent_process_tool_advertises_temporary_elevation() {
+async fn only_the_parent_bash_tool_advertises_temporary_elevation() {
     let dir = tempfile::tempdir().expect("temp dir");
     let mut builder = builder(dir.path());
     with_bash(&mut builder, dir.path());
@@ -342,8 +335,8 @@ async fn parent_process_tool_advertises_temporary_elevation() {
     let bash = runner
         .definitions()
         .into_iter()
-        .find(|definition| definition.name == "run_process")
-        .expect("parent process tool");
+        .find(|definition| definition.name == "bash")
+        .expect("parent bash");
     assert!(
         bash.parameters
             .expect("schema")
@@ -353,7 +346,7 @@ async fn parent_process_tool_advertises_temporary_elevation() {
 }
 
 #[tokio::test]
-async fn child_process_tools_do_not_inherit_shell_exclusions() {
+async fn child_bash_tools_run_excluded_commands_unconfined() {
     let dir = tempfile::tempdir().expect("temp dir");
     let mut builder = builder(dir.path());
     with_bash(&mut builder, dir.path());
@@ -378,22 +371,24 @@ async fn child_process_tools_do_not_inherit_shell_exclusions() {
     let tools = builder
         .child_tools(&runtime(), 65536, &[], &Catalog::default(), "session-x")
         .expect("child tools");
-    assert!(tools.iter().all(|tool| tool.definition().name != "bash"));
-    let process = tools
+    let bash = tools
         .iter()
-        .find(|tool| tool.definition().name == "run_process")
-        .expect("child process tool");
-    let result = crate::tool::testutil::run(
-        process.as_ref(),
-        r#"{"program":"printenv","args":["MARK"]}"#,
-    )
-    .await;
+        .find(|tool| tool.definition().name == "bash")
+        .expect("child bash");
+    let excluded =
+        crate::tool::testutil::run(bash.as_ref(), r#"{"command":"printenv MARK"}"#).await;
     assert!(
-        result.content.contains("exit_code: 1"),
+        excluded.content.contains("excluded"),
         "{}",
-        result.content
+        excluded.content
     );
-    assert!(!result.content.contains("excluded"), "{}", result.content);
+    let compound =
+        crate::tool::testutil::run(bash.as_ref(), r#"{"command":"printenv MARK | cat"}"#).await;
+    assert!(
+        !compound.content.contains("excluded"),
+        "{}",
+        compound.content
+    );
 }
 
 /// A dropped `Builder` and its file tools release the `Workspace` (open
@@ -416,7 +411,7 @@ fn dropping_builder_and_file_tools_frees_the_workspace() {
 }
 
 #[tokio::test]
-async fn child_process_rejects_unapproved_shell_dispatch() {
+async fn child_bash_approvals_are_keyed_by_the_owning_session() {
     let dir = tempfile::tempdir().expect("temp dir");
     let mut builder = builder(dir.path());
     with_bash(&mut builder, dir.path());
@@ -438,11 +433,10 @@ async fn child_process_rejects_unapproved_shell_dispatch() {
         .expect("child tools");
     let bash = tools
         .iter()
-        .find(|tool| tool.definition().name == "run_process")
-        .expect("child process tool");
+        .find(|tool| tool.definition().name == "bash")
+        .expect("child bash");
     let arguments = serde_json::json!({
-        "program": "/bin/bash",
-        "args": ["-c", "printf hello"],
+        "command": "git push",
         "sandbox_permissions": "require_escalated",
         "justification": "push the reviewed branch",
     })
@@ -451,12 +445,7 @@ async fn child_process_rejects_unapproved_shell_dispatch() {
     let result = bash
         .execute(&arguments, &tokio_util::sync::CancellationToken::new())
         .await;
-    assert!(result.is_error);
-    assert!(
-        result.content.contains("approval required"),
-        "{}",
-        result.content
-    );
-    assert_eq!(approvals.pending_count("session-x"), 0);
+    assert!(result.content.contains("/approve"), "{}", result.content);
+    assert_eq!(approvals.pending_count("session-x"), 1);
     assert_eq!(approvals.pending_count(""), 0);
 }

@@ -46,7 +46,7 @@ pub(crate) const CONTEXT_CANCELED: &str = "context canceled";
 /// The tools that run sandboxed commands in the workspace, which therefore
 /// must honor a narrowed [`crate::sandbox::WriteScope`]; see
 /// [`Tool::with_write_scope`].
-pub(crate) const SCOPED_WRITE_TOOLS: [&str; 2] = ["run_process", "bash"];
+pub(crate) const SCOPED_WRITE_TOOLS: [&str; 1] = ["bash"];
 
 pub struct ApprovalSpec {
     pub version: String,

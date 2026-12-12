@@ -15,7 +15,7 @@ const BASE_SAFETY: &[(&str, RetrySafety)] = &[
     crate::tool::read::READ_RETRY,
     crate::tool::write::WRITE_RETRY,
     crate::tool::edit::EDIT_RETRY,
-    crate::tool::bash::PROCESS_RETRY,
+    crate::tool::bash::BASH_RETRY,
     crate::tool::skill::SKILL_RETRY,
     crate::tool::memory_service::MEMORY_SEARCH_RETRY,
     crate::tool::memory_service::REMEMBER_RETRY,

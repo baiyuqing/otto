@@ -55,7 +55,7 @@ fn aggregate_parts_preserve_prompt_and_attribute_capability_guidance() {
 #[test]
 fn approval_guidance_keeps_plan_confirmation_in_conversation() {
     let prompt = system_prompt_for(
-        &definitions(&["request_approval", "run_process"]),
+        &definitions(&["request_approval", "bash"]),
         seatbelt(SandboxNetwork::Allowed),
         "",
         "",
@@ -105,13 +105,7 @@ fn session_info_guidance_requires_only_the_identity_tool() {
 
 #[test]
 fn retrieval_guidance_is_conditional_and_research_stays_in_the_child() {
-    let full = system_prompt_for(
-        &definitions(&["agent", "read", "run_process"]),
-        off(),
-        "",
-        "",
-        "",
-    );
+    let full = system_prompt_for(&definitions(&["agent", "read", "bash"]), off(), "", "", "");
     assert!(full.contains("keep source downloads, searches and analysis in a fresh child context"));
     assert!(!full.contains("assigned temporary research directory"));
     assert!(
@@ -139,11 +133,15 @@ fn edit_batch_policy_requires_the_edit_tool() {
 }
 
 #[test]
-fn shell_output_policy_requires_run_process() {
-    let prompt = system_prompt_for(&definitions(&["run_process", "read"]), off(), "", "", "");
+fn shell_output_policy_requires_bash() {
+    let prompt = system_prompt_for(&definitions(&["bash", "read"]), off(), "", "", "");
     for required in [
         "<shell_output_policy>",
-        "literal arguments",
+        "Pipelines, scripts and `python3 -c` snippets",
+        "Use `rg` for text search",
+        "Filter locally",
+        "smallest relevant check first",
+        "Distinguish failed tests from an incomplete run",
         "classified effects and permission changes",
         "timeout_seconds",
         "bounded redacted stdout and stderr",
@@ -160,14 +158,10 @@ fn shell_output_policy_requires_run_process() {
         bash_available: false,
         ..off()
     };
-    let process_only = system_prompt_for(&definitions(&["run_process"]), off(), "", "", "");
-    assert!(process_only.contains("<shell_output_policy>"));
+    let bash_only = system_prompt_for(&definitions(&["bash"]), off(), "", "", "");
+    assert!(bash_only.contains("<shell_output_policy>"));
     assert!(
-        !system_prompt_for(&definitions(&["bash"]), off(), "", "", "")
-            .contains("<shell_output_policy>")
-    );
-    assert!(
-        !system_prompt_for(&definitions(&["run_process"]), unavailable, "", "", "")
+        !system_prompt_for(&definitions(&["bash"]), unavailable, "", "", "")
             .contains("<shell_output_policy>")
     );
 }

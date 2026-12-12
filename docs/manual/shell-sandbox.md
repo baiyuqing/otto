@@ -32,20 +32,19 @@ Choose `check` to test sandbox startup and, when selected, GitHub CLI availabili
 does not contact GitHub or verify authentication or network connectivity.
 Choose `save` to write the reviewed configuration.
 
-<a id="bash-sandbox-policy"></a>
+### `bash` sandbox policy
 
-### `run_process` sandbox policy
-
-Otto no longer advertises a built-in `bash` tool. Use `run_process` with a
-program and literal arguments, for example
-`{"program":"make","args":["check"],"timeout_seconds":600}`. Otto does not
-interpret shell operators in arguments. Ordinary calls, including
-`{"program":"/bin/bash","args":["-c","printf hello"]}`, do not require
+The `bash` tool runs `command` with the configured shell as `<shell> -c
+<command>`, for example
+`{"command":"make check","timeout_seconds":600}`. `timeout_seconds` (1 to 3600)
+overrides `[agent].shell_timeout` for that call. Ordinary commands, including
+pipelines and scripts, run with the configured sandbox and do not require
 per-call approval. Classified effects (such as `git push` or recursive
-deletion), escalation and persistent read grants still use the existing
-approval policies. Shell-pattern exclusions do not apply to this tool. Its default
-execution uses the configured sandbox; the explicit `off` setting remains
-unconfined. Existing transcript entries keep the old tool name.
+deletion), escalation and persistent read grants use the approval policies
+below. `[sandbox] excluded_commands` patterns apply to the command string. The
+explicit `off` setting remains unconfined. Transcript entries from the
+`run_process` tool that replaced `bash` for a short period keep that name and
+are displayed as stored.
 
 On macOS, the default is `--sandbox auto`, which means Seatbelt. The sandboxed
 command can write the whole workspace, the admitted linked worktrees and the
@@ -360,7 +359,7 @@ not detected or supported.
 
 The default shell timeout is 120 seconds. The general tool-output cap is
 50 KiB. The `read` and `web_fetch` tools additionally bound body text
-to 4 KiB. A `run_process` result contains the stdout and stderr text after
+to 4 KiB. A `bash` result contains the stdout and stderr text after
 UTF-8 normalization and secret redaction, then any sandbox denials and the exit
 code, signal, timeout or cancellation. Each stream returns at most 4 KiB, or
 the configured output cap when it is smaller. A longer stream keeps the first

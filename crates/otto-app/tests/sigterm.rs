@@ -191,7 +191,6 @@ fn wait_exit(child: &mut Child, timeout: Duration) -> std::process::ExitStatus {
 fn sigterm_migrates_a_lease_managed_session_and_a_later_resume_takes_over_immediately() {
     let home = tempfile::tempdir().expect("home");
     let workspace = tempfile::tempdir().expect("workspace");
-    std::fs::write(workspace.path().join("Makefile"), "check:\n\t@sleep 30\n").unwrap();
     let served = Arc::new(AtomicUsize::new(0));
     let (base_url, _requests) = serve(Script {
         replies: vec![
@@ -200,14 +199,10 @@ fn sigterm_migrates_a_lease_managed_session_and_a_later_resume_takes_over_immedi
                 "agent",
                 r#"{"prompt":"child go"}"#,
                 "call-bash-parent",
-                "run_process",
-                r#"{"program":"make","args":["check"]}"#,
+                "bash",
+                r#"{"command":"sleep 30"}"#,
             ),
-            tool_call_reply(
-                "call-bash-child",
-                "run_process",
-                r#"{"program":"make","args":["check"]}"#,
-            ),
+            tool_call_reply("call-bash-child", "bash", r#"{"command":"sleep 30"}"#),
         ],
         served: Arc::clone(&served),
     });
@@ -224,15 +219,12 @@ fn sigterm_migrates_a_lease_managed_session_and_a_later_resume_takes_over_immedi
     let children_dir = session_path.with_extension("");
 
     wait_for(
-        || has_tool_call(&session_path, "run_process").then_some(()),
+        || has_tool_call(&session_path, "bash").then_some(()),
         Duration::from_secs(10),
         "the parent's bash toolCall to be recorded",
     );
     let child_transcript = wait_for(
-        || {
-            find_child_transcript(&children_dir, "t1")
-                .filter(|path| has_tool_call(path, "run_process"))
-        },
+        || find_child_transcript(&children_dir, "t1").filter(|path| has_tool_call(path, "bash")),
         Duration::from_secs(10),
         "the child's bash toolCall to be recorded",
     );
@@ -393,13 +385,12 @@ fn sigint_cancels_the_awaited_workflow_and_reports_its_durable_state() {
 fn sigterm_without_a_lease_kills_the_process() {
     let home = tempfile::tempdir().expect("home");
     let workspace = tempfile::tempdir().expect("workspace");
-    std::fs::write(workspace.path().join("Makefile"), "check:\n\t@sleep 30\n").unwrap();
     let served = Arc::new(AtomicUsize::new(0));
     let (base_url, _requests) = serve(Script {
         replies: vec![tool_call_reply(
             "call-1",
-            "run_process",
-            r#"{"program":"make","args":["check"]}"#,
+            "bash",
+            r#"{"command":"sleep 30"}"#,
         )],
         served: Arc::clone(&served),
     });
@@ -414,9 +405,9 @@ fn sigterm_without_a_lease_kills_the_process() {
         "the session file to appear",
     );
     wait_for(
-        || has_tool_call(&session_path, "run_process").then_some(()),
+        || has_tool_call(&session_path, "bash").then_some(()),
         Duration::from_secs(10),
-        "the process toolCall to be recorded",
+        "the bash toolCall to be recorded",
     );
     std::thread::sleep(Duration::from_millis(300));
 

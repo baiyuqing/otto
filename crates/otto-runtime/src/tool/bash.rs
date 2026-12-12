@@ -43,11 +43,7 @@ use crate::workspace::confined::Workspace;
 
 mod approvals;
 mod execute;
-mod process_tool;
 mod review;
-pub use process_tool::process_definition;
-pub(crate) use process_tool::{PROCESS_RETRY, ProcessTool};
-const PROCESS_NAME: &str = "run_process";
 mod tool_impl;
 
 /// An elevated-command approval request decoded from a `bash` error result.
@@ -98,6 +94,9 @@ fn decode_approval_field(value: &str) -> String {
     serde_json::from_str::<String>(value).unwrap_or_else(|_| value.to_string())
 }
 
+/// The largest `timeout_seconds` a call may request.
+const MAX_TIMEOUT_SECONDS: u64 = 3600;
+
 /// The text every infrastructure failure collapses to.
 const SANDBOX_EXECUTION_UNAVAILABLE: &str = "sandbox execution unavailable";
 
@@ -106,6 +105,8 @@ const SANDBOX_EXECUTION_UNAVAILABLE: &str = "sandbox execution unavailable";
 struct BashArgs {
     #[serde(default)]
     command: String,
+    #[serde(default)]
+    timeout_seconds: Option<u64>,
     #[serde(default)]
     sandbox_permissions: SandboxPermissions,
     #[serde(default)]
@@ -207,7 +208,6 @@ pub(crate) struct BashTool {
     workspace_root: PathBuf,
     executor: Arc<dyn CommandExecutor>,
     shell: String,
-    process_argv: Option<Vec<String>>,
     environment: Vec<String>,
     timeout: Duration,
     cancellation_grace: Duration,
@@ -311,7 +311,6 @@ impl BashTool {
             workspace_root: workspace.root().to_path_buf(),
             executor,
             shell: shell.to_owned(),
-            process_argv: None,
             environment,
             timeout,
             cancellation_grace,
@@ -352,13 +351,11 @@ impl BashTool {
 
     fn request(&self, command: &str, environment: &[String]) -> Request {
         Request {
-            argv: self.process_argv.clone().unwrap_or_else(|| {
-                vec![
-                    self.shell.clone(),
-                    SHELL_FLAGS.to_owned(),
-                    command.to_owned(),
-                ]
-            }),
+            argv: vec![
+                self.shell.clone(),
+                SHELL_FLAGS.to_owned(),
+                command.to_owned(),
+            ],
             dir: self.workspace_root.clone(),
             env: environment.to_vec(),
             report_denials: true,
@@ -452,7 +449,10 @@ fn describe(base: &str) -> String {
 pub fn bash_definition() -> ToolDefinition {
     definition(
         "bash",
-        &describe("Execute a shell command from the workspace"),
+        &describe(
+            "Execute a shell command from the workspace with the configured shell. Ordinary \
+                commands run with default sandbox permissions without per-call approval",
+        ),
         json!({
             "type": "object",
             "additionalProperties": false,
@@ -461,6 +461,12 @@ pub fn bash_definition() -> ToolDefinition {
                     "type": "string",
                     "description": "Shell command to execute; for large outputs, do the filtering locally \
                         and print only failures or requested results"
+                },
+                "timeout_seconds": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 3600,
+                    "description": "Optional deadline in seconds for this command; otherwise the session default applies. Set it for a slow check"
                 }
             },
             "required": ["command"]
@@ -472,8 +478,9 @@ pub(crate) fn bash_definition_with_approvals() -> ToolDefinition {
     definition(
         "bash",
         &describe(
-            "Execute a shell command from the workspace. Set sandbox_permissions to \
-                require_escalated only when sandboxed execution cannot complete the \
+            "Execute a shell command from the workspace with the configured shell. \
+                Ordinary commands run with default sandbox permissions without per-call \
+                approval. Set sandbox_permissions to require_escalated only when sandboxed execution cannot complete the \
                 authorized task; include a justification. AUTO reviews the exact \
                 command and bounded native script/build facts against original user \
                 evidence; missing or changed payloads require human review. A command \
@@ -497,6 +504,12 @@ pub(crate) fn bash_definition_with_approvals() -> ToolDefinition {
                     "type": "string",
                     "description": "Shell command to execute; for large outputs, do the filtering locally \
                         and print only failures or requested results"
+                },
+                "timeout_seconds": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 3600,
+                    "description": "Optional deadline in seconds for this command; otherwise the session default applies. Set it for a slow check"
                 },
                 "sandbox_permissions": {
                     "type": "string",

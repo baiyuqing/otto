@@ -7,9 +7,9 @@ impl BashTool {
     /// elapses. Returns whether the timeout fired alongside the outcome.
     async fn run_with(
         &self,
-        executor: &Arc<dyn CommandExecutor>,
-        environment: &[String],
+        (executor, environment): (&Arc<dyn CommandExecutor>, &[String]),
         command: &str,
+        timeout: Duration,
         stdout: &mut (dyn std::io::Write + Send),
         stderr: &mut (dyn std::io::Write + Send),
         cancel: &CancellationToken,
@@ -23,7 +23,7 @@ impl BashTool {
             self.cancellation_grace,
         );
         let mut execute = std::pin::pin!(execute);
-        let sleep = tokio::time::sleep(self.timeout);
+        let sleep = tokio::time::sleep(timeout);
         let mut sleep = std::pin::pin!(sleep);
         let mut timed_out = false;
         let (status, outcome) = loop {
@@ -40,7 +40,12 @@ impl BashTool {
 
     /// The path taken when no collision-safe marker exists: the command still
     /// runs, but nothing it produced may be described.
-    async fn execute_suppressed(&self, command: &str, cancel: &CancellationToken) -> ToolResult {
+    async fn execute_suppressed(
+        &self,
+        command: &str,
+        timeout: Duration,
+        cancel: &CancellationToken,
+    ) -> ToolResult {
         if cancel.is_cancelled() {
             return ToolResult::default().cancelled_not_started();
         }
@@ -48,9 +53,9 @@ impl BashTool {
         let mut stderr = std::io::sink();
         let (_, outcome, timed_out) = self
             .run_with(
-                &self.executor,
-                &self.environment,
+                (&self.executor, &self.environment),
                 command,
+                timeout,
                 &mut stdout,
                 &mut stderr,
                 cancel,
@@ -68,6 +73,20 @@ impl BashTool {
                 ..ToolResult::default()
             }
             .transport_unknown(),
+        }
+    }
+
+    /// The deadline for one call: `timeout_seconds` when given, otherwise the
+    /// configured default. A value outside 1..=3600 is an argument error.
+    pub(super) fn call_timeout(&self, args: &BashArgs) -> Result<Duration, ToolResult> {
+        match args.timeout_seconds {
+            None => Ok(self.timeout),
+            Some(seconds) if (1..=MAX_TIMEOUT_SECONDS).contains(&seconds) => {
+                Ok(Duration::from_secs(seconds))
+            }
+            Some(_) => Err(self.argument_error(&format!(
+                "timeout_seconds must be an integer from 1 to {MAX_TIMEOUT_SECONDS}"
+            ))),
         }
     }
 
@@ -170,9 +189,6 @@ impl BashTool {
         {
             return None;
         }
-        if let Some(argv) = &self.process_argv {
-            return super::process_tool::classify_argv(argv);
-        }
         let parsed = shell::parse(&args.command);
         shell::classify(&parsed).map(|(effect, segment)| (effect, segment.to_vec()))
     }
@@ -190,6 +206,10 @@ impl BashTool {
         if args.command.trim().is_empty() {
             return self.argument_error("missing required argument: command");
         }
+        let timeout = match self.call_timeout(&args) {
+            Ok(timeout) => timeout,
+            Err(result) => return result,
+        };
         if !args.sandbox_read_path.is_empty() {
             if args.sandbox_permissions != SandboxPermissions::UseDefault {
                 return self.argument_error(
@@ -236,7 +256,9 @@ Only the user or their session approval mode can approve; do not run /approve in
             }
         }
         if !self.dynamic_content {
-            return self.execute_suppressed(&args.command, cancel).await;
+            return self
+                .execute_suppressed(&args.command, timeout, cancel)
+                .await;
         }
         // An excluded command needs no escalation grant and never consumes
         // one; a classified excluded command still needs the effect approval.
@@ -307,9 +329,9 @@ this exact elevated Bash command after approval."
         );
         let (status, outcome, timed_out) = self
             .run_with(
-                executor,
-                environment,
+                (executor, environment),
                 &args.command,
+                timeout,
                 &mut stdout,
                 &mut stderr,
                 cancel,
@@ -326,7 +348,7 @@ this exact elevated Bash command after approval."
         let summary = if cancel.is_cancelled() {
             "status: cancelled".to_owned()
         } else if timed_out {
-            format!("status: timed out after {}", go_duration(self.timeout))
+            format!("status: timed out after {}", go_duration(timeout))
         } else if outcome.is_err() {
             "status: cancelled".to_owned()
         } else {

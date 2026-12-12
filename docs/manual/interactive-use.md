@@ -589,8 +589,8 @@ behavior.
   `web_fetch`, `query` for `web_search`, `name` for `skill`, and `command` for
   `bash`. Older transcripts still show `path` for `ls` and `"pattern" in path`
   for `find` and `grep`.
-  For `run_process`, the preview shows the requested executable and literal
-  arguments, even while the call is running. Whitespace and shell punctuation
+  For `run_process` calls stored by an earlier version, the preview shows the
+  requested executable and literal arguments, even while the call is running. Whitespace and shell punctuation
   are quoted for display, not for shell execution. Previews are cut after two
   terminal rows with `…`. Other tools show their name only; their arguments
   appear in the `Ctrl+O` view. Result rows are cut to one
@@ -599,9 +599,9 @@ behavior.
     with line numbers (new-file numbers for added and context rows, old-file
     numbers for removed rows), green `+` and red `-` rows, `...` between hunks,
     and notes the tool appended. At most 12 diff and note rows are shown.
-  - `run_process` shows the exit status, then `stdout` and `stderr` (at most
-    four output lines), or `(No output)`. Legacy `bash` cards use the same
-    output preview but omit the successful exit status. Neither preview shows
+  - `bash` shows `stdout` and `stderr` (at most four output lines), or
+    `(No output)`, without the successful exit status. Stored `run_process`
+    cards use the same output preview and also show the exit status first. Neither preview shows
     log paths. A call stored by an earlier version that kept only byte counts
     shows them (`stdout N bytes · stderr M bytes`) instead of output lines.
   - `read` shows `Read N lines`. `update_plan`, `skill` and `list_models` show
@@ -610,11 +610,11 @@ behavior.
   - A result with more lines than the cap ends with `… +K lines (Ctrl+O)`.
   - A running call shows `running`. A failed, cancelled or uncertain call
     shows `error`, `cancelled` or `effect unknown` (in red, or bold yellow for
-    an uncertain effect) with the exit status of `run_process` or `bash`, then up to 4 lines of
+    an uncertain effect) with the exit status of `bash` or `run_process`, then up to 4 lines of
     its error output.
 
   Press `Ctrl+O` to show recorded arguments (program and numbered literal
-  arguments for `run_process`), output and colored file diffs, the full
+  arguments for stored `run_process` calls), output and colored file diffs, the full
   invocation ID and original provider call ID, and the locally
   observed elapsed time, frozen at the tool's terminal result, including errors
   and cancellation; press it again to return. Retried attempts

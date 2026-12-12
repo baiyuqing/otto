@@ -30,7 +30,6 @@ mod approval;
 mod execution;
 mod facts;
 mod output;
-mod process;
 mod read_denylist;
 mod redaction;
 mod write_scope;

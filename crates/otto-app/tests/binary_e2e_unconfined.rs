@@ -69,26 +69,17 @@ fn run_prompt_at(
 }
 
 #[test]
-fn the_binary_runs_a_turn_with_process_and_write_when_the_sandbox_is_off() {
+fn the_binary_runs_a_turn_with_bash_and_write_when_the_sandbox_is_off() {
     let home = tempfile::tempdir().expect("home");
     let workspace = tempfile::tempdir().expect("workspace");
     let served = Arc::new(AtomicUsize::new(0));
 
-    std::fs::write(
-        workspace.path().join("Makefile"),
-        "check:\n\t@echo hello-unconfined\n",
-    )
-    .unwrap();
     let (stdout, stderr, success) = run_prompt(
         home.path(),
         workspace.path(),
         "off",
         vec![
-            tool_call_reply(
-                "call-1",
-                "run_process",
-                r#"{"program":"make","args":["check"]}"#,
-            ),
+            tool_call_reply("call-1", "bash", r#"{"command":"echo hello-unconfined"}"#),
             tool_call_reply(
                 "call-2",
                 "write",
@@ -110,7 +101,7 @@ fn the_binary_runs_a_turn_with_process_and_write_when_the_sandbox_is_off() {
         "bash must exist with the sandbox off:\n{stderr}"
     );
     assert!(
-        stdout.contains("[tool] run_process (call-1)"),
+        stdout.contains("[tool] bash (call-1)"),
         "stdout:\n{stdout}\nstderr:\n{stderr}"
     );
     assert!(
@@ -127,15 +118,15 @@ fn the_binary_runs_a_turn_with_process_and_write_when_the_sandbox_is_off() {
 }
 
 #[test]
-fn process_output_stays_in_later_wire_requests() {
+fn bash_output_stays_in_later_wire_requests() {
     let home = tempfile::tempdir().expect("home");
     let workspace = tempfile::tempdir().expect("workspace");
     let (base_url, requests) = serve(Script {
         replies: vec![
             tool_call_reply(
-                "process-probe",
-                "run_process",
-                r#"{"program":"make","args":["check"]}"#,
+                "bash-probe",
+                "bash",
+                r#"{"command":"printf '%s%s\\n' copper -bookmark"}"#,
             ),
             tool_call_reply("regular-read", "read", r#"{"path":"README.md"}"#),
             text_reply("done"),
@@ -143,11 +134,6 @@ fn process_output_stays_in_later_wire_requests() {
         served: Arc::new(AtomicUsize::new(0)),
     });
     std::fs::write(workspace.path().join("README.md"), "read fixture\n").unwrap();
-    std::fs::write(
-        workspace.path().join("Makefile"),
-        "check:\n\t@printf '%s%s\\n' copper -bookmark\n",
-    )
-    .unwrap();
     let (stdout, stderr, success) = run_prompt_at(home.path(), workspace.path(), "off", &base_url);
     assert!(success, "stdout:\n{stdout}\nstderr:\n{stderr}");
 
@@ -166,7 +152,7 @@ fn process_output_stays_in_later_wire_requests() {
             .to_owned()
     };
     for request in &requests[1..] {
-        let output = tool_output(request, "process-probe");
+        let output = tool_output(request, "bash-probe");
         assert!(output.starts_with("stdout:\ncopper-bookmark\n"), "{output}");
         assert!(output.ends_with("exit_code: 0"), "{output}");
     }

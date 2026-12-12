@@ -289,8 +289,8 @@ impl Runner {
             .filter(|_| {
                 // The research directory is in the workspace, which a narrowed
                 // Bash cannot write.
-                tools.permits("run_process")
-                    && self.child_registry.lookup("run_process").is_some()
+                tools.permits("bash")
+                    && self.child_registry.lookup("bash").is_some()
                     && tools.write_access == WriteAccess::Workspace
             })
             .map(|root| super::super::scratch::Scratch::new(root, scratch_session_id))

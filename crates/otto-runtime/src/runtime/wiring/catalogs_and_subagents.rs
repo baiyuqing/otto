@@ -353,7 +353,7 @@ impl Builder {
             if let Some(excluded) = &self.excluded_commands {
                 tool = tool.with_excluded_commands(Arc::clone(excluded));
             }
-            tools.push(Box::new(crate::tool::bash::ProcessTool::new(tool)));
+            tools.push(Box::new(tool));
         }
         if !skills.is_empty() {
             tools.push(Box::new(SkillTool::new(skills.clone(), max_output)));

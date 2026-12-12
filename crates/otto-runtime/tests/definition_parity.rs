@@ -12,7 +12,7 @@ use otto_core::model::ToolDefinition;
 use otto_runtime::runtime::verification::verification_definition;
 use otto_runtime::subagent::tools::tool_definitions as agent_tool_definitions;
 use otto_runtime::tool::Tool;
-use otto_runtime::tool::bash::process_definition;
+use otto_runtime::tool::bash::bash_definition;
 use otto_runtime::tool::edit::edit_definition;
 use otto_runtime::tool::memory_service::service_definition;
 use otto_runtime::tool::models::list_models_definition;
@@ -59,7 +59,7 @@ fn every_tool_schema_matches_the_recorded_schema() {
         write_definition(),
         edit_definition(),
         skill_definition(),
-        process_definition(),
+        bash_definition(),
         service_definition(Operation::Recall),
         service_definition(Operation::Remember),
         service_definition(Operation::Forget),

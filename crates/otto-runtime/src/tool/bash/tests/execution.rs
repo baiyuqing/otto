@@ -586,3 +586,85 @@ fn durations_render_the_way_go_prints_them() {
     assert_eq!(go_duration(Duration::from_micros(1)), "1\u{b5}s");
     assert_eq!(go_duration(Duration::from_nanos(999)), "999ns");
 }
+
+/// A tool that runs real commands through the direct driver with the given
+/// default deadline.
+fn direct_tool(workspace: &Workspace, default_timeout: Duration) -> BashTool {
+    let executor = Executor::new(
+        Arc::new(crate::sandbox::direct::DirectDriver::new()),
+        Policy {
+            filesystem: FilesystemMode::Unconfined,
+            network: NetworkMode::Allow,
+        },
+        workspace.root(),
+    )
+    .expect("the executor opens");
+    BashTool::new(
+        workspace,
+        Arc::new(executor),
+        "/bin/sh",
+        strings(&["PATH=/usr/bin:/bin", "HOME=", "ENV=", "LC_ALL=C"]),
+        default_timeout,
+        4096,
+        &[],
+    )
+    .expect("the configuration is valid")
+}
+
+#[tokio::test]
+async fn timeout_seconds_extends_the_default_deadline_for_one_call() {
+    let (_dir, workspace) = temp_workspace();
+    let tool = direct_tool(&workspace, Duration::from_secs(1));
+    let slow = run(&tool, r#"sleep 2; echo finished"#).await;
+    assert!(
+        slow.content.contains("status: timed out after 1s"),
+        "{slow:?}"
+    );
+    let extended = tool
+        .execute(
+            &raw(r#"{"command":"sleep 2; echo finished","timeout_seconds":10}"#),
+            &CancellationToken::new(),
+        )
+        .await;
+    assert!(!extended.is_error, "{extended:?}");
+    assert!(
+        extended.content.contains("finished") && extended.content.contains("exit_code: 0"),
+        "{extended:?}"
+    );
+    assert!(!extended.content.contains("timed out"), "{extended:?}");
+}
+
+#[tokio::test]
+async fn a_command_that_exceeds_timeout_seconds_reports_timed_out() {
+    let (_dir, workspace) = temp_workspace();
+    let tool = direct_tool(&workspace, Duration::from_secs(60));
+    let result = tool
+        .execute(
+            &raw(r#"{"command":"sleep 30","timeout_seconds":1}"#),
+            &CancellationToken::new(),
+        )
+        .await;
+    assert!(
+        result.content.contains("status: timed out after 1s"),
+        "{result:?}"
+    );
+    assert_eq!(
+        outcome(&result).disposition,
+        otto_core::model::OperationDisposition::DeadlineExceeded
+    );
+}
+
+#[tokio::test]
+async fn timeout_seconds_outside_one_to_3600_is_an_argument_error() {
+    let (_dir, workspace) = temp_workspace();
+    let executor = Arc::new(FakeExecutor::default());
+    let tool = bash(&workspace, executor.clone(), &[], 1024, &[]);
+    for value in ["0", "3601", "-1", "1.5", "\"5\""] {
+        let arguments = format!(r#"{{"command":"true","timeout_seconds":{value}}}"#);
+        let result = tool
+            .execute(&raw(&arguments), &CancellationToken::new())
+            .await;
+        assert!(result.is_error, "{value}: {result:?}");
+    }
+    assert_eq!(executor.calls(), 0);
+}

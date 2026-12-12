@@ -369,13 +369,12 @@ func testEndToEndApprovalDialogueRevokesPermission(t *testing.T, attach bool) {
 		if hasToolResult {
 			return chatTextReply("approval needed")
 		}
-		arguments, _ := json.Marshal(map[string]any{
-			"program":             "/bin/bash",
-			"args":                []string{"-c", `printf ran > "$HOME/otto-approval-ran"`},
+		arguments, _ := json.Marshal(map[string]string{
+			"command":             `printf ran > "$HOME/otto-approval-ran"`,
 			"sandbox_permissions": "require_escalated",
 			"justification":       "create a marker only if this approval is granted",
 		})
-		return chatToolCallReply(fmt.Sprintf("approval-command-%d", request), "run_process", string(arguments))
+		return chatToolCallReply(fmt.Sprintf("approval-command-%d", request), "bash", string(arguments))
 	})
 	home := ottoHome(t, provider.URL)
 	workspace, err := filepath.EvalSymlinks(t.TempDir())

@@ -21,21 +21,21 @@ fn call_holding_permissions(
 
 #[test]
 fn relay_tightening_mode_while_a_card_is_open_rejects_both_stale_answers_and_reprompts() {
+    use std::os::unix::fs::PermissionsExt;
     for old_choice in ["allow_once", "reject_once"] {
         let home = tempfile::tempdir().unwrap();
         let workspace = tempfile::tempdir().unwrap();
         let target = home.path().join("revised-effect.txt");
+        let script = workspace.path().join("reviewed.sh");
         std::fs::write(
-            workspace.path().join("Makefile"),
-            format!(
-                ".PHONY: check\ncheck:\n\t@printf 'effect\\n' >> '{}'\n",
-                target.display()
-            ),
+            &script,
+            format!("#!/bin/sh\nprintf 'effect\\n' >> '{}'\n", target.display()),
         )
         .unwrap();
+        std::fs::set_permissions(&script, std::fs::Permissions::from_mode(0o755)).unwrap();
         let served = Arc::new(AtomicUsize::new(0));
         let (base_url,_) = serve(Script {replies:vec![
-            tool_call_reply("revised-call","run_process",&json!({"program":"make","args":["check"],
+            tool_call_reply("revised-call","bash",&json!({"command":"./reviewed.sh",
                 "sandbox_permissions":"require_escalated","justification":"Append the requested fixture line outside the workspace."}).to_string()),
             text_reply(&json!({"risk":"medium","user_authorization":"high","outcome":"ask","reason":"Confirm this exact fixture operation."}).to_string()),text_reply("done")
         ],served:served.clone()});
@@ -127,17 +127,20 @@ fn relay_tightening_mode_while_a_card_is_open_rejects_both_stale_answers_and_rep
 
 #[test]
 fn relay_auto_review_ask_becomes_a_permission_request_and_applies_once() {
+    use std::os::unix::fs::PermissionsExt;
     let home = tempfile::tempdir().unwrap();
     let workspace = tempfile::tempdir().unwrap();
     let target = home.path().join("relay-effect.txt");
+    let script = workspace.path().join("reviewed.sh");
     std::fs::write(
-        workspace.path().join("Makefile"),
-        format!("check:\n\t@printf 'effect\\n' >> '{}'\n", target.display()),
+        &script,
+        format!("#!/bin/sh\nprintf 'effect\\n' >> '{}'\n", target.display()),
     )
     .unwrap();
+    std::fs::set_permissions(&script, std::fs::Permissions::from_mode(0o755)).unwrap();
     let served = Arc::new(AtomicUsize::new(0));
     let (base_url,_) = serve(Script {replies:vec![
-        tool_call_reply("relay-reviewed-call","run_process",&json!({"program":"make","args":["check"],
+        tool_call_reply("relay-reviewed-call","bash",&json!({"command":"./reviewed.sh",
             "sandbox_permissions":"require_escalated","justification":"Append the requested fixture line outside the workspace."}).to_string()),
         text_reply(&json!({"risk":"medium","user_authorization":"medium","outcome":"ask",
             "reason":"A person must confirm this exact fixture operation."}).to_string()),text_reply("done")
@@ -184,13 +187,12 @@ fn manual_session(client: &mut Client, workspace: &Path) -> String {
 
 fn escalated(call_id: &str) -> String {
     let arguments = json!({
-        "program": "/bin/sh",
-        "args": ["-c", "cat \"$HOME/elevated.txt\""],
+        "command": "cat \"$HOME/elevated.txt\"",
         "sandbox_permissions": "require_escalated",
         "justification": "read the reviewed home fixture",
     })
     .to_string();
-    tool_call_reply(call_id, "run_process", &arguments)
+    tool_call_reply(call_id, "bash", &arguments)
 }
 
 fn script() -> (Vec<String>, Arc<AtomicUsize>) {
@@ -244,10 +246,9 @@ fn start_with_read(
         let call = |id| {
             tool_call_reply(
                 id,
-                "run_process",
+                "bash",
                 &json!({
-                    "program": "/bin/cat",
-                    "args": [path],
+                    "command": format!("cat '{}'", path.display()),
                     "sandbox_read_path": path,
                     "justification": "read the fixture",
                 })
@@ -336,10 +337,7 @@ fn answered_by_relay(option: &str) -> (Value, Vec<Value>, usize) {
     assert_eq!(requests.len(), 1);
     let params = &requests[0]["params"];
     assert_eq!(params["toolCall"]["toolCallId"], "call-1");
-    assert_eq!(
-        params["toolCall"]["title"],
-        "'/bin/sh' '-c' 'cat \"$HOME/elevated.txt\"'"
-    );
+    assert_eq!(params["toolCall"]["title"], "cat \"$HOME/elevated.txt\"");
     assert_eq!(
         params["options"]
             .as_array()
@@ -532,14 +530,13 @@ fn a_decision_over_http_withdraws_the_open_permission_request() {
 #[test]
 fn question_and_ordinary_task_leave_the_permission_pending_until_answered() {
     let arguments = json!({
-        "program": "/bin/sh",
-        "args": ["-c", "printf ran > \"$HOME/otto-elevated-ran\""],
+        "command": "printf ran > \"$HOME/otto-elevated-ran\"",
         "sandbox_permissions": "require_escalated",
         "justification": "write a marker only if approval is granted",
     })
     .to_string();
     let (home, workspace, serve, _) = start_with_replies(vec![
-        tool_call_reply("call-1", "run_process", &arguments),
+        tool_call_reply("call-1", "bash", &arguments),
         text_reply("It is waiting for approval."),
         tool_call_reply("control-call", "approval_queue", "{}"),
         text_reply("The task is queued."),
@@ -593,14 +590,13 @@ fn question_and_ordinary_task_leave_the_permission_pending_until_answered() {
 #[test]
 fn revoke_withdraws_the_request_and_a_late_card_response_cannot_run_it() {
     let arguments = json!({
-        "program": "/bin/sh",
-        "args": ["-c", "printf ran > \"$HOME/otto-elevated-ran\""],
+        "command": "printf ran > \"$HOME/otto-elevated-ran\"",
         "sandbox_permissions": "require_escalated",
         "justification": "write a marker only if approval is granted",
     })
     .to_string();
     let (home, workspace, serve, _) = start_with_replies(vec![
-        tool_call_reply("call-1", "run_process", &arguments),
+        tool_call_reply("call-1", "bash", &arguments),
         tool_call_reply(
             "control-call",
             "approval_revoke",

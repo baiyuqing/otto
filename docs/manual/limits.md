@@ -17,7 +17,7 @@ Restart long-lived processes (`otto serve`, chat connectors) after changing them
 | `[agent].subagent_timeout` | One sub-agent task, including queue time | `5m` | rejected at load | The task ends as `interrupted` with `task deadline exceeded` |
 | Native sub-agent tool-call limit (built in) | One task attempt | 64 | not configurable | Further calls do not start; the attempt ends with `tool-call limit reached` |
 | `[agent].workflow_step_timeout` | One workflow step attempt | none | rejected at load | The step becomes `interrupted` and the run `paused` |
-| `[agent].shell_timeout` | Default for one `run_process` call; `timeout_seconds` overrides it | `120s` | rejected at load | The command is killed; the result reads `status: timed out after <duration>` |
+| `[agent].shell_timeout` | Default for one `bash` call; its `timeout_seconds` argument (1 to 3600) overrides it | `120s` | rejected at load | The command is killed; the result reads `status: timed out after <duration>` |
 | `[agent].max_output_bytes` | Text returned by one tool call | `51200` | uses the default | The text is cut and ends with `[truncated: <n> bytes omitted]` |
 | `[agent].no_progress_repeats` | Identical consecutive tool calls, or unchanged cycles of 2-8 calls | `8` | disables this condition | The turn ends with a `no progress:` error |
 | `[agent].no_progress_failures` | Consecutive failed tool results | `12` | disables this condition | The turn ends with a `no progress:` error |
@@ -64,7 +64,7 @@ occur; see [recovery](troubleshooting.md) before retrying a write.
 `shell_timeout` is the limit for one `bash` call. When it expires the command is
 cancelled and the tool result reads `status: timed out after 2m0s` (the duration
 is the configured value). The turn continues and the model sees the result.
-`max_output_bytes` caps tool text. `run_process` returns at most the smaller of
+`max_output_bytes` caps tool text. `bash` returns at most the smaller of
 4 KiB and `max_output_bytes` for each of stdout and stderr; see
 [Bash output](shell-sandbox.md#bash-output). Omitting the key, or setting `0`,
 gives `51200`.

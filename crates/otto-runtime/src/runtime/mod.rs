@@ -22,7 +22,6 @@ pub mod sidecar_mailbox;
 pub mod startup;
 pub mod storage;
 pub mod task_control;
-pub mod verification;
 pub mod wiring;
 pub mod workflow;
 pub mod workflow_notifications;

@@ -43,7 +43,6 @@ workspace `Cargo.lock` pins only the `otto` binary. The minimum Rust version is
 | `safetext` | Deterministic text canonicalization for security boundaries |
 | `session` | The transcript store contract (`Session`) and an in-memory implementation (`MemorySession`) |
 | `tool` | The `ToolExecutor` contract |
-| `verification` | Validation of model-submitted verification verdicts |
 | `wire` | The `otto serve` wire format and the reducers that read it |
 
 ## Example

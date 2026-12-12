@@ -50,7 +50,6 @@ async fn builtin_file_tools_are_registered_in_a_fixed_order() {
             "write",
             "edit",
             "session_info",
-            "submit_verification",
             "web_fetch",
             "web_search",
             "list_models",
@@ -272,7 +271,7 @@ async fn the_bash_tool_is_added_only_when_the_sandbox_is_usable() {
         .await
         .expect("runner");
     let names = tool_names(&runner);
-    assert_eq!(names.iter().position(|name| name == "bash"), Some(7));
+    assert_eq!(names.iter().position(|name| name == "bash"), Some(6));
 }
 
 #[tokio::test]

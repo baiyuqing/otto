@@ -20,7 +20,6 @@ use std::path::Path;
 const FEATURE_TOOLS: &[&str] = &[
     "delivery/tool.rs",
     "runtime/task_control/tools.rs",
-    "runtime/verification.rs",
     "schedule/remind.rs",
     "schedule/tools.rs",
     "subagent/tools.rs",

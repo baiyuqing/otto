@@ -140,11 +140,6 @@ impl Builder {
         tools.push(Box::new(crate::tool::session_info::SessionInfo {
             session_id: session.header().id,
         }));
-        // Parent-only: child registries are built before their session exists,
-        // so only the parent can bind verdict evidence to authoritative history.
-        tools.push(Box::new(verification::SubmitVerification::new(
-            session.clone(),
-        )));
         tools.extend(self.web_tools(max_output, &redaction_values, Some(runtime)));
         if bash_configured {
             let executor = self

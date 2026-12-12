@@ -8,6 +8,10 @@ See the [user manual](docs/user-manual.md) for current behavior and the
 
 ### Week of 2026-12-07
 
+- Removed the `submit_verification` tool and the `<verification_policy>`
+  section of the system prompt. No part of Otto read the accepted verdict, so
+  models no longer see the tool and the prompt no longer describes it.
+
 - Approval, sub-agent task and session data written by Otto 0.4.8 and earlier
   is no longer migrated. An `~/.otto/approvals.db` last opened by Otto 0.4.5 or
   earlier is rejected with "unsupported approval database version". An

@@ -382,8 +382,8 @@ to a feature lives in that feature's module and `runtime` registers it:
 `schedule/tools.rs` (`schedule`, `schedule_list`, `schedule_cancel`),
 `schedule/remind.rs` (`remind`, `remind_status`, `remind_cancel`),
 `subagent/tools.rs`, `workflow/tool.rs`, `delivery/tool.rs`,
-`runtime/task_control/tools.rs` (`task_queue`, `task_steer`, `task_reply`) and
-`runtime/verification.rs` (`submit_verification`). Workspace path enforcement
+`runtime/task_control/tools.rs` (`task_queue`, `task_steer`, `task_reply`).
+Workspace path enforcement
 is `otto/src/workspace/confined.rs` (`Workspace`; the `.git` read-only list is `workspace/git_read_only.rs`) over the pinned directory handles in
 `otto-platform/src/fsops/root.rs` and the Go-style path helpers in
 `otto-platform/src/fsops/gopath.rs`. The

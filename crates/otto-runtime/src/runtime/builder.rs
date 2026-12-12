@@ -39,7 +39,6 @@ use tokio_util::sync::CancellationToken;
 
 use crate::failover;
 use crate::provider::openaicompat::Client;
-use crate::runtime::verification;
 use crate::sandbox::CommandExecutor;
 use crate::skill::Catalog;
 use crate::tool::registry::Registry;

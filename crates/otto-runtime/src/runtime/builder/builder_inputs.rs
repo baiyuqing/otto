@@ -118,7 +118,6 @@ impl Builder {
             .chain(self.web_tools(max_output, &[], runtime).iter())
             .map(|tool| tool.definition())
             .collect();
-        definitions.push(verification::verification_definition());
         definitions.extend(self.boundary_memory_definitions(max_output));
         definitions.push(crate::tool::approval::request_definition());
         if self.planned_bash_available() {

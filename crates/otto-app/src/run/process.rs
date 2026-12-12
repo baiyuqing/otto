@@ -105,14 +105,8 @@ pub async fn run_process(
     } else {
         None
     };
-    let eval_command = match eval_gate::parse(args, stderr) {
-        Ok(command) => command,
-        Err(code) => return code,
-    };
     let flag_args: Vec<String> = if workflow_command.is_some() {
         workflow_flags
-    } else if let Some(command) = &eval_command {
-        eval_gate::startup_flags(command)
     } else {
         args.to_vec()
     };
@@ -245,19 +239,6 @@ pub async fn run_process(
         },
         None => storage,
     };
-    let eval_roots = eval_command.as_ref().map(|_| {
-        eval_gate::roots(
-            session_root.clone(),
-            workspace_path.clone(),
-            loaded.home.clone(),
-        )
-    });
-    if let Some(command) = &eval_command
-        && eval_gate::is_dry_run(command)
-    {
-        return eval_gate::run_dry(command, stdout, stderr);
-    }
-
     if let Some(target) = &options.delete_target {
         return delete::run(
             storage.sessions(),
@@ -313,7 +294,7 @@ pub async fn run_process(
     }
 
     let mut frontend = Frontend::Once;
-    if !options.acp && !options.serve && workflow_command.is_none() && eval_command.is_none() {
+    if !options.acp && !options.serve && workflow_command.is_none() {
         let ui_mode = match resolve_ui_mode(&loaded.config, &configured.environment, &options.ui) {
             Ok(mode) => mode,
             Err(error) => return fail(stderr, &loaded.boundary.redact(&error.to_string())),
@@ -330,7 +311,7 @@ pub async fn run_process(
     // Stderr is free for serve, acp and workflow; the REPL, TUI and one-shot
     // frontends own the terminal or already print warnings there.
     let logger = Arc::new(
-        if options.serve || options.acp || workflow_command.is_some() || eval_command.is_some() {
+        if options.serve || options.acp || workflow_command.is_some() {
             otto_platform::log::Logger::stderr()
         } else {
             otto_platform::log::Logger::discard()
@@ -346,8 +327,7 @@ pub async fn run_process(
             headless: frontend == Frontend::Once
                 && !options.serve
                 && !options.acp
-                && workflow_command.is_none()
-                && eval_command.is_none(),
+                && workflow_command.is_none(),
             overrides: overrides_from(&options),
             explicit_config: options.explicit_config,
             logger,
@@ -406,11 +386,6 @@ pub async fn run_process(
         Ok(runtime) => runtime,
         Err(message) => return fail(stderr, &message),
     };
-
-    // The evaluation needs the provider and the redactor only: no sandbox and no memory.
-    if let (Some(command), Some(roots)) = (&eval_command, &eval_roots) {
-        return eval_gate::run(command, &builder, &resolved, roots, stdout, stderr, cancel).await;
-    }
 
     // `elevate` is REPL/TUI-specific here (an interactive frontend or a
     // server both need `/approve`); `load_workspace` always passes `true`,

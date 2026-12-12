@@ -11,8 +11,6 @@ workspace = true
 [features]
 default = ["env-encrypted-transcripts"]
 env-encrypted-transcripts = ["otto-session/draft-encrypted-sessions"]
-# `otto eval memory-retraction`. Off by default: the default binary does not contain it.
-eval = ["dep:otto-eval"]
 
 # The shipped binary keeps the name `otto`; the package name is `otto-app`.
 [[bin]]
@@ -32,8 +30,6 @@ otto-storage.workspace = true
 otto-http-server.workspace = true
 otto-http-client.workspace = true
 otto-acp.workspace = true
-# Development evaluations (`otto eval`); linked only with the `eval` feature.
-otto-eval = { workspace = true, optional = true }
 async-trait.workspace = true
 base64.workspace = true
 chrono = { workspace = true, features = ["clock", "std"] }

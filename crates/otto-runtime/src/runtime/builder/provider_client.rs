@@ -260,20 +260,6 @@ impl ProviderClient {
 }
 
 impl Builder {
-    /// The provider client and the secret redactor the normal agents use for `runtime`. The
-    /// development evaluation (`otto eval memory-retraction`) calls its provider only through an
-    /// `Agent` built with this redactor.
-    pub fn eval_provider_access(
-        &self,
-        runtime: &Runtime,
-    ) -> Result<(ProviderClient, Redactor), BuildError> {
-        let redactor = self.boundary_redactor(Some(runtime));
-        let client = self.provider_client(runtime, redactor.allows_dynamic_content())?;
-        Ok((client, redactor))
-    }
-}
-
-impl Builder {
     /// The provider client for `runtime`; `Unavailable` unless `dynamic`, the
     /// result of `boundary_allows_dynamic(Some(runtime))`, is true.
     pub(super) fn provider_client(

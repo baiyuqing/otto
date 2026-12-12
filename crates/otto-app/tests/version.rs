@@ -93,7 +93,6 @@ fn release_version_is_consistent_across_files() {
         "otto-http-client",
         "otto-http-server",
         "otto-acp",
-        "otto-eval",
         "otto-app",
     ] {
         found.push((

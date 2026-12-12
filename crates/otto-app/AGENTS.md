@@ -7,7 +7,7 @@ The [repository rules](../../AGENTS.md) apply. Use the
 - Scope: the application assembly layer. The `otto` binary (`[[bin]]
   name = "otto"`, `src/main.rs`) and the composition root `otto_app::run` in
   `src/run.rs`. It owns command parsing, flags, subcommands (`serve`, `acp`,
-  `config`, `setup`, `plugin`, `eval`, `storage`, `workflow`, ...), process
+  `config`, `setup`, `plugin`, `storage`, `workflow`, ...), process
   lifecycle and the terminal frontend in `src/terminal/`: `terminal::tui` is
   the full-screen TUI, local and `--attach`, and `terminal::cli` holds
   `login`, `repl` and `repl_commands` (the line REPL, the slash commands and
@@ -15,12 +15,7 @@ The [repository rules](../../AGENTS.md) apply. Use the
   `terminal::tui::run_with_observer_bindings`, `terminal::tui::attach`,
   `terminal::cli::repl`, `terminal::cli::login`.
 - Dependencies are one-way: this crate is last. It imports `otto-core`,
-  `otto-runtime`, `otto-http-client`, `otto-http-server` and `otto-acp`, and
-  `otto-eval` with the `eval` feature. No other crate imports it.
-- `otto eval` is implemented in [otto-eval](../otto-eval/AGENTS.md). This crate
-  links it only with the `eval` feature (`--features eval`); `src/run/eval_gate.rs`
-  is the only place `run/process.rs` reaches it. Without the feature,
-  `otto eval ...` prints one line to standard error and exits with code 2.
+  `otto-runtime`, `otto-http-client`, `otto-http-server` and `otto-acp`. No other crate imports it.
 - Domain behavior belongs in `otto-runtime` (`app` is the shared lifecycle),
   HTTP in `otto-http-server` and `otto-http-client`, ACP in `otto-acp`. A
   command module, TUI presenter or REPL command calls them and does not
@@ -34,7 +29,7 @@ The [repository rules](../../AGENTS.md) apply. Use the
   `tui_pty` and `tui_attach_pty` (`make test-tui` runs both) and the TUI
   dependency boundary is `tui_boundary`.
 - `tests/version.rs` checks the shared version in `Cargo.lock` for `otto-runtime`,
-  `otto-core`, `otto-http-client`, `otto-http-server`, `otto-acp`, `otto-eval` and `otto-app`.
+  `otto-core`, `otto-http-client`, `otto-http-server`, `otto-acp` and `otto-app`.
 - Scaffolding comes from `otto_runtime::fixtures` through the `test-support`
   dev-dependency. A test-only item in `otto-runtime` that this crate needs is public
   and gated `#[cfg(any(test, feature = "test-support"))]`.

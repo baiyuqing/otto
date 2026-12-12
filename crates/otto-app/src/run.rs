@@ -52,7 +52,6 @@ mod attach;
 mod delete;
 #[doc(hidden)]
 pub mod encrypted;
-mod eval_gate;
 mod process;
 mod program_resume;
 mod session_setup;
@@ -174,7 +173,6 @@ pub async fn run(
 }
 
 #[cfg(test)]
-mod eval_gate_tests;
 #[cfg(test)]
 mod session_setup_tests;
 #[cfg(test)]

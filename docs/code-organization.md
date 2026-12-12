@@ -20,7 +20,6 @@ use this map for the owning crate, entry point and dependency direction.
 | HTTP client of `otto serve` | [`otto-http-client`](../crates/otto-http-client/AGENTS.md), `src/lib.rs` |
 | HTTP routes and `otto serve` | [`otto-http-server`](../crates/otto-http-server/AGENTS.md), `src/lib.rs` |
 | ACP stdio and attach | [`otto-acp`](../crates/otto-acp/AGENTS.md), `src/lib.rs` |
-| `otto eval` development evaluations | [`otto-eval`](../crates/otto-eval/AGENTS.md), `src/lib.rs` |
 | Binary, commands, composition root | [`otto-app`](../crates/otto-app/AGENTS.md), `src/run.rs` |
 | Terminal UI, REPL, login commands | [`otto-app`](../crates/otto-app/AGENTS.md), `src/terminal/tui/mod.rs` |
 | User/contributor documentation | [`docs`](../docs/AGENTS.md) |
@@ -51,10 +50,9 @@ guide rather than being copied into those instruction files.
 
 Crate dependency edges: `otto-platform` → `otto-core`; `otto-session` →
 `otto-core`, `otto-platform`; `otto-runtime` → `otto-core`, `otto-platform`,
-`otto-storage`, `otto-session`; `otto-http-client`, `otto-http-server`, and `otto-eval`
+`otto-storage`, `otto-session`; `otto-http-client` and `otto-http-server`
 → `otto-runtime` and lower crates; `otto-acp` → `otto-runtime`,
-`otto-http-server`, `otto-http-client`; `otto-app` → all crates, with
-`otto-eval` only through its `eval` feature. `otto-faults` is test support,
+`otto-http-server`, `otto-http-client`; `otto-app` → all crates. `otto-faults` is test support,
 depending on `otto-platform` and `otto-storage`; it is linked only in tests or
 through `otto-runtime`'s `fault-injection` feature, never a shipped build. `otto-core`
 and `otto-storage` have no workspace dependencies.
@@ -72,7 +70,6 @@ and `otto-storage` have no workspace dependencies.
 | [`crates/otto-http-client/`](../crates/otto-http-client/README.md) | HTTP client of a running `otto serve`, used by the TUI `--attach` mode and by `otto-acp` | `src/lib.rs` (`otto_http_client::Client`) |
 | [`crates/otto-http-server/`](../crates/otto-http-server/README.md) | `otto serve` HTTP frontend: routes, listeners, TLS, workspaces, tasks, timers, workflows | `src/lib.rs` (`otto_http_server::Server`) |
 | [`crates/otto-acp/`](../crates/otto-acp/README.md) | ACP stdio and attach frontends | `src/lib.rs` |
-| [`crates/otto-eval/`](../crates/otto-eval/README.md) | `otto eval` development evaluations (`memory-retraction`); linked into `otto` only with the `eval` feature of `otto-app` | `src/lib.rs`, `src/eval_command.rs` |
 | [`crates/otto-app/`](../crates/otto-app/README.md) | The `otto` executable: command parsing, process lifecycle, composition root and the terminal frontend (`terminal/tui/`, and the REPL, login and slash commands in `terminal/cli/`) | `src/main.rs`, then `otto_app::run` in `src/run.rs`, `src/terminal/tui/mod.rs`, `src/terminal/cli/repl.rs` |
 | `chat-connector/` | Independent Go Telegram connector that communicates with Otto through ACP | `chat-connector/cmd/otto-connect/` and `chat-connector/internal/` |
 | `crates/otto-platform/src/fsops/` | Shared pinned filesystem descriptors and atomic operations (`posix.rs`), the `FileDriver` journal contract (`files.rs`), canonical directory and executable-file resolution (`canonical.rs`) | Native session and workspace callers |
@@ -85,7 +82,7 @@ and `otto-storage` have no workspace dependencies.
 | `scripts/` | Build and development helpers invoked by the Makefile; `release.mjs` implements `make bump` and `make release-tag`, `license-check.mjs` implements `make license-check`, `otto.sh` is the `make run` launcher that turns `otto.env` into command-line options, and `otto-serve-connect.sh` supervises `otto serve` and an `otto-connect` that reaches it through `otto acp --attach` | `Makefile` |
 
 The root Cargo workspace contains `otto-core`, `otto-platform`, `otto-storage`, `otto-faults`, `otto-session`, `otto-runtime`, `otto-http-client`,
-`otto-http-server`, `otto-acp`, `otto-eval` and `otto-app`.
+`otto-http-server`, `otto-acp` and `otto-app`.
 `chat-connector/` has its own build definition and is not a root workspace crate.
 
 ## Rust layers
@@ -116,10 +113,9 @@ The diagram is a partial order, not one chain. `otto-platform` depends on
 `otto-core` only, and every crate above it may import it directly.
 `otto-storage` depends on no workspace crate; `otto-runtime` and the crates above it
 import it directly.
-`otto-http-client`, `otto-http-server` and `otto-eval` each depend on `otto-runtime` and
+`otto-http-client` and `otto-http-server` each depend on `otto-runtime` and
 `otto-core`; `otto-acp` depends on `otto-runtime`,
-`otto-http-server` and `otto-http-client`; `otto-app` depends on all of them, and on
-`otto-eval` only when built with the `eval` feature. `otto-http-client` does
+`otto-http-server` and `otto-http-client`; `otto-app` depends on all of them. `otto-http-client` does
 not depend on `otto-http-server`, `otto-acp` or `otto-app`, and
 `otto-http-server` does not depend on `otto-acp` or `otto-app`.
 
@@ -180,7 +176,7 @@ Keep provider transport and credential behavior out of this crate.
 ### `crates/otto-runtime`: native runtime library
 
 `crates/otto-runtime` is a library. Its dependencies are one-way:
-`otto-core` <- `otto-runtime` <- {`otto-http-client`, `otto-http-server`, `otto-eval`};
+`otto-core` <- `otto-runtime` <- {`otto-http-client`, `otto-http-server`};
 `otto-acp` imports `otto-runtime`, `otto-http-server` and `otto-http-client`;
 `otto-app` imports all of them.
 `src/runtime/` assembles one runnable agent from
@@ -245,15 +241,6 @@ attach client mode, `dispatcher.rs` and `command.rs` route requests, and
 `schedule/` handles `_otto/schedule/deliver`. It depends on `otto-runtime`,
 `otto-http-server`, `otto-http-client` and `otto-core`. Its tests are in the crate (`channel_tests.rs`).
 
-### `crates/otto-eval`: development evaluations
-
-`src/eval_command.rs` parses `otto eval <target>` and dispatches it;
-`src/memory_eval_command.rs` and its directory implement the
-`memory-retraction` target (layer 3 evaluation, report, tests).
-It depends on `otto-runtime` and `otto-core`. Run its tests with
-`cargo test -p otto-eval`; run the command with
-`cargo run -p otto-app --features eval -- eval memory-retraction --dry-run`.
-
 ### `crates/otto-app`: the `otto` executable
 
 `src/main.rs` starts the process and calls `otto_app::run` (`src/run.rs`),
@@ -268,9 +255,7 @@ holds `login`, `repl` and `repl_commands`, because `tui/` uses them, and
 `main` and `run` call
 `otto_app::terminal::tui::{run_with_observer_bindings, attach}` and
 `otto_app::terminal::cli::{login, repl}`.
-The crate depends on `otto-core`, `otto-runtime`, `otto-http-client`, `otto-http-server` and `otto-acp`, and on
-`otto-eval` only with the `eval` feature (`run/eval_gate.rs` wraps the
-`otto eval` calls). It owns the `[[bin]] name = "otto"` target.
+The crate depends on `otto-core`, `otto-runtime`, `otto-http-client`, `otto-http-server` and `otto-acp`. It owns the `[[bin]] name = "otto"` target.
 
 Its integration tests in `crates/otto-app/tests/` drive the built binary or
 `otto_app::run`: `acp_attach`, `acp_stdio`, `binary_e2e`,

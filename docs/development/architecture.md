@@ -47,16 +47,14 @@
   the REPL) are separate packages. Dependencies are one-way:
   `otto-core` <- `otto-platform` <- `otto-session` <- `otto-runtime`, `otto-storage` <- `otto-runtime`,
   `otto-platform` and `otto-storage` <- `otto-faults` <- `otto-runtime` (feature and tests only), and
-  `otto-runtime` <- {`otto-http-client`, `otto-http-server`, `otto-eval`};
+  `otto-runtime` <- {`otto-http-client`, `otto-http-server`};
   `otto-runtime`, `otto-http-server` and `otto-http-client` <- `otto-acp`;
   every crate <- `otto-app`. A crate never imports one that
   depends on it. `otto-http-client` does not import `otto-http-server`,
   `otto-acp` or `otto-app`, and `otto-http-server` does not import `otto-acp`
   or `otto-app`. A one-line
   change in a frontend crate rebuilds and retests only that crate and the
-  crates that import it, not the `otto-runtime` library test binary. `otto-eval` (the
-  `otto eval` development evaluations) imports `otto-runtime` and `otto-core` only;
-  `otto-app` links it only with its `eval` feature, which is off by default.
+  crates that import it, not the `otto-runtime` library test binary.
 - External Rust projects can depend directly on the foundation crates without
   linking the CLI or starting a server. Use a Cargo `path` dependency on a
   checkout, or a `git` dependency pinned to a revision; these packages are

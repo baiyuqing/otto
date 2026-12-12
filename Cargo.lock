@@ -2046,7 +2046,6 @@ dependencies = [
  "objc2-foundation",
  "otto-acp",
  "otto-core",
- "otto-eval",
  "otto-faults",
  "otto-http-client",
  "otto-http-server",
@@ -2088,22 +2087,6 @@ dependencies = [
  "tokio-util",
  "toml",
  "url",
-]
-
-[[package]]
-name = "otto-eval"
-version = "0.5.0"
-dependencies = [
- "async-trait",
- "chrono",
- "otto-core",
- "otto-runtime",
- "serde",
- "serde_json",
- "sha2",
- "tempfile",
- "tokio",
- "tokio-util",
 ]
 
 [[package]]

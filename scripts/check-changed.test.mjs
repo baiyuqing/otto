@@ -72,12 +72,6 @@ test('modules of the frontend crates map to --lib filters by module name', () =>
   assert.deepEqual(steps, [FMT, CLIPPY, 'cargo test --workspace --lib -- run:: stdio:: turn_routes::']);
 });
 
-test('modules of otto-eval map to --lib filters by module name', () => {
-  const { steps } = plan(['crates/otto-eval/src/memory_eval_command/items.rs', 'crates/otto-eval/src/eval_command.rs']);
-  assert.deepEqual(steps, [FMT, CLIPPY, 'cargo test --workspace --lib -- eval_command:: memory_eval_command::']);
-  assert.ok(plan(['crates/otto-eval/src/lib.rs']).steps.includes(FULL));
-});
-
 test('terminal modules of otto-app map to one --lib filter and otto-http-client selects full tests', () => {
   const { steps } = plan(['crates/otto-app/src/terminal/tui/app.rs', 'crates/otto-app/src/terminal/cli/repl.rs']);
   assert.deepEqual(steps, [FMT, CLIPPY, 'cargo test --workspace --lib -- terminal::']);
@@ -218,7 +212,7 @@ test('mixed change keeps the documented order and acceptance follows only its in
 test('every tests/*.rs file of the lib crates maps to --test <name>', () => {
   const crates = new URL('../crates/', import.meta.url);
   let seen = 0;
-  for (const crate of ['otto-runtime', 'otto-platform', 'otto-storage', 'otto-faults', 'otto-session', 'otto-http-server', 'otto-acp', 'otto-eval', 'otto-app']) {
+  for (const crate of ['otto-runtime', 'otto-platform', 'otto-storage', 'otto-faults', 'otto-session', 'otto-http-server', 'otto-acp', 'otto-app']) {
     const dir = join(fileURLToPath(crates), crate, 'tests');
     let names;
     try {

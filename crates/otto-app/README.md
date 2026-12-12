@@ -4,14 +4,14 @@
 
 ## Boundaries
 
-This crate is the last workspace dependency layer. It composes `otto-runtime`, `otto-core`, `otto-platform`, `otto-session`, `otto-storage`, `otto-http-server`, `otto-http-client`, and `otto-acp`. Keep domain behavior in `otto-runtime`, HTTP routes in `otto-http-server`, the HTTP client in `otto-http-client`, and ACP in `otto-acp`. Command modules and the terminal frontend call those owners rather than duplicate their behavior. Terminal attach mode (`--attach`) goes through `otto-http-client`. Keep internal TUI dependencies flowing through the interaction kernel, feature presenters, and rendering layers as checked by [`tests/tui_boundary.rs`](tests/tui_boundary.rs). `otto-eval` is an optional dependency behind the off-by-default `eval` feature. Without it, `otto eval` reports the unavailable feature and exits 2; its implementation belongs in [otto-eval](../otto-eval/README.md).
+This crate is the last workspace dependency layer. It composes `otto-runtime`, `otto-core`, `otto-platform`, `otto-session`, `otto-storage`, `otto-http-server`, `otto-http-client`, and `otto-acp`. Keep domain behavior in `otto-runtime`, HTTP routes in `otto-http-server`, the HTTP client in `otto-http-client`, and ACP in `otto-acp`. Command modules and the terminal frontend call those owners rather than duplicate their behavior. Terminal attach mode (`--attach`) goes through `otto-http-client`. Keep internal TUI dependencies flowing through the interaction kernel, feature presenters, and rendering layers as checked by [`tests/tui_boundary.rs`](tests/tui_boundary.rs).
 
 ## Source map and reading path
 
 - [`src/main.rs`](src/main.rs) binds real process arguments, environment, signals, and Tokio runtime to the testable library entry point.
 - [`src/lib.rs`](src/lib.rs) exposes the library modules, including `terminal`.
 - [`src/flags.rs`](src/flags.rs) parses ordinary CLI flags; [`src/run.rs`](src/run.rs) composes startup, dispatch, and exit status.
-- [`src/run/`](src/run/) contains lifecycle and dispatch details such as attach, eval feature gating, process handling, session setup, and subcommands.
+- [`src/run/`](src/run/) contains lifecycle and dispatch details such as attach, process handling, session setup, and subcommands.
 - Command modules at [`src/`](src/) include setup, config, storage, workflow, plugin, serve, and ACP orchestration.
 - [`tests/`](tests/) exercises the executable boundary, including binary, serve, ACP, signals, PTY, version, and plugin behavior. [`tests/tui_pty.rs`](tests/tui_pty.rs) and [`tests/tui_attach_pty.rs`](tests/tui_attach_pty.rs) cover real terminal interaction. Unit tests also live beside implementation modules.
 
@@ -24,7 +24,7 @@ This crate is the last workspace dependency layer. It composes `otto-runtime`, `
 
 For a user action in the terminal, trace terminal input → interaction/app state → backend or `otto-runtime` controller → events/state → presenter/rendering. For attach mode, follow the backend into the attach transport and then back into the same UI interaction/render path.
 
-For process-level behavior, a useful trace is `main` → `run` → flag/command dispatch → the owning crate's API → exit/diagnostic handling. For `otto eval`, trace [`src/run/eval_gate.rs`](src/run/eval_gate.rs) into the feature-gated `otto-eval` crate. Integration tests can be run individually with `cargo test -p otto-app --test <name>`.
+For process-level behavior, a useful trace is `main` → `run` → flag/command dispatch → the owning crate's API → exit/diagnostic handling. Integration tests can be run individually with `cargo test -p otto-app --test <name>`.
 
 With the default `env-encrypted-transcripts` feature, `main.rs` removes
 `OTTO_TRANSCRIPT_KEY` from the process environment before any thread starts and
@@ -61,6 +61,6 @@ No new runtime configuration, dependencies, persistence format or backend API.
 
 ## Verification
 
-Run `cargo test -p otto-app` for this crate, or focus a test target such as `cargo test -p otto-app --test binary_e2e`. For the terminal frontend, run `cargo test -p otto-app --lib` for the unit tests, `cargo test -p otto-app --test tui_boundary` for the dependency boundary, and use the focused test module nearest a changed interaction, presenter, or renderer before broader verification. Build with `cargo build -p otto-app`. To verify the optional evaluation path use `cargo test -p otto-app --features eval` and the eval crate's focused instructions. Real-terminal coverage is `cargo test -p otto-app --test tui_pty` and `cargo test -p otto-app --test tui_attach_pty`, or `make test-tui` for both.
+Run `cargo test -p otto-app` for this crate, or focus a test target such as `cargo test -p otto-app --test binary_e2e`. For the terminal frontend, run `cargo test -p otto-app --lib` for the unit tests, `cargo test -p otto-app --test tui_boundary` for the dependency boundary, and use the focused test module nearest a changed interaction, presenter, or renderer before broader verification. Build with `cargo build -p otto-app`. Real-terminal coverage is `cargo test -p otto-app --test tui_pty` and `cargo test -p otto-app --test tui_attach_pty`, or `make test-tui` for both.
 
 When changing CLI or terminal frontend behavior, update this guide and any affected canonical docs, schemas, tests, or command descriptions in the same PR. Keep binary-facing behavior and feature defaults aligned with the manifest and tests.

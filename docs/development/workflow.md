@@ -190,7 +190,7 @@ Weeks start on Monday. Git and release tags retain the full history.
 
 `[workspace.package] version` in `Cargo.toml` is shared by `otto-runtime`, `otto-core`,
 `otto-platform`, `otto-storage`, `otto-faults`, `otto-session`,
-`otto-http-client`, `otto-http-server`, `otto-acp`, `otto-eval` and `otto-app`; their `Cargo.lock` entries must match
+`otto-http-client`, `otto-http-server`, `otto-acp` and `otto-app`; their `Cargo.lock` entries must match
 (covered by `crates/otto-app/tests/version.rs`).
 Version changes belong **only in release PRs** via `make bump VERSION=X.Y.Z`,
 never feature/fix PRs. Versioning is patch-only in 0.x, even for incompatible

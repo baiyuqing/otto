@@ -8,6 +8,10 @@ See the [user manual](docs/user-manual.md) for current behavior and the
 
 ### Week of 2026-12-07
 
+- Removed `otto eval memory-retraction`, the `otto-eval` crate and the `eval`
+  build feature of `otto-app`. The embedded dataset
+  `testdata/memory-eval/retraction/items.jsonl` is removed with them.
+
 - Removed the `submit_verification` tool and the `<verification_policy>`
   section of the system prompt. No part of Otto read the accepted verdict, so
   models no longer see the tool and the prompt no longer describes it.

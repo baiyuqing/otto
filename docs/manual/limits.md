@@ -275,7 +275,7 @@ own `budget_id`, and it replaces the budget of the session's previous root turn.
   neither its tokens nor its running time are charged to the budget; only the
   turns Otto runs itself are.
 - A manual `/compact` is not part of a turn; it runs with a new budget of its
-  own. So does a run that has no controller turn (for example `otto eval`).
+  own.
 
 ### When the check runs
 

@@ -78,7 +78,6 @@ started them:
 - A native sub-agent attempt admits at most 64 tool calls, across model
   responses and parent messages. If it requests more, Otto records the
   unstarted calls and stops that attempt with `tool-call limit reached`.
-  This cap does not apply to tools inside external coding agents.
 - A task that hits `subagent_timeout` ends as `interrupted` with the error
   `task deadline exceeded`. It can be resumed explicitly; see
   [sub-agents](safety-and-tools.md#sub-agents).
@@ -252,10 +251,6 @@ own `budget_id`, and it replaces the budget of the session's previous root turn.
   after that turn has ended. A sub-agent that is still running when the shared
   tokens or active time run out stops at its next check.
 - Sub-agents cannot start sub-agents, so no budget is shared with a deeper level.
-- An external ACP sub-agent runs in its own process with its own model
-  provider. Otto does not receive its token usage and it is not a holder, so
-  neither its tokens nor its running time are charged to the budget; only the
-  turns Otto runs itself are.
 - A manual `/compact` is not part of a turn; it runs with a new budget of its
   own.
 

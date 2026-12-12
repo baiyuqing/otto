@@ -240,55 +240,6 @@ impl Tasks {
         }
     }
 
-    pub(crate) fn observe_system(&self, id: &str, text: &str) {
-        if let Some(projection) = self
-            .lock()
-            .entries
-            .get_mut(id)
-            .and_then(|entry| entry.observer.as_mut())
-        {
-            projection.system(text);
-        }
-    }
-
-    pub(crate) fn observe_external_text(&self, id: &str, text: &str) {
-        if let Some(projection) = self
-            .lock()
-            .entries
-            .get_mut(id)
-            .and_then(|entry| entry.observer.as_mut())
-        {
-            projection.text(text);
-        }
-    }
-
-    pub(crate) fn observe_external_tool(
-        &self,
-        task: &str,
-        call: &str,
-        name: &str,
-        done: bool,
-        error: bool,
-    ) {
-        if let Some(projection) = self
-            .lock()
-            .entries
-            .get_mut(task)
-            .and_then(|entry| entry.observer.as_mut())
-        {
-            if done {
-                projection.tool_result(
-                    identity(call),
-                    name,
-                    "Adapter did not expose tool output.",
-                    error,
-                );
-            } else {
-                projection.tool(identity(call), name, "");
-            }
-        }
-    }
-
     pub(crate) fn observer_tasks(&self) -> (Vec<ObserverTask>, bool) {
         let state = self.lock();
         let truncated = state.order.len() > MAX_TASKS;

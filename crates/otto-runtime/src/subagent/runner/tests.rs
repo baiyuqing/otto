@@ -407,7 +407,6 @@ async fn resume_with_recorded_tools(recorded: &[&str]) -> otto_core::provider::R
 
 mod attempt_retry;
 mod cancel_cases;
-mod external;
 mod notifications;
 mod records;
 mod resume;

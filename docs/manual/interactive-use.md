@@ -730,9 +730,7 @@ tail, and the page explicitly indicates when only recent tasks are shown; use
 `/agents` on the main page to inspect older tasks. The attached TUI uses the same
 server snapshot contract. Stored child history is used when reopening a parent
 session; missing history and disconnected/query failures are shown explicitly rather than
-as an empty successful transcript. External ACP adapters currently show reported
-tool titles/status and completed reply text, not streaming reply text or full
-tool output; their panes explicitly identify this limitation.
+as an empty successful transcript.
 
 No feature flag, additional credentials or permissions are required. Build and
 install through the normal `make install` path. After upgrading, stop and restart

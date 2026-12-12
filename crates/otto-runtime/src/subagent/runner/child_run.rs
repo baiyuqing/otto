@@ -243,23 +243,6 @@ impl Runner {
 
         self.config.tasks.set_attempt_id(&task.id, &attempt_id);
 
-        if let Some(executable) = definition
-            .is_none()
-            .then(|| super::external::adapter(request.agent.trim()))
-            .flatten()
-        {
-            let runner = Arc::clone(self);
-            let task_id = task.id.clone();
-            let prompt = request.prompt;
-            tokio::spawn(async move {
-                runner
-                    .run_external(task_id, prompt, executable, cancel, transcript, deadline)
-                    .await;
-            });
-            start_guard.disarm();
-            return Ok(task);
-        }
-
         let write_access =
             WriteAccess::for_definition(definition.as_ref()).map_err(StartError::WritePolicy)?;
         let tools = ChildTools {

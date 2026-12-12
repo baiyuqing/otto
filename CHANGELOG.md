@@ -27,6 +27,12 @@ See the [user manual](docs/user-manual.md) for current behavior and the
   Agent `write_policy` and `write_paths` frontmatter, the approval store and
   existing session files are unchanged.
 
+- Removed external ACP sub-agents. The `agent` tool no longer accepts
+  `acp:codex`, `acp:claude` or `acp:pi`, and returns the unknown-agent error
+  for those names. Otto no longer starts `codex-acp`, `claude-agent-acp` or
+  `pi-acp` processes. Otto's own sub-agents and the `agent_*` and `task_*`
+  tools are unchanged, and so is `otto acp` (Otto as an ACP server).
+
 - Claude Code `hooks.json` and the manifest `hooks` field of `claude` and
   `codex` plugin packages are no longer run or inspected by `otto plugin trust`.
   The package still loads its skills and MCP servers, and Otto reports one

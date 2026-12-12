@@ -6,6 +6,10 @@ use std::time::{Duration, Instant};
 use unicode_width::UnicodeWidthChar;
 
 pub const WAIT_TIMEOUT: Duration = Duration::from_secs(10);
+/// The `/context` panel header up to the model name, for the fixture model
+/// `gpt-test`. Do not wait on the bare word "Context": the footer always
+/// renders a `Context ` label, so it never leaves the screen.
+pub const CONTEXT_PANEL_HEADER: &str = "Context  gpt-test";
 const WIDE_CONTINUATION: char = '\0';
 
 /// A minimal terminal screen, built only for the ANSI vocabulary ratatui's

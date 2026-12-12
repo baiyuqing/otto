@@ -33,8 +33,8 @@ use std::thread;
 
 mod binary_harness;
 use binary_harness::pty::{
-    Screen, raw_contains, wait_for_raw_bytes, wait_for_screen_text, wait_for_screen_text_gone,
-    wait_until,
+    CONTEXT_PANEL_HEADER, Screen, raw_contains, wait_for_raw_bytes, wait_for_screen_text,
+    wait_for_screen_text_gone, wait_until,
 };
 use otto_runtime::fixtures::scripted_provider;
 
@@ -339,11 +339,11 @@ fn the_tui_renders_a_prompt_reply_and_restores_the_terminal_on_exit() {
     master
         .write_all(b"/context\r")
         .expect("open context while busy");
-    wait_for_screen_text(&shared, "Context");
+    wait_for_screen_text(&shared, CONTEXT_PANEL_HEADER);
     master
         .write_all(b"\x1b")
         .expect("return from context without canceling the turn");
-    wait_for_screen_text_gone(&shared, "Context");
+    wait_for_screen_text_gone(&shared, CONTEXT_PANEL_HEADER);
     wait_until(&shared, "the busy composer to remain visible", |shared| {
         shared.screen.lock().unwrap().contains(BUSY_HINT)
     });

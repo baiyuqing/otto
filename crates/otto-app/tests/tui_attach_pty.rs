@@ -14,7 +14,8 @@ use std::time::{Duration, Instant};
 
 mod binary_harness;
 use binary_harness::pty::{
-    raw_contains, wait_for_raw_bytes, wait_for_screen_text, wait_for_screen_text_gone, wait_until,
+    CONTEXT_PANEL_HEADER, raw_contains, wait_for_raw_bytes, wait_for_screen_text,
+    wait_for_screen_text_gone, wait_until,
 };
 use otto_runtime::fixtures::scripted_provider::{Script, serve, text_reply};
 
@@ -241,11 +242,11 @@ fn attach_renders_a_served_turn_rejects_local_commands_and_restores_the_terminal
     master
         .write_all(b"/context\r")
         .expect("open remote context");
-    wait_for_screen_text(&shared, "Context");
+    wait_for_screen_text(&shared, CONTEXT_PANEL_HEADER);
     master
         .write_all(b"\x1b")
         .expect("return to attached composer");
-    wait_for_screen_text_gone(&shared, "Context");
+    wait_for_screen_text_gone(&shared, CONTEXT_PANEL_HEADER);
 
     master
         .write_all("中文会话\x1b[D\x7f对\r".as_bytes())

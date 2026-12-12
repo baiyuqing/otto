@@ -95,12 +95,6 @@ impl MemoryExtension {
         }
     }
 
-    /// Selects a host-authoritative tenant.
-    pub fn with_organization(mut self, organization_id: impl Into<String>) -> Self {
-        self.organization_id = Some(organization_id.into());
-        self
-    }
-
     pub fn with_learning(mut self, grant: otto_core::memory::LearningGrant) -> Self {
         self.mode = otto_core::memory::AuthorizationMode::DelegatedLearning;
         self.learning_grant = Some(grant);

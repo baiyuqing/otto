@@ -4,9 +4,8 @@ use super::{CommandError, Package, Runtime};
 use otto_core::{
     config::plugins::MemoryCommand,
     memory::{
-        ApplyRequest, Error, ErrorKind, FeedbackRequest, ForgetRequest, InspectRequest,
-        InspectResult, LifecycleRequest, LifecycleResult, MemoryService, ObserveRequest, Operation,
-        OperationStatusRequest, PrepareRequest, PreparedChanges, RecallRequest, RecallResult,
+        Error, ErrorKind, ForgetRequest, InspectRequest, InspectResult, LifecycleRequest,
+        LifecycleResult, MemoryService, ObserveRequest, Operation, RecallRequest, RecallResult,
         Receipt, RememberRequest, Result, ServiceDescription,
     },
     operation::OperationControl,
@@ -220,34 +219,5 @@ impl MemoryService for PluginMemoryService {
         control: &dyn OperationControl,
     ) -> Result<LifecycleResult> {
         self.call(Operation::Lifecycle, request, control).await
-    }
-    async fn feedback(
-        &self,
-        request: &FeedbackRequest,
-        control: &dyn OperationControl,
-    ) -> Result<Receipt> {
-        self.call(Operation::Feedback, request, control).await
-    }
-    async fn prepare(
-        &self,
-        request: &PrepareRequest,
-        control: &dyn OperationControl,
-    ) -> Result<PreparedChanges> {
-        self.call(Operation::Prepare, request, control).await
-    }
-    async fn apply(
-        &self,
-        request: &ApplyRequest,
-        control: &dyn OperationControl,
-    ) -> Result<Receipt> {
-        self.call(Operation::Apply, request, control).await
-    }
-    async fn operation_status(
-        &self,
-        request: &OperationStatusRequest,
-        control: &dyn OperationControl,
-    ) -> Result<Receipt> {
-        self.call(Operation::OperationStatus, request, control)
-            .await
     }
 }

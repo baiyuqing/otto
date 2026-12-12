@@ -45,27 +45,6 @@ impl Controller {
         runner.validate_images(images)
     }
 
-    /// Runs an interactive foreground user turn, preserving attachment order.
-    pub async fn prompt_with_images(
-        &self,
-        text: &str,
-        emit: EventSink<'_>,
-        cancel: &CancellationToken,
-        images: Vec<otto_core::model::Block>,
-    ) -> Result<(), AgentError> {
-        self.validate_images(&images)?;
-        self.prompt_with_images_system_context(
-            text,
-            "",
-            Some(otto_session::origin::Origin::terminal()),
-            emit,
-            cancel,
-            images,
-            None,
-        )
-        .await
-    }
-
     /// Runs the local TUI's foreground turn. Recall display is delivered only
     /// through this call's private sink, not through ordinary events.
     pub async fn prompt_with_local_recall(

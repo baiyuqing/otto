@@ -7,7 +7,7 @@ use std::sync::{
 };
 
 use otto_core::{memory::*, operation::OperationControl};
-use otto_runtime::memory::client::{Client, PreparationRecovery, prepared_digest};
+use otto_runtime::memory::client::Client;
 use tokio_util::sync::CancellationToken;
 
 struct External {
@@ -30,11 +30,7 @@ impl External {
             let mut capability = Capability::new(*operation);
             capability.supports_reviewed_changes = true;
             capability.supports_delegated_learning = true;
-            capability.effects = if *operation == Operation::Prepare {
-                vec![Effect::StoreEvidence]
-            } else {
-                vec![Effect::ChangeMemory]
-            };
+            capability.effects = vec![Effect::ChangeMemory];
             if *operation == Operation::Forget {
                 capability.forget_targets = vec![ForgetTargetKind::Item];
                 capability.forget_levels = vec![ForgetLevel::Suppress];
@@ -137,34 +133,6 @@ impl MemoryService for External {
             remaining: vec![ForgetLevel::DeleteDerived],
         });
         Ok(receipt)
-    }
-    async fn prepare(
-        &self,
-        request: &PrepareRequest,
-        _: &dyn OperationControl,
-    ) -> Result<PreparedChanges> {
-        let MutatingRequest::Remember(request) = &request.operation else {
-            panic!("test only prepares remember")
-        };
-        self.called(Operation::Prepare, &request.context);
-        Ok(PreparedChanges {
-            reference: "external-preparation".into(),
-            context: request.context.clone(),
-            changes: vec![Change {
-                action: ChangeAction::Update,
-                target: Some(reference(&request.context)),
-                content: Some(request.content.clone()),
-                scope: request.context.scopes[0].clone(),
-                sources: vec![],
-                metadata: Default::default(),
-            }],
-            effects: vec![Effect::ChangeMemory],
-            expires_at: None,
-        })
-    }
-    async fn apply(&self, request: &ApplyRequest, _: &dyn OperationControl) -> Result<Receipt> {
-        self.called(Operation::Apply, &request.context);
-        Ok(self.receipt(&request.request_id))
     }
     async fn close(&self, _: &dyn OperationControl) -> Result<()> {
         self.close_calls.fetch_add(1, Ordering::SeqCst);
@@ -390,135 +358,6 @@ async fn forget_target_and_coverage_are_admitted_before_external_effects() {
         vec![ForgetLevel::DeleteDerived]
     );
     assert_eq!(service.count(Operation::Forget), 1);
-}
-
-#[tokio::test]
-async fn durable_review_restore_binds_human_digest_context_and_opaque_revision() {
-    let service = Arc::new(External::new(&[Operation::Prepare, Operation::Apply]));
-    let control = CancellationToken::new();
-    let client = Client::new(service.clone()).unwrap();
-    let snapshot = client
-        .prepare(
-            &PrepareRequest {
-                operation: MutatingRequest::Remember(remember()),
-            },
-            &control,
-        )
-        .await
-        .unwrap();
-    let bytes = serde_json::to_vec(&snapshot).unwrap();
-    let digest = prepared_digest(&snapshot).unwrap();
-    let durable_host = tempfile::tempdir().unwrap();
-    let snapshot_path = durable_host.path().join("approved-memory-snapshot.json");
-    std::fs::write(&snapshot_path, bytes).unwrap();
-    let recovered: PreparedChanges =
-        serde_json::from_slice(&std::fs::read(snapshot_path).unwrap()).unwrap();
-    let restarted = Client::new(service.clone()).unwrap();
-    assert_eq!(
-        restarted
-            .restore_prepared(
-                recovered.clone(),
-                &context(),
-                &digest,
-                PreparationRecovery::NotStarted
-            )
-            .unwrap_err()
-            .kind,
-        ErrorKind::Unauthorized
-    );
-    let mut human = context();
-    human.origin = Origin::Human;
-    human.session_id = Some("resumed-session".into());
-    for invalid in ["principal", "scope", "digest", "revision"] {
-        let mut approved = human.clone();
-        let mut changed = recovered.clone();
-        let mut approved_digest = digest.clone();
-        match invalid {
-            "principal" => approved.principal = "bob".into(),
-            "scope" => {
-                approved.scopes[0].id = "bob".into();
-                approved.write_scope = Some(approved.scopes[0].clone());
-            }
-            "digest" => approved_digest = "not-approved".into(),
-            "revision" => {
-                changed.changes[0].target.as_mut().unwrap().revision = Some("revision-2".into())
-            }
-            _ => unreachable!(),
-        }
-        assert!(
-            restarted
-                .restore_prepared(
-                    changed,
-                    &approved,
-                    &approved_digest,
-                    PreparationRecovery::NotStarted
-                )
-                .is_err(),
-            "{invalid}"
-        );
-    }
-    restarted
-        .restore_prepared(
-            recovered.clone(),
-            &human,
-            &digest,
-            PreparationRecovery::NotStarted,
-        )
-        .unwrap();
-    let request = ApplyRequest {
-        context: human,
-        request_id: "apply-1".into(),
-        preparation: snapshot.reference.clone(),
-    };
-    let mut changed = recovered.clone();
-    changed.changes[0].target.as_mut().unwrap().revision = Some("revision-2".into());
-    assert_eq!(
-        restarted
-            .apply(&changed, &request, &control)
-            .await
-            .unwrap_err()
-            .kind,
-        ErrorKind::Conflict
-    );
-    assert_eq!(service.count(Operation::Apply), 0);
-    let receipt = restarted
-        .apply(&recovered, &request, &control)
-        .await
-        .unwrap();
-    assert_eq!(receipt.completion, Completion::Unknown);
-    assert_eq!(receipt.visibility, Visibility::Pending);
-    assert_eq!(service.count(Operation::Apply), 1);
-    assert!(
-        restarted
-            .apply(&recovered, &request, &control)
-            .await
-            .is_err()
-    );
-    assert_eq!(
-        service.count(Operation::Apply),
-        1,
-        "unknown effects cannot be replayed"
-    );
-    let uncertain_recovery = Client::new(service.clone()).unwrap();
-    uncertain_recovery
-        .restore_prepared(
-            recovered.clone(),
-            &request.context,
-            &digest,
-            PreparationRecovery::Attempted,
-        )
-        .unwrap();
-    assert!(
-        uncertain_recovery
-            .apply(&recovered, &request, &control)
-            .await
-            .is_err()
-    );
-    assert_eq!(
-        service.count(Operation::Apply),
-        1,
-        "recovered attempted effects cannot be replayed"
-    );
 }
 
 #[tokio::test]

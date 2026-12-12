@@ -291,14 +291,6 @@ impl Service {
         })
     }
 
-    /// Compatibility no-op: approval content is no longer secret-scanned.
-    ///
-    /// Content may be displayed and persisted; callers must not include real secrets.
-    #[deprecated(note = "approval content is no longer secret-scanned; do not include secrets")]
-    pub fn protect_secrets(&self, _secrets: &[String]) -> Result<()> {
-        Ok(())
-    }
-
     pub fn changes(&self) -> watch::Receiver<u64> {
         self.changes.subscribe()
     }

@@ -19,6 +19,14 @@ fn telegram() -> Origin {
     Origin::chat("telegram", "42").unwrap()
 }
 
+fn tools(context: &Context) -> Vec<Box<dyn Tool + Send + Sync>> {
+    vec![
+        Box::new(ScheduleTool(context.clone(), None)),
+        Box::new(ListTool(context.clone())),
+        Box::new(CancelTool(context.clone())),
+    ]
+}
+
 fn by_name(context: &Context, name: &str) -> Box<dyn Tool + Send + Sync> {
     tools(context)
         .into_iter()
@@ -32,9 +40,13 @@ async fn call(context: &Context, name: &str, arguments: &str) -> ToolResult {
 
 #[test]
 fn definitions_match_names() {
-    let names: Vec<_> = definitions().into_iter().map(|d| d.name).collect();
+    let definitions: Vec<_> = tools(&context(None))
+        .iter()
+        .map(|tool| tool.definition())
+        .collect();
+    let names: Vec<_> = definitions.iter().map(|d| d.name.clone()).collect();
     assert_eq!(names, NAMES);
-    let schedule = &definitions()[0];
+    let schedule = &definitions[0];
     assert!(schedule.description.contains("`remind` is your own timer"));
     // A caller that sets every property needs a non-repeating `repeat`.
     let parameters: serde_json::Value =

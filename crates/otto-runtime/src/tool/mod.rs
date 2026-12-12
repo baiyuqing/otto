@@ -222,14 +222,6 @@ pub mod testutil {
         tool.execute(&raw(arguments), &cancel).await
     }
 
-    /// Creates a file and its parent directories under `root`.
-    pub fn write_search_file(root: &Path, name: &str, contents: &str) {
-        let path = root.join(name);
-        std::fs::create_dir_all(path.parent().expect("the path has a parent"))
-            .expect("test directories are creatable");
-        std::fs::write(path, contents).expect("test files are writable");
-    }
-
     pub fn workspace(root: &Path) -> std::sync::Arc<crate::workspace::confined::Workspace> {
         std::sync::Arc::new(
             crate::workspace::confined::Workspace::new(root).expect("workspace should open"),

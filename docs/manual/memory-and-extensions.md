@@ -123,8 +123,8 @@ Stdout is one JSON object, `{"result":{...}}` or `{"error":{"kind":"unavailable"
 
 - `operation` is `describe`, which has no `request` and returns a
   `ServiceDescription`, or an operation the description declares: `recall`,
-  `observe`, `remember`, `forget`, `inspect`, `lifecycle`, `feedback`,
-  `prepare`, `apply` or `operation_status`.
+  `observe`, `remember`, `forget`, `inspect`, `lifecycle`. Otto does not send
+  `feedback`, `prepare`, `apply` or `operation_status`.
 - `request` and `result` are the JSON forms of the request and result types in
   `crates/otto-core/src/memory/memory_types.rs`, for example `RecallRequest`
   and `RecallResult`, `RememberRequest` and `Receipt`. Unknown output fields
@@ -136,7 +136,7 @@ Stdout is one JSON object, `{"result":{...}}` or `{"error":{"kind":"unavailable"
 - A non-zero exit, invalid JSON or output over the limit is `unavailable`. A
   timeout, cancellation or revocation after the process started is
   `outcome_unknown` for operations with effects and `unavailable` for
-  `describe`, `recall`, `inspect`, `lifecycle` and `operation_status`.
+  `describe`, `recall`, `inspect` and `lifecycle`.
 - Results pass the scope, receipt and content checks Otto applies to every
   memory service.
 

@@ -12,30 +12,13 @@ use std::{
 };
 
 use otto_core::{memory::*, operation::OperationControl};
-use sha2::{Digest, Sha256};
 
 use super::{
     GuardField, GuardInput,
     guard::{ContentGuard, DefaultGuard},
 };
-use otto_platform::hex::to_hex;
 
-const MAX_PREPARED: usize = 64;
-
-/// Durable application state established by the host approval domain.
-/// Recovery defaults to refusing another submission. `NotStarted` requires
-/// positive evidence that the approved operation was never submitted.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
-pub enum PreparationRecovery {
-    NotStarted,
-    #[default]
-    Attempted,
-}
-
-struct PreparedEntry {
-    snapshot: PreparedChanges,
-    attempted: bool,
-}
+const MAX_CORRELATIONS: usize = 64;
 
 pub struct Client {
     service: Arc<dyn MemoryService>,
@@ -43,7 +26,6 @@ pub struct Client {
     mode: AuthorizationMode,
     grant: Option<LearningGrant>,
     guard: Arc<dyn ContentGuard>,
-    prepared: Mutex<BTreeMap<String, PreparedEntry>>,
     correlations: Mutex<BTreeMap<String, String>>,
     provider_shutdown: bool,
     closed: AtomicBool,
@@ -60,7 +42,6 @@ impl Client {
             mode: AuthorizationMode::ReviewedChanges,
             grant: None,
             guard: Arc::new(DefaultGuard),
-            prepared: Mutex::new(BTreeMap::new()),
             correlations: Mutex::new(BTreeMap::new()),
             provider_shutdown: false,
             closed: AtomicBool::new(false),
@@ -284,7 +265,7 @@ impl Client {
             {
                 return Err(err(ErrorKind::Conflict));
             }
-            if correlations.len() == MAX_PREPARED && !correlations.contains_key(operation_ref) {
+            if correlations.len() == MAX_CORRELATIONS && !correlations.contains_key(operation_ref) {
                 // Bounded correlation is only a checking aid, never authority
                 // or a promise that historical operation status is available.
                 correlations.pop_first();
@@ -467,43 +448,6 @@ impl Client {
         )
     }
 
-    pub async fn feedback(
-        &self,
-        request: &FeedbackRequest,
-        control: &dyn OperationControl,
-    ) -> Result<Receipt> {
-        request.validate(&self.description.identity).map_err(safe)?;
-        let capability = self.admit(Operation::Feedback, control)?;
-        let mut effective = request.clone();
-        effective.context = self.effective_context(
-            &request.context,
-            request
-                .references
-                .iter()
-                .map(|reference| reference.scope.clone())
-                .collect(),
-        )?;
-        let request = &effective;
-        if capability
-            .effects
-            .iter()
-            .any(|effect| *effect != Effect::StoreEvidence)
-        {
-            self.direct(&request.context, "feedback", capability)?;
-        } else {
-            self.evidence_scope(&request.context)?;
-        }
-        self.guarded(request)?;
-        self.checked_receipt(
-            &request.context,
-            &request.request_id,
-            self.service
-                .feedback(request, control)
-                .await
-                .map_err(safe)?,
-        )
-    }
-
     pub async fn close(&self, control: &dyn OperationControl) -> Result<()> {
         self.closed.store(true, Ordering::SeqCst);
         self.close_result
@@ -525,13 +469,6 @@ impl Client {
             .await
             .clone()
     }
-}
-
-/// Canonical snapshot equality digest for the host's durable approval subject.
-/// Possessing this value does not grant permission to apply the snapshot.
-pub fn prepared_digest(snapshot: &PreparedChanges) -> Result<String> {
-    let bytes = serde_json::to_vec(snapshot).map_err(|_| err(ErrorKind::InvalidInput))?;
-    Ok(to_hex(&Sha256::digest(bytes)))
 }
 
 fn err(kind: ErrorKind) -> Error {
@@ -579,8 +516,6 @@ fn guard_fields(value: &serde_json::Value, name: &str, fields: &mut Vec<GuardFie
         _ => {}
     }
 }
-
-mod prepared;
 
 #[cfg(test)]
 mod tests;

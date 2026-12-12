@@ -40,14 +40,10 @@ service and from an unverified deployment guarantee.
 | `describe` | Read the bound service's contract | Identity, contract version, capabilities and guarantees | Yes |
 | `recall` | Obtain context for the current task | Consumable items, references, provenance and coverage | Yes |
 | `observe` | Submit interaction or task evidence | Receipt; memory formation is not guaranteed | No |
-| `remember` | Express information to create or correct | Receipt, or a prepared change set through `prepare` | No |
+| `remember` | Express information to create or correct | Receipt | No |
 | `forget` | Forget identified items, sources or an authorized scope | Receipt and actual coverage | No |
 | `inspect` | Get an item, list items or read service state | A bounded management projection | No |
 | `lifecycle` | Read the current state of records recalled earlier | Per record: state, revision and, for a superseded record, the replacement id. Read-only, declares no effects | No |
-| `feedback` | Report usefulness, incorrectness or obsolescence | Receipt describing the signal's effects | No |
-| `prepare` | Prepare a supported mutating request for review | Reviewable changes and a bound preparation reference | No |
-| `apply` | Apply an approved preparation | Execution receipt | No |
-| `operation_status` | Follow a service operation reference | Updated receipt | No |
 
 These are service operations, not necessarily model-callable tools. Capability
 declarations alone never create a user-facing or model-callable capability.
@@ -140,9 +136,8 @@ Otto checks these effects before submitting a request.
 This is the default mode of a client without a learning grant. Model and
 extractor requests cannot directly authorize final memory mutations.
 
-A supported path either prepares reviewable final changes for `apply`, or
-guarantees that an approved direct operation performs only the specified
-changes. Related semantic modifications must be included in those changes;
+A supported path guarantees that an approved direct operation performs only
+the specified changes. Related semantic modifications must be included in those changes;
 index/representation maintenance may follow only the declared allowed effects.
 Source scope, targets, preconditions and effects are bound to the approval.
 Changed or expired preparations require a new review.
@@ -203,14 +198,7 @@ binding, not its memories. Service shutdown releases owned resources and
 preserves references to accepted work whose completion is still pending or
 unknown; it does not promise to cancel remote background processing.
 
-The host client keeps up to 64 reviewed preparations. An apply atomically
-claims one attempt before calling the service; pending, partial, unknown and
-failed outcomes do not make that preparation replayable. A trusted host can
-persist a snapshot and its digest, then restore it with authenticated human
-context and `PreparationRecovery`. Recovery defaults to `Attempted`;
-`NotStarted` requires durable host evidence that no attempt occurred. A digest
-checks equality, not human approval. Service idempotency claims do not silently
-enable retries. Borrowed-provider close releases only the client, while an
+Service idempotency claims do not silently enable retries. Borrowed-provider close releases only the client, while an
 owned-provider close reports its actual shutdown result.
 
 ## Forgetting
@@ -258,8 +246,8 @@ credentials or live provider calls. It covers:
 The plugin memory source and an injected service use the same neutral port for
 agent recall. Their context is always reference material, and metadata cannot
 promote a standing rule. A service in ReviewedChanges mode exposes read tools.
-Prepared-change review and apply are available to its trusted Rust host, and
-Otto provides no frontend review flow. In explicitly delegated mode, supported
+Otto sends no `prepare`, `apply`, `feedback` or `operation_status`
+operation and provides no frontend review flow. In explicitly delegated mode, supported
 `remember` and retrieval-suppression `forget` tools return actual service
 receipts. The Rust session's `memory_service()` and `memory_context(origin)`
 expose neutral inspection and management. History, change feeds, import and

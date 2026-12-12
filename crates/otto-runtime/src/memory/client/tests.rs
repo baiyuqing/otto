@@ -26,7 +26,7 @@ impl Fake {
                     let mut capability = Capability::new(operation);
                     capability.supports_reviewed_changes = true;
                     capability.supports_delegated_learning = true;
-                    if matches!(operation, Operation::Remember | Operation::Apply) {
+                    if matches!(operation, Operation::Remember) {
                         capability.effects = vec![Effect::ChangeMemory];
                     }
                     capability
@@ -113,34 +113,6 @@ impl MemoryService for Fake {
         Ok(self.receipt(&request.request_id))
     }
     async fn observe(&self, request: &ObserveRequest, _: &dyn OperationControl) -> Result<Receipt> {
-        self.calls.fetch_add(1, Ordering::SeqCst);
-        Ok(self.receipt(&request.request_id))
-    }
-    async fn prepare(
-        &self,
-        request: &PrepareRequest,
-        _: &dyn OperationControl,
-    ) -> Result<PreparedChanges> {
-        self.calls.fetch_add(1, Ordering::SeqCst);
-        let MutatingRequest::Remember(remember) = &request.operation else {
-            return Err(err(ErrorKind::Unsupported));
-        };
-        Ok(PreparedChanges {
-            reference: "prepared-1".into(),
-            context: remember.context.clone(),
-            changes: vec![Change {
-                action: ChangeAction::Create,
-                target: None,
-                content: Some(remember.content.clone()),
-                scope: remember.context.write_scope.clone().unwrap(),
-                sources: vec![],
-                metadata: remember.metadata.clone(),
-            }],
-            effects: vec![Effect::ChangeMemory],
-            expires_at: None,
-        })
-    }
-    async fn apply(&self, request: &ApplyRequest, _: &dyn OperationControl) -> Result<Receipt> {
         self.calls.fetch_add(1, Ordering::SeqCst);
         Ok(self.receipt(&request.request_id))
     }
@@ -360,64 +332,6 @@ async fn validates_returned_scopes_and_rejects_secrets() {
         ErrorKind::Rejected
     );
     assert_eq!(fake.calls.load(Ordering::SeqCst), 1);
-}
-
-#[tokio::test]
-async fn application_binds_original_snapshot_and_consumes_completed_reference() {
-    let fake = Arc::new(Fake::new(&[Operation::Prepare, Operation::Apply]));
-    let client = Client::new(fake.clone()).unwrap();
-    let token = CancellationToken::new();
-    let snapshot = client
-        .prepare(
-            &PrepareRequest {
-                operation: MutatingRequest::Remember(remember(Origin::Model)),
-            },
-            &token,
-        )
-        .await
-        .unwrap();
-    let apply = ApplyRequest {
-        context: context(Origin::Human),
-        request_id: "a1".into(),
-        preparation: snapshot.reference.clone(),
-    };
-    let mut changed = snapshot.clone();
-    changed.changes[0].content = Some(Content::Text("changed after review".into()));
-    assert_eq!(
-        client
-            .apply(&changed, &apply, &token)
-            .await
-            .unwrap_err()
-            .kind,
-        ErrorKind::Conflict
-    );
-    assert_eq!(fake.calls.load(Ordering::SeqCst), 1);
-    client.apply(&snapshot, &apply, &token).await.unwrap();
-    assert_eq!(
-        client
-            .apply(&snapshot, &apply, &token)
-            .await
-            .unwrap_err()
-            .kind,
-        ErrorKind::Conflict
-    );
-    assert_eq!(fake.calls.load(Ordering::SeqCst), 2);
-    client
-        .restore_prepared(
-            snapshot.clone(),
-            &context(Origin::Human),
-            "incorrect-digest",
-            PreparationRecovery::default(),
-        )
-        .unwrap_err();
-    client
-        .restore_prepared(
-            snapshot.clone(),
-            &context(Origin::Human),
-            &prepared_digest(&snapshot).unwrap(),
-            PreparationRecovery::default(),
-        )
-        .unwrap();
 }
 
 #[tokio::test]

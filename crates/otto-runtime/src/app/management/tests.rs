@@ -82,14 +82,14 @@ async fn controller_with_service(service: Arc<Recorder>) -> crate::app::Controll
         namespace: "workspace".into(),
         id: "w1".into(),
     };
-    let extension = crate::runtime::wiring::MemoryExtension::new(
+    let mut extension = crate::runtime::wiring::MemoryExtension::new(
         service,
         port::Scope {
             namespace: "user".into(),
             id: "u1".into(),
         },
-    )
-    .with_organization("acme");
+    );
+    extension.organization_id = Some("acme".into());
     builder.shared_mut().memory = crate::runtime::wiring::MemoryWiring {
         client: Some(Arc::new(extension.client().unwrap())),
         extension: Some(extension),

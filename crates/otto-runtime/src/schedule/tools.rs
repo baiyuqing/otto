@@ -76,22 +76,6 @@ impl Context {
     }
 }
 
-pub fn definitions() -> Vec<ToolDefinition> {
-    vec![
-        schedule_definition(),
-        list_definition(),
-        cancel_definition(),
-    ]
-}
-
-pub fn tools(context: &Context) -> Vec<Box<dyn Tool + Send + Sync>> {
-    vec![
-        Box::new(ScheduleTool(context.clone(), None)),
-        Box::new(ListTool(context.clone())),
-        Box::new(CancelTool(context.clone())),
-    ]
-}
-
 pub(crate) fn tools_with_session(
     context: &Context,
     session: Arc<dyn otto_session::SessionHandle>,

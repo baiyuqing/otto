@@ -60,34 +60,6 @@ pub trait MemoryService: Send + Sync {
     ) -> Result<LifecycleResult> {
         Err(Error::new(ErrorKind::Unsupported))
     }
-    async fn feedback(
-        &self,
-        _request: &FeedbackRequest,
-        _control: &dyn OperationControl,
-    ) -> Result<Receipt> {
-        Err(Error::new(ErrorKind::Unsupported))
-    }
-    async fn prepare(
-        &self,
-        _request: &PrepareRequest,
-        _control: &dyn OperationControl,
-    ) -> Result<PreparedChanges> {
-        Err(Error::new(ErrorKind::Unsupported))
-    }
-    async fn apply(
-        &self,
-        _request: &ApplyRequest,
-        _control: &dyn OperationControl,
-    ) -> Result<Receipt> {
-        Err(Error::new(ErrorKind::Unsupported))
-    }
-    async fn operation_status(
-        &self,
-        _request: &OperationStatusRequest,
-        _control: &dyn OperationControl,
-    ) -> Result<Receipt> {
-        Err(Error::new(ErrorKind::Unsupported))
-    }
     /// Releases local resources without deleting memory or asserting that
     /// accepted remote work has stopped. Closing must preserve pending handles.
     async fn close(&self, _control: &dyn OperationControl) -> Result<()> {

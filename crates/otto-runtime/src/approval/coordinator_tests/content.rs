@@ -6,14 +6,10 @@ use super::*;
 const SYNTHETIC_APPROVAL_TEXT: &str = "Authorization: Bearer synthetic-approval-header\napi_key=synthetic-approval-assignment\n[REDACTED]\nsynthetic-exact-approval-value";
 
 #[test]
-#[allow(deprecated)]
 fn approval_content_and_feedback_are_not_secret_scanned_and_policy_still_applies() {
     let dir = tempfile::tempdir().unwrap();
     let path = dir.path().join("approvals.db");
     let service = Service::open(&path).unwrap();
-    service
-        .protect_secrets(&["synthetic-exact-approval-value".into()])
-        .unwrap();
     for (mode, authorization_state) in [
         (ApprovalMode::Manual, State::Pending),
         (ApprovalMode::Auto, State::Pending),
@@ -114,12 +110,8 @@ impl ReviewProvider for ContentReviewer {
 }
 
 #[tokio::test]
-#[allow(deprecated)]
 async fn review_context_hydrated_details_and_reviewer_reason_are_not_secret_scanned() {
     let service = Service::in_memory().unwrap();
-    service
-        .protect_secrets(&["synthetic-exact-approval-value".into()])
-        .unwrap();
     service
         .register_reviewer(
             &scope().workspace,

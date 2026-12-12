@@ -353,8 +353,17 @@ prompt instructs the model to answer a denied read outside the workspace by
 requesting a persistent read grant with Bash's `sandbox_read_path` argument, and a denied write to `.git` metadata or
 outside the workspace by requesting `require_escalated`.
 
-When a listed denial has a `file-read` operation, the section ends with the line
-`hint: a denied read is on the sandbox read denylist; request a persistent exception with sandbox_read_path, or an elevated run with sandbox_permissions`.
+After the list, the section has the line:
+
+`note: denials can include harmless probes; compare exit status and stderr with the denied target before requesting more access.`
+
+A tool can probe a path, fall back and still succeed or fail for another
+reason, so compare the exit status and stderr with the listed target before
+requesting more access.
+
+When a listed denial has a `file-read` operation, the section ends with the line:
+
+`hint: if a denied read on the sandbox read denylist blocked the task, request a persistent exception with sandbox_read_path; do not escalate for an incidental probe`
 
 Limits:
 

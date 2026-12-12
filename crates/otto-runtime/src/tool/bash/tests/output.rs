@@ -368,3 +368,17 @@ async fn the_model_and_the_transcript_receive_the_same_bounded_output() {
     assert!(result.persisted.is_none());
     assert!(!workspace.root().join(".otto").exists());
 }
+
+/// The manual quotes the denial note and the read-denial hint; a change to
+/// either text must change the manual in the same commit.
+#[test]
+fn the_manual_quotes_the_denial_texts_exactly() {
+    let manual = std::fs::read_to_string(
+        std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../docs/manual/shell-sandbox.md"),
+    )
+    .expect("shell sandbox manual");
+    let manual = manual.split_whitespace().collect::<Vec<_>>().join(" ");
+    for text in [execute::DENIAL_NOTE, execute::READ_DENIAL_HINT] {
+        assert!(manual.contains(text), "manual does not quote: {text}");
+    }
+}

@@ -109,8 +109,11 @@ impl DriverMode {
 /// How the child may reach the filesystem.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum FilesystemMode {
-    /// Reads are confined to reviewed roots; writes to the workspace and the
-    /// private state directories.
+    /// Reads are allowed everywhere except the read denylist (the built-in
+    /// credential and personal-data paths, `deny_read_paths` and the private
+    /// state roots), less the `read_paths` exceptions. Writes are confined to
+    /// the workspace, the admitted worktrees and the private state
+    /// directories.
     WorkspaceWrite,
     /// No filesystem confinement at all.
     Unconfined,

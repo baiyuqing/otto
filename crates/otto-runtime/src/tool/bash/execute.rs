@@ -126,7 +126,8 @@ impl BashTool {
             if status.denials_omitted > 0 {
                 denied.push_str(&format!("[{} more omitted]\n", status.denials_omitted));
             }
-            denied.push_str("note: denials can include harmless probes; compare exit status and stderr with the denied target before requesting more access.\n");
+            denied.push_str(DENIAL_NOTE);
+            denied.push('\n');
             if status
                 .denials
                 .iter()
@@ -156,8 +157,19 @@ impl BashTool {
     }
 }
 
-/// Appended to the `sandbox_denied:` section when a read was denied.
-const READ_DENIAL_HINT: &str = "hint: if a denied read on the sandbox read denylist blocked the task, request a persistent exception with sandbox_read_path; do not escalate for an incidental probe";
+/// Closes every non-empty `sandbox_denied:` list. The manual quotes it.
+pub(super) const DENIAL_NOTE: &str = concat!(
+    "note: denials can include harmless probes; ",
+    "compare exit status and stderr with the denied target before requesting more access."
+);
+
+/// Appended to the `sandbox_denied:` section when a read was denied. The
+/// manual quotes it.
+pub(super) const READ_DENIAL_HINT: &str = concat!(
+    "hint: if a denied read on the sandbox read denylist blocked the task, ",
+    "request a persistent exception with sandbox_read_path; ",
+    "do not escalate for an incidental probe"
+);
 
 impl BashTool {
     /// The refusal text when `canonical_path` is not covered by the read

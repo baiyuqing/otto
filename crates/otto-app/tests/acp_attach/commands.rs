@@ -42,7 +42,6 @@ fn a_relay_advertises_commands_and_runs_context_and_compact_on_serve() {
             "model",
             "context",
             "compact",
-            "memory",
             "remember",
             "steer",
             "queue",

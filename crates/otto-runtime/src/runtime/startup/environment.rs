@@ -83,7 +83,7 @@ pub fn resolve_home_for(lookup: &EnvironmentLookup) -> Result<String, String> {
     resolve_home(lookup)
 }
 
-/// The `otto memory` flag grammar names its own config path, so it cannot
+/// Subcommands such as `otto mcp` name their own config path, so they cannot
 /// build a `CliOptions`.
 pub fn load_config_for(
     config_path: &str,

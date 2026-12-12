@@ -96,13 +96,6 @@ pub(super) fn available_commands() -> SessionUpdate {
             UnstructuredCommandInput::new("optional focus"),
         )),
         AvailableCommand::new(
-            "memory",
-            "Inspect, search, review or change memory; records a local command receipt",
-        )
-        .input(AvailableCommandInput::Unstructured(
-            UnstructuredCommandInput::new("subcommand and parameters"),
-        )),
-        AvailableCommand::new(
             "remember",
             "Remember a record; records a local command receipt",
         )
@@ -335,12 +328,11 @@ mod tests {
         assert!(commands[1].get("input").is_none());
         assert_eq!(commands[2]["name"], "compact");
         assert_eq!(commands[2]["input"]["hint"], "optional focus");
-        assert_eq!(commands[3]["name"], "memory");
-        assert_eq!(commands[4]["name"], "remember");
-        assert_eq!(commands[5]["name"], "steer");
-        assert_eq!(commands[6]["name"], "queue");
-        assert_eq!(commands[7]["name"], "permissions");
-        assert_eq!(commands.len(), 8);
+        assert_eq!(commands[3]["name"], "remember");
+        assert_eq!(commands[4]["name"], "steer");
+        assert_eq!(commands[5]["name"], "queue");
+        assert_eq!(commands[6]["name"], "permissions");
+        assert_eq!(commands.len(), 7);
         assert!(commands.iter().all(|command| command["name"] != "auto"));
         for alias in ["/auto off", "/auto", "/permissions off"] {
             assert!(

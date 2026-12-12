@@ -179,7 +179,6 @@ fn session_new_and_load_are_followed_by_the_command_list() {
             &json!("model"),
             &json!("context"),
             &json!("compact"),
-            &json!("memory"),
             &json!("remember"),
             &json!("steer"),
             &json!("queue"),

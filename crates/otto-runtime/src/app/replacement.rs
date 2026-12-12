@@ -194,7 +194,7 @@ async fn attach_runner(
     session: SharedSession,
     runtime: &Runtime,
 ) -> Result<Current, String> {
-    let runner = match builder.build_runner_quiet(&session, runtime).await {
+    let runner = match builder.build_runner(&session, runtime).await {
         Ok(runner) => Arc::new(runner),
         Err(error) => {
             let _ = session.close();

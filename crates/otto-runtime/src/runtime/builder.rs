@@ -61,10 +61,11 @@ mod memory_session;
 mod provider_client;
 mod runner;
 mod runner_assembly;
+pub use runner_assembly::RunnerBuild;
 mod runner_authorization;
 mod runner_budget;
-mod runner_entry;
 mod runner_images;
+mod runner_tools;
 mod session_lifecycle;
 mod shared_session;
 

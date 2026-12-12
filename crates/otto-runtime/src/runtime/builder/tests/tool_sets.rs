@@ -15,7 +15,14 @@ async fn runner_build_writes_discovery_warnings_to_the_supplied_sink() {
     let session = SharedSession::memory(Header::default());
     let mut warnings = std::io::Cursor::new(Vec::new());
     builder
-        .build_runner_with_warnings(&session, &runtime(), &mut warnings)
+        .build_runner_with(
+            &session,
+            &runtime(),
+            RunnerBuild {
+                warnings: Some(&mut warnings),
+                ..RunnerBuild::default()
+            },
+        )
         .await
         .expect("runner");
 
@@ -193,7 +200,14 @@ async fn build_runner_without_mcp_reports_connecting_and_skips_mcp_tools() {
     };
     let session = SharedSession::memory(Header::default());
     let (runner, _) = builder
-        .build_runner_without_mcp_with_trace(&session, &runtime(), false)
+        .build_runner_with(
+            &session,
+            &runtime(),
+            RunnerBuild {
+                connect_mcp: false,
+                ..RunnerBuild::default()
+            },
+        )
         .await
         .expect("runner");
 

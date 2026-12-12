@@ -658,7 +658,7 @@ async fn load_workspace_binds_a_delivery_worktree_as_its_own_file_root() {
     .expect("runtime");
     let session = builder.create_session(&runtime).expect("delivery session");
     let runner = builder
-        .build_runner_quiet(&session, &runtime)
+        .build_runner(&session, &runtime)
         .await
         .expect("delivery runner");
     assert_eq!(

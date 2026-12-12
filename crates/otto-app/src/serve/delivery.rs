@@ -417,7 +417,7 @@ impl DeliveryService {
             .map_err(|error| error.to_string())?;
         let runner = Arc::new(
             builder
-                .build_runner_quiet(&session, &runtime)
+                .build_runner(&session, &runtime)
                 .await
                 .map_err(|error| error.to_string())?,
         );

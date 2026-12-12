@@ -39,7 +39,7 @@ use otto_runtime::app::{Controller, PROMPT_ACTIVE};
 use crate::terminal::cli::repl::{self, Repl};
 use otto_runtime::runtime::SESSION_OPERATION_UNAVAILABLE;
 use otto_runtime::runtime::boundary;
-use otto_runtime::runtime::builder::{Builder, SharedSession};
+use otto_runtime::runtime::builder::{Builder, RunnerBuild, SharedSession};
 use otto_runtime::runtime::startup::{
     self, EnvironmentLookup, capture_environment, environment_lookup, redact_with, resolve_home,
 };

@@ -222,3 +222,93 @@ impl Builder {
         ))
     }
 }
+
+impl Builder {
+    /// The provider client for `runtime`; `Unavailable` when the redaction
+    /// boundary is closed.
+    pub(super) fn provider_client(&self, runtime: &Runtime) -> Result<ProviderClient, BuildError> {
+        #[cfg(any(test, feature = "test-support"))]
+        if let Some((_, provider)) = TEST_PROVIDERS
+            .lock()
+            .unwrap_or_else(|p| p.into_inner())
+            .iter()
+            .find(|(home, _)| *home == self.home)
+        {
+            return Ok(ProviderClient::Scripted(provider.clone()));
+        }
+        Ok(if !self.boundary_allows_dynamic(Some(runtime)) {
+            ProviderClient::Unavailable
+        } else if runtime.provider_type == otto_core::config::PROVIDER_CLAUDE {
+            ProviderClient::Claude {
+                client: {
+                    let client = crate::provider::claude::Client::new_trusted(
+                        runtime
+                            .endpoint
+                            .as_ref()
+                            .ok_or_else(|| "missing trusted provider endpoint".to_string())?,
+                        &runtime.api_key,
+                        &runtime.api_version,
+                        &runtime.workspace_id,
+                    );
+                    Arc::new(match missing_credential_message(runtime) {
+                        Some(message) => client.with_missing_credential(&message),
+                        None => client,
+                    })
+                },
+                timeout: runtime.resilience.deadlines.provider_timeout,
+                cancellation_grace: runtime.resilience.deadlines.cancellation_grace,
+            }
+        } else if runtime.provider_type == otto_core::config::PROVIDER_CHATGPT {
+            ProviderClient::ChatGpt {
+                client: Arc::new(
+                    chatgpt_client(
+                        &self.auth_path,
+                        &self.auth_credentials,
+                        self.auth_credentials_loaded,
+                    )?
+                    .with_catalog_cache(
+                        std::path::Path::new(&self.home).join(".otto/cache/chatgpt-models.json"),
+                    )
+                    .with_hosted_web_search(self.hosted_search(Some(runtime))),
+                ),
+                timeout: runtime.resilience.deadlines.provider_timeout,
+                cancellation_grace: runtime.resilience.deadlines.cancellation_grace,
+            }
+        } else {
+            ProviderClient::Compat {
+                client: {
+                    let client = Client::new_trusted(
+                        runtime
+                            .endpoint
+                            .as_ref()
+                            .ok_or_else(|| "missing trusted provider endpoint".to_string())?,
+                        &runtime.api_key,
+                    );
+                    Arc::new(match missing_credential_message(runtime) {
+                        Some(message) => client.with_missing_credential(&message),
+                        None => client,
+                    })
+                },
+                timeout: runtime.resilience.deadlines.provider_timeout,
+                cancellation_grace: runtime.resilience.deadlines.cancellation_grace,
+            }
+        })
+    }
+}
+
+/// The request-time error for a provider with no API key bound, naming only the
+/// variable (never a value) and both recovery paths.
+pub(crate) fn missing_credential_message(runtime: &Runtime) -> Option<String> {
+    if !runtime.api_key.is_empty() {
+        return None;
+    }
+    let variable = if runtime.api_key_env.is_empty() {
+        otto_core::config::providers::FALLBACK_API_KEY_ENV
+    } else {
+        runtime.api_key_env.as_str()
+    };
+    Some(format!(
+        "missing api key for provider \"{}\": set {variable} and restart Otto, or switch to a model whose provider has credentials (for example with /model)",
+        runtime.provider_name
+    ))
+}

@@ -611,15 +611,19 @@ pub async fn run_process(
         && builder.mcp.enabled
         && builder.mcp.servers.iter().any(|server| server.enabled);
     let trace_runner_build = startup_trace.is_enabled();
-    let runner_result = if background_mcp {
-        builder
-            .build_runner_without_mcp_with_trace(&initial_session, &resolved, trace_runner_build)
-            .await
-    } else {
-        builder
-            .build_runner_with_trace(&initial_session, &resolved, trace_runner_build)
-            .await
-    };
+    let mut build_warnings = std::io::stderr();
+    let runner_result = builder
+        .build_runner_with(
+            &initial_session,
+            &resolved,
+            RunnerBuild {
+                connect_mcp: !background_mcp,
+                trace: trace_runner_build,
+                warnings: Some(&mut build_warnings),
+                ..RunnerBuild::default()
+            },
+        )
+        .await;
     let (runner, runner_trace) = match runner_result {
         Ok(runner) => runner,
         Err(message) => {

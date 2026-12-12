@@ -1,0 +1,81 @@
+//! Builder tool sets: plugin hooks, built-in file tools and web tools.
+
+use super::*;
+
+impl Builder {
+    pub(crate) fn plugin_runtime(
+        &self,
+        snapshot: &crate::plugin::Snapshot,
+        secrets: &[String],
+    ) -> Result<Arc<crate::plugin::hooks::Runtime>, String> {
+        let mut package_environment = std::collections::BTreeMap::new();
+        for installed in snapshot.packages.iter().filter(|p| p.trusted) {
+            let bound = crate::plugin::runtime::package_environment(
+                &self.config,
+                &installed.name,
+                &self.environment,
+            )?;
+            if !bound.is_empty() {
+                package_environment.insert(installed.name.clone(), bound);
+            }
+        }
+        crate::plugin::hooks::Runtime::new(
+            snapshot,
+            Path::new(&self.home),
+            &self.config.hooks,
+            crate::plugin::hooks::Execution {
+                executor: self.command_executor.clone(),
+                environment: self.sandbox_environment.clone().unwrap_or_default(),
+                package_environment,
+                workspace: self.workspace.root().into(),
+                guard: crate::tool::project_guard::Guard::for_config(
+                    &self.config,
+                    &self.home,
+                    &self.workspace_path,
+                ),
+                secrets: secrets.to_vec(),
+                logger: self.logger.clone(),
+            },
+        )
+    }
+
+    pub(crate) fn builtin_file_tools(&self, max_output: usize) -> Vec<Box<dyn Tool + Send + Sync>> {
+        vec![
+            Box::new(read::ReadTool::new(Arc::clone(&self.workspace), max_output)),
+            Box::new(write::WriteTool::new(Arc::clone(&self.workspace))),
+            Box::new(edit::EditTool::new(Arc::clone(&self.workspace))),
+        ]
+    }
+
+    /// The web tools: `web_fetch` and `web_search`; the search backend is
+    /// chosen from the environment. `secrets` are values a URL or query may not contain.
+    pub(crate) fn web_tools(
+        &self,
+        max_output: usize,
+        secrets: &[String],
+        runtime: Option<&Runtime>,
+    ) -> Vec<Box<dyn Tool + Send + Sync>> {
+        crate::tool::web::tools(
+            &self.web,
+            max_output,
+            self.web_network_denied(),
+            secrets,
+            &|name| self.environment.get(name).cloned(),
+            self.hosted_search(runtime),
+        )
+    }
+
+    fn web_network_denied(&self) -> bool {
+        self.planned_sandbox_info().network == SandboxNetwork::Denied
+    }
+
+    /// Whether the model provider runs web searches itself: the `chatgpt`
+    /// provider's hosted `web_search`, used when no Google or Brave key is
+    /// configured and `[sandbox].network` is not `deny`. The hosted search
+    /// runs at OpenAI, outside Otto's host approvals.
+    pub(crate) fn hosted_search(&self, runtime: Option<&Runtime>) -> bool {
+        runtime.is_some_and(|runtime| runtime.provider_type == otto_core::config::PROVIDER_CHATGPT)
+            && !self.web_network_denied()
+            && crate::tool::web::search_is_keyless(&|name| self.environment.get(name).cloned())
+    }
+}

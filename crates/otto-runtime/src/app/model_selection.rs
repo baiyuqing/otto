@@ -83,7 +83,7 @@ impl Controller {
             runtime.thinking = normalize_thinking_arg(thinking);
             (current.session.clone(), runtime)
         };
-        let runner = Arc::new(self.builder.build_runner_quiet(&session, &runtime).await?);
+        let runner = Arc::new(self.builder.build_runner(&session, &runtime).await?);
         session
             .update_thinking_level(&runtime.thinking)
             .map_err(|error| self.builder.redact_error(&error, Some(&runtime)))?;

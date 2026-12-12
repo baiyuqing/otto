@@ -9,12 +9,12 @@ async fn two_runner_builds_on_one_session_share_its_resources() {
     let session = SharedSession::memory(Header::default());
 
     let first = builder
-        .build_runner_quiet(&session, &runtime())
+        .build_runner(&session, &runtime())
         .await
         .expect("first runner");
     let resources_first = session.resources().expect("resources after first build");
     let second = builder
-        .build_runner_quiet(&session, &runtime())
+        .build_runner(&session, &runtime())
         .await
         .expect("second runner");
     let resources_second = session.resources().expect("resources after second build");
@@ -41,11 +41,11 @@ async fn two_sessions_of_one_builder_own_separate_resources() {
     let session_b = SharedSession::memory(Header::default());
 
     let runner_a = builder
-        .build_runner_quiet(&session_a, &runtime())
+        .build_runner(&session_a, &runtime())
         .await
         .expect("runner a");
     let runner_b = builder
-        .build_runner_quiet(&session_b, &runtime())
+        .build_runner(&session_b, &runtime())
         .await
         .expect("runner b");
 
@@ -73,7 +73,7 @@ async fn dropping_the_session_and_runner_releases_the_transcript() {
     let transcript = Arc::downgrade(session.handle());
 
     let runner = builder
-        .build_runner_quiet(&session, &runtime())
+        .build_runner(&session, &runtime())
         .await
         .expect("runner");
     runner.close();
@@ -111,7 +111,7 @@ async fn a_first_runner_without_a_subagent_executor_still_creates_the_task_regis
     let provider_guard = ProviderGuard(home);
 
     let scripted = builder
-        .build_runner_quiet(&session, &runtime())
+        .build_runner(&session, &runtime())
         .await
         .expect("scripted runner");
     let tasks_first = session
@@ -120,7 +120,7 @@ async fn a_first_runner_without_a_subagent_executor_still_creates_the_task_regis
         .expect("task registry created by a runner without an executor");
     drop(provider_guard);
     let provider_backed = builder
-        .build_runner_quiet(&session, &runtime())
+        .build_runner(&session, &runtime())
         .await
         .expect("provider-backed runner");
 
@@ -160,7 +160,7 @@ async fn second_runner_build_spawns_no_further_mcp_server_process() {
     let session = SharedSession::memory(Header::default());
 
     let first = builder
-        .build_runner_quiet(&session, &runtime())
+        .build_runner(&session, &runtime())
         .await
         .expect("first runner");
     // One connect may spawn the server more than once (the protocol probe
@@ -168,7 +168,7 @@ async fn second_runner_build_spawns_no_further_mcp_server_process() {
     let starts_after_first = std::fs::read_to_string(&start_log).expect("start log");
     assert!(starts_after_first.lines().count() >= 1);
     let second = builder
-        .build_runner_quiet(&session, &runtime())
+        .build_runner(&session, &runtime())
         .await
         .expect("second runner");
 

@@ -57,7 +57,7 @@ impl Controller {
             .as_ref()
             .map(|current| current.session.clone())
             .ok_or_else(|| CLOSED.to_string())?;
-        let runner = Arc::new(self.builder.build_runner_quiet(&session, &runtime).await?);
+        let runner = Arc::new(self.builder.build_runner(&session, &runtime).await?);
         if let Err(error) = self.builder.update_session_runtime(&session, &runtime) {
             runner.close();
             return Err(error);

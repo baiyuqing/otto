@@ -4,6 +4,98 @@ use otto_core::agent::context_report::PromptPartKind;
 
 use super::*;
 
+/// Options of [`Builder::build_runner_with`]. The default is the quiet build
+/// of a parent runner: MCP connects, parent-only tools are present, no build
+/// trace is kept and non-fatal warnings are discarded.
+pub struct RunnerBuild<'a> {
+    /// Connect the configured MCP servers during the build. When false the
+    /// servers are reported as connecting and the caller connects them later.
+    pub connect_mcp: bool,
+    /// Include the frontend parent-only tools (such as cross-workspace
+    /// delivery). The internal workflow runner leaves them out.
+    pub parent_tools: bool,
+    /// Return the elapsed time of each build phase.
+    pub trace: bool,
+    /// Receives non-fatal discovery and MCP warnings; `None` discards them.
+    pub warnings: Option<&'a mut (dyn std::io::Write + Send)>,
+}
+
+impl Default for RunnerBuild<'_> {
+    fn default() -> Self {
+        Self {
+            connect_mcp: true,
+            parent_tools: true,
+            trace: false,
+            warnings: None,
+        }
+    }
+}
+
+impl Builder {
+    /// Composes one runnable agent without writing diagnostics to the process
+    /// terminal.
+    ///
+    /// An interactive frontend must not let a background or replacement build
+    /// write ordinary text while the TUI has an alternate screen active:
+    /// stdout and stderr commonly share the same terminal. A caller that
+    /// wants the warnings uses [`Self::build_runner_with`].
+    pub async fn build_runner(
+        &self,
+        session: &SharedSession,
+        runtime: &Runtime,
+    ) -> Result<Runner, BuildError> {
+        self.build_runner_with(session, runtime, RunnerBuild::default())
+            .await
+            .map(|(runner, _)| runner)
+    }
+
+    /// Composes one runnable agent as `options` select, and returns the build
+    /// phase timings when `options.trace` is set (empty otherwise).
+    pub async fn build_runner_with(
+        &self,
+        session: &SharedSession,
+        runtime: &Runtime,
+        options: RunnerBuild<'_>,
+    ) -> Result<(Runner, Vec<(&'static str, Duration)>), BuildError> {
+        let mut discarded = std::io::sink();
+        let warnings: &mut (dyn std::io::Write + Send) = match options.warnings {
+            Some(warnings) => warnings,
+            None => &mut discarded,
+        };
+        self.build_runner_inner(
+            session,
+            runtime,
+            options.trace.then(BuildTrace::new),
+            options.connect_mcp,
+            options.parent_tools,
+            warnings,
+        )
+        .await
+    }
+
+    /// Composes the internal owner runner for durable workflows. Frontend
+    /// parent-only tools (such as cross-workspace delivery) are intentionally
+    /// absent: a workflow runtime is not a user parent session.
+    pub(crate) async fn build_workflow_runner(
+        &self,
+        session: &SharedSession,
+        runtime: &Runtime,
+        warnings: &mut (dyn std::io::Write + Send),
+    ) -> Result<Runner, BuildError> {
+        self.build_runner_with(
+            session,
+            runtime,
+            RunnerBuild {
+                parent_tools: false,
+                warnings: Some(warnings),
+                ..RunnerBuild::default()
+            },
+        )
+        .await
+        .map(|(runner, _)| runner)
+    }
+}
+
 impl Builder {
     pub(super) async fn build_runner_inner(
         &self,

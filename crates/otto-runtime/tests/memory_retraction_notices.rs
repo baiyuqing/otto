@@ -15,10 +15,9 @@ use fake_memory::FakeMemory;
 use chrono::Utc;
 use otto_core::agent::{Agent, Options};
 use otto_core::config::endpoint::TrustedEndpoint;
-use otto_core::model::ToolDefinition;
-use otto_core::operation::OperationControl;
-use otto_core::tool::{ToolCall, ToolExecution, ToolExecutor, ToolResult};
-use otto_runtime::fixtures::scripted_provider::{Script, serve, text_reply};
+use otto_runtime::fixtures::scripted_provider::{
+    NoTools, Script, message_text, serve_trusted, text_reply,
+};
 use otto_runtime::provider::openaicompat;
 use otto_runtime::runtime::builder::{SessionHandle, SharedSession};
 use otto_session::Store;
@@ -26,19 +25,6 @@ use tokio_util::sync::CancellationToken;
 
 const MARKER_A: &str = "MARKER-notice-a-4e21";
 const MARKER_B: &str = "MARKER-notice-b-97c0";
-
-struct NoTools;
-
-#[async_trait::async_trait]
-impl ToolExecutor for NoTools {
-    fn definitions(&self) -> Vec<ToolDefinition> {
-        Vec::new()
-    }
-
-    async fn execute(&self, call: ToolCall<'_>, _: &dyn OperationControl) -> ToolExecution {
-        ToolExecution::completed(ToolResult::unknown_tool(call.name))
-    }
-}
 
 struct Fixture {
     workspace: tempfile::TempDir,
@@ -49,7 +35,7 @@ struct Fixture {
 
 fn fixture() -> Fixture {
     let workspace = tempfile::tempdir().expect("workspace");
-    let (base_url, provider_requests) = serve(Script {
+    let (endpoint, provider_requests) = serve_trusted(Script {
         replies: (0..8)
             .map(|_| {
                 text_reply("an answer that is long enough to be stored as the assistant reply")
@@ -57,9 +43,6 @@ fn fixture() -> Fixture {
             .collect(),
         served: Arc::default(),
     });
-    let origin = vec![base_url.clone()];
-    let endpoint = TrustedEndpoint::authorize(&base_url, "openai-compatible", &origin, &origin)
-        .expect("trust the loopback origin");
     Fixture {
         workspace,
         memory: FakeMemory::new(),
@@ -104,25 +87,6 @@ impl Fixture {
         assert_eq!(requests.len(), before + 1, "one provider request per turn");
         message_text(&requests[before])
     }
-}
-
-/// Every string in the `messages` of a provider request body, one per line,
-/// so a JSON-escaped quote in a notice reads as a quote.
-fn message_text(body: &str) -> String {
-    fn collect(value: &serde_json::Value, out: &mut Vec<String>) {
-        match value {
-            serde_json::Value::String(text) => out.push(text.clone()),
-            serde_json::Value::Array(items) => items.iter().for_each(|item| collect(item, out)),
-            serde_json::Value::Object(fields) => {
-                fields.values().for_each(|item| collect(item, out))
-            }
-            _ => {}
-        }
-    }
-    let request: serde_json::Value = serde_json::from_str(body).expect("provider request JSON");
-    let mut strings = Vec::new();
-    collect(&request["messages"], &mut strings);
-    strings.join("\n")
 }
 
 fn notice_line_for(text: &str, id: &str) -> Option<String> {

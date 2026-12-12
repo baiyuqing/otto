@@ -7,6 +7,11 @@
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 
+use otto_core::agent::CompactionSettings;
+use otto_core::config::endpoint::TrustedEndpoint;
+use otto_core::model::ToolDefinition;
+use otto_core::operation::OperationControl;
+use otto_core::tool::{ToolCall, ToolExecution, ToolExecutor, ToolResult};
 use otto_faults::http;
 
 /// One scripted SSE reply per model turn.
@@ -138,4 +143,59 @@ pub fn summary_reply(note: &str) -> String {
     .collect::<Vec<_>>()
     .join("\n");
     text_reply(&body)
+}
+
+/// [`serve`]s `script` and authorizes its loopback origin for the
+/// `openaicompat` client, as the offline provider tests must.
+pub fn serve_trusted(script: Script) -> (TrustedEndpoint, Arc<Mutex<Vec<String>>>) {
+    let (base_url, requests) = serve(script);
+    let origin = vec![base_url.clone()];
+    let endpoint = TrustedEndpoint::authorize(&base_url, "openai-compatible", &origin, &origin)
+        .expect("trust the loopback origin");
+    (endpoint, requests)
+}
+
+/// Every string in the `messages` of a provider request body, one per line,
+/// so a JSON-escaped quote reads as a quote.
+pub fn message_text(body: &str) -> String {
+    fn collect(value: &serde_json::Value, out: &mut Vec<String>) {
+        match value {
+            serde_json::Value::String(text) => out.push(text.clone()),
+            serde_json::Value::Array(items) => items.iter().for_each(|item| collect(item, out)),
+            serde_json::Value::Object(fields) => {
+                fields.values().for_each(|item| collect(item, out))
+            }
+            _ => {}
+        }
+    }
+    let request: serde_json::Value = serde_json::from_str(body).expect("provider request JSON");
+    let mut strings = Vec::new();
+    collect(&request["messages"], &mut strings);
+    strings.join("\n")
+}
+
+/// Compaction settings with automatic compaction off, so a test compacts
+/// only when it asks to.
+pub fn manual_compaction() -> CompactionSettings {
+    CompactionSettings {
+        auto: false,
+        hard_input_window: 1_000_000,
+        working_window: 100_000,
+        reserve_tokens: 16_384,
+        keep_recent_tokens: 0,
+    }
+}
+
+/// A tool executor with no tools: every call is an unknown tool.
+pub struct NoTools;
+
+#[async_trait::async_trait]
+impl ToolExecutor for NoTools {
+    fn definitions(&self) -> Vec<ToolDefinition> {
+        Vec::new()
+    }
+
+    async fn execute(&self, call: ToolCall<'_>, _: &dyn OperationControl) -> ToolExecution {
+        ToolExecution::completed(ToolResult::unknown_tool(call.name))
+    }
 }

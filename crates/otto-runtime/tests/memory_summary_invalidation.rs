@@ -11,31 +11,17 @@ use fake_memory::FakeMemory;
 
 use chrono::Utc;
 use otto_core::agent::memory_retraction::SUMMARY_INSTRUCTIONS_HEADING;
-use otto_core::agent::{Agent, CompactionSettings, Event, Options};
+use otto_core::agent::{Agent, Event, Options};
 use otto_core::config::endpoint::TrustedEndpoint;
-use otto_core::model::ToolDefinition;
-use otto_core::operation::OperationControl;
-use otto_core::tool::{ToolCall, ToolExecution, ToolExecutor, ToolResult};
-use otto_runtime::fixtures::scripted_provider::{Script, serve, summary_reply, text_reply};
+use otto_runtime::fixtures::scripted_provider::{
+    NoTools, Script, manual_compaction, message_text, serve_trusted, summary_reply, text_reply,
+};
 use otto_runtime::provider::openaicompat;
 use otto_runtime::runtime::builder::{SessionHandle, SharedSession};
 use otto_session::Store;
 use tokio_util::sync::CancellationToken;
 
 const MARKER_A: &str = "MARKER-summary-a-5d13";
-
-struct NoTools;
-
-#[async_trait::async_trait]
-impl ToolExecutor for NoTools {
-    fn definitions(&self) -> Vec<ToolDefinition> {
-        Vec::new()
-    }
-
-    async fn execute(&self, call: ToolCall<'_>, _: &dyn OperationControl) -> ToolExecution {
-        ToolExecution::completed(ToolResult::unknown_tool(call.name))
-    }
-}
 
 struct Fixture {
     workspace: tempfile::TempDir,
@@ -50,7 +36,7 @@ fn answer() -> String {
 
 fn fixture() -> Fixture {
     let workspace = tempfile::tempdir().expect("workspace");
-    let (base_url, provider_requests) = serve(Script {
+    let (endpoint, provider_requests) = serve_trusted(Script {
         // Requests in order: turn 1, turn 1b (kept verbatim by the compaction), summary 1, turn 2, summary 2, turn 3, turn 4.
         replies: vec![
             answer(),
@@ -63,9 +49,6 @@ fn fixture() -> Fixture {
         ],
         served: Arc::default(),
     });
-    let origin = vec![base_url.clone()];
-    let endpoint = TrustedEndpoint::authorize(&base_url, "openai-compatible", &origin, &origin)
-        .expect("trust the loopback origin");
     Fixture {
         workspace,
         memory: FakeMemory::new(),
@@ -98,13 +81,7 @@ impl Fixture {
                 memory: Some(self.memory.clone()),
                 memory_recall_limit: 12,
                 memory_recall_token_budget: 2000,
-                compaction: CompactionSettings {
-                    auto: false,
-                    hard_input_window: 1_000_000,
-                    working_window: 100_000,
-                    reserve_tokens: 16_384,
-                    keep_recent_tokens: 0,
-                },
+                compaction: manual_compaction(),
                 ..Default::default()
             },
         )
@@ -151,25 +128,6 @@ impl Fixture {
             .expect("compact");
         self.request_since(before)
     }
-}
-
-/// Every string in the `messages` of a provider request body, one per line,
-/// so a JSON-escaped quote in a notice reads as a quote.
-fn message_text(body: &str) -> String {
-    fn collect(value: &serde_json::Value, out: &mut Vec<String>) {
-        match value {
-            serde_json::Value::String(text) => out.push(text.clone()),
-            serde_json::Value::Array(items) => items.iter().for_each(|item| collect(item, out)),
-            serde_json::Value::Object(fields) => {
-                fields.values().for_each(|item| collect(item, out))
-            }
-            _ => {}
-        }
-    }
-    let request: serde_json::Value = serde_json::from_str(body).expect("provider request JSON");
-    let mut strings = Vec::new();
-    collect(&request["messages"], &mut strings);
-    strings.join("\n")
 }
 
 fn reopen(session: Arc<Store>) -> (Arc<Store>, PathBuf) {

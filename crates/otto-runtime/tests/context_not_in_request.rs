@@ -9,13 +9,13 @@ use chrono::Utc;
 use otto_core::agent::context_exclusion::{
     ExclusionReason, NotInRequest, not_in_request_for_entries,
 };
-use otto_core::agent::{Agent, CompactionSettings, Options};
+use otto_core::agent::{Agent, Options};
 use otto_core::config::endpoint::TrustedEndpoint;
 use otto_core::model::{InputProvenance, InputSource, ToolDefinition};
 use otto_core::operation::OperationControl;
 use otto_core::tool::{ToolCall, ToolExecution, ToolExecutor, ToolResult};
 use otto_runtime::fixtures::scripted_provider::{
-    Script, serve, summary_reply, text_reply, tool_call_reply,
+    Script, manual_compaction, serve_trusted, summary_reply, text_reply, tool_call_reply,
 };
 use otto_runtime::provider::openaicompat;
 use otto_runtime::runtime::builder::{SessionHandle, SharedSession};
@@ -51,13 +51,10 @@ struct Fixture {
 
 fn fixture(root: &std::path::Path, replies: Vec<String>) -> Fixture {
     let workspace = tempfile::tempdir().expect("workspace");
-    let (base_url, _requests) = serve(Script {
+    let (endpoint, _requests) = serve_trusted(Script {
         replies,
         served: Arc::default(),
     });
-    let origin = vec![base_url.clone()];
-    let endpoint = TrustedEndpoint::authorize(&base_url, "openai-compatible", &origin, &origin)
-        .expect("trust the loopback origin");
     let store = Arc::new(
         Store::create(
             root,
@@ -83,13 +80,7 @@ impl Fixture {
                 model: "test-model".into(),
                 request_sizer: Some(Arc::new(client)),
                 now: Box::new(Utc::now),
-                compaction: CompactionSettings {
-                    auto: false,
-                    hard_input_window: 1_000_000,
-                    working_window: 100_000,
-                    reserve_tokens: 16_384,
-                    keep_recent_tokens: 0,
-                },
+                compaction: manual_compaction(),
                 ..Default::default()
             },
         )

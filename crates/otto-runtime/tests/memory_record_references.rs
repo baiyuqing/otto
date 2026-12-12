@@ -9,15 +9,12 @@ use otto_core::agent::memory::{
     MemoryError, MemoryRecall, RecallRequest, RecallResult, Record, Scope,
 };
 use otto_core::agent::{Agent, Options};
-use otto_core::config::endpoint::TrustedEndpoint;
-use otto_core::model::{Block, FinishReason, Message, Role, ToolDefinition};
-use otto_core::operation::OperationControl;
+use otto_core::model::{Block, FinishReason, Message, Role};
 use otto_core::session::{
     CompactionCheckpoint, CompactionDetails, MemoryRecordRef, MemoryReferenceCoverage, Session,
     encode_memory_recall,
 };
-use otto_core::tool::{ToolCall, ToolExecution, ToolExecutor, ToolResult};
-use otto_runtime::fixtures::scripted_provider::{Script, serve, text_reply};
+use otto_runtime::fixtures::scripted_provider::{NoTools, Script, serve_trusted, text_reply};
 use otto_runtime::provider::openaicompat;
 use otto_runtime::runtime::builder::{SessionHandle, SharedSession};
 use otto_session::Store;
@@ -177,30 +174,14 @@ impl MemoryRecall for FixedRecall {
     }
 }
 
-struct NoTools;
-
-#[async_trait::async_trait]
-impl ToolExecutor for NoTools {
-    fn definitions(&self) -> Vec<ToolDefinition> {
-        Vec::new()
-    }
-
-    async fn execute(&self, call: ToolCall<'_>, _: &dyn OperationControl) -> ToolExecution {
-        ToolExecution::completed(ToolResult::unknown_tool(call.name))
-    }
-}
-
 #[tokio::test]
 async fn agent_turn_persists_recalled_record_id_and_revision_but_sends_the_text_to_the_provider() {
-    let (base_url, requests) = serve(Script {
+    let (endpoint, requests) = serve_trusted(Script {
         replies: vec![text_reply(
             "an answer that is long enough to be stored as the assistant reply",
         )],
         served: Arc::default(),
     });
-    let origin = vec![base_url.clone()];
-    let endpoint = TrustedEndpoint::authorize(&base_url, "openai-compatible", &origin, &origin)
-        .expect("trust the loopback origin");
     let root = tempfile::tempdir().expect("root");
     let workspace = tempfile::tempdir().expect("workspace");
     let store = Arc::new(

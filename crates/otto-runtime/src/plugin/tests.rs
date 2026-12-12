@@ -396,7 +396,7 @@ fn plugin_bindings_participate_in_environment_capture_and_redaction() {
         },
     );
     let lookup = HashMap::from([("PLUGIN_CREDENTIAL".into(), "fixture-only-value".into())]);
-    let environment = crate::runtime::startup::config_environment_for(&file, &lookup);
+    let environment = crate::runtime::startup::config_environment(&file, &lookup);
     assert_eq!(
         environment.get("PLUGIN_CREDENTIAL"),
         lookup.get("PLUGIN_CREDENTIAL")

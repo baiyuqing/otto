@@ -12,7 +12,7 @@ use std::path::PathBuf;
 use otto_core::config::providers::BUILTIN_PROVIDERS;
 use otto_core::config::{File, PROVIDER_CHATGPT, PROVIDER_CLAUDE, PROVIDER_OPENAI_COMPATIBLE};
 
-use super::run::{fail, resolve_home_for};
+use super::run::{fail, resolve_home};
 
 const USAGE: &str = "usage: otto setup [--config PATH]";
 
@@ -70,7 +70,7 @@ pub fn run(
     };
     let path = match flags.config_path.is_empty() {
         true => {
-            let Ok(home) = resolve_home_for(lookup) else {
+            let Ok(home) = resolve_home(lookup) else {
                 return fail(stderr, "cannot resolve home directory");
             };
             [home.as_str(), ".config", "otto", "config.toml"]

@@ -59,7 +59,7 @@ async fn run_login_logout(
         _ => return fail(stderr, USAGE),
     };
 
-    let home = match super::run::resolve_home_for(lookup) {
+    let home = match super::run::resolve_home(lookup) {
         Ok(home) => home,
         Err(message) => return fail(stderr, &message),
     };
@@ -69,7 +69,7 @@ async fn run_login_logout(
             "load config: configuration is invalid or unavailable",
         );
     };
-    let environment = super::run::config_environment_for(&config_file, lookup);
+    let environment = super::run::config_environment(&config_file, lookup);
     let Ok(workspace) = otto_platform::fsops::canonical_directory(Path::new(".")) else {
         return fail(stderr, "working directory is invalid or unavailable");
     };
@@ -154,7 +154,7 @@ async fn run_login_logout(
 }
 
 fn config_path_for(lookup: &HashMap<String, String>) -> Result<PathBuf, String> {
-    let home = super::run::resolve_home_for(lookup)?;
+    let home = super::run::resolve_home(lookup)?;
     Ok([home.as_str(), ".config", "otto", "config.toml"]
         .iter()
         .collect())
@@ -219,11 +219,11 @@ fn run_list(
             "load config: configuration is invalid or unavailable",
         );
     };
-    let home = match super::run::resolve_home_for(lookup) {
+    let home = match super::run::resolve_home(lookup) {
         Ok(home) => home,
         Err(e) => return fail(stderr, &e),
     };
-    let environment = super::run::config_environment_for(&file, lookup);
+    let environment = super::run::config_environment(&file, lookup);
     let plugins = otto_runtime::plugin::Snapshot::load(Path::new(&home), &file, &environment);
     if file.mcp.servers.is_empty() && plugins.servers.is_empty() {
         let _ = writeln!(stdout, "no MCP servers configured");

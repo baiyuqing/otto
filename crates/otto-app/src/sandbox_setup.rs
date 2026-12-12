@@ -107,7 +107,7 @@ pub async fn run(
         }
         Err(()) => return fail(stderr, USAGE),
     };
-    let Ok(home) = super::run::resolve_home_for(lookup) else {
+    let Ok(home) = super::run::resolve_home(lookup) else {
         return fail(stderr, "cannot resolve home directory");
     };
     let path: PathBuf = match flags.config_path.is_empty() {

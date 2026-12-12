@@ -1,5 +1,5 @@
 //! Configuration inspection and explicit-scope editing; no provider or MCP startup.
-use super::run::{fail, resolve_home_for};
+use super::run::{fail, resolve_home};
 use std::{collections::HashMap, io::Write, path::PathBuf};
 
 const USAGE: &str = "usage: otto config explain [--cwd PATH] [--config PATH] [--json]\n       otto config set KEY TOML_VALUE --scope user|shared|local [--cwd PATH] [--config PATH]";
@@ -49,7 +49,7 @@ fn execute(
         }
         i += 1;
     }
-    let home = PathBuf::from(resolve_home_for(lookup)?);
+    let home = PathBuf::from(resolve_home(lookup)?);
     let explicit = user.is_some();
     let user = user.unwrap_or_else(|| home.join(".config/otto/config.toml"));
     let loaded = otto_runtime::config::layered::load(&home, &user, explicit, &cwd)?;

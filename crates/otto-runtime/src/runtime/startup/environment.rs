@@ -78,11 +78,6 @@ fn valid_environment_name(name: &str) -> bool {
     bytes.all(|byte| byte == b'_' || byte.is_ascii_alphanumeric())
 }
 
-/// `$HOME`, else the passwd entry, made absolute.
-pub fn resolve_home_for(lookup: &EnvironmentLookup) -> Result<String, String> {
-    resolve_home(lookup)
-}
-
 /// Subcommands such as `otto mcp` name their own config path, so they cannot
 /// build a `CliOptions`.
 pub fn load_config_for(
@@ -99,10 +94,7 @@ pub fn load_config_for(
     Ok((path.display().to_string(), file))
 }
 
-pub fn config_environment_for(file: &File, lookup: &EnvironmentLookup) -> HashMap<String, String> {
-    config_environment(file, lookup)
-}
-
+/// `$HOME`, else the passwd entry, made absolute.
 pub fn resolve_home(lookup: &EnvironmentLookup) -> Result<String, String> {
     const FAILED: &str = "resolve home directory";
     let mut home = lookup.get("HOME").cloned().unwrap_or_default();

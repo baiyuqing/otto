@@ -102,7 +102,7 @@ pub fn run(
     };
     let path = match flags.config_path.is_empty() {
         true => {
-            let Ok(home) = super::run::resolve_home_for(lookup) else {
+            let Ok(home) = super::run::resolve_home(lookup) else {
                 return fail(stderr, "cannot resolve home directory");
             };
             let path: PathBuf = [&home, ".config", "otto", "config.toml"].iter().collect();
@@ -114,7 +114,7 @@ pub fn run(
         return fail(stderr, "invalid configuration path");
     };
     if flags.executables || flags.revoke {
-        let home = match super::run::resolve_home_for(lookup) {
+        let home = match super::run::resolve_home(lookup) {
             Ok(h) => h,
             Err(e) => return fail(stderr, &e),
         };

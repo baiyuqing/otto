@@ -41,11 +41,11 @@ use otto_runtime::runtime::SESSION_OPERATION_UNAVAILABLE;
 use otto_runtime::runtime::boundary;
 use otto_runtime::runtime::builder::{Builder, RunnerBuild, SharedSession};
 use otto_runtime::runtime::startup::{
-    self, EnvironmentLookup, capture_environment, environment_lookup, redact_with, resolve_home,
+    self, EnvironmentLookup, capture_environment, environment_lookup, redact_with,
 };
 // Helpers other `cli` modules and `plugin` call through this path.
 pub(crate) use otto_runtime::runtime::startup::{
-    config_environment_for, load_config_for, resolve_home_for, sandbox_provider_environment_names,
+    config_environment, load_config_for, resolve_home, sandbox_provider_environment_names,
 };
 
 mod attach;

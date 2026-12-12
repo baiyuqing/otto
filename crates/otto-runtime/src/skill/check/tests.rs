@@ -3,29 +3,14 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::Duration;
 
 use super::*;
+use crate::fixtures::provider_http::{http_response, spawn_server};
 use crate::skill::check_repository::StoreError;
 use crate::skill::sqlite::{SCHEMA, Store};
-use otto_faults::http;
 use otto_storage::Connection;
 
 // ---------------------------------------------------------------------------
 // HTTP stub on the shared loopback server.
 // ---------------------------------------------------------------------------
-
-async fn spawn_server<H>(handler: H) -> http::Server
-where
-    H: Fn(&str, &[u8]) -> Vec<u8> + Send + Sync + 'static,
-{
-    http::spawn(move |request| handler(&request.head, request.body.as_bytes())).await
-}
-
-fn http_response(status: u16, body: &str) -> Vec<u8> {
-    format!(
-        "HTTP/1.1 {status} Status\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
-        body.len()
-    )
-    .into_bytes()
-}
 
 /// A response with every question answered `procedural` and a `score` at
 /// the top level, with a high `noul`/confidence, i.e. nothing flagged.
@@ -125,7 +110,7 @@ async fn client_sends_bearer_auth_and_all_four_questions() {
             .lock()
             .unwrap()
             .push(String::from_utf8_lossy(body).into_owned());
-        http_response(200, &clean_answers_body())
+        http_response(200, &[], &clean_answers_body())
     })
     .await;
     let client = Client::new(server.url.clone(), "secret-key");
@@ -173,9 +158,9 @@ async fn client_retries_429_then_succeeds_and_writes_one_row() {
     let counter = Arc::clone(&attempts);
     let server = spawn_server(move |_head, _body| {
         if counter.fetch_add(1, Ordering::SeqCst) == 0 {
-            http_response(429, "rate limited")
+            http_response(429, &[], "rate limited")
         } else {
-            http_response(200, &clean_answers_body())
+            http_response(200, &[], &clean_answers_body())
         }
     })
     .await;
@@ -193,7 +178,7 @@ async fn client_401_is_not_retried() {
     let counter = Arc::clone(&attempts);
     let server = spawn_server(move |_head, _body| {
         counter.fetch_add(1, Ordering::SeqCst);
-        http_response(401, "unauthorized")
+        http_response(401, &[], "unauthorized")
     })
     .await;
     let client = Client::new(server.url.clone(), "key").with_backoff(vec![]);
@@ -214,7 +199,7 @@ async fn client_missing_answer_is_invalid_response() {
             },
         })
         .to_string();
-        http_response(200, &body)
+        http_response(200, &[], &body)
     })
     .await;
     let client = Client::new(server.url.clone(), "key");
@@ -449,7 +434,7 @@ async fn run_calls_typesafe_and_writes_an_answers_row_when_no_rule_fires() {
     let counter = Arc::clone(&requests);
     let server = spawn_server(move |_head, _body| {
         counter.fetch_add(1, Ordering::SeqCst);
-        http_response(200, &clean_answers_body())
+        http_response(200, &[], &clean_answers_body())
     })
     .await;
     let checker = Arc::new(Checker::open_in_memory(&server.url, "key"));
@@ -479,7 +464,7 @@ async fn run_calls_typesafe_and_writes_an_answers_row_when_no_rule_fires() {
 
 #[tokio::test]
 async fn run_writes_nothing_and_records_the_failure_reason_on_401() {
-    let server = spawn_server(|_head, _body| http_response(401, "unauthorized")).await;
+    let server = spawn_server(|_head, _body| http_response(401, &[], "unauthorized")).await;
     let checker = Arc::new(Checker::open_in_memory(&server.url, "key"));
     let dir = tempfile::tempdir().expect("tempdir");
     write_skill(
@@ -516,7 +501,7 @@ async fn concurrent_runs_for_the_same_key_send_one_request() {
     let server = spawn_server(move |_head, _body| {
         counter.fetch_add(1, Ordering::SeqCst);
         std::thread::sleep(Duration::from_millis(20));
-        http_response(200, &clean_answers_body())
+        http_response(200, &[], &clean_answers_body())
     })
     .await;
     let checker = Arc::new(Checker::open_in_memory(&server.url, "key"));
@@ -589,7 +574,7 @@ async fn run_does_nothing_when_the_key_already_has_a_row() {
 
 #[tokio::test]
 async fn display_reports_not_checked_yet_before_any_run() {
-    let server = spawn_server(|_head, _body| http_response(200, &clean_answers_body())).await;
+    let server = spawn_server(|_head, _body| http_response(200, &[], &clean_answers_body())).await;
     let checker = Checker::open_in_memory(&server.url, "key");
     let dir = tempfile::tempdir().expect("tempdir");
     write_skill(
@@ -609,7 +594,7 @@ async fn display_reports_not_checked_yet_before_any_run() {
 
 #[tokio::test]
 async fn display_reports_the_last_failure_reason() {
-    let server = spawn_server(|_head, _body| http_response(401, "unauthorized")).await;
+    let server = spawn_server(|_head, _body| http_response(401, &[], "unauthorized")).await;
     let checker = Checker::open_in_memory(&server.url, "key");
     let dir = tempfile::tempdir().expect("tempdir");
     write_skill(

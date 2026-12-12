@@ -4,6 +4,7 @@ mod recovery_tests;
 mod stream_tests;
 
 use super::*;
+use crate::fixtures::provider_http::authorize_origin;
 use otto_core::model::{Block, Message, Role};
 use otto_faults::http;
 
@@ -254,25 +255,15 @@ async fn observed_calls_report_headers_and_received_bytes() {
     );
 }
 
-// Mock endpoints receive explicit test-owned origin grants, never production bypasses.
 fn trusted_test_client(
     base_url: &str,
     api_key: &str,
     api_version: &str,
     workspace_id: &str,
 ) -> Client {
-    let origin = url::Url::parse(base_url)
-        .ok()
-        .map(|url| url.origin().ascii_serialization())
-        .unwrap_or_default();
-    match otto_core::config::endpoint::TrustedEndpoint::authorize(
-        base_url,
-        "claude",
-        std::slice::from_ref(&origin),
-        std::slice::from_ref(&origin),
-    ) {
-        Ok(endpoint) => Client::new_trusted(&endpoint, api_key, api_version, workspace_id),
-        Err(_) => Client::new(base_url, api_key, api_version, workspace_id),
+    match authorize_origin(base_url, "claude") {
+        Some(endpoint) => Client::new_trusted(&endpoint, api_key, api_version, workspace_id),
+        None => Client::new(base_url, api_key, api_version, workspace_id),
     }
 }
 

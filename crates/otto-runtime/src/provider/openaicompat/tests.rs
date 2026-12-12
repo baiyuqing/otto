@@ -5,6 +5,9 @@ use otto_core::model::{Block, Message, OperationDisposition, Role};
 use otto_core::provider::StreamEvent;
 
 use super::*;
+use crate::fixtures::provider_http::{
+    StoppedControl, authorize_origin, http_response, spawn_server,
+};
 use otto_faults::http;
 
 mod cache_key;
@@ -16,36 +19,6 @@ mod wire;
 /// A complete, minimal SSE body that finishes without emitting anything.
 const DONE_STREAM: &str =
     "data: {\"choices\":[{\"delta\":{},\"finish_reason\":\"stop\"}]}\n\ndata: [DONE]\n\n";
-
-struct StoppedControl {
-    token: CancellationToken,
-    reason: OperationStopReason,
-}
-
-impl StoppedControl {
-    fn deadline() -> Self {
-        let token = CancellationToken::new();
-        token.cancel();
-        Self {
-            token,
-            reason: OperationStopReason::Deadline,
-        }
-    }
-}
-
-impl OperationControl for StoppedControl {
-    fn cancellation_token(&self) -> &CancellationToken {
-        &self.token
-    }
-
-    fn remaining(&self) -> Option<Duration> {
-        Some(Duration::ZERO)
-    }
-
-    fn stop_reason(&self) -> Option<OperationStopReason> {
-        Some(self.reason)
-    }
-}
 
 /// A control that has not stopped but has only `remaining` of budget, so
 /// the retry policy is limited by the budget alone.
@@ -66,32 +39,6 @@ impl OperationControl for BudgetControl {
     fn stop_reason(&self) -> Option<OperationStopReason> {
         None
     }
-}
-
-/// Starts a loopback origin server on `otto_faults::http`.
-///
-/// `handler` receives the request head as text and the request body, and
-/// returns the raw response bytes. An empty return closes the connection
-/// without a response, which is how the tests produce a transport error.
-async fn spawn_server<H>(handler: H) -> http::Server
-where
-    H: Fn(&str, &[u8]) -> Vec<u8> + Send + Sync + 'static,
-{
-    http::spawn(move |request| handler(&request.head, request.body.as_bytes())).await
-}
-
-/// Serializes a complete response with a `Content-Length` body.
-fn http_response(status: u16, headers: &[(&str, &str)], body: &str) -> Vec<u8> {
-    let mut out = format!(
-        "HTTP/1.1 {status} Status\r\nContent-Length: {}\r\nConnection: close\r\n",
-        body.len()
-    );
-    for (name, value) in headers {
-        out.push_str(&format!("{name}: {value}\r\n"));
-    }
-    out.push_str("\r\n");
-    out.push_str(body);
-    out.into_bytes()
 }
 
 /// A 200 response whose chunked body stops mid-message, so the client sees
@@ -133,20 +80,10 @@ fn header(head: &str, name: &str) -> String {
         .unwrap_or_default()
 }
 
-// Mock endpoints receive explicit test-owned origin grants, never production bypasses.
 fn trusted_test_client(base_url: &str, api_key: &str) -> Client {
-    let origin = url::Url::parse(base_url)
-        .ok()
-        .map(|url| url.origin().ascii_serialization())
-        .unwrap_or_default();
-    match otto_core::config::endpoint::TrustedEndpoint::authorize(
-        base_url,
-        "openai-compatible",
-        std::slice::from_ref(&origin),
-        std::slice::from_ref(&origin),
-    ) {
-        Ok(endpoint) => Client::new_trusted(&endpoint, api_key),
-        Err(_) => Client::new(base_url, api_key),
+    match authorize_origin(base_url, "openai-compatible") {
+        Some(endpoint) => Client::new_trusted(&endpoint, api_key),
+        None => Client::new(base_url, api_key),
     }
 }
 

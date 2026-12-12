@@ -1,5 +1,6 @@
 use super::*;
 use crate::auth::Credentials;
+use crate::fixtures::provider_http::{StoppedControl, authorize_origin};
 use otto_core::model::{Block, BlockType, FinishReason, Message, Role, ToolDefinition, Usage};
 use otto_core::provider::StreamEvent;
 use otto_faults::http::{self as testserver, sse_response};
@@ -9,36 +10,6 @@ mod auth_recovery;
 mod catalog;
 mod retry;
 mod stream;
-
-struct StoppedControl {
-    token: CancellationToken,
-    reason: OperationStopReason,
-}
-
-impl StoppedControl {
-    fn deadline() -> Self {
-        let token = CancellationToken::new();
-        token.cancel();
-        Self {
-            token,
-            reason: OperationStopReason::Deadline,
-        }
-    }
-}
-
-impl OperationControl for StoppedControl {
-    fn cancellation_token(&self) -> &CancellationToken {
-        &self.token
-    }
-
-    fn remaining(&self) -> Option<Duration> {
-        Some(Duration::ZERO)
-    }
-
-    fn stop_reason(&self) -> Option<OperationStopReason> {
-        Some(self.reason)
-    }
-}
 
 const CANNED_STREAM: &str = concat!(
     "event: response.output_text.delta\n",
@@ -194,19 +165,9 @@ fn redaction_marker(values: &[String]) -> String {
     otto_core::safetext::dynamic_redaction_marker(&collector.values()).unwrap()
 }
 
-// Mock endpoints receive explicit test-owned origin grants, never production bypasses.
 fn trusted_test_client(base_url: &str, tokens: TokenSource, account_id: &str) -> Client {
-    let origin = url::Url::parse(base_url)
-        .ok()
-        .map(|url| url.origin().ascii_serialization())
-        .unwrap_or_default();
-    match otto_core::config::endpoint::TrustedEndpoint::authorize(
-        base_url,
-        "chatgpt",
-        std::slice::from_ref(&origin),
-        std::slice::from_ref(&origin),
-    ) {
-        Ok(endpoint) => Client::new_trusted(&endpoint, tokens, account_id),
-        Err(_) => Client::with_base_url(base_url, tokens, account_id),
+    match authorize_origin(base_url, "chatgpt") {
+        Some(endpoint) => Client::new_trusted(&endpoint, tokens, account_id),
+        None => Client::with_base_url(base_url, tokens, account_id),
     }
 }

@@ -9,6 +9,7 @@
 //! scripted provider runs on `otto_faults::http`.
 
 pub mod plugin_package;
+pub mod provider_http;
 pub mod runtime_session;
 pub mod scripted_provider;
 pub mod subagent_doubles;

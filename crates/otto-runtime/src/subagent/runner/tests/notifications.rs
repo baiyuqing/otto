@@ -179,25 +179,38 @@ async fn task_finished_notification_omits_absent_usage() {
     assert_eq!(notification.usage, None);
 }
 
+/// A started task that finished `secs` after `base()`, with `tool_calls` calls
+/// and `tokens` input tokens.
+fn task(id: &str, status: TaskStatus, secs: i64, tool_calls: i64, tokens: i64) -> Task {
+    Task {
+        id: id.into(),
+        status,
+        started_at: Some(base()),
+        finished_at: finished(secs),
+        tool_calls,
+        usage: Usage {
+            input_tokens: tokens,
+            ..Usage::default()
+        },
+        ..Task::default()
+    }
+}
+
 #[test]
 fn completion_text_renders_every_status() {
+    let split_usage = Usage {
+        input_tokens: 10000,
+        output_tokens: 2310,
+        ..Usage::default()
+    };
     let cases: Vec<(&str, Task, usize, &str)> = vec![
         (
             "succeeded",
             Task {
-                id: "t1".into(),
-                status: TaskStatus::Succeeded,
                 created_at: Some(base()),
-                started_at: Some(base()),
-                finished_at: finished(42),
-                tool_calls: 7,
-                usage: Usage {
-                    input_tokens: 10000,
-                    output_tokens: 2310,
-                    ..Usage::default()
-                },
+                usage: split_usage.clone(),
                 result: "the full report".into(),
-                ..Task::default()
+                ..task("t1", TaskStatus::Succeeded, 42, 7, 0)
             },
             16384,
             "[task-notification] task t1 (default) succeeded · 42s · 7 tool calls · 12,310 tokens\nthe full report",
@@ -205,38 +218,24 @@ fn completion_text_renders_every_status() {
         (
             "failed",
             Task {
-                id: "t1".into(),
-                status: TaskStatus::Failed,
-                started_at: Some(base()),
-                finished_at: finished(12),
-                tool_calls: 3,
                 error: "provider exploded".into(),
-                ..Task::default()
+                ..task("t1", TaskStatus::Failed, 12, 3, 0)
             },
             16384,
             "[task-notification] task t1 (default) failed · 12s · 3 tool calls\nprovider exploded",
         ),
         (
             "canceled",
-            Task {
-                id: "t1".into(),
-                status: TaskStatus::Canceled,
-                started_at: Some(base()),
-                finished_at: finished(12),
-                tool_calls: 3,
-                ..Task::default()
-            },
+            task("t1", TaskStatus::Canceled, 12, 3, 0),
             16384,
             "[task-notification] task t1 (default) canceled · 12s · 3 tool calls",
         ),
         (
             "canceled while queued",
             Task {
-                id: "t3".into(),
-                status: TaskStatus::Canceled,
                 started_at: None,
                 finished_at: Some(base()),
-                ..Task::default()
+                ..task("t3", TaskStatus::Canceled, 0, 0, 0)
             },
             16384,
             "[task-notification] task t3 (default) canceled · 0s · 0 tool calls",
@@ -244,17 +243,8 @@ fn completion_text_renders_every_status() {
         (
             "singular tool call",
             Task {
-                id: "t4".into(),
-                status: TaskStatus::Succeeded,
-                started_at: Some(base()),
-                finished_at: finished(1),
-                tool_calls: 1,
-                usage: Usage {
-                    input_tokens: 1,
-                    ..Usage::default()
-                },
                 result: "ok".into(),
-                ..Task::default()
+                ..task("t4", TaskStatus::Succeeded, 1, 1, 1)
             },
             16384,
             "[task-notification] task t4 (default) succeeded · 1s · 1 tool call · 1 tokens\nok",
@@ -262,13 +252,8 @@ fn completion_text_renders_every_status() {
         (
             "duration over a minute",
             Task {
-                id: "t5".into(),
-                status: TaskStatus::Succeeded,
-                started_at: Some(base()),
-                finished_at: finished(65),
-                tool_calls: 2,
                 result: "done".into(),
-                ..Task::default()
+                ..task("t5", TaskStatus::Succeeded, 65, 2, 0)
             },
             16384,
             "[task-notification] task t5 (default) succeeded · 1m5s · 2 tool calls · 0 tokens\ndone",
@@ -276,19 +261,10 @@ fn completion_text_renders_every_status() {
         (
             "succeeded with model",
             Task {
-                id: "t1".into(),
-                status: TaskStatus::Succeeded,
-                started_at: Some(base()),
-                finished_at: finished(42),
-                tool_calls: 7,
                 model: "gpt-4o-mini".into(),
-                usage: Usage {
-                    input_tokens: 10000,
-                    output_tokens: 2310,
-                    ..Usage::default()
-                },
+                usage: split_usage.clone(),
                 result: "the full report".into(),
-                ..Task::default()
+                ..task("t1", TaskStatus::Succeeded, 42, 7, 0)
             },
             16384,
             "[task-notification] task t1 (default) succeeded · gpt-4o-mini · 42s · 7 tool calls · 12,310 tokens\nthe full report",
@@ -296,14 +272,9 @@ fn completion_text_renders_every_status() {
         (
             "failed with model",
             Task {
-                id: "t1".into(),
-                status: TaskStatus::Failed,
-                started_at: Some(base()),
-                finished_at: finished(12),
-                tool_calls: 3,
                 model: "gpt-4o-mini".into(),
                 error: "provider exploded".into(),
-                ..Task::default()
+                ..task("t1", TaskStatus::Failed, 12, 3, 0)
             },
             16384,
             "[task-notification] task t1 (default) failed · gpt-4o-mini · 12s · 3 tool calls\nprovider exploded",
@@ -311,13 +282,8 @@ fn completion_text_renders_every_status() {
         (
             "canceled with model",
             Task {
-                id: "t1".into(),
-                status: TaskStatus::Canceled,
-                started_at: Some(base()),
-                finished_at: finished(12),
-                tool_calls: 3,
                 model: "gpt-4o-mini".into(),
-                ..Task::default()
+                ..task("t1", TaskStatus::Canceled, 12, 3, 0)
             },
             16384,
             "[task-notification] task t1 (default) canceled · gpt-4o-mini · 12s · 3 tool calls",
@@ -325,19 +291,10 @@ fn completion_text_renders_every_status() {
         (
             "succeeded with a name",
             Task {
-                id: "t1".into(),
                 name: "lint-check".into(),
-                status: TaskStatus::Succeeded,
-                started_at: Some(base()),
-                finished_at: finished(42),
-                tool_calls: 7,
-                usage: Usage {
-                    input_tokens: 10000,
-                    output_tokens: 2310,
-                    ..Usage::default()
-                },
+                usage: split_usage,
                 result: "the full report".into(),
-                ..Task::default()
+                ..task("t1", TaskStatus::Succeeded, 42, 7, 0)
             },
             16384,
             "[task-notification] task t1 lint-check (default) succeeded · 42s · 7 tool calls · 12,310 tokens\nthe full report",

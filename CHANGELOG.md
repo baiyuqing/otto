@@ -8,6 +8,9 @@ See the [user manual](docs/user-manual.md) for current behavior and the
 
 ### Week of 2026-12-07
 
+- The default `[agent].shell_timeout` is now 180s (was 120s). A configured value
+  still takes precedence.
+
 - TUI `bash` cards show the command's exit status for successful commands too,
   as `run_process` cards already did.
 

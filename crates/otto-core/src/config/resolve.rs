@@ -26,7 +26,7 @@ mod server_bootstrap;
 
 pub use server_bootstrap::resolve_server_bootstrap;
 
-const DEFAULT_SHELL_TIMEOUT: Duration = Duration::from_secs(120);
+const DEFAULT_SHELL_TIMEOUT: Duration = Duration::from_secs(180);
 const DEFAULT_CANCELLATION_GRACE: Duration = Duration::from_secs(5);
 const DEFAULT_UNATTENDED_TURN_TIMEOUT: Duration = Duration::from_secs(30 * 60);
 const DEFAULT_MAX_OUTPUT_BYTES: i64 = 51200;

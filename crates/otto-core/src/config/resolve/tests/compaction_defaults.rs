@@ -278,6 +278,6 @@ fn applies_agent_defaults() {
         },
     )
     .expect("resolve");
-    assert_eq!(runtime.shell_timeout, Duration::from_secs(120));
+    assert_eq!(runtime.shell_timeout, Duration::from_secs(180));
     assert_eq!(runtime.max_output_bytes, 51200);
 }

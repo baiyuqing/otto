@@ -321,7 +321,7 @@ read_paths = []                # exceptions: readable although the denylist cove
 allow_env = []                 # exact environment variable names restored in the sandbox
 
 [agent]
-shell_timeout = "120s"
+shell_timeout = "180s"
 max_output_bytes = 51200
 # Deadlines and limits (meaning, defaults, effects): docs/manual/limits.md
 

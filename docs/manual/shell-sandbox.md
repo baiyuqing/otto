@@ -357,7 +357,7 @@ not detected or supported.
 
 #### Bash output
 
-The default shell timeout is 120 seconds. The general tool-output cap is
+The default shell timeout is 180 seconds. The general tool-output cap is
 50 KiB. The `read` and `web_fetch` tools additionally bound body text
 to 4 KiB. A `bash` result contains the stdout and stderr text after
 UTF-8 normalization and secret redaction, then any sandbox denials and the exit

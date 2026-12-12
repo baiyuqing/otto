@@ -17,7 +17,7 @@ Restart long-lived processes (`otto serve`, chat connectors) after changing them
 | `[agent].subagent_timeout` | One sub-agent task, including queue time | `5m` | rejected at load | The task ends as `interrupted` with `task deadline exceeded` |
 | Native sub-agent tool-call limit (built in) | One task attempt | 64 | not configurable | Further calls do not start; the attempt ends with `tool-call limit reached` |
 | `[agent].workflow_step_timeout` | One workflow step attempt | none | rejected at load | The step becomes `interrupted` and the run `paused` |
-| `[agent].shell_timeout` | Default for one `bash` call; its `timeout_seconds` argument (1 to 3600) overrides it | `120s` | rejected at load | The command is killed; the result reads `status: timed out after <duration>` |
+| `[agent].shell_timeout` | Default for one `bash` call; its `timeout_seconds` argument (1 to 3600) overrides it | `180s` | rejected at load | The command is killed; the result reads `status: timed out after <duration>` |
 | `[agent].max_output_bytes` | Text returned by one tool call | `51200` | uses the default | The text is cut and ends with `[truncated: <n> bytes omitted]` |
 | `[agent].no_progress_repeats` | Identical consecutive tool calls, or unchanged cycles of 2-8 calls | `8` | disables this condition | The turn ends with a `no progress:` error |
 | `[agent].no_progress_failures` | Consecutive failed tool results | `12` | disables this condition | The turn ends with a `no progress:` error |
@@ -240,7 +240,7 @@ independently and the first one reached stops the work:
 
 `max_duration` is checked at the same points as the tokens (below). A holder
 stops at its next check, not in the middle of a call, so a long tool call, such
-as a `bash` call bounded by `shell_timeout` (120 s by default), can run past the
+as a `bash` call bounded by `shell_timeout` (180 s by default), can run past the
 limit. With `max_duration = "40m"` and a `bash` call that starts at 39 minutes
 59 seconds, the call runs to its end, and the holder then stops at its next
 check.

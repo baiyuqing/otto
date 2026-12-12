@@ -26,6 +26,9 @@ See the [user manual](docs/user-manual.md) for current behavior and the
     `memoryReview` capability;
   - the memory review queue, memory proposals and advice, and the TUI memory
     review panels;
+  - the chat connector `/memory` command, its accept and reject actions and
+    its memory candidate cards. `/remember` reaches Otto as an ordinary slash
+    command;
   - the `otto eval` targets `project-conventions` and layer 2 of
     `memory-retraction` (the `--layer` flag).
 

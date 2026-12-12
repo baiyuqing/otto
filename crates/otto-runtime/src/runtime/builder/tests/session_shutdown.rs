@@ -137,23 +137,6 @@ impl SessionHandle for FixedPathSession {
     }
 }
 
-/// A provider `Runner::scripted` needs a value for but this test never
-/// calls: [`Runner::migrate`] cancels sub-agent tasks and reads the
-/// transcript directly, it never sends a parent turn.
-struct UnusedParentProvider;
-
-#[async_trait::async_trait]
-impl Provider for UnusedParentProvider {
-    async fn complete(
-        &self,
-        _request: &Request,
-        _emit: StreamSink<'_>,
-        _control: &dyn OperationControl,
-    ) -> ProviderSettlement {
-        unreachable!("migrate never sends a parent turn")
-    }
-}
-
 /// S7: the central migration path, exercised end to end from
 /// [`Runner::migrate`] down through [`crate::subagent::tasks::Tasks::begin_migration`]
 /// and [`crate::subagent::session_recovery::notify_moved`]: a running task and a
@@ -217,7 +200,7 @@ async fn migrate_cancels_running_and_queued_subagent_tasks_and_notifies_the_pare
     }));
     let mut runner = Runner::scripted(
         session,
-        Arc::new(UnusedParentProvider) as Arc<dyn Provider + Send + Sync>,
+        Arc::new(UnusedProvider) as Arc<dyn Provider + Send + Sync>,
         Arc::clone(&tasks),
     );
     runner.subagents = Some(subagents);
@@ -276,7 +259,7 @@ async fn migrate_on_an_idle_session_with_no_tasks_is_a_no_op() {
         .expect("append");
     let runner = Runner::scripted(
         session,
-        Arc::new(UnusedParentProvider) as Arc<dyn Provider + Send + Sync>,
+        Arc::new(UnusedProvider) as Arc<dyn Provider + Send + Sync>,
         Arc::clone(&tasks),
     );
 

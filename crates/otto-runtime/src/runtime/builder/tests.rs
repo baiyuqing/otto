@@ -191,8 +191,9 @@ impl ParentToolFactory for CountingParentToolFactory {
     }
 }
 
-/// A provider `Runner::scripted` needs a value for but this test never
-/// calls: `close_resources`/`close` never send a turn.
+/// A provider `Runner::scripted` needs a value for but a test never calls:
+/// `close_resources`/`close` never send a turn, and [`Runner::migrate`]
+/// cancels sub-agent tasks and reads the transcript without a parent turn.
 struct UnusedProvider;
 
 #[async_trait::async_trait]
@@ -203,6 +204,6 @@ impl Provider for UnusedProvider {
         _emit: StreamSink<'_>,
         _control: &dyn OperationControl,
     ) -> ProviderSettlement {
-        unreachable!("close-ordering test never sends a turn")
+        unreachable!("this test never sends a turn")
     }
 }

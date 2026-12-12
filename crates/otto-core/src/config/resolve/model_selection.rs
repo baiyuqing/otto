@@ -21,20 +21,6 @@ fn selector_from(provider: &str, model: &str, flag: &str) -> Result<ModelSelecto
     ModelSelector::parse(model)
 }
 
-/// The provider a run of a session recorded before selectors existed resumes
-/// on: the provider of `default_model` when it has the session's type,
-/// otherwise the built-in provider of that type.
-fn provider_for_old_session(file: &File, provider_type: &str) -> String {
-    if let Ok(default) = ModelSelector::parse(&file.default_model)
-        && file
-            .provider_entry(&default.provider)
-            .is_some_and(|entry| entry.provider_type(&default.provider) == provider_type)
-    {
-        return default.provider;
-    }
-    provider_type.to_string()
-}
-
 pub(super) fn select_model(
     file: &File,
     env: &HashMap<String, String>,
@@ -61,12 +47,6 @@ pub(super) fn select_model(
     }
     if let Ok(selector) = ModelSelector::parse(&session.model_selector) {
         return Ok(selector);
-    }
-    if !session.provider.is_empty() && !session.model.is_empty() {
-        return Ok(ModelSelector {
-            provider: provider_for_old_session(file, &session.provider),
-            model_id: session.model.clone(),
-        });
     }
     if !file.default_model.is_empty() {
         return ModelSelector::parse(&file.default_model)

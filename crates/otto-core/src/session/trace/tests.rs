@@ -139,15 +139,6 @@ fn tool_result(call: &str, text: &str) -> Block {
     }
 }
 
-fn marker(at: i64) -> PiEntry {
-    PiEntry::new(
-        "message",
-        &format!("m{at}"),
-        None,
-        &time(at).to_rfc3339_opts(SecondsFormat::Millis, true),
-    )
-}
-
 /// One finished user turn: two model requests around a bash call, then a
 /// compaction.
 fn finished_turn() -> (Vec<PiEntry>, Vec<Message>) {
@@ -400,41 +391,6 @@ fn a_child_is_nested_by_parent_tool_call_id_or_else_by_time() {
     );
     assert_eq!(by_time.ended_at, None);
     assert_eq!(by_time.task_id, "t2");
-}
-
-#[test]
-fn a_session_without_provider_calls_gets_estimated_provider_spans() {
-    let entries = vec![
-        turn_start(0, "T1", TurnTrigger::User),
-        marker(5),
-        marker(300),
-        marker(500),
-        turn_end(600, "T1", TurnOutcome::Completed),
-    ];
-    let mut reply = text(500, Role::Assistant, "hi");
-    reply.usage = Some(Usage {
-        input_tokens: 9,
-        output_tokens: 1,
-        cached_input_tokens: 0,
-        ..Default::default()
-    });
-    reply.finish_reason = Some(FinishReason::Stop);
-    let messages = vec![text(5, Role::User, "hello"), reply];
-    let trace = build("s", &source(&entries, &messages, false), &[]);
-    let spans = &trace.turns[0].children;
-    assert_eq!(spans.len(), 1);
-    let provider = &spans[0];
-    assert_eq!(provider.label, "model #1");
-    assert!(provider.estimated);
-    assert_eq!(
-        (provider.started_at, provider.ended_at),
-        (BASE + 300, Some(BASE + 500))
-    );
-    let timing = provider.provider.as_ref().expect("timing");
-    assert_eq!(timing.usage.map(|usage| usage.input_tokens), Some(9));
-    assert_eq!(timing.finish_reason, Some(FinishReason::Stop));
-    assert_eq!(timing.attempts, 0);
-    assert!(timing.request.is_none());
 }
 
 fn section<'a>(content: &'a SpanContent, title: &str) -> &'a str {

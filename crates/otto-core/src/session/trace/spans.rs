@@ -165,7 +165,6 @@ fn trigger_label(trigger: TurnTrigger) -> &'static str {
 /// compaction spans. `prefix` is prepended to the ids of the inner spans.
 pub(super) fn turn_spans(source: &TraceSource<'_>, scan: &Scan, prefix: &str) -> Vec<Span> {
     let last_entry = scan.times.last().copied().unwrap_or_default();
-    let has_calls = !scan.calls.is_empty();
     let mut turns = Vec::new();
     for (index, turn) in scan.turns.iter().enumerate() {
         // A turn without an end ends at the next turn's start at the latest.
@@ -212,9 +211,6 @@ pub(super) fn turn_spans(source: &TraceSource<'_>, scan: &Scan, prefix: &str) ->
                 .filter(|call| in_range(call.started_at))
                 .map(|call| call_span(call, prefix)),
         );
-        if !has_calls {
-            children.extend(estimated_provider_spans(source, scan, turn, bound, prefix));
-        }
         children.sort_by_key(|child| child.started_at);
         number_models(&mut children);
         if running && !tool_open {
@@ -232,48 +228,4 @@ pub(super) fn turn_spans(source: &TraceSource<'_>, scan: &Scan, prefix: &str) ->
         turns.push(span);
     }
     turns
-}
-
-/// Provider spans for a session written before `otto.provider_call`: each
-/// runs from the entry before an assistant message to that message.
-fn estimated_provider_spans(
-    source: &TraceSource<'_>,
-    scan: &Scan,
-    turn: &TurnFact,
-    bound: i64,
-    prefix: &str,
-) -> Vec<Span> {
-    source
-        .messages
-        .iter()
-        .filter(|message| message.role == Role::Assistant)
-        .filter(|message| (turn.start..=bound).contains(&millis_of(message)))
-        .enumerate()
-        .map(|(index, message)| {
-            let end = millis_of(message);
-            let start = scan
-                .times
-                .iter()
-                .copied()
-                .filter(|time| *time < end)
-                .max()
-                .unwrap_or(turn.start)
-                .max(turn.start);
-            let mut span = new_span(
-                prefixed(prefix, &format!("{}:m{}", turn.id, index + 1)),
-                SpanKind::Provider,
-                String::new(),
-                start,
-                SpanStatus::Ok,
-            );
-            span.ended_at = Some(end);
-            span.estimated = true;
-            span.provider = Some(ProviderTiming {
-                usage: message.usage,
-                finish_reason: message.finish_reason.clone(),
-                ..ProviderTiming::default()
-            });
-            span
-        })
-        .collect()
 }

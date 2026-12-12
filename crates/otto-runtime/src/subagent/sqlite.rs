@@ -248,7 +248,7 @@ impl Store {
             .query_row("PRAGMA user_version", (), |row| row.get(0))
             .map_err(|_| Error)?;
         match version {
-            0 | 1 => Self::migrate_locked(&connection)?,
+            0 => Self::migrate_locked(&connection)?,
             version if version == SCHEMA_VERSION => {}
             _ => return Err(Error),
         }
@@ -258,10 +258,9 @@ impl Store {
         })
     }
 
-    /// Creates or upgrades the schema inside one write transaction. Another
-    /// process can migrate between the unlocked version read in `initialize`
-    /// and `BEGIN IMMEDIATE`, so the version and the column are checked again
-    /// under the write lock.
+    /// Creates the schema inside one write transaction. Another process can
+    /// create it between the unlocked version read in `initialize` and
+    /// `BEGIN IMMEDIATE`, so the version is checked again under the write lock.
     fn migrate_locked(connection: &Connection) -> Result<()> {
         connection
             .execute_batch("BEGIN IMMEDIATE")
@@ -282,24 +281,7 @@ impl Store {
         if version >= SCHEMA_VERSION {
             return Ok(());
         }
-        if version == 0 {
-            connection.execute_batch(SCHEMA).map_err(|_| Error)?;
-        } else {
-            let has_model_source: i64 = connection
-                .query_row(
-                    "SELECT COUNT(*) FROM pragma_table_info('tasks') WHERE name = 'model_source'",
-                    (),
-                    |row| row.get(0),
-                )
-                .map_err(|_| Error)?;
-            if has_model_source == 0 {
-                connection
-                    .execute_batch(
-                        "ALTER TABLE tasks ADD COLUMN model_source TEXT NOT NULL DEFAULT 'unknown'",
-                    )
-                    .map_err(|_| Error)?;
-            }
-        }
+        connection.execute_batch(SCHEMA).map_err(|_| Error)?;
         connection
             .pragma_update("user_version", SCHEMA_VERSION)
             .map_err(|_| Error)
@@ -700,40 +682,6 @@ mod model_source_tests {
             );
         }
     }
-
-    #[test]
-    fn version_one_database_migrates_old_rows_to_unknown() {
-        let connection = Connection::open_in_memory().unwrap();
-        let old_schema = SCHEMA.replace("    model_source TEXT NOT NULL DEFAULT 'unknown',\n", "");
-        connection.execute_batch(&old_schema).unwrap();
-        connection.pragma_update("user_version", 1).unwrap();
-        let old_columns = COLUMNS.strip_suffix(", model_source").unwrap();
-        let values = old_columns
-            .split(',')
-            .map(|column| match column.trim() {
-                "pid" | "steps" | "tool_calls" | "input_tokens" | "output_tokens"
-                | "cached_tokens" => "0",
-                _ => "'legacy'",
-            })
-            .collect::<Vec<_>>()
-            .join(",");
-        connection
-            .execute_batch(&format!(
-                "INSERT INTO tasks ({old_columns}) VALUES ({values})"
-            ))
-            .unwrap();
-        let store = Store::from_connection(connection).unwrap();
-        let row = store.get("legacy", "legacy").unwrap().unwrap();
-        assert_eq!(row.model, "legacy");
-        assert_eq!(row.model_source, ModelSource::Unknown);
-        let version: i64 = store
-            .connection
-            .lock()
-            .unwrap()
-            .query_row("PRAGMA user_version", (), |r| r.get(0))
-            .unwrap();
-        assert_eq!(version, SCHEMA_VERSION);
-    }
 }
 
 #[cfg(test)]
@@ -741,20 +689,26 @@ mod multi_process_tests {
     use super::*;
 
     #[test]
-    fn a_database_already_migrated_by_another_process_opens() {
-        // The state a losing process sees after a concurrent migration: the
-        // column exists but its unlocked version read was 1.
+    fn concurrent_opens_of_a_new_database_all_succeed() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("tasks.db");
+        let opens: Vec<_> = (0..4)
+            .map(|_| {
+                let path = path.clone();
+                std::thread::spawn(move || Store::open(&path).is_ok())
+            })
+            .collect();
+        for open in opens {
+            assert!(open.join().unwrap());
+        }
+    }
+
+    #[test]
+    fn a_version_one_database_is_rejected() {
         let connection = Connection::open_in_memory().unwrap();
         connection.execute_batch(SCHEMA).unwrap();
         connection.pragma_update("user_version", 1).unwrap();
-        let store = Store::from_connection(connection).unwrap();
-        let version: i64 = store
-            .connection
-            .lock()
-            .unwrap()
-            .query_row("PRAGMA user_version", (), |r| r.get(0))
-            .unwrap();
-        assert_eq!(version, SCHEMA_VERSION);
+        assert!(Store::from_connection(connection).is_err());
     }
 
     #[test]

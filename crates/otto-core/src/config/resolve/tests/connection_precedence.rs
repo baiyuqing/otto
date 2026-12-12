@@ -198,20 +198,6 @@ fn missing_model_is_an_error() {
 }
 
 #[test]
-fn old_session_uses_default_model_provider_of_the_same_type_else_builtin() {
-    let session = |provider: &str| SessionDefaults {
-        provider: provider.into(),
-        model: "old-model".into(),
-        ..Default::default()
-    };
-    let runtime = resolve_with(&keys(), session("openai-compatible"), Overrides::default())
-        .expect("same type");
-    assert_eq!(runtime.model_selector.to_string(), "alpha/old-model");
-    let runtime = resolve_with(&keys(), session("chatgpt"), Overrides::default()).expect("builtin");
-    assert_eq!(runtime.model_selector.to_string(), "chatgpt/old-model");
-}
-
-#[test]
 fn model_without_a_table_uses_builtin_provider_defaults() {
     let runtime = resolve(
         &File::default(),

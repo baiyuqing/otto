@@ -33,10 +33,9 @@ impl Service {
 mod tests {
     use super::*;
     use otto_core::approval::{
-        ApplicationState, ApprovalMode, Authority, Kind, Request, Scope, State, Subject,
+        ApplicationState, ApprovalMode, Authority, Kind, Scope, State, Subject,
     };
     use otto_storage::Connection;
-    use std::sync::Arc;
     use tokio_util::sync::CancellationToken;
 
     #[test]
@@ -317,64 +316,6 @@ mod tests {
             service.decide(&r.id, &r.scope, 1, true, "", &Actor::local("test")),
             Err(Error::Conflict)
         ));
-    }
-    #[test]
-    fn legacy_claims_migrate_conservatively_without_replaying_a_native_review() {
-        struct NoReplay;
-        impl Domain for NoReplay {
-            fn details(&self, request: &Request) -> Result<String> {
-                Ok(request.subject.details.clone())
-            }
-            fn apply(&self, _: &Request) -> Result<()> {
-                panic!("interrupted native reviews must not be replayed")
-            }
-        }
-        let dir = tempfile::tempdir().unwrap();
-        let path = dir.path().join("approvals.db");
-        let service = Service::open(&path).unwrap();
-        service
-            .set_mode(&self::proposal().scope, ApprovalMode::Manual)
-            .unwrap();
-        let mut proposal = proposal();
-        proposal.kind = Kind::Authorization;
-        proposal.subject.source = "native-review".into();
-        let request = service.create(proposal).unwrap();
-        service
-            .decide_and_claim(
-                &request.id,
-                &request.scope,
-                1,
-                true,
-                &Actor::local("review"),
-            )
-            .unwrap();
-        drop(service);
-        let connection = Connection::open(&path).unwrap();
-        connection.execute_batch("ALTER TABLE approval_claims RENAME TO newer_claims;
-            CREATE TABLE approval_claims (approval_id TEXT PRIMARY KEY REFERENCES approvals(id), owner TEXT NOT NULL, pid INTEGER NOT NULL, started TEXT NOT NULL) STRICT;
-            INSERT INTO approval_claims SELECT approval_id,owner,2147483647,'2000-01-01T00:00:00Z' FROM newer_claims;
-            DROP TABLE newer_claims; PRAGMA user_version=1;").unwrap();
-        drop(connection);
-        let service = Service::open(&path).unwrap();
-        service
-            .set_mode(&self::proposal().scope, ApprovalMode::Manual)
-            .unwrap();
-        service
-            .register_domain("/w", "native-review", Arc::new(NoReplay))
-            .unwrap();
-        service.apply_available("/w").unwrap();
-        assert_eq!(
-            service
-                .get(&request.id, "/w", Some("s"))
-                .unwrap()
-                .application,
-            ApplicationState::Unknown
-        );
-        let version: i64 = Connection::open(&path)
-            .unwrap()
-            .query_row("PRAGMA user_version", (), |row| row.get(0))
-            .unwrap();
-        assert_eq!(version, 4);
     }
     #[test]
     fn native_review_claim_is_committed_with_the_decision_before_maintenance() {

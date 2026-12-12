@@ -45,15 +45,6 @@ impl Store {
             .busy_timeout(Duration::from_secs(5))
             .map_err(storage_error)?;
         let tx = connection.transaction().map_err(storage_error)?;
-        let version: i64 = tx
-            .query_row("PRAGMA user_version", (), |r| r.get(0))
-            .map_err(storage_error)?;
-        if !(0..=4).contains(&version) {
-            return Err(Error::Invalid("unsupported approval database version"));
-        }
-        if (1..=3).contains(&version) {
-            backup_before_v4(driver, path, &tx, version)?;
-        }
         initialize_tx(&tx)?;
         tx.commit().map_err(storage_error)?;
         Ok(Self {

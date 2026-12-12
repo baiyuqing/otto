@@ -158,10 +158,12 @@ ACP exposes `_otto/approval_policy/get|set` with `sessionId`, and the setter
 requires `expectedRevision`, `policy` and `reviewer`. Updates reject stale revisions; refresh settings before retrying.
 
 Before database upgrades, stop all Otto/server/connector writers, install with
-`make install`, then restart. Mixed-version writers are unsupported. Approval
-schema upgrades back up the database beside the source; old pending requests
-remain human-required. Downgrades need a compatible pre-migration backup with
-all writers stopped. Preserve the newer journal separately: restoring a backup
+`make install`, then restart. Mixed-version writers are unsupported. Otto opens
+`approvals.db` only at schema version 4 or as a new file. A file at an earlier
+version, last opened by Otto 0.4.5 or earlier, is rejected with "unsupported
+approval database version" and is not migrated or backed up. Delete the file to
+start fresh. Downgrades need a copy of the database made before the upgrade with
+all writers stopped. Preserve the newer journal separately: restoring a copy
 loses later decisions. `/permissions manual` disables automatic review without a
 restore.
 

@@ -21,9 +21,6 @@ impl Builder {
         &self,
         metadata: &RuntimeMetadata,
     ) -> Result<Runtime, BuildError> {
-        // The stored `profile` field holds a selector for sessions written
-        // since provider/model configuration; older sessions hold a profile
-        // name, and otto-core resolves those from the recorded type and model.
         let overrides = Overrides {
             model: String::new(),
             provider: String::new(),

@@ -8,6 +8,16 @@ See the [user manual](docs/user-manual.md) for current behavior and the
 
 ### Week of 2026-12-07
 
+- Approval, sub-agent task and session data written by Otto 0.4.8 and earlier
+  is no longer migrated. An `~/.otto/approvals.db` last opened by Otto 0.4.5 or
+  earlier is rejected with "unsupported approval database version". An
+  `~/.otto/tasks.db` last opened by Otto 0.4.8 or earlier is rejected with a
+  startup warning, and sub-agent tasks are not recorded. Delete the file to
+  start fresh. Sessions written before turn records no longer
+  list fork points, sessions written before provider-call spans show no
+  estimated provider spans in the trace, and a session recorded without a model
+  selector no longer resumes on the provider of `default_model`.
+
 - Local TUI input submitted during a running turn stays visible while steering
   admission is pending. Uncertain admission keeps a recoverable row; Esc can
   request a step interrupt behind the pending admission instead of cancelling

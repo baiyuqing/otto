@@ -299,15 +299,8 @@ fn scan(path: &[PiEntry]) -> Result<Scan, PiError> {
                             kept: turn.start,
                         });
                     }
-                    // Steering, or a prompt inside a wake turn.
-                    Some(_) => {}
-                    // A session written before turn records.
-                    None if pending_calls.is_empty() => points.push(ForkPoint {
-                        entry_id: entry.id.clone(),
-                        prompt: message.text(),
-                        kept: position,
-                    }),
-                    None => {}
+                    // Steering, a prompt inside a wake turn, or outside any turn.
+                    _ => {}
                 }
             }
             if message.role == Role::Assistant
@@ -534,30 +527,6 @@ mod tests {
         b.end("t2");
         let plan = plan_fork(&b.entries, b.leaf(), None).unwrap();
         assert_eq!(plan.entries.len(), b.entries.len());
-    }
-
-    #[test]
-    fn sessions_without_turn_records_fork_before_any_answered_prompt() {
-        let mut b = Builder::new();
-        let first = b.user("first");
-        b.call("c1");
-        b.result("c1");
-        b.reply();
-        let before_last = b.entries.len();
-        let last = b.user("last");
-        b.call("c2");
-
-        let points: Vec<String> = fork_points(&b.entries, b.leaf())
-            .unwrap()
-            .into_iter()
-            .map(|point| point.entry_id)
-            .collect();
-        assert_eq!(points, [first, last.clone()]);
-        let plan = plan_fork(&b.entries, b.leaf(), Some(&last)).unwrap();
-        assert_eq!(plan.entries.len(), before_last);
-        // A whole fork leaves out the trailing unanswered call.
-        let plan = plan_fork(&b.entries, b.leaf(), None).unwrap();
-        assert_eq!(plan.entries.len(), before_last + 1);
     }
 
     #[test]

@@ -593,9 +593,10 @@ A queued or running row whose owning process has exited (or whose process id
 now belongs to a different process) is shown as `interrupted`; the stored row
 is not changed.
 
-If `tasks.db` cannot be opened, or was written by a newer Otto with a schema
-this build does not know, Otto prints one warning at startup and runs without
-recording. A write error later in the process stops recording for that
+If `tasks.db` cannot be opened, was written by a newer Otto with a schema this
+build does not know, or was written by Otto 0.4.8 or earlier (schema version 1,
+not migrated; delete the file to start fresh), Otto prints one warning at
+startup and runs without recording. A write error later in the process stops recording for that
 process without output. Neither affects the task.
 
 `agent_send` messages and `agent_report` calls are not rows in `tasks.db`. If

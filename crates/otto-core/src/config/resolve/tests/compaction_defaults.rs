@@ -20,8 +20,7 @@ fn session_defaults_win_over_default_profile() {
         &file,
         &env_map(&[("CONFIG_KEY", "secret")]),
         &SessionDefaults {
-            provider: "openai-compatible".into(),
-            model: "session-model".into(),
+            model_selector: "configured/session-model".into(),
             ..Default::default()
         },
         &Overrides::default(),

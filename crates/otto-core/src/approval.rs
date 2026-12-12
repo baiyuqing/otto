@@ -188,7 +188,7 @@ pub enum ApprovalMode {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
 #[serde(rename_all = "snake_case")]
 pub enum Authority {
-    /// A judgement about a proposal, plan or workflow step.
+    /// A judgement about a proposal or plan.
     Consent,
     /// This operation leaves the sandbox or the workspace, or affects an
     /// external system.

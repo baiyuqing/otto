@@ -75,15 +75,9 @@ impl Controller {
         }
     }
 
-    /// Join this workspace's shared workflow owner before process shutdown.
-    /// Session replacement does not close it.
-    pub async fn close_workflows(&self) {
-        crate::runtime::workflow::close(&self.builder).await;
-    }
-
     /// Ends the current session's resources and waits for them: session-end
-    /// hooks run, sub-agent tasks are cancelled, the workflow delivery worker
-    /// exits and MCP servers close (up to 5 seconds). A no-op on a controller
+    /// hooks run, sub-agent tasks are cancelled
+    /// and MCP servers close (up to 5 seconds). A no-op on a controller
     /// with no current runner (already closed, or never opened).
     /// [`Self::close`] also stops the resources, but without waiting
     /// (`SharedSession::close`, via `Current::discard`): a process exiting
@@ -103,7 +97,6 @@ impl Controller {
 
     /// End this session's resources, then finish its blocking close off the
     /// executor. Callers must release admissions and cancel their own work first.
-    /// Shared workspace workflows remain alive.
     pub async fn close_session(self: &Arc<Self>) -> Result<(), String> {
         self.close_resources().await;
         let controller = Arc::clone(self);

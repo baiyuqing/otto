@@ -6,7 +6,7 @@
 //! every other driver refuses them with [`super::Error::WriteScopeUnsupported`].
 //!
 //! A [`WritePattern`] is a workspace-relative glob with one meaning shared by
-//! the file tools, the Seatbelt rules and the workflow overlap check:
+//! the file tools and the Seatbelt rules:
 //!
 //! - the pattern is `/`-separated segments, none empty, `.` or `..`;
 //! - a segment `**` matches any number of whole path segments, including none;
@@ -139,14 +139,6 @@ impl WritePattern {
         let segments: Vec<PatternSegment<'_>> = self.segments().collect();
         sequences_match(&segments, &names)
     }
-
-    /// Whether some path matches both patterns.
-    pub fn overlaps(&self, other: &Self) -> bool {
-        let left: Vec<PatternSegment<'_>> = self.segments().collect();
-        let right: Vec<PatternSegment<'_>> = other.segments().collect();
-        let mut seen = std::collections::HashSet::new();
-        sequences_overlap(&left, &right, 0, 0, &mut seen)
-    }
 }
 
 impl fmt::Display for WritePattern {
@@ -204,89 +196,6 @@ fn glob_matches(glob: &str, name: &str) -> bool {
         reachable = next;
     }
     reachable[name.len()]
-}
-
-/// Whether some name sequence matches both segment lists: a search over the
-/// product of the two pattern automata, where `**` loops on any name and
-/// may be left without consuming one.
-fn sequences_overlap(
-    left: &[PatternSegment<'_>],
-    right: &[PatternSegment<'_>],
-    i: usize,
-    j: usize,
-    seen: &mut std::collections::HashSet<(usize, usize)>,
-) -> bool {
-    if !seen.insert((i, j)) {
-        return false;
-    }
-    if i == left.len() && j == right.len() {
-        return true;
-    }
-    let left_any = left.get(i) == Some(&PatternSegment::AnyDepth);
-    let right_any = right.get(j) == Some(&PatternSegment::AnyDepth);
-    if left_any
-        && (sequences_overlap(left, right, i + 1, j, seen)
-            || (j < right.len() && sequences_overlap(left, right, i, j + 1, seen)))
-    {
-        return true;
-    }
-    if right_any
-        && (sequences_overlap(left, right, i, j + 1, seen)
-            || (i < left.len() && sequences_overlap(left, right, i + 1, j, seen)))
-    {
-        return true;
-    }
-    if let (Some(PatternSegment::Glob(a)), Some(PatternSegment::Glob(b))) =
-        (left.get(i), right.get(j))
-    {
-        return globs_overlap(a, b) && sequences_overlap(left, right, i + 1, j + 1, seen);
-    }
-    false
-}
-
-/// Whether some non-empty segment matches both single-segment globs. Two
-/// globs that share only the empty string consist only of `*` and so share
-/// every name.
-fn globs_overlap(left: &str, right: &str) -> bool {
-    let left: Vec<char> = left.chars().collect();
-    let right: Vec<char> = right.chars().collect();
-    let mut seen = std::collections::HashSet::new();
-    chars_overlap(&left, &right, 0, 0, &mut seen)
-}
-
-fn chars_overlap(
-    left: &[char],
-    right: &[char],
-    i: usize,
-    j: usize,
-    seen: &mut std::collections::HashSet<(usize, usize)>,
-) -> bool {
-    if !seen.insert((i, j)) {
-        return false;
-    }
-    if i == left.len() && j == right.len() {
-        return true;
-    }
-    let left_star = left.get(i) == Some(&'*');
-    let right_star = right.get(j) == Some(&'*');
-    if left_star
-        && (chars_overlap(left, right, i + 1, j, seen)
-            || (j < right.len() && chars_overlap(left, right, i, j + 1, seen)))
-    {
-        return true;
-    }
-    if right_star
-        && (chars_overlap(left, right, i, j + 1, seen)
-            || (i < left.len() && chars_overlap(left, right, i + 1, j, seen)))
-    {
-        return true;
-    }
-    match (left.get(i), right.get(j)) {
-        (Some(a), Some(b)) if *a != '*' && *b != '*' => {
-            a == b && chars_overlap(left, right, i + 1, j + 1, seen)
-        }
-        _ => false,
-    }
 }
 
 #[cfg(test)]

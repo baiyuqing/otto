@@ -84,7 +84,7 @@ impl SessionBudgetCell {
     }
 
     /// The session's root, started with `id` and `policy` when no root turn
-    /// has run yet. A child or workflow run captures it when it starts.
+    /// has run yet. A child run captures it when it starts.
     pub fn current_root(&self, id: impl FnOnce() -> String, policy: BudgetPolicy) -> RootBudget {
         let mut state = self.lock();
         match &*state {

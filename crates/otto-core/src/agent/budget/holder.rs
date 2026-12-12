@@ -2,7 +2,7 @@
 //! clock runs.
 //!
 //! A [`Holder`] is one `Agent` run on the root: a root turn, an approval
-//! continuation, a sub-agent turn, a workflow step attempt, a wake turn or a
+//! continuation, a sub-agent turn, a wake turn or a
 //! follow-up turn. It is a guard: the clock counts the holder from
 //! [`RootBudget::enter`] until the guard is dropped, including by an early
 //! return, a cancellation or a panic.

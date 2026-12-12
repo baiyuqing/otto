@@ -23,7 +23,6 @@ const FEATURE_TOOLS: &[&str] = &[
     "schedule/remind.rs",
     "schedule/tools.rs",
     "subagent/tools.rs",
-    "workflow/tool.rs",
 ];
 
 /// Non-argument fields or intentional patch semantics, as `file:field`.

@@ -169,41 +169,6 @@ fn schedule(factory: &SqlRepositories, address: &str) -> Option<Handle> {
     })
 }
 
-fn workflow(factory: &SqlRepositories, address: &str) -> Option<Handle> {
-    let store = factory.workflow(Path::new(address)).ok()?;
-    let definition = otto_runtime::workflow::Definition {
-        source: String::new(),
-        name: "contract".into(),
-        description: String::new(),
-        steps: vec![otto_runtime::workflow::Step {
-            id: "one".into(),
-            kind: otto_runtime::workflow::StepKind::Agent,
-            agent: "worker".into(),
-            prompt: "contract".into(),
-            needs: Vec::new(),
-        }],
-        agents: Vec::new(),
-        hash: "hash".into(),
-    };
-    Some(Handle {
-        write: Box::new(move |n| {
-            match store.create_run(
-                &format!("run-{n}"),
-                &definition,
-                "/contract",
-                "p",
-                "openai-compatible",
-                "m",
-                "",
-            ) {
-                Ok(_) => Outcome::Written,
-                Err(_) => Outcome::Opaque,
-            }
-        }),
-        list: None,
-    })
-}
-
 fn tasks(factory: &SqlRepositories, address: &str) -> Option<Handle> {
     let store = factory.tasks(Path::new(address)).ok()?;
     let listed = store.clone();
@@ -334,16 +299,6 @@ fn repos() -> Vec<Repo> {
             Opaque,
             Opaque,
             "SELECT id, origin, session_id",
-        ),
-        repo(
-            "workflow",
-            workflow,
-            "workflow_runs",
-            TX,
-            0,
-            Opaque,
-            Opaque,
-            "",
         ),
         repo(
             "tasks",

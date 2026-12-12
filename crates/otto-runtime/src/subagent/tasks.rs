@@ -416,29 +416,6 @@ impl Tasks {
         Self::entry(&state, reference).map(|entry| entry.task.clone())
     }
 
-    /// Removes one final task and its undelivered completion notification.
-    /// Durable workflows use this after copying the result to their own store;
-    /// interactive tasks remain queryable because they never call it.
-    pub(crate) fn remove_final(&self, id: &str) -> Option<Task> {
-        let task = {
-            let mut state = self.lock();
-            let entry = state.entries.get(id)?;
-            if !entry.task.is_final() {
-                return None;
-            }
-            let name = entry.task.name.clone();
-            let task = state.entries.remove(id)?.task;
-            state.order.retain(|candidate| candidate != id);
-            if !name.is_empty() {
-                state.names.remove(&name);
-            }
-            task
-        };
-        let _ = self.inbox.remove(id, NotificationKind::TaskFinished);
-        self.signal();
-        Some(task)
-    }
-
     /// The task's child session messages, calling the stored history hook
     /// outside the registry lock.
     ///

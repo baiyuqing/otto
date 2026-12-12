@@ -22,7 +22,6 @@ fn resolves_deadline_defaults_and_explicit_values() {
     file.agent.provider_timeout = Some("10s".into());
     file.agent.cancellation_grace = Some("750ms".into());
     file.agent.subagent_timeout = Some("2h".into());
-    file.agent.workflow_step_timeout = Some("3h".into());
     let runtime = resolve(
         &file,
         &HashMap::new(),
@@ -41,7 +40,6 @@ fn resolves_deadline_defaults_and_explicit_values() {
             provider_timeout: Some(Duration::from_secs(10)),
             cancellation_grace: Duration::from_millis(750),
             subagent_timeout: Some(Duration::from_secs(2 * 60 * 60)),
-            workflow_step_timeout: Some(Duration::from_secs(3 * 60 * 60)),
         }
     );
 }
@@ -138,7 +136,6 @@ fn deadline_defaults_match_the_public_contract() {
                 provider_timeout: None,
                 cancellation_grace: Duration::from_secs(5),
                 subagent_timeout: None,
-                workflow_step_timeout: None,
             },
         }
     );
@@ -183,7 +180,6 @@ fn rejects_invalid_deadline_durations() {
         "provider_timeout",
         "cancellation_grace",
         "subagent_timeout",
-        "workflow_step_timeout",
     ];
     for field in fields {
         for value in ["", "0s", "-1ns", "9223372036854775808ns"] {
@@ -194,9 +190,6 @@ fn rejects_invalid_deadline_durations() {
                 "provider_timeout" => file.agent.provider_timeout = Some(value.into()),
                 "cancellation_grace" => file.agent.cancellation_grace = Some(value.into()),
                 "subagent_timeout" => file.agent.subagent_timeout = Some(value.into()),
-                "workflow_step_timeout" => {
-                    file.agent.workflow_step_timeout = Some(value.into());
-                }
                 _ => unreachable!(),
             }
             let err = resolve(

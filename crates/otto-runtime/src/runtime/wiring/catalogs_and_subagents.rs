@@ -49,31 +49,16 @@ impl Builder {
         let agents = resolve_agents(&self.config, &self.environment, &self.workspace_path)
             .map_err(|error| error.to_string())?;
         let (mut agent_catalog, mut agent_warnings) = if agents.enabled {
-            let selection = crate::config::layered::catalog_selection(
+            let selection = crate::config::layered::catalog_roots(
                 &self.config,
                 Path::new(&self.home),
                 Path::new(&self.workspace_path),
                 &agents.roots,
                 "agents",
             )?;
-            let (catalog, warnings) = subagent::Catalog::discover(&roots(&selection.roots));
-            (
-                catalog.with_discovery_context(subagent::definition::DiscoveryContext {
-                    excluded_untrusted: selection.excluded_untrusted,
-                    disabled: false,
-                }),
-                warnings,
-            )
+            subagent::Catalog::discover(&roots(&selection))
         } else {
-            (
-                subagent::Catalog::default().with_discovery_context(
-                    subagent::definition::DiscoveryContext {
-                        disabled: true,
-                        ..Default::default()
-                    },
-                ),
-                Vec::new(),
-            )
+            (subagent::Catalog::default(), Vec::new())
         };
         // Only a skill that actually became a definition may be marked
         // agent-callable, and only while sub-agents are enabled at all:

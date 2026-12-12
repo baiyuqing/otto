@@ -17,8 +17,7 @@ pub(crate) const TASK_SPEC_CUSTOM_TYPE: &str = "otto.task_spec";
 pub(crate) const TASK_RESULT_CUSTOM_TYPE: &str = "otto.task_result";
 
 /// The JSON `data` of an `otto.task_spec` custom entry: the task as created,
-/// and the agent definition as resolved at start (the same snapshot
-/// [`Runner::run_with_definition_control`] uses), so a queued task's transcript
+/// and the agent definition as resolved at start so a queued task's transcript
 /// already records what it was asked to do before it starts.
 ///
 /// `pub(crate)` and `Deserialize` so [`crate::subagent::interrupted::scan`]
@@ -56,7 +55,7 @@ pub(crate) struct TaskSpecDefinition {
     pub(crate) body: String,
     /// The definition's own tool allowlist, `None` for every child tool.
     /// Unresolved against the live registry, matching what
-    /// [`Runner::run_with_definition_control`] snapshots.
+    /// the runner snapshots at start.
     #[serde(default)]
     pub(crate) tools: Option<Vec<String>>,
     #[serde(rename = "writePolicy")]

@@ -4,7 +4,7 @@
 //! A [`BudgetPolicy`] holds three [`Limit`]s with different scopes:
 //!
 //! - `max_tokens` is shared. One [`RootBudget`] counts the tokens of a root
-//!   turn and of every child that root starts (sub-agents, workflow steps, wake
+//!   turn and of every child that root starts (sub-agents, wake
 //!   and follow-up turns). Every holder charges it and every holder sees its
 //!   exhaustion.
 //! - `max_duration` is shared and counts the active time of the root: the time

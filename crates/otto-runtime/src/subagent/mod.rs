@@ -19,7 +19,6 @@ pub mod format;
 pub mod inherit;
 pub mod interrupted;
 pub mod prompt;
-pub(crate) mod provenance;
 pub mod record;
 pub(crate) mod recovery;
 mod reports;

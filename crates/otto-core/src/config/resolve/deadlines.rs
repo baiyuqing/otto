@@ -21,10 +21,6 @@ pub(super) fn resolve_resilience(
         )?
         .unwrap_or(DEFAULT_CANCELLATION_GRACE),
         subagent_timeout: optional_positive_duration("subagent_timeout", &agent.subagent_timeout)?,
-        workflow_step_timeout: optional_positive_duration(
-            "workflow_step_timeout",
-            &agent.workflow_step_timeout,
-        )?,
     };
 
     Ok(ResilienceRuntime { deadlines })

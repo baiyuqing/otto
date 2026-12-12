@@ -159,8 +159,6 @@ struct State {
     tasks_started: u64,
     tasks_finished_total: BTreeMap<String, u64>,
     tasks_running: i64,
-    workflow_runs: BTreeMap<String, i64>,
-    workflow_steps: BTreeMap<String, i64>,
 
     schedule_runs_total: BTreeMap<String, u64>,
     schedule_deliveries_total: BTreeMap<ToolKey, u64>,
@@ -428,24 +426,6 @@ impl Metrics {
         }
     }
 
-    pub fn replace_workflows(&self, runs: &[crate::workflow::Run]) {
-        let mut run_statuses = BTreeMap::new();
-        let mut step_statuses = BTreeMap::new();
-        for run in runs {
-            *run_statuses
-                .entry(run.status.as_str().to_string())
-                .or_default() += 1;
-            for step in &run.steps {
-                *step_statuses
-                    .entry(step.status.as_str().to_string())
-                    .or_default() += 1;
-            }
-        }
-        let mut state = self.lock();
-        state.workflow_runs = run_statuses;
-        state.workflow_steps = step_statuses;
-    }
-
     /// The `text/plain; version=0.0.4` body.
     pub fn render(&self) -> String {
         let process_sample = process::sample();
@@ -578,20 +558,6 @@ impl Metrics {
             "otto_tasks_running",
             "Number of sub-agent tasks currently running.",
             state.tasks_running,
-        );
-        write_gauge_by_label(
-            &mut out,
-            "otto_workflow_runs",
-            "status",
-            "Durable workflow runs by current status.",
-            &state.workflow_runs,
-        );
-        write_gauge_by_label(
-            &mut out,
-            "otto_workflow_steps",
-            "status",
-            "Durable workflow steps by current status.",
-            &state.workflow_steps,
         );
         write_counter_by_label(
             &mut out,

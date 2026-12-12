@@ -48,7 +48,7 @@ const SYSTEM: &str = "You assess an exact prepared operation for Otto's approval
     does not support saving the extracted words as a standing convention. High risk requires exact \
     strong user authorization and bounded targets. Critical or explicitly \
     forbidden operations deny. Unclear user-resolvable authority asks. \
-    Explicit user questions, approval checkpoints, workflow human gates and \
+    Explicit user questions, approval checkpoints and \
     security authority changes require actual user action. Never invent \
     consent. Do not disclose secrets or private context in the reason.";
 

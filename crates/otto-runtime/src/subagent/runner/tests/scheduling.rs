@@ -151,63 +151,6 @@ async fn max_parallel_limits_concurrency() {
 }
 
 #[tokio::test(start_paused = true)]
-async fn queued_task_deadline_is_consumed_before_a_permit_is_acquired() {
-    let provider = FakeProvider::new();
-    let release = CancellationToken::new();
-    let hook_release = release.clone();
-    provider.set_hook(Arc::new(move |cancel, _request| {
-        let release = hook_release.clone();
-        Box::pin(async move {
-            tokio::select! {
-                () = release.cancelled() => {}
-                () = cancel.cancelled() => {}
-            }
-        })
-    }));
-    provider.add_route(match_any, vec![assistant_text("done", Usage::default())]);
-
-    let tasks = Arc::new(Tasks::new());
-    let mut config = test_config(&provider, &tasks, Vec::new());
-    config.max_parallel = 1;
-    let (runner, _) = runner(config);
-    runner
-        .start(StartRequest {
-            prompt: "occupy the slot".into(),
-            ..StartRequest::default()
-        })
-        .await
-        .expect("start blocker");
-    wait_status(&tasks, "t1", TaskStatus::Running).await;
-
-    let control = Control::new(Deadline::after(Duration::from_secs(2)));
-    let queued = runner.run_with_definition_control(
-        StartRequest {
-            prompt: "must not start".into(),
-            agent: "worker".into(),
-            ..StartRequest::default()
-        },
-        Arc::new(MemorySession::new()),
-        definition("worker"),
-        &control,
-        RootBudget::new(
-            "test-root",
-            Default::default(),
-            otto_core::agent::budget::untimed(),
-        ),
-    );
-    tokio::pin!(queued);
-    tokio::time::advance(Duration::from_secs(2)).await;
-    let task = queued.await.expect("deadline returns a durable task");
-
-    assert_eq!(task.status, TaskStatus::Interrupted);
-    assert_eq!(task.started_at, None);
-    assert_eq!(task.error, "task deadline exceeded");
-
-    release.cancel();
-    assert_eq!(wait_final(&tasks, "t1").await.status, TaskStatus::Succeeded);
-}
-
-#[tokio::test(start_paused = true)]
 async fn deadline_does_not_detach_effectful_child() {
     let provider = FakeProvider::new();
     let release = CancellationToken::new();

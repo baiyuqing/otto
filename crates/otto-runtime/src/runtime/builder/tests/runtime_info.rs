@@ -78,8 +78,7 @@ async fn the_system_prompt_carries_the_workspace_context_and_hides_the_api_key()
         "read, write, edit, session_info, web_fetch, web_search, \
          list_models, agent, agent_status, agent_yield, agent_send, agent_cancel, remind, remind_status, \
          remind_cancel, request_approval, approval_pending, approval_revoke, schedule, schedule_list, \
-         schedule_cancel, task_queue, update_plan, manage_goal, workflow_list, workflow_inspect, \
-         workflow_start, workflow_status"
+         schedule_cancel, task_queue, update_plan, manage_goal"
     );
     let plan = tools
         .items

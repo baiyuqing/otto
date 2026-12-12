@@ -19,7 +19,7 @@ use std::path::{Path, PathBuf};
 use source_scan::{non_test, sources};
 
 const DOMAIN_MODULES: &[&str] = &[
-    "approval", "memory", "schedule", "workflow", "skill", "usage", "subagent",
+    "approval", "memory", "schedule", "skill", "usage", "subagent",
 ];
 const FRONTENDS: &[&str] = &["cli", "tui", "acp", "server", "client"];
 
@@ -213,13 +213,9 @@ fn backend_violations(source: &str) -> Vec<String> {
     let source = without_line_comments(&non_test(source));
     let mut problems = frontend_or_runtime_imports(&source);
     if source.contains("::service::")
-        || [
-            "crate::approval::Service",
-            "crate::memory::Service",
-            "crate::workflow::Controller",
-        ]
-        .iter()
-        .any(|token| source.contains(token))
+        || ["crate::approval::Service", "crate::memory::Service"]
+            .iter()
+            .any(|token| source.contains(token))
     {
         problems.push("domain service implementation".into());
     }
@@ -277,7 +273,7 @@ fn sqlite_repositories_open_through_the_injected_driver() {
     let mut offenders = Vec::new();
     let repositories = repository_sources();
     assert!(
-        repositories.len() >= 15,
+        repositories.len() >= 8,
         "domain repository discovery found too few files"
     );
     for path in repositories {
@@ -337,15 +333,15 @@ fn otto_does_not_reexport_core() {
 
 #[test]
 fn fixtures_prove_forbidden_edges_are_detected() {
-    let service = Path::new("workflow/service.rs");
-    assert!(!domain_violations(service, "use crate::workflow::sqlite::Store;").is_empty());
+    let service = Path::new("schedule/service.rs");
+    assert!(!domain_violations(service, "use crate::schedule::sqlite::Store;").is_empty());
     assert!(!domain_violations(service, "const SQL: &str = \"SELECT * FROM runs\";").is_empty());
     assert!(domain_violations(service, "fn f() { invalid(\"update identity\"); }").is_empty());
     assert!(!backend_violations("use crate::runtime::Builder;").is_empty());
     assert!(
         domain_violations(
-            Path::new("workflow/mod.rs"),
-            "pub use crate::workflow::sqlite::Store;"
+            Path::new("schedule/mod.rs"),
+            "pub use crate::schedule::sqlite::Store;"
         )
         .is_empty()
     );
@@ -368,7 +364,7 @@ fn fixtures_prove_forbidden_edges_are_detected() {
         "approval/sqlite.rs",
         "approval/sqlite/schema.rs",
         "schedule/sqlite/tests/claims_and_backoff.rs",
-        "workflow/sqlite/runs.rs",
+        "schedule/sqlite/claims.rs",
         "subagent/sqlite.rs",
         "usage/sqlite/events.rs",
         "skill/sqlite.rs",
@@ -378,7 +374,7 @@ fn fixtures_prove_forbidden_edges_are_detected() {
     }
     for other in [
         "approval/service.rs",
-        "workflow/mod.rs",
+        "schedule/mod.rs",
         "subagent/tasks.rs",
         "skill/sqlite_like.rs",
         "skill/check.rs",
@@ -393,7 +389,7 @@ fn fixtures_prove_forbidden_edges_are_detected() {
     );
     assert!(
         !domain_violations(
-            &src.join("workflow/service.rs"),
+            &src.join("schedule/service.rs"),
             "use rusqlite::Connection;"
         )
         .is_empty()

@@ -7,7 +7,6 @@ use crate::schedule::ScheduleStore;
 use crate::skill::check_repository::CheckStore;
 use crate::subagent::record::TaskRepository;
 use crate::usage::repository::UsageRepository;
-use crate::workflow::WorkflowStore;
 use otto_session::SessionRepository;
 use otto_storage::{Connection, OpenOptions, OpenPolicy, SqlDriver};
 
@@ -45,14 +44,6 @@ impl SqlRepositories {
         let connection = self.connection(path).map_err(|_| crate::schedule::Error)?;
         Ok(Arc::new(
             crate::schedule::sqlite::SqliteScheduleStore::from_connection(connection)?,
-        ))
-    }
-    pub fn workflow(&self, path: &Path) -> Result<Arc<dyn WorkflowStore>, String> {
-        let connection = self
-            .connection(path)
-            .map_err(|_| "workflow storage is unavailable".to_owned())?;
-        Ok(Arc::new(
-            crate::workflow::sqlite::SqliteWorkflowStore::from_connection(connection)?,
         ))
     }
     pub fn usage(&self, path: &Path) -> crate::usage::Result<Arc<dyn UsageRepository>> {
@@ -124,9 +115,6 @@ impl Storage {
     }
     pub fn schedule(&self, path: &Path) -> crate::schedule::Result<Arc<dyn ScheduleStore>> {
         self.repositories.schedule(path)
-    }
-    pub fn workflow(&self, path: &Path) -> Result<Arc<dyn WorkflowStore>, String> {
-        self.repositories.workflow(path)
     }
     pub fn usage(&self, path: &Path) -> crate::usage::Result<Arc<dyn UsageRepository>> {
         self.repositories.usage(path)

@@ -18,35 +18,6 @@ impl Service {
             Ok(true)
         })
     }
-    /// Supersedes each pending request of `source` in `workspace` that
-    /// `stale` selects: its domain target ended without an answer, so nobody
-    /// can decide it any more.
-    pub(crate) fn supersede_pending(
-        &self,
-        workspace: &str,
-        source: &str,
-        stale: impl Fn(&Request) -> bool,
-    ) -> Result<()> {
-        for request in self.store.pending()? {
-            if request.scope.workspace != workspace
-                || request.subject.source != source
-                || !stale(&request)
-            {
-                continue;
-            }
-            self.mutate(&request.id, &request.scope, |current| {
-                if current.state != State::Pending {
-                    return Ok(false);
-                }
-                current.state = State::Superseded;
-                if let Some(review) = current.review.as_mut() {
-                    review.status = ReviewStatus::Completed;
-                }
-                Ok(true)
-            })?;
-        }
-        Ok(())
-    }
     pub(crate) fn supersede_unstarted(&self, expected: &Request) -> Result<Request> {
         self.mutate(&expected.id, &expected.scope, |current| {
             if current == expected

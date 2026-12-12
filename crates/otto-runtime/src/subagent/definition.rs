@@ -42,7 +42,7 @@ pub struct Definition {
     pub model: String,
     /// `"fresh"` (the default) or `"inherit"`.
     pub context: String,
-    /// Workflow write coordination policy. The default is `single_writer` for
+    /// Write coordination policy. The default is `single_writer` for
     /// backward compatibility; `read_only` and `propose_only` cannot use
     /// workspace mutation tools.
     pub write_policy: WritePolicy,
@@ -102,16 +102,6 @@ impl std::str::FromStr for WritePolicy {
 #[derive(Clone, Debug, Default)]
 pub struct Catalog {
     definitions: Vec<Definition>,
-    invalid: BTreeMap<String, String>,
-    discovery: DiscoveryContext,
-}
-
-/// Discovery impediments supplied by the owning configuration layer, not inferred
-/// by probing directories that were excluded from discovery.
-#[derive(Clone, Debug, Default)]
-pub(crate) struct DiscoveryContext {
-    pub excluded_untrusted: Vec<PathBuf>,
-    pub disabled: bool,
 }
 
 impl Catalog {
@@ -122,7 +112,6 @@ impl Catalog {
     /// Discovery never fails.
     pub fn discover(roots: &[PathBuf]) -> (Self, Vec<String>) {
         let mut warnings = Vec::new();
-        let mut invalid = BTreeMap::new();
         let mut by_name: BTreeMap<String, Definition> = BTreeMap::new();
 
         for root_path in roots {
@@ -156,7 +145,6 @@ impl Catalog {
                     Ok(None) => continue,
                     Err(error) => {
                         let warning = format!("{}: {error}", agent_path.display());
-                        invalid.insert(entry.name.to_string_lossy().into_owned(), warning.clone());
                         warnings.push(warning);
                         continue;
                     }
@@ -171,7 +159,6 @@ impl Catalog {
                         by_name.insert(definition.name.clone(), definition);
                     }
                     Err(warning) => {
-                        invalid.insert(entry.name.to_string_lossy().into_owned(), warning.clone());
                         warnings.push(warning);
                     }
                 }
@@ -181,8 +168,6 @@ impl Catalog {
         (
             Self {
                 definitions: by_name.into_values().collect(),
-                invalid,
-                discovery: DiscoveryContext::default(),
             },
             warnings,
         )
@@ -249,39 +234,6 @@ impl Catalog {
             definitions,
             ..Self::default()
         }
-    }
-
-    pub(crate) fn with_discovery_context(mut self, context: DiscoveryContext) -> Self {
-        self.discovery = context;
-        self
-    }
-
-    /// Explains only unresolved names; a usable fallback always wins.
-    pub(crate) fn unavailable_reason(&self, name: &str) -> Option<String> {
-        if self.lookup(name).is_some() {
-            return None;
-        }
-        if self.discovery.disabled {
-            return Some("agents are disabled by configuration".into());
-        }
-        if let Some(warning) = self.invalid.get(name) {
-            return Some(format!(
-                "agent definition is invalid or unreadable: {warning}"
-            ));
-        }
-        if !self.discovery.excluded_untrusted.is_empty() {
-            let roots = self
-                .discovery
-                .excluded_untrusted
-                .iter()
-                .map(|path| path.display().to_string())
-                .collect::<Vec<_>>()
-                .join(", ");
-            return Some(format!(
-                "project agent directories were not searched because executable trust is missing: {roots}; this does not establish whether the agent is defined there"
-            ));
-        }
-        None
     }
 
     /// The definition with this name, if any.

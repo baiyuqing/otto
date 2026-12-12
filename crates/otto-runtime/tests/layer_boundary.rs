@@ -32,7 +32,7 @@ const LAYERS: &[(&str, &[&str])] = &[
     (
         "orchestration",
         &[
-            "subagent", "workflow", "schedule", "delivery", "plugin", "failover", "metrics",
+            "subagent", "schedule", "delivery", "plugin", "failover", "metrics",
         ],
     ),
     ("assembly", &["runtime"]),

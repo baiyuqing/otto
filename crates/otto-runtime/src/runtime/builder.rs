@@ -243,7 +243,7 @@ pub struct Runner {
     definitions: Vec<ToolDefinition>,
     usage: Option<crate::usage::Collector>,
     logger: Arc<otto_platform::log::Logger>,
-    /// The child executor shared with durable workflows.
+    /// The sub-agent executor.
     pub(crate) subagents: Option<Arc<crate::subagent::runner::Runner>>,
     /// The skills discovered for this runner. `/skills` and `/skill` display this fixed catalog.
     pub(crate) skills: Catalog,
@@ -417,9 +417,6 @@ impl ParentToolSlot {
 /// `OTTO_TRACE` writer. None of them changes the order below; each only appends
 /// tools or wraps the client.
 pub struct Builder {
-    /// One controller/lock for every parent runner in this workspace. Behind
-    /// an `Arc` so a [`Builder::workflow_composer`] copy fills the same cell.
-    pub(crate) workflows: Arc<tokio::sync::OnceCell<Arc<crate::workflow::Controller>>>,
     /// Everything built once per process. Field access on `Builder` reaches
     /// these through `Deref`, so `self.config`, `self.environment`, and the
     /// rest of `Shared`'s fields read the same as before the split.
@@ -480,7 +477,6 @@ impl Builder {
         let sandbox_secrets_complete = shared.sandbox_secrets_baseline_complete;
         let web = crate::tool::web::Runtime::new();
         Builder {
-            workflows: Arc::new(tokio::sync::OnceCell::new()),
             shared,
             web,
             workspace,
@@ -503,8 +499,8 @@ impl Builder {
     /// the passphrase session repository its `storage` holds. Only transcript
     /// storage differs: tools, MCP, plugins, sub-agents, memory and the other
     /// stores work as without a passphrase. Operations that have no encrypted
-    /// form yet are refused so that no plaintext transcript is written: fork,
-    /// workflows, and sub-agent transcripts, which stay in memory.
+    /// form yet are refused so that no plaintext transcript is written: fork
+    /// and sub-agent transcripts, which stay in memory.
     pub fn use_passphrase_transcripts(&mut self) {
         self.passphrase_transcripts = true;
     }
@@ -524,34 +520,6 @@ impl Builder {
     /// other loaded workspace already reads.
     pub fn shared_mut(&mut self) -> &mut Shared {
         Arc::get_mut(&mut self.shared).expect("shared: not uniquely owned")
-    }
-
-    /// A copy of this builder that a session's workflow tools keep to compose
-    /// the workflow controller after the composition at runner build failed.
-    /// Runner builds take `&Builder`, so the tools cannot hold the builder
-    /// itself. The copy shares the controller cell and every `Arc`-held
-    /// service; startup sets the other fields before the first runner build,
-    /// so the copy holds the same values. Listing every field keeps a new
-    /// field from being left out.
-    pub(crate) fn workflow_composer(&self) -> Builder {
-        Builder {
-            workflows: Arc::clone(&self.workflows),
-            shared: Arc::clone(&self.shared),
-            workspace: Arc::clone(&self.workspace),
-            workspace_path: self.workspace_path.clone(),
-            command_executor: self.command_executor.clone(),
-            bash_approvals: self.bash_approvals.clone(),
-            grant_control: self.grant_control.clone(),
-            excluded_commands: self.excluded_commands.clone(),
-            sandbox_environment: self.sandbox_environment.clone(),
-            sandbox_info: self.sandbox_info.clone(),
-            sandbox_secrets: self.sandbox_secrets.clone(),
-            sandbox_secrets_complete: self.sandbox_secrets_complete,
-            workspace_scope: self.workspace_scope.clone(),
-            passphrase_transcripts: self.passphrase_transcripts,
-            web: Arc::clone(&self.web),
-            mcp: self.mcp.clone(),
-        }
     }
 
     /// The `lease_seconds` to pass as `create_lease` to

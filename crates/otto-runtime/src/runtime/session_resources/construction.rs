@@ -2,8 +2,8 @@
 
 use std::io::Write;
 use std::path::Path;
+use std::sync::Arc;
 use std::sync::atomic::AtomicBool;
-use std::sync::{Arc, Mutex};
 
 use otto_core::agent::inbox::Inbox;
 
@@ -75,7 +75,6 @@ impl Builder {
                     otto_platform::clock::process_clock(),
                 )),
                 mcp: tokio::sync::OnceCell::new(),
-                workflow_binding: Mutex::new(None),
                 closed: AtomicBool::new(false),
             })
         })

@@ -258,12 +258,8 @@ fn assemble(
     })
 }
 
-/// Roots admitted by configuration and roots excluded without inspecting their contents.
-pub(crate) struct CatalogRoots {
-    pub roots: Vec<String>,
-    pub excluded_untrusted: Vec<PathBuf>,
-}
-
+/// Roots admitted by configuration; roots excluded for missing executable
+/// trust are dropped without inspecting their contents.
 pub(crate) fn catalog_roots(
     file: &File,
     home: &Path,
@@ -271,21 +267,8 @@ pub(crate) fn catalog_roots(
     configured: &[String],
     kind: &str,
 ) -> Result<Vec<String>, String> {
-    Ok(catalog_selection(file, home, workspace, configured, kind)?.roots)
-}
-
-pub(crate) fn catalog_selection(
-    file: &File,
-    home: &Path,
-    workspace: &Path,
-    configured: &[String],
-    kind: &str,
-) -> Result<CatalogRoots, String> {
     if file.project_executables.is_none() {
-        return Ok(CatalogRoots {
-            roots: configured.to_vec(),
-            excluded_untrusted: Vec::new(),
-        });
+        return Ok(configured.to_vec());
     }
     let dirs = directories(workspace)?;
     let boundary = &dirs[0];
@@ -325,28 +308,9 @@ pub(crate) fn catalog_selection(
             roots.push(dir.join(".otto").join(kind).display().to_string());
         }
     }
-    let mut excluded_untrusted = Vec::new();
-    if file.project_executables == Some(false) {
-        let candidates: Vec<PathBuf> = if defaults {
-            dirs.iter()
-                .map(|dir| dir.join(".otto").join(kind))
-                .collect()
-        } else {
-            configured.iter().map(PathBuf::from).collect()
-        };
-        excluded_untrusted = candidates
-            .into_iter()
-            .filter(|path| !roots.iter().any(|root| Path::new(root) == path))
-            .collect();
-    }
     let mut seen = BTreeSet::new();
     roots.retain(|p| seen.insert(p.clone()));
-    excluded_untrusted.sort();
-    excluded_untrusted.dedup();
-    Ok(CatalogRoots {
-        roots,
-        excluded_untrusted,
-    })
+    Ok(roots)
 }
 
 #[derive(Debug, Default, Serialize, Deserialize)]

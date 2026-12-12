@@ -1,5 +1,5 @@
 //! The `Tool` trait, the `Registry`, and the workspace-confined file tools, plus
-//! `list_models`. Feature tools (`remind`, `schedule`, sub-agents, workflows,
+//! `list_models`. Feature tools (`remind`, `schedule`, sub-agents,
 //! delivery, task control) live in their feature modules.
 //!
 //! Every filesystem tool resolves paths through [`crate::workspace::confined::Workspace`], which

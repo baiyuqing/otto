@@ -32,7 +32,7 @@ pub(crate) fn request_definition() -> ToolDefinition {
         "Request an actual user choice or approval checkpoint, or inspect a \
             prepared subject_ref. Supply exactly one of proposal or subject_ref; an \
             empty value counts as omitted. A subject_ref must name a request of \
-            this session; a workspace approval such as a workflow gate is refused. \
+            this session; a workspace approval is refused. \
             Returns the recorded decision and feedback. AUTO reviews ordinary operations against original user \
             evidence; explicit user choices and checkpoints require a person. \
             MANUAL asks the user, NEVER rejects additional authority, and YOLO \
@@ -171,7 +171,7 @@ impl Tool for Control {
             },
             if self.revoke {
                 "Withdraw an exact pending approval requested in this session. Refuses a \
-                    workspace approval such as a workflow gate and a request of another \
+                    workspace approval and a request of another \
                     session or task. Cannot approve, undo execution or remove permanent grants."
             } else {
                 "List pending approvals visible to this session. Decisions come from the user or the session AUTO policy."
@@ -253,11 +253,10 @@ impl Tool for Control {
 
 /// Why a model-callable approval tool running in `caller` must not wait on or
 /// withdraw a request of `scope`, or `None` when it may. A request without a
-/// session is a workspace approval, such as a workflow gate, that only a
-/// person decides; a request of another session or task is not the caller's.
+/// session is a workspace approval that only a person decides; a request of another session or task is not the caller's.
 fn foreign(scope: &Scope, caller: &Scope) -> Option<&'static str> {
     if scope.session_id.is_empty() {
-        Some("a workspace approval such as a workflow gate is decided only by the user")
+        Some("a workspace approval is decided only by the user")
     } else if scope.session_id != caller.session_id {
         Some("approval belongs to another session")
     } else if !caller.task_id.is_empty() && scope.task_id != caller.task_id {
@@ -373,7 +372,7 @@ mod tests {
         );
     }
     #[tokio::test]
-    async fn model_tools_refuse_a_workflow_gate() {
+    async fn model_tools_refuse_a_workspace_approval() {
         let service = Arc::new(Service::in_memory().unwrap());
         let session = Scope {
             workspace: "/w".into(),
@@ -381,7 +380,7 @@ mod tests {
             task_id: String::new(),
             run_id: String::new(),
         };
-        // A workflow gate is workspace-scoped: no session owns it.
+        // A workspace approval is workspace-scoped: no session owns it.
         let gate_scope = Scope {
             session_id: String::new(),
             run_id: "run-1".into(),
@@ -391,7 +390,7 @@ mod tests {
             .create(proposal(
                 Kind::Authorization,
                 gate_scope,
-                "workflow",
+                "delivery",
                 "req-1",
             ))
             .unwrap();
@@ -404,7 +403,7 @@ mod tests {
             legacy: None,
         };
         let cancel = CancellationToken::new();
-        for (id, refusal) in [(&gate.id, "workflow gate")] {
+        for (id, refusal) in [(&gate.id, "workspace approval")] {
             let result = control
                 .execute(
                     &super::super::testutil::raw(&json!({ "id": id }).to_string()),
@@ -437,7 +436,7 @@ mod tests {
             .await;
         assert!(waited.is_error, "{}", waited.content);
         assert!(
-            waited.content.contains("workflow gate"),
+            waited.content.contains("workspace approval"),
             "{}",
             waited.content
         );
@@ -446,7 +445,7 @@ mod tests {
             State::Pending
         );
 
-        // A person still decides the gate.
+        // A person still decides the approval.
         let decided = service
             .decide(
                 &gate.id,

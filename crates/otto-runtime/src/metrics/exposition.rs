@@ -59,19 +59,6 @@ pub(super) fn write_counter_by_label(
     }
 }
 
-pub(super) fn write_gauge_by_label(
-    out: &mut String,
-    name: &str,
-    label_name: &str,
-    help: &str,
-    data: &BTreeMap<String, i64>,
-) {
-    write_help(out, name, "gauge", help);
-    for (key, value) in data {
-        let _ = writeln!(out, "{name}{{{label_name}={}}} {value}", quote_label(key));
-    }
-}
-
 pub(super) fn write_counter_http_requests(out: &mut String, data: &BTreeMap<HttpKey, u64>) {
     const NAME: &str = "otto_http_requests_total";
     write_help(out, NAME, "counter", "Total HTTP requests.");

@@ -89,7 +89,6 @@ pub struct DeadlineRuntime {
     pub provider_timeout: Option<Duration>,
     pub cancellation_grace: Duration,
     pub subagent_timeout: Option<Duration>,
-    pub workflow_step_timeout: Option<Duration>,
 }
 
 impl Default for DeadlineRuntime {
@@ -100,7 +99,6 @@ impl Default for DeadlineRuntime {
             provider_timeout: None,
             cancellation_grace: DEFAULT_CANCELLATION_GRACE,
             subagent_timeout: None,
-            workflow_step_timeout: None,
         }
     }
 }

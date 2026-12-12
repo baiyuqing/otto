@@ -62,36 +62,6 @@ fn a_star_matches_within_one_segment_only() {
 }
 
 #[test]
-fn overlap_is_exact_for_segment_globs() {
-    let overlapping = [
-        ("docs/**", "docs/**"),
-        ("docs/**", "docs/*.md"),
-        ("crates/otto-runtime/**", "crates/otto-runtime/src/**"),
-        ("**", "anything/at/all"),
-        ("docs/*.md", "docs/a*"),
-        ("**/*.md", "docs/**"),
-        ("crates/*/src/**", "crates/otto-runtime/**"),
-        ("docs", "docs/**"),
-    ];
-    for (left, right) in overlapping {
-        assert!(pattern(left).overlaps(&pattern(right)), "{left} {right}");
-        assert!(pattern(right).overlaps(&pattern(left)), "{right} {left}");
-    }
-    let disjoint = [
-        ("docs/**", "crates/**"),
-        ("docs/*.md", "docs/a/b.md"),
-        ("docs/*.md", "docs/*.rs"),
-        ("crates/otto-core/**", "crates/otto-runtime/**"),
-        ("docs/a*", "docs/b*"),
-        ("**/x", "**/y"),
-    ];
-    for (left, right) in disjoint {
-        assert!(!pattern(left).overlaps(&pattern(right)), "{left} {right}");
-        assert!(!pattern(right).overlaps(&pattern(left)), "{right} {left}");
-    }
-}
-
-#[test]
 fn scopes_permit_only_their_paths() {
     assert!(WriteScope::Workspace.permits("anything"));
     assert!(!WriteScope::PrivateOnly.permits("anything"));

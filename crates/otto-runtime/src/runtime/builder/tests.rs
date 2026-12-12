@@ -17,8 +17,6 @@ mod session_resources_sharing;
 mod session_shutdown;
 mod tool_sets;
 mod turn_limits;
-mod workflow_ownership_tests;
-mod workflows;
 
 fn shared(root: &Path) -> Arc<Shared> {
     shared_with_no_session(root, true)
@@ -167,28 +165,6 @@ fn tool_names(runner: &Runner) -> Vec<String> {
         .into_iter()
         .map(|definition| definition.name)
         .collect()
-}
-
-struct CountingParentToolFactory {
-    calls: Arc<AtomicUsize>,
-    contexts: Mutex<Vec<ParentToolContext>>,
-}
-
-impl ParentToolFactory for CountingParentToolFactory {
-    fn tools(
-        &self,
-        context: &ParentToolContext,
-    ) -> Result<Vec<Box<dyn Tool + Send + Sync>>, String> {
-        self.calls.fetch_add(1, Ordering::SeqCst);
-        self.contexts.lock().unwrap().push(context.clone());
-        Ok(vec![
-            crate::fixtures::subagent_doubles::StubTool::new(
-                "parent_factory_tool",
-                otto_core::tool::ToolResult::default(),
-            )
-            .boxed(),
-        ])
-    }
 }
 
 /// A provider `Runner::scripted` needs a value for but a test never calls:

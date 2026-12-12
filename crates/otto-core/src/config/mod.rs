@@ -172,7 +172,6 @@ pub struct Agent {
     pub provider_timeout: Option<String>,
     pub cancellation_grace: Option<String>,
     pub subagent_timeout: Option<String>,
-    pub workflow_step_timeout: Option<String>,
     /// Repetitions of identical consecutive calls or unchanged failed short
     /// cycles that stop a turn making no progress.
     /// `None` keeps the built-in default; `0` disables this condition.
@@ -350,7 +349,6 @@ unknown = true
         assert_eq!(empty.agent.provider_timeout, None);
         assert_eq!(empty.agent.cancellation_grace, None);
         assert_eq!(empty.agent.subagent_timeout, None);
-        assert_eq!(empty.agent.workflow_step_timeout, None);
 
         let file = parse(
             r#"[agent]
@@ -358,7 +356,6 @@ turn_timeout = ""
 provider_timeout = "0s"
 cancellation_grace = "-1s"
 subagent_timeout = "2m"
-workflow_step_timeout = "3h"
 "#,
         )
         .expect("parse");
@@ -366,7 +363,6 @@ workflow_step_timeout = "3h"
         assert_eq!(file.agent.provider_timeout.as_deref(), Some("0s"));
         assert_eq!(file.agent.cancellation_grace.as_deref(), Some("-1s"));
         assert_eq!(file.agent.subagent_timeout.as_deref(), Some("2m"));
-        assert_eq!(file.agent.workflow_step_timeout.as_deref(), Some("3h"));
     }
 
     #[test]

@@ -10,7 +10,7 @@ pub(super) fn human_gate(request: &Request) -> bool {
         || request.authority == Authority::Consent
         || matches!(
             request.subject.source.as_str(),
-            "workflow" | "sandbox_read" | "sandbox_read_path" | "approval"
+            "sandbox_read" | "sandbox_read_path" | "approval"
         )
         || (request.authority == Authority::Durable
             && !matches!(

@@ -109,23 +109,8 @@ impl SharedSession {
         self.0.transcript.update_runtime(runtime)
     }
 
-    pub(crate) fn workflow_closed(&self) -> tokio_util::sync::CancellationToken {
-        self.0.hooks.closed.clone()
-    }
     pub(crate) fn downgrade(&self) -> WeakSharedSession {
         WeakSharedSession(Arc::downgrade(&self.0))
-    }
-    /// Makes `binding` the session's workflow delivery worker and stops the
-    /// previous one. A session without resources cannot hold the worker, so
-    /// the binding is stopped.
-    pub(crate) fn replace_workflow_binding(
-        &self,
-        binding: Arc<super::super::workflow_notifications::Binding>,
-    ) {
-        match self.resources() {
-            Some(resources) => resources.replace_workflow_binding(binding),
-            None => binding.stop(),
-        }
     }
     /// Ends the session: stops its resources without waiting, cancels the
     /// hook state and closes the transcript. Use [`Self::close_resources`]

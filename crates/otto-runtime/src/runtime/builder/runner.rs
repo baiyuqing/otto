@@ -383,7 +383,7 @@ impl Runner {
 
     /// Releases what this runner owns: its approval reviewer registration
     /// and the agent's memory binding. The session's resources (sub-agent
-    /// tasks, notifications, timers, MCP servers, workflow delivery) belong to
+    /// tasks, notifications, timers, MCP servers) belong to
     /// the session and outlive the runner; they end through
     /// [`SharedSession::close`] or [`SharedSession::close_resources`].
     pub fn close(&self) {

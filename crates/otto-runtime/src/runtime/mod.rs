@@ -24,13 +24,8 @@ pub mod startup;
 pub mod storage;
 pub mod task_control;
 pub mod wiring;
-pub mod workflow;
-pub mod workflow_notifications;
 pub(crate) mod workspace_context;
 
 /// Returned when a session operation cannot run in the current boundary or
 /// process; callers compare against it to tell this cause apart.
 pub const SESSION_OPERATION_UNAVAILABLE: &str = "session operation is unavailable";
-
-#[cfg(test)]
-mod workflow_tests;

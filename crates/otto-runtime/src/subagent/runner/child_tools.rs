@@ -146,7 +146,7 @@ pub(crate) enum WriteAccess {
 
 impl WriteAccess {
     /// Resolves the definition's policy. `owned_paths` patterns are parsed
-    /// again here because a definition can come from a stored workflow
+    /// again here because a definition can come from a resumed child task
     /// snapshot; an invalid or empty list fails instead of widening.
     pub(crate) fn for_definition(definition: Option<&Definition>) -> Result<Self, String> {
         let Some(definition) = definition else {
@@ -486,14 +486,11 @@ impl ToolExecutor for ChildTools {
                     .await,
                 );
             }
-            crate::subagent::provenance::non_parent(self.registry.execute_with_scope(
-                call,
-                control,
-                Some(&scope),
-            ))
-            .await
+            self.registry
+                .execute_with_scope(call, control, Some(&scope))
+                .await
         } else {
-            crate::subagent::provenance::non_parent(self.registry.execute(call, control)).await
+            self.registry.execute(call, control).await
         }
     }
 }

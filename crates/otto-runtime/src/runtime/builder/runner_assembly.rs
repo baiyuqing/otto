@@ -11,9 +11,6 @@ pub struct RunnerBuild<'a> {
     /// Connect the configured MCP servers during the build. When false the
     /// servers are reported as connecting and the caller connects them later.
     pub connect_mcp: bool,
-    /// Include the frontend parent-only tools (such as cross-workspace
-    /// delivery). The internal workflow runner leaves them out.
-    pub parent_tools: bool,
     /// Return the elapsed time of each build phase.
     pub trace: bool,
     /// Receives non-fatal discovery and MCP warnings; `None` discards them.
@@ -24,7 +21,6 @@ impl Default for RunnerBuild<'_> {
     fn default() -> Self {
         Self {
             connect_mcp: true,
-            parent_tools: true,
             trace: false,
             warnings: None,
         }
@@ -67,32 +63,9 @@ impl Builder {
             runtime,
             options.trace.then(BuildTrace::new),
             options.connect_mcp,
-            options.parent_tools,
             warnings,
         )
         .await
-    }
-
-    /// Composes the internal owner runner for durable workflows. Frontend
-    /// parent-only tools (such as cross-workspace delivery) are intentionally
-    /// absent: a workflow runtime is not a user parent session.
-    pub(crate) async fn build_workflow_runner(
-        &self,
-        session: &SharedSession,
-        runtime: &Runtime,
-        warnings: &mut (dyn std::io::Write + Send),
-    ) -> Result<Runner, BuildError> {
-        self.build_runner_with(
-            session,
-            runtime,
-            RunnerBuild {
-                parent_tools: false,
-                warnings: Some(warnings),
-                ..RunnerBuild::default()
-            },
-        )
-        .await
-        .map(|(runner, _)| runner)
     }
 }
 
@@ -103,7 +76,6 @@ impl Builder {
         runtime: &Runtime,
         mut trace: Option<BuildTrace>,
         connect_mcp: bool,
-        include_parent_tools: bool,
         warnings: &mut (dyn std::io::Write + Send),
     ) -> Result<(Runner, Vec<(&'static str, Duration)>), BuildError> {
         let redaction_values = self.secret_values(Some(runtime));
@@ -115,16 +87,13 @@ impl Builder {
         let dynamic = redactor.allows_dynamic_content();
         let bash_configured = self.bash_configured();
         let client = self.provider_client(runtime, dynamic)?;
-        // Disabling conversational delegation must not disable named workflow
-        // execution: the internal workflow runner always has sub-agents.
-        let agents_enabled = !include_parent_tools
-            || otto_core::config::resolve_agents(
-                &self.config,
-                &self.environment,
-                &self.workspace_path,
-            )
-            .map_err(|error| error.to_string())?
-            .enabled;
+        let agents_enabled = otto_core::config::resolve_agents(
+            &self.config,
+            &self.environment,
+            &self.workspace_path,
+        )
+        .map_err(|error| error.to_string())?
+        .enabled;
         // Resource creation depends on configuration only, not on whether this
         // runner's provider is available: the first runner of a session may
         // have a closed redaction boundary while a later model does not.
@@ -199,19 +168,8 @@ impl Builder {
         if dynamic {
             tools.extend(extensions.tools());
         }
-        let mut catalogs =
+        let catalogs =
             self.build_catalogs_with_plugins(&mut tools, max_output, warnings, &plugins)?;
-        // Disabling conversational delegation must not disable named workflow
-        // execution. This internal runner never exposes parent tools.
-        if !include_parent_tools {
-            let (agents, paths, context) = crate::runtime::workflow::agent_roots(self)?;
-            catalogs.agents = agents;
-            let (catalog, diagnostics) = crate::subagent::Catalog::discover(&paths);
-            catalogs.agent_catalog = catalog.with_discovery_context(context);
-            for warning in diagnostics {
-                let _ = writeln!(warnings, "warning: {warning}");
-            }
-        }
         mark_build_trace(&mut trace, "runner/catalogs");
         let (mcp_connected, connecting_mcp): (&[crate::runtime::wiring::ConnectedServer], _) =
             if connect_mcp {
@@ -371,25 +329,7 @@ impl Builder {
                 Arc::new(session.clone()),
                 &redaction_values,
             )));
-            if include_parent_tools {
-                let slot = Box::pin(crate::runtime::workflow::session_slot(
-                    self,
-                    runtime,
-                    session,
-                    Arc::clone(resources.notifications()) as Arc<dyn otto_core::mailbox::Mailbox>,
-                    warnings,
-                ))
-                .await;
-                let parent = crate::workflow::tool::Parent::new(
-                    slot,
-                    session.header().id.clone(),
-                    !self.no_session,
-                    Arc::clone(resources.budget()),
-                    runtime.budget,
-                );
-                tools.extend(parent.tools());
-            }
-            if include_parent_tools && let Some(factory) = self.shared.parent_tool_factory.get() {
+            if let Some(factory) = self.shared.parent_tool_factory.get() {
                 tools.extend(factory.tools(&ParentToolContext {
                     workspace: self.workspace_path.clone(),
                     session_id: session.header().id.clone(),
@@ -566,7 +506,7 @@ impl Builder {
             diagnostics: self
                 .logger
                 .diagnostic_scope(&session.header().id, "", redactor.clone()),
-            hooks: (include_parent_tools && extensions.has_hooks() && dynamic).then(|| {
+            hooks: (extensions.has_hooks() && dynamic).then(|| {
                 let history_handle = session.handle().clone();
                 extensions.bind(
                     crate::plugin::hooks::SessionBinding {
@@ -657,7 +597,7 @@ impl Builder {
             budget: Arc::clone(resources.budget()),
             budget_policy: runtime.budget,
         };
-        if include_parent_tools && extensions.has_hooks() && runner.allows_dynamic_content() {
+        if extensions.has_hooks() && runner.allows_dynamic_content() {
             if hook_state.claim_start() {
                 let state = hook_state.clone();
                 let port = hook_port.expect("enabled hooks have a port");

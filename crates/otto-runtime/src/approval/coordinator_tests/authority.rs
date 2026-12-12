@@ -68,7 +68,7 @@ fn known_confirmation_capability_and_source_only_domains_have_exact_rule_identit
                     },
                     ApprovalRule {
                         source: None,
-                        tool: Some("memory".into()),
+                        tool: Some("skill".into()),
                         command_prefix: None,
                         decision: RuleDecision::Deny,
                     },
@@ -84,8 +84,8 @@ fn known_confirmation_capability_and_source_only_domains_have_exact_rule_identit
         confirmation.subject.source = source.into();
         assert_eq!(service.create(confirmation).unwrap().state, State::Rejected);
     }
-    let mut native = proposal("memory-domain");
-    native.subject.source = "memory".into();
+    let mut native = proposal("skill-domain");
+    native.subject.source = "skill".into();
     native.authority = Authority::Durable;
     assert!(service.create(native).unwrap().is_human_pending());
     let mut mcp = proposal("mcp-other");

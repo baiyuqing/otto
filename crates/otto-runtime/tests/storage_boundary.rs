@@ -450,7 +450,7 @@ fn fixtures_prove_forbidden_edges_are_detected() {
         "schedule/sqlite/tests/claims_and_backoff.rs",
         "workflow/sqlite/runs.rs",
         "subagent/sqlite.rs",
-        "memory/advice/sqlite.rs",
+        "usage/sqlite/events.rs",
         "skill/sqlite.rs",
     ] {
         assert!(is_domain_repository(&src.join(repository)), "{repository}");
@@ -460,7 +460,7 @@ fn fixtures_prove_forbidden_edges_are_detected() {
         "approval/service.rs",
         "workflow/mod.rs",
         "subagent/tasks.rs",
-        "memory/files/sqlite_like.rs",
+        "skill/sqlite_like.rs",
         "skill/check.rs",
         "tool/sqlite.rs",
     ] {

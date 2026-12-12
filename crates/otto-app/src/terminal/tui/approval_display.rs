@@ -162,13 +162,8 @@ pub(super) fn lines(request: &Request, width: usize) -> Vec<Line<'static>> {
         }
     }
     if request.is_human_pending() {
-        let hint = if request.subject.source == "memory" {
-            "Review in approval panel · panel: Accept [a] / Reject [r]"
-        } else {
-            "Review in approval panel · panel: Approve [y] / Deny [n]"
-        };
         rows.push(Line::from(Span::styled(
-            hint,
+            "Review in approval panel · panel: Approve [y] / Deny [n]",
             Style::default().fg(APPROVAL_ACCENT),
         )));
     }

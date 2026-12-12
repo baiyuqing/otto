@@ -386,7 +386,7 @@ mod tests {
         let other = Service::open(&path).unwrap();
         let mut proposal = proposal();
         proposal.kind = Kind::Authorization;
-        proposal.subject.source = "memory".into();
+        proposal.subject.source = "skill".into();
         let request = one.create(proposal).unwrap();
         let decided = one
             .decide_and_claim(

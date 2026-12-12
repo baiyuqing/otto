@@ -125,16 +125,6 @@ impl Service {
                 }
                 Err(error) => return Err(error),
             }
-        } else if request.subject.source == "memory" {
-            let domains = self.domains.read().map_err(|_| Error::Unavailable)?;
-            for ((_, source), domain) in domains.iter() {
-                if source == "memory"
-                    && let Ok(details) = domain.details(&request)
-                {
-                    request.subject.details = details;
-                    break;
-                }
-            }
         }
         Ok(request)
     }
@@ -418,23 +408,19 @@ impl Service {
         };
         request.review = Some(self.creation_review(&request)?);
         request.validate().map_err(Error::Invalid)?;
-        let key = if request.subject.source == "memory" {
-            digest(&serde_json::to_string(&request.subject).map_err(|_| Error::Unavailable)?)
-        } else {
-            digest(
-                &serde_json::to_string(&(
-                    &request.scope,
-                    &request.subject,
-                    request.kind,
-                    request.authority,
-                    &request.title,
-                    &request.reason,
-                    request.persistent,
-                    request.blocking,
-                ))
-                .map_err(|_| Error::Unavailable)?,
-            )
-        };
+        let key = digest(
+            &serde_json::to_string(&(
+                &request.scope,
+                &request.subject,
+                request.kind,
+                request.authority,
+                &request.title,
+                &request.reason,
+                request.persistent,
+                request.blocking,
+            ))
+            .map_err(|_| Error::Unavailable)?,
+        );
         let (request, created) = self.store.create(&key, &request)?;
         if !created {
             return Ok(request);

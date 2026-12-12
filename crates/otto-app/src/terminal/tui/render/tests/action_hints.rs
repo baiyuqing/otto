@@ -55,23 +55,13 @@ async fn composer_action_hints_distinguish_attached_blocked_draft() {
 
 #[test]
 fn approval_action_hints_follow_selected_action_and_escape_route() {
-    for source in ["conversation", "memory"] {
+    for source in ["conversation", "skill"] {
         let mut request = approval();
         request.subject.source = source.into();
         let view = Approval::shared(&request).view();
         let mut state = State::new(&view);
         state.reconcile(&view);
-        for (id, label) in [
-            (
-                "allow",
-                if source == "memory" {
-                    "Accept"
-                } else {
-                    "Approve"
-                },
-            ),
-            ("deny", if source == "memory" { "Reject" } else { "Deny" }),
-        ] {
+        for (id, label) in [("allow", "Approve"), ("deny", "Deny")] {
             state.selected_action = Some(id.into());
             assert!(
                 hints(&view, &state).contains(&format!("Enter {label} · Esc hides; still pending"))

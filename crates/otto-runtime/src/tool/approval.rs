@@ -346,8 +346,34 @@ mod tests {
         }
     }
 
+    #[test]
+    fn foreign_names_another_session_and_another_task() {
+        let caller = Scope {
+            workspace: "/w".into(),
+            session_id: "s".into(),
+            task_id: "t".into(),
+            run_id: String::new(),
+        };
+        assert_eq!(foreign(&caller, &caller), None);
+        let other_session = Scope {
+            session_id: "other".into(),
+            ..caller.clone()
+        };
+        assert_eq!(
+            foreign(&other_session, &caller),
+            Some("approval belongs to another session")
+        );
+        let other_task = Scope {
+            task_id: "u".into(),
+            ..caller.clone()
+        };
+        assert_eq!(
+            foreign(&other_task, &caller),
+            Some("approval belongs to another task")
+        );
+    }
     #[tokio::test]
-    async fn model_tools_refuse_a_workflow_gate_and_another_sessions_request() {
+    async fn model_tools_refuse_a_workflow_gate() {
         let service = Arc::new(Service::in_memory().unwrap());
         let session = Scope {
             workspace: "/w".into(),
@@ -369,24 +395,6 @@ mod tests {
                 "req-1",
             ))
             .unwrap();
-        // A request of session `other` that `s` can see: the store adds `s`
-        // to the visibility of a memory request with the same subject.
-        let other = Scope {
-            session_id: "other".into(),
-            ..session.clone()
-        };
-        let foreign = service
-            .create(proposal(Kind::Confirmation, other, "memory", "candidate"))
-            .unwrap();
-        service
-            .create(proposal(
-                Kind::Confirmation,
-                session.clone(),
-                "memory",
-                "candidate",
-            ))
-            .unwrap();
-        assert!(service.get(&foreign.id, "/w", Some("s")).is_ok());
 
         let control = Control {
             service: service.clone(),
@@ -396,10 +404,7 @@ mod tests {
             legacy: None,
         };
         let cancel = CancellationToken::new();
-        for (id, refusal) in [
-            (&gate.id, "workflow gate"),
-            (&foreign.id, "another session"),
-        ] {
+        for (id, refusal) in [(&gate.id, "workflow gate")] {
             let result = control
                 .execute(
                     &super::super::testutil::raw(&json!({ "id": id }).to_string()),
@@ -436,12 +441,10 @@ mod tests {
             "{}",
             waited.content
         );
-        for id in [&gate.id, &foreign.id] {
-            assert_eq!(
-                service.get(id, "/w", Some("s")).unwrap().state,
-                State::Pending
-            );
-        }
+        assert_eq!(
+            service.get(&gate.id, "/w", Some("s")).unwrap().state,
+            State::Pending
+        );
 
         // A person still decides the gate.
         let decided = service

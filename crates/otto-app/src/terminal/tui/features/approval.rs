@@ -10,7 +10,6 @@ pub(crate) struct Approval {
     revision: Option<u64>,
     pending: bool,
     outcome: String,
-    review: bool,
 }
 
 impl Approval {
@@ -47,7 +46,6 @@ impl Approval {
                     format!("\n{}", request.application_error)
                 }
             ),
-            review: matches!(request.subject.source.as_str(), "memory"),
         }
     }
 
@@ -68,7 +66,6 @@ impl Approval {
             revision: None,
             pending: true,
             outcome: String::new(),
-            review: false,
         }
     }
 }
@@ -86,16 +83,16 @@ impl Presenter for Approval {
                 vec![
                     Action {
                         id: "allow".into(),
-                        label: if self.review { "Accept" } else { "Approve" }.into(),
+                        label: "Approve".into(),
                         enabled: self.pending,
-                        shortcut: Some(if self.review { 'a' } else { 'y' }),
+                        shortcut: Some('y'),
                         ..Default::default()
                     },
                     Action {
                         id: "deny".into(),
-                        label: if self.review { "Reject" } else { "Deny" }.into(),
+                        label: "Deny".into(),
                         enabled: self.pending,
-                        shortcut: Some(if self.review { 'r' } else { 'n' }),
+                        shortcut: Some('n'),
                         ..Default::default()
                     },
                 ]

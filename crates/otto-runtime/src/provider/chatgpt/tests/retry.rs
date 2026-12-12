@@ -66,27 +66,6 @@ async fn policy_capacity_http_error_is_typed_fixed_and_not_retried() {
 }
 
 #[tokio::test]
-async fn non_transient_http_statuses_are_not_retried() {
-    for status in [400, 401, 408, 409, 501] {
-        let server = testserver::spawn(move |_| {
-            testserver::status_response(status, "provider body is not exposed")
-        })
-        .await;
-        let client = trusted_test_client(&server.url, static_tokens("token"), "acct-1");
-
-        let (settlement, events) = complete(&client, &Request::default()).await;
-        let expected = if status == 401 {
-            "chatgpt authorization failed; run 'otto login'".to_owned()
-        } else {
-            format!("chatgpt responses HTTP {status}")
-        };
-        assert_eq!(settlement.result.unwrap_err().to_string(), expected);
-        assert_eq!(server.count(), 1, "status {status}");
-        assert!(events.is_empty());
-    }
-}
-
-#[tokio::test]
 async fn compaction_http_400_reports_only_allowlisted_details_without_retry() {
     let fixtures = [
         (
@@ -201,31 +180,6 @@ async fn a_transport_failure_stops_after_six_retries() {
             },
         ]
     );
-}
-
-#[tokio::test]
-async fn a_transport_retry_recovers_with_the_same_request() {
-    let count = std::sync::atomic::AtomicUsize::new(0);
-    let server = testserver::spawn(move |_| {
-        if count.fetch_add(1, std::sync::atomic::Ordering::SeqCst) == 0 {
-            // Valid headers, then disconnect before any response output.
-            testserver::truncated_sse_response("", 4096)
-        } else {
-            sse_response(CANNED_STREAM)
-        }
-    })
-    .await;
-    let client = trusted_test_client(&server.url, static_tokens("token"), "acct-1");
-    let (settlement, events) = complete(&client, &model_request()).await;
-    assert!(settlement.result.is_ok());
-    assert_eq!(settlement.attempts, 2);
-    assert!(matches!(
-        events.first(),
-        Some(StreamEvent::Retry { attempt: 2, .. })
-    ));
-    let requests = server.requests();
-    assert_eq!(requests.len(), 2);
-    assert_eq!(requests[0].body, requests[1].body);
 }
 
 const OVERLOADED_STREAM: &str = concat!(

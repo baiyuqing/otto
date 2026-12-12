@@ -1,7 +1,7 @@
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 
-use otto_core::model::{Block, Message, OperationDisposition, Role};
+use otto_core::model::{Block, Message, Role};
 use otto_core::provider::StreamEvent;
 
 use super::*;

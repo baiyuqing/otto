@@ -44,6 +44,19 @@ fn retries(events: &[StreamEvent]) -> Vec<(u32, Duration, &str)> {
         .collect()
 }
 
+/// Whether any retry event reports that visible output was interrupted.
+fn marks_interrupted_output(events: &[StreamEvent]) -> bool {
+    events.iter().any(|event| {
+        matches!(
+            event,
+            StreamEvent::Retry {
+                interrupted_output: true,
+                ..
+            }
+        )
+    })
+}
+
 async fn complete(
     provider: &dyn Provider,
     control: &dyn OperationControl,
@@ -124,19 +137,45 @@ async fn openai_refused_three_times_then_success_takes_four_attempts_and_one_req
     );
 }
 
+/// Records the HTTP status of every observed response.
+#[derive(Default)]
+struct Statuses(std::sync::Mutex<Vec<u16>>);
+
+impl otto_core::diagnostics::Observer for Statuses {
+    fn activity(&self, _: otto_core::diagnostics::Phase, _: usize, status: Option<u16>) {
+        if let Some(status) = status {
+            self.0.lock().unwrap().push(status);
+        }
+    }
+}
+
 #[tokio::test]
-async fn openai_http_500_is_terminal_after_one_request() {
-    let server = http::spawn_repeating(Script::status(500, "try again")).await;
-    let (settlement, events) = complete_plain(&openai(&server)).await;
-    let error = settlement.result.expect_err("an error status is returned");
-    assert!(error.to_string().contains("500"), "{error}");
-    assert_eq!(settlement.attempts, 1);
-    assert_eq!(server.count(), 1);
-    assert_eq!(
-        settlement.outcome.effect_certainty,
-        EffectCertainty::Completed
-    );
-    assert!(retries(&events).is_empty());
+async fn openai_http_500_502_and_504_are_terminal_after_one_request() {
+    for status in [500u16, 502, 504] {
+        let server = http::spawn_repeating(Script::status(status, "try again")).await;
+        let statuses = Statuses::default();
+        let client = openai(&server);
+        let mut events = Vec::new();
+        let settlement = client
+            .complete_observed(
+                &request(),
+                &mut |event| events.push(event),
+                &CancellationToken::new(),
+                &statuses,
+            )
+            .await;
+        assert_eq!(*statuses.0.lock().unwrap(), vec![status], "status {status}");
+        let error = settlement.result.expect_err("an error status is returned");
+        assert!(error.to_string().contains(&status.to_string()), "{error}");
+        assert_eq!(settlement.attempts, 1, "status {status}");
+        assert_eq!(server.count(), 1, "status {status}");
+        assert_eq!(
+            settlement.outcome.effect_certainty,
+            EffectCertainty::Completed,
+            "status {status}"
+        );
+        assert!(retries(&events).is_empty(), "status {status}");
+    }
 }
 
 #[tokio::test]
@@ -167,6 +206,11 @@ async fn openai_reset_before_the_first_event_is_retried_then_stops_as_transport_
     let (settlement, events) = complete_plain(&openai(&server)).await;
     assert_eq!(settlement.attempts, 4);
     assert_eq!(server.count(), 4);
+    let error = settlement.result.as_ref().unwrap_err().to_string();
+    assert!(
+        error.starts_with("read chat completion stream:"),
+        "error = {error}"
+    );
     assert_eq!(
         retries(&events),
         [
@@ -199,44 +243,30 @@ async fn openai_reset_after_one_content_delta_is_retried_and_marks_partial_outpu
     let (settlement, events) = complete_plain(&openai(&server)).await;
     assert_one_retry_then_success(&settlement, &events, &server);
     assert_eq!(settlement.result.unwrap().message.text(), "visible");
-    assert!(events.iter().any(|event| matches!(
-        event,
-        StreamEvent::Retry {
-            interrupted_output: true,
-            ..
-        }
-    )));
+    assert!(marks_interrupted_output(&events));
 }
 
 #[tokio::test]
-async fn openai_stream_ending_without_done_is_terminal_after_one_request() {
-    let server = http::spawn_repeating(Script::sse_without_done(&[DELTA, STOP])).await;
-    let (settlement, events) = complete_plain(&openai(&server)).await;
-    assert!(
-        settlement.result.is_err(),
-        "a stream without [DONE] is an error"
-    );
-    assert_eq!(settlement.attempts, 1);
-    assert_eq!(server.count(), 1);
-    assert_eq!(
-        settlement.outcome.effect_certainty,
-        EffectCertainty::Completed
-    );
-    assert!(retries(&events).is_empty());
-}
-
-#[tokio::test]
-async fn openai_malformed_sse_event_is_terminal_after_one_request() {
-    let server = http::spawn_repeating(Script::malformed_event()).await;
-    let (settlement, events) = complete_plain(&openai(&server)).await;
-    assert!(settlement.result.is_err());
-    assert_eq!(settlement.attempts, 1);
-    assert_eq!(server.count(), 1);
-    assert_eq!(
-        settlement.outcome.effect_certainty,
-        EffectCertainty::Completed
-    );
-    assert!(retries(&events).is_empty());
+async fn openai_malformed_streams_are_terminal_after_one_request() {
+    for (case, script) in [
+        (
+            "stream ending without [DONE]",
+            Script::sse_without_done(&[DELTA, STOP]),
+        ),
+        ("malformed SSE event", Script::malformed_event()),
+    ] {
+        let server = http::spawn_repeating(script).await;
+        let (settlement, events) = complete_plain(&openai(&server)).await;
+        assert!(settlement.result.is_err(), "{case}: is an error");
+        assert_eq!(settlement.attempts, 1, "{case}");
+        assert_eq!(server.count(), 1, "{case}");
+        assert_eq!(
+            settlement.outcome.effect_certainty,
+            EffectCertainty::Completed,
+            "{case}"
+        );
+        assert!(retries(&events).is_empty(), "{case}");
+    }
 }
 
 #[tokio::test]
@@ -337,37 +367,39 @@ fn assert_one_retry_then_success(
 }
 
 #[tokio::test]
-async fn openai_stall_before_the_head_is_retried_and_the_second_request_succeeds() {
-    let server =
-        http::spawn_scripted(vec![Script::stall_before_head(), Script::sse_done(&[STOP])]).await;
-    let (settlement, events) = complete_plain(&openai_short(&server)).await;
-    assert_one_retry_then_success(&settlement, &events, &server);
-}
-
-#[tokio::test]
-async fn openai_stall_after_the_head_before_any_event_is_retried() {
-    let server =
-        http::spawn_scripted(vec![Script::stall_after_head(), Script::sse_done(&[STOP])]).await;
-    let (settlement, events) = complete_plain(&openai_short(&server)).await;
-    assert_one_retry_then_success(&settlement, &events, &server);
-}
-
-#[tokio::test]
-async fn openai_stall_after_one_content_delta_is_retried_and_marks_partial_output() {
-    let server = http::spawn_scripted(vec![
-        Script::stall_after_events(&[DELTA]),
-        Script::sse_done(&[DELTA, STOP]),
-    ])
-    .await;
-    let (settlement, events) = complete_plain(&openai_short(&server)).await;
-    assert_one_retry_then_success(&settlement, &events, &server);
-    assert!(events.iter().any(|event| matches!(
-        event,
-        StreamEvent::Retry {
-            interrupted_output: true,
-            ..
+async fn openai_stalls_are_retried_and_the_second_request_succeeds() {
+    // (case, first script, second script, whether the retry marks interrupted output)
+    let cases = [
+        (
+            "stall before the head",
+            Script::stall_before_head(),
+            Script::sse_done(&[STOP]),
+            false,
+        ),
+        (
+            "stall after the head",
+            Script::stall_after_head(),
+            Script::sse_done(&[STOP]),
+            false,
+        ),
+        (
+            "stall after one content delta",
+            Script::stall_after_events(&[DELTA]),
+            Script::sse_done(&[DELTA, STOP]),
+            true,
+        ),
+    ];
+    for (case, first, second, partial_output) in cases {
+        let server = http::spawn_scripted(vec![first, second]).await;
+        let (settlement, events) = complete_plain(&openai_short(&server)).await;
+        assert_one_retry_then_success(&settlement, &events, &server);
+        if partial_output {
+            assert!(
+                marks_interrupted_output(&events),
+                "{case}: retry marks interrupted output"
+            );
         }
-    )));
+    }
 }
 
 mod agent {
@@ -575,13 +607,7 @@ async fn chatgpt_reset_after_output_recovers_and_marks_partial_output() {
     .await;
     let (settlement, events) = complete_plain(&chatgpt(&server, "token")).await;
     assert_one_retry_then_success(&settlement, &events, &server);
-    assert!(events.iter().any(|event| matches!(
-        event,
-        StreamEvent::Retry {
-            interrupted_output: true,
-            ..
-        }
-    )));
+    assert!(marks_interrupted_output(&events));
     let requests = server.requests();
     assert_eq!(requests[0].body, requests[1].body);
 }
@@ -591,63 +617,51 @@ fn chatgpt_short(server: &Server) -> chatgpt::Client {
 }
 
 #[tokio::test]
-async fn chatgpt_stall_before_the_head_is_retried_and_the_second_request_succeeds() {
-    let server = http::spawn_scripted(vec![
-        Script::stall_before_head(),
-        Script::sse_without_done(&[TEXT, COMPLETED]),
-    ])
-    .await;
-    let (settlement, events) = complete_plain(&chatgpt_short(&server)).await;
-    assert!(settlement.result.is_ok());
-    assert_eq!(settlement.attempts, 2);
-    assert_eq!(server.count(), 2);
-    assert_eq!(
-        retries(&events),
-        [(2, Duration::from_secs(1), "request timeout")]
-    );
-    let requests = server.requests();
-    assert_eq!(requests[0].body, requests[1].body);
-}
-
-#[tokio::test]
-async fn chatgpt_stall_after_the_head_before_any_event_is_retried() {
-    let server = http::spawn_scripted(vec![
-        Script::stall_after_head(),
-        Script::sse_without_done(&[TEXT, COMPLETED]),
-    ])
-    .await;
-    let (settlement, events) = complete_plain(&chatgpt_short(&server)).await;
-    assert!(settlement.result.is_ok());
-    assert_eq!(settlement.attempts, 2);
-    assert_eq!(server.count(), 2);
-    assert_eq!(
-        retries(&events),
-        [(2, Duration::from_secs(1), "stream read timeout")]
-    );
-}
-
-#[tokio::test]
-async fn chatgpt_stall_after_one_content_delta_recovers() {
-    let server = http::spawn_scripted(vec![
-        Script::stall_after_events(&[TEXT]),
-        Script::sse_without_done(&[TEXT, COMPLETED]),
-    ])
-    .await;
-    let (settlement, events) = complete_plain(&chatgpt_short(&server)).await;
-    assert!(settlement.result.is_ok());
-    assert_eq!(settlement.attempts, 2);
-    assert_eq!(server.count(), 2);
-    assert_eq!(
-        retries(&events),
-        [(2, Duration::from_secs(1), "stream read timeout")]
-    );
-    assert!(events.iter().any(|event| matches!(
-        event,
-        StreamEvent::Retry {
-            interrupted_output: true,
-            ..
+async fn chatgpt_stalls_are_retried_and_the_second_request_succeeds() {
+    // (case, first script, retry reason, whether the retry marks interrupted output)
+    let cases = [
+        (
+            "stall before the head",
+            Script::stall_before_head(),
+            "request timeout",
+            false,
+        ),
+        (
+            "stall after the head before any event",
+            Script::stall_after_head(),
+            "stream read timeout",
+            false,
+        ),
+        (
+            "stall after one content delta",
+            Script::stall_after_events(&[TEXT]),
+            "stream read timeout",
+            true,
+        ),
+    ];
+    for (case, first, reason, partial_output) in cases {
+        let server =
+            http::spawn_scripted(vec![first, Script::sse_without_done(&[TEXT, COMPLETED])]).await;
+        let (settlement, events) = complete_plain(&chatgpt_short(&server)).await;
+        assert!(settlement.result.is_ok(), "{case}");
+        assert_eq!(settlement.attempts, 2, "{case}");
+        assert_eq!(server.count(), 2, "{case}");
+        assert_eq!(
+            retries(&events),
+            [(2, Duration::from_secs(1), reason)],
+            "{case}"
+        );
+        if partial_output {
+            assert!(
+                marks_interrupted_output(&events),
+                "{case}: retry marks interrupted output"
+            );
         }
-    )));
+        if case == "stall before the head" {
+            let requests = server.requests();
+            assert_eq!(requests[0].body, requests[1].body, "{case}");
+        }
+    }
 }
 
 /// A script that sends the head, then `lead`, then an SSE comment every 50 ms
@@ -772,13 +786,7 @@ async fn compat_keepalive_after_output_is_retried_and_marks_partial_output() {
         assert!(settlement.result.is_ok(), "{:?}", settlement.result.err());
         assert_eq!(server.count(), 2);
         assert_eq!(retries(&events), [(2, Duration::from_secs(1), IDLE_REASON)]);
-        assert!(events.iter().any(|event| matches!(
-            event,
-            StreamEvent::Retry {
-                interrupted_output: true,
-                ..
-            }
-        )));
+        assert!(marks_interrupted_output(&events));
     })
     .await
     .expect("the idle bound must end the keepalive-only stream");

@@ -74,85 +74,6 @@ async fn http_429_and_503_with_retry_after_zero_are_retried_once_and_succeed() {
     }
 }
 
-#[tokio::test]
-async fn http_500_502_and_504_are_terminal_after_one_request() {
-    #[derive(Default)]
-    struct Statuses(std::sync::Mutex<Vec<u16>>);
-    impl otto_core::diagnostics::Observer for Statuses {
-        fn activity(&self, _: otto_core::diagnostics::Phase, _: usize, status: Option<u16>) {
-            if let Some(status) = status {
-                self.0.lock().unwrap().push(status);
-            }
-        }
-    }
-    for status in [500u16, 502, 504] {
-        let attempts = Arc::new(AtomicUsize::new(0));
-        let counter = Arc::clone(&attempts);
-        let server = spawn_server(move |_head, _body| {
-            counter.fetch_add(1, Ordering::SeqCst);
-            http_response(status, &[], "try again")
-        })
-        .await;
-
-        let client = trusted_test_client(&server.url, "key");
-        let mut events = Vec::new();
-        let mut emit = |event| events.push(event);
-        let statuses = Statuses::default();
-        let settlement = client
-            .complete_observed(
-                &model_request(),
-                &mut emit,
-                &CancellationToken::new(),
-                &statuses,
-            )
-            .await;
-        assert_eq!(*statuses.0.lock().unwrap(), vec![status]);
-        assert_eq!(settlement.attempts, 1);
-        assert_eq!(
-            settlement.outcome.effect_certainty,
-            EffectCertainty::Completed
-        );
-        let error = settlement.result.expect_err("the first status is returned");
-        assert!(error.to_string().contains(&status.to_string()));
-        assert_eq!(attempts.load(Ordering::SeqCst), 1, "status {status}");
-        assert!(retry_events(&events).is_empty(), "status {status}");
-    }
-}
-
-#[tokio::test]
-async fn repeated_http_429_stops_after_four_requests_as_completed() {
-    let hits = Arc::new(AtomicUsize::new(0));
-    let counter = Arc::clone(&hits);
-    let server = spawn_server(move |_head, _body| {
-        counter.fetch_add(1, Ordering::SeqCst);
-        http_response(429, &[("Retry-After", "0")], "slow down")
-    })
-    .await;
-    let client = trusted_test_client(&server.url, "key");
-    let mut events = Vec::new();
-    let settlement = client
-        .complete(
-            &model_request(),
-            &mut |event| events.push(event),
-            &CancellationToken::new(),
-        )
-        .await;
-    assert_eq!(settlement.attempts, 4);
-    assert_eq!(hits.load(Ordering::SeqCst), 4);
-    assert_eq!(
-        settlement.outcome.effect_certainty,
-        EffectCertainty::Completed
-    );
-    let error = settlement.result.expect_err("the last status is returned");
-    assert!(error.to_string().contains("429"), "{error}");
-    assert_eq!(
-        retry_events(&events),
-        (2..=4)
-            .map(|attempt| (attempt, Duration::ZERO, "HTTP 429".to_owned()))
-            .collect::<Vec<_>>()
-    );
-}
-
 /// `classify_overflow` accepts only 400, 413 and 422, so an overflow-shaped
 /// body on a 503 is an ordinary status error and follows the 503 retry.
 #[tokio::test]
@@ -238,33 +159,6 @@ async fn a_refused_connection_is_retried_three_times_and_not_started() {
 
 /// The endpoint starts listening after the first refusal; the retry
 /// sends the same request and succeeds.
-#[tokio::test]
-async fn a_connection_retry_recovers_once_the_endpoint_listens() {
-    let server = http::late_listener(
-        http::refused_port(),
-        Duration::from_millis(300),
-        vec![http::Script::sse_done(&[
-            r#"{"choices":[{"delta":{},"finish_reason":"stop"}]}"#,
-        ])],
-    );
-    let client = trusted_test_client(&server.url, "key");
-    let mut retries = 0;
-    let settlement = client
-        .complete(
-            &model_request(),
-            &mut |event| {
-                if matches!(event, StreamEvent::Retry { .. }) {
-                    retries += 1;
-                }
-            },
-            &CancellationToken::new(),
-        )
-        .await;
-    assert!(settlement.result.is_ok(), "{:?}", settlement.result.err());
-    assert_eq!(settlement.attempts, 2);
-    assert_eq!(retries, 1);
-}
-
 /// The endpoint accepts the request and closes before any response. The
 /// request may already be at the endpoint, so the retry is reported and
 /// the settlement would keep unknown effect certainty.
@@ -320,43 +214,6 @@ async fn a_stream_cut_before_any_delta_is_retried() {
 /// later (real time: paused time would trip the read timeout on the
 /// loopback socket), then reported as a lost transport whose effect is
 /// unknown.
-#[tokio::test]
-async fn a_repeated_stream_cut_stops_as_transport_lost() {
-    let attempts = Arc::new(AtomicUsize::new(0));
-    let counter = Arc::clone(&attempts);
-    let server = spawn_server(move |_head, _body| {
-        counter.fetch_add(1, Ordering::SeqCst);
-        truncated_stream("")
-    })
-    .await;
-
-    let mut events = Vec::new();
-    let mut emit = |event| events.push(event);
-    let settlement = trusted_test_client(&server.url, "key")
-        .complete(&model_request(), &mut emit, &CancellationToken::new())
-        .await;
-    assert_eq!(settlement.attempts, 4);
-    assert_eq!(attempts.load(Ordering::SeqCst), 4);
-    assert_eq!(retry_reasons(&events), [TRANSPORT_RETRY_REASON; 3]);
-    assert_eq!(
-        settlement.outcome.effect_certainty,
-        EffectCertainty::Unknown
-    );
-    assert_eq!(
-        settlement.outcome.disposition,
-        OperationDisposition::Interrupted
-    );
-    assert_eq!(
-        settlement.outcome.stop_reason,
-        Some(OperationStopReason::TransportLost)
-    );
-    let error = settlement.result.unwrap_err().to_string();
-    assert!(
-        error.starts_with("read chat completion stream:"),
-        "error = {error}"
-    );
-}
-
 /// A stream cut is not retried when the remaining budget cannot hold the
 /// backoff and another attempt.
 #[tokio::test]

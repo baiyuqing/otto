@@ -191,18 +191,46 @@ fn bash_success_shows_stdout_then_stderr_and_no_metadata_or_log_path() {
     let rendered = compact(&call("bash", r#"{"command":"make"}"#, output), 80);
     assert_eq!(
         rendered,
-        ["⏺ bash(make)", "  ⎿ out one", "    out two", "    warn"]
+        [
+            "⏺ bash(make)",
+            "  ⎿ exit_code: 0",
+            "    out one",
+            "    out two",
+            "    warn",
+        ]
     );
     let sections = "stdout:\nhello\n\nstderr:\n\nexit_code: 0";
     assert_eq!(
-        compact(&call("bash", r#"{"command":"echo"}"#, sections), 80)[1],
-        "  ⎿ hello"
+        compact(&call("bash", r#"{"command":"echo"}"#, sections), 80)[2],
+        "    hello"
     );
     let log_only = "stdout_bytes: 9000\nstdout_log: .otto/tool-output/s/abc.log\nstderr_bytes: 0\nexit_code: 0";
     assert_eq!(
         compact(&call("bash", r#"{"command":"big"}"#, log_only), 80),
-        ["⏺ bash(big)", "  ⎿ stdout 9000 bytes · stderr 0 bytes"]
+        [
+            "⏺ bash(big)",
+            "  ⎿ exit_code: 0",
+            "    stdout 9000 bytes · stderr 0 bytes",
+        ]
     );
+}
+
+#[test]
+fn bash_cards_show_the_exit_status_once_first_on_success_and_on_failure() {
+    let ok = "stdout:\nhi\n\nstderr:\n\nexit_code: 0";
+    assert_eq!(
+        compact(&call("bash", r#"{"command":"echo hi"}"#, ok), 80),
+        ["⏺ bash(echo hi)", "  ⎿ exit_code: 0", "    hi"]
+    );
+    let output = "stdout:\n\nstderr:\nboom\n\nexit_code: 3";
+    let mut failed = call("bash", r#"{"command":"false"}"#, output);
+    failed.tool_error = true;
+    let rendered = compact(&failed, 80);
+    assert_eq!(
+        rendered,
+        ["⏺ bash(false)", "  ⎿ error · exit_code: 3", "    boom"]
+    );
+    assert_eq!(rendered.join("\n").matches("exit_code").count(), 1);
 }
 
 #[test]
@@ -210,7 +238,7 @@ fn bash_without_output_says_so() {
     let output = "stdout:\n\nstderr:\n\nexit_code: 0";
     assert_eq!(
         compact(&call("bash", r#"{"command":"true"}"#, output), 80),
-        ["⏺ bash(true)", "  ⎿ (No output)"]
+        ["⏺ bash(true)", "  ⎿ exit_code: 0", "    (No output)"]
     );
 }
 
@@ -221,7 +249,8 @@ fn bash_with_six_output_lines_shows_four_and_counts_the_rest() {
         compact(&call("bash", r#"{"command":"seq 6"}"#, output), 80),
         [
             "⏺ bash(seq 6)",
-            "  ⎿ l1",
+            "  ⎿ exit_code: 0",
+            "    l1",
             "    l2",
             "    l3",
             "    l4",
@@ -266,7 +295,7 @@ fn the_header_cuts_a_long_argument_to_two_rows_and_ends_with_an_ellipsis() {
     let command = "git ls-remote --heads origin feat/a feat/b; git worktree remove .worktree/a && git branch -D feat/a && git worktree remove .worktree/b";
     let args = serde_json::json!({ "command": command }).to_string();
     let rendered = compact(&call("bash", &args, "stdout:\nok"), 50);
-    assert_eq!(rendered.len(), 3, "{rendered:?}");
+    assert_eq!(rendered.len(), 4, "{rendered:?}");
     assert!(
         rendered[0].starts_with("⏺ bash(git ls-remote"),
         "{rendered:?}"
@@ -568,7 +597,8 @@ fn truncated_bash_output_never_shows_the_log_path_on_success() {
         rendered,
         [
             "⏺ bash(noisy)",
-            "  ⎿ head out",
+            "  ⎿ exit_code: 0",
+            "    head out",
             "    [truncated: 9000 bytes omitted]",
             "    tail out",
             "    head err",
@@ -614,7 +644,11 @@ fn a_stored_bash_result_shows_the_byte_counts_and_not_the_log_path() {
     let rendered = compact(&call("bash", r#"{"command":"echo hi"}"#, STORED), 80);
     assert_eq!(
         rendered,
-        ["⏺ bash(echo hi)", "  ⎿ stdout 12 bytes · stderr 0 bytes"]
+        [
+            "⏺ bash(echo hi)",
+            "  ⎿ exit_code: 0",
+            "    stdout 12 bytes · stderr 0 bytes",
+        ]
     );
     let mut failed = call(
         "bash",
@@ -632,13 +666,13 @@ fn a_stored_bash_result_shows_the_byte_counts_and_not_the_log_path() {
     );
     let empty = "stdout_bytes: 0\nstderr_bytes: 0\n\nexit_code: 0";
     assert_eq!(
-        compact(&call("bash", r#"{"command":"true"}"#, empty), 80)[1],
-        "  ⎿ (No output)"
+        compact(&call("bash", r#"{"command":"true"}"#, empty), 80)[2],
+        "    (No output)"
     );
     let one = "stdout_bytes: 0\nstderr_bytes: 1\nstderr_log: p\n\nexit_code: 0";
     assert_eq!(
-        compact(&call("bash", r#"{"command":"x"}"#, one), 80)[1],
-        "  ⎿ stdout 0 bytes · stderr 1 byte"
+        compact(&call("bash", r#"{"command":"x"}"#, one), 80)[2],
+        "    stdout 0 bytes · stderr 1 byte"
     );
 }
 
@@ -676,6 +710,10 @@ fn a_resumed_session_renders_the_stored_bash_result() {
     let rendered: Vec<String> = lines(&entries, false, 80).iter().map(row_text).collect();
     assert_eq!(
         rendered,
-        ["⏺ bash(echo hi)", "  ⎿ stdout 12 bytes · stderr 0 bytes"]
+        [
+            "⏺ bash(echo hi)",
+            "  ⎿ exit_code: 0",
+            "    stdout 12 bytes · stderr 0 bytes",
+        ]
     );
 }

@@ -312,7 +312,7 @@ fn a_folded_tool_call_shows_its_name_and_a_result_under_it() {
         60,
     );
     let rows = rows(&rendered);
-    assert_eq!(rows, ["⏺ bash(ls)", "  ⎿ one"]);
+    assert_eq!(rows, ["⏺ bash(ls)", "  ⎿ completed", "    one"]);
 }
 
 #[test]
@@ -569,7 +569,7 @@ fn compact_tool_rows_show_named_results_and_keep_expanded_output() {
             "bash",
             r#"{"command":"printf hello"}"#,
             "stdout_bytes: 5\nstdout_log: workspace/log\nstderr_bytes: 0\nexit_code: 0\nstdout:\nhello",
-            "⏺ bash(printf hello)\n  ⎿ hello",
+            "⏺ bash(printf hello)\n  ⎿ exit_code: 0\n    hello",
         ),
     ];
     for (name, args, output, expected) in cases {

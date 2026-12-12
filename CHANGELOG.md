@@ -8,6 +8,9 @@ See the [user manual](docs/user-manual.md) for current behavior and the
 
 ### Week of 2026-12-07
 
+- TUI `bash` cards show the command's exit status for successful commands too,
+  as `run_process` cards already did.
+
 - The TUI footer labels current context usage with its token count, window and
   percentage. Cumulative input/output, child usage and cache statistics move to
   `/session`, so repeated input across model calls is not confused with context

@@ -247,17 +247,15 @@ fn succeeded_rows(entry: &Entry, base: Style) -> Vec<Row> {
         "bash" | "run_process" => {
             let output = ToolOutput::of(entry);
             let mut rows = capped(output.success_lines(), OUTPUT_LINE_CAP, base);
-            if entry.tool_name == "run_process" {
-                let status = output.exit.unwrap_or_else(|| "completed".into());
-                rows.insert(
-                    0,
-                    Row {
-                        text: status,
-                        style: base,
-                        hint: false,
-                    },
-                );
-            }
+            let status = output.exit.unwrap_or_else(|| "completed".into());
+            rows.insert(
+                0,
+                Row {
+                    text: status,
+                    style: base,
+                    hint: false,
+                },
+            );
             rows
         }
         "read" => summary(read_summary(output)),

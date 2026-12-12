@@ -134,11 +134,11 @@ async fn footer_keeps_workspace_model_context_and_warnings_on_narrow_terminals()
         .pop()
         .unwrap();
     assert!(
-        row.contains(" Disconnected   sample   deepseek-v4-flash  ▰▰▰▰▱▱▱▱ 50.0%"),
+        row.contains(" Disconnected   sample   deepseek-v4-flash  Context 500/1k 50.0%"),
         "{row}"
     );
     assert!(!row.contains("tokens"), "{row}");
-    assert!(footer_text(&app).contains("tokens"));
+    assert!(!footer_text(&app).contains("tokens"));
 }
 
 #[tokio::test]
@@ -231,12 +231,12 @@ async fn footer_shows_runtime_and_session_status() {
         content.contains("bash disabled · sandbox unavailable"),
         "{content}"
     );
-    assert!(content.contains("tokens 0/0"), "{content}");
+    assert!(content.contains("Context —/—"), "{content}");
     assert!(footer_text(&app).contains(&session_id));
 
     let narrow_rows = screen_rows(&mut app, MIN_TERMINAL_WIDTH, MIN_TERMINAL_HEIGHT);
     let narrow = narrow_rows.last().expect("narrow footer row");
     assert!(narrow.contains("gpt-alpha"), "{narrow}");
-    assert!(narrow.contains("▱▱▱▱▱▱▱▱ —"), "{narrow}");
+    assert!(narrow.contains("Context —/—"), "{narrow}");
     assert!(!narrow.contains("tokens"), "{narrow}");
 }

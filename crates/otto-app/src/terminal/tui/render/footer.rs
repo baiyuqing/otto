@@ -1,5 +1,4 @@
 //! Draws the one-row session status and contextual observer discovery.
-use otto_core::model::Usage;
 use otto_runtime::app::Info;
 use ratatui::buffer::Buffer;
 use ratatui::layout::Rect;
@@ -9,19 +8,15 @@ use ratatui::widgets::{Paragraph, Widget};
 use unicode_width::{UnicodeWidthChar, UnicodeWidthStr};
 
 use crate::terminal::tui::app::{App, workflow::Activity};
-use crate::terminal::tui::layout::{
-    escape_single_line_text, footer_workspace, format_cache_hit_rate, format_token_count,
-};
+use crate::terminal::tui::layout::{escape_single_line_text, footer_workspace};
 use otto_runtime::sandbox::info::SandboxMode;
 use otto_runtime::subagent::tasks::TaskStatus;
 
 mod context_bar;
 
-/// The status row: workspace, model, context use, warnings and token totals.
+/// The status row: workspace, model, context use, warnings and session settings.
 pub(super) struct Footer<'a> {
     info: &'a Info,
-    usage: &'a Usage,
-    cache_breakdown_complete: Option<bool>,
     /// Status message, observer hint and workflow activity, in display order.
     warnings: Vec<String>,
 }
@@ -61,8 +56,6 @@ impl<'a> Footer<'a> {
         }
         Self {
             info: &app.info,
-            usage: &app.usage,
-            cache_breakdown_complete: app.cache_breakdown_complete,
             warnings,
         }
     }
@@ -83,7 +76,25 @@ impl<'a> Footer<'a> {
         row.push(Segment::plain(" "));
         row.extend(pill(model, Rgb(46, 16, 101), Rgb(221, 214, 254)));
         row.push(Segment::plain(" "));
-        row.extend(context_bar::segments(self.info));
+        let context = context_bar::segments(self.info, false);
+        if row_width(&row) + row_width(&context) > usize::from(width) {
+            // Context takes priority over identity on very small terminals.
+            row = context;
+            let model = pill(model, Rgb(46, 16, 101), Rgb(221, 214, 254));
+            if row_width(&row) + row_width(&model) < usize::from(width) {
+                row.push(Segment::plain(" "));
+                row.extend(model);
+            }
+        } else {
+            let with_bar = context_bar::segments(self.info, true);
+            if self.warnings.is_empty()
+                && row_width(&row) + row_width(&with_bar) <= usize::from(width)
+            {
+                row.extend(with_bar);
+            } else {
+                row.extend(context);
+            }
+        }
         if !self.warnings.is_empty() {
             // Keep the most urgent warning before the identity, but let the model and
             // context remain visible even when a diagnostic is verbose. The pill adds
@@ -118,46 +129,6 @@ impl<'a> Footer<'a> {
 
     /// The optional fields in priority order; each is shown whole or not at all.
     fn extras(&self) -> Vec<Vec<Segment>> {
-        let recorded = self.info.recorded_usage;
-        let (label, input, output, cached) = match recorded {
-            Some(r) => (
-                "recorded",
-                r.total.input,
-                r.total.output,
-                r.cached_input_tokens,
-            ),
-            None => (
-                "tokens",
-                self.usage.input_tokens,
-                self.usage.output_tokens,
-                (self.cache_breakdown_complete == Some(true) && self.usage.input_tokens > 0)
-                    .then_some(self.usage.cached_input_tokens),
-            ),
-        };
-        let total = format!(
-            "{label} {}/{}",
-            format_token_count(input),
-            format_token_count(output)
-        );
-        let mut usage = String::new();
-        if let Some(r) = recorded {
-            for (scope, pair) in [("main", r.main), ("sub", r.children), ("other", r.other)] {
-                if scope != "other" || pair != Default::default() {
-                    usage.push_str(&format!(
-                        " {scope} {}/{}",
-                        format_token_count(pair.input),
-                        format_token_count(pair.output)
-                    ));
-                }
-            }
-        }
-        if let Some(cached) = cached {
-            usage.push_str(&format!(" (cached {}", format_token_count(cached)));
-            if let Some(rate) = format_cache_hit_rate(cached, input) {
-                usage.push_str(&format!(", {rate}"));
-            }
-            usage.push(')');
-        }
         let never =
             self.info.approval_settings.policy == otto_core::approval::ApprovalPolicy::Never;
         let mode = if never {
@@ -186,8 +157,6 @@ impl<'a> Footer<'a> {
                 &escape_single_line_text(self.info.sandbox.status_summary()),
                 sandbox_style,
             ),
-            field(&total, dim()),
-            vec![Segment::new(usage, dim())],
             field(&format!("thinking {thinking}"), dim()),
             field(
                 &format!(

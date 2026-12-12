@@ -24,7 +24,7 @@ async fn every_feature_draws_as_a_centered_panel_over_the_session_shell() {
     assert_eq!(app.entries.last().unwrap().raw, "underlying conversation");
     assert!(screen.contains("Commands"), "{screen}");
     assert!(screen.contains("/help  show commands"), "{screen}");
-    assert!(screen.contains("tokens"), "{screen}");
+    assert!(screen.contains("Context"), "{screen}");
     let rows = screen_rows(&mut app, 100, 24);
     assert!(
         rows.iter()
@@ -53,7 +53,7 @@ async fn approval_draws_as_a_centered_panel_over_the_session_shell() {
     assert_eq!(app.entries.last().unwrap().raw, "underlying conversation");
     assert!(screen.contains("Approve implementation"), "{screen}");
     assert!(screen.contains("[y] Approve"), "{screen}");
-    assert!(screen.contains("tokens"), "{screen}");
+    assert!(screen.contains("Context"), "{screen}");
     let rows = screen_rows(&mut app, 100, 24);
     assert!(
         rows.iter()

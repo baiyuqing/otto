@@ -8,6 +8,11 @@ See the [user manual](docs/user-manual.md) for current behavior and the
 
 ### Week of 2026-12-07
 
+- The TUI footer labels current context usage with its token count, window and
+  percentage. Cumulative input/output, child usage and cache statistics move to
+  `/session`, so repeated input across model calls is not confused with context
+  occupancy or the automatic compaction threshold.
+
 - Added the `chatgpt/gpt-6.3-astra` model preset and context/output limits,
   retaining existing defaults and the conservative 272,000-token working
   window. Updated ChatGPT model discovery to Codex compatibility version

@@ -23,7 +23,12 @@ fn session_popup_copies_exact_payloads_with_keyboard_and_keeps_open() {
         ..Default::default()
     };
     let mut presenter = SessionDetails::new(&info);
-    assert!(presenter.view().document.contains("Tokens: 0/0 (cached 0)"));
+    assert!(
+        presenter
+            .view()
+            .document
+            .contains("Cumulative usage (input/output): 0/0 (cached unknown)")
+    );
     assert!(presenter.view().document.contains("Approval:"));
     assert!(presenter.view().document.contains("Sandbox:"));
     presenter.copy = record_copy;
@@ -96,4 +101,55 @@ fn session_popup_is_client_local_for_both_local_and_attached_sessions() {
             Some("session-copy-id")
         );
     }
+}
+
+#[test]
+fn session_details_preserve_recorded_scopes_and_honest_cache_completeness() {
+    use otto_runtime::usage::{RecordedUsage, TokenPair};
+    let mut info = Info {
+        recorded_usage: Some(RecordedUsage {
+            main: TokenPair {
+                input: 10,
+                output: 1,
+            },
+            children: TokenPair {
+                input: 20,
+                output: 2,
+            },
+            other: TokenPair {
+                input: 5,
+                output: 1,
+            },
+            total: TokenPair {
+                input: 35,
+                output: 4,
+            },
+            cached_input_tokens: Some(0),
+            ..Default::default()
+        }),
+        ..Default::default()
+    };
+    let document = SessionDetails::new(&info).view().document;
+    for field in [
+        "Cumulative usage (recorded input/output): 35/4",
+        "main 10/1",
+        "sub 20/2",
+        "other 5/1",
+        "cached 0, 0.0%",
+    ] {
+        assert!(document.contains(field), "{document}");
+    }
+    info.recorded_usage.as_mut().unwrap().cached_input_tokens = None;
+    let document = SessionDetails::new(&info).view().document;
+    assert!(document.contains("cached unknown"), "{document}");
+    assert!(!document.contains("0.0%"), "{document}");
+    info.recorded_usage = None;
+    info.usage.input_tokens = 80;
+    info.usage.output_tokens = 10;
+    info.usage.cached_input_tokens = 30;
+    let document = SessionDetails::new(&info).view().document;
+    assert!(
+        document.contains("Cumulative usage (input/output): 80/10 (cached unknown)"),
+        "{document}"
+    );
 }

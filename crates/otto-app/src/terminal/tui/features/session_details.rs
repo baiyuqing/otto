@@ -2,6 +2,7 @@
 use super::{Presenter, Transition};
 use crate::terminal::tui::backend::Reply;
 use crate::terminal::tui::interaction::{Action, Activation, View};
+use crate::terminal::tui::layout::{format_cache_hit_rate, format_token_count};
 use otto_runtime::app::Info;
 
 pub(super) struct SessionDetails {
@@ -16,7 +17,7 @@ impl SessionDetails {
         Self {
             session_id: info.session_id.clone(),
             details: format!(
-                "{}\nID: {}\nWorkspace: {}\nModel: {} (type {})\nReasoning: {}\nApproval: {}\nSandbox: {}\nTokens: {}/{} (cached {}){}",
+                "{}\nID: {}\nWorkspace: {}\nModel: {} (type {})\nReasoning: {}\nApproval: {}\nSandbox: {}\n{}{}",
                 info.session_name,
                 info.session_id,
                 info.workspace,
@@ -25,9 +26,7 @@ impl SessionDetails {
                 info.thinking,
                 info.approval_mode.label(),
                 info.sandbox.status_summary(),
-                info.usage.input_tokens,
-                info.usage.output_tokens,
-                info.usage.cached_input_tokens,
+                cumulative_usage(info),
                 info.forked_from
                     .as_ref()
                     .map(|origin| format!("\nForked from: {}", origin.session_id))
@@ -37,6 +36,45 @@ impl SessionDetails {
             copy: crate::terminal::tui::selection::copy,
         }
     }
+}
+
+/// Recorded ledger totals are authoritative. Legacy snapshots do not report
+/// cache completeness, so never infer a measured cache share from their zeroes.
+fn cumulative_usage(info: &Info) -> String {
+    let Some(recorded) = info.recorded_usage else {
+        return format!(
+            "Cumulative usage (input/output): {}/{} (cached unknown)",
+            info.usage.input_tokens, info.usage.output_tokens
+        );
+    };
+    let mut text = format!(
+        "Cumulative usage (recorded input/output): {}/{}",
+        format_token_count(recorded.total.input),
+        format_token_count(recorded.total.output)
+    );
+    for (scope, pair) in [
+        ("main", recorded.main),
+        ("sub", recorded.children),
+        ("other", recorded.other),
+    ] {
+        if scope != "other" || pair != Default::default() {
+            text.push_str(&format!(
+                "\n  {scope} {}/{}",
+                format_token_count(pair.input),
+                format_token_count(pair.output)
+            ));
+        }
+    }
+    match recorded.cached_input_tokens {
+        Some(cached) => {
+            text.push_str(&format!("\n  cached {}", format_token_count(cached)));
+            if let Some(rate) = format_cache_hit_rate(cached, recorded.total.input) {
+                text.push_str(&format!(", {rate}"));
+            }
+        }
+        None => text.push_str("\n  cached unknown"),
+    }
+    text
 }
 
 impl Presenter for SessionDetails {

@@ -131,18 +131,22 @@ async fn pending_and_unknown_context_show_an_empty_dim_bar() {
     app.info.context_input_tokens_pending = true;
     let pending = footer_buffer(&app, 120);
     assert!(
-        row_text(&pending).contains("▱▱▱▱▱▱▱▱ ?%"),
+        row_text(&pending).contains("Context pending/1k ▱▱▱▱▱▱▱▱"),
         "{}",
         row_text(&pending)
     );
-    assert!(style_of(&pending, "?%").modifier.contains(Modifier::DIM));
+    assert!(
+        style_of(&pending, "pending")
+            .modifier
+            .contains(Modifier::DIM)
+    );
     assert!(!row_text(&pending).contains('▰'));
 
     app.info.context_input_tokens_pending = false;
     app.info.context_input_tokens_present = false;
     let unknown = footer_buffer(&app, 120);
     assert!(
-        row_text(&unknown).contains("▱▱▱▱▱▱▱▱ —"),
+        row_text(&unknown).contains("Context —/1k ▱▱▱▱▱▱▱▱"),
         "{}",
         row_text(&unknown)
     );
@@ -201,16 +205,29 @@ async fn no_colored_cell_is_dimmed() {
 }
 
 #[tokio::test]
-async fn at_the_minimum_width_the_pills_and_bar_come_first_and_no_field_is_cut() {
+async fn at_the_minimum_width_context_comes_first_and_no_optional_field_is_cut() {
     let (_w, _s, app) = app_with_context(500).await;
     let width = MIN_TERMINAL_WIDTH;
     let row = row_text(&footer_buffer(&app, width));
-    let essential = " sample   model-x  ▰▰▰▰▱▱▱▱ 50.0%";
-
-    assert!(row.starts_with(essential), "{row}");
-    // 40 columns leave room for the next whole field (` | AUTO`, 7 columns)
-    // and for nothing after it, not even a prefix of the sandbox field.
-    assert_eq!(row[essential.len()..].trim_end(), " | AUTO");
+    assert!(row.contains("Context 500/1k 50.0%"), "{row}");
+    assert!(row.contains("model-x"), "{row}");
+    assert!(!row.contains(" |"), "{row}");
     assert!(!row.contains("bash") && !row.contains("tokens"), "{row}");
     assert!(!row.contains("/session ·"), "{row}");
+}
+
+#[tokio::test]
+async fn context_label_count_window_and_percentage_survive_small_widths() {
+    let (_w, _s, mut app) = app_with_context(26_700).await;
+    app.info.context_window = 500_000;
+    for width in [30, 50, 80, 120, 240] {
+        let row = row_text(&footer_buffer(&app, width));
+        assert!(row.contains("Context 26.7k/500k 5.3%"), "{width}: {row}");
+        assert!(!row.contains("recorded"), "{row}");
+        assert!(!row.contains("cached"), "{row}");
+    }
+    app.info.context_window = 0;
+    let row = row_text(&footer_buffer(&app, 120));
+    assert!(row.contains("Context —/—"), "{row}");
+    assert!(!row.contains("5.3%"), "{row}");
 }

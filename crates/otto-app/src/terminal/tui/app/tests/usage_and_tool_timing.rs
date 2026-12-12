@@ -70,7 +70,7 @@ fn provider_recovery_separates_partial_output_in_local_and_attached_tui() {
 }
 
 #[test]
-fn provider_usage_updates_the_footer_during_a_turn() {
+fn provider_usage_accumulates_without_changing_context_during_a_turn() {
     let (mut app, _) = app();
     app.usage = Usage {
         input_tokens: 10,
@@ -108,10 +108,8 @@ fn provider_usage_updates_the_footer_during_a_turn() {
     );
 
     let footer = rendered_footer(&mut app);
-    assert!(
-        footer.contains(" | tokens 17/5 |") || footer.contains(" | tokens 17/5 ("),
-        "footer must show input/output totals in order: {footer}"
-    );
+    assert!(footer.contains("Context"), "{footer}");
+    assert!(!footer.contains("tokens 17/5"), "{footer}");
 }
 
 #[test]
@@ -125,11 +123,6 @@ fn a_task_notification_decides_whether_the_cache_share_is_shown() {
         cached_input_tokens: 30,
         ..Default::default()
     };
-    let footer = rendered_footer(&mut app);
-    assert!(
-        footer.contains(" | tokens 80/10 (cached 30, 37.5%)"),
-        "{footer}"
-    );
 
     // A finished sub-agent that never reported the cached breakdown: the
     // footer must stop presenting the share as measured, because the
@@ -148,11 +141,6 @@ fn a_task_notification_decides_whether_the_cache_share_is_shown() {
         ..Default::default()
     });
     assert_eq!(app.cache_breakdown_complete, Some(false));
-    let footer = rendered_footer(&mut app);
-    assert!(
-        footer.contains(" | tokens 80/10 |") && !footer.contains("(cached "),
-        "incomplete cache stats must render only token totals: {footer}"
-    );
 }
 
 #[test]
@@ -183,11 +171,6 @@ fn a_measured_task_notification_keeps_the_cache_share() {
     });
 
     assert_eq!(app.cache_breakdown_complete, Some(true));
-    let footer = rendered_footer(&mut app);
-    assert!(
-        footer.contains(" | tokens 40/5 (cached 30, 75.0%)"),
-        "footer must show measured cache share: {footer}"
-    );
 }
 
 #[test]
@@ -221,16 +204,10 @@ fn ledger_snapshot_is_authoritative_before_and_after_a_child_notification() {
         unresolved_input_ids: vec![],
     };
     app.apply_local_status(status);
-    let compact = rendered_footer(&mut app);
-    assert!(
-        compact.contains("recorded 30/3") && !compact.contains("main 10/1"),
-        "{compact}"
-    );
-    let before = rendered_footer_at_width(&mut app, 180);
-    assert!(
-        before.contains("recorded 30/3 main 10/1 sub 20/2 (cached 0, 0.0%)"),
-        "{before}"
-    );
+    let before = app.info.recorded_usage;
+    let footer = rendered_footer_at_width(&mut app, 180);
+    assert!(!footer.contains("recorded"), "{footer}");
+    assert!(!footer.contains("cached"), "{footer}");
     app.apply_event(&WireEvent {
         event_type: "notification".into(),
         task_id: "t1".into(),
@@ -242,8 +219,8 @@ fn ledger_snapshot_is_authoritative_before_and_after_a_child_notification() {
         }),
         ..Default::default()
     });
-    assert_eq!(rendered_footer_at_width(&mut app, 180), before);
-    assert_eq!(rendered_footer(&mut app), compact);
+    assert_eq!(app.info.recorded_usage, before);
+    assert_eq!(rendered_footer_at_width(&mut app, 180), footer);
 }
 
 fn rendered_footer(app: &mut App) -> String {

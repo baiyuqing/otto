@@ -1,9 +1,9 @@
-//! The context-use indicator of the footer: an 8-cell bar and a percentage.
+//! The context-use indicator of the footer: a labeled count/window/percentage and optional bar.
 use otto_runtime::app::Info;
 use ratatui::style::{Color, Style};
 
 use super::{Segment, dim};
-use crate::terminal::tui::layout::format_context_percentage;
+use crate::terminal::tui::layout::{format_context_percentage, format_token_count};
 
 const CELLS: usize = 8;
 const FILLED: &str = "▰";
@@ -71,26 +71,36 @@ impl Context {
     }
 }
 
-/// The bar, a space and the percentage text, as styled segments.
-pub(super) fn segments(info: &Info) -> Vec<Segment> {
-    let context = Context::of(info);
-    let (filled, style, percent) = match context {
+/// The snapshot label and count come first; the bar is optional at narrow widths.
+pub(super) fn segments(info: &Info, show_bar: bool) -> Vec<Segment> {
+    let window = if info.context_window > 0 {
+        format_token_count(info.context_window)
+    } else {
+        "—".into()
+    };
+    let (filled, style, text) = match Context::of(info) {
         Context::Known { filled, level } => (
             filled,
             Style::default().fg(level.color()),
-            format_context_percentage(info.context_input_tokens, info.context_window),
+            format!(
+                "{}/{} {}",
+                format_token_count(info.context_input_tokens),
+                window,
+                format_context_percentage(info.context_input_tokens, info.context_window)
+            ),
         ),
-        Context::Pending => (0, dim(), "?%".to_string()),
-        Context::Unknown => (0, dim(), "—".to_string()),
+        Context::Pending => (0, dim(), format!("pending/{window}")),
+        Context::Unknown => (0, dim(), format!("—/{window}")),
     };
-    let mut out = Vec::new();
-    if filled > 0 {
-        out.push(Segment::new(FILLED.repeat(filled), style));
+    let mut out = vec![Segment::plain("Context "), Segment::new(text, style)];
+    if show_bar {
+        out.push(Segment::plain(" "));
+        if filled > 0 {
+            out.push(Segment::new(FILLED.repeat(filled), style));
+        }
+        if filled < CELLS {
+            out.push(Segment::new(EMPTY.repeat(CELLS - filled), dim()));
+        }
     }
-    if filled < CELLS {
-        out.push(Segment::new(EMPTY.repeat(CELLS - filled), dim()));
-    }
-    out.push(Segment::new(" ", Style::default()));
-    out.push(Segment::new(percent, style));
     out
 }

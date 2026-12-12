@@ -651,23 +651,24 @@ behavior.
   children; `/agents` includes other sessions and completed tasks.
 - The responsive footer prioritizes warnings, project/workspace, model and
   context. Warnings, the project name and the model name are shown as colored
-  labels. Context use is an 8-cell bar with the percentage next to it; the bar
-  is green below 70%, yellow from 70% to below 90% and red from 90%. It shows
-  empty cells with `?%` while the count is recomputed and with `—` before the
-  first report. Approval mode `YOLO` or `NEVER` and a sandbox that is off or
-  unavailable are shown in red. Approval mode, sandbox, token totals/cache
-  share, effort and session ID appear as space allows. The token total can fit
-  without its breakdown.
-  `recorded` shows input/output from the last usage-ledger snapshot for this
-  session and workspace. `main`, `sub` (native child tasks) and `other` (e.g.
-  approval review) partition that total. It includes recorded child calls before
-  notification; replaying a notification does not add tokens. A fork starts
-  its own ledger. Without recorded rows or with an older server, `tokens`
-  shows the transcript/live-event fallback, which can lag running children.
-  Cached share is cached/input tokens and is omitted if any report, including a
-  sub-agent's, lacks its breakdown. In `GET /v1/usage`, absent cache breakdown
-  means unknown (`null`), not zero. Provider operations and actual HTTP attempts
-  are counted separately.
+  labels. `Context` identifies the current input-token snapshot, its window and
+  percentage, not cumulative usage across requests. The 8-cell bar is green
+  below 70%, yellow from 70% to below 90% and red from 90%. Pending and unknown
+  counts are shown explicitly, rather than as zero. Use `/context` for the
+  detailed request estimate and automatic compaction threshold. Approval mode
+  `YOLO` or `NEVER` and a sandbox that is off or unavailable are shown in red.
+  Approval mode, sandbox, effort and session ID appear as space allows.
+- Cumulative input/output and cache usage are in `/session`, not the footer.
+  These totals count repeated context on successive model calls and can exceed
+  the model window without triggering compaction. The recorded usage is the
+  last usage-ledger snapshot for this session and workspace. `main`, `sub`
+  (native child tasks) and `other` (e.g. approval review) partition that total.
+  It includes recorded child calls before notification; replaying a notification
+  does not add tokens. A fork starts its own ledger. Without recorded rows or
+  with an older server, the transcript usage fallback can lag running children.
+  Cached share is cached/input tokens; missing cache breakdown is unknown, not
+  zero. In `GET /v1/usage`, absent cache breakdown is `null`. Provider operations
+  and actual HTTP attempts are counted separately.
 - If the terminal is smaller than `40x8`, Otto shows a resize message.
 
 ### Workflow observer

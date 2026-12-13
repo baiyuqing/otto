@@ -188,7 +188,7 @@ impl App {
                 .retry_event
                 .as_ref()
                 .and_then(|e| {
-                    transcript::phase_at(
+                    otto_transcript_view::phase_at(
                         e,
                         self.phase.1.elapsed().as_millis().min(u64::MAX as u128) as u64,
                     )

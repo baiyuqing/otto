@@ -18,7 +18,6 @@ use otto_core::{
     tool::ToolResult,
 };
 use otto_events::{APPROVAL_DECIDED, APPROVAL_REQUESTED, USER_MESSAGE, WireEvent};
-use otto_serve_protocol::transcript;
 use otto_subagent::tasks::Task;
 use std::{
     collections::{HashMap, HashSet, VecDeque},

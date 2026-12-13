@@ -107,7 +107,7 @@ pub fn event_update(event: &WireEvent) -> Option<SessionUpdate> {
             Some(SessionUpdate::AgentMessageChunk(ContentChunk::new(
                 text_block(&format!(
                     "\n\n[{}]\n\n",
-                    otto_serve_protocol::transcript::INTERRUPTED_OUTPUT_NOTICE
+                    otto_transcript_view::INTERRUPTED_OUTPUT_NOTICE
                 )),
             )))
         }

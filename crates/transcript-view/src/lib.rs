@@ -1,8 +1,10 @@
-//! The browser transcript reducer.
+//! Folds stored history and live turn events into the transcript a frontend
+//! displays.
 //!
 //! `from_history` renders stored session history and `reduce` folds one live
 //! turn event into the rendered list. Both take JSON text rather than decoded
-//! values so provider argument JSON keeps its original key order.
+//! values so provider argument JSON keeps its original key order. The crate is
+//! I/O-free: no clock, filesystem, network or process access.
 
 use serde::{Deserialize, Serialize};
 use serde_json::value::RawValue;

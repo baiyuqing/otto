@@ -183,7 +183,7 @@ fn tool_lines(entry: &Entry, details: bool, width: usize) -> Vec<Line<'static>> 
     if !details {
         return tool_content::compact_lines(entry, width);
     }
-    let args = otto_serve_protocol::transcript::format_args_compact(
+    let args = otto_transcript_view::format_args_compact(
         otto_events::tool_args_raw(&entry.tool_args).as_deref(),
     );
     let dim = Style::default().add_modifier(Modifier::DIM);

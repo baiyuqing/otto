@@ -1,0 +1,18 @@
+[package]
+name = "otto-transcript-view"
+edition.workspace = true
+version.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "Folds stored history and live turn events into the transcript a frontend displays"
+repository = "https://github.com/baiyuqing/otto"
+readme = "README.md"
+
+[lints]
+workspace = true
+
+[dependencies]
+otto-core.workspace = true
+otto-events.workspace = true
+serde.workspace = true
+serde_json.workspace = true

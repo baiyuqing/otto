@@ -64,7 +64,10 @@ fn provider_recovery_separates_partial_output_in_local_and_attached_tui() {
         );
         assert_eq!(entries[0].raw, "partial");
         assert_eq!(entries[1].kind, Some(EntryKind::System));
-        assert_eq!(entries[1].raw, transcript::INTERRUPTED_OUTPUT_NOTICE);
+        assert_eq!(
+            entries[1].raw,
+            otto_transcript_view::INTERRUPTED_OUTPUT_NOTICE
+        );
         assert_eq!(entries[2].raw, "replacement");
     }
 }

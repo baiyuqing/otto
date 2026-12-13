@@ -257,12 +257,4 @@ fn fixtures_prove_io_is_detected() {
             "flagged: {source}"
         );
     }
-
-    let src = Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
-    let test_only = out_of_line_test_files(&rust_files(&src));
-    let expected = "transcript/tests.rs";
-    assert!(
-        test_only.contains(&src.join(expected)),
-        "out-of-line test file not derived: {expected}; found {test_only:?}"
-    );
 }

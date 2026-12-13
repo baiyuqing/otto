@@ -8,7 +8,7 @@ impl App {
         let phase = if event.event_type == "tool_call_started" {
             Some(format!("running {}", event.tool_name))
         } else {
-            transcript::phase(event)
+            otto_transcript_view::phase(event)
         };
         if let Some(phase) = phase
             && phase != self.phase.0
@@ -24,7 +24,7 @@ impl App {
                     .is_some_and(|retry| retry.interrupted_output) =>
             {
                 close_streams(&mut self.entries);
-                self.push_system(transcript::INTERRUPTED_OUTPUT_NOTICE);
+                self.push_system(otto_transcript_view::INTERRUPTED_OUTPUT_NOTICE);
             }
             "plan_updated" => {
                 if let Some(steps) = &event.steps {

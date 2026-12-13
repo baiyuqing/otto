@@ -101,7 +101,7 @@ pub(super) fn render_event(stdout: &mut dyn Write, stderr: &mut dyn Write, event
                 let _ = writeln!(
                     stdout,
                     "\n[{}]",
-                    otto_serve_protocol::transcript::INTERRUPTED_OUTPUT_NOTICE
+                    otto_transcript_view::INTERRUPTED_OUTPUT_NOTICE
                 );
             }
             let _ = writeln!(

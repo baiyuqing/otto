@@ -128,9 +128,8 @@ pub fn task_steps(history: &[Message]) -> String {
     for message in history {
         for block in &message.blocks {
             if block.block_type == BlockType::ToolCall {
-                let arguments = otto_serve_protocol::transcript::format_args_compact(
-                    block.arguments.as_deref(),
-                );
+                let arguments =
+                    otto_transcript_view::format_args_compact(block.arguments.as_deref());
                 out.push_str(&format!(
                     "  → {} {}\n",
                     block.tool_name,

@@ -9,9 +9,4 @@ publish.workspace = true
 workspace = true
 
 [dependencies]
-otto-agent.workspace = true
-otto-core.workspace = true
-otto-events.workspace = true
-otto-transcript.workspace = true
 serde.workspace = true
-serde_json.workspace = true

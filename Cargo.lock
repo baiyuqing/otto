@@ -1942,10 +1942,10 @@ dependencies = [
  "otto-log",
  "otto-random",
  "otto-sandbox",
- "otto-serve-protocol",
  "otto-session",
  "otto-subagent",
  "otto-transcript",
+ "otto-transcript-view",
  "serde",
  "serde_json",
  "tempfile",
@@ -2084,12 +2084,12 @@ dependencies = [
  "otto-random",
  "otto-redact",
  "otto-sandbox",
- "otto-serve-protocol",
  "otto-session",
  "otto-storage",
  "otto-subagent",
  "otto-tool",
  "otto-transcript",
+ "otto-transcript-view",
  "otto-usage",
  "otto-workspace",
  "pulldown-cmark",
@@ -2479,12 +2479,7 @@ dependencies = [
 name = "otto-serve-protocol"
 version = "0.5.0"
 dependencies = [
- "otto-agent",
- "otto-core",
- "otto-events",
- "otto-transcript",
  "serde",
- "serde_json",
 ]
 
 [[package]]
@@ -2551,11 +2546,11 @@ dependencies = [
  "otto-random",
  "otto-redact",
  "otto-sandbox",
- "otto-serve-protocol",
  "otto-session",
  "otto-storage",
  "otto-tool",
  "otto-transcript",
+ "otto-transcript-view",
  "otto-turn-limits",
  "otto-usage",
  "otto-workspace",
@@ -2619,6 +2614,16 @@ dependencies = [
  "sha2",
  "thiserror",
  "tokio",
+]
+
+[[package]]
+name = "otto-transcript-view"
+version = "0.5.0"
+dependencies = [
+ "otto-core",
+ "otto-events",
+ "serde",
+ "serde_json",
 ]
 
 [[package]]

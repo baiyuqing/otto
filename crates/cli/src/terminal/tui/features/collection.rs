@@ -293,7 +293,7 @@ fn agent_document(row: TaskRow, history: Vec<Message>, missing: bool) -> Documen
                 text.push_str(&format!(
                     "\nTool: {}\nArguments: {}\nOutput: {}",
                     entry.tool_name,
-                    otto_serve_protocol::transcript::format_args(
+                    otto_transcript_view::format_args(
                         otto_events::tool_args_raw(&entry.tool_args).as_deref()
                     ),
                     entry.tool_output

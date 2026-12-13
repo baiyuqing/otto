@@ -116,6 +116,7 @@ fn release_version_is_consistent_across_files() {
         "otto-turn-limits",
         "otto-transcript",
         "otto-events",
+        "otto-transcript-view",
         "otto-sandbox",
         "otto-provider",
         "otto-http-transport",

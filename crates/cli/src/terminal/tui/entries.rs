@@ -1,7 +1,7 @@
 //! The transcript reducer: turns session history into renderable entries.
 //!
 //! It operates on the native `otto_core::model::{Message, Block}` types rather
-//! than the JSON-wire transcript in `otto_serve_protocol`, because that is what
+//! than the JSON-wire transcript in `otto_transcript_view`, because that is what
 //! `Controller::history()` returns and what a live turn's `Event` stream
 //! describes incrementally.
 //!

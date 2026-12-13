@@ -418,47 +418,58 @@ impl Dispatcher {
         let stop = self.stop.clone();
         let early_token = slot.begin(&stop);
         let holds_slot = early_token.is_some();
+        let is_command = command::is_command(&text);
         self.tasks.spawn(async move {
-            match connection
-                .admit_prompt(&session_id, &text, input_id.as_deref())
-                .await
-            {
-                Ok(ActiveInputAdmission::Steered) => {
-                    if holds_slot {
-                        slot.end();
+            // A slash command is never guidance for the running task.
+            if !is_command {
+                match connection
+                    .admit_prompt(&session_id, &text, input_id.as_deref())
+                    .await
+                {
+                    Ok(ActiveInputAdmission::Steered) => {
+                        if holds_slot {
+                            slot.end();
+                        }
+                        connection.say(
+                            &session_id,
+                            "Guidance accepted for the active task; it will be delivered at the next safe boundary.",
+                        );
+                        connection.reply(id, result(PromptResponse::new(StopReason::EndTurn)));
+                        return;
                     }
-                    connection.say(
-                        &session_id,
-                        "Guidance accepted for the active task; it will be delivered at the next safe boundary.",
-                    );
-                    connection.reply(id, result(PromptResponse::new(StopReason::EndTurn)));
-                    return;
-                }
-                Ok(ActiveInputAdmission::ApprovalPending) => {
-                    if holds_slot {
-                        slot.end();
+                    Ok(ActiveInputAdmission::ApprovalPending) => {
+                        if holds_slot {
+                            slot.end();
+                        }
+                        connection.say(
+                            &session_id,
+                            "The active task is waiting for approval; resolve that approval before sending task guidance.",
+                        );
+                        connection.reply(id, result(PromptResponse::new(StopReason::EndTurn)));
+                        return;
                     }
-                    connection.say(
-                        &session_id,
-                        "The active task is waiting for approval; resolve that approval before sending task guidance.",
-                    );
-                    connection.reply(id, result(PromptResponse::new(StopReason::EndTurn)));
-                    return;
-                }
-                Ok(ActiveInputAdmission::Idle) => {}
-                Err(failure) => {
-                    if holds_slot {
-                        slot.end();
+                    Ok(ActiveInputAdmission::Idle) => {}
+                    Err(failure) => {
+                        if holds_slot {
+                            slot.end();
+                        }
+                        connection.reply(id, Err(failure));
+                        return;
                     }
-                    connection.reply(id, Err(failure));
-                    return;
                 }
             }
 
             let Some(token) = early_token.or_else(|| slot.begin(&stop)) else {
                 return connection.reply(
                     id,
-                    Err(error(INTERNAL_ERROR, "a prompt is already running")),
+                    Err(error(
+                        INTERNAL_ERROR,
+                        if is_command {
+                            "a turn is running; send the command after it ends"
+                        } else {
+                            "a prompt is already running"
+                        },
+                    )),
                 );
             };
             let reply = connection

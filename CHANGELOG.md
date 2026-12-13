@@ -89,6 +89,13 @@ See the [user manual](docs/user-manual.md) for current behavior and the
   all. It used to be retried every 5 s without limit.
 - ACP: a `session/prompt` sent between two queued prompts waits until the queue
   ends and then runs. It used to fail with "a prompt is already running".
+- ACP: a slash command (`/compact`, `/context`, `/model`, `/remember`,
+  `/permissions`, `/auto`) sent in a second `session/prompt` while a turn runs
+  was delivered to that turn as guidance, so the model received the command
+  text. Local ACP now holds the command until the running turn and the prompts
+  waiting before it end, then runs it, and `session/cancel` ends it while it
+  waits. With `--attach`, the command answers the error "a turn is running; send
+  the command after it ends".
 - ACP: `/queue` with an `input_id` that is already queued answers accepted when
   the queue is full. It used to answer "queue is full".
 - ACP: when the save of a queued prompt has an unknown outcome, the prompt still

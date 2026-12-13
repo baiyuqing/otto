@@ -368,3 +368,60 @@ fn a_queued_prompt_survives_the_process_and_runs_once_after_session_load() {
     assert_eq!(served.load(Ordering::SeqCst), 3);
     assert_eq!(client.close(), Some(0));
 }
+
+#[test]
+fn a_slash_command_during_a_turn_waits_and_is_not_sent_as_guidance() {
+    let home = tempfile::tempdir().unwrap();
+    let workspace = tempfile::tempdir().unwrap();
+    let (base_url, served, release) = serve_gated(vec![text_reply("first answer")]);
+    configure(home.path(), &base_url);
+    let mut client = Client::spawn(home.path(), workspace.path(), "off");
+    client.initialize();
+    let session_id = client.new_session(workspace.path());
+    let first = client.start("session/prompt", prompt(&session_id, "first task"));
+    wait_for_count(&served, 1);
+    let command = client.start("session/prompt", prompt(&session_id, "/context"));
+    // The command is still waiting: no response and no guidance notice.
+    std::thread::sleep(Duration::from_millis(300));
+    release.send(()).unwrap();
+
+    // The first response arrives before the command's.
+    let (first_frames, first_response) =
+        client.finish(first, &mut |frame| panic!("unexpected request: {frame}"));
+    assert_eq!(first_response["result"]["stopReason"], "end_turn");
+    assert_eq!(message_text(&first_frames), "first answer");
+    let (command_frames, command_response) =
+        client.finish(command, &mut |frame| panic!("unexpected request: {frame}"));
+    assert_eq!(command_response["result"]["stopReason"], "end_turn");
+    let text = message_text(&command_frames);
+    assert!(!text.contains("Guidance accepted"), "{text}");
+    assert!(!text.is_empty(), "the command produced no reply");
+    // One provider request: guidance would have caused a second one.
+    assert_eq!(served.load(Ordering::SeqCst), 1);
+    assert_eq!(client.close(), Some(0));
+}
+
+#[test]
+fn session_cancel_ends_a_slash_command_that_waits_for_a_turn() {
+    let home = tempfile::tempdir().unwrap();
+    let workspace = tempfile::tempdir().unwrap();
+    let (base_url, accepted) = serve_stalled();
+    configure(home.path(), &base_url);
+    let mut client = Client::spawn(home.path(), workspace.path(), "off");
+    client.initialize();
+    let session_id = client.new_session(workspace.path());
+    let first = client.start("session/prompt", prompt(&session_id, "wait"));
+    wait_for_count(&accepted, 1);
+    let command = client.start("session/prompt", prompt(&session_id, "/context"));
+    std::thread::sleep(Duration::from_millis(300));
+    client.send(
+        json!({"jsonrpc": "2.0", "method": "session/cancel", "params": {"sessionId": session_id}}),
+    );
+    let (frames, response) = client.finish(command, &mut |frame| panic!("{frame}"));
+    assert_eq!(response["result"]["stopReason"], "cancelled", "{response}");
+    assert!(!message_text(&frames).contains("Guidance accepted"));
+    let (_, response) = client.finish(first, &mut |frame| panic!("{frame}"));
+    assert_eq!(response["result"]["stopReason"], "cancelled", "{response}");
+    assert_eq!(accepted.load(Ordering::SeqCst), 1);
+    assert_eq!(client.close(), Some(0));
+}

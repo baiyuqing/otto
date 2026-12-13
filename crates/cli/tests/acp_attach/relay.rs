@@ -353,3 +353,36 @@ fn start_without_serve_prints_the_reason_and_exits_with_status_1() {
     // only `reqwest`'s request error, which reads like a transport failure.
     assert!(stderr.contains("No such file or directory"), "{stderr}");
 }
+
+#[test]
+fn a_slash_command_during_a_turn_is_refused_and_is_not_sent_as_guidance() {
+    let home = tempfile::tempdir().unwrap();
+    let workspace = tempfile::tempdir().unwrap();
+    let (base_url, received, release) = serve_gated(vec![text_reply("reply to first")]);
+    configure(home.path(), &base_url, None);
+    let serve = Serve::start(home.path(), workspace.path(), "off");
+    let mut client = Client::attach(home.path(), workspace.path(), Some(&serve.socket));
+    client.initialize();
+    let session_id = client.new_session(workspace.path());
+    let first = client.start("session/prompt", prompt(&session_id, "first"));
+    wait_for_count(&received, 1);
+
+    let (frames, response) = client.call("session/prompt", prompt(&session_id, "/context"));
+    assert_eq!(response["error"]["code"], -32603, "{response}");
+    assert!(
+        response["error"]["message"]
+            .as_str()
+            .unwrap()
+            .contains("a turn is running"),
+        "{response}"
+    );
+    assert!(!agent_text(&frames).contains("Guidance accepted"));
+
+    release.send(()).unwrap();
+    let (first_frames, first_response) = client.finish(first, &mut |frame| panic!("{frame}"));
+    assert_eq!(first_response["result"]["stopReason"], "end_turn");
+    assert_eq!(agent_text(&first_frames), "reply to first");
+    // Guidance would have caused a second provider request.
+    assert_eq!(received.load(Ordering::SeqCst), 1);
+    assert_eq!(client.close(), Some(0));
+}

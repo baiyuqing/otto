@@ -74,6 +74,13 @@ pub(super) fn parse(text: &str) -> Option<Command<'_>> {
     None
 }
 
+/// True when [`parse`] recognizes the whole prompt as a slash command. Such a
+/// prompt is never admitted as guidance for the active task: it waits for the
+/// turn to end and then runs as a command.
+pub(super) fn is_command(text: &str) -> bool {
+    parse(text).is_some()
+}
+
 /// The `available_commands_update` sent after `session/new` and `session/load`.
 pub(super) fn available_commands() -> SessionUpdate {
     SessionUpdate::AvailableCommandsUpdate(AvailableCommandsUpdate::new(vec![

@@ -86,7 +86,13 @@ whole words; `/compactx`, `/models` or a sentence that contains `/context` is a 
 prompt. `otto acp --attach` does the same, running the command on
 `otto serve` through its existing HTTP APIs. Each command answers with one
 `agent_message_chunk` and the stop reason `end_turn`; `session/cancel` during
-`/compact` answers `cancelled`. `/steer <guidance>` bypasses the occupied
+`/compact` answers `cancelled`.
+A command sent while a turn runs is never delivered to that turn as guidance.
+Local ACP holds it until the running turn and the prompts waiting before it
+have ended, then runs it, and `session/cancel` ends it while it waits. With
+`--attach`, a command sent on a connection whose prompt is still running
+answers the error `a turn is running; send the command after it ends`.
+`/steer <guidance>` bypasses the occupied
 prompt slot and accepts guidance for that run. `/queue <prompt>` acknowledges acceptance immediately,
 then streams the independent answer as later session updates. Local ACP holds
 at most 16 waiting prompts, restored ones included, and answers `queue is full

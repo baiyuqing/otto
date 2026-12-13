@@ -61,8 +61,9 @@ impl Connection {
     }
 
     /// Runs one `session/prompt` of a local session. Guidance for the active
-    /// task is admitted first. Otherwise the prompt waits until the scheduler
-    /// has no running turn and no waiting prompt, then runs under a claim.
+    /// task is admitted first, except for a slash command. Otherwise the
+    /// prompt waits until the scheduler has no running turn and no waiting
+    /// prompt, then runs under a claim.
     pub(super) async fn local_session_prompt(
         self: &Arc<Self>,
         session: &Session,
@@ -72,25 +73,29 @@ impl Connection {
         waiting: local_host::WaitingPrompt,
     ) -> Reply {
         let end_turn = || result(PromptResponse::new(StopReason::EndTurn));
-        match self
-            .admit_prompt(session_id, &text, input_id.as_deref())
-            .await?
-        {
-            ActiveInputAdmission::Steered => {
-                self.say(
-                    session_id,
-                    "Guidance accepted for the active task; it will be delivered at the next safe boundary.",
-                );
-                return end_turn();
+        // A slash command is never guidance: it waits below like an ordinary
+        // prompt and `prompt` runs it once the scheduler grants the claim.
+        if !command::is_command(&text) {
+            match self
+                .admit_prompt(session_id, &text, input_id.as_deref())
+                .await?
+            {
+                ActiveInputAdmission::Steered => {
+                    self.say(
+                        session_id,
+                        "Guidance accepted for the active task; it will be delivered at the next safe boundary.",
+                    );
+                    return end_turn();
+                }
+                ActiveInputAdmission::ApprovalPending => {
+                    self.say(
+                        session_id,
+                        "The active task is waiting for approval; resolve that approval before sending task guidance.",
+                    );
+                    return end_turn();
+                }
+                ActiveInputAdmission::Idle => {}
             }
-            ActiveInputAdmission::ApprovalPending => {
-                self.say(
-                    session_id,
-                    "The active task is waiting for approval; resolve that approval before sending task guidance.",
-                );
-                return end_turn();
-            }
-            ActiveInputAdmission::Idle => {}
         }
         let cancelled = || result(PromptResponse::new(StopReason::Cancelled));
         let scheduler = self.scheduler(session, session_id);

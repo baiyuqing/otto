@@ -4,7 +4,7 @@ The [repository rules](../../AGENTS.md) apply. Use the
 [ownership map](../../docs/code-organization.md#repository-map) and
 [package contracts](../../docs/development/architecture.md#package-boundaries).
 
-- Scope: ACP v1 over stdio and TCP (`serve`) and the `--attach` relay to a
+- Scope: ACP v1 over stdio (`serve`) and the `--attach` relay to a
   running `otto serve` (`attach.rs`). Entry point: `src/lib.rs`.
 - Dependencies are one-way: `otto-core` <- `otto-assembly` <- `otto-controller` <- `otto-http-server`, and
   `otto-controller` <- `otto-http-client`, both <- `otto-acp`. This crate imports `otto-assembly`, `otto-controller`,

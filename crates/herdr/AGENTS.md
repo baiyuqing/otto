@@ -6,7 +6,7 @@ The [repository rules](../../AGENTS.md) apply. Use the
 
 - Scope: the Herdr integration, meaning the report protocol, the debounce of
   `idle` and the pane metadata. Callers: `otto-cli` starts the `Reporter`,
-  `otto-assembly` feeds it.
+  `otto-controller` feeds it.
 - Dependencies: `otto-agent`, `otto-core`, `serde_json` and `tokio`. This crate never imports
   `otto-assembly` or a crate above it.
 - Everything is inert unless Herdr started the process, and reporting is

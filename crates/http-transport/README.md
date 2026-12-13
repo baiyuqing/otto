@@ -6,14 +6,14 @@
 
 - [`src/tls_provider.rs`](src/tls_provider.rs): `install` (installs `ring` as the process default provider and returns it), `http_client_builder` and `http_client`. `reqwest` is built with `rustls-no-provider` and panics in `ClientBuilder::build` when no provider is installed, so every `reqwest` client in the workspace is built through these functions.
 - [`src/sse/parser.rs`](src/sse/parser.rs): `SseParser` and `SseEvent`, the WHATWG Server-Sent Events parser. `otto-mcp` uses it for MCP HTTP responses (`http.rs`) and `otto-http-client` uses it to read `otto serve` event streams.
-- [`src/sse/frame.rs`](src/sse/frame.rs): `format_frame`, `parse_frames`, `Frame` and `ParsedFrames`, the `id:`/`event:`/`data:` frame of the `otto serve` event stream. `otto-http-server` writes frames with `format_frame`. The browser reads the same frames with `parseFrames` in `ui/src/sse.ts`. The parser and the framing are separate submodules because they read different formats: the parser follows the WHATWG rules for any server, the framing is the exact form otto serve writes.
+- [`src/sse/frame.rs`](src/sse/frame.rs): `format_frame`, `parse_frames`, `Frame` and `ParsedFrames`, the `id:`/`event:`/`data:` frame of the `otto serve` event stream. `otto-http-server` writes frames with `format_frame`. The parser and the framing are separate submodules because they read different formats: the parser follows the WHATWG rules for any server, the framing is the exact form otto serve writes.
 - [`src/sse.rs`](src/sse.rs) and [`src/lib.rs`](src/lib.rs): the `pub mod` declarations. Callers import `otto_http_transport::tls_provider::...`, `otto_http_transport::sse::parser::...` and `otto_http_transport::sse::frame::...`.
 
 ## Boundaries
 
 - Dependencies are `reqwest`, `tokio-rustls` and `serde` only, no workspace crate. The crate holds no provider, MCP or event concept: the frame carries `data` as an opaque string.
 - `otto-http-server` calls `tls_provider::install` to take the same crypto provider for its TLS listener (`src/tls.rs`). That is its only use of this crate. The listener, certificates and routes stay in `otto-http-server`.
-- A frame change is a wire-format change for the HTTP client and the browser. Keep the bytes of `format_frame` stable unless the change is intended and documented.
+- A frame change is a wire-format change for the HTTP client and every other reader of the `otto serve` event stream. Keep the bytes of `format_frame` stable unless the change is intended and documented.
 
 ## Trace a change
 

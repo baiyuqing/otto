@@ -21,6 +21,6 @@ When adding a failure mode, start with the vocabulary and trigger semantics in `
 
 ## Verification
 
-Run `cargo test -p otto-faults` for this crate. When changing the boundary or a consumer, run the focused consumer test as well; for the production-source prohibition, the `otto-assembly` test suite includes `faults_boundary.rs` (`cargo test -p otto-controller --test faults_boundary`).
+Run `cargo test -p otto-faults` for this crate. When changing the boundary or a consumer, run the focused consumer test as well; the production-source prohibition is checked by `cargo test -p otto-controller --test faults_boundary`.
 
 When changing fault vocabulary, wrappers, or consumer contracts, update this guide and affected tests and canonical documentation in the same PR. Keep opt-in feature wiring and the production-source boundary synchronized across consumers.

@@ -15,8 +15,8 @@ use otto_events::WireEvent;
 
 /// One rendered transcript entry.
 ///
-/// `isError` is camelCase because the TypeScript view component reads it
-/// under that name; the rest of the wire is snake_case.
+/// `isError` is camelCase and the rest of the wire is snake_case; clients
+/// outside this repository read the serialized form.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "kind", rename_all = "snake_case")]
 pub enum Item {

@@ -15,7 +15,10 @@ The [repository rules](../../AGENTS.md) apply. Use the
   they belong in `otto-events`.
 - Callers import `otto_transcript_view::<item>`. Neither this crate nor its
   callers re-export it.
-- `Item` serialization is read by the browser view component. Do not change
-  names or field order as a side effect.
+- Serialized `Item` names and field order (tag `kind`, snake_case, and
+  `isError` in camelCase) are a compatibility contract with clients outside
+  this repository that read the serialized list. No crate in this repository
+  deserializes `Item` outside the unit tests. Do not change them as a side
+  effect.
 - Unit tests sit next to the code (`src/tests.rs`). Run them with
   `cargo test -p otto-transcript-view`.

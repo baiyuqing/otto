@@ -15,7 +15,7 @@ The crate is I/O-free: no clock, filesystem, network, process or environment acc
 ## Boundaries
 
 - `otto-session` reads `TURN_END`, `TURN_END_INTERRUPTED` and `WireEvent` to scan and recover the turn event log. `otto-http-server` writes the events, and `otto-http-client`, `otto-acp` and `otto-tui` read them. The folding of events into a displayed transcript is in [`otto-transcript-view`](../transcript-view/README.md), and the SSE frame that carries an event is in [`otto-http-transport`](../http-transport/README.md).
-- The serialized names and field order are a compatibility contract with persisted event logs, the HTTP client and the browser assets. Keep the serialized form stable unless the change is intended and documented.
+- The serialized names and field order are a compatibility contract with persisted event logs, the HTTP client and every other reader of the `otto serve` event stream. Keep the serialized form stable unless the change is intended and documented.
 - Dependents: `otto-session`, `otto-transcript-view`, `otto-http-server`, `otto-http-client`, `otto-acp`, `otto-tui`.
 
 ## Verification

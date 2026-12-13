@@ -22,7 +22,7 @@ The crate is I/O-free: no clock, filesystem, network, process or environment acc
 ## Boundaries
 
 - The summary prompt text, the required headings, the checkpoint block format and the claims trailer are compatibility contracts with persisted checkpoints. Change them only on purpose, and document the change.
-- Dependent: `otto-agent`. The tests of `otto-http-server` and `otto-assembly` use `summary_validate` and `summary_details` as dev-dependency.
+- Dependent: `otto-agent`. The tests of `otto-controller` (`summary_details`) and `otto-http-server` (`summary_validate`) use it as a dev-dependency.
 - Event and result types (`CompactionPlan`, `CompactionResult`, `CompactionSettings`) stay in `otto-agent`.
 
 ## Verification

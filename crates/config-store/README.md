@@ -13,7 +13,7 @@
 ## Boundaries
 
 - Dependencies: `otto-config`, `otto-fs`, `otto-random`, `otto-workspace` and external crates (`chrono`, `nix`, `libc`, `toml`, `serde`, `serde_json`, `sha2`, `thiserror`, `hex`). It never imports `otto-assembly` or a crate above it.
-- Dependents: `otto-approval` (model change commit and preview), `otto-tool`, `otto-shell-tool`, `otto-assembly`, `otto-controller` (including the plugin module that moves out in a later phase), `otto-http-server`, `otto-tui` and `otto-cli`.
+- Dependents: `otto-approval` (model change commit and preview), `otto-tool`, `otto-shell-tool`, `otto-plugin`, `otto-assembly`, `otto-controller`, `otto-http-server`, `otto-tui` and `otto-cli`.
 - The `test-support` feature exposes `layered::set_trust` to the tests of dependent crates. It is off in shipped builds.
 
 ## Verification

@@ -18,7 +18,7 @@ otto-core = { git = "https://github.com/baiyuqing/otto", tag = "v0.5.0" }
 
 Cargo finds the crate in the workspace by its package name, so no `package`
 key or path is needed. `otto-core` declares dependency version ranges (for
-example `regex = "1.13.1"` accepts any 1.x release from 1.13.1), so your
+example `serde = "1.0.229"` accepts any 1.x release from 1.0.229), so your
 lockfile resolves the versions; the
 workspace `Cargo.lock` pins only the `otto` binary. The minimum Rust version is
 1.100.
@@ -33,6 +33,7 @@ workspace `Cargo.lock` pins only the `otto` binary. The minimum Rust version is
 | `conformance` | Behavioural checks of the `Mailbox` port and the `Failure` type that the `Session` checks of [`otto-transcript`](../transcript/README.md) also report (feature `conformance`) |
 | `diagnostics` | Content-free execution observations |
 | `duration_text` | The Go `time.Duration` spelling of an elapsed time (`round_to_seconds`) |
+| `goal` | Durable, parent-owned goal state: phases, transitions and the persisted record |
 | `inbox` | The in-memory notification queue and notification types |
 | `mailbox` | The FIFO mailbox contract for agent notifications |
 | `memory` | Service-neutral long-term memory contracts |

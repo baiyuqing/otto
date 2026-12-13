@@ -6,7 +6,7 @@
 
 - [`src/lib.rs`](src/lib.rs): module list and the crate-root names `Catalog`, `Definition`, `Task`, `TaskStatus`, `Tasks`.
 - [`src/definition.rs`](src/definition.rs) and `src/definition/`: `AGENT.md` definitions (untrusted text), the `Catalog` of definitions found on disk and from skills, and the write policy of a child. [`src/prompt.rs`](src/prompt.rs) renders the catalog into the parent's system prompt.
-- [`src/runner.rs`](src/runner.rs) and `src/runner/`: `Runner`, `Config` and `StartRequest`. A runner starts, resumes and cancels children, builds the child tool set (the parent's tools minus the agent-control and memory tools), runs the child loop under a `Control` from `otto-deadline`, and writes the final report.
+- [`src/runner.rs`](src/runner.rs) and `src/runner/`: `Runner`, `Config` and `StartRequest`. A runner starts, resumes and cancels children, builds the child tool set (the parent's tools minus the agent-control and memory tools, plus the child-only `agent_report` tool in `src/runner/child_tools.rs`), runs the child loop under a `Control` from `otto-deadline`, and writes the final report.
 - [`src/tasks.rs`](src/tasks.rs) and `src/tasks/`: `Tasks`, the session's task registry (records, cancellation, history hook, the parent's notification inbox, child mailbox migration) and the observer projection.
 - [`src/tools.rs`](src/tools.rs) and `src/tools/`: the model tools `agent`, `agent_status`, `agent_send`, `agent_yield` and `agent_cancel`, and `tool_definitions`.
 - [`src/record.rs`](src/record.rs) and [`src/sqlite.rs`](src/sqlite.rs): the `Recorder` and `TaskRepository` ports and the SQLite task ledger (`Store`, the only file group that holds SQL).

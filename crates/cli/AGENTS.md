@@ -13,7 +13,7 @@ The [repository rules](../../AGENTS.md) apply. Use the
   `otto_tui::tui::run_with_observer_bindings`, `otto_tui::tui::attach`,
   `otto_tui::cli::repl` and `otto_tui::cli::login`.
 - Dependencies are one-way: this crate is last. It imports `otto-core`,
-  `otto-transcript`, `otto-config`, `otto-assembly`, `otto-controller`, `otto-tui`, `otto-http-server` and `otto-acp`. No other crate imports it.
+  `otto-transcript`, `otto-config`, `otto-assembly`, `otto-controller`, `otto-tui`, `otto-http-server` and `otto-acp` among others (the full list is in `Cargo.toml`). No other crate imports it.
 - Domain behavior belongs in `otto-assembly` (agent construction) and `otto-controller` (the shared session lifecycle),
   HTTP in `otto-http-server` and `otto-http-client`, ACP in `otto-acp`, the
   terminal interface in `otto-tui`. A command module calls them and does not
@@ -25,8 +25,7 @@ The [repository rules](../../AGENTS.md) apply. Use the
   `tui_pty` and `tui_attach_pty` (`make test-tui` runs both). They drive the
   `otto` binary, so they stay here, while the TUI dependency boundary
   (`tui_boundary`) is in `otto-tui`.
-- `tests/version.rs` checks the shared version in `Cargo.lock` for `otto-assembly`,
-  `otto-controller`, `otto-core`, `otto-agent`, `otto-config`, `otto-events`, `otto-transcript-view`, `otto-http-client`, `otto-http-server`, `otto-acp`, `otto-tui` and `otto-cli`.
+- `tests/version.rs` checks that the release version in `Cargo.lock` and in the other version-carrying files is the same for every workspace crate it lists.
 - Scaffolding comes from `otto_assembly::fixtures` through the `test-support`
   dev-dependency. A test-only item in `otto-assembly` that this crate needs is public
   and gated `#[cfg(any(test, feature = "test-support"))]`.

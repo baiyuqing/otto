@@ -5,7 +5,7 @@ info:
   description: >
     HTTP+JSON+SSE frontend for otto serve. One app.Controller per session;
     turns stream as Server-Sent Events. See
-    docs/specs/2026-09-03-agent-server-design.md.
+    docs/manual/http-api.md.
 servers:
   - url: http://otto
 components:
@@ -1138,7 +1138,7 @@ components:
       type: object
       description: >
         One SSE frame's data payload; shape depends on the event's type
-        (see docs/specs/2026-09-03-agent-server-design.md#wire-events).
+        (see docs/manual/http-api.md#events).
       properties:
         approval:
           $ref: '#/components/schemas/SharedApproval'

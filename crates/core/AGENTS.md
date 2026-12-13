@@ -12,8 +12,7 @@ of each layer.
   [otto-config](../config/AGENTS.md). A type that a
   core contract needs, such as `AgentError` or the `Exceeded` and `Stall`
   outcomes it carries, lives here, so core never imports `otto-agent`. A domain service that implements a contract stays
-  in the implementing crate, for example `crates/assembly`, even where a part of it performs no I/O, for example
-  approval policy and memory validation.
+  in the implementing crate (for example `otto-approval`), even where a part of it performs no I/O.
 - The policies that decide when a turn must stop (budget accounting, the
   no-progress guard) are in [otto-turn-limits](../turn-limits/AGENTS.md), which
   depends on this crate. Core names them only through `Exceeded`, `Stall` and

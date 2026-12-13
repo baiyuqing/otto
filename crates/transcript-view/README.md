@@ -8,7 +8,7 @@ The crate is I/O-free: no clock, filesystem, network, process or environment acc
 
 | Item | Contents |
 | --- | --- |
-| `Item` | One display entry: user, image, assistant, reasoning, tool call and result, notice and similar kinds. `isError` is camelCase because the TypeScript view component reads it under that name |
+| `Item` | One display entry: user, image, assistant, reasoning, tool call and result, notice and similar kinds. `isError` is camelCase and the other fields are snake_case, a compatibility contract with clients outside this repository |
 | `from_history`, `from_history_messages`, `HistoryMessage`, `HistoryBlock` | History messages to display items |
 | `reduce`, `reduce_json` | Fold one live event into the item list |
 | `phase`, `phase_at`, `status_line` | Turn phase text and the status line |

@@ -9,7 +9,7 @@
 - [`src/repository.rs`](src/repository.rs) defines the repository contract; [`src/posix_repository.rs`](src/posix_repository.rs) provides its POSIX implementation.
 - [`src/lease.rs`](src/lease.rs) and [`src/event_log.rs`](src/event_log.rs) implement writer leasing and per-turn event logging; supporting modules are in `src/lease/` and `src/event_log/`.
 - [`src/failover.rs`](src/failover.rs) and `src/failover/` hold the commit guard (`CommitGuard`, an `otto_core::tool::CallGuard` that refuses a tool call once the lease is lost and syncs the workspace after a call with effects) and the process-wide writer registry (`failover::ownership`) that signal handling reads.
-- [`src/encrypted.rs`](src/encrypted.rs) and `src/encrypted/` implement a default-off, developer-only encrypted-record draft. The codec is memory-only; its nested `journal` adapter alone performs pinned-filesystem I/O. Only the local TUI, REPL and `--prompt` in `otto-cli` select this implementation, through `PassphraseSessionRepository`, when `OTTO_TRANSCRIPT_KEY` is set; no server or remote frontend does.
+- [`src/encrypted.rs`](src/encrypted.rs) and `src/encrypted/` implement encrypted transcripts, compiled only with the `draft-encrypted-sessions` Cargo feature, which `otto-session` leaves off and `otto-cli` turns on in its default `env-encrypted-transcripts` feature. The codec is memory-only, and its nested `journal` adapter alone performs pinned-filesystem I/O. Only the local TUI, REPL and `--prompt` in `otto-cli` select this implementation, through `PassphraseSessionRepository`, when `OTTO_TRANSCRIPT_KEY` is set. The user-facing procedure is in the [interactive use manual](../../docs/manual/interactive-use.md#encrypt-a-local-transcript). No server, ACP or remote frontend uses it.
 
 Dependencies are `otto-core`, `otto-transcript` (the `Session` port, the Pi v3 codec and the record types the store reads and writes), `otto-fs`, `otto-process`, `otto-random`, `otto-redact` (the record redactor; recall takes `otto_core::redaction::RecallRedaction`), `otto-events` (the turn event log reads `WireEvent`) and `otto-workspace` (the session directory key and session ownership of a workspace; `src/fsops.rs` converts its `Error` to `PiError`); `otto-assembly` imports this crate as `otto_session::...` without re-exporting it. Do not add provider, runtime, SQL, or `otto-assembly` dependencies here. Filesystem access uses `otto_fs`. Session history is append-only and compatible; the disk layout and lease files are shared across Otto processes. Read [`AGENTS.md`](AGENTS.md) before changing these contracts.
 
@@ -20,24 +20,29 @@ For transcript persistence, start at `store.rs`, follow its repository and files
 ## Session family retention primitive
 
 [`expire_session_families`](src/expiry.rs) checks active and archived session
-families at a caller-provided time. It removes only recognized, idle unmanaged
-families after taking the parent and child journal writer locks without waiting.
-It leaves all lease-managed families untouched (even released leases), as well
-as orphaned, split, or unrecognized layouts. It uses file and family directory
+families at a caller-provided time. The user-visible policy is in
+[seven-day history retention](../../docs/manual/sessions.md#seven-day-history-retention).
+It removes only a recognized family that has been idle for seven days, after
+taking the parent and child journal writer locks without waiting. A family with
+a lease is removed only when the lease is cleanly released (a release matches
+the highest published epoch), and the clock never infers a release. It leaves
+unreleased or ambiguous leases and orphaned, split, or unrecognized layouts
+untouched. It uses file and family directory
 modification times, not time spent reading a history. The pass requires a
 trusted, locally controlled root: readers and writers that do not participate
 in journal locking do not gain exclusion from this API. It is not a
 transaction, and partial filesystem failures may need manual inspection.
 
-## Encrypted-record draft: not a product feature
+## Encrypted transcripts (`draft-encrypted-sessions` feature)
 
-The non-default `draft-encrypted-sessions` Cargo feature exposes a hidden,
-independently testable API, **not** an encrypted-chat entry point or a frozen
-production wire format. Signed-Mac authorization/packaging acceptance and the
-full content-egress review are still required before any end-user rollout.
-There is no configuration switch, automatic migration, plaintext compatibility
-cache, Keychain or frontend authorization in this draft. The experimental native
-`Store` can create and reopen Pi transcripts with an explicit passphrase using
+The `draft-encrypted-sessions` Cargo feature exposes a hidden
+(`#[doc(hidden)]`) API. The wire encoding is still marked draft (the markers
+`OTTOENC-DRAFT` v1 to v3) and is not frozen. The local passphrase path is
+reachable from `otto-cli` as described above. Encrypted transcripts through
+`serve`, ACP or remote attach, and any Keychain integration, are not
+implemented and need their own review ([repository rules](../../AGENTS.md)).
+There is no automatic migration, plaintext compatibility cache or Keychain
+use. The native `Store` can create and reopen Pi transcripts with an explicit passphrase using
 `create_passphrase_transcript` and `open_passphrase_transcript`. Reopen validates
 the encrypted journal before parsing Pi records in memory and never falls back
 to plaintext. `create_passphrase_lazy` writes nothing until the first durable

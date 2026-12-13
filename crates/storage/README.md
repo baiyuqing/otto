@@ -21,6 +21,14 @@
 4. To locate domain persistence, look in the relevant domain crate or module; keep its SQL and schema there rather than moving it into this crate. `crates/controller/tests/storage_boundary.rs` checks the boundary.
 5. Dependents import `otto_storage::<item>` and invoke `otto_storage::params!`; `otto-assembly` does not re-export this API. Keep consumer-facing items public and implementation-only items crate-private.
 
+## Single-statement validation
+
+`Connection::execute`, `prepare` and the query APIs accept exactly one SQL statement. The SQLite driver ([`statement_boundary.rs`](src/drivers/sqlite/statement_boundary.rs)) rejects stacked statements and embedded NUL bytes with `Error::Misuse` before it prepares anything on the live connection. It finds statement boundaries with SQLite's trigger-aware recognizer on a scratch in-memory connection, outside the live connection lock. The scratch connection has an authorizer that denies every action, so validation does not run PRAGMA or ATTACH effects.
+
+Two limits apply to each validation: SQL text is at most 8 MiB, and the cumulative bytes the recognizer scans are at most 64 MiB. Semicolon-dense literals, comments or trigger bodies can reach the scan limit below the text limit. Exceeding either limit returns `Error::ValidationLimit`. Its message names both limits and the recovery, and it does not echo the submitted SQL. To recover, bind large data values as parameters or simplify trigger definitions.
+
+`execute_batch` permits multiple statements and has none of these guards. Use it only for trusted scripts. A single-statement call within the limits runs unchanged, including accepted PRAGMA effects.
+
 ## Verification and upkeep
 
-Run `cargo test -p otto-storage`. For changes to the domain-SQL boundary, also review/run the `otto-assembly` storage-boundary test; add driver-specific tests beside the implementation. Update this README in the same PR whenever the abstraction, driver ownership, module responsibilities or verification path changes.
+Run `cargo test -p otto-storage`. For changes to the domain-SQL boundary, also run `cargo test -p otto-controller --test storage_boundary`; add driver-specific tests beside the implementation. Update this README in the same PR whenever the abstraction, driver ownership, module responsibilities or verification path changes.

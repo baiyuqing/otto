@@ -16,7 +16,7 @@
 ## Boundaries
 
 - Dependencies: `otto-http-transport` (TLS client builder), `otto-random` (OAuth state, verifier and file names), `otto-redact` (secret detection in the credential writer) and external crates (`reqwest`, `tokio`, `nix`, `chrono`, `serde`, `serde_json`, `sha2`, `base64`, `thiserror`). It does not depend on `otto-provider`.
-- Dependents: `otto-provider` (`TokenSource`, `AuthError` and `write_secret_file` in the ChatGPT client and its catalog cache), `otto-assembly`, `otto-tui` (the login flows), `otto-cli`, `otto-mcp` (PKCE helpers, the loopback listener and the credential writer for MCP OAuth). `otto-tool` and `otto-subagent` use it in tests only.
+- Dependents: `otto-provider` (`TokenSource`, `AuthError` and `write_secret_file` in the ChatGPT client and its catalog cache), `otto-assembly`, `otto-tui` (the login flows), `otto-cli`, `otto-mcp` (PKCE helpers, the loopback listener and the credential writer for MCP OAuth). `otto-model-tools` and `otto-subagent` use it in tests only (dev-dependencies).
 - The credential file bytes (field order, two-space indent, RFC 3339 nanosecond expiry), the file mode, the lock file next to it, the loopback ports and the error texts are compatibility contracts with existing files and user-visible output. Keep them stable unless the change is intended and documented.
 - Every error is a fieldless `AuthError` or `LoginError` variant. Credentials, paths and upstream messages never reach an error text or a log.
 - The `test-support` feature exposes `Service::with_flow`, `TokenSource::with_endpoint` and `expiry` to dependent crates' tests. It is off in shipped builds.

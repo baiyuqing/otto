@@ -14,8 +14,8 @@
 //! unchanged.
 //!
 //! Driver: [`TurnScheduler::open`] starts one task that runs queued inputs and
-//! wake turns inline, one at a time, in the order of the driver description in
-//! `docs/specs/2026-12-13-turn-scheduler.md`.
+//! wake turns inline, one at a time, in the order given in
+//! `docs/development/contracts.md`, "Turn scheduling contract".
 //!
 //! Locking: one `std::sync::Mutex` guards the state and is never held across
 //! an `.await`. No [`TurnHost`] method and no `Controller` method that can

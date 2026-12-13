@@ -14,5 +14,5 @@ The [repository rules](../../AGENTS.md) apply. Use the
 - Callers import `otto_events::<item>`. Neither this crate nor its callers
   re-export it.
 - Serialized names and field order are a compatibility contract with session
-  event logs and the browser reducers. Do not change them as a side effect.
+  event logs and the readers of the `otto serve` event stream. Do not change them as a side effect.
 - Unit tests sit next to the code. Run them with `cargo test -p otto-events`.

@@ -18,7 +18,7 @@
 - Dependencies: `otto-core` and external crates (`async-trait`, `chrono`, `regex`, `serde`, `serde_json`, `sha2`, `thiserror`). It never imports `otto-session`, `otto-agent` or a crate above them.
 - `otto-core` does not import this crate. The items that core contracts reference stay in `otto-core`: `session_error::SessionError` and `OperationFactError` (carried by `AgentError`), `remote_compaction::RemoteCompaction` (carried by the provider request and response) and `redaction::RecallRedaction` (the trait `Session::citation_sources` takes, implemented by `otto-redact`).
 - `Session::citation_sources` takes `&dyn otto_core::redaction::RecallRedaction`, so this crate does not depend on `otto-redact`.
-- Dependents: `otto-agent`, `otto-session`, `otto-assembly`, `otto-controller`, `otto-schedule`, `otto-subagent`, `otto-session-tools`, `otto-events`, `otto-http-server`, `otto-http-client`, `otto-acp`, `otto-tui`, `otto-cli`.
+- Dependents: `otto-agent`, `otto-compaction`, `otto-context-estimate`, `otto-session`, `otto-assembly`, `otto-controller`, `otto-schedule`, `otto-subagent`, `otto-session-tools`, `otto-events`, `otto-http-server`, `otto-http-client`, `otto-acp`, `otto-tui`, `otto-cli`.
 
 ## The `conformance` feature
 
@@ -30,4 +30,4 @@ For a rejected or mis-ordered append, start at `MemorySession` and the `Session`
 
 ## Verification
 
-Run `cargo test -p otto-transcript`. A change to the `Session` port also needs the implementations' tests: `cargo test -p otto-session -p otto-assembly --test session_conformance`. Follow [local verification](../../docs/development/workflow.md#local-verification) for the wider checks.
+Run `cargo test -p otto-transcript`. A change to the `Session` port also needs the implementations' tests: `cargo test -p otto-session` and `cargo test -p otto-assembly --test session_conformance`. Follow [local verification](../../docs/development/workflow.md#local-verification) for the wider checks.

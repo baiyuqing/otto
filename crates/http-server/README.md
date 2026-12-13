@@ -2,7 +2,7 @@
 
 `otto-http-server` implements the HTTP/JSON/SSE application surface behind `otto serve`. It maps requests to shared Otto application behavior and streams turn, session and status events to clients. `otto_http_server::Server` is its public entry point.
 
-**Non-goals:** process startup, command-line flags and lifecycle belong to `otto-cli`; shared behavior used by multiple frontends belongs in `otto_controller`, not in routes. This crate does not own the typed client (`otto-http-client`) or ACP protocol (`otto-acp`). HTTP/SSE-specific DTOs stay here; wire types shared across frontends belong in `otto-core`.
+**Non-goals:** process startup, command-line flags and lifecycle belong to `otto-cli`; shared behavior used by multiple frontends belongs in `otto_controller`, not in routes. This crate does not own the typed client (`otto-http-client`) or ACP protocol (`otto-acp`). HTTP/SSE-specific DTOs stay here; wire types shared across frontends belong in `otto-events`, `otto-mcp` (`McpServer`) and `otto-http-transport` (SSE frames).
 
 ## Modules
 
@@ -14,6 +14,7 @@
 - [`src/approvals.rs`](src/approvals.rs), [`src/tasks.rs`](src/tasks.rs), [`src/task_control.rs`](src/task_control.rs), [`src/agents.rs`](src/agents.rs) — approval and task/agent routes.
 - [`src/timers.rs`](src/timers.rs), [`src/schedule.rs`](src/schedule.rs) — timer and schedule endpoints.
 - [`src/mcp.rs`](src/mcp.rs), [`src/skills.rs`](src/skills.rs), [`src/sandbox.rs`](src/sandbox.rs), [`src/config_routes.rs`](src/config_routes.rs) — supporting API route families and their DTOs.
+- [`src/registry.rs`](src/registry.rs), [`src/session_retirement.rs`](src/session_retirement.rs), [`src/session_event_log.rs`](src/session_event_log.rs), [`src/local_commands.rs`](src/local_commands.rs), [`src/wake_replies.rs`](src/wake_replies.rs), [`src/delivery.rs`](src/delivery.rs), [`src/sandbox_changes.rs`](src/sandbox_changes.rs), [`src/status.rs`](src/status.rs), [`src/responses.rs`](src/responses.rs) — the open-session registry (lookup, eviction, idle sweep, resume), session deletion and archiving, the per-session event log, human command execution, cursor-based wake replies, read-only delivery task status, `[sandbox]` configuration changes, the status snapshot with health, info and usage routes, and error/JSON response helpers.
 - [`src/tests.rs`](src/tests.rs), [`src/tests/`](src/tests/) and [`src/turn/tests.rs`](src/turn/tests.rs) — route, listener, event and behavior tests.
 
 ## Read and trace the flow

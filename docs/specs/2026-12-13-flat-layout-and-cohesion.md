@@ -169,14 +169,15 @@
 
 共 48 个 crate（47 个参与分层）。`compaction` 和 `context-estimate` 属于 agent 层。
 
-同层内部的依赖（其余依赖都指向更低的层）：
+同层内部的生产依赖（其余依赖都指向更低的层）。下面的列表按步骤 12 完成时（commit 9cdd1939）`cargo metadata` 的结果列出，只计生产依赖，不计 dev-dependency：
 
-- domain：其余 crate 可依赖 core，config → turn-limits、model-catalog。workspace 只依赖 base 层的 fs。
+- base：无同层依赖。
+- domain：config → core、model-catalog、turn-limits。deadline、redact、transcript、turn-limits → core。core、model-catalog、workspace 不依赖同层 crate，workspace 只依赖 base 层的 fs 和 random。
 - agent：compaction → context-estimate，agent → compaction、context-estimate，events → agent，transcript-view → events。
 - infra：provider → auth。session 与 sandbox 不再相互依赖，两者都依赖 domain 层的 workspace。
-- capabilities：approval 在最下面。tool → approval。各工具 crate、mcp、skill、memory、delivery → tool。plugin → skill、memory、mcp。schedule → delivery。subagent → tool、它使用的工具 crate 和扩展 crate。
+- capabilities：approval 不依赖同层 crate。tool → approval。file-tools、web-tools、model-tools、session-tools、memory、delivery → tool。shell-tool、mcp、schedule → tool、approval。skill → tool、file-tools。plugin → tool、skill、mcp，memory 只是 plugin 的 dev-dependency。subagent → tool、approval、session-tools、skill、plugin。schedule 与 delivery 互不依赖。
 - application：controller → assembly。
-- interfaces：cli → tui、acp、http-server、http-client，acp → http-server、http-client。
+- interfaces：cli → tui、acp、http-server。acp → http-server、http-client。tui → http-client。cli 不直接依赖 http-client。
 
 ## 执行步骤
 
@@ -455,7 +456,7 @@ serve 为每个会话建一个 `Controller`（`http-server/src/lib.rs:160` 的 `
 - **文档格式**：`architecture.md` 开头有一张汇总表，表头为 `| Layer | Crates |`，每层一行，第一列是层名（纯文本），第二列是 crate，写成反引号包围的 `otto-x`，用逗号分隔。测试逐行找到表头，跳过分隔行，读到第一个不以 `|` 开头的行为止，只取第二列中反引号内的文字。表头出现两次或没有时失败。层名、层的顺序和每层的 crate 集合必须与 `LAYERS` 相等。差异的消息写出 crate 名和所在层，例如 crate 在 `LAYERS` 中但不在文档表的该行。检查不覆盖各层小节中的 crate 列表，那些列表由编辑者与表保持一致。文档中的说明段落写明这张表受测试检查。
 - **新增和改写的测试**：解析器的单元测试（正常表、没有表、两张表、行格式错误），文档与 `LAYERS` 不一致的单元测试（缺少一个 crate、crate 在另一层、层名或顺序不同），同层边允许、上层边拒绝、crate 重复列出拒绝，以及 `otto-faults` 上界的单元测试。集成检查 `architecture_document_lists_the_layers_of_the_test` 读取真实文档。
 - **验证中的破坏检查**：在文档表中删除 `otto-herdr`，测试失败并指出该 crate 在 infra 层的 `LAYERS` 中但不在文档表的该行。给 `otto-fs` 加一条指向 `otto-core` 的依赖，测试失败并指出 base 层指向 domain 层的边。两处改动都已还原。
-- **方案中同层依赖列表与实际不同**：`otto-schedule` 的生产依赖是 `otto-approval` 和 `otto-tool`，不依赖 `otto-delivery`。`otto-cli` 直接依赖 `otto-tui`、`otto-acp` 和 `otto-http-server`，不直接依赖 `otto-http-client`。`otto-workspace` 依赖 `otto-fs` 和 `otto-random`。`architecture.md` 按 `cargo metadata` 的实际依赖写。
+- **方案中同层依赖列表与实际不同**：`otto-schedule` 的生产依赖是 `otto-approval` 和 `otto-tool`，不依赖 `otto-delivery`。`otto-cli` 直接依赖 `otto-tui`、`otto-acp` 和 `otto-http-server`，不直接依赖 `otto-http-client`。`otto-workspace` 依赖 `otto-fs` 和 `otto-random`。`architecture.md` 按 `cargo metadata` 的实际依赖写。步骤 12 合并后，"目标布局"中的同层依赖列表也按 `cargo metadata` 修正，修正时另外发现两处差异：`otto-plugin` 只在测试中使用 `otto-memory`（dev-dependency），`otto-tui` 依赖 `otto-http-client`。
 - **`architecture.md`**：改写为从下往上：先是简介、规则和受检查的汇总表，然后"Package boundaries"下每层一节（crate、一句话职责、同层依赖），再是跨层规则、`otto-assembly` 和 `otto-controller` 的模块表，以及原有的 workspace、存储、核心契约、provider 重试和生命周期各节。旧文档中按旧编号层和旧 crate 名排列的依赖链被删除。原文档没有按层讲一个 turn 的流程，所以没有新增这一节。"Package boundaries"标题保留，各 crate 的 `AGENTS.md` 链接到它的锚点。
 - **`docs/code-organization.md`**：层表、层图和层号删除，"Rust layers"一节改为指向 `architecture.md` 的说明，路由表和各 crate 的归属说明保留，依赖方向测试一节改为命名层和"同层或更低层"。
 - **crate 数量**：根 `Cargo.toml` 的 `members` 有 48 个，其中 47 个在 `LAYERS` 中，`otto-faults` 是测试支持。与方案的数量一致。

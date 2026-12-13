@@ -72,10 +72,9 @@ type Options struct {
 	Metrics *metrics.Metrics // nil disables counting
 
 	// Test hooks.
-	Now         func() time.Time
-	Sleep       func(ctx context.Context, d time.Duration) error
-	CloseWait   time.Duration // time to wait after closing stdin before kill; default 10 s
-	StderrLevel slog.Level    // level of agent stderr log lines; default info
+	Now       func() time.Time
+	Sleep     func(ctx context.Context, d time.Duration) error
+	CloseWait time.Duration // time to wait after closing stdin before kill; default 10 s
 }
 
 // Agent is one ACP agent child process, safe for concurrent use.

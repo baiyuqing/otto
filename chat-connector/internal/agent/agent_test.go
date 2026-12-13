@@ -165,7 +165,7 @@ func TestRestartBackoffAndExitError(t *testing.T) {
 }
 
 func TestStderrTailKeepsLast20Lines(t *testing.T) {
-	tl := &tail{level: -4}
+	tl := &tail{}
 	for i := 1; i <= 25; i++ {
 		tl.Write([]byte("l" + string(rune('a'+i%26)) + "\n"))
 	}

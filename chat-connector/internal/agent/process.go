@@ -168,7 +168,7 @@ func (a *Agent) start(ctx context.Context) (*process, error) {
 	cmd.Env = a.opts.Env
 	cmd.WaitDelay = waitDelay
 	p := &process{cmd: cmd, exited: make(chan struct{}), writeFailed: make(chan struct{}), open: map[string]bool{}, loading: map[string]bool{}}
-	p.tail = &tail{level: a.opts.StderrLevel}
+	p.tail = &tail{}
 	cmd.Stderr = p.tail
 	var err error
 	if p.stdin, err = cmd.StdinPipe(); err != nil {
@@ -408,12 +408,14 @@ func (*client) WaitForTerminalExit(context.Context, acp.WaitForTerminalExitReque
 }
 
 // tail is the io.Writer behind the child's stderr. It keeps the last
-// stderrLines complete lines and logs each one.
+// stderrLines complete lines and logs each one at debug level: the lines can
+// hold paths, provider error bodies and prompt fragments. The connector sets
+// no log level, so they are not written unless a build enables debug. When
+// the process exits during a turn, the bridge logs the kept lines at warn.
 type tail struct {
-	level slog.Level
-	mu    sync.Mutex
-	buf   []byte
-	last  []string
+	mu   sync.Mutex
+	buf  []byte
+	last []string
 }
 
 func (t *tail) Write(b []byte) (int, error) {
@@ -439,7 +441,7 @@ func (t *tail) Write(b []byte) (int, error) {
 }
 
 func (t *tail) add(line string) {
-	slog.Log(context.Background(), t.level, "agent stderr: "+line)
+	slog.Debug("agent stderr: " + line)
 	t.last = append(t.last, line)
 	if len(t.last) > stderrLines {
 		t.last = t.last[1:]

@@ -88,8 +88,13 @@ listen = "127.0.0.1:9465"          # the default; "" turns the endpoint off
   and `/healthz` endpoints. Only `127.0.0.1`, `::1`, and `localhost` are
   accepted. If the port cannot be bound, the connector logs
   `metrics_listen_failed` and runs without the endpoint.
-- Log lines contain chat ids, sender ids, and errors. Message text is not
-  logged. See [Logs, metrics, and request correlation](observability.md#logs-metrics-and-request-correlation).
+- Log lines contain chat ids, sender ids, and errors. The connector does not
+  log message text. The lines that `otto acp` writes to its own stderr are
+  logged at debug level (`agent stderr: ...`) because they can hold paths,
+  provider error bodies and prompt fragments, and the connector has no log
+  level setting, so they are not written. When the agent exits during a turn,
+  its last 20 stderr lines are logged at warn level as `chat_agent_exited` and
+  are never sent to the chat. See [Logs, metrics, and request correlation](observability.md#logs-metrics-and-request-correlation).
 
 ### Sharing sessions with `otto serve`
 

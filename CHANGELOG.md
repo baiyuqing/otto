@@ -49,6 +49,10 @@ See the [user manual](docs/user-manual.md) for current behavior and the
     killed)". The connector now takes each update at once, queues it without a
     bound and hands it to the chat in the order sent. A permission request and
     the end of a turn still wait for the updates sent before them.
+  - The lines that `otto acp` writes to stderr are logged at debug level, not
+    info, so they are not in the connector log by default. They can hold paths
+    and prompt fragments. The last 20 lines are still logged at warn level when
+    the agent exits during a turn.
 - ACP: queued prompts that `session/load` restores now run when the token
   budget withholds the wake turn. They used to wait indefinitely.
 - ACP: `session/load` restores every saved queued prompt. Before, prompts

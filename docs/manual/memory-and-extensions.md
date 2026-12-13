@@ -123,8 +123,10 @@ Stdout is one JSON object, `{"result":{...}}` or `{"error":{"kind":"unavailable"
 
 - `operation` is `describe`, which has no `request` and returns a
   `ServiceDescription`, or an operation the description declares: `recall`,
-  `observe`, `remember`, `forget`, `inspect`, `lifecycle`. Otto does not send
-  `feedback`, `prepare`, `apply` or `operation_status`.
+  `observe`, `remember`, `forget`, `inspect`, `lifecycle`. The protocol has no
+  `feedback`, `prepare`, `apply` or `operation_status` operation, and a
+  description that declares one fails validation. A description lists at most
+  6 capabilities, one per operation.
 - `request` and `result` are the JSON forms of the request and result types in
   `crates/otto-core/src/memory/memory_types.rs`, for example `RecallRequest`
   and `RecallResult`, `RememberRequest` and `Receipt`. Unknown output fields

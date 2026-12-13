@@ -8,6 +8,20 @@ See the [user manual](docs/user-manual.md) for current behavior and the
 
 ### Week of 2026-12-07
 
+- Breaking: the memory command protocol no longer has the operations
+  `prepare`, `apply`, `operation_status` and `feedback`. Otto never sent them.
+  A plugin description that declares one of them fails validation, and a
+  description lists at most 6 capabilities. The capability fields
+  `supports_reviewed_changes` and `tracks_completion` and the receipt field
+  `operation_ref` are removed. A plugin that still sends them keeps working.
+  The protocol version stays 1. See the
+  [memory command protocol](docs/manual/memory-and-extensions.md#memory-command-protocol).
+  Related changes:
+  - The `memory_extension` parameter of `otto_app::run::run_process` is
+    removed, together with `run_with_extensions` and the `MemoryExtension`
+    type. A host can no longer embed a memory service. Memory comes only from
+    `[memory] backend = "plugin:<package>"`.
+
 - The sandbox now withholds more environment variables that are likely to hold
   a secret. A sandboxed command no longer receives a variable whose name ends
   in `PASSWORD`, `PASSWD`, `PWD`, `_KEY` or `_DSN` (for example `PGPASSWORD`,
@@ -133,9 +147,9 @@ See the [user manual](docs/user-manual.md) for current behavior and the
   required; this does not add native audio/video or persistent reasoning.
 
 - Breaking: Otto no longer has a built-in memory store. Memory comes only from
-  a plugin source (`[memory] backend = "plugin:<package>"`) or a host-injected
-  memory service. With no backend configured there is no memory, and Otto does
-  not migrate or read data of the removed store. Removed:
+  a plugin source (`[memory] backend = "plugin:<package>"`). With no backend
+  configured there is no memory, and Otto does not migrate or read data of
+  the removed store. Removed:
   - the `files`, `turso`, `sqlite` and `remote` backends, `auto_learn_project`
     and the `<project_memory>` prompt block. `[memory]` now accepts only
     `enabled`, `backend`, `required`, `require_encryption`, `recall_tokens`,

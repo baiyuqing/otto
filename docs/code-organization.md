@@ -145,8 +145,8 @@ principal modules are:
 - `agent`: provider/tool turn orchestration and emitted events.
 - `mailbox`: I/O-free FIFO notification contract, delivery acknowledgement semantics, and the default in-memory adapter. Native runtime code composes persistence or external implementations.
 - `memory`: service-neutral capabilities, scoped requests, context projections,
-  prepared changes and receipts; native `memory::client::Client` admits calls
-  to a plugin or injected memory service. Otto keeps no memory store of its own.
+  and receipts; native `memory::client::Client` admits calls to a plugin
+  memory source. Otto keeps no memory store of its own.
 - `config`, `wire`, and `safetext`: shared configuration resolution, frontend
   DTOs, and secret-safe text handling.
 
@@ -166,7 +166,7 @@ contract or format and `otto-runtime` holds the implementation:
 | --- | --- | --- |
 | `session` | `Session` trait, `MemorySession`, Pi v3 codec, context, compaction and fork planning, trace building (`session::trace`) | `SessionHandle`; the JSONL `Store`, `PosixSessionRepository` and the writer lease live in the `otto-session` crate (`src/store.rs`, `src/posix_repository.rs`, `src/lease.rs`) |
 | `config` | configuration schema, layered merge, provenance, managed constraints, resolution, `config::edit` | source discovery, executable trust, the compare-and-swap writer |
-| `memory` | `MemoryService` open contract, scoped requests, context projections | content guard, `client::Client` (admission to a plugin or injected service), scope helpers |
+| `memory` | `MemoryService` open contract, scoped requests, context projections | content guard, `client::Client` (admission to a plugin memory source), scope helpers |
 | `approval` | approval requests, choices, modes and lifecycle values | durable approval authority `Service`, policy, repository port; SQLite store in `approval/sqlite.rs` |
 | `provider` | `Provider` trait; wire codecs in `openaicompat` and `openairesponses` | HTTP transports in `provider/openaicompat.rs` and `provider/chatgpt.rs` |
 | `tool` | tool definitions, schema assembly, `ToolExecutor` trait | `Tool` trait, `Registry` (implements `ToolExecutor`), native tool execution, MCP tool adapter |
@@ -268,7 +268,7 @@ dependency directions inside `terminal/tui/`.
 The other modules group native responsibilities:
 
 - **User entry points:** the terminal frontend (`terminal/tui/`, `terminal/cli/{login,repl,repl_commands}`) and the binary are in `otto-app`. The HTTP server, ACP frontends and the `otto serve` client are in `otto-http-server`, `otto-acp` and `otto-http-client`.
-- **Remote and external integrations:** `provider/`, `mcp/`, `plugin/`, `memory/` (client of a memory plugin or injected service), `auth/`, and
+- **Remote and external integrations:** `provider/`, `mcp/`, `plugin/`, `memory/` (client of a memory plugin), `auth/`, and
   the `otto-http-client` crate (the client for a running `otto serve`).
 - **Local state and reliability:** `approval/` (shared authority and domain adapters), the `otto-session` crate (session files, writer lease, workspace identity), `config/`,
   `usage/`, `failover/` (lease and commit guard), and `schedule/` (typed store port, tools, worker).
@@ -309,7 +309,7 @@ The other modules group native responsibilities:
   `fixtures/scripted_provider.rs`, the scripted OpenAI-compatible origin
   server on `otto-faults/src/http.rs` that the binary, `runtime_session` and controller tests
   talk to. Dependent crates enable `test-support` through a dev-dependency.
-  It also holds `runtime_session` (starts the `runtime::startup` composition for a test), `plugin_package` and `subagent_doubles`, and
+  It also holds `runtime_session` (starts the `runtime::startup` composition for a test), `plugin_package`, `memory_injection` (injects a fake memory service in place of a plugin source) and `subagent_doubles`, and
   exposes test-only constructors the dependent crates use (`Runner::scripted`,
   `Controller::push_notice`, `tool::testutil`, and in-memory SQLite store constructors). Such items are public and gated
   `#[cfg(any(test, feature = "test-support"))]`, not `#[cfg(test)]`.

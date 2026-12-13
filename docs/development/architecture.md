@@ -133,8 +133,8 @@ channel context.
 
 Memory consumers use the memory client's bound accessors or the controller
 facade. Otto has no built-in memory store and no memory storage domain. Memory
-comes from a plugin source or a host-injected service, and the plugin owns
-review, storage and forgetting. See the
+comes only from a plugin source, and the plugin owns review, storage and
+forgetting. See the
 [memory manual](../manual/memory-and-extensions.md#memory) and the
 [decision record](../specs/2026-12-12-remove-builtin-memory-store.md).
 

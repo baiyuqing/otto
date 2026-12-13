@@ -1,11 +1,19 @@
 # Open Memory service contract
 
-Status: retained Rust service contract and rationale; runtime injection is
-implemented. This document specifies the independent memory-service port,
-not a user-facing Otto reflection feature or model-callable capability. External
-transports and a semantic-search upgrade are not included. The original
-comparative research records are available in Git history; examples below
-describe consumer boundaries, not supported third-party provider integrations.
+Status: retained Rust service contract and rationale; the plugin memory source
+is the only implementation. This document specifies the independent
+memory-service port, not a user-facing Otto reflection feature or
+model-callable capability. External transports and a semantic-search upgrade
+are not included. The original comparative research records are available in
+Git history; examples below describe consumer boundaries, not supported
+third-party provider integrations.
+
+Revision of 2026-12-13: the owner removed the reviewed-changes mode, the
+`prepare`, `apply`, `operation_status` and `feedback` operations, and the
+embedding API (`MemoryExtension`, `embed::OttoBuilder::memory_service`, the
+`memory_extension` parameter of `otto_app::run`), because no production caller
+used them. See the
+[removal record](2026-12-12-remove-builtin-memory-store.md#follow-up-removals-2026-12-13).
 
 ## Objective and decisions
 
@@ -21,8 +29,9 @@ Decisions confirmed by the user on 2026-10-07:
   an external service to implement Otto's repository schema or algorithms.
 - Deliver behavior contracts and Rust interfaces first; adapters call native
   remote APIs without requiring a new standard HTTP protocol.
-- Support reviewed changes and explicitly delegated service learning. Reviewed
-  changes are the default mode.
+- Service learning is authorized by an explicit host-owned grant (delegated
+  learning). There is no mode in which Otto reviews each change before the
+  service applies it.
 - Retain research records separately from the resulting design.
 
 No vector database, graph representation, extractor, ranker or tokenization
@@ -81,18 +90,20 @@ The public Rust surface consists of `MemoryService`, `ServiceDescription`,
 `MemoryContext`, the operation-specific requests/results and typed errors.
 Operation methods are asynchronous and use the existing `OperationControl`;
 the port follows the core's existing native/WASM async convention. Factories
-and the startup composition inject the same service into every native entry
-point and resumed session. Extend `embed` by addition only.
+and the startup composition build the selected plugin source for every native
+entry point and resumed session.
 
 The implementation is `otto_core::memory` and the native
 `memory::client::Client`. The plugin memory source adapts the version-one
-command protocol to the same port. Inject an
-independent service with `embed::OttoBuilder::memory_service(MemoryExtension)`
-or `cli::run::run_with_extensions`; existing entry points retain their defaults.
-`MemoryExtension::new` borrows the provider; `owned` transfers shutdown
-responsibility to one host. `with_learning` requires an explicit host grant.
-Memory disablement, a closed content boundary and the existing encryption
-requirement still apply to injected services.
+command protocol to the same port. The client is always built with a
+`LearningGrant` that the host creates, so a service description or its returned
+fields cannot create authority. The grant of a plugin source covers the user
+and workspace scopes, the input classes `message`, `tool_result` and
+`explicit_memory`, and background evolution. Memory disablement, a closed
+content boundary and the `require_encryption` requirement apply to the plugin
+source. Tests inject a fake service through
+`otto_runtime::fixtures::memory_injection`, which exists only under
+`cfg(test)` or the `test-support` feature.
 
 | Value | Contract |
 | --- | --- |
@@ -102,8 +113,7 @@ requirement still apply to injected services.
 | Observation | Stable event ID, content, source reference, role/origin, occurrence time and host trust classification |
 | Memory reference | Service-owned opaque ID, bound to the service instance and scope; revision is optional and opaque |
 | Recall item | Consumable content plus optional item/source references, effective time and service metadata |
-| Prepared changes | Reviewable semantic changes, target preconditions, declared effects and an opaque preparation reference |
-| Receipt | Admission, completion, visibility, per-item results, coverage and optional operation reference |
+| Receipt | Admission, completion, visibility, per-item results and coverage |
 
 Fields are bounded owned values. Shared content is text or a typed resource
 reference; an adapter may project a file, graph fact or other representation
@@ -131,34 +141,16 @@ The service description declares whether each operation stores evidence,
 changes semantic memory, or authorizes continuing background evolution.
 Otto checks these effects before submitting a request.
 
-### ReviewedChanges
-
-This is the default mode of a client without a learning grant. Model and
-extractor requests cannot directly authorize final memory mutations.
-
-A supported path guarantees that an approved direct operation performs only
-the specified changes. Related semantic modifications must be included in those changes;
-index/representation maintenance may follow only the declared allowed effects.
-Source scope, targets, preconditions and effects are bound to the approval.
-Changed or expired preparations require a new review.
-
-The service must also satisfy the requested constraint on continuing
-autonomous semantic changes in that scope. A candidate preview does not by
-itself establish this. If the necessary guarantees are missing or unknown,
-reject the requested use or expose an explicitly restricted capability set.
-Never switch to delegated learning automatically.
-
-### DelegatedLearning
+### Delegated learning
 
 An explicit user-owned grant authorizes the service to learn from admitted
 inputs within named scopes. The grant specifies input classes and whether it
 includes ongoing consolidation, merging or synthesis. Service learning is
 governed by this grant rather than pretending each final item was reviewed.
 
-Changing Otto back to ReviewedChanges stops future Otto admissions under the
-grant; it does not prove a remote service stopped already accepted or ongoing
-processing. Reconcile the remote guarantees before admitting strict writes in
-that scope. Read-only use remains possible when permitted.
+Removing the `[memory] backend` selection stops future Otto admissions under
+the grant. It does not prove a remote service stopped already accepted or
+ongoing processing.
 
 Human approval remains an Otto authority decision. A service-returned field
 cannot grant rights, approve a candidate or authorize execution of recalled
@@ -174,17 +166,16 @@ Admission, completion and retrieval visibility are separate facts:
 - Per-item effects: applied, no change, skipped, failed or unknown, with safe
   reason categories and references where available.
 
-An acknowledged request without a tracking handle can have unknown completion.
+An acknowledged request can have unknown completion. Otto has no operation to
+query the status of an accepted request later.
 A batch job's success does not erase skipped or failed item outcomes. A service
 may complete an operation before its output is searchable; it must not claim
 retrieval visibility merely because submission succeeded.
 
-Idempotency, conditional updates and status lookup are individually declared
-guarantees. Caller-generated request/event IDs provide correlation; they do
+Idempotency and conditional updates are individually declared guarantees. Caller-generated request/event IDs provide correlation; they do
 not turn a non-idempotent provider operation into an idempotent one. A timeout
 or cancellation after submission may leave an unknown outcome. Do not replay
 an effectful request until its outcome or safe retry guarantee is established.
-Reuse Otto's existing approval/application recovery semantics.
 
 Errors distinguish invalid input, unauthorized scope, unsupported capability,
 precondition conflict, rejected request, unavailability, rate limit and unknown
@@ -198,8 +189,9 @@ binding, not its memories. Service shutdown releases owned resources and
 preserves references to accepted work whose completion is still pending or
 unknown; it does not promise to cancel remote background processing.
 
-Service idempotency claims do not silently enable retries. Borrowed-provider close releases only the client, while an
-owned-provider close reports its actual shutdown result.
+Service idempotency claims do not silently enable retries. Closing the client
+releases only the client unless the host assigned provider shutdown to it, in
+which case close reports the provider's actual shutdown result.
 
 ## Forgetting
 
@@ -231,25 +223,25 @@ credentials or live provider calls. It covers:
 - A recall-only service works; unsupported writes make no service call.
 - Scope admission and prompt trust are enforced independently of service data.
 - Observe, explicit content and service-declared processing keep distinct effects and inputs.
-- Strict review rejects changed targets, expanded effects and unknown ongoing
-  learning; delegated mode needs an explicit grant.
+- Every effectful operation needs a matching host grant: declared support for
+  delegated learning, an authorized scope, an allowed input class and, for
+  background evolution, a background grant.
 - Duplicate events and writes respect the actual idempotency guarantee.
 - Batches preserve partial/skipped results; job completion and visibility stay
   distinct; unknown outcomes are not automatically replayed.
 - Forgetting distinguishes logical and physical effects and reports derived
   residuals; recall never elevates a learned item into a user-approved rule.
-- Close/resume preserve accepted-operation state and existing append-only
-  history. CLI, TUI, ACP, HTTP and embed use the same selected service.
+- Close/resume preserve existing append-only history. CLI, TUI, ACP and HTTP
+  use the same selected service.
 
 ## Current integration limits
 
-The plugin memory source and an injected service use the same neutral port for
-agent recall. Their context is always reference material, and metadata cannot
-promote a standing rule. A service in ReviewedChanges mode exposes read tools.
-Otto sends no `prepare`, `apply`, `feedback` or `operation_status`
-operation and provides no frontend review flow. In explicitly delegated mode, supported
-`remember` and retrieval-suppression `forget` tools return actual service
-receipts. The Rust session's `memory_service()` and `memory_context(origin)`
-expose neutral inspection and management. History, change feeds, import and
-export remain separate extensions. No Mem0 transport or new network protocol is
-advertised as implemented.
+The plugin memory source uses the neutral port for agent recall. Its context
+is always reference material, and metadata cannot promote a standing rule. The
+protocol has the operations `recall`, `observe`, `remember`, `forget`,
+`inspect` and `lifecycle`, and Otto provides no frontend review flow. The
+supported `remember` and retrieval-suppression `forget` tools return actual
+service receipts. The Rust session's `memory_service()` and
+`memory_context(origin)` expose neutral inspection and management. History,
+change feeds, import and export remain separate extensions. No Mem0 transport
+or new network protocol is advertised as implemented.

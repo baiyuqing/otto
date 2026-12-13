@@ -47,6 +47,16 @@ package that does not declare it is never called, and Otto treats every
 recalled record as `unknown`, which produces no notices. The request and result
 types are in `otto_core::memory`.
 
+The operations of version 1 are `describe`, `recall`, `observe`, `remember`,
+`forget`, `inspect` and `lifecycle`. The operations `prepare`, `apply`,
+`operation_status` and `feedback` were removed on 2026-12-13 without a version
+change, because Otto never sent them. A description that declares one of them,
+or a `capabilities` list with more than 6 entries, fails validation. The
+capability fields `supports_reviewed_changes` and `tracks_completion` and the
+receipt field `operation_ref` were removed with them. A plugin that still
+sends these three fields keeps working, because Otto ignores unknown fields in
+these objects.
+
 ## Authority and downgrade boundary
 
 Selecting the source in user/managed configuration grants delegated learning

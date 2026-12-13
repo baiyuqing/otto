@@ -9,8 +9,9 @@ unreachable `source == "memory"` approval branches.
 
 Otto's built-in memory recording and recall are removed because their quality
 was insufficient. Memory is provided only by plugin memory sources
-(`[memory] backend = "plugin:<package>"`) or a host-injected memory service.
-With no backend configured there is no memory.
+(`[memory] backend = "plugin:<package>"`). With no backend configured there is
+no memory. The host-injected memory service was removed on 2026-12-13, see the
+[follow-up removals](#follow-up-removals-2026-12-13).
 
 Retraction notices and compaction summary invalidation stay. They need to know
 whether a record the model saw earlier is still valid, which the built-in store
@@ -55,7 +56,7 @@ compatibility layer:
 
 | Area | Kept |
 | --- | --- |
-| Service contract | `MemoryService` and its types in `crates/otto-core/src/memory`, the host client `crates/otto-runtime/src/memory/client`, content guard and scope rule (`guard.rs`, `scope.rs`), and memory service injection through `embed`. |
+| Service contract | `MemoryService` and its types in `crates/otto-core/src/memory`, the host client `crates/otto-runtime/src/memory/client`, content guard and scope rule (`guard.rs`, `scope.rs`). |
 | Plugin source | The `memory` command protocol and `crates/otto-runtime/src/runtime/wiring/plugin_memory.rs`, with the new `lifecycle` operation (`Operation::Lifecycle`, `LifecycleRequest`, `LifecycleResult`). |
 | Agent | Recall before each request, turn observation, `otto.memory_recall` session entries, compaction `memoryRecords`, `memoryCoverage` and `memoryRetracted`, retraction notices and summary marks in `crates/otto-core/src/agent/memory*.rs`. |
 | Surfaces | `/remember` and its local command receipts, the `memory_search`, `remember` and `forget` tools, the live recall display, `/context`, memory timing metrics. |
@@ -69,3 +70,35 @@ compatibility layer:
   no summary marks, with no warning.
 - Plugin records that the service forgets can now be reported as `forgotten`,
   which the built-in design could not do for plugin sources.
+
+## Follow-up removals (2026-12-13)
+
+The owner decided on 2026-12-13 to remove the parts of the memory contract
+that no production caller used after the built-in store was gone. This change
+has no compatibility layer either. The plugin protocol version stays 1.
+
+| Area | Removed |
+| --- | --- |
+| Protocol operations | `prepare`, `apply`, `operation_status` and `feedback`: the `Operation` variants, the types `Feedback`, `FeedbackRequest`, `MutatingRequest`, `PrepareRequest`, `ChangeAction`, `Change`, `PreparedChanges`, `ApplyRequest` and `OperationStatusRequest`, their validation, and their entries in the plugin forwarding of `crates/otto-runtime/src/plugin/hooks/memory_source.rs`. Otto never sent them. A description that declares one fails validation. |
+| Capability and receipt fields | `Capability.supports_reviewed_changes`, `Capability.tracks_completion` and `Receipt.operation_ref`, and the host-side correlation map that checked `operation_ref` against request ids. The input class `feedback` of a learning grant is no longer accepted. |
+| Reviewed-changes mode | `AuthorizationMode`, the reviewed branch of the client's authorization check, and `Client::new` without a grant. `Client::new(service, grant)` always carries a `LearningGrant`, and `Client::with_learning` is removed. The grant of a plugin source is unchanged. |
+| Embedding API | `MemoryExtension` (`crates/otto-runtime/src/runtime/wiring.rs`), the `memory_extension` parameter of `otto_app::run::run_process` and of the startup composition (`ComposeOptions`), and `otto_app::run::run_with_extensions`. The injection that tests need moved to `otto_runtime::fixtures::memory_injection`, which exists only under `cfg(test)` or the `test-support` feature. |
+| Evaluation | The specification `2026-11-06-memory-retraction-eval.md`. The `otto-eval` crate it described was removed earlier. |
+
+Kept, with the reason:
+
+- `Effect::StoreEvidence` and `ObserveMode::ArchiveOnly`: the client still
+  admits an archive-only `observe` request to a service whose capability lists
+  exactly that effect. No production code sends an archive-only request, so
+  this path has no production caller and is a candidate for a later removal.
+- `Capability.idempotent` and `Capability.conditional_updates`: declared
+  guarantees that the contract keeps, although no Otto code reads them yet.
+- `Receipt`, `Completion`, `Visibility`, `Admission` and `ItemState`: receipts
+  of `observe`, `remember` and `forget` still carry them.
+- `Client::with_provider_shutdown`: used by tests only. The plugin source
+  has no shutdown to assign.
+- Organization scope (`MemoryContext.organization_id`,
+  `Client::remember_organization_human`, `/remember --scope organization`):
+  the only way to set an organization was the removed `MemoryExtension`, so no
+  production path reaches it now. It was outside the decision and stays until
+  the owner decides.

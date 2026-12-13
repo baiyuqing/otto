@@ -2,6 +2,7 @@
 
 use std::sync::{Arc, Mutex, OnceLock};
 mod diagnostics;
+mod random;
 
 /// ponytail: no logging crate is pinned and the server writes a handful of
 /// fixed lines, so a small formatter beats adding `tracing` plus a subscriber.

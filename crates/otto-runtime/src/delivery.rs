@@ -22,7 +22,6 @@ use tokio_util::sync::CancellationToken;
 use crate::sandbox::{CommandExecutor, Request as SandboxRequest, Streams};
 use crate::tool::result::decode_strict_json;
 use crate::tool::{ApprovalSpec, Tool, definition, error_result, text_result};
-use otto_platform::hex::to_hex;
 use otto_storage::{Connection, OptionalExtension, params};
 use std::sync::Mutex;
 
@@ -320,7 +319,7 @@ fn canonical_line(output: &str, message: &str) -> Result<PathBuf, String> {
 fn hash(value: &str) -> String {
     let mut digest = Sha256::new();
     digest.update(value.as_bytes());
-    to_hex(&digest.finalize())
+    hex::encode(&digest.finalize())
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]

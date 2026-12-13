@@ -22,6 +22,7 @@ pub mod mcp;
 pub mod memory;
 pub mod plugin;
 pub mod provider;
+mod random;
 pub mod runtime;
 pub mod sandbox;
 pub mod schedule;

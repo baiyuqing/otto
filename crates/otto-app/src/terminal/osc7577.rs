@@ -65,7 +65,7 @@ impl Token {
         hash.update(body.as_bytes());
         hash.update(b":");
         hash.update(self.0.as_bytes());
-        otto_platform::hex::to_hex(&hash.finalize())
+        hex::encode(&hash.finalize())
     }
 }
 

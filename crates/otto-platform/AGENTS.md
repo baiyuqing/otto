@@ -4,11 +4,11 @@ The [repository rules](../../AGENTS.md) apply. Use the
 [ownership map](../../docs/code-organization.md#repository-map) and
 [package contracts](../../docs/development/architecture.md#package-boundaries).
 
-- Scope: process-wide primitives with no domain knowledge: `hex`, `deadline`,
+- Scope: process-wide primitives with no domain knowledge: `deadline`,
   `fsops` (pinned POSIX file driver and the `FileDriver` contract),
   `log`, `tls_provider`, `sse` (the Server-Sent Events parser
   used by the MCP HTTP transport and by `otto-http-client`),
-  `herdr`, `random`, `child_fence` and `process_identity`. A module that
+  `herdr`, `child_fence` and `process_identity`. A module that
   exactly one crate calls lives in that crate: `clock` and `retry` in
   `otto-runtime`, `urlprivacy` and its parser `gourl` in `otto-runtime`,
   and the OSC 7501 and OSC 7577 encoders in `otto-app`.

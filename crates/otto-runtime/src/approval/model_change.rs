@@ -2,7 +2,6 @@
 use super::{Domain, Error, Result};
 use crate::config::{ModelChange, ModelChangePreview};
 use otto_core::approval::{Request, State};
-use otto_platform::hex::to_hex;
 use serde::{Deserialize, Serialize};
 use std::path::PathBuf;
 #[derive(Serialize, Deserialize)]
@@ -40,7 +39,7 @@ impl Artifact {
 }
 fn hash(bytes: &[u8]) -> String {
     use sha2::{Digest, Sha256};
-    to_hex(&Sha256::digest(bytes))
+    hex::encode(&Sha256::digest(bytes))
 }
 pub struct Adapter {
     pub path: PathBuf,

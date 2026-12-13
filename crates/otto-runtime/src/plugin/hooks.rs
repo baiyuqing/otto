@@ -6,7 +6,6 @@ use otto_core::{
     config::plugins::{Components, Hook},
     operation::OperationControl,
 };
-use otto_platform::hex::to_hex;
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
 use std::{
@@ -154,7 +153,7 @@ fn fingerprint_file(workspace: &Path, path: &Path) -> Result<String, String> {
     if bytes.len() > MAX_INPUT {
         return Err("hook source exceeds 1 MiB".into());
     }
-    Ok(to_hex(&Sha256::digest(bytes)))
+    Ok(hex::encode(&Sha256::digest(bytes)))
 }
 
 /// One configured hook in dispatch order: standalone hooks first, then the hooks of each

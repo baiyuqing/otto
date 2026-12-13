@@ -139,7 +139,7 @@ pub fn create_lease_dir(session_path: &Path, lease_seconds: u64) -> std::io::Res
     let tmp_path = parent.join(format!(
         "{}.tmp-{}",
         dir_name.to_string_lossy(),
-        otto_platform::random::random_hex::<8>()?
+        crate::random::random_hex::<8>()?
     ));
     std::fs::create_dir(&tmp_path)?;
 

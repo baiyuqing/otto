@@ -28,6 +28,8 @@ tree-sitter = "=0.27.1"
 tree-sitter-bash = "=0.25.1"
 otto-core.workspace = true
 otto-platform.workspace = true
+hex.workspace = true
+getrandom.workspace = true
 otto-session.workspace = true
 otto-storage.workspace = true
 # Test support; linked only through the `fault-injection` feature.

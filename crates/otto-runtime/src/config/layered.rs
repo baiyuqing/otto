@@ -4,7 +4,6 @@ use otto_core::config::{
     File,
     layered::{Layer, ManagedPolicy, Merged},
 };
-use otto_platform::hex::to_hex;
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use std::collections::{BTreeMap, BTreeSet};
@@ -487,7 +486,7 @@ fn digest(
         hash.update([0]);
         digest_tree(&path, &pinned, &mut hash, &mut sources, &mut total_bytes, 0)?;
     }
-    Ok((root, to_hex(&hash.finalize()), sources))
+    Ok((root, hex::encode(&hash.finalize()), sources))
 }
 
 fn digest_tree(

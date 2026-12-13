@@ -251,8 +251,8 @@ pub(crate) fn write_file_atomic(
     let (parent, name) = root
         .open_parent(path, &refuse_git)
         .map_err(|error| before_rename(error.to_string()))?;
-    let suffix = otto_platform::random::random_hex::<8>()
-        .map_err(|error| before_rename(error.to_string()))?;
+    let suffix =
+        crate::random::random_hex::<8>().map_err(|error| before_rename(error.to_string()))?;
     let temp_name = format!(".otto-{suffix}");
     // The publish fsyncs the directory after the rename: `fsync` on the
     // temporary file covers the file's data and metadata but not the

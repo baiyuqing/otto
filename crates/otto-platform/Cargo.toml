@@ -10,6 +10,8 @@ workspace = true
 
 [dependencies]
 otto-core.workspace = true
+hex.workspace = true
+getrandom.workspace = true
 chrono = { workspace = true, features = ["clock", "std"] }
 libc.workspace = true
 nix.workspace = true
@@ -20,8 +22,6 @@ tokio-rustls.workspace = true
 tokio-util.workspace = true
 
 [dev-dependencies]
-# The `hex` test compares `to_hex` with a SHA-256 digest.
-sha2.workspace = true
 tempfile.workspace = true
 # `start_paused` and `advance` drive the deadline tests without real waits.
 tokio = { workspace = true, features = ["test-util"] }

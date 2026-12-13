@@ -17,7 +17,6 @@ use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 
 use otto_platform::fsops;
-use otto_platform::hex::to_hex;
 
 pub const MARKER: &str = ".otto/workspace.json";
 /// Protect the marker and its parent entry from model-originated replacement.
@@ -37,7 +36,7 @@ pub fn valid_opaque_id(id: &str, max_bytes: usize) -> bool {
 
 /// Default workspace ID for a canonical path: `<name>-<12 hex of SHA-256(path)>`.
 pub fn workspace_id(physical: &str) -> String {
-    named_workspace_id(physical, &to_hex(&Sha256::digest(physical.as_bytes())))
+    named_workspace_id(physical, &hex::encode(&Sha256::digest(physical.as_bytes())))
 }
 
 /// `<sanitized last component of path>-<first 12 chars of hex>`. The name keeps
@@ -155,7 +154,7 @@ pub fn read(workspace: &Path) -> Result<Option<Identity>, PiError> {
 }
 
 fn uuid() -> Result<String, PiError> {
-    let mut bytes = otto_platform::random::random_bytes::<16>().map_err(io_error)?;
+    let mut bytes = crate::random::random_bytes::<16>().map_err(io_error)?;
     bytes[6] = (bytes[6] & 0x0f) | 0x40;
     bytes[8] = (bytes[8] & 0x3f) | 0x80;
     let hex: String = bytes.iter().map(|byte| format!("{byte:02x}")).collect();
@@ -181,7 +180,7 @@ fn publish(
     }
     let temp_name = format!(
         ".workspace-{}",
-        otto_platform::random::random_hex::<8>().map_err(io_error)?
+        crate::random::random_hex::<8>().map_err(io_error)?
     );
     fsops::publish_file(
         dir,

@@ -87,7 +87,7 @@ not part of this table.
 
 | Layer | Modules | Owns |
 | --- | --- | --- |
-| persistence | `usage`, `workspace` | The usage store and workspace helpers |
+| persistence | `usage`, `workspace`, `random` | The usage store, workspace helpers and random identifiers |
 | capability | `auth`, `provider`, `sandbox`, `config`, `tool`, `mcp`, `skill`, `memory`, `approval` | What one agent turn uses: model access, the `Tool` trait and `Registry` with the file, Bash and web tools, sandboxed execution, memory, approval |
 | orchestration | `subagent`, `schedule`, `delivery`, `plugin`, `failover` | Features that combine capabilities across turns, sessions or processes |
 | assembly | `runtime` | Building one runnable agent from resolved configuration |

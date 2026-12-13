@@ -24,6 +24,7 @@ mod passphrase_repository;
 mod permanent_delete;
 mod posix_repository;
 pub(crate) mod prepared;
+mod random;
 pub mod recall;
 mod repository;
 pub(crate) mod store;

@@ -7,7 +7,7 @@
 - [`src/lib.rs`](src/lib.rs) defines the crate's public module surface.
 - [`src/fsops/`](src/fsops/) provides pinned POSIX filesystem operations and the `FileDriver` contract.
 - [`src/deadline.rs`](src/deadline.rs) and [`src/log.rs`](src/log.rs) provide timing and logging primitives.
-- Other shared facilities include [`src/sse.rs`](src/sse.rs), TLS selection, process identity and child fencing, randomness, hex encoding and `herdr`. Consult `lib.rs` for the authoritative export list.
+- Other shared facilities include [`src/sse.rs`](src/sse.rs), TLS selection, process identity and child fencing and `herdr`. Consult `lib.rs` for the authoritative export list.
 
 Keep domain concepts such as sessions, workspaces, tools and memory in `otto-runtime`; this crate must not depend on it or on crates above it. A module that exactly one crate calls belongs in that crate, not here. The monotonic clock, retry arithmetic and URL privacy (with its parser) are in `otto-runtime`, and the OSC 7501 and OSC 7577 encoders are in `otto-app`. Detailed ownership constraints are in [`AGENTS.md`](AGENTS.md).
 

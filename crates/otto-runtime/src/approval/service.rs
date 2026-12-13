@@ -8,7 +8,6 @@ use otto_core::approval::{
     ApplicationState, ApprovalMode, ApprovalSettings, Change, Choice, Decision, Kind, Request,
     ReviewStatus, Scope, Snapshot, State,
 };
-use otto_platform::hex::to_hex;
 use sha2::{Digest, Sha256};
 use std::collections::BTreeMap;
 use std::io::Read;
@@ -624,7 +623,7 @@ impl Service {
     }
 }
 pub fn digest(value: &str) -> String {
-    to_hex(&Sha256::digest(value.as_bytes()))
+    hex::encode(&Sha256::digest(value.as_bytes()))
 }
 
 mod transitions;

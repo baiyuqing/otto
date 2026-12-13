@@ -545,7 +545,7 @@ pub(crate) fn resume_environment(environment: &HashMap<String, String>) -> HashM
 
 /// A fresh opaque operation identity for durable tool-attempt facts.
 pub(crate) fn new_operation_id() -> Result<otto_core::model::OperationId, String> {
-    let random = otto_platform::random::random_id()
+    let random = crate::random::random_id()
         .map_err(|error| format!("read operation randomness: {error}"))?;
     otto_core::model::OperationId::new(format!("op_{random}")).map_err(|error| error.to_string())
 }

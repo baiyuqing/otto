@@ -62,7 +62,7 @@ and `otto-storage` have no workspace dependencies.
 | Path | Owns | Start here |
 | --- | --- | --- |
 | [`crates/otto-core/`](../crates/otto-core/README.md) | I/O-free shared domain logic and protocol codecs | `src/lib.rs` |
-| [`crates/otto-platform/`](../crates/otto-platform/README.md) | Process-wide primitives with no domain knowledge: `hex`, `deadline`, `fsops`, `log`, `tls_provider`, `sse`, `herdr`, `random`, `child_fence`, `process_identity` | `src/lib.rs` |
+| [`crates/otto-platform/`](../crates/otto-platform/README.md) | Process-wide primitives with no domain knowledge: `deadline`, `fsops`, `log`, `tls_provider`, `sse`, `herdr`, `child_fence`, `process_identity` | `src/lib.rs` |
 | [`crates/otto-storage/`](../crates/otto-storage/README.md) | The SQL layer over SQLite: connection, statement and transaction types, the `SqlDriver` trait and the SQLite driver (`drivers/sqlite`); no domain schema | `src/lib.rs` |
 | [`crates/otto-faults/`](../crates/otto-faults/README.md) | Test support: the fault vocabulary, file, publish, SQL and crash doubles and the scripted loopback HTTP server; never linked by a shipped build | `src/lib.rs` |
 | [`crates/otto-session/`](../crates/otto-session/README.md) | Session files and workspace identity: the JSONL session store, its writer lease, the turn event log (`event_log`), prepared sessions, listing, fork, delete and archive, the POSIX `SessionRepository`, the `origin` of a turn, and the workspace identity marker, move history and admission (`workspace`); depends on `otto-core` and `otto-platform` | `src/lib.rs`, `src/workspace.rs` |
@@ -192,7 +192,7 @@ exposes the shared application lifecycle used by frontends.
 
 Items that `otto-http-client`, `otto-http-server`, `otto-acp` and `otto-app` call are `pub` in `otto-runtime`
 (for example `runtime::startup`, `app::{management, task_control,
-turn_queue, scheduled, notices}`; in `otto-platform`, `fsops` and `hex`);
+turn_queue, scheduled, notices}`; in `otto-platform`, `fsops`);
 widening visibility is the mechanism, and new frontend code goes into the frontend crates, not into `otto-runtime`.
 
 `otto-runtime` does not depend on the frontend crates. Within `otto-runtime`, every top-level

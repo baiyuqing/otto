@@ -110,7 +110,11 @@ pub(super) fn worker(connection: &Arc<Connection>, platforms: Vec<String>) -> Op
             (relay.schedule.clone()?, None, Arc::clone(&relay.logger))
         }
     };
-    let client_id = otto_platform::random::random_id().ok()?;
+    let client_id = {
+        let mut bytes = [0u8; 16];
+        getrandom::fill(&mut bytes).ok()?;
+        hex::encode(bytes)
+    };
     if store
         .register_delivery_client(&client_id, &destinations, chrono::Utc::now())
         .is_err()

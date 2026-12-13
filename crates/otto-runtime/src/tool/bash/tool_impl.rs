@@ -1,7 +1,6 @@
 //! The `Tool` trait implementation for the bash tool.
 
 use super::*;
-use otto_platform::hex::to_hex;
 
 #[async_trait::async_trait]
 impl Tool for BashTool {
@@ -89,7 +88,7 @@ impl Tool for BashTool {
                 Err(error) if error.kind() == std::io::ErrorKind::NotFound => vec![],
                 Err(_) => return Err(self.argument_error("configuration is unavailable")),
             };
-            to_hex(&sha2::Sha256::digest(&bytes))
+            hex::encode(&sha2::Sha256::digest(&bytes))
         } else {
             String::new()
         };

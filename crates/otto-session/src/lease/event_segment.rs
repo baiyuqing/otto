@@ -79,7 +79,7 @@ fn restore(source: &Path, events_dir: &Path, name: &str, dir_path: &Path) -> std
         Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => {}
         Err(error) => return Err(error),
     }
-    let suffix = otto_platform::random::random_hex::<8>()?;
+    let suffix = crate::random::random_hex::<8>()?;
     let temp_path = events_dir.join(format!("restore.tmp-{suffix}"));
     let written = (|| -> std::io::Result<()> {
         use std::os::unix::fs::OpenOptionsExt;

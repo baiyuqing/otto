@@ -42,10 +42,7 @@ pub(super) fn publish(dir: &fsops::Dir, id: &str, family: &Family) -> io::Result
     unchanged(bytes.len() as u64 <= MAX_BYTES)?;
     // A crash before publication leaves only an inert scratch file. Never
     // unlink a pre-existing name merely because it resembles such a file.
-    let stage = format!(
-        ".expiry-stage-{id}-{}",
-        otto_platform::random::random_hex::<8>()?
-    );
+    let stage = format!(".expiry-stage-{id}-{}", crate::random::random_hex::<8>()?);
     let mut file = fsops::create_at_no_follow(dir, &stage, libc::O_EXCL | libc::O_WRONLY, 0o600)?;
     file.write_all(&bytes)?;
     file.sync_all()?;

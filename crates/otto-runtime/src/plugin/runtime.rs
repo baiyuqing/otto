@@ -8,7 +8,6 @@ use crate::{
     skill::Catalog,
 };
 use otto_core::config::{File, McpAuth, McpServer, McpServerRuntime, McpTransport, resolve_mcp};
-use otto_platform::hex::to_hex;
 use sha2::{Digest, Sha256};
 use std::{
     collections::{BTreeMap, HashMap},
@@ -316,7 +315,7 @@ impl Snapshot {
     }
 }
 pub fn internal_name(logical: &str) -> String {
-    let digest = to_hex(&Sha256::digest(logical.as_bytes()));
+    let digest = hex::encode(&Sha256::digest(logical.as_bytes()));
     format!("p_{}", &digest[..16])
 }
 pub(super) fn expand(raw: &str, root: &Path, data: &Path, legacy: bool) -> String {

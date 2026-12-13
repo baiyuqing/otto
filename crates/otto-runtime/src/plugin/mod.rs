@@ -5,7 +5,6 @@ pub mod hooks;
 pub mod package;
 pub(crate) mod runtime;
 use nix::{fcntl::OFlag, sys::stat::Mode};
-use otto_platform::hex::to_hex;
 use otto_platform::{
     fsops,
     fsops::root::{self, Root},
@@ -483,7 +482,7 @@ pub(crate) fn digest(path: &Path) -> Result<String, String> {
         Ok(())
     }
     walk(&root, Path::new("."), &mut hash, &mut count, &mut total, 0)?;
-    Ok(to_hex(&hash.finalize()))
+    Ok(hex::encode(&hash.finalize()))
 }
 fn permissions_tree(path: &Path, writable: bool) -> Result<(), String> {
     fs::set_permissions(

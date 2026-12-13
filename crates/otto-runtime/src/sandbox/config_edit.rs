@@ -9,7 +9,6 @@
 use std::path::{Path, PathBuf};
 
 use otto_core::config::update_sandbox;
-use otto_platform::hex::to_hex;
 
 /// One `[sandbox]` change a frontend applies to the configuration file while a
 /// session is running, behind `/sandbox allow`, `/sandbox network` and
@@ -164,7 +163,7 @@ pub(crate) fn amend_sandbox_config_checked(
     let original = original.unwrap_or_default();
     if let Some(expected) = expected {
         use sha2::Digest;
-        if to_hex(&sha2::Sha256::digest(&original)) != expected {
+        if hex::encode(&sha2::Sha256::digest(&original)) != expected {
             return Err("configuration changed after approval; request approval again".into());
         }
     }

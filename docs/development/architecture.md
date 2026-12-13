@@ -18,22 +18,25 @@
 - `otto-agent` owns the agent loop (turns, compaction, memory recall, steering,
   events). It depends on `otto-core`, `otto-redact`, `otto-transcript` and `otto-turn-limits` and is I/O-free. `otto-config` owns the
   configuration schema, parsing, layered merge and resolution, and depends on
-  `otto-core`, `otto-model-catalog` and `otto-turn-limits`. `otto-serve-protocol` owns the `otto serve` wire format
-  (`WireEvent`, SSE frames, transcript reducers); `otto-http-server`,
-  `otto-http-client`, `otto-session` (event log), `otto-application`, `otto-acp`
-  and `otto-cli` import it, and the server and the client do not import each
-  other. Callers import `otto_agent::...`, `otto_config::...` and
-  `otto_serve_protocol::...`; no crate re-exports them.
+  `otto-core`, `otto-model-catalog` and `otto-turn-limits`. `otto-events` owns the JSON schema of turn events
+  (`WireEvent`), which `otto-session` persists in the event log and
+  `otto-http-server` sends over SSE. `otto-transcript-view` folds history and
+  those events into the transcript a frontend displays. The SSE frame is in
+  `otto-http-transport` and the `McpServer` row of `GET /v1/sessions/{id}/mcp`
+  in `otto-mcp`. `otto-http-server`, `otto-http-client`, `otto-acp` and
+  `otto-cli` import them, and the server and the client do not import each
+  other. Callers import `otto_agent::...`, `otto_config::...`, `otto_events::...`
+  and `otto_transcript_view::...`; no crate re-exports them.
 - `otto-fs` holds the pinned POSIX file driver (with its `FileDriver`
   contract), the confined directory `Root`, Go-style path helpers and atomic
   publication. `otto-process` holds the registry of child processes to kill
   when a session lease is lost (`child_fence`) and the process id with its
   start time (`process_identity`). `otto-random` holds random bytes and
   lowercase hex identifiers from the operating system (`random_bytes`,
-  `random_hex`, `random_id`). `otto-http-transport` holds Otto's outbound
-  HTTP infrastructure (model providers, ChatGPT login, MCP over HTTP): TLS
-  provider selection with the `reqwest` client constructors, and the SSE
-  parser. It is unrelated to `otto serve`. `otto-log` holds the process log and
+  `random_hex`, `random_id`). `otto-http-transport` holds Otto's HTTP
+  infrastructure: TLS provider selection with the `reqwest` client
+  constructors, the SSE parser for provider and MCP streams (`sse::parser`)
+  and the framing of the `otto serve` event stream (`sse::frame`). `otto-log` holds the process log and
   the diagnostics file. `otto-herdr` holds the Herdr pane reporting. They have
   no domain knowledge. `otto-fs`, `otto-process`, `otto-random` and `otto-http-transport`
   depend on no workspace crate, `otto-herdr` on `otto-agent` and `otto-core`, and `otto-log` on
@@ -91,7 +94,7 @@
   delete, the `SessionRepository` contract with the POSIX implementation, the
   `Origin` of a turn and `failover` (the commit guard that enforces the lease at tool
   calls, and the process-wide writer registry). It depends on `otto-core`, `otto-transcript`, `otto-fs`, `otto-process`,
-  `otto-random`, `otto-redact`, `otto-serve-protocol` and `otto-workspace` (tests also on `otto-faults`) and never on `otto-application`; its `test-support`
+  `otto-random`, `otto-redact`, `otto-events` and `otto-workspace` (tests also on `otto-faults`) and never on `otto-application`; its `test-support`
   feature adds test accessors. `otto-application` and the crates above it import it as
   `otto_session::...`; `otto-application` does not re-export it.
 - `otto-sandbox` restricts what tools and child processes can access: the
@@ -186,9 +189,10 @@
   `otto-core` <- `otto-transcript`, `otto-turn-limits` <- `otto-agent`, `otto-config`, `otto-approval`, `otto-subagent`, `otto-application`,
   `otto-model-catalog` <- `otto-config`, `otto-provider`,
   `otto-core` <- `otto-agent`, `otto-config`,
-  `otto-agent` <- `otto-serve-protocol`,
+  `otto-agent` and `otto-transcript` <- `otto-events` <- `otto-transcript-view`, `otto-session`,
+  `otto-transcript-view` <- `otto-subagent`, `otto-acp`, `otto-cli`,
   `otto-fs` and `otto-random` <- `otto-workspace`,
-  `otto-serve-protocol` and `otto-core` and `otto-fs` and `otto-process` and `otto-workspace` <- `otto-session`,
+  `otto-events` and `otto-core` and `otto-fs` and `otto-process` and `otto-workspace` <- `otto-session`,
   `otto-core` and `otto-fs` and `otto-process` and `otto-workspace` <- `otto-sandbox`,
   `otto-config` and `otto-fs` and `otto-workspace` <- `otto-config-store` <- `otto-approval` <- `otto-tool` <- `otto-mcp`, `otto-delivery` <- `otto-extension` <- `otto-subagent` <- `otto-application`,
   `otto-agent` and `otto-core` and `otto-storage` <- `otto-usage` <- `otto-subagent`, `otto-application`,

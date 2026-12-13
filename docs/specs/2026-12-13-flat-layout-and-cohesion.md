@@ -187,7 +187,7 @@
 | 1 | `workspace`。已完成，commit bedf6be8 |
 | 2 | `redact`。已完成，commit 72ae14b8 |
 | 3 | otto-core 拆分：`turn-limits`、`model-catalog`、`transcript`。3a（`model-catalog`、`turn-limits`）已完成，commit 6caf359d、b536ffd4。3b（`transcript`）已完成，commit fd7e9013。步骤 3 全部完成 |
-| 4 | otto-serve-protocol 拆分：`events`、`transcript-view`，sse 和 `McpServer` 移走 |
+| 4 | otto-serve-protocol 拆分：`events`、`transcript-view`，sse 和 `McpServer` 移走。已完成，commit 38fca6af（`events`）、c7973891（`transcript-view`）、902a9c97（sse）、c97d2601（`McpServer` 和删除 otto-serve-protocol） |
 | 5 | `auth` |
 | 6 | otto-tool 拆分 |
 | 7 | otto-extension 拆分 |
@@ -267,6 +267,19 @@
 - **依赖边**：新增 `otto-transcript` -> `otto-core`。新增依赖 `otto-transcript` 的 crate：`otto-agent`、`otto-session`、`otto-tool`、`otto-delivery`、`otto-serve-protocol`、`otto-subagent`、`otto-application`、`otto-http-client`、`otto-http-server`、`otto-acp`、`otto-cli`。`otto-provider` 只在测试中使用 `MemorySession`，所以是 dev-dependency。`otto-redact` 没有新边。
 - **层号重算**：`otto-transcript` 只依赖 `otto-core`，层号 1。其他 crate 的层号不变，因为每个依赖它的 crate 原本已高于层 1。新编号：1 为 `otto-deadline`、`otto-redact`、`otto-transcript`、`otto-turn-limits`、`otto-workspace`，其余与步骤 3a 相同。
 - **未改动**：Pi v3 JSONL 格式、每条校验规则和错误字符串、持久化记录和 wire 输出。`codec` 测试和 `testdata/session/pi-v3` fixture 逐字节检查。`tool_definitions.jsonl` 的 md5 仍为 ed75c052d0fd529c1c2fab80b3639986。
+
+### 步骤 4 记录
+
+与方案不同或方案未写明的地方：
+
+- **`events` 和 `transcript-view` 的模块路径**：两个模块各自成为 crate 根（`lib.rs`），所以原路径 `otto_serve_protocol::events::X` 对应 `otto_events::X`，`otto_serve_protocol::transcript::X` 对应 `otto_transcript_view::X`。`transcript` 的测试文件移为 `crates/transcript-view/src/tests.rs`。
+- **依赖**：`otto-events` 依赖 `otto-agent`（`to_wire` 从 agent `Event` 转换）、`otto-core`、`otto-transcript`（`PlanStep`）、`serde`、`serde_json`。`otto-transcript-view` 只依赖 `otto-core`、`otto-events`、`serde`、`serde_json`，不依赖 `otto-agent` 和 `otto-transcript`，因为 reducer 不使用它们的类型。两个 crate 各有一份 `tests/io_boundary.rs`（原 otto-serve-protocol 的同一份扫描）。`otto-transcript-view` 的版本断言预期的离线测试文件是 `tests.rs`，`otto-events` 没有离线测试文件，所以不含该断言。
+- **`format_args_compact` 留在 `transcript-view`**：`format_args_compact` 和 `format_args` 共用同一个私有函数 `format_json`（保持成员顺序和数字字面量的重新格式化），reducer 自己调用两者：`format_args` 渲染历史和事件中的工具参数，`format_args_compact` 生成 `phase` 文本里的参数预览。所以它是 reducer 的显示格式化辅助函数，没有单独成 crate。`otto-subagent` 只用它一次：`format::task_steps` 把子 agent 历史中每个工具调用的参数压成一行，作为 `agent_status` 的步骤列表。因此 `otto-subagent` 依赖 `otto-transcript-view` 只为这一个函数。是否值得把它移到更低的 crate 不在本步骤范围，作为后续检查项。
+- **sse 的布局**：`otto-http-transport` 的 `sse` 模块改为目录，有两个子模块：`sse::parser`（原 `sse.rs`，`SseParser`、`SseEvent`，代码未改）和 `sse::frame`（原 otto-serve-protocol 的 `sse.rs`，`format_frame`、`parse_frames`、`Frame`、`ParsedFrames`）。没有合并成一个文件，因为两者读的是不同格式：`parser` 按 WHATWG 规则读任意服务端的流，`frame` 是 otto serve 自己写的固定格式，两者不共用类型或函数。`sse.rs` 只含两条 `pub mod`。`otto-mcp` 和 `otto-http-client` 的导入改为 `sse::parser::SseParser`，`otto-http-server` 导入 `sse::frame`。`Frame` 派生 `Serialize` 和 `Deserialize`，所以 `otto-http-transport` 新增外部依赖 `serde`，仍没有工作区依赖。
+- **`McpServer` 的位置**：移入 `otto_mcp::wire_status`，该模块原来只含 `ServerStatus` 与 `McpServer` 之间的转换，现在把结构体定义放在同一文件，并由私有模块改为公开模块。新增依赖边 `otto-http-client` -> `otto-mcp` 和 `otto-http-server` -> `otto-mcp`（后者方案未写，但 `otto-http-server` 的 `mcp.rs` 同样使用该类型）。`otto-mcp` 层号 7，两个 crate 都是层 11，没有环。`otto-mcp` 删除对 `otto-serve-protocol` 的依赖。
+- **新增依赖方**：`otto-events` 的依赖方为 `otto-session`、`otto-transcript-view`、`otto-http-server`、`otto-http-client`、`otto-acp`、`otto-cli`。`otto-transcript-view` 的依赖方为 `otto-acp`、`otto-cli`、`otto-subagent`。`otto-session` 的依赖从 `otto-serve-protocol` 改为 `otto-events`。
+- **层号重算**：`otto-events` 依赖 `otto-agent`（层 2），层号 3。`otto-transcript-view` 依赖 `otto-events`，层号 4。otto-serve-protocol 原为层 3，已删除。其他 crate 的层号不变，因为每个依赖方原本已高于相应的层。新编号：0 为 `otto-core`、`otto-fs`、`otto-http-transport`、`otto-model-catalog`、`otto-process`、`otto-random`、`otto-storage`，1 为 `otto-deadline`、`otto-redact`、`otto-transcript`、`otto-turn-limits`、`otto-workspace`，2 为 `otto-agent`、`otto-config`、`otto-log`、`otto-sandbox`，3 为 `otto-config-store`、`otto-events`、`otto-herdr`、`otto-provider`、`otto-usage`，4 为 `otto-session`、`otto-transcript-view`，5 至 13 与步骤 3b 相同。
+- **未改动**：事件 JSON、SSE 字节、`/v1/sessions/{id}/mcp` 的响应和持久化的事件日志。现有的 wire 测试、`otto-http-server` 和 `otto-http-client` 的测试以及 `otto-session` 的事件日志测试验证这一点。`tool_definitions.jsonl` 的 md5 仍为 ed75c052d0fd529c1c2fab80b3639986。
 
 ## 风险
 

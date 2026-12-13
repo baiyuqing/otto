@@ -30,10 +30,10 @@ and [package contracts](../../docs/development/architecture.md#package-boundarie
   [otto-http-server](../http-server/AGENTS.md), [otto-acp](../acp/AGENTS.md)
   and [otto-cli](../cli/AGENTS.md); dependencies run one way and none of
   them is imported by `otto-application`. The agent loop, the configuration schema
-  and the `otto serve` wire format live in [otto-agent](../agent/AGENTS.md),
+  and the turn event schema live in [otto-agent](../agent/AGENTS.md),
   [otto-config](../config/AGENTS.md) and
-  [otto-serve-protocol](../serve-protocol/AGENTS.md), imported as
-  `otto_agent::...`, `otto_config::...` and `otto_serve_protocol::...` and not
+  [otto-events](../events/AGENTS.md), imported as
+  `otto_agent::...`, `otto_config::...` and `otto_events::...` and not
   re-exported. Configuration file loading, layered sources, trust and the
   `[sandbox]` table edits live in [otto-config-store](../config-store/AGENTS.md),
   imported as `otto_config_store::...` and not re-exported. The approval service

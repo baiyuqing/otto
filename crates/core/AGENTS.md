@@ -2,7 +2,7 @@
 
 The [repository rules](../../AGENTS.md) apply. This crate holds I/O-free
 contracts. The agent loop is in [otto-agent](../agent/AGENTS.md),
-the `otto serve` wire format in [otto-serve-protocol](../serve-protocol/AGENTS.md). `crates/application` holds their implementations; the
+the turn event schema in [otto-events](../events/AGENTS.md). `crates/application` holds their implementations; the
 [layer map](../../docs/code-organization.md#rust-layers) pairs each contract
 with its implementation.
 

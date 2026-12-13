@@ -86,7 +86,7 @@ run `cargo fmt --all` and tests covering the changed behavior, for example:
 ```bash
 cargo test -p otto-runtime --test storage_boundary
 cargo test -p otto-runtime --lib approval
-cargo test -p otto-platform --lib fsops::
+cargo test -p otto-fs
 cargo test -p otto-storage --lib
 cargo test -p otto-faults --lib
 cargo test -p otto-session
@@ -95,7 +95,7 @@ cargo test -p otto-app --test tui_pty --test tui_attach_pty
 ```
 
 Build the binary with `cargo build -p otto-app` (or `cargo build`). Tests of
-the lower and frontend crates run per crate: `cargo test -p otto-platform`, `cargo test -p otto-storage`, `cargo test -p otto-faults`, `cargo test -p otto-session`,
+the lower and frontend crates run per crate: `cargo test -p otto-fs`, `cargo test -p otto-process`, `cargo test -p otto-http-transport`, `cargo test -p otto-log`, `cargo test -p otto-herdr`, `cargo test -p otto-storage`, `cargo test -p otto-faults`, `cargo test -p otto-session`,
 `cargo test -p otto-http-client`,
 `cargo test -p otto-http-server`,
 `cargo test -p otto-acp`, and `cargo test -p otto-app --test <name>` for a file
@@ -196,7 +196,8 @@ Weeks start on Monday. Git and release tags retain the full history.
 ## Releases
 
 `[workspace.package] version` in `Cargo.toml` is shared by `otto-runtime`, `otto-core`,
-`otto-platform`, `otto-storage`, `otto-faults`, `otto-session`,
+`otto-fs`, `otto-process`, `otto-http-transport`, `otto-log`, `otto-herdr`,
+`otto-storage`, `otto-faults`, `otto-session`,
 `otto-http-client`, `otto-http-server`, `otto-acp` and `otto-app`; their `Cargo.lock` entries must match
 (covered by `crates/otto-app/tests/version.rs`).
 Version changes belong **only in release PRs** via `make bump VERSION=X.Y.Z`,

@@ -1,5 +1,5 @@
 //! Test-only fault injection: one typed fault vocabulary ([`plan`]) and
-//! decorators over the seams of `otto-platform` and `otto-storage`, plus the
+//! decorators over the seams of `otto-fs` and `otto-storage`, plus the
 //! scripted HTTP origin server ([`http`]).
 //!
 //! Test support only. No shipped build links this crate: `otto-runtime` depends on it

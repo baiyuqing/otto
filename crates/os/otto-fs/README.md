@@ -11,7 +11,7 @@
 - [`src/gopath.rs`](src/gopath.rs): lexical path helpers with Go `path/filepath` semantics.
 - [`src/canonical.rs`](src/canonical.rs): `canonical_directory` and `canonical_executable_file`.
 
-The submodule names (`posix`, `files`, `root`, `gopath`, `canonical`) keep the layout that `otto_platform::fsops` had, so a caller path changed only by its crate prefix.
+The submodule names (`posix`, `files`, `root`, `gopath`, `canonical`) are the former `fsops` submodule names, so a caller path changed only by its crate prefix.
 
 ## Boundaries
 

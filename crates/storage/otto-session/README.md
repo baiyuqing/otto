@@ -11,7 +11,7 @@
 - [`src/workspace.rs`](src/workspace.rs) and `src/workspace/` manage workspace identity admission and move history.
 - [`src/encrypted.rs`](src/encrypted.rs) and `src/encrypted/` implement a default-off, developer-only encrypted-record draft. The codec is memory-only; its nested `journal` adapter alone performs pinned-filesystem I/O. Only the local TUI, REPL and `--prompt` in `otto-app` select this implementation, through `PassphraseSessionRepository`, when `OTTO_TRANSCRIPT_KEY` is set; no server or remote frontend does.
 
-Dependencies are `otto-core` and `otto-platform`; `otto-runtime` imports this crate as `otto_session::...` without re-exporting it. Do not add provider, runtime, SQL, or `otto-runtime` dependencies here. Filesystem access uses `otto_platform::fsops`. Session history is append-only and compatible; the disk layout and lease files are shared across Otto processes. Read [`AGENTS.md`](AGENTS.md) before changing these contracts.
+Dependencies are `otto-core`, `otto-fs` and `otto-process`; `otto-runtime` imports this crate as `otto_session::...` without re-exporting it. Do not add provider, runtime, SQL, or `otto-runtime` dependencies here. Filesystem access uses `otto_fs`. Session history is append-only and compatible; the disk layout and lease files are shared across Otto processes. Read [`AGENTS.md`](AGENTS.md) before changing these contracts.
 
 ## Trace a change
 

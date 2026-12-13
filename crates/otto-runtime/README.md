@@ -4,7 +4,7 @@
 
 ## Boundaries
 
-- Keep pure contracts, formats and the agent loop in [`otto-core`](../otto-core/README.md); process-wide primitives belong to [`otto-platform`](../otto-platform/README.md), SQL/SQLite to `otto-storage`, and session files and workspace identity to [`otto-session`](../storage/otto-session/README.md).
+- Keep pure contracts, formats and the agent loop in [`otto-core`](../otto-core/README.md); process-wide primitives belong to [`otto-fs`](../os/otto-fs/README.md), [`otto-process`](../os/otto-process/README.md), [`otto-http-transport`](../http/otto-http-transport/README.md), [`otto-log`](../otto-log/README.md) and [`otto-herdr`](../otto-herdr/README.md), SQL/SQLite to `otto-storage`, and session files and workspace identity to [`otto-session`](../storage/otto-session/README.md).
 - This crate owns domain implementations and native integrations (including provider transports, MCP, memory, tools and sandbox). Frontends depend on it; it must not import frontend crates or become their home.
 - Follow the layer boundaries enforced by [`tests/layer_boundary.rs`](tests/layer_boundary.rs). Startup assembly lives in [`src/runtime/startup.rs`](src/runtime/startup.rs); application lifecycle is in `app`, runtime agent assembly in `runtime`.
 - Use the native workspace confinement and pinned filesystem APIs; preserve append-only, compatible session history. See [`AGENTS.md`](AGENTS.md) for detailed security and ownership constraints.

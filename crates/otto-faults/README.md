@@ -4,7 +4,7 @@
 
 ## Boundaries
 
-This crate depends on `otto-platform` and `otto-storage`, never on `otto-runtime`. Its doubles wrap those crates' seams. No shipped build links it: `otto-runtime` uses it through the `fault-injection` feature and dev-dependency, while other consumers use it as a dev-dependency. Production source must not name `otto_faults`; [`crates/otto-runtime/tests/faults_boundary.rs`](../otto-runtime/tests/faults_boundary.rs) enforces this. Doubles requiring `otto-runtime` domain modules such as MCP or sandbox belong in `otto_runtime::faults`, not here.
+This crate depends on `otto-fs` and `otto-storage` (and on `otto-http-transport` in its tests), never on `otto-runtime`. Its doubles wrap those crates' seams. No shipped build links it: `otto-runtime` uses it through the `fault-injection` feature and dev-dependency, while other consumers use it as a dev-dependency. Production source must not name `otto_faults`; [`crates/otto-runtime/tests/faults_boundary.rs`](../otto-runtime/tests/faults_boundary.rs) enforces this. Doubles requiring `otto-runtime` domain modules such as MCP or sandbox belong in `otto_runtime::faults`, not here.
 
 Callers use `otto_faults::<item>` for fault vocabulary and `otto_faults::files::...`, `otto_faults::sql::...`, etc. for modules. `otto-runtime` does not re-export this crate.
 

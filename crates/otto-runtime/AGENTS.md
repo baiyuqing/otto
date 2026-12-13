@@ -5,10 +5,13 @@ The [repository rules](../../AGENTS.md) apply. Start with the
 and [package contracts](../../docs/development/architecture.md#package-boundaries).
 
 - This crate is a library. It keeps the runtime, tools and `fixtures`. The
-  process-wide primitives (`fsops`, `log` and the other
-  platform modules) live in
-  [otto-platform](../otto-platform/AGENTS.md), which `otto-runtime` imports as
-  `otto_platform::...` and does not re-export. The SQL layer and its SQLite
+  process-wide primitives live in
+  [otto-fs](../os/otto-fs/AGENTS.md) (pinned file operations),
+  [otto-process](../os/otto-process/AGENTS.md) (child process registry, process identity),
+  [otto-http-transport](../http/otto-http-transport/AGENTS.md) (TLS provider, SSE parser),
+  [otto-log](../otto-log/AGENTS.md) and [otto-herdr](../otto-herdr/AGENTS.md), which
+  `otto-runtime` imports as `otto_fs::...`, `otto_process::...`,
+  `otto_http_transport::...`, `otto_log::...` and `otto_herdr::...` and does not re-export. The SQL layer and its SQLite
   driver live in [otto-storage](../storage/otto-storage/AGENTS.md), imported as
   `otto_storage::...` and not re-exported; domain schemas and repositories stay
   in each domain's `sqlite.rs`. Session files, the writer lease and the workspace
@@ -41,7 +44,7 @@ and [package contracts](../../docs/development/architecture.md#package-boundarie
   compare-and-swap writer. `tool/project_guard.rs` rechecks authorization at
   effects. Provider identity/credentials and security grants never come from
   project preference sources; each workspace resolves its own overlay.
-- Use `otto_platform::fsops` and workspace directory handles for confined/atomic operations;
+- Use `otto_fs` and workspace directory handles for confined/atomic operations;
   the confined `Workspace` and the `.git` read-only list are `src/workspace/`.
   Keep native session storage append-only and Pi-compatible.
 - Memory callers use `memory::client::Client` for the neutral service. Otto

@@ -178,12 +178,19 @@ crates/
 | 层 | crate |
 |---|---|
 | 0 | otto-core |
-| 1 | otto-agent、otto-config、otto-fs、otto-process、otto-storage、otto-http-transport、otto-log |
-| 2 | otto-session、otto-sandbox、otto-provider、otto-serve-protocol、otto-herdr |
+| 1 | otto-agent、otto-config、otto-fs、otto-process、otto-storage、otto-http-transport、otto-herdr |
+| 2 | otto-session、otto-log、otto-sandbox、otto-provider、otto-serve-protocol |
 | 3 | otto-tool、otto-mcp、otto-extension、otto-approval、otto-delivery |
 | 4 | otto-subagent |
 | 5 | otto-application |
 | 6 | otto-http-server、otto-http-client、otto-acp、otto-cli |
+
+阶段 2 按实际依赖修正了两处：
+
+- `otto-log` 依赖 `otto-core` 和 `otto-fs`（诊断文件通过 `otto-fs` 访问目录），所以从层 1 移到层 2。
+- `otto-herdr` 只依赖 `otto-core`，所以从层 2 移到层 1。
+
+阶段 2 结束时 `crates/otto-app/tests/crate_dependencies.rs` 中的 `LAYERS` 是：otto-core 0，otto-fs、otto-process、otto-http-transport、otto-storage、otto-herdr 1，otto-log、otto-session 2，otto-runtime 3，otto-http-client、otto-http-server 4，otto-acp 5，otto-app 6。该表由每个 crate 的实际依赖边决定，一个 crate 的层号等于它依赖的最高层加 1，没有依赖其他 crate 的 crate 为层 1，`otto-core` 为层 0。
 
 `otto-faults` 只出现在 `[dev-dependencies]` 或 test-support feature 中。
 
@@ -202,6 +209,13 @@ crates/
 | 4 | 拆 adapter：`os/otto-sandbox`、`adapters/otto-provider`（含 otto-core 的编解码、auth、retry）、`adapters/otto-mcp`、`adapters/otto-tool`、`adapters/otto-extension`，failover 并入 otto-session。先切断 tool → app、tool → runtime、sandbox → app、failover → tool、mcp ↔ tool | 3 |
 | 5 | 拆 service：`services/otto-approval`、`services/otto-delivery`、`services/otto-subagent`。subagent 对组装层的引用（`Runner`、`wiring::child_mailbox`）改为依赖一个由 `otto-application` 实现的接口 | 4 |
 | 6 | otto-runtime 剩余部分改名为 `otto-application`，`otto-app` 改名为 `otto-cli`，`otto-cli`、`otto-acp` 移入 `frontend/`。删除 `layer_boundary.rs` | 5 |
+
+阶段 2 已完成（2026-12-13）。拆出的 crate 是 `os/otto-fs`、`os/otto-process`、`http/otto-http-transport`、`otto-log`、`otto-herdr`，otto-platform 已删除，`otto-storage`、`otto-session` 移入 `storage/`，`otto-http-server`、`otto-http-client` 移入 `http/`。与本计划的偏差：
+
+- `runtime/workspace`（`Workspace` 和 `.git` 只读路径）没有移入 `otto-fs`。`git_read_only.rs` 读取 `otto_session::workspace::READ_ONLY_PATHS`，而 `otto-session` 依赖 `otto-fs`，移入会形成 `otto-fs` ↔ `otto-session` 的循环依赖。它留在 `otto-runtime`。后续可选方案：把 `READ_ONLY_PATHS` 常量移到 `otto-fs`，或把 `Workspace` 放进依赖 `otto-session` 的 crate。这两个方案需要单独决定。
+- `otto-fs` 的模块沿用原 `fsops` 的子模块名（`posix`、`files`、`root`、`gopath`、`canonical`，其余项在 crate 根），`otto-process` 保留 `child_fence` 和 `process_identity`，`otto-http-transport` 保留 `tls_provider` 和 `sse`，`otto-log` 和 `otto-herdr` 以原文件作为 `lib.rs`。调用方的路径只改 crate 前缀。
+- `otto-http-server` 调用 `otto-http-transport` 的 `tls_provider::install`，用于取得 TLS 监听器使用的进程级 crypto provider。除此之外 `otto-http-transport` 与 `otto serve` 无关。
+- 层表见"依赖规则"一节，`otto-log` 和 `otto-herdr` 的层号与初定不同。
 
 每个阶段同时更新：`docs/code-organization.md`、`docs/development/architecture.md`、受影响 crate 的 `README.md` 和 `AGENTS.md`。新 crate 按根 `AGENTS.md` 要求带 `README.md`。
 

@@ -78,7 +78,7 @@ test('terminal modules of otto-app map to one --lib filter and otto-http-client 
   assert.ok(plan(['crates/http/otto-http-client/src/sessions.rs']).steps.includes(FULL));
 });
 
-test('modules of the otto-platform successor crates map to --lib filters by module name', () => {
+test('modules of otto-fs, otto-log and otto-http-transport map to --lib filters by module name', () => {
   const { steps } = plan(['crates/os/otto-fs/src/posix.rs', 'crates/otto-log/src/diagnostics.rs', 'crates/http/otto-http-transport/src/sse.rs']);
   assert.deepEqual(steps, [FMT, CLIPPY, 'cargo test --workspace --lib -- diagnostics:: posix:: sse::']);
 });

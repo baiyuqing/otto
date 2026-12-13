@@ -83,8 +83,8 @@ fault, not merely the returned error. Before/after faults are not interchangeabl
 | --- | --- |
 | HTTP/SSE | `otto_faults::http`: raw TCP loopback server with controlled chunks, barriers and disconnects |
 | SQL | `otto_faults::sql::FaultySqlDriver` (implements `otto_storage::SqlDriver`); repository `open_with_driver`; `tests/fault_storage.rs`; SQL layer and SQLite driver unit tests: `cargo test -p otto-storage` |
-| Session files | `otto_faults::files::FaultyFileDriver`; Store `*_with_driver`; `crates/otto-session/tests/fault_session.rs` |
-| Atomic publish | `otto_faults::publish::FaultyPublishOps`; `otto_platform::fsops::publish_file` call-site unit tests |
+| Session files | `otto_faults::files::FaultyFileDriver`; Store `*_with_driver`; `crates/storage/otto-session/tests/fault_session.rs` |
+| Atomic publish | `otto_faults::publish::FaultyPublishOps`; `otto_fs::publish_file` call-site unit tests |
 | Sandbox launch | `faults::sandbox::FaultyDriver`; Bash tests and sandbox conformance |
 | MCP | `faults::mcp::FaultyTransport`; client timeout/cancellation tests |
 | Signals/process cleanup | Real subprocesses in `sandbox::conformance`, registered for each driver |

@@ -8,13 +8,21 @@
   remain I/O-free: no filesystem, network, process, environment,
   stdio or wall-clock access. Provider-specific wire types stay in
   `openaicompat` and `openairesponses`, behind the neutral provider contract.
-- `otto-platform` holds the process-wide primitives with no domain knowledge:
-  the pinned POSIX file driver (`fsops`, with its `FileDriver` contract), the
-  process log, TLS provider selection, the registry of child processes to
-  kill when a session lease is lost (`child_fence`) and the process id with
-  its start time (`process_identity`). It imports `otto-core` only. `otto-runtime` and the
-  frontend crates import it as `otto_platform::...`; `otto-runtime` does not re-export
-  its modules.
+- `otto-fs` holds the pinned POSIX file driver (with its `FileDriver`
+  contract), the confined directory `Root`, Go-style path helpers and atomic
+  publication. `otto-process` holds the registry of child processes to kill
+  when a session lease is lost (`child_fence`) and the process id with its
+  start time (`process_identity`). `otto-http-transport` holds Otto's outbound
+  HTTP infrastructure (model providers, ChatGPT login, MCP over HTTP): TLS
+  provider selection with the `reqwest` client constructors, and the SSE
+  parser. It is unrelated to `otto serve`. `otto-log` holds the process log and
+  the diagnostics file. `otto-herdr` holds the Herdr pane reporting. They have
+  no domain knowledge. `otto-fs`, `otto-process` and `otto-http-transport`
+  depend on no workspace crate, `otto-herdr` on `otto-core`, and `otto-log` on
+  `otto-core` and `otto-fs`. `otto-runtime` and the frontend crates import them
+  as `otto_fs::...`, `otto_process::...`, `otto_http_transport::...`,
+  `otto_log::...` and `otto_herdr::...`; `otto-runtime` does not re-export them.
+  A module that exactly one crate calls lives in that crate.
 - `otto-storage` holds the SQL layer over SQLite: `Connection`, `Statement`,
   `Rows` and `Transaction`, value conversion (`IntoValue`, `Params`), the
   `SqlDriver`, `SqlConnection`, `SqlStatement` and `SqlRows` traits, the
@@ -26,14 +34,14 @@
   `Store`, its writer lease, prepared sessions, listing, fork, archive and
   delete, the `SessionRepository` contract with the POSIX implementation, the
   `Origin` of a turn, and `workspace` (identity marker, move history and
-  admission). It depends on `otto-core` and `otto-platform`
+  admission). It depends on `otto-core`, `otto-fs` and `otto-process`
   (tests also on `otto-faults`) and never on `otto-runtime`; its `test-support`
   feature adds test accessors. `otto-runtime` and the crates above it import it as
   `otto_session::...`; `otto-runtime` does not re-export it.
 - `otto-faults` is test support: the fault vocabulary (`FaultPlan`, `Fault`,
-  `Rule`), the file, publish, SQL and crash doubles over `otto-platform` and
+  `Rule`), the file, publish, SQL and crash doubles over `otto-fs` and
   `otto-storage`, and the scripted HTTP origin server. It depends on
-  `otto-platform` and `otto-storage` and never on `otto-runtime`. `otto-runtime` links it only
+  `otto-fs` and `otto-storage` (and on `otto-http-transport` in its tests) and never on `otto-runtime`. `otto-runtime` links it only
   through its `fault-injection` feature and as a dev-dependency, the frontend
   crates as dev-dependencies, so no shipped build contains it. `otto-runtime` does not
   re-export it.
@@ -44,8 +52,11 @@
   serve frontend), `otto-acp` (ACP stdio and attach frontends) and `otto-app`
   (the `otto` binary, composition root, and the terminal frontend: the TUI and
   the REPL) are separate packages. Dependencies are one-way:
-  `otto-core` <- `otto-platform` <- `otto-session` <- `otto-runtime`, `otto-storage` <- `otto-runtime`,
-  `otto-platform` and `otto-storage` <- `otto-faults` <- `otto-runtime` (feature and tests only), and
+  `otto-core` and `otto-fs` and `otto-process` <- `otto-session` <- `otto-runtime`,
+  `otto-core` and `otto-fs` <- `otto-log` <- `otto-runtime`,
+  `otto-core` <- `otto-herdr` <- `otto-runtime`,
+  `otto-http-transport` and `otto-process` and `otto-storage` <- `otto-runtime`,
+  `otto-fs` and `otto-storage` <- `otto-faults` <- `otto-runtime` (feature and tests only), and
   `otto-runtime` <- {`otto-http-client`, `otto-http-server`};
   `otto-runtime`, `otto-http-server` and `otto-http-client` <- `otto-acp`;
   every crate <- `otto-app`. A crate never imports one that
@@ -58,8 +69,8 @@
   linking the CLI or starting a server. Use a Cargo `path` dependency on a
   checkout, or a `git` dependency pinned to a revision; these packages are
   not configured for registry publication. The [downstream example](../../examples/foundation-consumer/Cargo.toml)
-  has its own workspace and exercises all four libraries, including the
-  existing OSC 7501 status reporter. Run `make test-foundation-consumer`
+  has its own workspace and exercises `otto-core`, `otto-fs`, `otto-session`
+  and `otto-storage`. Run `make test-foundation-consumer`
   from the repository root. This checks source-level reuse at this revision,
   not API stability across revisions.
 - The `otto-runtime` public API is what the frontend crates need. Widening an item
@@ -79,9 +90,9 @@
 
 Each top-level module of `crates/otto-runtime/src` belongs to one layer. A module
 imports only modules in its own layer or in a lower layer, and the imports
-between modules of one layer contain no cycle. `otto-core`, `otto-platform`,
-`otto-storage`, `otto-session` and `otto-faults` are below every layer and are not part of this table; `otto-runtime`
-modules import them as `otto_platform::...`, `otto_storage::...` and `otto_session::...`. The frontend crates (`otto-http-client`,
+between modules of one layer contain no cycle. `otto-core`, `otto-fs`, `otto-process`,
+`otto-http-transport`, `otto-log`, `otto-herdr`, `otto-storage`, `otto-session` and `otto-faults` are below every layer and are not part of this table; `otto-runtime`
+modules import them as `otto_fs::...`, `otto_storage::...` and `otto_session::...`. The frontend crates (`otto-http-client`,
 `otto-http-server`, `otto-acp`, `otto-app`) are above it and are
 not part of this table.
 
@@ -104,12 +115,12 @@ non-test source of every module. Rules:
   lower layer and pass the implementation in from the higher one. Do not
   import upward.
 - `tool` holds the `Tool` trait, the `Registry`, and tools that need only the
-  persistence and capability layers and `otto-platform`. A tool that belongs to a
+  persistence and capability layers and the crates below `otto-runtime`. A tool that belongs to a
   feature (scheduling, sub-agents, task control, delivery) lives in
   that feature's module and is registered by `runtime`. Inside the capability
   layer `tool` imports `sandbox`, `skill`, `config`, `approval`, `memory` and
   `mcp`; those modules do not import `tool`. A type they share with `tool`
-  lives in `tool` or in a lower module (`otto_platform::fsops`, `otto_session::workspace`, `approval::shell`,
+  lives in `tool` or in a lower module (`otto_fs`, `otto_session::workspace`, `approval::shell`,
   `otto_session::origin`, `sandbox::info`).
 - A domain's repository implementation (SQLite or file) lives in the domain
   module. `otto-storage` provides the SQL layer and the SQLite driver.
@@ -144,7 +155,7 @@ lookup, including serve startup. A directory without a marker gets a new
 identity with a random session key; configured memory IDs are adopted once and
 conflicts fail.
 
-Use pinned `fsops` descriptors, refuse symlinks, serialize changes with the
+Use pinned `otto_fs` descriptors, refuse symlinks, serialize changes with the
 workspace lock and publish complete markers atomically. Corruption fails
 closed. Historical paths record ownership, not execution authority: tool and
 approval boundaries remain path-based. Session candidates still validate their
@@ -154,9 +165,9 @@ Forking leaves old state untouched and requires stopped workspace processes.
 
 ## Native storage contracts
 
-`otto-storage/src/sql.rs` and `otto-platform/src/fsops/files.rs` define
+`otto-storage/src/sql.rs` and `otto-fs/src/files.rs` define
 guarantees; drivers implement I/O (the SQLite driver is in
-`otto-storage/src/drivers/`, the POSIX driver is `otto-platform/src/fsops/posix.rs`);
+`otto-storage/src/drivers/`, the POSIX driver is `otto-fs/src/posix.rs`);
 each domain's repository implementation (schema, SQL and row mappings) is in
 its domain module as `sqlite.rs` or `sqlite/` (for example
 `approval/sqlite.rs`, `usage/sqlite.rs`); `otto-storage` cannot import any `otto-runtime` module because it does not depend on `otto-runtime`.

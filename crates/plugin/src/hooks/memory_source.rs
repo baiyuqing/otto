@@ -37,7 +37,7 @@ impl Runtime {
     /// Starts the memory service of package `package_name` and reads its description.
     pub async fn memory_source(
         self: &Arc<Self>,
-        snapshot: &crate::plugin::Snapshot,
+        snapshot: &crate::Snapshot,
         package_name: &str,
         control: &dyn OperationControl,
     ) -> std::result::Result<PluginMemoryService, String> {

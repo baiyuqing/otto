@@ -21,6 +21,7 @@
 
 pub mod frontmatter;
 pub mod prompt;
+pub mod tool;
 
 use std::io;
 use std::io::Read;
@@ -147,7 +148,7 @@ impl Catalog {
     }
 
     /// Adds package Skills without changing their local name validation.
-    pub(crate) fn extend_plugin(
+    pub fn extend_plugin(
         &mut self,
         plugin: &str,
         package: &Path,

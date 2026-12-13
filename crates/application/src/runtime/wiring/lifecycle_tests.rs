@@ -81,8 +81,7 @@ fn table(items: Vec<port::LifecycleItem>) -> LifecycleTable {
 
 fn binding_over(table: LifecycleTable) -> (Arc<LifecycleTable>, ServiceBinding) {
     let table = Arc::new(table);
-    let client =
-        Arc::new(otto_extension::memory::client::Client::new(table.clone(), grant()).unwrap());
+    let client = Arc::new(otto_memory::client::Client::new(table.clone(), grant()).unwrap());
     let binding = ServiceBinding {
         client,
         context: context(),
@@ -241,8 +240,7 @@ async fn port_lifecycle_does_not_call_a_service_that_does_not_declare_it() {
 #[tokio::test]
 async fn port_lifecycle_answers_unknown_for_a_recall_only_service() {
     let client = Arc::new(
-        otto_extension::memory::client::Client::new(Arc::new(RecallOnly::default()), grant())
-            .unwrap(),
+        otto_memory::client::Client::new(Arc::new(RecallOnly::default()), grant()).unwrap(),
     );
     let binding = ServiceBinding {
         client,

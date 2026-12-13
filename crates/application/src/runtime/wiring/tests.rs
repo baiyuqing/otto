@@ -1,6 +1,6 @@
 use super::*;
 use otto_core::inbox::Inbox;
-use otto_extension::memory::NAMESPACE_WORKSPACE;
+use otto_memory::NAMESPACE_WORKSPACE;
 
 #[test]
 fn children_of_an_in_memory_parent_stay_in_memory() {
@@ -235,8 +235,8 @@ fn recovery_test_builder(root: &Path) -> (Builder, Runtime, ProviderClient, Cata
         cancellation_grace: runtime.resilience.deadlines.cancellation_grace,
     };
     let catalogs = CatalogWiring {
-        discovered_skills: skill::Catalog::default(),
-        skills: skill::Catalog::default(),
+        discovered_skills: otto_skill::Catalog::default(),
+        skills: otto_skill::Catalog::default(),
         skill_section: String::new(),
         agents: AgentsRuntime {
             enabled: true,

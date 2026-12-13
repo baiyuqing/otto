@@ -25,8 +25,8 @@ fn write_agent(root: &Path, name: &str) {
     .expect("AGENT.md is writable");
 }
 
-fn skills(root: &Path) -> otto_extension::skill::Catalog {
-    let (catalog, warnings) = otto_extension::skill::Catalog::discover(&[root.to_path_buf()]);
+fn skills(root: &Path) -> otto_skill::Catalog {
+    let (catalog, warnings) = otto_skill::Catalog::discover(&[root.to_path_buf()]);
     assert!(warnings.is_empty(), "{warnings:?}");
     catalog
 }

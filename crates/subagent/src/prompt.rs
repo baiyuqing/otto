@@ -1,13 +1,13 @@
 //! The `<agents>` system-prompt section.
 //!
 //! The escaping and whitespace rules are shared with the skills section, so
-//! this module reuses [`otto_extension::skill::prompt`]'s helpers rather than repeating
+//! this module reuses [`otto_skill::prompt`]'s helpers rather than repeating
 //! them. A definition that defaults to `context: inherit` carries the
 //! attribute, because the `agent` tool's `context` parameter is optional and
 //! the model otherwise cannot tell which definitions copy the conversation.
 
 use super::{Catalog, Definition};
-use otto_extension::skill::prompt::{collapse_whitespace, escape_html, truncate_chars};
+use otto_skill::prompt::{collapse_whitespace, escape_html, truncate_chars};
 
 /// Caps the rendered prompt section, the same cap the skills section uses.
 pub(crate) const MAX_LISTING_BYTES: usize = 8 << 10;

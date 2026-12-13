@@ -215,7 +215,8 @@ test('every tests/*.rs file of the lib crates maps to --test <name>', () => {
   const members = [...readFileSync(join(root, 'Cargo.toml'), 'utf8').match(/members\s*=\s*\[([^\]]*)\]/)[1].matchAll(/"([^"]+)"/g)].map((m) => m[1]);
   let seen = 0;
   for (const crate of [
-    'application', 'config-store', 'deadline', 'approval', 'tool', 'file-tools', 'shell-tool', 'web-tools', 'session-tools', 'model-tools', 'mcp', 'extension', 'delivery', 'schedule', 'subagent',
+    'application', 'config-store', 'deadline', 'approval', 'tool', 'file-tools', 'shell-tool', 'web-tools', 'session-tools', 'model-tools', 'mcp', 'skill', 'memory', 'plugin',
+    'delivery', 'schedule', 'subagent',
     'fs', 'process', 'random', 'workspace', 'sandbox', 'provider',
     'http-transport', 'log', 'herdr', 'storage', 'usage', 'faults',
     'session', 'http-server', 'acp', 'cli',

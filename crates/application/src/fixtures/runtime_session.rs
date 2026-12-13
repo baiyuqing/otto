@@ -24,7 +24,7 @@ use crate::app::approval::{ApprovalDecision, ApprovalRequest, Step, Stop};
 use crate::runtime::builder::{Builder, resolve_initial_runtime};
 use crate::runtime::sandbox_switch::SandboxReloader;
 use crate::runtime::startup::{self, WorkspaceSandbox};
-use otto_extension::memory::client::Client;
+use otto_memory::client::Client;
 use otto_sandbox::control::SandboxControl;
 
 /// What [`Runtime::start`] builds the runtime from.

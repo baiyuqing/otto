@@ -6,7 +6,7 @@ schema or description follow
 
 - Scope: `update_plan`, `manage_goal`, `session_info` and the session directory helper.
 - Dependencies: `otto-tool`, `otto-core`, `otto-transcript`, `otto-redact`, `otto-fs` and external crates. Never depend on `otto-application`, another tool
-  implementation crate, `otto-mcp`, `otto-extension` or a frontend crate. When a
+  implementation crate, `otto-mcp`, `otto-skill`, `otto-memory`, `otto-plugin` or a frontend crate. When a
   tool needs something from another tool or a feature, move the needed type
   down into `otto-tool` instead of importing up.
 - Callers import `otto_session_tools::<item>`. Neither this crate nor its callers

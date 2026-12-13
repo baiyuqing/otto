@@ -20,8 +20,8 @@ pub struct Skill {
     pub location: String,
 }
 
-impl From<&otto_extension::skill::Skill> for Skill {
-    fn from(skill: &otto_extension::skill::Skill) -> Self {
+impl From<&otto_skill::Skill> for Skill {
+    fn from(skill: &otto_skill::Skill) -> Self {
         Self {
             name: skill.name.clone(),
             description: skill.description.clone(),

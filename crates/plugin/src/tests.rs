@@ -20,11 +20,11 @@ fn installation_is_a_snapshot_and_runs_no_package_scripts() {
     assert!(!path.join("SHOULD_NOT_EXIST").exists());
     fs::write(path.join("skills/review/SKILL.md"), "changed").unwrap();
     let snapshot = Snapshot::load(f.home.path(), &File::default(), &f.env());
-    let mut catalog = crate::skill::Catalog::default();
+    let mut catalog = otto_skill::Catalog::default();
     assert!(snapshot.extend_skills(&mut catalog).is_empty());
     let skill = catalog.lookup("example:review").unwrap();
     assert!(
-        crate::skill::load(skill)
+        otto_skill::load(skill)
             .unwrap()
             .contains("Review carefully")
     );
@@ -52,7 +52,7 @@ fn same_local_skill_and_server_names_are_independent() {
         f.install(&path);
     }
     let snapshot = Snapshot::load(f.home.path(), &File::default(), &f.env());
-    let mut catalog = crate::skill::Catalog::default();
+    let mut catalog = otto_skill::Catalog::default();
     assert!(snapshot.extend_skills(&mut catalog).is_empty());
     assert_eq!(
         catalog
@@ -152,7 +152,7 @@ fn invalid_server_does_not_hide_valid_skill_or_sibling_server() {
             .any(|s| s.contains("unsupported MCP transport"))
     );
     assert!(snapshot.diagnostics.iter().any(|s| s.contains("malformed")));
-    let mut catalog = crate::skill::Catalog::default();
+    let mut catalog = otto_skill::Catalog::default();
     snapshot.extend_skills(&mut catalog);
     assert!(catalog.lookup("example:review").is_some());
 }
@@ -186,7 +186,7 @@ fn legacy_inline_mcp_and_custom_skill_paths_load_with_diagnostics() {
             .count(),
         1
     );
-    let mut catalog = crate::skill::Catalog::default();
+    let mut catalog = otto_skill::Catalog::default();
     assert!(snapshot.extend_skills(&mut catalog).is_empty());
     assert!(catalog.lookup("example:review").is_some());
 }
@@ -587,7 +587,7 @@ fn claude_code_hooks_are_ignored_with_one_warning_per_package() {
             ["plugin example: Claude Code hooks are not supported and were ignored"],
             "{format}"
         );
-        let mut catalog = crate::skill::Catalog::default();
+        let mut catalog = otto_skill::Catalog::default();
         assert!(snapshot.extend_skills(&mut catalog).is_empty());
         assert!(catalog.lookup("example:review").is_some(), "{format}");
     }
@@ -617,7 +617,7 @@ fn lua_handlers_fail_the_plugin_load_and_other_plugins_still_load() {
         assert!(error.contains(expected), "{error}");
     }
     let snapshot = Snapshot::load(f.home.path(), &File::default(), &f.env());
-    let mut catalog = crate::skill::Catalog::default();
+    let mut catalog = otto_skill::Catalog::default();
     assert!(snapshot.extend_skills(&mut catalog).is_empty());
     assert!(catalog.lookup("good:review").is_some());
 }

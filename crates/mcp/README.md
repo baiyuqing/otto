@@ -18,7 +18,7 @@
 - Server tool names, descriptions, schemas and results are untrusted data. The adapter in `tool.rs` caps and redacts them.
 - Building transports from configuration, the cross-server collision warning and the connect sequence are in `otto-application` (`runtime::wiring`).
 - Dependencies: `otto-core`, `otto-tool`, `otto-approval`, `otto-auth` (OAuth helpers), `otto-process`, `otto-http-transport`, `otto-redact` and external crates (`reqwest`, `serde_json`, `nix`, `tokio`). It never imports `otto-application`.
-- Dependents: `otto-application`, `otto-extension`, `otto-http-client`, `otto-http-server`, `otto-cli`.
+- Dependents: `otto-application`, `otto-plugin`, `otto-http-client`, `otto-http-server`, `otto-cli`.
 - `set_client_version` sets the `clientInfo.version` sent to servers. `otto-application` calls it with its build version before it connects a server.
 - The `test-support` feature exposes `test_support::connected_client` to dependent crates' tests. It is off in shipped builds.
 

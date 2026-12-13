@@ -7,7 +7,7 @@ use std::path::{Path, PathBuf};
 
 use serde_json::json;
 
-use crate::plugin::{Installed, Service, package};
+use crate::{Installed, Service, package};
 
 /// A temporary `HOME` whose plugin state is thawed on drop.
 pub struct Fixture {
@@ -94,6 +94,6 @@ impl Fixture {
 
 impl Drop for Fixture {
     fn drop(&mut self) {
-        let _ = crate::plugin::thaw(self.home.path());
+        let _ = crate::thaw(self.home.path());
     }
 }

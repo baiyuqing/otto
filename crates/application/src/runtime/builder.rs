@@ -38,7 +38,6 @@ use otto_turn_limits::progress::ProgressPolicy;
 use tokio_util::sync::CancellationToken;
 
 use otto_deadline::{Control, Deadline};
-use otto_extension::skill::Catalog;
 use otto_file_tools::{edit, read, write};
 use otto_provider::openaicompat::Client;
 use otto_sandbox::CommandExecutor;
@@ -47,6 +46,7 @@ pub use otto_session::SessionHandle;
 use otto_session::Store;
 use otto_session::failover;
 use otto_shell_tool::bash;
+use otto_skill::Catalog;
 use otto_tool::Tool;
 use otto_tool::registry::Registry;
 use otto_workspace::confined::Workspace;
@@ -229,7 +229,7 @@ impl RequestSizer for ScriptedSizer {
 
 pub struct Runner {
     /// The memory client of this runner; `/remember` uses it.
-    pub(crate) memory_client: Option<Arc<otto_extension::memory::client::Client>>,
+    pub(crate) memory_client: Option<Arc<otto_memory::client::Client>>,
     authorization_run: Arc<Mutex<String>>,
     approvals: Option<(Arc<otto_approval::Service>, otto_core::approval::Scope)>,
     /// Reviewer registered for this runner; `close` unregisters it.
@@ -432,7 +432,7 @@ pub struct Builder {
     /// This workspace's memory scope: its identity marker's adopted scope,
     /// or the legacy path/configured id (`workspace_memory_scope`). The service
     /// itself and the user scope are process-wide and live on `Shared`.
-    pub workspace_scope: otto_extension::memory::Scope,
+    pub workspace_scope: otto_memory::Scope,
     passphrase_transcripts: bool,
     /// Host grants and the HTTP client of the `web_fetch` and `web_search`
     /// tools, shared by every runner built for this workspace.

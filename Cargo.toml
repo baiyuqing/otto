@@ -24,7 +24,9 @@ members = [
     "crates/session-tools",
     "crates/model-tools",
     "crates/mcp",
-    "crates/extension",
+    "crates/skill",
+    "crates/memory",
+    "crates/plugin",
     "crates/http-transport",
     "crates/storage",
     "crates/usage",
@@ -153,7 +155,9 @@ otto-web-tools = { path = "crates/web-tools" }
 otto-session-tools = { path = "crates/session-tools" }
 otto-model-tools = { path = "crates/model-tools" }
 otto-mcp = { path = "crates/mcp" }
-otto-extension = { path = "crates/extension" }
+otto-skill = { path = "crates/skill" }
+otto-memory = { path = "crates/memory" }
+otto-plugin = { path = "crates/plugin" }
 otto-http-transport = { path = "crates/http-transport" }
 otto-storage = { path = "crates/storage" }
 otto-usage = { path = "crates/usage" }

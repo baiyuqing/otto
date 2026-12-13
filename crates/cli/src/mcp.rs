@@ -77,8 +77,7 @@ async fn run_login_logout(
     else {
         return fail(stderr, "mcp configuration is invalid or unavailable");
     };
-    let plugins =
-        otto_extension::plugin::Snapshot::load(Path::new(&home), &config_file, &environment);
+    let plugins = otto_plugin::Snapshot::load(Path::new(&home), &config_file, &environment);
     let Some(server) = mcp_config
         .servers
         .iter()
@@ -224,7 +223,7 @@ fn run_list(
         Err(e) => return fail(stderr, &e),
     };
     let environment = super::run::config_environment(&file, lookup);
-    let plugins = otto_extension::plugin::Snapshot::load(Path::new(&home), &file, &environment);
+    let plugins = otto_plugin::Snapshot::load(Path::new(&home), &file, &environment);
     if file.mcp.servers.is_empty() && plugins.servers.is_empty() {
         let _ = writeln!(stdout, "no MCP servers configured");
         return 0;

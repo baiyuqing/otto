@@ -10,12 +10,12 @@ impl Builder {
     /// a warning and no memory.
     pub(crate) async fn runner_memory_client(
         &self,
-        plugins: &otto_extension::plugin::Snapshot,
-        extensions: &Arc<otto_extension::plugin::hooks::Runtime>,
+        plugins: &otto_plugin::Snapshot,
+        extensions: &Arc<otto_plugin::hooks::Runtime>,
         runtime: &Runtime,
         dynamic: bool,
         warnings: &mut (dyn Write + Send),
-    ) -> Result<Option<Arc<otto_extension::memory::client::Client>>, BuildError> {
+    ) -> Result<Option<Arc<otto_memory::client::Client>>, BuildError> {
         let Some(selection) = &self.memory.plugin else {
             return Ok(self.memory.client.clone());
         };
@@ -41,10 +41,10 @@ impl Builder {
     async fn plugin_memory_client(
         &self,
         selection: &PluginMemorySelection,
-        plugins: &otto_extension::plugin::Snapshot,
-        extensions: &Arc<otto_extension::plugin::hooks::Runtime>,
+        plugins: &otto_plugin::Snapshot,
+        extensions: &Arc<otto_plugin::hooks::Runtime>,
         runtime: &Runtime,
-    ) -> Result<otto_extension::memory::client::Client, String> {
+    ) -> Result<otto_memory::client::Client, String> {
         let source = extensions
             .memory_source(plugins, &selection.package, &CancellationToken::new())
             .await?;
@@ -58,9 +58,8 @@ impl Builder {
                 .to_vec(),
             background: true,
         };
-        let guard =
-            otto_extension::memory::guard::content_guard(&self.secret_values(Some(runtime)))?;
-        let client = otto_extension::memory::client::Client::new(Arc::new(source), grant)
+        let guard = otto_memory::guard::content_guard(&self.secret_values(Some(runtime)))?;
+        let client = otto_memory::client::Client::new(Arc::new(source), grant)
             .and_then(|client| client.with_guard(Arc::new(guard)))
             .map_err(|error| error.to_string())?;
         if selection.require_encryption && client.describe().encryption_at_rest != Some(true) {

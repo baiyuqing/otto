@@ -178,7 +178,7 @@ impl Fixture {
         )
         .unwrap();
         std::fs::create_dir_all(self.home()).unwrap();
-        let service = otto_extension::plugin::Service::new(&self.home());
+        let service = otto_plugin::Service::new(&self.home());
         service.install(source.to_str().unwrap(), None).unwrap();
         if trust {
             service.change(PACKAGE, "trust").unwrap();

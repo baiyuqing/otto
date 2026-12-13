@@ -18,7 +18,7 @@
 - The confined `Workspace`, the `.git` read-only guard and the workspace identity marker are in `otto-workspace`. The Seatbelt profile reads `otto_workspace::git_read_only::GIT_READ_ONLY` and `otto_workspace::identity::READ_ONLY_PATHS`. This crate does not depend on `otto-session`.
 - Editing the `[sandbox]` table of the configuration file is not enforcement and is in `otto-config-store` (`sandbox_edit`), because it uses the configuration file writer.
 - The wiring that builds an executor from resolved configuration (`runtime::sandbox_runtime`, `runtime::sandbox_switch`) is in `otto-application`.
-- Dependencies: `otto-fs`, `otto-process`, `otto-redact` (`SecretCollector` and URL userinfo extraction), `otto-workspace`, and external crates (`nix`, `tokio`, `tokio-util`, `serde`, `serde_json`, `thiserror`, `async-trait`). Dependents: `otto-tool`, `otto-shell-tool`, `otto-delivery`, `otto-extension`, `otto-subagent`, `otto-application`, `otto-http-client`, `otto-http-server`, `otto-acp`, `otto-cli`.
+- Dependencies: `otto-fs`, `otto-process`, `otto-redact` (`SecretCollector` and URL userinfo extraction), `otto-workspace`, and external crates (`nix`, `tokio`, `tokio-util`, `serde`, `serde_json`, `thiserror`, `async-trait`). Dependents: `otto-tool`, `otto-shell-tool`, `otto-delivery`, `otto-plugin`, `otto-subagent`, `otto-application`, `otto-http-client`, `otto-http-server`, `otto-acp`, `otto-cli`.
 - The `test-support` feature exposes `seatbelt::driver::skip_seatbelt_test`, `unavailable_reason` and the `control::FakeSandbox` double to dependent crates' tests. It is off in shipped builds.
 
 ## Trace a change

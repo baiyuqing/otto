@@ -1,6 +1,5 @@
 //! Shared command parsing and management operations used by frontends.
 use crate::app::Controller;
-use otto_extension::skill;
 use std::sync::Arc;
 
 #[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
@@ -12,14 +11,14 @@ pub struct SkillManager {
 
 #[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
 pub struct ManagedSkill {
-    pub skill: skill::Skill,
+    pub skill: otto_skill::Skill,
     pub enabled: bool,
     pub loaded: bool,
 }
 
 #[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
 pub struct SkillInfo {
-    pub skill: skill::Skill,
+    pub skill: otto_skill::Skill,
     pub body: String,
 }
 
@@ -49,11 +48,11 @@ pub enum Request {
 
 #[derive(Debug, Clone)]
 pub enum Reply {
-    Skills(skill::Catalog),
+    Skills(otto_skill::Catalog),
     SkillManager(SkillManager),
     SkillInfo(SkillInfo),
     SkillDetail {
-        skill: skill::Skill,
+        skill: otto_skill::Skill,
         body: String,
     },
     SkillSet(String),
@@ -229,7 +228,7 @@ impl Controller {
         let request = otto_core::memory::RememberRequest {
             key: authoritative_key,
             context,
-            request_id: otto_extension::memory::new_id().map_err(|e| e.to_string())?,
+            request_id: otto_memory::new_id().map_err(|e| e.to_string())?,
             content: Content::Text(text),
             target: None,
             metadata,
@@ -312,7 +311,7 @@ impl Controller {
                 let found = catalog
                     .lookup(&name)
                     .ok_or_else(|| format!("unknown skill: {name}"))?;
-                let body = skill::load(found).map_err(|e| format!("skill {name}: {e}"))?;
+                let body = otto_skill::load(found).map_err(|e| format!("skill {name}: {e}"))?;
                 Ok(Reply::SkillInfo(crate::app::management::SkillInfo {
                     skill: found.clone(),
                     body,
@@ -323,7 +322,7 @@ impl Controller {
                 let found = catalog
                     .lookup(&name)
                     .ok_or_else(|| format!("unknown skill: {name}"))?;
-                let body = skill::load(found).map_err(|e| format!("skill {name}: {e}"))?;
+                let body = otto_skill::load(found).map_err(|e| format!("skill {name}: {e}"))?;
                 Ok(Reply::SkillDetail {
                     skill: found.clone(),
                     body,

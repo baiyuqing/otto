@@ -3,9 +3,9 @@ use super::{
     Installed, Service, digest,
     package::{self, Server},
 };
-use crate::skill::Catalog;
 use otto_config::{File, McpAuth, McpServer, McpServerRuntime, McpTransport, resolve_mcp};
 use otto_mcp::{CallError, CallOutcome, ToolServer};
+use otto_skill::Catalog;
 use sha2::{Digest, Sha256};
 use std::{
     collections::{BTreeMap, HashMap},

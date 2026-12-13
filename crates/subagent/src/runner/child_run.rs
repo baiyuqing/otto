@@ -327,7 +327,7 @@ impl Runner {
                 full transcript remains \
                 local.</child_report_policy>\n</otto_system_prompt>",
             (self.config.prompt_for)(&tools.definitions()),
-            otto_extension::skill::prompt::escape_html(role_body),
+            otto_skill::prompt::escape_html(role_body),
         ));
 
         let template = &self.config.template;
@@ -368,7 +368,7 @@ impl Runner {
                         .map(|t| t.session_path)
                         .unwrap_or_default();
                     p.bind(
-                        otto_extension::plugin::hooks::SessionBinding {
+                        otto_plugin::hooks::SessionBinding {
                             session_id: format!(
                                 "{}:{}",
                                 self.config

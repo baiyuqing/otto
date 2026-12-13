@@ -11,7 +11,7 @@
 ## Boundaries
 
 - Dependencies: `otto-tool` (the `Tool` trait and `result` helpers), `otto-core`, `otto-workspace`, `otto-fs`, `otto-random` and external crates (`nix`, `tokio`, `serde`). Tests also use `otto-faults`.
-- Dependents: `otto-application` (builds the tools), `otto-extension` (`MAX_READ_FILE_BYTES` for the `skill` tool) and, in tests, `otto-subagent`.
+- Dependents: `otto-application` (builds the tools), `otto-skill` (`MAX_READ_FILE_BYTES` for the `skill` tool) and, in tests, `otto-subagent`.
 - Tool names, input schemas and descriptions are the contract with the model, pinned by `otto-application/tests/definition_parity.rs` against `testdata/tool_definitions.jsonl`.
 
 ## Trace a change

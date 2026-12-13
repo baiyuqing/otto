@@ -20,6 +20,8 @@ use std::path::Path;
 /// or crate.
 const FEATURE_TOOLS: &[&str] = &[
     "../delivery/src/tool.rs",
+    "../skill/src/tool.rs",
+    "../memory/src/tool.rs",
     "src/runtime/otto_tool.rs",
     "src/runtime/task_control/tools.rs",
     "../schedule/src/remind.rs",
@@ -51,7 +53,6 @@ fn attributes_above(lines: &[&str], field: usize) -> Vec<String> {
 fn every_optional_list_argument_reads_an_empty_list_as_absent() {
     let manifest = Path::new(env!("CARGO_MANIFEST_DIR"));
     let dirs = [
-        manifest.join("../extension/src/tool"),
         manifest.join("../tool/src"),
         manifest.join("../file-tools/src"),
         manifest.join("../shell-tool/src"),

@@ -6,7 +6,7 @@ schema or description follow
 
 - Scope: the `web_fetch` and `web_search` tools, their HTTP client and their destination policy.
 - Dependencies: `otto-tool`, `otto-core`, `otto-http-transport` and external crates. Never depend on `otto-application`, another tool
-  implementation crate, `otto-mcp`, `otto-extension` or a frontend crate. When a
+  implementation crate, `otto-mcp`, `otto-skill`, `otto-memory`, `otto-plugin` or a frontend crate. When a
   tool needs something from another tool or a feature, move the needed type
   down into `otto-tool` instead of importing up.
 - Callers import `otto_web_tools::<item>`. Neither this crate nor its callers

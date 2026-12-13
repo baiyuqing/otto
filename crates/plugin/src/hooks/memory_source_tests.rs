@@ -1,5 +1,5 @@
 use super::*;
-use crate::plugin::{Service, Snapshot, package};
+use crate::{Service, Snapshot, package};
 use otto_config::{File, plugins::MemoryCommand};
 use otto_core::memory::{
     Content, Coverage, ErrorKind, MemoryContext, MemoryService, Origin, RecallRequest,
@@ -17,7 +17,7 @@ struct MemoryFixture {
 }
 impl Drop for MemoryFixture {
     fn drop(&mut self) {
-        let _ = crate::plugin::thaw(self.home.path());
+        let _ = crate::thaw(self.home.path());
     }
 }
 impl MemoryFixture {
@@ -254,8 +254,7 @@ async fn a_timeout_is_unknown_for_effects_and_unavailable_for_reads() {
         input_classes: vec!["explicit_memory".into()],
         background: false,
     };
-    let client =
-        crate::memory::client::Client::new(Arc::new(service), grant).expect("valid plugin");
+    let client = otto_memory::client::Client::new(Arc::new(service), grant).expect("valid plugin");
     for reason in [
         otto_core::memory::ErrorDiagnostic::Timeout,
         otto_core::memory::ErrorDiagnostic::Cancelled,

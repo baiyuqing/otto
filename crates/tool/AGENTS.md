@@ -14,7 +14,7 @@ description follow
 - Dependencies: `otto-core`, `otto-config`, `otto-config-store`, `otto-approval`,
   `otto-sandbox`, `otto-session`, `otto-workspace`, `otto-redact` and external
   crates. Never depend on a tool implementation crate, `otto-application`,
-  `otto-mcp`, `otto-extension` or a frontend crate. When the port needs
+  `otto-mcp`, `otto-skill`, `otto-memory`, `otto-plugin` or a frontend crate. When the port needs
   something from an implementation, define a trait here and implement it in the
   implementation crate (for example `approval::RevocableApprovals`). When a
   tool needs something from a feature, move the needed type or constant down

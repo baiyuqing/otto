@@ -16,7 +16,7 @@
 - Dependencies: `otto-fs`, `otto-random` and external crates (`nix`, `libc`, `tokio`, `serde`, `serde_json`, `sha2`, `hex`, `thiserror`). It never imports `otto-core`, `otto-session`, `otto-sandbox` or `otto-config`.
 - Failures are `std::io::Error` in `Workspace` and `refuse_git_read_only`, and `otto_workspace::Error` in the identity and path functions. `otto-session` converts the second type to its `PiError` with the same text and kind.
 - Listing the projects trusted through `otto trust` reads the configuration file and is in `otto-cli` (`serve/workspaces.rs`).
-- Dependents: `otto-session`, `otto-sandbox`, `otto-config-store`, `otto-tool`, `otto-file-tools`, `otto-shell-tool`, `otto-extension`, `otto-delivery`, `otto-subagent`, `otto-application`, `otto-cli`.
+- Dependents: `otto-session`, `otto-sandbox`, `otto-config-store`, `otto-tool`, `otto-file-tools`, `otto-shell-tool`, `otto-skill`, `otto-memory`, `otto-plugin`, `otto-delivery`, `otto-subagent`, `otto-application`, `otto-cli`.
 
 ## Trace a change
 

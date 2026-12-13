@@ -1,9 +1,12 @@
 [package]
-name = "otto-extension"
+name = "otto-plugin"
 edition.workspace = true
 version.workspace = true
 license.workspace = true
 publish.workspace = true
+description = "Plugin packages: install, trust, runtime and hooks"
+repository = "https://github.com/baiyuqing/otto"
+readme = "README.md"
 
 [lints]
 workspace = true
@@ -18,21 +21,20 @@ otto-agent.workspace = true
 otto-config.workspace = true
 otto-config-store.workspace = true
 otto-core.workspace = true
-otto-redact.workspace = true
 otto-fs.workspace = true
 otto-log.workspace = true
 otto-mcp.workspace = true
+otto-redact.workspace = true
 otto-sandbox.workspace = true
-otto-workspace.workspace = true
 otto-session.workspace = true
+otto-skill.workspace = true
 otto-tool.workspace = true
-otto-file-tools.workspace = true
+otto-workspace.workspace = true
 async-trait.workspace = true
 hex.workspace = true
 # Validate custom tool schemas offline, including local references and constraints.
 jsonschema = { version = "=0.60.2", default-features = false }
 nix.workspace = true
-regex.workspace = true
 reqwest.workspace = true
 serde.workspace = true
 serde_json.workspace = true
@@ -43,6 +45,7 @@ tokio-util.workspace = true
 url.workspace = true
 
 [dev-dependencies]
+otto-memory.workspace = true
 otto-tool = { workspace = true, features = ["test-support"] }
 toml = { workspace = true, features = ["display"] }
 tokio = { workspace = true, features = ["test-util", "net"] }

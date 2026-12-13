@@ -1,5 +1,5 @@
 //! Model facade for neutral memory services. Authority is supplied by the host.
-use crate::memory::client::Client;
+use crate::client::Client;
 use otto_core::{
     memory::*,
     model::ToolDefinition,
@@ -228,7 +228,7 @@ impl ServiceTool {
                         &RememberRequest {
                             key: args.key,
                             context,
-                            request_id: crate::memory::new_id()
+                            request_id: crate::new_id()
                                 .map_err(|_| Error::new(ErrorKind::Unavailable))?,
                             content: Content::Text(args.text),
                             target,
@@ -263,7 +263,7 @@ impl ServiceTool {
                     .forget(
                         &ForgetRequest {
                             context,
-                            request_id: crate::memory::new_id()
+                            request_id: crate::new_id()
                                 .map_err(|_| Error::new(ErrorKind::Unavailable))?,
                             target: ForgetTarget::Item(reference),
                             coverage: ForgetLevel::Suppress,

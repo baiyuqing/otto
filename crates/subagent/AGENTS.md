@@ -11,7 +11,7 @@ byte-identical unless the change is meant to alter what the model sees.
   task ledger and crash recovery. Assembling a `Config` for a session
   (provider, parent tools, session and mailbox builders) stays in
   `otto-application`.
-- Dependencies: `otto-tool`, `otto-session-tools`, `otto-extension`, `otto-usage`, `otto-deadline` and
+- Dependencies: `otto-tool`, `otto-session-tools`, `otto-skill`, `otto-plugin`, `otto-usage`, `otto-deadline` and
   the lower crates. Never depend on `otto-application` or a frontend crate. A need
   that only the runtime can satisfy becomes a field of `Config` (a closure or a
   trait object), not an import.

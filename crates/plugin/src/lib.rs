@@ -3,6 +3,8 @@
 //! removal leaves snapshots/data intact so existing sessions keep pinned files.
 pub mod hooks;
 pub mod package;
+#[cfg(any(test, feature = "test-support"))]
+pub mod plugin_package;
 pub mod runtime;
 use nix::{fcntl::OFlag, sys::stat::Mode};
 use otto_fs::root::{self, Root};

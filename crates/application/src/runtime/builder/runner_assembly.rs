@@ -159,11 +159,8 @@ impl Builder {
             }
             tools.push(Box::new(tool));
         }
-        let plugins = otto_extension::plugin::Snapshot::load(
-            Path::new(&self.home),
-            &self.config,
-            &self.environment,
-        );
+        let plugins =
+            otto_plugin::Snapshot::load(Path::new(&self.home), &self.config, &self.environment);
         let extensions = self.plugin_runtime(&plugins, &redaction_values)?;
         let memory_client = self
             .runner_memory_client(&plugins, &extensions, runtime, dynamic, warnings)
@@ -172,14 +169,14 @@ impl Builder {
             && dynamic
             && let Some(client) = &memory_client
         {
-            tools.extend(otto_extension::tool::memory_service::tools(
+            tools.extend(otto_memory::tool::tools(
                 client.clone(),
                 self.memory_context(otto_core::memory::Origin::Model, Some(session.header().id)),
                 max_output,
             ));
         }
         mark_build_trace(&mut trace, "runner/setup");
-        let hook_guard = otto_extension::plugin::hooks::session_guard(
+        let hook_guard = otto_plugin::hooks::session_guard(
             {
                 let session = session.clone();
                 Arc::new(move || session.lease())
@@ -536,7 +533,7 @@ impl Builder {
             hooks: (extensions.has_hooks() && dynamic).then(|| {
                 let history_handle = session.handle().clone();
                 extensions.bind(
-                    otto_extension::plugin::hooks::SessionBinding {
+                    otto_plugin::hooks::SessionBinding {
                         session_id: session.header().id,
                         parent_session_id: None,
                         task_id: String::new(),

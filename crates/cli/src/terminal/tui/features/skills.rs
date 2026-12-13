@@ -211,7 +211,7 @@ impl Presenter for Detail {
 mod tests {
     use super::*;
     use crate::terminal::tui::interaction::{Intent, State};
-    use otto_extension::skill::{Contract, Skill};
+    use otto_skill::{Contract, Skill};
     use std::collections::BTreeMap;
     fn rows() -> Vec<ManagedSkill> {
         (0..80)

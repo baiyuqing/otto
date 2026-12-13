@@ -29,7 +29,7 @@ impl Builder {
             .client
             .as_ref()
             .map(|client| {
-                otto_extension::tool::memory_service::tools(
+                otto_memory::tool::tools(
                     client.clone(),
                     self.memory_context(otto_core::memory::Origin::Model, None),
                     max_output,
@@ -51,7 +51,7 @@ impl Builder {
     pub(crate) fn bind_selected_memory(
         &self,
         session_id: String,
-        client: Option<Arc<otto_extension::memory::client::Client>>,
+        client: Option<Arc<otto_memory::client::Client>>,
     ) -> Result<Option<Arc<dyn otto_agent::memory::MemoryRecall + Send + Sync>>, BuildError> {
         Ok(client.map(|client| {
             let observes = client
@@ -79,7 +79,7 @@ impl Builder {
             use otto_core::memory::Operation;
             return [Operation::Recall, Operation::Remember, Operation::Forget]
                 .into_iter()
-                .map(otto_extension::tool::memory_service::service_definition)
+                .map(otto_memory::tool::service_definition)
                 .collect();
         }
         self.memory_tools(max_output)
@@ -97,7 +97,8 @@ impl Builder {
     ) -> Vec<ToolDefinition> {
         let mut definitions = Vec::new();
         if resolve_skills(&self.config, &self.environment, &self.workspace_path).enabled {
-            definitions.push(SkillTool::new(skill::Catalog::default(), max_output).definition());
+            definitions
+                .push(SkillTool::new(otto_skill::Catalog::default(), max_output).definition());
         }
         // Erring toward including the agent tools keeps the check
         // conservative; `build_catalogs` is the gate that surfaces the error.

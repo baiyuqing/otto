@@ -312,7 +312,7 @@ pub fn content_guard(secret_values: &[String]) -> std::result::Result<CompositeG
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::memory::contracts::GuardField;
+    use crate::contracts::GuardField;
 
     fn field(name: &str, value: &str, opaque: bool) -> GuardField {
         GuardField {

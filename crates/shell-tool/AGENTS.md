@@ -6,7 +6,7 @@ schema or description follow
 
 - Scope: the `bash` tool, its command review, its approvals and its output capping.
 - Dependencies: `otto-tool`, `otto-core`, `otto-sandbox`, `otto-approval`, `otto-config`, `otto-config-store`, `otto-redact`, `otto-workspace` and external crates. Never depend on `otto-application`, another tool
-  implementation crate, `otto-mcp`, `otto-extension` or a frontend crate. When a
+  implementation crate, `otto-mcp`, `otto-skill`, `otto-memory`, `otto-plugin` or a frontend crate. When a
   tool needs something from another tool or a feature, move the needed type
   down into `otto-tool` instead of importing up.
 - Callers import `otto_shell_tool::<item>`. Neither this crate nor its callers

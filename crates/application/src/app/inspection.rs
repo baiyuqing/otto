@@ -14,7 +14,7 @@ impl Controller {
         &self.builder.memory
     }
 
-    pub fn memory_service(&self) -> Option<Arc<otto_extension::memory::client::Client>> {
+    pub fn memory_service(&self) -> Option<Arc<otto_memory::client::Client>> {
         self.dynamic_content_available()
             .then(|| {
                 self.builder.memory.client.clone().or_else(|| {
@@ -299,7 +299,7 @@ impl Controller {
     }
 
     /// The skill catalog fixed for the current runner.
-    pub fn skills(&self) -> otto_extension::skill::Catalog {
+    pub fn skills(&self) -> otto_skill::Catalog {
         self.lock()
             .current
             .as_ref()
@@ -308,7 +308,7 @@ impl Controller {
     }
 
     /// All discovered skills, including those excluded from the active runner.
-    pub(crate) fn discovered_skills(&self) -> otto_extension::skill::Catalog {
+    pub(crate) fn discovered_skills(&self) -> otto_skill::Catalog {
         self.lock()
             .current
             .as_ref()

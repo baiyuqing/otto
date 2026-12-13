@@ -7,8 +7,8 @@ use std::fs;
 
 use otto_config::{File, PluginBindings};
 use otto_core::tool::ToolResult;
-use otto_extension::plugin::runtime_name;
-use otto_extension::plugin_package::Fixture;
+use otto_plugin::plugin_package::Fixture;
+use otto_plugin::runtime_name;
 use serde_json::json;
 use tokio_util::sync::CancellationToken;
 

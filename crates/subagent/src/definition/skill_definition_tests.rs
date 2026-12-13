@@ -1,5 +1,5 @@
 use super::*;
-use otto_extension::skill::{Contract, Skill};
+use otto_skill::{Contract, Skill};
 
 fn contracted(name: &str) -> Skill {
     Skill {

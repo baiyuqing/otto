@@ -1,0 +1,30 @@
+[package]
+name = "otto-skill"
+edition.workspace = true
+version.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "The skill catalog, loader and the skill tool"
+repository = "https://github.com/baiyuqing/otto"
+readme = "README.md"
+
+[lints]
+workspace = true
+
+[dependencies]
+otto-core.workspace = true
+otto-file-tools.workspace = true
+otto-fs.workspace = true
+otto-tool.workspace = true
+otto-workspace.workspace = true
+async-trait.workspace = true
+nix.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+tokio-util.workspace = true
+
+[dev-dependencies]
+otto-tool = { workspace = true, features = ["test-support"] }
+regex.workspace = true
+tempfile.workspace = true
+tokio = { workspace = true, features = ["rt-multi-thread", "macros", "test-util"] }

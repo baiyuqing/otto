@@ -61,7 +61,7 @@ impl PluginFixture {
         std::fs::write(
             source.join("plugin.json"),
             json!({
-                "$schema": otto_extension::plugin::package::PLUGIN_SCHEMA,
+                "$schema": otto_plugin::package::PLUGIN_SCHEMA,
                 "name": PACKAGE,
                 "extensions": {"dev.otto": {"version": 1,
                     "memory": {"command": ["/bin/sh", "-c", body], "timeout": "10s"}}}
@@ -69,7 +69,7 @@ impl PluginFixture {
             .to_string(),
         )
         .unwrap();
-        let service = otto_extension::plugin::Service::new(&workspace);
+        let service = otto_plugin::Service::new(&workspace);
         service.install(source.to_str().unwrap(), None).unwrap();
         if trust {
             service.change(PACKAGE, "trust").unwrap();
@@ -95,7 +95,7 @@ impl PluginFixture {
         .unwrap();
         builder.command_executor = Some(Arc::new(executor));
         builder.sandbox_environment = Some(vec!["PATH=/usr/bin:/bin".into()]);
-        builder.workspace_scope = otto_extension::memory::Scope::new("workspace", "w1");
+        builder.workspace_scope = otto_memory::Scope::new("workspace", "w1");
         builder.shared_mut().memory = MemoryWiring {
             plugin: Some(PluginMemorySelection {
                 package: PACKAGE.into(),
@@ -120,9 +120,9 @@ impl PluginFixture {
 async fn runner_memory_client(
     builder: &Builder,
     warnings: &mut Vec<u8>,
-) -> Result<Option<Arc<otto_extension::memory::client::Client>>, String> {
+) -> Result<Option<Arc<otto_memory::client::Client>>, String> {
     let runtime = crate::fixtures::initial_runtime(builder);
-    let plugins = otto_extension::plugin::Snapshot::load(
+    let plugins = otto_plugin::Snapshot::load(
         Path::new(&builder.home),
         &builder.config,
         &builder.environment,

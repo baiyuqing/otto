@@ -3,7 +3,7 @@
 //! The tool answers with a skill's Markdown body, headed by its name, location
 //! and file listing, or with one file from inside the same skill directory.
 //! Discovery, frontmatter parsing and the prompt section live in
-//! [`crate::skill`]; this module only renders them for the model.
+//! the crate root; this module only renders them for the model.
 //!
 //! Security: a sibling file is read through a [`Workspace`] rooted at the skill
 //! directory, so it obeys the same canonical-path and symlink rules as the file
@@ -19,7 +19,7 @@ use serde_json::json;
 use serde_json::value::RawValue;
 use tokio_util::sync::CancellationToken;
 
-use crate::skill::{Catalog, Skill, list_files, load, too_large};
+use crate::{Catalog, Skill, list_files, load, too_large};
 use otto_file_tools::read::MAX_READ_FILE_BYTES;
 use otto_tool::result::capped_text_result;
 use otto_tool::result::decode_strict_json;

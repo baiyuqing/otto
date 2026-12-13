@@ -32,12 +32,11 @@ use otto_turn_limits::progress::ProgressPolicy;
 use tokio_util::sync::CancellationToken;
 
 use super::builder::{BuildError, Builder, ProviderClient, SharedSession};
-use otto_extension::memory::Scope;
-use otto_extension::memory::scope::new_workspace_scope;
-use otto_extension::skill;
-use otto_extension::tool::skill::SkillTool;
 use otto_mcp::tool::{McpCatalogEntry, McpTool, router_tools, tools_for};
+use otto_memory::Scope;
+use otto_memory::scope::new_workspace_scope;
 use otto_schedule::remind;
+use otto_skill::tool::SkillTool;
 use otto_subagent::runner::{
     ChildSession, Config as RunnerConfig, OptionsTemplate, PromptFor, Runner as SubagentRunner,
     Transcript,
@@ -65,7 +64,7 @@ pub struct MemoryWiring {
     /// Set when a plugin package is the memory source. The client is built
     /// for each runner, not at startup.
     pub plugin: Option<PluginMemorySelection>,
-    pub client: Option<Arc<otto_extension::memory::client::Client>>,
+    pub client: Option<Arc<otto_memory::client::Client>>,
     /// Whether a memory source is selected, and so worth exposing to the
     /// agent.
     pub usable: bool,
@@ -97,7 +96,7 @@ fn neutral_scope(scope: &Scope) -> otto_core::memory::Scope {
 }
 
 struct ServiceBinding {
-    client: Arc<otto_extension::memory::client::Client>,
+    client: Arc<otto_memory::client::Client>,
     context: otto_core::memory::MemoryContext,
     /// True when the service accepts delegated-learning `observe` requests.
     observes: bool,
@@ -232,7 +231,7 @@ impl otto_agent::memory::MemoryRecall for ServiceBinding {
         for batch in turn_observation::observation_batches(admitted) {
             let request = port::ObserveRequest {
                 context: self.context.clone(),
-                request_id: otto_extension::memory::new_id()
+                request_id: otto_memory::new_id()
                     .map_err(|error| agent::MemoryError::failure(error.to_string()))?,
                 observations: batch,
             };
@@ -281,8 +280,8 @@ fn roots(paths: &[String]) -> Vec<std::path::PathBuf> {
 
 /// The skills and agents resolved for one build, plus their prompt sections.
 pub struct CatalogWiring {
-    pub discovered_skills: skill::Catalog,
-    pub skills: skill::Catalog,
+    pub discovered_skills: otto_skill::Catalog,
+    pub skills: otto_skill::Catalog,
     pub skill_section: String,
     pub agents: AgentsRuntime,
     pub agent_catalog: otto_subagent::Catalog,
@@ -473,7 +472,7 @@ mod tests;
 /// [`Builder::build_catalogs`] for the prompt sections, the tool list and the
 /// warnings, [`Builder::boundary_catalog_definitions`] for the redaction
 /// boundary, and `resolve_sandbox_settings` for the check that catalog roots stay out of `read_paths`. A full
-/// `skill` tool call/result round trip belongs to `otto_extension::tool::skill`'s own tests and
+/// `skill` tool call/result round trip belongs to `otto_skill::tool`'s own tests and
 /// the section's XML position after `<environment>` to `system_prompt_for`, so
 /// neither is repeated here.
 #[cfg(test)]

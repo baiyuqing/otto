@@ -1,14 +1,13 @@
 //! Tests of the plain-text rendering of management replies.
 
 use super::*;
-use otto_extension::skill;
 use std::path::Path;
 
-fn contracted_skill(directory: &Path) -> skill::Skill {
-    skill::Skill {
+fn contracted_skill(directory: &Path) -> otto_skill::Skill {
+    otto_skill::Skill {
         name: "reviewer".to_string(),
         description: "reviews things".to_string(),
-        contract: Some(skill::Contract {
+        contract: Some(otto_skill::Contract {
             input: "a path".to_string(),
             output: "the result".to_string(),
         }),

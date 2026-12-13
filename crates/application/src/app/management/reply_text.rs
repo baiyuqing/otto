@@ -7,7 +7,6 @@ use std::fmt::Write as _;
 
 use chrono::Utc;
 
-use otto_extension::skill;
 use otto_mcp::{Era, ServerState};
 use otto_schedule::remind::{NO_TIMERS, timer_line};
 
@@ -110,7 +109,7 @@ pub fn format_management_reply(reply: &crate::app::management::Reply) -> String 
 /// available name, but leaves potentially long descriptions and the
 /// per-skill contract-check lookup to `/skill <name>` so the TUI does not
 /// retain a large, expensive-to-render transcript entry.
-fn skill_list_line(skill: &skill::Skill) -> String {
+fn skill_list_line(skill: &otto_skill::Skill) -> String {
     let contract = if skill.contract.is_some() {
         " [contract]"
     } else {

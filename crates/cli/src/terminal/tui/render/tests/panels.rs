@@ -74,7 +74,7 @@ fn skill_manager_renders_selection_preview_and_scrolling_in_small_terminals() {
     let mut skills = crate::terminal::tui::features::skills::Skills::default();
     let rows = (0..80)
         .map(|i| otto_application::app::management::ManagedSkill {
-            skill: otto_extension::skill::Skill {
+            skill: otto_skill::Skill {
                 name: format!("skill-{i:02}"),
                 description: format!("Preview description {i}"),
                 contract: None,

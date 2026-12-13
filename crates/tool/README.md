@@ -12,9 +12,9 @@
 
 ## Boundaries
 
-- Tool implementations are in `otto-file-tools` (`read`, `write`, `edit`), `otto-shell-tool` (`bash`), `otto-web-tools` (`web_fetch`, `web_search`), `otto-session-tools` (`update_plan`, `manage_goal`, `session_info`) and `otto-model-tools` (`list_models`). Feature tools stay in their feature: the MCP tool adapter in `otto-mcp`, the `skill` tool and the memory tools in `otto-extension`, the scheduling tools in `otto-schedule`, the delivery tool in `otto-delivery`, the sub-agent tools in `otto-subagent`, and the approval control and task control tools in `otto-application`.
+- Tool implementations are in `otto-file-tools` (`read`, `write`, `edit`), `otto-shell-tool` (`bash`), `otto-web-tools` (`web_fetch`, `web_search`), `otto-session-tools` (`update_plan`, `manage_goal`, `session_info`) and `otto-model-tools` (`list_models`). Feature tools stay in their feature: the MCP tool adapter in `otto-mcp`, the `skill` tool in `otto-skill`, the memory tools in `otto-memory`, the scheduling tools in `otto-schedule`, the delivery tool in `otto-delivery`, the sub-agent tools in `otto-subagent`, and the approval control and task control tools in `otto-application`.
 - Dependencies: `otto-core`, `otto-config`, `otto-config-store`, `otto-approval`, `otto-sandbox`, `otto-session`, `otto-workspace`, `otto-redact` and external crates. It depends on no tool implementation crate and never imports `otto-application`.
-- Dependents: every tool crate above, plus `otto-mcp`, `otto-delivery`, `otto-schedule`, `otto-extension`, `otto-subagent`, `otto-application`, `otto-cli` and, in tests, `otto-http-server`.
+- Dependents: every tool crate above, plus `otto-mcp`, `otto-delivery`, `otto-schedule`, `otto-skill`, `otto-memory`, `otto-plugin`, `otto-subagent`, `otto-application`, `otto-cli` and, in tests, `otto-http-server`.
 - The `test-support` feature exposes `testutil`. It is off in shipped builds.
 
 ## Trace a change

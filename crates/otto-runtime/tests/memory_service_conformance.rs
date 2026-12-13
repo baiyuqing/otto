@@ -28,7 +28,6 @@ impl External {
             .push(Capability::new(Operation::Recall));
         for operation in operations {
             let mut capability = Capability::new(*operation);
-            capability.supports_reviewed_changes = true;
             capability.supports_delegated_learning = true;
             capability.effects = vec![Effect::ChangeMemory];
             if *operation == Operation::Forget {
@@ -62,7 +61,6 @@ impl External {
     fn receipt(&self, id: &str) -> Receipt {
         Receipt {
             request_id: id.into(),
-            operation_ref: Some(format!("external-job-{id}")),
             admission: Admission::Acknowledged,
             completion: self.completion,
             visibility: Visibility::Pending,
@@ -202,8 +200,7 @@ fn grant(background: bool) -> LearningGrant {
 #[tokio::test]
 async fn recall_only_admits_reads_and_never_submits_unsupported_writes() {
     let service = Arc::new(External::new(&[]));
-    let client = Client::new(service.clone()).unwrap();
-    assert_eq!(client.mode(), AuthorizationMode::ReviewedChanges);
+    let client = Client::new(service.clone(), grant(false)).unwrap();
     let control = CancellationToken::new();
     let result = client
         .recall(
@@ -233,7 +230,7 @@ async fn recall_only_admits_reads_and_never_submits_unsupported_writes() {
     assert_eq!(service.count(Operation::Remember), 0);
     let mut hostile = External::new(&[]);
     hostile.wrong_scope = true;
-    let client = Client::new(Arc::new(hostile)).unwrap();
+    let client = Client::new(Arc::new(hostile), grant(false)).unwrap();
     assert_eq!(
         client
             .recall(
@@ -262,26 +259,13 @@ async fn direct_learning_requires_matching_host_grant_and_keeps_partial_receipts
     }
     let service = Arc::new(service);
     let control = CancellationToken::new();
-    let reviewed = Client::new(service.clone()).unwrap();
-    assert_eq!(
-        reviewed
-            .remember(&remember(), &control)
-            .await
-            .unwrap_err()
-            .kind,
-        ErrorKind::Unauthorized
-    );
     let observe = ObserveRequest {
         context: context(),
         request_id: "observe-1".into(),
         observations: vec![observation()],
         mode: ObserveMode::Learn,
     };
-    assert_eq!(
-        reviewed.observe(&observe, &control).await.unwrap_err().kind,
-        ErrorKind::Unauthorized
-    );
-    let no_background = Client::with_learning(service.clone(), grant(false)).unwrap();
+    let no_background = Client::new(service.clone(), grant(false)).unwrap();
     assert_eq!(
         no_background
             .remember(&remember(), &control)
@@ -292,12 +276,12 @@ async fn direct_learning_requires_matching_host_grant_and_keeps_partial_receipts
     );
     let mut insufficient = grant(true);
     insufficient.input_classes.retain(|c| c != "message");
-    let client = Client::with_learning(service.clone(), insufficient).unwrap();
+    let client = Client::new(service.clone(), insufficient).unwrap();
     assert_eq!(
         client.observe(&observe, &control).await.unwrap_err().kind,
         ErrorKind::Unauthorized
     );
-    let client = Client::with_learning(service.clone(), grant(true)).unwrap();
+    let client = Client::new(service.clone(), grant(true)).unwrap();
     let mut outside = remember();
     outside.context.scopes[0].id = "bob".into();
     outside.context.write_scope = Some(outside.context.scopes[0].clone());
@@ -329,7 +313,7 @@ async fn direct_learning_requires_matching_host_grant_and_keeps_partial_receipts
 #[tokio::test]
 async fn forget_target_and_coverage_are_admitted_before_external_effects() {
     let service = Arc::new(External::new(&[Operation::Forget]));
-    let client = Client::new(service.clone()).unwrap();
+    let client = Client::new(service.clone(), grant(false)).unwrap();
     let mut ctx = context();
     ctx.origin = Origin::Human;
     let mut request = ForgetRequest {
@@ -363,7 +347,7 @@ async fn forget_target_and_coverage_are_admitted_before_external_effects() {
 #[tokio::test]
 async fn host_close_is_once_and_rejects_new_requests_without_forgetting() {
     let service = Arc::new(External::new(&[Operation::Forget]));
-    let client = Client::new(service.clone())
+    let client = Client::new(service.clone(), grant(false))
         .unwrap()
         .with_provider_shutdown(true);
     let control = CancellationToken::new();
@@ -391,5 +375,5 @@ async fn host_close_is_once_and_rejects_new_requests_without_forgetting() {
     assert_eq!(service.count(Operation::Forget), 0);
 }
 
-#[path = "memory_service_conformance/injected_extension.rs"]
-mod injected_extension;
+#[path = "memory_service_conformance/injected_service.rs"]
+mod injected_service;

@@ -26,25 +26,23 @@ pub fn tools(
         operation: Operation::Recall,
         max_output,
     })];
-    if client.mode() == AuthorizationMode::DelegatedLearning {
-        for operation in [Operation::Remember, Operation::Forget] {
-            if client
-                .describe()
-                .capability(operation)
-                .is_ok_and(|capability| {
-                    capability.supports_delegated_learning
-                        && (operation != Operation::Forget
-                            || (capability.forget_targets.contains(&ForgetTargetKind::Item)
-                                && capability.forget_levels.contains(&ForgetLevel::Suppress)))
-                })
-            {
-                result.push(Box::new(ServiceTool {
-                    client: client.clone(),
-                    context: context.clone(),
-                    operation,
-                    max_output,
-                }));
-            }
+    for operation in [Operation::Remember, Operation::Forget] {
+        if client
+            .describe()
+            .capability(operation)
+            .is_ok_and(|capability| {
+                capability.supports_delegated_learning
+                    && (operation != Operation::Forget
+                        || (capability.forget_targets.contains(&ForgetTargetKind::Item)
+                            && capability.forget_levels.contains(&ForgetLevel::Suppress)))
+            })
+        {
+            result.push(Box::new(ServiceTool {
+                client: client.clone(),
+                context: context.clone(),
+                operation,
+                max_output,
+            }));
         }
     }
     result
@@ -519,7 +517,20 @@ mod tests {
             id: "workspace-id".into(),
         };
         ServiceTool {
-            client: Arc::new(Client::new(Arc::new(ReadOnly)).unwrap()),
+            client: Arc::new(
+                Client::new(
+                    Arc::new(ReadOnly),
+                    LearningGrant {
+                        scopes: vec![Scope {
+                            namespace: "user".into(),
+                            id: "user-id".into(),
+                        }],
+                        input_classes: vec!["explicit_memory".into()],
+                        background: false,
+                    },
+                )
+                .unwrap(),
+            ),
             context: MemoryContext {
                 organization_id: None,
                 principal: "host-user".into(),

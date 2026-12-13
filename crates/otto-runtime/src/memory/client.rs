@@ -1,14 +1,11 @@
 //! Host admission for a selected memory service. Service descriptions and
-//! returned metadata never grant authority. Reviewed snapshots are retained
-//! locally; durable approval recovery must restore them through the trusted
-//! host-only recovery entry point before application.
+//! returned metadata never grant authority. Every client carries a
+//! [`LearningGrant`] that the host built, and every effect is checked
+//! against it.
 
-use std::{
-    collections::BTreeMap,
-    sync::{
-        Arc, Mutex,
-        atomic::{AtomicBool, Ordering},
-    },
+use std::sync::{
+    Arc,
+    atomic::{AtomicBool, Ordering},
 };
 
 use otto_core::{memory::*, operation::OperationControl};
@@ -18,42 +15,21 @@ use super::{
     guard::{ContentGuard, DefaultGuard},
 };
 
-const MAX_CORRELATIONS: usize = 64;
-
 pub struct Client {
     service: Arc<dyn MemoryService>,
     description: ServiceDescription,
-    mode: AuthorizationMode,
-    grant: Option<LearningGrant>,
+    grant: LearningGrant,
     guard: Arc<dyn ContentGuard>,
-    correlations: Mutex<BTreeMap<String, String>>,
     provider_shutdown: bool,
     closed: AtomicBool,
     close_result: tokio::sync::OnceCell<Result<()>>,
 }
 
 impl Client {
-    pub fn new(service: Arc<dyn MemoryService>) -> Result<Self> {
+    /// Explicit host-owned authority. A remote description cannot create it.
+    pub fn new(service: Arc<dyn MemoryService>, grant: LearningGrant) -> Result<Self> {
         let description = service.describe();
         description.validate().map_err(safe)?;
-        let client = Self {
-            service,
-            description,
-            mode: AuthorizationMode::ReviewedChanges,
-            grant: None,
-            guard: Arc::new(DefaultGuard),
-            correlations: Mutex::new(BTreeMap::new()),
-            provider_shutdown: false,
-            closed: AtomicBool::new(false),
-            close_result: tokio::sync::OnceCell::new(),
-        };
-        client.guarded(&client.description)?;
-        Ok(client)
-    }
-
-    /// Explicit host-owned authority. A remote description cannot create it.
-    pub fn with_learning(service: Arc<dyn MemoryService>, grant: LearningGrant) -> Result<Self> {
-        let mut client = Self::new(service)?;
         let context = MemoryContext {
             organization_id: None,
             principal: "host-grant-validation".into(),
@@ -68,13 +44,21 @@ impl Client {
         if grant.input_classes.iter().any(|class| {
             !matches!(
                 class.as_str(),
-                "message" | "tool_result" | "task" | "explicit_memory" | "feedback"
+                "message" | "tool_result" | "task" | "explicit_memory"
             )
         }) {
             return Err(err(ErrorKind::InvalidInput));
         }
-        client.mode = AuthorizationMode::DelegatedLearning;
-        client.grant = Some(grant);
+        let client = Self {
+            service,
+            description,
+            grant,
+            guard: Arc::new(DefaultGuard),
+            provider_shutdown: false,
+            closed: AtomicBool::new(false),
+            close_result: tokio::sync::OnceCell::new(),
+        };
+        client.guarded(&client.description)?;
         Ok(client)
     }
 
@@ -91,9 +75,6 @@ impl Client {
     }
     pub fn describe(&self) -> &ServiceDescription {
         &self.description
-    }
-    pub fn mode(&self) -> AuthorizationMode {
-        self.mode
     }
     pub(crate) fn is_closed(&self) -> bool {
         self.closed.load(Ordering::SeqCst)
@@ -163,10 +144,7 @@ impl Client {
         classes: &[&str],
         capability: &Capability,
     ) -> Result<()> {
-        let grant = self
-            .grant
-            .as_ref()
-            .ok_or_else(|| err(ErrorKind::Unauthorized))?;
+        let grant = &self.grant;
         if !capability.supports_delegated_learning
             || (capability.effects.contains(&Effect::BackgroundEvolution) && !grant.background)
             || context
@@ -182,27 +160,11 @@ impl Client {
         Ok(())
     }
 
-    fn direct(&self, context: &MemoryContext, class: &str, capability: &Capability) -> Result<()> {
-        match self.mode {
-            AuthorizationMode::ReviewedChanges => {
-                if context.origin != Origin::Human
-                    || !capability.supports_reviewed_changes
-                    || capability.effects.contains(&Effect::BackgroundEvolution)
-                {
-                    return Err(err(ErrorKind::Unauthorized));
-                }
-                Ok(())
-            }
-            AuthorizationMode::DelegatedLearning => self.grant(context, &[class], capability),
-        }
-    }
-
     fn evidence_scope(&self, context: &MemoryContext) -> Result<()> {
-        if let Some(grant) = &self.grant
-            && context
-                .scopes
-                .iter()
-                .any(|scope| !grant.scopes.contains(scope))
+        if context
+            .scopes
+            .iter()
+            .any(|scope| !self.grant.scopes.contains(scope))
         {
             return Err(err(ErrorKind::Unauthorized));
         }
@@ -214,9 +176,6 @@ impl Client {
         context: &MemoryContext,
         scopes: Vec<Scope>,
     ) -> Result<MemoryContext> {
-        if self.mode == AuthorizationMode::ReviewedChanges {
-            return Ok(context.clone());
-        }
         let mut effective = context.clone();
         effective.scopes.clear();
         for scope in scopes {
@@ -254,24 +213,6 @@ impl Client {
             .validate(context, request_id, &self.description.identity)
             .map_err(safe)?;
         self.guarded(&receipt)?;
-        if let Some(operation_ref) = &receipt.operation_ref {
-            let mut correlations = self
-                .correlations
-                .lock()
-                .map_err(|_| err(ErrorKind::Unavailable))?;
-            if correlations
-                .get(operation_ref)
-                .is_some_and(|known| known != request_id)
-            {
-                return Err(err(ErrorKind::Conflict));
-            }
-            if correlations.len() == MAX_CORRELATIONS && !correlations.contains_key(operation_ref) {
-                // Bounded correlation is only a checking aid, never authority
-                // or a promise that historical operation status is available.
-                correlations.pop_first();
-            }
-            correlations.insert(operation_ref.clone(), request_id.into());
-        }
         Ok(receipt)
     }
 
@@ -339,7 +280,7 @@ impl Client {
         };
         effective.context = self.effective_context(&request.context, vec![scope.clone()])?;
         let request = &effective;
-        self.direct(&request.context, "explicit_memory", capability)?;
+        self.grant(&request.context, &["explicit_memory"], capability)?;
         self.guarded(request)?;
         self.checked_receipt(
             &request.context,
@@ -404,7 +345,7 @@ impl Client {
         let mut effective = request.clone();
         effective.context = self.effective_context(&request.context, scopes.clone())?;
         let request = &effective;
-        self.direct(&request.context, "explicit_memory", capability)?;
+        self.grant(&request.context, &["explicit_memory"], capability)?;
         self.guarded(request)?;
         let receipt = self.service.forget(request, control).await.map_err(safe)?;
         receipt

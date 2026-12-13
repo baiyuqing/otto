@@ -198,19 +198,58 @@ fn descriptors_reject_duplicate_operations_and_read_effects() {
         .push(Effect::ChangeMemory);
     assert!(descriptor.validate().is_err());
     descriptor.capabilities[0].effects.clear();
-    let mut prepare = Capability::new(Operation::Prepare);
-    prepare.effects.push(Effect::StoreEvidence);
-    descriptor.capabilities.push(prepare);
+    let mut lifecycle = Capability::new(Operation::Lifecycle);
+    descriptor.capabilities.push(lifecycle.clone());
     descriptor.validate().unwrap();
-    descriptor.capabilities[1]
-        .effects
-        .push(Effect::ChangeMemory);
+    lifecycle.effects.push(Effect::ChangeMemory);
+    descriptor.capabilities[1] = lifecycle;
     assert!(descriptor.validate().is_err());
     let capability = Capability::new(Operation::Remember);
-    assert!(
-        !capability.idempotent && !capability.conditional_updates && !capability.tracks_completion
-    );
-    assert!(!capability.supports_reviewed_changes && !capability.supports_delegated_learning);
+    assert!(!capability.idempotent && !capability.conditional_updates);
+    assert!(!capability.supports_delegated_learning);
+}
+
+#[test]
+fn removed_operations_are_not_part_of_the_protocol() {
+    for name in ["prepare", "apply", "operation_status", "feedback"] {
+        let capability = serde_json::json!({
+            "operation": name,
+            "effects": [],
+            "supports_delegated_learning": false,
+            "idempotent": false,
+            "conditional_updates": false,
+        });
+        assert!(
+            serde_json::from_value::<Capability>(capability).is_err(),
+            "{name}"
+        );
+    }
+}
+
+#[test]
+fn removed_fields_from_older_plugins_are_ignored() {
+    let capability: Capability = serde_json::from_value(serde_json::json!({
+        "operation": "remember",
+        "effects": ["change_memory"],
+        "supports_reviewed_changes": true,
+        "supports_delegated_learning": true,
+        "idempotent": false,
+        "conditional_updates": false,
+        "tracks_completion": false,
+    }))
+    .unwrap();
+    assert_eq!(capability.operation, Operation::Remember);
+    let receipt: Receipt = serde_json::from_value(serde_json::json!({
+        "request_id": "req-1",
+        "operation_ref": "job-1",
+        "admission": "acknowledged",
+        "completion": "complete",
+        "visibility": "unknown",
+        "items": [],
+        "forget_coverage": null,
+    }))
+    .unwrap();
+    assert_eq!(receipt.request_id, "req-1");
 }
 
 #[test]
@@ -249,72 +288,6 @@ fn newly_formed_memory_requires_an_explicit_admitted_destination() {
         remember.validate("test-service").unwrap_err().kind,
         ErrorKind::Unauthorized
     );
-}
-
-#[test]
-fn prepared_changes_bind_context_targets_and_metadata() {
-    let mut context = context();
-    context.write_scope = Some(context.scopes[0].clone());
-    let request = PrepareRequest {
-        operation: MutatingRequest::Remember(RememberRequest {
-            key: None,
-            context: context.clone(),
-            request_id: "req-1".into(),
-            content: Content::Text("new fact".into()),
-            target: None,
-            metadata: Default::default(),
-        }),
-    };
-    let mut prepared = PreparedChanges {
-        reference: "preparation-1".into(),
-        context: context.clone(),
-        changes: vec![Change {
-            action: ChangeAction::Create,
-            target: None,
-            content: Some(Content::Text("new fact".into())),
-            scope: context.scopes[0].clone(),
-            sources: vec![],
-            metadata: Default::default(),
-        }],
-        effects: vec![Effect::ChangeMemory],
-        expires_at: None,
-    };
-    prepared.validate(&request, "test-service").unwrap();
-    let mut apply_context = context.clone();
-    apply_context.origin = Origin::Human;
-    apply_context.session_id = Some("resumed-session".into());
-    prepared
-        .validate_snapshot(&apply_context, "test-service")
-        .unwrap();
-    apply_context.principal = "other-principal".into();
-    assert_eq!(
-        prepared
-            .validate_snapshot(&apply_context, "test-service")
-            .unwrap_err()
-            .kind,
-        ErrorKind::Unauthorized
-    );
-    apply_context.principal = context.principal.clone();
-    apply_context.scopes[0].id = "other-user".into();
-    apply_context.write_scope = None;
-    assert_eq!(
-        prepared
-            .validate_snapshot(&apply_context, "test-service")
-            .unwrap_err()
-            .kind,
-        ErrorKind::Unauthorized
-    );
-    prepared.context.origin = Origin::Human;
-    assert!(prepared.validate(&request, "test-service").is_err());
-    prepared.context = context;
-    prepared.changes[0].action = ChangeAction::Update;
-    assert!(prepared.validate(&request, "test-service").is_err());
-    prepared.changes[0].target = Some(reference());
-    prepared.validate(&request, "test-service").unwrap();
-    prepared.changes[0]
-        .metadata
-        .insert("key".into(), "x".repeat(513));
-    assert!(prepared.validate(&request, "test-service").is_err());
 }
 
 #[test]
@@ -368,7 +341,6 @@ fn forgetting_receipts_cannot_upgrade_suppression_into_deletion() {
     };
     let mut receipt = Receipt {
         request_id: request.request_id.clone(),
-        operation_ref: None,
         admission: Admission::Acknowledged,
         completion: Completion::Complete,
         visibility: Visibility::NotApplicable,
@@ -395,7 +367,6 @@ fn forgetting_receipts_cannot_upgrade_suppression_into_deletion() {
 fn receipts_keep_completion_visibility_and_forgetting_distinct() {
     let mut receipt = Receipt {
         request_id: "req-1".into(),
-        operation_ref: Some("job-1".into()),
         admission: Admission::Acknowledged,
         completion: Completion::Complete,
         visibility: Visibility::Pending,

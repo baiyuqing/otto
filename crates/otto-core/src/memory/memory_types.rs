@@ -188,10 +188,6 @@ pub enum Operation {
     Forget,
     Inspect,
     Lifecycle,
-    Feedback,
-    Prepare,
-    Apply,
-    OperationStatus,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
@@ -208,11 +204,9 @@ pub enum Effect {
 pub struct Capability {
     pub operation: Operation,
     pub effects: Vec<Effect>,
-    pub supports_reviewed_changes: bool,
     pub supports_delegated_learning: bool,
     pub idempotent: bool,
     pub conditional_updates: bool,
-    pub tracks_completion: bool,
     /// Exact supported target forms and coverage; empty means no promise.
     #[serde(default)]
     pub forget_targets: Vec<ForgetTargetKind>,
@@ -225,11 +219,9 @@ impl Capability {
         Self {
             operation,
             effects: Vec::new(),
-            supports_reviewed_changes: false,
             supports_delegated_learning: false,
             idempotent: false,
             conditional_updates: false,
-            tracks_completion: false,
             forget_targets: Vec::new(),
             forget_levels: Vec::new(),
         }
@@ -255,14 +247,6 @@ impl ServiceDescription {
             encryption_at_rest: None,
         }
     }
-}
-
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
-pub enum AuthorizationMode {
-    #[default]
-    ReviewedChanges,
-    DelegatedLearning,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -397,78 +381,6 @@ pub struct LifecycleResult {
 }
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
-pub enum Feedback {
-    Useful,
-    Irrelevant,
-    Incorrect,
-    Obsolete,
-}
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub struct FeedbackRequest {
-    pub context: MemoryContext,
-    pub request_id: String,
-    pub references: Vec<MemoryRef>,
-    pub feedback: Feedback,
-}
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
-pub enum MutatingRequest {
-    Observe(ObserveRequest),
-    Remember(RememberRequest),
-    Forget(ForgetRequest),
-    Feedback(FeedbackRequest),
-}
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub struct PrepareRequest {
-    pub operation: MutatingRequest,
-}
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
-pub enum ChangeAction {
-    Create,
-    Update,
-    Forget,
-    /// Withdraw the target without asserting its opposite.
-    Retract,
-    /// Replace the target with the proposed content; the target is marked
-    /// superseded and names its replacement.
-    Supersede,
-    /// Replace an incorrect target with the proposed content; the target is
-    /// marked retracted.
-    Correct,
-    /// Mark the target as needing human review.
-    NeedsReview,
-}
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub struct Change {
-    pub action: ChangeAction,
-    pub target: Option<MemoryRef>,
-    pub content: Option<Content>,
-    pub scope: Scope,
-    pub sources: Vec<SourceRef>,
-    pub metadata: BTreeMap<String, String>,
-}
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub struct PreparedChanges {
-    pub reference: String,
-    pub context: MemoryContext,
-    pub changes: Vec<Change>,
-    pub effects: Vec<Effect>,
-    pub expires_at: Option<i64>,
-}
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub struct ApplyRequest {
-    pub context: MemoryContext,
-    pub request_id: String,
-    pub preparation: String,
-}
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub struct OperationStatusRequest {
-    pub context: MemoryContext,
-    pub operation_ref: String,
-}
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
 pub enum Admission {
     Acknowledged,
     Rejected,
@@ -515,7 +427,6 @@ pub struct ForgetCoverage {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Receipt {
     pub request_id: String,
-    pub operation_ref: Option<String>,
     pub admission: Admission,
     pub completion: Completion,
     pub visibility: Visibility,

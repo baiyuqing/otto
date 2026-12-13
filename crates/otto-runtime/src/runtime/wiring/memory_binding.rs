@@ -10,11 +10,7 @@ impl Builder {
     ) -> otto_core::memory::MemoryContext {
         let user = self.memory.user_scope();
         let workspace = neutral_scope(&self.workspace_scope);
-        let organization_id = self
-            .memory
-            .extension
-            .as_ref()
-            .and_then(|extension| extension.organization_id.clone());
+        let organization_id = self.memory.organization_id.clone();
         let mut scopes = vec![user.clone(), workspace.clone()];
         if let Some(id) = &organization_id {
             scopes.push(otto_core::memory::Scope {
@@ -34,7 +30,7 @@ impl Builder {
         }
     }
 
-    /// The memory tools of the selected plugin or extension source. Empty
+    /// The memory tools of the selected plugin source. Empty
     /// when no client is available.
     pub(crate) fn memory_tools(&self, max_output: usize) -> Vec<Box<dyn Tool + Send + Sync>> {
         self.memory
@@ -67,11 +63,10 @@ impl Builder {
     ) -> Result<Option<Arc<dyn otto_core::agent::memory::MemoryRecall + Send + Sync>>, BuildError>
     {
         Ok(client.map(|client| {
-            let observes = client.mode() == otto_core::memory::AuthorizationMode::DelegatedLearning
-                && client
-                    .describe()
-                    .capability(otto_core::memory::Operation::Observe)
-                    .is_ok_and(|capability| capability.supports_delegated_learning);
+            let observes = client
+                .describe()
+                .capability(otto_core::memory::Operation::Observe)
+                .is_ok_and(|capability| capability.supports_delegated_learning);
             Arc::new(ServiceBinding {
                 client,
                 observes,

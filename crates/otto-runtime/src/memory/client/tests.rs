@@ -1,5 +1,6 @@
 use super::*;
-use std::sync::atomic::AtomicUsize;
+use std::collections::BTreeMap;
+use std::sync::{Mutex, atomic::AtomicUsize};
 use tokio_util::sync::CancellationToken;
 
 struct Fake {
@@ -24,7 +25,6 @@ impl Fake {
                 .filter(|operation| *operation != Operation::Recall)
                 .map(|operation| {
                     let mut capability = Capability::new(operation);
-                    capability.supports_reviewed_changes = true;
                     capability.supports_delegated_learning = true;
                     if matches!(operation, Operation::Remember) {
                         capability.effects = vec![Effect::ChangeMemory];
@@ -53,7 +53,6 @@ impl Fake {
     fn receipt(&self, request_id: &str) -> Receipt {
         Receipt {
             request_id: request_id.into(),
-            operation_ref: None,
             admission: Admission::Acknowledged,
             completion: self.completion,
             visibility: Visibility::Unknown,
@@ -174,7 +173,7 @@ fn injected_exact_guard_rechecks_description_without_remote_effects() {
     let mut raw = Fake::new(&[Operation::Remember]);
     raw.description.identity = captured_secret.clone();
     let fake = Arc::new(raw);
-    let client = Client::new(fake.clone()).unwrap();
+    let client = Client::new(fake.clone(), grant()).unwrap();
     let guard = Arc::new(
         super::super::guard::ExactGuard::new(std::slice::from_ref(&captured_secret)).unwrap(),
     );
@@ -190,10 +189,10 @@ fn injected_exact_guard_rechecks_description_without_remote_effects() {
 }
 
 #[tokio::test]
-async fn rejects_unsupported_model_background_and_canceled_calls_before_service() {
+async fn rejects_unsupported_background_and_canceled_calls_before_service() {
     let token = CancellationToken::new();
     let fake = Arc::new(Fake::new(&[]));
-    let client = Client::new(fake.clone()).unwrap();
+    let client = Client::new(fake.clone(), grant()).unwrap();
     assert_eq!(
         client
             .remember(&remember(Origin::Human), &token)
@@ -208,7 +207,7 @@ async fn rejects_unsupported_model_background_and_canceled_calls_before_service(
         .effects
         .push(Effect::BackgroundEvolution);
     let fake = Arc::new(raw);
-    let client = Client::new(fake.clone()).unwrap();
+    let client = Client::new(fake.clone(), grant()).unwrap();
     let mut request = remember(Origin::Model);
     request.metadata.insert("approved".into(), "true".into());
     assert_eq!(
@@ -239,7 +238,7 @@ async fn rejects_unsupported_model_background_and_canceled_calls_before_service(
 async fn learning_requires_declared_input_scopes_and_background_permission() {
     let token = CancellationToken::new();
     let fake = Arc::new(Fake::new(&[Operation::Remember, Operation::Observe]));
-    let client = Client::with_learning(fake.clone(), grant()).unwrap();
+    let client = Client::new(fake.clone(), grant()).unwrap();
     client
         .remember(&remember(Origin::Model), &token)
         .await
@@ -277,7 +276,7 @@ async fn learning_requires_declared_input_scopes_and_background_permission() {
         .effects
         .push(Effect::BackgroundEvolution);
     let fake = Arc::new(raw);
-    let client = Client::with_learning(fake.clone(), grant()).unwrap();
+    let client = Client::new(fake.clone(), grant()).unwrap();
     assert_eq!(
         client
             .remember(&remember(Origin::Model), &token)
@@ -314,7 +313,7 @@ async fn validates_returned_scopes_and_rejects_secrets() {
         coverage: Coverage::Complete,
     });
     let fake = Arc::new(raw);
-    let client = Client::new(fake.clone()).unwrap();
+    let client = Client::new(fake.clone(), grant()).unwrap();
     assert_eq!(
         client
             .recall(&recall_request(), &token)
@@ -341,7 +340,7 @@ async fn unknown_partial_results_and_failed_close_keep_their_actual_state() {
         raw.completion = completion;
         raw.fail_close = true;
         let fake = Arc::new(raw);
-        let client = Client::new(fake.clone())
+        let client = Client::new(fake.clone(), grant())
             .unwrap()
             .with_provider_shutdown(true);
         let token = CancellationToken::new();
@@ -377,7 +376,7 @@ async fn invalid_completion_and_secret_output_are_not_accepted() {
     let mut raw = Fake::new(&[Operation::Remember]);
     raw.bad_receipt = true;
     let fake = Arc::new(raw);
-    let client = Client::new(fake.clone()).unwrap();
+    let client = Client::new(fake.clone(), grant()).unwrap();
     assert_eq!(
         client
             .remember(&remember(Origin::Human), &token)
@@ -399,7 +398,7 @@ async fn invalid_completion_and_secret_output_are_not_accepted() {
         used_tokens: None,
         coverage: Coverage::Unknown,
     });
-    let client = Client::new(Arc::new(raw)).unwrap();
+    let client = Client::new(Arc::new(raw), grant()).unwrap();
     assert_eq!(
         client
             .recall(&recall_request(), &token)
@@ -417,7 +416,7 @@ async fn workspace_learning_grant_preserves_read_authority_and_narrows_write() {
         id: "project-1".into(),
     };
     let fake = Arc::new(Fake::new(&[Operation::Remember]));
-    let client = Client::with_learning(
+    let client = Client::new(
         fake.clone(),
         LearningGrant {
             scopes: vec![workspace.clone()],
@@ -456,7 +455,7 @@ async fn workspace_write_cannot_return_user_scope_effect() {
         revision: Some("1".into()),
     });
     let fake = Arc::new(raw);
-    let client = Client::with_learning(
+    let client = Client::new(
         fake.clone(),
         LearningGrant {
             scopes: vec![workspace.clone()],
@@ -493,7 +492,7 @@ fn lifecycle_request(ids: &[&str]) -> LifecycleRequest {
 #[tokio::test]
 async fn lifecycle_requires_the_declared_capability_before_calling_the_service() {
     let fake = Arc::new(Fake::new(&[]));
-    let client = Client::new(fake.clone()).unwrap();
+    let client = Client::new(fake.clone(), grant()).unwrap();
     let error = client
         .lifecycle(&lifecycle_request(&["a"]), &CancellationToken::new())
         .await
@@ -516,7 +515,7 @@ async fn lifecycle_returns_a_validated_result_and_rejects_invalid_ones() {
         items: vec![item("a")],
     });
     let fake = Arc::new(raw);
-    let client = Client::new(fake.clone()).unwrap();
+    let client = Client::new(fake.clone(), grant()).unwrap();
     let result = client
         .lifecycle(&lifecycle_request(&["a", "b"]), &token)
         .await
@@ -556,7 +555,7 @@ async fn lifecycle_rejects_a_secret_in_the_returned_replacement_id() {
             replacement_id: Some("password=hunter2".into()),
         }],
     });
-    let client = Client::new(Arc::new(raw)).unwrap();
+    let client = Client::new(Arc::new(raw), grant()).unwrap();
     let error = client
         .lifecycle(&lifecycle_request(&["a"]), &CancellationToken::new())
         .await

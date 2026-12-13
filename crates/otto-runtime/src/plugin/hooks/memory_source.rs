@@ -30,10 +30,7 @@ struct ReplyError {
 
 /// Operations whose effect may have happened when the command is interrupted.
 fn is_effectful(operation: &str) -> bool {
-    matches!(
-        operation,
-        "observe" | "remember" | "forget" | "feedback" | "prepare" | "apply"
-    )
+    matches!(operation, "observe" | "remember" | "forget")
 }
 
 impl Runtime {

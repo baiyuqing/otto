@@ -1,7 +1,9 @@
-//! Conformance checks for a `MemoryExtension` that the host supplies to the startup composition.
+//! Conformance checks for a memory service that a test injects into the startup composition
+//! through `otto_runtime::fixtures::memory_injection`.
 
 use super::*;
 use otto_runtime::app::approval::ApprovalDecision;
+use otto_runtime::fixtures::memory_injection::MemoryInjection;
 use otto_runtime::fixtures::runtime_session::{Options, Runtime};
 
 fn options(root: &std::path::Path, url: &str, memory: &str, service: Arc<External>) -> Options {
@@ -27,29 +29,26 @@ fn options(root: &std::path::Path, url: &str, memory: &str, service: Arc<Externa
             ("HOME".to_string(), home.to_string_lossy().into_owned()),
             ("TEST_KEY".to_string(), "offline-placeholder".to_string()),
         ],
-        memory_extension: Some(otto_runtime::runtime::wiring::MemoryExtension::owned(
-            service,
-            context().scopes[0].clone(),
-        )),
+        memory_injection: Some(MemoryInjection::new(service, context().scopes[0].clone())),
     }
 }
 
 #[test]
-fn an_injected_extension_uses_neutral_prompt_context_and_releases_only_session_bindings() {
+fn an_injected_service_uses_neutral_prompt_context_and_releases_only_session_bindings() {
     // Startup composes a large future; give the integration host its own stack.
     std::thread::Builder::new()
         .stack_size(16 * 1024 * 1024)
         .spawn(|| {
             tokio::runtime::Runtime::new()
                 .unwrap()
-                .block_on(extension_conformance())
+                .block_on(injected_service_conformance())
         })
         .unwrap()
         .join()
         .unwrap();
 }
 
-async fn extension_conformance() {
+async fn injected_service_conformance() {
     let (url, requests) = scripted_provider::serve(scripted_provider::Script {
         replies: vec![scripted_provider::text_reply("done")],
         served: Arc::new(AtomicUsize::new(0)),
@@ -174,7 +173,7 @@ async fn extension_conformance() {
         let session = otto.new_session(None).await.unwrap();
         assert!(
             session.memory_service().is_none(),
-            "extension must not reopen an incomplete redaction boundary"
+            "an injected service must not reopen an incomplete redaction boundary"
         );
         otto.close().await.unwrap();
     }
@@ -205,22 +204,6 @@ async fn extension_conformance() {
             .contains("neutral external memory")
     );
     otto.close().await.unwrap();
-
-    let borrowed = Arc::new(External::new(&[]));
-    let mut borrowed_options = options(directory.path(), &url, "", borrowed.clone());
-    borrowed_options.memory_extension = Some(otto_runtime::runtime::wiring::MemoryExtension::new(
-        borrowed.clone(),
-        context().scopes[0].clone(),
-    ));
-    let otto = Runtime::start(borrowed_options).await.unwrap();
-    let session = otto.new_session(None).await.unwrap();
-    session.close().await.unwrap();
-    otto.close().await.unwrap();
-    assert_eq!(
-        borrowed.close_calls.load(Ordering::SeqCst),
-        0,
-        "a borrowed provider belongs to the host that supplied it"
-    );
 
     let mut unavailable_close = External::new(&[]);
     unavailable_close.fail_close = true;

@@ -1,4 +1,4 @@
-//! Initial session, MCP runner swap and frontend selection helpers for `run_with_extensions`.
+//! Initial session, MCP runner swap and frontend selection helpers for `run_process`.
 
 use super::*;
 

@@ -126,7 +126,7 @@ impl otto_core::memory::MemoryService for AcceptingMemory {
             .capabilities
             .push(Capability::new(Operation::Recall));
         let mut remember = Capability::new(Operation::Remember);
-        remember.supports_reviewed_changes = true;
+        remember.supports_delegated_learning = true;
         remember.effects = vec![Effect::ChangeMemory];
         description.capabilities.push(remember);
         description
@@ -150,7 +150,6 @@ impl otto_core::memory::MemoryService for AcceptingMemory {
         use otto_core::memory as port;
         Ok(port::Receipt {
             request_id: request.request_id.clone(),
-            operation_ref: None,
             admission: port::Admission::Acknowledged,
             completion: port::Completion::Complete,
             visibility: port::Visibility::Unknown,

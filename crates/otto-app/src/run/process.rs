@@ -1,36 +1,8 @@
-//! The process composition flow: `run_with_extensions`.
+//! The process composition flow: `run_process`.
 
 use super::*;
 
 mod terminal;
-
-/// Process entry point for host-provided memory services.
-#[allow(clippy::too_many_arguments)]
-pub async fn run_with_extensions(
-    args: &[String],
-    stdin: Box<dyn BufRead + Send + 'static>,
-    stdout: &mut (dyn Write + Send),
-    stderr: &mut (dyn Write + Send),
-    environment_entries: Vec<Vec<u8>>,
-    terminal: bool,
-    cancel: &CancellationToken,
-    terminate: &crate::terminate::Terminate,
-    memory_extension: Option<otto_runtime::runtime::wiring::MemoryExtension>,
-) -> i32 {
-    run_process(
-        args,
-        stdin,
-        stdout,
-        stderr,
-        environment_entries,
-        terminal,
-        cancel,
-        terminate,
-        memory_extension,
-        None,
-    )
-    .await
-}
 
 /// Binary composition entry point with separately supplied passphrase.
 #[doc(hidden)]
@@ -44,7 +16,6 @@ pub async fn run_process(
     terminal: bool,
     cancel: &CancellationToken,
     terminate: &crate::terminate::Terminate,
-    memory_extension: Option<otto_runtime::runtime::wiring::MemoryExtension>,
     passphrase: Option<zeroize::Zeroizing<Vec<u8>>>,
 ) -> i32 {
     let encrypted = passphrase.is_some();
@@ -292,7 +263,6 @@ pub async fn run_process(
     });
     let composed = match startup::compose(
         startup::ComposeOptions {
-            memory_extension,
             sandbox_driver_override: sandbox_driver_override.clone(),
             no_session: options.no_session,
             passphrase_transcripts: encrypted,
@@ -390,12 +360,9 @@ pub async fn run_process(
         let _ = control.close().await;
         return fail(stderr, SESSION_OPERATION_UNAVAILABLE);
     }
-    if let Err(message) = startup::open_memory(
-        &mut builder,
-        &prepared.memory_config,
-        &resolved,
-        dynamic_content,
-    ) {
+    if let Err(message) =
+        startup::open_memory(&mut builder, &prepared.memory_config, dynamic_content)
+    {
         let _ = control.close().await;
         return fail(stderr, &message);
     }

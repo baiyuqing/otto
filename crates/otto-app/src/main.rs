@@ -104,7 +104,6 @@ async fn async_main(passphrase: Option<zeroize::Zeroizing<Vec<u8>>>) -> i32 {
         terminal,
         &cancel,
         &terminate,
-        None,
         passphrase,
     )
     .await;

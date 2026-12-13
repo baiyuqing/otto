@@ -18,7 +18,7 @@ impl port::MemoryService for Recorder {
             .capabilities
             .push(port::Capability::new(port::Operation::Recall));
         let mut capability = port::Capability::new(port::Operation::Remember);
-        capability.supports_reviewed_changes = true;
+        capability.supports_delegated_learning = true;
         capability.effects = vec![port::Effect::ChangeMemory];
         description.capabilities.push(capability);
         description
@@ -54,7 +54,6 @@ impl port::MemoryService for Recorder {
             .unwrap_or((port::Completion::Complete, port::ItemState::Applied));
         Ok(port::Receipt {
             request_id: request.request_id.clone(),
-            operation_ref: None,
             admission: port::Admission::Acknowledged,
             completion,
             visibility: port::Visibility::Unknown,
@@ -82,20 +81,17 @@ async fn controller_with_service(service: Arc<Recorder>) -> crate::app::Controll
         namespace: "workspace".into(),
         id: "w1".into(),
     };
-    let mut extension = crate::runtime::wiring::MemoryExtension::new(
-        service,
-        port::Scope {
-            namespace: "user".into(),
-            id: "u1".into(),
-        },
+    crate::fixtures::memory_injection::inject_memory(
+        &mut builder,
+        &crate::fixtures::memory_injection::MemoryInjection::new(
+            service,
+            port::Scope {
+                namespace: "user".into(),
+                id: "u1".into(),
+            },
+        )
+        .with_organization("acme"),
     );
-    extension.organization_id = Some("acme".into());
-    builder.shared_mut().memory = crate::runtime::wiring::MemoryWiring {
-        client: Some(Arc::new(extension.client().unwrap())),
-        extension: Some(extension),
-        usable: true,
-        ..Default::default()
-    };
     let runtime = crate::fixtures::initial_runtime(&builder);
     let session = builder.create_session(&runtime).unwrap();
     let runner = builder.build_runner(&session, &runtime).await.unwrap();
@@ -148,10 +144,14 @@ async fn remember_reaches_the_memory_service() {
     assert!(!user.metadata.contains_key("key"));
     assert_eq!(user.key.as_deref(), Some("name"));
     assert!(matches!(&user.content, port::Content::Text(text) if text == "hello"));
+    // The client narrows the context to the scope it writes.
+    assert_eq!(user.context.scopes.len(), 1);
     let workspace = &requests[1];
+    assert_eq!(workspace.context.scopes.len(), 1);
+    assert_eq!(workspace.context.scopes[0].namespace, "workspace");
     assert_eq!(
         workspace.context.write_scope,
-        Some(workspace.context.scopes[1].clone())
+        Some(workspace.context.scopes[0].clone())
     );
 }
 

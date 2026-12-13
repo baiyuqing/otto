@@ -41,6 +41,17 @@ impl port::MemoryService for RecallOnly {
     }
 }
 
+/// The grant a plugin source gets, over the scopes of [`context`].
+pub(super) fn grant() -> port::LearningGrant {
+    port::LearningGrant {
+        scopes: context().scopes,
+        input_classes: ["message", "tool_result", "explicit_memory"]
+            .map(String::from)
+            .to_vec(),
+        background: true,
+    }
+}
+
 pub(super) fn context() -> port::MemoryContext {
     let user = port::Scope {
         namespace: "user".into(),
@@ -105,7 +116,8 @@ impl port::MemoryService for RevisionedRecall {
 
 #[tokio::test]
 async fn recalled_items_carry_the_service_revision_or_none_without_a_reference() {
-    let client = Arc::new(crate::memory::client::Client::new(Arc::new(RevisionedRecall)).unwrap());
+    let client =
+        Arc::new(crate::memory::client::Client::new(Arc::new(RevisionedRecall), grant()).unwrap());
     let binding = ServiceBinding {
         client,
         context: context(),
@@ -134,7 +146,7 @@ async fn recalled_items_carry_the_service_revision_or_none_without_a_reference()
 #[tokio::test]
 async fn selected_readonly_service_recalls_and_exposes_only_memory_search() {
     let provider = Arc::new(RecallOnly::default());
-    let client = Arc::new(crate::memory::client::Client::new(provider.clone()).unwrap());
+    let client = Arc::new(crate::memory::client::Client::new(provider.clone(), grant()).unwrap());
     let binding = ServiceBinding {
         client: client.clone(),
         context: context(),
@@ -201,8 +213,9 @@ async fn selected_readonly_service_recalls_and_exposes_only_memory_search() {
 
 #[tokio::test]
 async fn selected_recall_enforces_host_budget_even_without_provider_token_count() {
-    let client =
-        Arc::new(crate::memory::client::Client::new(Arc::new(RecallOnly::default())).unwrap());
+    let client = Arc::new(
+        crate::memory::client::Client::new(Arc::new(RecallOnly::default()), grant()).unwrap(),
+    );
     let binding = ServiceBinding {
         client,
         context: context(),
@@ -222,14 +235,4 @@ async fn selected_recall_enforces_host_budget_even_without_provider_token_count(
         .unwrap();
     assert!(result.records.is_empty());
     assert_eq!(result.used_tokens, 0);
-}
-
-#[test]
-fn extensions_require_explicit_matching_mode_and_grant() {
-    let mut extension =
-        MemoryExtension::new(Arc::new(RecallOnly::default()), context().scopes[0].clone());
-    assert!(!extension.owned);
-    assert!(extension.validate().is_ok());
-    extension.mode = port::AuthorizationMode::DelegatedLearning;
-    assert!(extension.validate().is_err());
 }

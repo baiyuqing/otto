@@ -228,57 +228,6 @@ fn an_untrusted_package_gives_no_memory_tools_when_not_required() {
     });
 }
 
-struct InjectedService;
-
-#[async_trait::async_trait]
-impl otto_core::memory::MemoryService for InjectedService {
-    fn describe(&self) -> otto_core::memory::ServiceDescription {
-        let mut description = otto_core::memory::ServiceDescription::new("injected".into());
-        description
-            .capabilities
-            .push(otto_core::memory::Capability::new(
-                otto_core::memory::Operation::Recall,
-            ));
-        description
-    }
-    async fn recall(
-        &self,
-        _: &otto_core::memory::RecallRequest,
-        _: &dyn otto_core::operation::OperationControl,
-    ) -> otto_core::memory::Result<otto_core::memory::RecallResult> {
-        Err(otto_core::memory::Error::new(
-            otto_core::memory::ErrorKind::Unsupported,
-        ))
-    }
-}
-
-#[test]
-fn an_injected_extension_with_a_plugin_backend_fails_startup() {
-    run(async {
-        let fixture = Fixture::new();
-        fixture.install(true, false);
-        let (url, _) = serve(vec![]);
-        let mut options = fixture.options(&url, &plugin_memory_config());
-        options.memory_extension = Some(otto_runtime::runtime::wiring::MemoryExtension::owned(
-            Arc::new(InjectedService),
-            otto_core::memory::Scope {
-                namespace: "user".into(),
-                id: "u1".into(),
-            },
-        ));
-        let result = Runtime::start(options).await;
-        let error = match result {
-            Ok(_) => panic!("startup must fail"),
-            Err(error) => format!("{error} {error:?}"),
-        };
-        assert!(
-            error.contains("cannot be combined with backend = \"plugin:memfix\""),
-            "{error}"
-        );
-        assert!(fixture.operations().is_empty());
-    });
-}
-
 /// Two turns over a package whose recalled record has a reference. The record
 /// is `active` during the first turn and `state` (with `replacement_id`)
 /// before the second. Returns the text of the first and second provider

@@ -158,7 +158,7 @@ pub async fn run(
     cancel: &CancellationToken,
     terminate: &super::terminate::Terminate,
 ) -> i32 {
-    run_with_extensions(
+    run_process(
         args,
         stdin,
         stdout,

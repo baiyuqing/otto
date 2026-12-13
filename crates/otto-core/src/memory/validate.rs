@@ -227,7 +227,7 @@ impl RecallResult {
 impl ServiceDescription {
     pub fn validate(&self) -> Result<()> {
         id(&self.identity)?;
-        require(self.version == 1 && self.capabilities.len() <= 11)?;
+        require(self.version == 1 && self.capabilities.len() <= 6)?;
         let mut operations = HashSet::new();
         for capability in &self.capabilities {
             require(operations.insert(capability.operation))?;
@@ -247,20 +247,9 @@ impl ServiceDescription {
             require(capability.effects.len() <= 3)?;
             if matches!(
                 capability.operation,
-                Operation::Recall
-                    | Operation::Inspect
-                    | Operation::Lifecycle
-                    | Operation::OperationStatus
+                Operation::Recall | Operation::Inspect | Operation::Lifecycle
             ) {
                 require(capability.effects.is_empty())?;
-            }
-            if capability.operation == Operation::Prepare {
-                require(
-                    capability
-                        .effects
-                        .iter()
-                        .all(|effect| *effect == Effect::StoreEvidence),
-                )?;
             }
         }
         require(operations.contains(&Operation::Recall))
@@ -408,115 +397,6 @@ impl LifecycleResult {
         Ok(())
     }
 }
-impl FeedbackRequest {
-    pub fn validate(&self, service: &str) -> Result<()> {
-        request(&self.context, &self.request_id)?;
-        require(!self.references.is_empty())?;
-        count(&self.references)?;
-        for reference in &self.references {
-            reference.validate(&self.context, service)?;
-        }
-        Ok(())
-    }
-}
-impl MutatingRequest {
-    pub fn context(&self) -> &MemoryContext {
-        match self {
-            Self::Observe(r) => &r.context,
-            Self::Remember(r) => &r.context,
-            Self::Forget(r) => &r.context,
-            Self::Feedback(r) => &r.context,
-        }
-    }
-    pub fn operation(&self) -> Operation {
-        match self {
-            Self::Observe(_) => Operation::Observe,
-            Self::Remember(_) => Operation::Remember,
-            Self::Forget(_) => Operation::Forget,
-            Self::Feedback(_) => Operation::Feedback,
-        }
-    }
-    pub fn validate(&self, service: &str) -> Result<()> {
-        match self {
-            Self::Observe(r) => r.validate(),
-            Self::Remember(r) => r.validate(service),
-            Self::Forget(r) => r.validate(service),
-            Self::Feedback(r) => r.validate(service),
-        }
-    }
-}
-impl PrepareRequest {
-    pub fn validate(&self, service: &str) -> Result<()> {
-        self.operation.validate(service)
-    }
-}
-impl PreparedChanges {
-    pub fn validate(&self, request: &PrepareRequest, service: &str) -> Result<()> {
-        request.validate(service)?;
-        require(&self.context == request.operation.context())?;
-        self.validate_snapshot(request.operation.context(), service)
-    }
-
-    /// Checks a persisted projection against current host-established
-    /// authority. A human applying a model preparation may have a different
-    /// origin or session; that transition must be authorized by the host.
-    /// This validates data binding, not approval or snapshot authenticity.
-    pub fn validate_snapshot(&self, context: &MemoryContext, service: &str) -> Result<()> {
-        context.validate()?;
-        self.context.validate()?;
-        id(service)?;
-        id(&self.reference)?;
-        if self.context.principal != context.principal {
-            return Err(Error::new(ErrorKind::Unauthorized));
-        }
-        for scope in &self.context.scopes {
-            context.validate_scope(scope)?;
-        }
-        count(&self.changes)?;
-        unique(&self.effects)?;
-        require(self.effects.len() <= 3)?;
-        require(self.changes.is_empty() || self.effects.contains(&Effect::ChangeMemory))?;
-        let mut bytes = 0;
-        for change in &self.changes {
-            self.context.validate_scope(&change.scope)?;
-            context.validate_scope(&change.scope)?;
-            sources(&change.sources)?;
-            projection_metadata(&change.metadata)?;
-            if let Some(target) = &change.target {
-                target.validate(&self.context, service)?;
-                require(target.scope == change.scope)?;
-            }
-            match change.action {
-                ChangeAction::Create => {
-                    require(change.target.is_none() && change.content.is_some())?
-                }
-                ChangeAction::Update | ChangeAction::Supersede | ChangeAction::Correct => {
-                    require(change.target.is_some() && change.content.is_some())?
-                }
-                ChangeAction::Forget | ChangeAction::Retract | ChangeAction::NeedsReview => {
-                    require(change.target.is_some() && change.content.is_none())?
-                }
-            }
-            if let Some(content) = &change.content {
-                content.validate()?;
-                bytes += content.byte_len();
-            }
-        }
-        require(bytes <= MAX_BATCH_BYTES)
-    }
-}
-impl ApplyRequest {
-    pub fn validate(&self) -> Result<()> {
-        request(&self.context, &self.request_id)?;
-        id(&self.preparation)
-    }
-}
-impl OperationStatusRequest {
-    pub fn validate(&self) -> Result<()> {
-        self.context.validate()?;
-        id(&self.operation_ref)
-    }
-}
 impl Receipt {
     /// A successful submission is not proof of the requested forgetting
     /// guarantee. Levels are exact declarations, not an inferred hierarchy.
@@ -537,7 +417,6 @@ impl Receipt {
         context.validate()?;
         id(&self.request_id)?;
         require(self.request_id == request_id)?;
-        optional_id(&self.operation_ref)?;
         count(&self.items)?;
         for outcome in &self.items {
             if let Some(reference) = &outcome.reference {

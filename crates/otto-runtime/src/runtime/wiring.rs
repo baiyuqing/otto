@@ -5,8 +5,8 @@
 //!
 //! Three properties of this wiring:
 //!
-//! - Memory comes only from a plugin memory source or an injected
-//!   [`MemoryExtension`]. With neither, there is no memory.
+//! - Memory comes only from a plugin memory source. With no
+//!   `backend = "plugin:<package>"` there is no memory.
 //! - The memory binding is created last, after the provider client, so there
 //!   is no failure left to unwind.
 //! - Tools are boxed and cannot be cloned, so the sub-agent runner gets its
@@ -53,83 +53,6 @@ use crate::tool::skill::SkillTool;
 const SECRETS_EXCEED_REDACTION_LIMITS: &str =
     "secret values exceed the redaction limits (64 values, 8 KiB each, 16 KiB total)";
 
-/// A memory service a host embeds in place of a plugin memory source. It
-/// lives on `Shared`, so every `Builder` a process loads reads the same
-/// service. The workspace scope stays on `Builder` (`Builder::for_workspace`),
-/// since it is derived from that workspace's own path.
-#[derive(Clone)]
-pub struct MemoryExtension {
-    pub organization_id: Option<String>,
-    pub service: Arc<dyn otto_core::memory::MemoryService>,
-    pub user_scope: otto_core::memory::Scope,
-    pub mode: otto_core::memory::AuthorizationMode,
-    pub learning_grant: Option<otto_core::memory::LearningGrant>,
-    /// Explicit provider shutdown ownership. Borrowed services remain open when Otto closes.
-    pub owned: bool,
-}
-
-impl MemoryExtension {
-    /// Borrows a shared provider in reviewed mode. Otto closes only its local client.
-    pub fn new(
-        service: Arc<dyn otto_core::memory::MemoryService>,
-        user_scope: otto_core::memory::Scope,
-    ) -> Self {
-        Self {
-            organization_id: None,
-            service,
-            user_scope,
-            mode: otto_core::memory::AuthorizationMode::ReviewedChanges,
-            learning_grant: None,
-            owned: false,
-        }
-    }
-
-    /// Transfers shutdown responsibility to one Otto host. Do not transfer the same provider to multiple hosts.
-    pub fn owned(
-        service: Arc<dyn otto_core::memory::MemoryService>,
-        user_scope: otto_core::memory::Scope,
-    ) -> Self {
-        Self {
-            owned: true,
-            ..Self::new(service, user_scope)
-        }
-    }
-
-    pub fn with_learning(mut self, grant: otto_core::memory::LearningGrant) -> Self {
-        self.mode = otto_core::memory::AuthorizationMode::DelegatedLearning;
-        self.learning_grant = Some(grant);
-        self
-    }
-
-    pub fn validate(&self) -> otto_core::memory::Result<()> {
-        self.user_scope.validate()?;
-        if self
-            .organization_id
-            .as_deref()
-            .is_some_and(|id| !otto_core::memory::valid_opaque_id(id, 128))
-        {
-            return Err(otto_core::memory::Error::new(
-                otto_core::memory::ErrorKind::InvalidInput,
-            ));
-        }
-        self.client().map(|_| ())
-    }
-
-    pub(crate) fn client(&self) -> otto_core::memory::Result<crate::memory::client::Client> {
-        use otto_core::memory::{AuthorizationMode, Error, ErrorKind};
-        let client = match (self.mode, &self.learning_grant) {
-            (AuthorizationMode::ReviewedChanges, None) => {
-                crate::memory::client::Client::new(self.service.clone())
-            }
-            (AuthorizationMode::DelegatedLearning, Some(grant)) => {
-                crate::memory::client::Client::with_learning(self.service.clone(), grant.clone())
-            }
-            _ => Err(Error::new(ErrorKind::InvalidInput)),
-        }?;
-        Ok(client.with_provider_shutdown(self.owned))
-    }
-}
-
 /// The `[memory] backend = "plugin:<package>"` selection.
 #[derive(Clone, Debug)]
 pub struct PluginMemorySelection {
@@ -138,11 +61,9 @@ pub struct PluginMemorySelection {
     pub require_encryption: bool,
 }
 
-/// The memory source of one process. With no extension and no plugin there is
-/// no memory.
+/// The memory source of one process. With no plugin there is no memory.
 #[derive(Clone, Default)]
 pub struct MemoryWiring {
-    pub extension: Option<MemoryExtension>,
     /// Set when a plugin package is the memory source. The client is built
     /// for each runner, not at startup.
     pub plugin: Option<PluginMemorySelection>,
@@ -152,15 +73,20 @@ pub struct MemoryWiring {
     pub usable: bool,
     pub recall_limit: i64,
     pub recall_token_budget: i64,
+    /// Set only by `fixtures` when a test injects a memory service: the user
+    /// scope that replaces the default one. No production path sets it.
+    pub(crate) user_scope_override: Option<otto_core::memory::Scope>,
+    /// Set only by `fixtures`: the organization of an injected memory
+    /// service. A plugin source has no organization.
+    pub(crate) organization_id: Option<String>,
 }
 
 impl MemoryWiring {
-    /// The user scope of the memory context: the extension's, else the fixed
-    /// default scope of a plugin source.
+    /// The user scope of the memory context: the fixed default scope of a
+    /// plugin source.
     pub fn user_scope(&self) -> otto_core::memory::Scope {
-        self.extension
-            .as_ref()
-            .map(|extension| extension.user_scope.clone())
+        self.user_scope_override
+            .clone()
             .unwrap_or_else(|| otto_core::memory::Scope {
                 namespace: "user".into(),
                 id: "default".into(),

@@ -38,7 +38,7 @@ impl PluginFixture {
         remember.supports_delegated_learning = true;
         description.capabilities = vec![recall, remember];
         let receipt = |id: &str| {
-            json!({"result": {"request_id": id, "operation_ref": null,
+            json!({"result": {"request_id": id,
                 "admission": "acknowledged", "completion": "complete",
                 "visibility": "unknown", "forget_coverage": null,
                 "items": [{"reference": null, "state": "applied", "reason": null}]}})
@@ -153,7 +153,6 @@ async fn trusted_package_gives_a_delegated_learning_client() {
         )
     });
     assert!(warnings.is_empty());
-    assert_eq!(client.mode(), port::AuthorizationMode::DelegatedLearning);
     assert_eq!(client.describe().identity, "plugin-fixture");
 }
 

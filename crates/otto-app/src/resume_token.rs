@@ -7,7 +7,7 @@
 //! may inherit it. [`capture`] reads the variable and removes it from the
 //! process environment before any thread exists, which covers every spawn
 //! site without auditing each one. The value is kept in a process-wide cell
-//! because [`crate::run::run`] and `run_with_extensions` take their
+//! because [`crate::run::run`] and `run_process` take their
 //! environment as a list of entries and are public entry points; adding a
 //! parameter for the token would change both signatures and every caller.
 

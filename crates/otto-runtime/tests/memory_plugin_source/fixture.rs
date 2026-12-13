@@ -69,7 +69,6 @@ fn description(lifecycle: &Lifecycle) -> ServiceDescription {
 fn receipt() -> Receipt {
     Receipt {
         request_id: "__REQUEST_ID__".into(),
-        operation_ref: None,
         admission: Admission::Acknowledged,
         completion: Completion::Complete,
         visibility: Visibility::Unknown,
@@ -240,7 +239,7 @@ impl Fixture {
                 ("PATH".to_string(), "/usr/bin:/bin".to_string()),
                 ("TEST_KEY".to_string(), "offline-placeholder".to_string()),
             ],
-            memory_extension: None,
+            memory_injection: None,
         }
     }
 }

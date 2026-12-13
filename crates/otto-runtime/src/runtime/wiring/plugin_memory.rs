@@ -3,7 +3,7 @@
 use super::*;
 
 impl Builder {
-    /// The memory client of one runner. An injected extension
+    /// The memory client of one runner. A test-injected service
     /// shares the client opened at startup; a plugin source starts
     /// the package's memory command here, where the runner's plugin runtime
     /// exists. A failure is an error when the source is `required`, otherwise
@@ -59,7 +59,7 @@ impl Builder {
             background: true,
         };
         let guard = crate::memory::guard::content_guard(&self.secret_values(Some(runtime)))?;
-        let client = crate::memory::client::Client::with_learning(Arc::new(source), grant)
+        let client = crate::memory::client::Client::new(Arc::new(source), grant)
             .and_then(|client| client.with_guard(Arc::new(guard)))
             .map_err(|error| error.to_string())?;
         if selection.require_encryption && client.describe().encryption_at_rest != Some(true) {

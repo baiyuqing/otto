@@ -35,7 +35,6 @@ impl port::MemoryService for ObserveRecorder {
         self.requests.lock().unwrap().push(request.clone());
         Ok(port::Receipt {
             request_id: request.request_id.clone(),
-            operation_ref: None,
             admission: port::Admission::Acknowledged,
             completion: port::Completion::Complete,
             visibility: port::Visibility::Ready,
@@ -63,15 +62,14 @@ fn learning_binding() -> (ServiceBinding, Arc<ObserveRecorder>) {
         Box::new(crate::memory::guard::DefaultGuard),
         Box::new(exact),
     ]);
-    let client = crate::memory::client::Client::with_learning(service.clone(), grant)
+    let client = crate::memory::client::Client::new(service.clone(), grant)
         .unwrap()
         .with_guard(Arc::new(guard))
         .unwrap();
-    let observes = client.mode() == port::AuthorizationMode::DelegatedLearning;
     let binding = ServiceBinding {
         client: Arc::new(client),
         context: selected_context(),
-        observes,
+        observes: true,
         closed: AtomicBool::new(false),
     };
     (binding, service)
@@ -257,17 +255,4 @@ async fn batches_stay_within_the_content_byte_limit() {
         .map(|batch| batch.iter().map(|o| o.content.byte_len()).sum::<usize>())
         .collect();
     assert_eq!(sizes, [32 * 8 * 1024, 8 * 8 * 1024]);
-}
-
-#[tokio::test]
-async fn a_reviewed_mode_client_does_not_observe_turns() {
-    let client = crate::memory::client::Client::new(Arc::new(ObserveRecorder::default())).unwrap();
-    let observes = client.mode() == port::AuthorizationMode::DelegatedLearning;
-    let binding = ServiceBinding {
-        client: Arc::new(client),
-        context: selected_context(),
-        observes,
-        closed: AtomicBool::new(false),
-    };
-    assert!(!binding.observes_turns());
 }

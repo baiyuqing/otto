@@ -8,6 +8,7 @@
 //! shipped build. `test-support` implies `fault-injection`, because the
 //! scripted provider runs on `otto_faults::http`.
 
+pub mod memory_injection;
 pub mod plugin_package;
 pub mod provider_http;
 pub mod runtime_session;
@@ -20,7 +21,6 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use otto_core::config::File;
-use otto_core::config::memory::MemoryRuntime;
 use otto_core::config::providers::{ModelEntry, ProviderEntry};
 use otto_core::config::resolve::{Overrides, Runtime};
 use otto_core::model::{Block, BlockType, Message, Role};
@@ -315,34 +315,7 @@ pub async fn controller_with_memory_service(
     Controller::new(builder, true, session, runner, info)
 }
 
-/// Gives `builder` an injected memory service as a host would, with the
-/// workspace scope of `workspace`.
-pub fn wire_memory_service(
-    builder: &mut Builder,
-    workspace: &Path,
-    service: Arc<dyn otto_core::memory::MemoryService>,
-) {
-    let extension = crate::runtime::wiring::MemoryExtension::new(
-        service,
-        otto_core::memory::Scope {
-            namespace: "user".into(),
-            id: "fixture-user".into(),
-        },
-    );
-    builder.shared_mut().memory = crate::runtime::wiring::MemoryWiring {
-        client: Some(Arc::new(extension.client().expect("memory client"))),
-        extension: Some(extension),
-        plugin: None,
-        usable: true,
-        recall_limit: 8,
-        recall_token_budget: 1000,
-    };
-    builder.workspace_scope = crate::runtime::wiring::workspace_memory_scope(
-        &MemoryRuntime::default(),
-        &workspace.to_string_lossy(),
-    )
-    .expect("workspace scope");
-}
+pub use memory_injection::wire_memory_service;
 
 pub fn write_skill(root: &Path, name: &str, description: &str, body: &str) {
     let directory = root.join(".otto").join("skills").join(name);

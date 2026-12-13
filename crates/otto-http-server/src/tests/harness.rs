@@ -75,7 +75,7 @@ pub(super) struct HarnessOptions {
     /// `[server].event_retention` for the harness's server. `None` (the
     /// default) keeps every segment.
     pub(super) event_retention: Option<Duration>,
-    /// Wires this memory service into every session as an injected extension.
+    /// Wires this memory service into every session through `fixtures::wire_memory_service`.
     pub(super) memory_service: Option<Arc<dyn otto_core::memory::MemoryService>>,
 }
 

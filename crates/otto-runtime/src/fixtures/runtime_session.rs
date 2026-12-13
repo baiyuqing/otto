@@ -18,13 +18,13 @@ use otto_core::config::resolve::Runtime as ResolvedRuntime;
 use otto_core::memory::{MemoryContext, Origin};
 use tokio_util::sync::CancellationToken;
 
+use super::memory_injection::{MemoryInjection, open_injected_memory};
 use crate::app::Controller;
 use crate::app::approval::{ApprovalDecision, ApprovalRequest, Step, Stop};
 use crate::memory::client::Client;
 use crate::runtime::builder::{Builder, resolve_initial_runtime};
 use crate::runtime::sandbox_switch::SandboxReloader;
 use crate::runtime::startup::{self, WorkspaceSandbox};
-use crate::runtime::wiring::MemoryExtension;
 use crate::sandbox::control::SandboxControl;
 
 /// What [`Runtime::start`] builds the runtime from.
@@ -33,8 +33,8 @@ pub struct Options {
     pub workspace: PathBuf,
     /// The environment snapshot; `HOME` selects the config file.
     pub environment: Vec<(String, String)>,
-    /// A memory service the test supplies instead of the configured one.
-    pub memory_extension: Option<MemoryExtension>,
+    /// A memory service the test supplies instead of a plugin source.
+    pub memory_injection: Option<MemoryInjection>,
 }
 
 /// A workspace opened after startup, with the reloader of its sandbox.
@@ -77,7 +77,7 @@ impl Runtime {
             .collect();
         let started = start(
             StartOptions {
-                memory_extension: options.memory_extension,
+                memory_injection: options.memory_injection,
                 host_entries,
                 config_path: String::new(),
                 explicit_config: false,
@@ -270,7 +270,7 @@ impl Session {
 }
 
 struct StartOptions {
-    pub memory_extension: Option<MemoryExtension>,
+    pub memory_injection: Option<MemoryInjection>,
     pub host_entries: Vec<Vec<u8>>,
     pub config_path: String,
     pub explicit_config: bool,
@@ -316,7 +316,6 @@ async fn start(
     let prepared = startup::prepare_workspace(&loaded, &workspace_path)?;
     let composed = startup::compose(
         startup::ComposeOptions {
-            memory_extension: options.memory_extension,
             sandbox_driver_override: None,
             no_session: false,
             passphrase_transcripts: false,
@@ -353,9 +352,15 @@ async fn start(
         let _ = sandbox.control.close().await;
         return Err(crate::runtime::SESSION_OPERATION_UNAVAILABLE.to_string());
     }
-    if let Err(message) =
-        startup::open_memory(&mut builder, &prepared.memory_config, &runtime, true)
-    {
+    let memory = startup::open_memory(&mut builder, &prepared.memory_config, true).and_then(|()| {
+        match &options.memory_injection {
+            Some(injection) => {
+                open_injected_memory(&mut builder, &prepared.memory_config, &runtime, injection)
+            }
+            None => Ok(()),
+        }
+    });
+    if let Err(message) = memory {
         let _ = sandbox.control.close().await;
         return Err(message);
     }
@@ -407,7 +412,7 @@ mod tests {
 
         let started = start(
             StartOptions {
-                memory_extension: None,
+                memory_injection: None,
                 host_entries: vec![
                     format!("HOME={}", home.to_string_lossy()).into_bytes(),
                     b"ALPHA_KEY=sk-alpha".to_vec(),

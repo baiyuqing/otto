@@ -252,7 +252,13 @@ async fn a_timeout_is_unknown_for_effects_and_unavailable_for_reads() {
         kind(service.remember(&remember_request(), &token).await),
         ErrorKind::OutcomeUnknown
     );
-    let client = crate::memory::client::Client::new(Arc::new(service)).expect("valid plugin");
+    let grant = otto_core::memory::LearningGrant {
+        scopes: memory_context().scopes,
+        input_classes: vec!["explicit_memory".into()],
+        background: false,
+    };
+    let client =
+        crate::memory::client::Client::new(Arc::new(service), grant).expect("valid plugin");
     for reason in [
         otto_core::memory::ErrorDiagnostic::Timeout,
         otto_core::memory::ErrorDiagnostic::Cancelled,

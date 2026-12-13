@@ -8,6 +8,7 @@ use crate::Controller;
 /// The result of looking up the shared approval record of a turn's approval
 /// request.
 #[derive(Debug, Clone, PartialEq)]
+#[allow(clippy::large_enum_variant)] // one short-lived value per approval request
 pub enum SharedApproval {
     /// The approval service has no record for the request id in this
     /// session's scope. The frontend asks a human without a shared record.

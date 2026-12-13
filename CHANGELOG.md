@@ -205,6 +205,10 @@ See the [user manual](docs/user-manual.md) for current behavior and the
   listing follows `/v1/models` pagination instead of stopping at the first 20
   models.
 
+- Opening a new database file from several threads or processes at once no
+  longer fails with "writer busy". The switch to WAL mode now retries
+  SQLITE_BUSY for up to 5 seconds, which the SQLite busy timeout does not cover.
+
 - During a turn, Enter in the local TUI now sends guidance to the current
   turn, matching `--attach`. Use `/queue <message>` in either TUI for a
   separate turn.

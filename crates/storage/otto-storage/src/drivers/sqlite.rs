@@ -15,7 +15,7 @@ use std::sync::{
     Arc, Mutex, MutexGuard,
     atomic::{AtomicBool, Ordering},
 };
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 mod row_stream;
 #[cfg(test)]
@@ -28,6 +28,10 @@ mod statement_boundary_tests;
 const BUSY_SNAPSHOT: i32 = 517;
 const CONSTRAINT_PRIMARYKEY: i32 = 1555;
 const CONSTRAINT_UNIQUE: i32 = 2067;
+
+/// How long `enable_wal` retries SQLITE_BUSY. Equals rusqlite's default busy timeout.
+const WAL_SWITCH_TIMEOUT: Duration = Duration::from_secs(5);
+const WAL_SWITCH_RETRY_INTERVAL: Duration = Duration::from_millis(10);
 
 #[derive(Debug, Default)]
 pub struct SqliteDriver;
@@ -88,12 +92,7 @@ impl SqlDriver for SqliteDriver {
         let inner = rusqlite::Connection::open_with_flags(path, flags).map_err(map_error)?;
         if !options.read_only {
             if path != ":memory:" {
-                let mode: String = inner
-                    .query_row("PRAGMA journal_mode=WAL", [], |row| row.get(0))
-                    .map_err(map_error)?;
-                if !mode.eq_ignore_ascii_case("wal") {
-                    return Err(Error::Unavailable);
-                }
+                enable_wal(&inner)?;
             }
             inner
                 .execute_batch("PRAGMA synchronous=FULL; PRAGMA foreign_keys=ON")
@@ -105,6 +104,32 @@ impl SqlDriver for SqliteDriver {
                 poisoned: AtomicBool::new(false),
             }),
         }))
+    }
+}
+
+/// Switches the database file to WAL mode.
+///
+/// A new file starts in rollback-journal mode, and the switch needs an
+/// exclusive lock. When several connections hold a SHARED lock and each asks
+/// to upgrade, SQLite returns SQLITE_BUSY immediately without calling the busy
+/// handler (waiting could deadlock), so the busy timeout does not apply. Once
+/// one connection has switched the file, the mode is stored in the file and
+/// later `PRAGMA journal_mode=WAL` statements need no exclusive lock. This
+/// function therefore retries only SQLITE_BUSY, until `WAL_SWITCH_TIMEOUT`.
+fn enable_wal(connection: &rusqlite::Connection) -> Result<()> {
+    let deadline = Instant::now() + WAL_SWITCH_TIMEOUT;
+    loop {
+        match connection.query_row("PRAGMA journal_mode=WAL", [], |row| row.get::<_, String>(0)) {
+            Ok(mode) if mode.eq_ignore_ascii_case("wal") => return Ok(()),
+            Ok(_) => return Err(Error::Unavailable),
+            Err(rusqlite::Error::SqliteFailure(failure, _))
+                if failure.code == rusqlite::ErrorCode::DatabaseBusy
+                    && Instant::now() < deadline =>
+            {
+                std::thread::sleep(WAL_SWITCH_RETRY_INTERVAL);
+            }
+            Err(error) => return Err(map_error(error)),
+        }
     }
 }
 
@@ -296,5 +321,33 @@ mod tests {
         assert!(SqliteDriver.open(&path, options).is_err());
         assert!(!path.exists());
         assert!(!directory.path().join("missing.db-wal").exists());
+    }
+
+    #[test]
+    fn concurrent_opens_of_a_new_database_all_succeed_in_wal_mode() {
+        const THREADS: usize = 8;
+        let directory = tempfile::tempdir().unwrap();
+        for round in 0..20 {
+            let path = directory.path().join(format!("round-{round}.db"));
+            let barrier = std::sync::Barrier::new(THREADS);
+            std::thread::scope(|scope| {
+                let handles: Vec<_> = (0..THREADS)
+                    .map(|_| {
+                        scope.spawn(|| {
+                            barrier.wait();
+                            SqliteDriver.open(&path, OpenOptions::default()).map(|_| ())
+                        })
+                    })
+                    .collect();
+                for handle in handles {
+                    handle.join().unwrap().unwrap();
+                }
+            });
+            let connection = rusqlite::Connection::open(&path).unwrap();
+            let mode: String = connection
+                .query_row("PRAGMA journal_mode", [], |row| row.get(0))
+                .unwrap();
+            assert!(mode.eq_ignore_ascii_case("wal"), "round {round}: {mode}");
+        }
     }
 }

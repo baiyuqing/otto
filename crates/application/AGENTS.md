@@ -29,7 +29,7 @@ and [package contracts](../../docs/development/architecture.md#package-boundarie
   `otto serve` client, the HTTP server, the ACP frontends, the terminal UI
   and the `otto` binary live in [otto-http-client](../http-client/AGENTS.md),
   [otto-http-server](../http-server/AGENTS.md), [otto-acp](../acp/AGENTS.md)
-  and [otto-cli](../cli/AGENTS.md); dependencies run one way and none of
+  [otto-tui](../tui/AGENTS.md) and [otto-cli](../cli/AGENTS.md); dependencies run one way and none of
   them is imported by `otto-application`. The agent loop, the configuration schema
   and the turn event schema live in [otto-agent](../agent/AGENTS.md),
   [otto-config](../config/AGENTS.md) and

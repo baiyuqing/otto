@@ -2,7 +2,7 @@
 
 `otto-http-client` is the typed Rust client used by frontends to call `otto serve` over its Unix socket. It exposes session, turn/SSE, status, approval, task, timer, sandbox and MCP operations.
 
-**Non-goals:** it is not the server or route owner (see [`../http-server/README.md`](../http-server/README.md)); it does not own CLI or TUI behavior. It must not depend on `otto-http-server`, `otto-acp` or `otto-cli`. The current consumers include the TUI attach mode and ACP attach relay.
+**Non-goals:** it is not the server or route owner (see [`../http-server/README.md`](../http-server/README.md)); it does not own CLI or TUI behavior. It must not depend on `otto-http-server`, `otto-acp`, `otto-tui` or `otto-cli`. The current consumers include the TUI attach mode and ACP attach relay.
 
 ## Modules
 

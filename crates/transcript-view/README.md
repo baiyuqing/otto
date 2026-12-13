@@ -17,9 +17,9 @@ The crate is I/O-free: no clock, filesystem, network, process or environment acc
 
 ## Boundaries
 
-- Dependents: `otto-acp` (ACP updates), `otto-cli` (the attached terminal client and the REPL) and `otto-subagent` (`format_args_compact` renders the arguments of a child's tool calls in `task_steps`). The terminal's own entry model for in-process turns is `otto-cli`'s `tui::entries`, which reads native `Message` and `Event` values instead.
+- Dependents: `otto-acp` (ACP updates), `otto-tui` (the attached terminal client and the REPL) and `otto-subagent` (`format_args_compact` renders the arguments of a child's tool calls in `task_steps`). The terminal's own entry model for in-process turns is `otto-tui`'s `tui::entries`, which reads native `Message` and `Event` values instead.
 - The crate reads events but does not define them. A change to the serialized event belongs in [`otto-events`](../events/README.md).
 
 ## Verification
 
-Run `cargo test -p otto-transcript-view`. `tests/io_boundary.rs` fails on filesystem, process, network, environment, stdio and clock access outside `#[cfg(test)]`. A change to a display item also needs `cargo test -p otto-cli -p otto-acp`.
+Run `cargo test -p otto-transcript-view`. `tests/io_boundary.rs` fails on filesystem, process, network, environment, stdio and clock access outside `#[cfg(test)]`. A change to a display item also needs `cargo test -p otto-tui -p otto-acp`.

@@ -18,7 +18,7 @@
 - Dependencies: `otto-core` and external crates (`async-trait`, `chrono`, `regex`, `serde`, `serde_json`, `sha2`, `thiserror`). It never imports `otto-session`, `otto-agent` or a crate above them.
 - `otto-core` does not import this crate. The items that core contracts reference stay in `otto-core`: `session_error::SessionError` and `OperationFactError` (carried by `AgentError`), `remote_compaction::RemoteCompaction` (carried by the provider request and response) and `redaction::RecallRedaction` (the trait `Session::citation_sources` takes, implemented by `otto-redact`).
 - `Session::citation_sources` takes `&dyn otto_core::redaction::RecallRedaction`, so this crate does not depend on `otto-redact`.
-- Dependents: `otto-agent`, `otto-session`, `otto-application`, `otto-schedule`, `otto-subagent`, `otto-session-tools`, `otto-events`, `otto-http-server`, `otto-http-client`, `otto-acp`, `otto-cli`.
+- Dependents: `otto-agent`, `otto-session`, `otto-application`, `otto-schedule`, `otto-subagent`, `otto-session-tools`, `otto-events`, `otto-http-server`, `otto-http-client`, `otto-acp`, `otto-tui`, `otto-cli`.
 
 ## The `conformance` feature
 

@@ -10,7 +10,7 @@
 ## Boundaries
 
 - Dependencies: `otto-tool`, `otto-core`, `otto-sandbox`, `otto-approval`, `otto-config`, `otto-config-store`, `otto-redact`, `otto-workspace` and external crates (`sha2`, `hex`, `thiserror`, `tokio`).
-- Dependents: `otto-application`, `otto-cli` and, in tests, `otto-http-server` and `otto-subagent`.
+- Dependents: `otto-application`, `otto-tui` and, in tests, `otto-http-server` and `otto-subagent`.
 - Tool names, input schemas and descriptions are the contract with the model, pinned by `otto-application/tests/definition_parity.rs` against `testdata/tool_definitions.jsonl`.
 - `BashApprovals` implements `otto_tool::approval::RevocableApprovals`, so the `approval_revoke` tool in `otto-tool` can withdraw a pending bash approval without depending on this crate.
 - The `test-support` feature exposes the test-only `BashTool::new`. It is off in shipped builds.

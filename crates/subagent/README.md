@@ -16,7 +16,7 @@
 ## Boundaries
 
 - Dependencies: `otto-tool` (the `Tool` trait and registry), `otto-session-tools` (`session_info` and the scratch directory helper), `otto-skill` (skills, prompt helpers), `otto-plugin` (hooks runtime), `otto-approval`, `otto-sandbox`, `otto-session`, `otto-workspace`, `otto-usage` (the `Collector` that records child usage), `otto-deadline`, `otto-transcript-view` (`format_args_compact` renders the arguments of a child's tool calls), `otto-agent`, `otto-core`, `otto-transcript`, `otto-turn-limits` (the shared session budget), `otto-random`, `otto-redact` and the lower crates. It never imports `otto-application` or a frontend crate.
-- Dependents: `otto-application` (assembles the `Runner`, the registry and the tools for a session), `otto-http-server`, `otto-http-client`, `otto-acp`, `otto-cli`.
+- Dependents: `otto-application` (assembles the `Runner`, the registry and the tools for a session), `otto-http-server`, `otto-http-client`, `otto-acp`, `otto-tui`, `otto-cli`.
 - The runtime composition is in `otto-application` (`runtime::wiring`, `runtime::session_resources`). This crate takes everything it needs from `Config`: the provider, the parent tools, the session and mailbox builders as closures (`ChildSession`, `ChildMailbox`, `ParentFork`, `PromptFor`) and the shared `SessionBudgetCell`. The sidecar-backed child mailbox, `runtime::wiring::child_mailbox`, is built by `otto-application` and has its tests there.
 - An `AGENT.md` body is untrusted. It is appended to the child's system prompt under a fixed heading and can never widen the child's tool set beyond the parent's or reach the memory tools.
 - SQL is confined to `src/sqlite.rs`. `otto-application/tests/storage_boundary.rs` checks this.

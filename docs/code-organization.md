@@ -35,7 +35,7 @@ use this map for the owning crate, entry point and dependency direction.
 | HTTP routes and `otto serve` | [`otto-http-server`](../crates/http-server/AGENTS.md), `src/lib.rs` |
 | ACP stdio and attach | [`otto-acp`](../crates/acp/AGENTS.md), `src/lib.rs` |
 | Binary, commands, composition root | [`otto-cli`](../crates/cli/AGENTS.md), `src/run.rs` |
-| Terminal UI, REPL, login commands | [`otto-cli`](../crates/cli/AGENTS.md), `src/terminal/tui/mod.rs` |
+| Terminal UI, REPL, login commands | [`otto-tui`](../crates/tui/AGENTS.md), `src/tui/mod.rs` |
 | User/contributor documentation | [`docs`](../docs/AGENTS.md) |
 
 Crates import only dependencies lower in the Rust layers below. A crate using
@@ -99,7 +99,8 @@ Crate dependency edges (production dependencies between workspace crates):
 | `otto-http-client` | `otto-agent`, `otto-application`, `otto-approval`, `otto-core`, `otto-events`, `otto-http-transport`, `otto-mcp`, `otto-sandbox`, `otto-schedule`, `otto-session`, `otto-subagent`, `otto-transcript`, `otto-usage` |
 | `otto-http-server` | `otto-agent`, `otto-application`, `otto-approval`, `otto-config`, `otto-config-store`, `otto-core`, `otto-events`, `otto-fs`, `otto-http-transport`, `otto-log`, `otto-mcp`, `otto-process`, `otto-provider`, `otto-sandbox`, `otto-schedule`, `otto-session`, `otto-skill`, `otto-subagent`, `otto-transcript`, `otto-usage` |
 | `otto-acp` | `otto-agent`, `otto-application`, `otto-approval`, `otto-config`, `otto-core`, `otto-events`, `otto-fs`, `otto-http-client`, `otto-http-server`, `otto-log`, `otto-random`, `otto-sandbox`, `otto-schedule`, `otto-session`, `otto-subagent`, `otto-transcript`, `otto-transcript-view` |
-| `otto-cli` | `otto-acp`, `otto-agent`, `otto-application`, `otto-approval`, `otto-auth`, `otto-config`, `otto-config-store`, `otto-core`, `otto-delivery`, `otto-events`, `otto-fs`, `otto-herdr`, `otto-http-client`, `otto-http-server`, `otto-log`, `otto-mcp`, `otto-memory`, `otto-plugin`, `otto-process`, `otto-random`, `otto-redact`, `otto-sandbox`, `otto-schedule`, `otto-session`, `otto-shell-tool`, `otto-skill`, `otto-storage`, `otto-subagent`, `otto-tool`, `otto-transcript`, `otto-transcript-view`, `otto-usage`, `otto-workspace` |
+| `otto-tui` | `otto-agent`, `otto-application`, `otto-approval`, `otto-auth`, `otto-config`, `otto-config-store`, `otto-core`, `otto-events`, `otto-fs`, `otto-http-client`, `otto-log`, `otto-mcp`, `otto-sandbox`, `otto-schedule`, `otto-session`, `otto-shell-tool`, `otto-subagent`, `otto-transcript`, `otto-transcript-view` |
+| `otto-cli` | `otto-acp`, `otto-application`, `otto-approval`, `otto-auth`, `otto-config`, `otto-config-store`, `otto-core`, `otto-delivery`, `otto-fs`, `otto-herdr`, `otto-http-server`, `otto-log`, `otto-mcp`, `otto-memory`, `otto-plugin`, `otto-process`, `otto-random`, `otto-redact`, `otto-sandbox`, `otto-schedule`, `otto-session`, `otto-storage`, `otto-subagent`, `otto-tool`, `otto-transcript`, `otto-tui`, `otto-usage`, `otto-workspace` |
 
 `otto-faults` is test support, depending on `otto-fs` and `otto-storage` (and
 `otto-http-transport` in its own tests). It is linked only in tests or through
@@ -152,7 +153,8 @@ Crate dependency edges (production dependencies between workspace crates):
 | [`crates/http-client/`](../crates/http-client/README.md) | HTTP client of a running `otto serve`, used by the TUI `--attach` mode and by `otto-acp` | `src/lib.rs` (`otto_http_client::Client`) |
 | [`crates/http-server/`](../crates/http-server/README.md) | `otto serve` HTTP frontend: routes, listeners, TLS, workspaces, tasks, timers | `src/lib.rs` (`otto_http_server::Server`) |
 | [`crates/acp/`](../crates/acp/README.md) | ACP stdio and attach frontends | `src/lib.rs` |
-| [`crates/cli/`](../crates/cli/README.md) | The `otto` executable: command parsing, process lifecycle, composition root and the terminal frontend (`terminal/tui/`, and the REPL, login and slash commands in `terminal/cli/`) | `src/main.rs`, then `otto_cli::run` in `src/run.rs`, `src/terminal/tui/mod.rs`, `src/terminal/cli/repl.rs` |
+| [`crates/tui/`](../crates/tui/README.md) | The terminal user interface for an Otto session: the full-screen TUI, local and `--attach` (`tui/`), the line REPL, its slash commands and the login flows (`cli/`), and the OSC 7501 and 7577 terminal report encoders; depends on `otto-application` and `otto-http-client`, never on `otto-cli` | `src/tui/mod.rs`, `src/cli/repl.rs` |
+| [`crates/cli/`](../crates/cli/README.md) | The `otto` executable: command parsing, process lifecycle, subcommands, `otto serve` wiring and the composition root; calls `otto-tui` for the terminal interface | `src/main.rs`, then `otto_cli::run` in `src/run.rs` |
 | `chat-connector/` | Independent Go Telegram connector that communicates with Otto through ACP | `chat-connector/cmd/otto-connect/` and `chat-connector/internal/` |
 | `crates/workspace/src/identity.rs` | Persistent workspace identity, move history and state ownership; `admission.rs` admits a workspace path for `otto serve`, and delivery | `initialize`, `read`, `fork`, `admission::admit_workspace` |
 | `docs/` | User manual, contributor contracts, and retained design decisions | `user-manual.md`, `development.md`, and `specs/` |
@@ -160,7 +162,7 @@ Crate dependency edges (production dependencies between workspace crates):
 | `scripts/` | Build and development helpers invoked by the Makefile; `release.mjs` implements `make bump` and `make release-tag`, `license-check.mjs` implements `make license-check`, `otto.sh` is the `make run` launcher that turns `otto.env` into command-line options, and `otto-serve-connect.sh` supervises `otto serve` and an `otto-connect` that reaches it through `otto acp --attach` | `Makefile` |
 
 The root Cargo workspace contains `otto-core`, `otto-agent`, `otto-config`, `otto-events`, `otto-transcript-view`, `otto-fs`, `otto-process`, `otto-random`, `otto-workspace`, `otto-redact`, `otto-model-catalog`, `otto-turn-limits`, `otto-transcript`, `otto-sandbox`, `otto-auth`, `otto-provider`, `otto-http-transport`, `otto-storage`, `otto-usage`, `otto-deadline`, `otto-herdr`, `otto-log`, `otto-faults`, `otto-session`, `otto-config-store`, `otto-approval`, `otto-tool`, `otto-file-tools`, `otto-shell-tool`, `otto-web-tools`, `otto-session-tools`, `otto-model-tools`, `otto-mcp`, `otto-skill`, `otto-memory`, `otto-plugin`, `otto-delivery`, `otto-schedule`, `otto-subagent`, `otto-application`, `otto-http-client`,
-`otto-http-server`, `otto-acp` and `otto-cli`.
+`otto-http-server`, `otto-acp`, `otto-tui` and `otto-cli`.
 `chat-connector/` has its own build definition and is not a root workspace crate.
 
 ### Crate directories
@@ -175,10 +177,10 @@ The root Cargo workspace contains `otto-core`, `otto-agent`, `otto-config`, `ott
 ## Rust layers
 
 ```text
-otto-cli: `otto` binary, composition root, terminal frontend          (layer 14)
+otto-cli: `otto` binary, composition root                            (layer 14)
         │
         ▼
-otto-acp: ACP frontends                                               (layer 13)
+otto-acp: ACP frontends, otto-tui: terminal interface                 (layer 13)
      │
      ▼
 otto-http-server    otto-http-client                                  (layer 12)
@@ -266,9 +268,10 @@ sits below `otto-plugin` because a plugin package adds skills to the catalog, an
 `otto-plugin` imports it only in tests.
 `otto-http-client` and `otto-http-server` each depend on `otto-application`,
 `otto-sandbox`, `otto-core`, `otto-events` and `otto-mcp` (the `McpServer` row); `otto-acp` depends on `otto-application`,
-`otto-http-server` and `otto-http-client`; `otto-cli` depends on all of them. `otto-http-client` does
-not depend on `otto-http-server`, `otto-acp` or `otto-cli`, and
-`otto-http-server` does not depend on `otto-acp` or `otto-cli`.
+`otto-http-server` and `otto-http-client`; `otto-tui` depends on `otto-application` and
+`otto-http-client`; `otto-cli` depends on all of them. `otto-http-client` does
+not depend on `otto-http-server`, `otto-acp`, `otto-tui` or `otto-cli`, and
+`otto-http-server` does not depend on `otto-acp`, `otto-tui` or `otto-cli`. `otto-tui` does not depend on `otto-cli`.
 
 `otto-core` holds I/O-free contracts (traits and types).
 `otto-transcript` holds the transcript record model, its Pi v3 encoding and the
@@ -396,7 +399,7 @@ longest production-dependency path: `otto-core`, `otto-fs`, `otto-http-transport
 `otto-usage` 3, `otto-session` and `otto-transcript-view` 4, `otto-approval` 5, `otto-tool` 6, `otto-delivery`,
 `otto-file-tools`, `otto-mcp`, `otto-memory`, `otto-model-tools`, `otto-schedule`, `otto-session-tools`, `otto-shell-tool` and
 `otto-web-tools` 7, `otto-skill` 8, `otto-plugin` 9, `otto-subagent` 10,
-`otto-application` 11, `otto-http-client` and `otto-http-server` 12, `otto-acp` 13, `otto-cli` 14. A
+`otto-application` 11, `otto-http-client` and `otto-http-server` 12, `otto-acp` and `otto-tui` 13, `otto-cli` 14. A
 dependency must point to a strictly lower layer. The test fails when a member is
 missing from the table, when a table entry is not a member, or when an edge
 does not point down, and the message names the crate, the dependency and both
@@ -444,28 +447,36 @@ attach client mode, `dispatcher.rs` and `command.rs` route requests, and
 the composition root. Command modules: `acp`, `config_command`,
 `flags/`, `mcp/`,
 `panic_cleanup`, `plugin`, `run/`, `sandbox_setup`, `serve/`, `setup`, `storage`,
-`terminate`, `trust`, `workspace_command`, and `terminal/`, the
-terminal frontend. `terminal/tui/` is the TUI (see below). `terminal/cli/`
-holds `login`, `repl` and `repl_commands`, because `tui/` uses them, and
-`cli/mod.rs` also re-exports `app` as `controller` and
-`runtime::sandbox_switch`. `terminal/tui/attach` uses `otto-http-client`.
-`main` and `run` call
-`otto_cli::terminal::tui::{run_with_observer_bindings, attach}` and
-`otto_cli::terminal::cli::{login, repl}`.
-The crate depends on `otto-core`, `otto-application`, `otto-http-client`, `otto-http-server` and `otto-acp`. It owns the `[[bin]] name = "otto"` target.
+`terminate`, `trust` and `workspace_command`. The terminal frontend is in
+`otto-tui` (next section). `main` and `run` call
+`otto_tui::tui::{run_with_observer_bindings, attach}` and
+`otto_tui::cli::{login, repl}`.
+The crate depends on `otto-core`, `otto-application`, `otto-tui`, `otto-http-server` and `otto-acp`. It owns the `[[bin]] name = "otto"` target.
 
 Its integration tests in `crates/cli/tests/` drive the built binary or
 `otto_cli::run`: `acp_attach`, `acp_stdio`, `binary_e2e`,
 `binary_e2e_unconfined`, `serve_listen`, `sigkill`, `sigterm`,
-`tui_attach_pty`, `tui_pty`, `version`, `plugin_cli`, with
+`tui_attach_pty`, `tui_pty`, `tui_observer_pty`, `tui_queued_input_pty`,
+`tui_tool_rows`, `program_resume_pty`, `version`, `plugin_cli`, with
 support code in `binary_harness/`. Run one with
-`cargo test -p otto-cli --test <name>`. The terminal unit tests are beside the
-modules (`cargo test -p otto-cli --lib`), and `tests/tui_boundary.rs` guards the
-dependency directions inside `terminal/tui/`.
+`cargo test -p otto-cli --test <name>`.
+
+### `crates/tui`: the terminal interface
+
+`otto_tui::tui` is the full-screen TUI (see below) and `otto_tui::cli` holds
+`login`, `repl` and `repl_commands`, because `tui` uses them. `cli/mod.rs`
+also re-exports `app` as `controller` and `runtime::sandbox_switch`.
+`tui/attach` uses `otto-http-client`. `osc7501` and `osc7577` encode the
+program status and program resume reports, and `program_resume` is the
+frontend's use of the latter. The crate depends on `otto-application` and
+`otto-http-client` and never on `otto-cli`. Its unit tests are beside the
+modules (`cargo test -p otto-tui --lib`), and `tests/tui_boundary.rs` guards
+the dependency directions inside `tui/`. The PTY tests that drive the `otto`
+binary are in `crates/cli/tests/`.
 
 The other modules group native responsibilities:
 
-- **User entry points:** the terminal frontend (`terminal/tui/`, `terminal/cli/{login,repl,repl_commands}`) and the binary are in `otto-cli`. The HTTP server, ACP frontends and the `otto serve` client are in `otto-http-server`, `otto-acp` and `otto-http-client`.
+- **User entry points:** the terminal frontend (`tui/`, `cli/{login,repl,repl_commands}`) is in `otto-tui` and the binary is in `otto-cli`. The HTTP server, ACP frontends and the `otto serve` client are in `otto-http-server`, `otto-acp` and `otto-http-client`.
 - **Remote and external integrations:** the `otto-mcp` crate (MCP client), the `otto-plugin`, `otto-skill` and `otto-memory` crates (plugins, skills and the client of a memory plugin), the `otto-provider` crate (provider clients and wire codecs), the `otto-auth` crate (ChatGPT sign-in and credential storage), and
   the `otto-http-client` crate (the client for a running `otto serve`).
 - **Local state and reliability:** the `otto-approval` crate (shared authority), the `otto-session` crate (session files, writer lease), the `otto-workspace` crate (workspace identity marker), the `otto-config-store` crate (configuration files),
@@ -515,8 +526,8 @@ The other modules group native responsibilities:
   arithmetic for the provider clients), and `urlprivacy.rs` with its
   private parser `gourl.rs` in `otto-redact` (URL userinfo extraction for redaction and
   environment filtering).
-- **Terminal protocol encoders in `otto-cli`:** `terminal/osc7501.rs` (program
-  status reports) and `terminal/osc7577.rs` (program resume reports).
+- **Terminal protocol encoders in `otto-tui`:** `osc7501.rs` (program
+  status reports) and `osc7577.rs` (program resume reports).
 - **Cross-cutting native helpers:** `otto-http-transport` (`sse/`, and
   `tls_provider.rs`, which installs `ring` as the process-wide rustls crypto
   provider; every reqwest client is built through its `http_client_builder()`
@@ -576,14 +587,14 @@ is `otto-sandbox/src/workspace/confined.rs` (`Workspace`; the `.git` read-only l
 declared retry safety of every built-in tool is aggregated in
 `runtime/retry_safety.rs`. Keep session persistence append-only.
 
-The TUI (`crates/cli/src/terminal/tui/`) separates terminal interaction from feature behavior. `tui/features/`
+The TUI (`crates/tui/src/tui/`) separates terminal interaction from feature behavior. `tui/features/`
 contains injected presenters and the command catalog; `tui/interaction.rs`
 and its composer submodule hold shared terminal-independent controls;
 `tui/backend.rs` owns asynchronous requests and scope tickets;
 `tui/widgets.rs` and `tui/render.rs` draw views and application snapshots.
 Add an interactive feature by implementing a presenter and registering it in
 the catalog. Keep local and `--attach` input on the same composer, and return
-scoped replies through the backend contract. `crates/cli/tests/tui_boundary.rs`
+scoped replies through the backend contract. `crates/tui/tests/tui_boundary.rs`
 guards these dependency directions.
 
 Local TUI status projections (including input recovery, command receipts and

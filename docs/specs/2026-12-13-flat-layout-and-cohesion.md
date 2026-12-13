@@ -194,7 +194,7 @@
 | 7 | otto-extension 拆分：`skill`、`memory`、`plugin`。已完成，commit 7ef235a7（拆分和各 crate 的 README、AGENTS）、文档 commit 紧随其后 |
 | 8 | otto-delivery 拆分。已完成，commit 95537bc8（拆分和 `otto-schedule` 的 README、AGENTS）、文档 commit 紧随其后 |
 | 9 | otto-application 拆分 |
-| 10 | otto-cli 拆分 |
+| 10 | otto-cli 拆分。已完成，commit aa41317e（拆分和 `otto-tui` 的 README、AGENTS）、文档 commit 紧随其后 |
 | 11 | 两项调查，结果写回本文档 |
 | 12 | `LAYERS` 改为命名层，改写 `docs/development/architecture.md`，测试检查文档与 `LAYERS` 一致，更新各 README 和 `docs/code-organization.md` |
 
@@ -336,6 +336,21 @@
 - **源码扫描测试**：`tool_argument_contract.rs` 的 `FEATURE_TOOLS` 和 `storage_boundary.rs` 的 `schedule` 域目录指向 `../schedule/src`，`retry_safety.rs` 的扫描目录增加 `../schedule/src`。`storage_boundary.rs` 的 `is_domain_mod` 把 `otto-schedule/src/lib.rs` 视为域的根文件（原来是 `schedule/mod.rs`，按文件名匹配），否则 `lib.rs` 中的 `pub use crate::sqlite::SqliteScheduleStore as Store` 被判为具体存储导入。`.gitleaksignore` 没有涉及移动文件的无 commit hash 条目。
 - **层号**：`otto-schedule` 依赖 `otto-tool`（层 6）和 `otto-approval`（层 5），层号 7。`otto-delivery` 依赖 `otto-tool`，仍为 7。其他 crate 的层号不变。新编号：7 增加 `otto-schedule`，其余与步骤 6 相同。
 - **未改动**：工具名、描述、输入 schema、SQLite schema、持久化的定时数据和故障注入点名称。`tool_definitions.jsonl` 的 md5 仍为 ed75c052d0fd529c1c2fab80b3639986，`definition_parity` 和 `tool_argument_contract` 通过。
+
+### 步骤 10 记录
+
+与方案不同或方案未写明的地方：
+
+- **测量结果与方案一致**：`terminal/` 内所有 `crate::` 引用都是 `crate::terminal::...`，没有指向 otto-cli 其他模块的边，没有 `#[path]` 指向 `terminal/` 之外，没有 `include_str!`、`include_bytes!`，也没有 insta 快照。`env!("CARGO_MANIFEST_DIR")` 只出现在 `image_input/tests.rs`，用于在 crate 目录下建临时目录，随代码移动后仍然有效。`super::super` 路径都在 `terminal/tui/` 内部。otto-tui 不依赖 otto-cli，没有出现环。
+- **模块路径**：`terminal.rs` 成为 `otto-tui` 的 `lib.rs`，子模块保持 `tui`、`cli`、`osc7501`、`osc7577`、`program_resume`。原路径 `otto_cli::terminal::X` 对应 `otto_tui::X`。方案允许在 `otto_tui::cli` 读起来不通顺时改名为 `repl`。先改过一次，结果是 `repl::repl` 触发 clippy 的 `module_inception` 警告，基线之外多一个警告点，所以改回 `cli`。模块名没有改动。
+- **没有加宽可见性**：otto-cli 调用的项（`tui::run_with_observer_bindings`、`tui::attach::{Start, run_with_observer_bindings}`、`tui::reset_terminal_input_modes_after_panic`、`cli::login::{SharedWriter, browser_opener, run_auth_command}`、`cli::repl::{Repl, ...}`、`osc7577::*`、`program_resume::*`）在拆分前已经是 `pub`，因为原来的 `terminal` 就是 `pub mod`。没有 `pub(crate)` 改为 `pub`。没有跨 crate 的测试辅助，所以没有建 `test-support` feature。
+- **依赖变化**：`otto-tui` 依赖 `otto-application`、`otto-http-client`、`otto-core`、`otto-transcript`、`otto-agent`、`otto-events`、`otto-transcript-view`、`otto-config`、`otto-config-store`、`otto-session`、`otto-sandbox`、`otto-subagent`、`otto-approval`、`otto-auth`、`otto-mcp`、`otto-schedule`、`otto-shell-tool`、`otto-fs`、`otto-log`，外部依赖 `ratatui`、`crossterm`、`unicode-width`、`pulldown-cmark`、`image`、`objc2-app-kit`、`objc2-foundation`（macOS）、`async-trait`、`base64`、`chrono`、`hex`、`libc`、`serde`、`serde_json`、`sha2`、`tempfile`、`tokio`、`tokio-util`。这些外部 crate 原先不是 workspace 依赖，现在仍直接写在 `otto-tui` 的 manifest 中。dev-dependency 为 `otto-auth`（`test-support`）、`otto-application`（`fault-injection`、`test-support`）、`otto-skill`、`otto-redact`、`otto-usage`、`axum`、`tokio`（`test-util`）、`toml`。每个依赖都用逐个删除后重新编译的方式确认 lib 是否需要，只在测试中使用的依赖（`otto-usage`、`otto-redact`、`toml`、`otto-extension`）放进 dev-dependencies。
+- **otto-cli 保留和删除的依赖**：otto-cli 删除 `otto-agent`、`otto-events`、`otto-transcript-view`、`otto-shell-tool`、`otto-http-client`、`ratatui`、`crossterm`、`pulldown-cmark`、`image`、`objc2-app-kit`、`objc2-foundation`、`hex`，dev-dependency 删除 `axum`、`tower`。`base64` 和 `unicode-width` 只在测试中使用，移到 dev-dependencies，`nix` 同样只在测试中使用，只留 dev-dependencies 中的一项。`sha2` 只被 `terminal/` 使用，随代码移走。原先就没有代码使用的 `regex` 和 dev-dependency `otto-faults` 一并删除。新增 `otto-tui`。
+- **测试**：`tests/tui_boundary.rs` 扫描 `terminal/tui` 的源码，随源码移到 `crates/tui/tests/`，路径常量改为 `src/tui`。驱动 `otto` 二进制的 `tui_pty`、`tui_attach_pty`、`tui_observer_pty`、`tui_queued_input_pty`、`tui_tool_rows` 和 `program_resume_pty` 留在 otto-cli，其中 `program_resume_pty` 的 `use` 改为 `otto_tui::osc7577`。`terminal/` 下的单元测试随代码移动，测试名前缀由 `terminal::` 变为 `tui::`、`cli::`、`osc7501::`、`osc7577::`、`program_resume::`。测试总数拆分前后相同：otto-cli 拆分前 1,052 个（lib 874、`tui_boundary` 4、其余集成测试 174），拆分后 otto-cli 334 个（lib 160）加 otto-tui 718 个（lib 714、`tui_boundary` 4）。没有 `.snap.new` 文件。
+- **层号**：`otto-tui` 依赖 `otto-http-client`（层 11），层号 13（`otto-http-client` 为 12），与 `otto-acp` 同层。`otto-cli` 依赖 `otto-tui` 和 `otto-acp`，仍为 14。其他 crate 的层号不变。新编号：13 为 `otto-acp`、`otto-tui`，其余与步骤 7 和步骤 8 之后相同。
+- **脚本**：`scripts/check-changed.mjs` 的 `LIB_CRATES` 加入 `tui`，`otto-tui` 的模块路径映射为 `--lib -- <模块>::` 过滤，`check-changed.test.mjs` 中原来针对 `crates/cli/src/terminal/` 的用例改为 `crates/tui/src/`。`scripts/release.mjs` 和 `crates/cli/tests/version.rs` 的 `Cargo.lock` 清单加入 `otto-tui`。`code-limits`、`retry_safety`、`storage_boundary`、`faults_boundary` 和 `.gitleaksignore` 不引用 `terminal/` 下的文件，没有改动。
+- **clippy 基线**：`session_details_tests.rs:128` 的警告随文件移到 `crates/tui/src/tui/features/session_details_tests.rs:128`，其余 5 个警告点不变，没有新增。
+- **未改动**：TUI 渲染、按键、REPL 命令、终端转义序列输出和 attach 协议。`tool_definitions.jsonl` 的 md5 仍为 ed75c052d0fd529c1c2fab80b3639986。
 
 ## 风险
 

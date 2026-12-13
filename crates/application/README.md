@@ -1,6 +1,6 @@
 # `otto-application` — application layer
 
-`otto-application` is Otto's application layer: it assembles one runnable agent from resolved configuration (`runtime`) and owns the session lifecycle controller shared by the frontends (`app`). It is a library, not the executable or terminal interface: `otto-cli` composes commands and owns the TUI. The crate connects the I/O-free contracts in [`otto-core`](../core/README.md) to the native provider, sandbox and session crates, tools, persistence, scheduling and sub-agents. It composes them into one runnable agent and the session lifecycle.
+`otto-application` is Otto's application layer: it assembles one runnable agent from resolved configuration (`runtime`) and owns the session lifecycle controller shared by the frontends (`app`). It is a library, not the executable or terminal interface: `otto-cli` composes commands and `otto-tui` owns the TUI. The crate connects the I/O-free contracts in [`otto-core`](../core/README.md) to the native provider, sandbox and session crates, tools, persistence, scheduling and sub-agents. It composes them into one runnable agent and the session lifecycle.
 
 ## Boundaries
 

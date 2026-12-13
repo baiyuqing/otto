@@ -24,7 +24,7 @@
   those events into the transcript a frontend displays. The SSE frame is in
   `otto-http-transport` and the `McpServer` row of `GET /v1/sessions/{id}/mcp`
   in `otto-mcp`. `otto-http-server`, `otto-http-client`, `otto-acp` and
-  `otto-cli` import them, and the server and the client do not import each
+  `otto-tui` import them, and the server and the client do not import each
   other. Callers import `otto_agent::...`, `otto_config::...`, `otto_events::...`
   and `otto_transcript_view::...`; no crate re-exports them.
 - `otto-fs` holds the pinned POSIX file driver (with its `FileDriver`
@@ -209,15 +209,15 @@
   frontends. Frontends adapt presentation and transport rather than
   reimplementing domain behavior.
 - `otto-http-client` (the HTTP client of `otto serve`), `otto-http-server` (HTTP
-  serve frontend), `otto-acp` (ACP stdio and attach frontends) and `otto-cli`
-  (the `otto` binary, composition root, and the terminal frontend: the TUI and
-  the REPL) are separate packages. Dependencies are one-way:
+  serve frontend), `otto-acp` (ACP stdio and attach frontends), `otto-tui`
+  (the terminal user interface: the full-screen TUI and the line REPL) and
+  `otto-cli` (the `otto` binary and composition root) are separate packages. Dependencies are one-way:
   `otto-core` <- `otto-transcript`, `otto-turn-limits` <- `otto-agent`, `otto-config`, `otto-approval`, `otto-subagent`, `otto-application`,
   `otto-model-catalog` <- `otto-config`, `otto-provider`,
   `otto-http-transport`, `otto-random` and `otto-redact` <- `otto-auth` <- `otto-provider`, `otto-mcp`,
   `otto-core` <- `otto-agent`, `otto-config`,
   `otto-agent` and `otto-transcript` <- `otto-events` <- `otto-transcript-view`, `otto-session`,
-  `otto-transcript-view` <- `otto-subagent`, `otto-acp`, `otto-cli`,
+  `otto-transcript-view` <- `otto-subagent`, `otto-acp`, `otto-tui`,
   `otto-fs` and `otto-random` <- `otto-workspace`,
   `otto-events` and `otto-core` and `otto-fs` and `otto-process` and `otto-workspace` <- `otto-session`,
   `otto-core` and `otto-fs` and `otto-process` and `otto-workspace` <- `otto-sandbox`,
@@ -230,10 +230,11 @@
   `otto-fs` and `otto-storage` <- `otto-faults` <- `otto-application` (feature and tests only), and
   `otto-application` <- {`otto-http-client`, `otto-http-server`};
   `otto-application`, `otto-http-server` and `otto-http-client` <- `otto-acp`;
+  `otto-application` and `otto-http-client` <- `otto-tui`;
   every crate <- `otto-cli`. A crate never imports one that
   depends on it. `otto-http-client` does not import `otto-http-server`,
-  `otto-acp` or `otto-cli`, and `otto-http-server` does not import `otto-acp`
-  or `otto-cli`. A one-line
+  `otto-acp`, `otto-tui` or `otto-cli`, `otto-http-server` does not import `otto-acp`,
+  `otto-tui` or `otto-cli`, and `otto-tui` does not import `otto-cli`. A one-line
   change in a frontend crate rebuilds and retests only that crate and the
   crates that import it, not the `otto-application` library test binary.
 - External Rust projects can depend directly on the foundation crates without
@@ -467,7 +468,7 @@ transitions run under the session mutex. Pending/restored queues, approval waits
 and input receipts keep their own ordering and identity contracts; recovery
 wakes still run before restored prompts.
 
-`otto-cli/src/terminal/tui/app/queued_input.rs` owns the TUI input queued while a
+`otto-tui/src/tui/app/queued_input.rs` owns the TUI input queued while a
 turn or a write is running. The value is `None`, `Command(text)` for a slash
 command, `Prompt(text)` for a prompt without a local input record, or
 `LocalPrompt { text, input_id }` for a prompt with one. Only `LocalPrompt`

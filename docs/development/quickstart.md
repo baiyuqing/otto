@@ -60,8 +60,8 @@ change crosses boundaries. The shortest routing rules are:
 - Native services, tools, persistence adapters, sandboxing and runtime assembly
   belong in `otto-application`.
 - Terminal, HTTP, ACP and executable composition belong in their frontend crates:
-  `otto-http-server`, `otto-acp` and `otto-cli` (which includes the terminal
-  frontend in `otto_cli::terminal`).
+  `otto-tui` (the TUI and the line REPL), `otto-http-server`, `otto-acp` and
+  `otto-cli` (argument parsing, subcommands and process entry).
 - Test fault doubles belong in `otto-faults`, never in shipped production code.
 
 When behavior appears in several frontends, first look for a shared contract or

@@ -30,7 +30,6 @@ workspace `Cargo.lock` pins only the `otto` binary. The minimum Rust version is
 | `agent_error` | `AgentError`, the error a turn returns |
 | `approval` | Frontend-neutral approval requests, choices and lifecycle values |
 | `budget` | Turn budget policy, limits and holders |
-| `claude` | I/O-free Claude Messages wire codec |
 | `conformance` | Behavioural checks of the `Session` and `Mailbox` ports (feature `conformance`) |
 | `diagnostics` | Content-free execution observations |
 | `inbox` | The in-memory notification queue and notification types |
@@ -38,15 +37,13 @@ workspace `Cargo.lock` pins only the `otto` binary. The minimum Rust version is
 | `memory` | Service-neutral long-term memory contracts |
 | `model` | Transcript data model: roles, content blocks, messages, tool definitions, token usage |
 | `model_limits` | The context-window catalog and `ModelLimits` lookup |
-| `openaicompat` | OpenAI-compatible Chat Completions wire codec |
-| `openairesponses` | ChatGPT backend Responses API wire codec |
 | `operation` | Operation-wide cancellation and deadline state |
 | `progress` | No-progress detection policy for a turn |
 | `provider` | The neutral `Provider` contract |
 | `redactor` | Secret redaction and the egress guard on provider requests |
 | `safetext` | Deterministic text canonicalization for security boundaries |
 | `session` | The transcript store contract (`Session`) and an in-memory implementation (`MemorySession`) |
-| `tool` | The `ToolExecutor` contract |
+| `tool` | The `ToolExecutor` contract and the `CallGuard` hook |
 
 ## The `conformance` feature
 

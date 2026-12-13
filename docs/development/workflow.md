@@ -31,8 +31,9 @@ Seatbelt-backed tests print `SKIP` and pass when `/usr/bin/sandbox-exec` is
 absent or cannot run, as in a nested sandbox. Before merging a sandbox change,
 run `make sandbox-acceptance` on macOS 26+ outside any sandbox. It sets
 `OTTO_REQUIRE_SEATBELT=1`, which makes every such skip a panic carrying the
-skip reason, and runs only the sandbox tests (`sandbox::`, `runtime::sandbox_`,
-`tool::bash` and the `otto-app` Seatbelt workspace-load test).
+skip reason, and runs only the sandbox tests (all of `otto-sandbox`, and in `otto-runtime`
+`runtime::sandbox_` and `tool::bash`, and the `otto-app` Seatbelt
+workspace-load test).
 
 Canonical targets (see root `Makefile`):
 

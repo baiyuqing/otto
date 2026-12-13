@@ -32,4 +32,4 @@ Start at `src/lib.rs`, then follow `turn_run.rs` into `provider_step.rs` and `to
 
 ## Verification
 
-Run `cargo test -p otto-agent`. `tests/io_boundary.rs` fails on filesystem, process, network, environment, stdio and clock access outside `#[cfg(test)]`. `tests/memory_retraction_boundary.rs` fails when the retraction notice code reads record text, a candidate reason or a model explanation. `run_tests/claude_cache_prefix.rs` encodes the requests of consecutive turns with the Claude codec of `otto-core` and is the only reference from this crate to a provider codec. It is test code.
+Run `cargo test -p otto-agent`. `tests/io_boundary.rs` fails on filesystem, process, network, environment, stdio and clock access outside `#[cfg(test)]`. `tests/memory_retraction_boundary.rs` fails when the retraction notice code reads record text, a candidate reason or a model explanation. `run_tests/claude_cache_prefix.rs` encodes the requests of consecutive turns with the Claude codec of `otto-provider` (`codec::claude`) and is the only reference from this crate to a provider codec. It is test code, and `otto-provider` is a dev-dependency of this crate.

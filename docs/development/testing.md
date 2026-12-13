@@ -56,7 +56,7 @@ with `test-support` (`otto_runtime::fixtures`: offline configuration, controller
 temporary directories and the scripted provider server), for the integration
 tests. `otto-http-client`, `otto-http-server`, `otto-acp` and `otto-app` enable both features through
 a dev-dependency on `otto-runtime`. The `test-support` feature of `otto-runtime` also enables the
-`test-support` feature of `otto-session` (`Lease::for_test`, `Store::hold_state_for_test`). `crates/otto-runtime/tests/faults_boundary.rs` guards
+`test-support` feature of `otto-session` (`Lease::for_test`, `Store::hold_state_for_test`), of `otto-sandbox` (`skip_seatbelt_test`) and of `otto-provider` (`with_model_idle_timeout`, `with_test_read_timeout`). `crates/otto-runtime/tests/faults_boundary.rs` guards
 production references in every crate (`otto_runtime::faults` and `otto_faults`) and
 forbids `otto_runtime::faults` from depending on frontend/runtime/provider/tool
 modules; Cargo enforces the same for `otto-faults`, which cannot import `otto-runtime`.
@@ -87,7 +87,7 @@ fault, not merely the returned error. Before/after faults are not interchangeabl
 | Atomic publish | `otto_faults::publish::FaultyPublishOps`; `otto_fs::publish_file` call-site unit tests |
 | Sandbox launch | `faults::sandbox::FaultyDriver`; Bash tests and sandbox conformance |
 | MCP | `faults::mcp::FaultyTransport`; client timeout/cancellation tests |
-| Signals/process cleanup | Real subprocesses in `sandbox::conformance`, registered for each driver |
+| Signals/process cleanup | Real subprocesses in `otto-sandbox` `conformance_tests`, registered for each driver |
 
 SQL subjects are database paths for connection/transaction operations and SQL
 text for statements. Select statements with `SqlPrefix`. A commit failure other

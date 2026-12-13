@@ -16,7 +16,7 @@
 
 ## Trace a change
 
-For a TLS failure or a client built without a provider, start at `tls_provider.rs` and then at the caller's `http_client_builder` call (`otto-runtime`: `provider/endpoint_dns.rs`, `auth/oauth.rs`, `mcp/http.rs`, `tool/web/client.rs`). For a streaming parse fault, start at `sse.rs`, then the stream reader in the caller.
+For a TLS failure or a client built without a provider, start at `tls_provider.rs` and then at the caller's `http_client_builder` call (`otto-provider`: `endpoint_dns.rs`, `auth/oauth.rs`; `otto-runtime`: `mcp/http.rs`, `tool/web/client.rs`). For a streaming parse fault, start at `sse.rs`, then the stream reader in the caller.
 
 ## Verification
 

@@ -64,11 +64,13 @@ Crate dependency edges (production dependencies between workspace crates):
 | `otto-herdr` | `otto-agent`, `otto-core` |
 | `otto-serve-protocol` | `otto-agent`, `otto-core` |
 | `otto-log` | `otto-core`, `otto-fs` |
+| `otto-provider` | `otto-config`, `otto-core`, `otto-http-transport` |
 | `otto-session` | `otto-config`, `otto-core`, `otto-fs`, `otto-process`, `otto-serve-protocol` |
-| `otto-runtime` | `otto-agent`, `otto-config`, `otto-core`, `otto-fs`, `otto-herdr`, `otto-http-transport`, `otto-log`, `otto-process`, `otto-serve-protocol`, `otto-session`, `otto-storage` |
-| `otto-http-client` | `otto-agent`, `otto-config`, `otto-core`, `otto-http-transport`, `otto-runtime`, `otto-serve-protocol`, `otto-session` |
-| `otto-http-server` | `otto-agent`, `otto-config`, `otto-core`, `otto-fs`, `otto-http-transport`, `otto-log`, `otto-process`, `otto-runtime`, `otto-serve-protocol`, `otto-session` |
-| `otto-acp` | `otto-agent`, `otto-config`, `otto-core`, `otto-fs`, `otto-http-client`, `otto-http-server`, `otto-log`, `otto-runtime`, `otto-serve-protocol`, `otto-session` |
+| `otto-sandbox` | `otto-core`, `otto-fs`, `otto-process`, `otto-session` |
+| `otto-runtime` | `otto-agent`, `otto-config`, `otto-core`, `otto-fs`, `otto-herdr`, `otto-http-transport`, `otto-log`, `otto-process`, `otto-provider`, `otto-sandbox`, `otto-serve-protocol`, `otto-session`, `otto-storage` |
+| `otto-http-client` | `otto-agent`, `otto-core`, `otto-http-transport`, `otto-runtime`, `otto-sandbox`, `otto-serve-protocol`, `otto-session` |
+| `otto-http-server` | `otto-agent`, `otto-config`, `otto-core`, `otto-fs`, `otto-http-transport`, `otto-log`, `otto-process`, `otto-provider`, `otto-runtime`, `otto-sandbox`, `otto-serve-protocol`, `otto-session` |
+| `otto-acp` | `otto-agent`, `otto-config`, `otto-core`, `otto-fs`, `otto-http-client`, `otto-http-server`, `otto-log`, `otto-runtime`, `otto-sandbox`, `otto-serve-protocol`, `otto-session` |
 | `otto-app` | all other crates except `otto-faults` |
 
 `otto-faults` is test support, depending on `otto-fs` and `otto-storage` (and
@@ -79,31 +81,32 @@ Crate dependency edges (production dependencies between workspace crates):
 
 | Path | Owns | Start here |
 | --- | --- | --- |
-| [`crates/core/otto-core/`](../crates/core/otto-core/README.md) | I/O-free contracts and formats: the `Provider`, `ToolExecutor`, `Session` and `Mailbox` ports, the transcript model, the Pi v3 session codec, approval and memory contracts, provider wire codecs (`claude`, `openaicompat`, `openairesponses`) and the loop-facing types `agent_error`, `budget`, `progress`, `inbox`, `redactor` | `src/lib.rs` |
+| [`crates/core/otto-core/`](../crates/core/otto-core/README.md) | I/O-free contracts and formats: the `Provider`, `ToolExecutor`, `Session` and `Mailbox` ports, the transcript model, the Pi v3 session codec, approval and memory contracts, the `CallGuard` hook of the tool executor, and the loop-facing types `agent_error`, `budget`, `progress`, `inbox`, `redactor` | `src/lib.rs` |
 | [`crates/core/otto-agent/`](../crates/core/otto-agent/README.md) | The agent loop: turns, compaction, memory recall, steering and events; I/O-free | `src/lib.rs`, `src/turn_run.rs` |
 | [`crates/otto-config/`](../crates/otto-config/README.md) | Configuration schema, TOML parsing, layered merge, in-place edit and resolution; I/O-free | `src/lib.rs`, `src/layered.rs`, `src/resolve.rs` |
 | [`crates/http/otto-serve-protocol/`](../crates/http/otto-serve-protocol/README.md) | The `otto serve` wire format (`WireEvent`, SSE frames, `McpServer`) and the transcript reducers that read it; shared by the server, the client, the event log and the attach frontends | `src/events.rs`, `src/sse.rs`, `src/transcript.rs` |
 | [`crates/os/otto-fs/`](../crates/os/otto-fs/README.md) | Pinned POSIX file operations: `Dir` and `openat` primitives, the `FileDriver` contract, the confined directory `Root`, Go-style path helpers, canonical directory and executable-file resolution, atomic publish | `src/lib.rs`, `src/posix.rs`, `src/files.rs` |
 | [`crates/os/otto-process/`](../crates/os/otto-process/README.md) | `child_fence` (process-wide registry of child processes killed when a session lease is lost or a panic aborts) and `process_identity` (process id with start time, and the check that a recorded identity still names a live process) | `Children::global`, `Children::register`, `current_process`, `process_matches` |
 | [`crates/http/otto-http-transport/`](../crates/http/otto-http-transport/README.md) | Otto's outbound HTTP infrastructure (model providers, ChatGPT login, MCP over HTTP): the rustls crypto provider and `reqwest` constructors (`tls_provider`), and the SSE parser (`sse`). Unrelated to `otto serve` | `src/lib.rs` |
+| [`crates/os/otto-sandbox/`](../crates/os/otto-sandbox/README.md) | Restricting what tools and child processes can access: the Seatbelt driver and the unconfined driver, process-group control, environment filtering, the read denylist and write scopes, and the confined `Workspace` with the `.git` read-only guard (`workspace`); depends on `otto-core`, `otto-fs`, `otto-process` and `otto-session` | `src/lib.rs` (`Executor`, `Driver`), `src/workspace/confined.rs` |
+| [`crates/adapters/otto-provider/`](../crates/adapters/otto-provider/README.md) | Model providers: the Claude, OpenAI-compatible and OpenAI Responses wire codecs (`codec`), the HTTP clients, model catalog and retry, and ChatGPT credential storage and login (`auth`); implements the `Provider` port | `src/lib.rs`, `src/claude.rs`, `src/chatgpt.rs`, `src/auth/` |
 | [`crates/otto-log/`](../crates/otto-log/README.md) | The process log (`Logger`) and the content-free diagnostics file; depends on `otto-core` and `otto-fs` | `src/lib.rs`, `src/diagnostics.rs` |
 | [`crates/otto-herdr/`](../crates/otto-herdr/README.md) | Reports session state and metadata to a Herdr pane | `src/lib.rs` |
 | [`crates/storage/otto-storage/`](../crates/storage/otto-storage/README.md) | The SQL layer over SQLite: connection, statement and transaction types, the `SqlDriver` trait and the SQLite driver (`drivers/sqlite`); no domain schema | `src/lib.rs` |
 | [`crates/otto-faults/`](../crates/otto-faults/README.md) | Test support: the fault vocabulary, file, publish, SQL and crash doubles and the scripted loopback HTTP server; never linked by a shipped build | `src/lib.rs` |
-| [`crates/storage/otto-session/`](../crates/storage/otto-session/README.md) | Session files and workspace identity: the JSONL session store, its writer lease, the turn event log (`event_log`), prepared sessions, listing, fork, delete and archive, the POSIX `SessionRepository`, the `origin` of a turn, and the workspace identity marker, move history and admission (`workspace`); depends on `otto-core`, `otto-fs` and `otto-process` | `src/lib.rs`, `src/workspace.rs` |
-| [`crates/otto-runtime/`](../crates/otto-runtime/README.md) | Native runtime library: services, persistence, integrations, tools and sandbox | `src/lib.rs`, `src/runtime/`, `src/app/` |
+| [`crates/storage/otto-session/`](../crates/storage/otto-session/README.md) | Session files and workspace identity: the JSONL session store, its writer lease, the turn event log (`event_log`), prepared sessions, listing, fork, delete and archive, the POSIX `SessionRepository`, the `origin` of a turn, the workspace identity marker, move history and admission (`workspace`), and `failover` (the commit guard that enforces the lease at tool calls, and the process-wide writer registry); depends on `otto-config`, `otto-core`, `otto-fs`, `otto-process` and `otto-serve-protocol` | `src/lib.rs`, `src/workspace.rs` |
+| [`crates/otto-runtime/`](../crates/otto-runtime/README.md) | Native runtime library: services, persistence, integrations and tools | `src/lib.rs`, `src/runtime/`, `src/app/` |
 | [`crates/http/otto-http-client/`](../crates/http/otto-http-client/README.md) | HTTP client of a running `otto serve`, used by the TUI `--attach` mode and by `otto-acp` | `src/lib.rs` (`otto_http_client::Client`) |
 | [`crates/http/otto-http-server/`](../crates/http/otto-http-server/README.md) | `otto serve` HTTP frontend: routes, listeners, TLS, workspaces, tasks, timers | `src/lib.rs` (`otto_http_server::Server`) |
 | [`crates/otto-acp/`](../crates/otto-acp/README.md) | ACP stdio and attach frontends | `src/lib.rs` |
 | [`crates/otto-app/`](../crates/otto-app/README.md) | The `otto` executable: command parsing, process lifecycle, composition root and the terminal frontend (`terminal/tui/`, and the REPL, login and slash commands in `terminal/cli/`) | `src/main.rs`, then `otto_app::run` in `src/run.rs`, `src/terminal/tui/mod.rs`, `src/terminal/cli/repl.rs` |
 | `chat-connector/` | Independent Go Telegram connector that communicates with Otto through ACP | `chat-connector/cmd/otto-connect/` and `chat-connector/internal/` |
 | `crates/storage/otto-session/src/workspace.rs` | Persistent workspace identity, move history and state ownership; `workspace/admission.rs` admits a workspace path for `otto serve`, and delivery | `initialize`, `read`, `fork`, `admission::admit_workspace` |
-| `crates/otto-runtime/src/workspace/` | The file-access boundary of tools and the sandbox: the confined `Workspace` (`confined.rs`) and the `.git` read-only paths (`git_read_only.rs`). It stays in `otto-runtime` because `git_read_only.rs` reads `otto_session::workspace::READ_ONLY_PATHS` and `otto-session` depends on `otto-fs`, so it cannot move into `otto-fs` | `Workspace::new`, `git_read_only::GIT_READ_ONLY` |
 | `docs/` | User manual, contributor contracts, and retained design decisions | `user-manual.md`, `development.md`, and `specs/` |
 | `testdata/` | Shared test fixtures and wire-contract inputs | The adjacent test that consumes a fixture |
 | `scripts/` | Build and development helpers invoked by the Makefile; `release.mjs` implements `make bump` and `make release-tag`, `license-check.mjs` implements `make license-check`, `otto.sh` is the `make run` launcher that turns `otto.env` into command-line options, and `otto-serve-connect.sh` supervises `otto serve` and an `otto-connect` that reaches it through `otto acp --attach` | `Makefile` |
 
-The root Cargo workspace contains `otto-core`, `otto-agent`, `otto-config`, `otto-serve-protocol`, `otto-fs`, `otto-process`, `otto-http-transport`, `otto-storage`, `otto-herdr`, `otto-log`, `otto-faults`, `otto-session`, `otto-runtime`, `otto-http-client`,
+The root Cargo workspace contains `otto-core`, `otto-agent`, `otto-config`, `otto-serve-protocol`, `otto-fs`, `otto-process`, `otto-sandbox`, `otto-provider`, `otto-http-transport`, `otto-storage`, `otto-herdr`, `otto-log`, `otto-faults`, `otto-session`, `otto-runtime`, `otto-http-client`,
 `otto-http-server`, `otto-acp` and `otto-app`.
 `chat-connector/` has its own build definition and is not a root workspace crate.
 
@@ -111,8 +114,8 @@ The root Cargo workspace contains `otto-core`, `otto-agent`, `otto-config`, `ott
 
 - A crate directory name equals its package name, for example
   `crates/os/otto-fs`.
-- A category directory (`core/`, `os/`, `storage/`, `http/`, and the later
-  `adapters/`, `services/`, `frontend/`) names a kind of crate only. It exists
+- A category directory (`core/`, `os/`, `storage/`, `http/`, `adapters/`, and the later
+  `services/`, `frontend/`) names a kind of crate only. It exists
   only when it holds two or more crates. A kind with one crate keeps the crate
   directly under `crates/` (`otto-log`, `otto-herdr`). `os/` holds only crates
   that call operating-system interfaces directly.
@@ -123,23 +126,26 @@ The root Cargo workspace contains `otto-core`, `otto-agent`, `otto-config`, `ott
 ## Rust layers
 
 ```text
-crates/otto-app: `otto` binary, composition root, terminal frontend   (layer 7)
+crates/otto-app: `otto` binary, composition root, terminal frontend   (layer 8)
         │
         ▼
-crates/otto-acp: ACP frontends                                        (layer 6)
+crates/otto-acp: ACP frontends                                        (layer 7)
      │
      ▼
-http/otto-http-server    http/otto-http-client                        (layer 5)
+http/otto-http-server    http/otto-http-client                        (layer 6)
 HTTP serve               client of `otto serve`
      │                        │
      ▼                        ▼
-crates/otto-runtime: app, native services                             (layer 4)
+crates/otto-runtime: app, native services                             (layer 5)
+     │
+     ▼
+os/otto-sandbox: sandbox and confined Workspace                       (layer 4)
      │
      ▼
 storage/otto-session                                                  (layer 3)
      │
      ▼
-otto-log, otto-herdr, http/otto-serve-protocol                        (layer 2)
+otto-log, otto-herdr, http/otto-serve-protocol, adapters/otto-provider (layer 2)
      │
      ▼
 core/otto-agent, otto-config, os/otto-fs, os/otto-process,
@@ -153,22 +159,26 @@ The diagram shows layer numbers, not every edge, and is a partial order, not one
 `otto-fs`, `otto-process`, `otto-http-transport` and `otto-storage` depend on no
 workspace crate, and every crate above may import them directly. `otto-agent`
 and `otto-config` depend on `otto-core`. `otto-serve-protocol` and `otto-herdr`
-depend on `otto-agent` and `otto-core`. `otto-log` depends on `otto-core` and `otto-fs`.
+depend on `otto-agent` and `otto-core`. `otto-log` depends on `otto-core` and `otto-fs`. `otto-provider` depends on
+`otto-config`, `otto-core` and `otto-http-transport`.
 `otto-session` depends on `otto-config`, `otto-core`, `otto-fs`, `otto-process` and
-`otto-serve-protocol`.
-`otto-http-client` and `otto-http-server` each depend on `otto-runtime` and
-`otto-core`; `otto-acp` depends on `otto-runtime`,
+`otto-serve-protocol`. `otto-sandbox` depends on `otto-core`, `otto-fs`, `otto-process`
+and `otto-session` (the `.git` read-only guard reads
+`otto_session::workspace::READ_ONLY_PATHS`).
+`otto-http-client` and `otto-http-server` each depend on `otto-runtime`,
+`otto-sandbox` and `otto-core`; `otto-acp` depends on `otto-runtime`,
 `otto-http-server` and `otto-http-client`; `otto-app` depends on all of them. `otto-http-client` does
 not depend on `otto-http-server`, `otto-acp` or `otto-app`, and
 `otto-http-server` does not depend on `otto-acp` or `otto-app`.
 
 `otto-core` holds I/O-free contracts (traits and types) and formats (Pi v3
-session, provider wire formats). `otto-agent` holds the agent loop,
+session). `otto-agent` holds the agent loop,
 `otto-config` the configuration schema and layered merge, and
 `otto-serve-protocol` the `otto serve` wire format. All three import
 `otto-core`, and `otto-core` imports none of them. `otto-runtime` holds the implementations: domain services,
-filesystem, process, network and clock access, persistence, authentication,
-the sandbox, startup composition and frontends. A domain service stays in
+filesystem, process, network and clock access, persistence, startup composition
+and frontends. Provider transports and wire codecs are in `otto-provider`,
+the sandbox in `otto-sandbox`. A domain service stays in
 `otto-runtime` even where a part of it performs no I/O. `otto-runtime` imports core items as
 `otto_core::...` and does not re-export them. The
 [otto-core rules](../crates/core/otto-core/AGENTS.md) state the rule and the source
@@ -182,10 +192,8 @@ principal modules are:
 
 - `approval`: frontend-neutral approval requests, choices and lifecycle values.
 - `model`: provider-neutral messages, blocks, validation, and usage types.
-- `provider`: the provider-neutral completion contract.
-- `openaicompat` and `openairesponses`: provider wire formats and streaming
-  codecs.
-- `tool`: model-visible tool definitions and schema assembly.
+- `provider`: the provider-neutral completion contract (`Provider`, `RequestSizer`). The wire codecs are in `otto-provider`.
+- `tool`: model-visible tool definitions and schema assembly, the `ToolExecutor` trait and the `CallGuard` hook.
 - `session`: Pi v3 session codec, compaction, and context association types.
 - `agent_error`, `budget`, `progress`, `inbox`, `redactor`: values that the
   session, mailbox, diagnostics and config contracts need and that the loop in
@@ -211,25 +219,26 @@ workspace sources and content-bound executable trust; `otto-app/src/config_comma
 composes offline inspection/scoped editing, and `tool/project_guard.rs`
 rechecks authorization at tool effects and requests cancellation on revocation.
 
-Six module names exist in `otto-runtime` and in a lower crate (`otto-core`, or
-`otto-config` for `config`). In each pair the lower crate holds the
+Six module names exist in a lower crate (`otto-core`, or `otto-config` for
+`config`) and in `otto-runtime` or a crate above it. In each pair the lower crate holds the
 contract or format and `otto-runtime` holds the implementation:
 
-| Module | `otto-core` | `otto-runtime` and `otto-session` |
+| Module | `otto-core` | `otto-runtime`, `otto-session` and `otto-provider` |
 | --- | --- | --- |
 | `session` | `Session` trait, `MemorySession`, Pi v3 codec, context, compaction and fork planning, trace building (`session::trace`) | `SessionHandle`; the JSONL `Store`, `PosixSessionRepository` and the writer lease live in the `otto-session` crate (`src/store.rs`, `src/posix_repository.rs`, `src/lease.rs`) |
 | `config` | `otto-config`: configuration schema, layered merge, provenance, managed constraints, resolution, `config::edit` | source discovery, executable trust, the compare-and-swap writer |
 | `memory` | `MemoryService` open contract, scoped requests, context projections | content guard, `client::Client` (admission to a plugin memory source), scope helpers |
 | `approval` | approval requests, choices, modes and lifecycle values | durable approval authority `Service`, policy, repository port; SQLite store in `approval/sqlite.rs` |
-| `provider` | `Provider` trait; wire codecs in `openaicompat` and `openairesponses` | HTTP transports in `provider/openaicompat.rs` and `provider/chatgpt.rs` |
+| `provider` | `Provider` trait, `RequestSizer` | the `otto-provider` crate: wire codecs (`codec/`), HTTP clients (`claude.rs`, `openaicompat.rs`, `chatgpt.rs`) |
 | `tool` | tool definitions, schema assembly, `ToolExecutor` trait | `Tool` trait, `Registry` (implements `ToolExecutor`), native tool execution, MCP tool adapter |
 
-Keep provider transport and credential behavior out of this crate.
+Keep provider transport and credential behavior out of this crate: it belongs to
+[`otto-provider`](../crates/adapters/otto-provider/README.md).
 
 ### `crates/otto-runtime`: native runtime library
 
 `crates/otto-runtime` is a library. Its dependencies are one-way:
-`otto-core` <- `otto-agent`, `otto-config` <- `otto-runtime` <- {`otto-http-client`, `otto-http-server`};
+`otto-core` <- `otto-agent`, `otto-config` <- `otto-session` <- `otto-sandbox` <- `otto-runtime` <- {`otto-http-client`, `otto-http-server`};
 `otto-acp` imports `otto-runtime`, `otto-http-server` and `otto-http-client`;
 `otto-app` imports all of them.
 `src/runtime/` assembles one runnable agent from
@@ -276,9 +285,9 @@ production dependency (`[dependencies]`, `[build-dependencies]` and their
 `[target.*]` forms, not `[dev-dependencies]`) between workspace crates against
 a layer table. The table is the `LAYERS` constant in that file: `otto-core` 0,
 `otto-agent`, `otto-config`, `otto-fs`, `otto-process`, `otto-http-transport` and
-`otto-storage` 1, `otto-herdr`, `otto-log` and `otto-serve-protocol` 2,
-`otto-session` 3, `otto-runtime` 4, `otto-http-client` and `otto-http-server` 5,
-`otto-acp` 6, `otto-app` 7. A
+`otto-storage` 1, `otto-herdr`, `otto-log`, `otto-provider` and `otto-serve-protocol` 2,
+`otto-session` 3, `otto-sandbox` 4, `otto-runtime` 5, `otto-http-client` and
+`otto-http-server` 6, `otto-acp` 7, `otto-app` 8. A
 dependency must point to a strictly lower layer. The test fails when a member is
 missing from the table, when a table entry is not a member, or when an edge
 does not point down, and the message names the crate, the dependency and both
@@ -350,10 +359,10 @@ dependency directions inside `terminal/tui/`.
 The other modules group native responsibilities:
 
 - **User entry points:** the terminal frontend (`terminal/tui/`, `terminal/cli/{login,repl,repl_commands}`) and the binary are in `otto-app`. The HTTP server, ACP frontends and the `otto serve` client are in `otto-http-server`, `otto-acp` and `otto-http-client`.
-- **Remote and external integrations:** `provider/`, `mcp/`, `plugin/`, `memory/` (client of a memory plugin), `auth/`, and
+- **Remote and external integrations:** `mcp/`, `plugin/`, `memory/` (client of a memory plugin), the `otto-provider` crate (provider clients, wire codecs and ChatGPT login), and
   the `otto-http-client` crate (the client for a running `otto serve`).
 - **Local state and reliability:** `approval/` (shared authority and domain adapters), the `otto-session` crate (session files, writer lease, workspace identity), `config/`,
-  `usage/`, `failover/` (lease and commit guard), and `schedule/` (typed store port, tools, worker).
+  `usage/`, `otto_session::failover` (commit guard and writer registry), and `schedule/` (typed store port, tools, worker).
 - **Plugin packages:** `plugin/` owns snapshot installation, the user registry,
   package validation and Skills/MCP adaptation with content-bound trust.
   `plugin/hooks.rs` adapts authorized `dev.otto` hooks/tools through the native
@@ -363,16 +372,16 @@ The other modules group native responsibilities:
   the package load.
   `otto-app/src/plugin.rs` exposes management commands; shared runner construction loads
   packages for every native frontend.
-- **Agent capabilities:** `tool/`, `sandbox/`, `skill/`, and `subagent/`.
-  `sandbox/info.rs` holds `SandboxInfo`, `sandbox/control.rs` the
-  `SandboxControl` contract that `app::Controller` accepts,
-  `sandbox/config_edit.rs` the `[sandbox]` configuration edits behind
-  `/sandbox allow`, and `sandbox/git.rs` the bounded `git` runner.
-  `sandbox/read_denylist.rs` owns the built-in read denylist constants and
-  `ReadDenylist`, which decides whether a path is covered; the Seatbelt profile
-  module renders the read denylist and the `read_paths` exceptions
-  (`sandbox/seatbelt/profile/deny_roots.rs` builds the deny set and filters the
-  exceptions) instead of discovering read roots.
+- **Agent capabilities:** `tool/`, the `otto-sandbox` crate, `skill/`, and `subagent/`.
+  `otto-sandbox/src/info.rs` holds `SandboxInfo`, `control.rs` the
+  `SandboxControl` contract that `app::Controller` accepts, and `git.rs` the
+  bounded `git` runner. `config/sandbox_edit.rs` in `otto-runtime` holds the
+  `[sandbox]` configuration edits behind `/sandbox allow`, because it uses the
+  configuration file writer. `otto-sandbox/src/read_denylist.rs` owns the
+  built-in read denylist constants and `ReadDenylist`, which decides whether a
+  path is covered; the Seatbelt profile module renders the read denylist and
+  the `read_paths` exceptions (`seatbelt/profile/deny_roots.rs` builds the deny
+  set and filters the exceptions) instead of discovering read roots.
   `runtime/sandbox_runtime/child_environment.rs` resolves the host and child
   environment of a sandboxed command (real `HOME`, `ZDOTDIR`, `CARGO_HOME`).
   `subagent/tools.rs` owns the nonblocking `agent_yield` capability;
@@ -395,10 +404,10 @@ The other modules group native responsibilities:
   exposes test-only constructors the dependent crates use (`Runner::scripted`,
   `Controller::push_notice`, `tool::testutil`, and in-memory SQLite store constructors). Such items are public and gated
   `#[cfg(any(test, feature = "test-support"))]`, not `#[cfg(test)]`.
-- **Single-caller helpers in `otto-runtime`:** `runtime/clock.rs` (the
-  process monotonic clock), `provider/retry.rs` (retry budget and backoff
-  arithmetic for the provider adapters), and `sandbox/urlprivacy.rs` with its
-  private parser `sandbox/gourl.rs` (URL userinfo extraction for redaction and
+- **Single-caller helpers:** `runtime/clock.rs` in `otto-runtime` (the
+  process monotonic clock), `retry.rs` in `otto-provider` (retry budget and backoff
+  arithmetic for the provider clients), and `urlprivacy.rs` with its
+  private parser `gourl.rs` in `otto-sandbox` (URL userinfo extraction for redaction and
   environment filtering).
 - **Terminal protocol encoders in `otto-app`:** `terminal/osc7501.rs` (program
   status reports) and `terminal/osc7577.rs` (program resume reports).
@@ -443,7 +452,7 @@ final-answer overflow capture; `subagent/scratch.rs` owns temporary downloads
 that are removed when the child exits. Both use pinned workspace handles.
 
 Place native tool execution in `tool/`; `bash` execution goes through
-`sandbox/`. `tool/` holds the `Tool` trait, the `Registry` and the tools that
+`otto-sandbox`. `tool/` holds the `Tool` trait, the `Registry` and the tools that
 need only the platform, persistence and capability layers. A tool that belongs
 to a feature lives in that feature's module and `runtime` registers it:
 `schedule/tools.rs` (`schedule`, `schedule_list`, `schedule_cancel`),
@@ -451,7 +460,7 @@ to a feature lives in that feature's module and `runtime` registers it:
 `subagent/tools.rs`, `delivery/tool.rs`,
 `runtime/task_control/tools.rs` (`task_queue`, `task_steer`, `task_reply`).
 Workspace path enforcement
-is `otto-runtime/src/workspace/confined.rs` (`Workspace`; the `.git` read-only list is `workspace/git_read_only.rs`) over the pinned directory handles in
+is `otto-sandbox/src/workspace/confined.rs` (`Workspace`; the `.git` read-only list is `workspace/git_read_only.rs`) over the pinned directory handles in
 `otto-fs/src/root.rs` and the Go-style path helpers in
 `otto-fs/src/gopath.rs`. The
 declared retry safety of every built-in tool is aggregated in
@@ -496,13 +505,13 @@ ACP v1. See the [ACP guide](manual/acp.md#acp-agent-server).
 | --- | --- | --- |
 | A CLI command, flag, REPL command, or process lifecycle behavior | `crates/otto-app/src/` | `app/` and the relevant frontend tests |
 | Shared agent turn behavior, messages, tool schemas, or session encoding | `crates/core/otto-agent/src/`, `crates/core/otto-core/src/model.rs`, `tool.rs`, or `session/` | Native callers |
-| Provider HTTP behavior | `crates/otto-runtime/src/provider/` | The matching wire module in `otto-core` |
+| Provider HTTP behavior | `crates/adapters/otto-provider/src/` | The matching `codec` module in the same crate |
 | Shared approvals and model-initiated consent | `approval/`, `otto-core/src/approval.rs`, `tool/approval.rs` | Domain adapters, TUI, HTTP, ACP and chat connector |
 | Agent self-help and pending approval dialogue | `tool/otto.rs`, `app/approval_control.rs` | `runtime/builder.rs`, ACP, HTTP, chat and TUI input paths |
 | Active-task guidance and model follow-ups | `otto-agent/src/steering.rs`, `app/task_control.rs`, `runtime/task_control.rs`, `runtime/task_control/tools.rs` | runtime tool/prompt wiring, HTTP/ACP and connector routing |
 | Per-turn chat channel context | `app/channel.rs`, then ACP prompt parsing | Core per-run system context, HTTP turn queue, `crates/http/otto-http-client/`, and `chat-connector/` |
 | Web fetch and search tools, destination policy | `tool/web/` (`policy.rs` is the SSRF boundary) | `runtime/builder/runner_tools.rs` (`web_tools`) |
-| Native tool execution or sandbox behavior | `crates/otto-runtime/src/tool/` or `sandbox/` | Workspace and sandbox contract tests |
+| Native tool execution or sandbox behavior | `crates/otto-runtime/src/tool/` or `crates/os/otto-sandbox/src/` | Workspace and sandbox contract tests |
 | Bash command parsing for approval rules, review facts and effect classification | `crates/otto-runtime/src/approval/shell.rs` | `tool/bash.rs`, `approval/policy.rs`, `otto-core/src/approval/rules.rs` |
 | HTTP API behavior | `crates/http/otto-http-server/src/` | `crates/http/otto-serve-protocol/` for the shared wire format |
 | ACP integrations | `crates/otto-acp/src/` | `crates/http/otto-http-client/` for attach mode; `chat-connector/` for chat connector behavior |

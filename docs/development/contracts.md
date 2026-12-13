@@ -112,7 +112,7 @@ except the sandbox read denylist (credential and personal-data locations)`. The
 `sandbox_read_path` description states: `Request user approval to permanently
 allow reading one absolute existing path that the sandbox read denylist covers,
 before running this command inside the sandbox`. Update both texts when the
-denylist model in `sandbox/read_denylist.rs` changes.
+denylist model in `otto-sandbox/src/read_denylist.rs` changes.
 
 ## Plugin execution contracts
 

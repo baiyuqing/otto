@@ -1,6 +1,6 @@
 # `otto-session`
 
-`otto-session` owns session-file persistence and workspace identity for the native runtime. Its scope is deliberately narrower than `otto_sandbox::workspace`: this crate owns the identity marker/admission and move history, while confined workspace operations stay in `otto-runtime`.
+`otto-session` owns session-file persistence and workspace identity for the native runtime. Its scope is deliberately narrower than `otto_sandbox::workspace`: this crate owns the identity marker/admission and move history, while the confined `Workspace` is in `otto-sandbox`.
 
 ## Boundaries and layout
 
@@ -8,6 +8,7 @@
 - [`src/store.rs`](src/store.rs), [`src/prepared.rs`](src/prepared.rs), [`src/list.rs`](src/list.rs), [`src/fork.rs`](src/fork.rs), and [`src/permanent_delete.rs`](src/permanent_delete.rs) cover store operations and session lifecycle.
 - [`src/repository.rs`](src/repository.rs) defines the repository contract; [`src/posix_repository.rs`](src/posix_repository.rs) provides its POSIX implementation.
 - [`src/lease.rs`](src/lease.rs) and [`src/event_log.rs`](src/event_log.rs) implement writer leasing and per-turn event logging; supporting modules are in `src/lease/` and `src/event_log/`.
+- [`src/failover.rs`](src/failover.rs) and `src/failover/` hold the commit guard (`CommitGuard`, an `otto_core::tool::CallGuard` that refuses a tool call once the lease is lost and syncs the workspace after a call with effects) and the process-wide writer registry (`failover::ownership`) that signal handling reads.
 - [`src/workspace.rs`](src/workspace.rs) and `src/workspace/` manage workspace identity admission and move history.
 - [`src/encrypted.rs`](src/encrypted.rs) and `src/encrypted/` implement a default-off, developer-only encrypted-record draft. The codec is memory-only; its nested `journal` adapter alone performs pinned-filesystem I/O. Only the local TUI, REPL and `--prompt` in `otto-app` select this implementation, through `PassphraseSessionRepository`, when `OTTO_TRANSCRIPT_KEY` is set; no server or remote frontend does.
 

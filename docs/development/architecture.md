@@ -9,10 +9,10 @@
   session codec, approval and memory contracts, and the types a contract needs
   from the loop (`AgentError`, `budget`, `progress`, `inbox`, `redactor`). It must
   remain I/O-free: no filesystem, network, process, environment,
-  stdio or wall-clock access. Provider-specific wire types stay in
-  `claude`, `openaicompat` and `openairesponses`, behind the neutral provider
-  contract, and move to an adapter crate in a later phase of the
-  [crate architecture plan](../specs/2026-12-13-crate-architecture.md).
+  stdio or wall-clock access. Provider-specific wire types are in `otto-provider`
+  (`codec`), behind the neutral provider contract. The
+  [crate architecture plan](../specs/2026-12-13-crate-architecture.md) describes
+  the split.
 - `otto-agent` owns the agent loop (turns, compaction, memory recall, steering,
   events). It depends on `otto-core` only and is I/O-free. `otto-config` owns the
   configuration schema, parsing, layered merge and resolution, and depends on
@@ -47,11 +47,27 @@
 - `otto-session` holds session files and workspace identity: the JSONL session
   `Store`, its writer lease, prepared sessions, listing, fork, archive and
   delete, the `SessionRepository` contract with the POSIX implementation, the
-  `Origin` of a turn, and `workspace` (identity marker, move history and
-  admission). It depends on `otto-config`, `otto-core`, `otto-fs`, `otto-process`
+  `Origin` of a turn, `workspace` (identity marker, move history and
+  admission) and `failover` (the commit guard that enforces the lease at tool
+  calls, and the process-wide writer registry). It depends on `otto-config`, `otto-core`, `otto-fs`, `otto-process`
   and `otto-serve-protocol` (tests also on `otto-faults`) and never on `otto-runtime`; its `test-support`
   feature adds test accessors. `otto-runtime` and the crates above it import it as
   `otto_session::...`; `otto-runtime` does not re-export it.
+- `otto-sandbox` restricts what tools and child processes can access: the
+  Seatbelt driver, the unconfined driver, process-group control, environment
+  filtering, the read denylist and write scopes, and the confined `Workspace`
+  with the `.git` read-only guard (`workspace`). It depends on `otto-core`,
+  `otto-fs`, `otto-process` and `otto-session` (the read-only guard reads
+  `otto_session::workspace::READ_ONLY_PATHS`) and never on `otto-runtime`.
+  Editing the `[sandbox]` table of the configuration file is in `otto-runtime`
+  (`config::sandbox_edit`). `otto-runtime` and the crates above it import it
+  as `otto_sandbox::...`; `otto-runtime` does not re-export it.
+- `otto-provider` connects Otto to model providers: the Claude, OpenAI-compatible
+  and OpenAI Responses wire codecs (`codec`), the HTTP clients, the model
+  catalog, retry arithmetic, and ChatGPT credential storage and login (`auth`).
+  It depends on `otto-config`, `otto-core` and `otto-http-transport` and never
+  on `otto-runtime`. `otto-runtime` and the crates above it import it as
+  `otto_provider::...`; `otto-runtime` does not re-export it.
 - `otto-faults` is test support: the fault vocabulary (`FaultPlan`, `Fault`,
   `Rule`), the file, publish, SQL and crash doubles over `otto-fs` and
   `otto-storage`, and the scripted HTTP origin server. It depends on
@@ -59,8 +75,8 @@
   through its `fault-injection` feature and as a dev-dependency, the frontend
   crates as dev-dependencies, so no shipped build contains it. `otto-runtime` does not
   re-export it.
-- `otto-runtime` is a library. It owns native I/O, tools, sandboxing, domain
-  repositories and authentication. `app` owns shared use cases; frontends adapt presentation and transport rather than
+- `otto-runtime` is a library. It owns native I/O, tools, domain
+  repositories and the assembly of agents. `app` owns shared use cases; frontends adapt presentation and transport rather than
   reimplementing domain behavior.
 - `otto-http-client` (the HTTP client of `otto serve`), `otto-http-server` (HTTP
   serve frontend), `otto-acp` (ACP stdio and attach frontends) and `otto-app`
@@ -107,16 +123,16 @@
 Each top-level module of `crates/otto-runtime/src` belongs to one layer. A module
 imports only modules in its own layer or in a lower layer, and the imports
 between modules of one layer contain no cycle. `otto-core`, `otto-agent`, `otto-config`, `otto-serve-protocol`, `otto-fs`, `otto-process`,
-`otto-http-transport`, `otto-log`, `otto-herdr`, `otto-storage`, `otto-session` and `otto-faults` are below every layer and are not part of this table; `otto-runtime`
-modules import them as `otto_fs::...`, `otto_storage::...` and `otto_session::...`. The frontend crates (`otto-http-client`,
+`otto-http-transport`, `otto-log`, `otto-herdr`, `otto-storage`, `otto-session`, `otto-sandbox`, `otto-provider` and `otto-faults` are below every layer and are not part of this table; `otto-runtime`
+modules import them as `otto_fs::...`, `otto_storage::...`, `otto_session::...`, `otto_sandbox::...` and `otto_provider::...`. The frontend crates (`otto-http-client`,
 `otto-http-server`, `otto-acp`, `otto-app`) are above it and are
 not part of this table.
 
 | Layer | Modules | Owns |
 | --- | --- | --- |
-| persistence | `usage`, `workspace`, `random`, `deadline` | The usage store, workspace helpers and random identifiers |
-| capability | `auth`, `provider`, `sandbox`, `config`, `tool`, `mcp`, `skill`, `memory`, `approval` | What one agent turn uses: model access, the `Tool` trait and `Registry` with the file, Bash and web tools, sandboxed execution, memory, approval |
-| orchestration | `subagent`, `schedule`, `delivery`, `plugin`, `failover` | Features that combine capabilities across turns, sessions or processes |
+| persistence | `usage`, `random`, `deadline` | The usage store, random identifiers and deadlines |
+| capability | `config`, `tool`, `mcp`, `skill`, `memory`, `approval` | What one agent turn uses: the `Tool` trait and `Registry` with the file, Bash and web tools, configuration files, memory, approval |
+| orchestration | `subagent`, `schedule`, `delivery`, `plugin` | Features that combine capabilities across turns, sessions or processes |
 | assembly | `runtime` | Building one runnable agent from resolved configuration |
 | application | `app` | Session lifecycle shared by every frontend |
 | test support | `fixtures`, `faults` | Compiled only for tests or the `fault-injection` feature; production code never imports them. `faults` holds the doubles that need `otto-runtime` modules (`mcp`, `sandbox`); the rest is the `otto-faults` crate |
@@ -134,10 +150,10 @@ non-test source of every module. Rules:
   persistence and capability layers and the crates below `otto-runtime`. A tool that belongs to a
   feature (scheduling, sub-agents, task control, delivery) lives in
   that feature's module and is registered by `runtime`. Inside the capability
-  layer `tool` imports `sandbox`, `skill`, `config`, `approval`, `memory` and
+  layer `tool` imports `skill`, `config`, `approval`, `memory` and
   `mcp`; those modules do not import `tool`. A type they share with `tool`
   lives in `tool` or in a lower module (`otto_fs`, `otto_session::workspace`, `approval::shell`,
-  `otto_session::origin`, `sandbox::info`).
+  `otto_session::origin`, `otto_sandbox::info`).
 - A domain's repository implementation (SQLite or file) lives in the domain
   module. `otto-storage` provides the SQL layer and the SQLite driver.
 - Extracting a layer into its own crate happens only after its imports satisfy
@@ -147,7 +163,7 @@ Use the [ownership map](../code-organization.md) for module entry points rather
 than duplicating their inventory here. Dependencies point toward shared
 contracts; interfaces belong at actual consumer boundaries, not speculative ones.
 
-File-tool confinement belongs in native `tool`; Bash delegates to `sandbox`
+File-tool confinement belongs in native `tool`; Bash delegates to `otto-sandbox`
 and starts in the selected workspace. Only explicit sandbox `off` uses direct
 execution. Provider HTTP/OAuth and credential persistence remain native.
 
@@ -256,7 +272,7 @@ those contracts update codecs, compatibility tests and consumers together.
 
 ## Provider retry boundary
 
-`otto-runtime/src/provider/retry.rs` owns budget/backoff arithmetic; provider adapters own transient-error
+`otto-provider/src/retry.rs` owns budget/backoff arithmetic; provider adapters own transient-error
 classification and retry safety. The current native adapters deliberately retry
 some dispatched requests even when provider work or billing may repeat. This
 is not an exactly-once guarantee and does not authorize replay of Otto tools.
@@ -275,7 +291,7 @@ is not an exactly-once guarantee and does not authorize replay of Otto tools.
   Retry events reset pending stream presentation. Deadlines/cancellation still
   bound the logical call, and lost transport does not prove no provider effect.
 
-See `provider/{openaicompat,chatgpt,claude}.rs` and their adjacent retry tests for exact
+See `otto-provider/src/{openaicompat,chatgpt,claude}.rs` and their adjacent retry tests for exact
 classifiers; do not generalize one adapter's policy to another endpoint.
 
 Provider/MCP **keyed idempotency remains a separate design approval gate**.

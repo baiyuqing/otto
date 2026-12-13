@@ -5,7 +5,12 @@ The [repository rules](../../AGENTS.md) apply. Start with the
 and [package contracts](../../docs/development/architecture.md#package-boundaries).
 
 - This crate is a library. It keeps the runtime, tools and `fixtures`. The
-  process-wide primitives live in
+  sandbox and the confined `Workspace` live in
+  [otto-sandbox](../os/otto-sandbox/AGENTS.md), the provider clients, wire codecs and
+  ChatGPT login in [otto-provider](../adapters/otto-provider/AGENTS.md), and the
+  failover commit guard in `otto_session::failover`, imported as
+  `otto_sandbox::...`, `otto_provider::...` and `otto_session::failover::...`
+  and not re-exported. The process-wide primitives live in
   [otto-fs](../os/otto-fs/AGENTS.md) (pinned file operations),
   [otto-process](../os/otto-process/AGENTS.md) (child process registry, process identity),
   [otto-http-transport](../http/otto-http-transport/AGENTS.md) (TLS provider, SSE parser),
@@ -29,8 +34,9 @@ and [package contracts](../../docs/development/architecture.md#package-boundarie
   [otto-serve-protocol](../http/otto-serve-protocol/AGENTS.md), imported as
   `otto_agent::...`, `otto_config::...` and `otto_serve_protocol::...` and not
   re-exported. `src/config/` here is the filesystem and environment layer of
-  configuration: it reads `workspace::confined::Workspace`, which stays in this
-  crate until phase 4, so it cannot move into `otto-config`.
+  configuration. It reads `otto_sandbox::workspace::confined::Workspace`, and
+  `config/sandbox_edit.rs` holds the `[sandbox]` table edits that use its
+  writer, so it stays in this crate.
 - `runtime/startup.rs` is the startup composition root; `otto_app::run`
   and `otto serve` call its phases. `runtime` assembles agents;
   `app` owns shared lifecycle.
@@ -52,17 +58,17 @@ and [package contracts](../../docs/development/architecture.md#package-boundarie
   effects. Provider identity/credentials and security grants never come from
   project preference sources; each workspace resolves its own overlay.
 - Use `otto_fs` and workspace directory handles for confined/atomic operations;
-  the confined `Workspace` and the `.git` read-only list are `src/workspace/`.
+  the confined `Workspace` and the `.git` read-only list are `otto_sandbox::workspace`.
   Keep native session storage append-only and Pi-compatible.
 - Memory callers use `memory::client::Client` for the neutral service. Otto
   has no built-in memory store; memory comes only from a plugin. Tests inject
   a fake service through `fixtures::memory_injection`.
-- Bash uses `sandbox`. macOS Seatbelt is the supported confined driver;
+- Bash uses `otto_sandbox`. macOS Seatbelt is the supported confined driver;
   Linux has no confined driver and bash stays unavailable unless the user
   explicitly selects `--sandbox off`. Keep platform code behind `cfg`, and
   limit claims to the platform actually tested.
-- External MCP/provider transports, OAuth, SQLite, scheduling, failover and
-  native process control remain in this crate, outside the I/O-free core.
+- MCP transports and OAuth, SQLite and scheduling remain in this crate, outside
+  the I/O-free core.
 - Add or update adjacent behavioral tests and architecture guards. macOS-only
   acceptance cannot be validated by a Linux run that discovers zero tests.
 

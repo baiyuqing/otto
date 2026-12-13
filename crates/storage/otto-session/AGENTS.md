@@ -12,6 +12,7 @@ The [repository rules](../../../AGENTS.md) apply. Use the
   per-turn event log (`event_log.rs`, `event_log/`; the takeover of its newest
   segment is `lease/event_segment.rs`) and the `origin` of a turn.
   `workspace_path.rs` holds workspace path normalization and the identity lock.
+  `failover.rs` and `failover/` hold the commit guard and the writer registry.
   `workspace.rs` and `workspace/` hold the workspace identity marker, its move
   history and admission.
 - Session history stays append-only and compatible (see the repository

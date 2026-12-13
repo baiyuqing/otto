@@ -1,19 +1,19 @@
 # `otto-runtime` — native runtime library
 
-`otto-runtime` implements Otto's native runtime and domain services. It is a library, not the executable or terminal interface: `otto-app` composes commands and owns the TUI. The crate connects the I/O-free contracts in [`otto-core`](../core/otto-core/README.md) to native providers, tools, persistence, scheduling and sandboxing.
+`otto-runtime` implements Otto's native runtime and domain services. It is a library, not the executable or terminal interface: `otto-app` composes commands and owns the TUI. The crate connects the I/O-free contracts in [`otto-core`](../core/otto-core/README.md) to the native provider, sandbox and session crates, tools, persistence and scheduling.
 
 ## Boundaries
 
-- Keep pure contracts and formats in [`otto-core`](../core/otto-core/README.md), the agent loop in [`otto-agent`](../core/otto-agent/README.md), the configuration schema and resolution in [`otto-config`](../otto-config/README.md) and the `otto serve` wire format in [`otto-serve-protocol`](../http/otto-serve-protocol/README.md); process-wide primitives belong to [`otto-fs`](../os/otto-fs/README.md), [`otto-process`](../os/otto-process/README.md), [`otto-http-transport`](../http/otto-http-transport/README.md), [`otto-log`](../otto-log/README.md) and [`otto-herdr`](../otto-herdr/README.md), SQL/SQLite to `otto-storage`, and session files and workspace identity to [`otto-session`](../storage/otto-session/README.md).
-- This crate owns domain implementations and native integrations (including provider transports, MCP, memory, tools and sandbox). Frontends depend on it; it must not import frontend crates or become their home.
+- Keep pure contracts and formats in [`otto-core`](../core/otto-core/README.md), the agent loop in [`otto-agent`](../core/otto-agent/README.md), the configuration schema and resolution in [`otto-config`](../otto-config/README.md) and the `otto serve` wire format in [`otto-serve-protocol`](../http/otto-serve-protocol/README.md); process-wide primitives belong to [`otto-fs`](../os/otto-fs/README.md), [`otto-process`](../os/otto-process/README.md), [`otto-http-transport`](../http/otto-http-transport/README.md), [`otto-log`](../otto-log/README.md) and [`otto-herdr`](../otto-herdr/README.md), SQL/SQLite to `otto-storage`, session files, workspace identity and the failover commit guard to [`otto-session`](../storage/otto-session/README.md), the sandbox and the confined `Workspace` to [`otto-sandbox`](../os/otto-sandbox/README.md), and provider clients, wire codecs and ChatGPT login to [`otto-provider`](../adapters/otto-provider/README.md).
+- This crate owns domain implementations and native integrations (including MCP, memory and tools). Frontends depend on it; it must not import frontend crates or become their home.
 - Follow the layer boundaries enforced by [`tests/layer_boundary.rs`](tests/layer_boundary.rs). Startup assembly lives in [`src/runtime/startup.rs`](src/runtime/startup.rs); application lifecycle is in `app`, runtime agent assembly in `runtime`.
-- Use the native workspace confinement and pinned filesystem APIs; preserve append-only, compatible session history. See [`AGENTS.md`](AGENTS.md) for detailed security and ownership constraints.
+- Use the workspace confinement of `otto-sandbox` and the pinned filesystem APIs; preserve append-only, compatible session history. See [`AGENTS.md`](AGENTS.md) for detailed security and ownership constraints.
 
 ## Useful entry points
 
 - [`src/lib.rs`](src/lib.rs): public module surface and crate-level conventions.
 - [`src/runtime/startup.rs`](src/runtime/startup.rs): startup phases and service composition.
-- [`src/workspace.rs`](src/workspace.rs): workspace-facing API; confinement implementation is in [`src/workspace/`](src/workspace/).
+- [`src/config/sandbox_edit.rs`](src/config/sandbox_edit.rs): edits of the `[sandbox]` configuration table behind `/sandbox allow`; the sandbox itself is in `otto-sandbox`.
 - [`tests/layer_boundary.rs`](tests/layer_boundary.rs): architecture guard.
 - [`Cargo.toml`](Cargo.toml): direct dependencies and test-only `fault-injection` / `test-support` features; these are not enabled in shipped builds.
 

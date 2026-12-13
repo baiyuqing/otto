@@ -16,7 +16,7 @@ The submodule names (`posix`, `files`, `root`, `gopath`, `canonical`) are the fo
 ## Boundaries
 
 - No dependency on another Otto crate. A new item here must not name a session, workspace, tool or memory concept.
-- The confined `Workspace` of tools and the sandbox (`otto-runtime/src/workspace`) stays in `otto-runtime`: its read-only path check reads `otto_session::workspace::READ_ONLY_PATHS`, and `otto-session` depends on this crate, so moving it here would create a dependency cycle.
+- The confined `Workspace` of tools and the sandbox is in `otto-sandbox` (`src/workspace`): its read-only path check reads `otto_session::workspace::READ_ONLY_PATHS`, and `otto-session` depends on this crate, so moving it here would create a dependency cycle.
 
 ## Trace a change
 

@@ -11,7 +11,7 @@
 ## Boundaries
 
 - No dependency on another Otto crate. This crate does not know sessions, leases, tasks or sandboxes: callers decide what to register and what a recorded identity means.
-- It does not start processes. Starting and sandboxing child processes is in `otto-runtime` (`sandbox/process.rs`).
+- It does not start processes. Starting and sandboxing child processes is in `otto-sandbox` (`process.rs`).
 
 ## Trace a change
 

@@ -7,15 +7,16 @@ the `otto serve` wire format in [otto-serve-protocol](../../http/otto-serve-prot
 with its implementation.
 
 - Code belongs here when it performs no I/O and is a contract (trait or type),
-  a format (Pi v3 session, provider wire formats in `openaicompat` or
-  `openairesponses`). The configuration schema is in
+  a format (Pi v3 session). The provider wire formats are in
+  [otto-provider](../../adapters/otto-provider/AGENTS.md) and the configuration schema in
   [otto-config](../../otto-config/AGENTS.md). A type that a
   core contract needs, such as `AgentError`, `Redactor` or the budget policy,
   lives here, so core never imports `otto-agent`. A domain service that implements a contract stays
   in `crates/otto-runtime` even where a part of it performs no I/O, for example
   approval policy and memory validation.
 - Filesystem, process, environment, network, stdio and clock access,
-  credentials, SQLite and sandbox integration stay in `crates/otto-runtime`.
+  credentials and SQLite stay in `crates/otto-runtime`, sandbox integration in
+  [otto-sandbox](../../os/otto-sandbox/AGENTS.md), provider transports in otto-provider.
   `tests/io_boundary.rs` fails on `std::fs`, `std::process`, `std::net`,
   `std::env`, stdio and `now()` calls outside `#[cfg(test)]`.
 - `crates/otto-runtime` imports these items as `otto_core::...` and does not

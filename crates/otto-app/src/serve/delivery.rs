@@ -50,14 +50,7 @@ impl DeliveryBroker {
         &self,
         requested: &str,
         cancel: &CancellationToken,
-    ) -> Result<
-        (
-            PathBuf,
-            otto_runtime::delivery::AdmissionPolicy,
-            Arc<WorkspaceHost>,
-        ),
-        String,
-    > {
+    ) -> Result<(PathBuf, otto_delivery::AdmissionPolicy, Arc<WorkspaceHost>), String> {
         if cancel.is_cancelled() || self.cancel.is_cancelled() {
             return Err("delivery target preflight cancelled".into());
         }
@@ -69,7 +62,7 @@ impl DeliveryBroker {
         let admitted = workspaces
             .admit(requested)
             .map_err(|_| "delivery target is not an admitted workspace")?;
-        let policy = otto_runtime::delivery::AdmissionPolicy {
+        let policy = otto_delivery::AdmissionPolicy {
             startup: PathBuf::from(&workspaces.startup),
             roots: workspaces.roots.clone(),
             trusted: trusted_projects(&workspaces.config_path),
@@ -89,13 +82,13 @@ impl DeliveryBroker {
 }
 
 #[async_trait]
-impl otto_runtime::delivery::Preflight for DeliveryBroker {
+impl otto_delivery::Preflight for DeliveryBroker {
     async fn preview(
         &self,
         source_workspace: &str,
-        request: &otto_runtime::delivery::Request,
+        request: &otto_delivery::Request,
         cancel: &CancellationToken,
-    ) -> Result<otto_runtime::delivery::Preview, String> {
+    ) -> Result<otto_delivery::Preview, String> {
         let (admitted, policy, host) = self.target_host(&request.target, cancel).await?;
         let executor = host
             .builder
@@ -104,13 +97,13 @@ impl otto_runtime::delivery::Preflight for DeliveryBroker {
             .cloned()
             .ok_or("delivery target sandbox is unavailable")?;
         let environment = host.builder.sandbox_environment.clone().unwrap_or_default();
-        otto_runtime::delivery::Preflight::preview(
-            &otto_runtime::delivery::SandboxPreflight::new(
+        otto_delivery::Preflight::preview(
+            &otto_delivery::SandboxPreflight::new(
                 policy,
-                otto_runtime::delivery::SandboxTargetInspector::new(executor, environment),
+                otto_delivery::SandboxTargetInspector::new(executor, environment),
             ),
             source_workspace,
-            &otto_runtime::delivery::Request {
+            &otto_delivery::Request {
                 target: admitted.to_string_lossy().into_owned(),
                 objective: request.objective.clone(),
                 branch: request.branch.clone(),
@@ -180,7 +173,7 @@ impl DeliveryRun for DeliveryRuntime {
 
 pub(super) struct PreparedDelivery {
     primary_host: Arc<WorkspaceHost>,
-    pub(super) executor: otto_runtime::delivery::WorktreeExecutor,
+    pub(super) executor: otto_delivery::WorktreeExecutor,
 }
 
 /// Receipt-owned delivery effect service, private to `otto serve`. Its only
@@ -188,7 +181,7 @@ pub(super) struct PreparedDelivery {
 /// built after that operation around the newly-created worktree root.
 pub(super) struct DeliveryService {
     pub(super) broker: DeliveryBroker,
-    pub(super) receipts: Arc<otto_runtime::delivery::ReceiptStore>,
+    pub(super) receipts: Arc<otto_delivery::ReceiptStore>,
     /// Append-only source transcripts keyed by approval id. These are never
     /// passed to the target runner and contain no source filesystem handle.
     pub(super) source_sessions:
@@ -204,7 +197,7 @@ pub(super) struct DeliveryService {
 impl DeliveryService {
     pub(super) fn new(
         broker: DeliveryBroker,
-        receipts: Arc<otto_runtime::delivery::ReceiptStore>,
+        receipts: Arc<otto_delivery::ReceiptStore>,
     ) -> Result<Self, String> {
         // A process crash after `begin` has unknown external Git outcome.
         // Never infer success or replay it on construction.
@@ -236,7 +229,7 @@ impl DeliveryService {
 
     async fn prepare_target(
         &self,
-        receipt: &otto_runtime::delivery::Receipt,
+        receipt: &otto_delivery::Receipt,
         cancel: &CancellationToken,
     ) -> Result<PreparedDelivery, String> {
         let (target, _policy, host) = self
@@ -274,26 +267,25 @@ impl DeliveryService {
 
     pub(super) async fn notify_source(
         &self,
-        task: &otto_runtime::delivery::StoredTask,
+        task: &otto_delivery::StoredTask,
     ) -> Result<(), String> {
         let Some(task) = self.receipts.claim_source_notification(&task.approval_id)? else {
             return Ok(());
         };
         let source = self.source_session(&task.approval_id)?;
         let summary = match task.state {
-            otto_runtime::delivery::TaskState::Succeeded => format!(
+            otto_delivery::TaskState::Succeeded => format!(
                 "Delivery task {} completed. {}",
                 task.approval_id, task.result
             ),
-            otto_runtime::delivery::TaskState::Canceled => {
+            otto_delivery::TaskState::Canceled => {
                 format!("Delivery task {} was canceled.", task.approval_id)
             }
-            otto_runtime::delivery::TaskState::Failed
-            | otto_runtime::delivery::TaskState::Unknown => format!(
+            otto_delivery::TaskState::Failed | otto_delivery::TaskState::Unknown => format!(
                 "Delivery task {} did not complete: {}",
                 task.approval_id, task.error
             ),
-            otto_runtime::delivery::TaskState::Running => return Ok(()),
+            otto_delivery::TaskState::Running => return Ok(()),
         };
         source
             .append(Message {
@@ -308,10 +300,10 @@ impl DeliveryService {
 
     pub(super) async fn finish_run(
         &self,
-        receipt: &otto_runtime::delivery::Receipt,
+        receipt: &otto_delivery::Receipt,
         cancel: &CancellationToken,
     ) -> Result<(), String> {
-        let prompt = otto_runtime::delivery::render_handoff_prompt(&receipt.preview.handoff);
+        let prompt = otto_delivery::render_handoff_prompt(&receipt.preview.handoff);
         let runtime = self
             .runtimes
             .lock()
@@ -320,21 +312,11 @@ impl DeliveryService {
             .ok_or("delivery runtime is unavailable")?;
         let outcome = runtime.run_frozen(&prompt, cancel).await;
         let (state, result, error) = match outcome {
-            Ok(result) => (
-                otto_runtime::delivery::TaskState::Succeeded,
-                result,
-                String::new(),
-            ),
-            Err(error) if cancel.is_cancelled() => (
-                otto_runtime::delivery::TaskState::Canceled,
-                String::new(),
-                error,
-            ),
-            Err(error) => (
-                otto_runtime::delivery::TaskState::Failed,
-                String::new(),
-                error,
-            ),
+            Ok(result) => (otto_delivery::TaskState::Succeeded, result, String::new()),
+            Err(error) if cancel.is_cancelled() => {
+                (otto_delivery::TaskState::Canceled, String::new(), error)
+            }
+            Err(error) => (otto_delivery::TaskState::Failed, String::new(), error),
         };
         runtime.close().await;
         let task = self
@@ -358,7 +340,7 @@ impl DeliveryService {
 
     async fn start_worktree_runner(
         &self,
-        receipt: &otto_runtime::delivery::Receipt,
+        receipt: &otto_delivery::Receipt,
         cancel: &CancellationToken,
     ) -> Result<Box<dyn DeliveryRun>, String> {
         #[cfg(test)]
@@ -435,13 +417,13 @@ impl DeliveryService {
 }
 
 #[async_trait]
-impl otto_runtime::delivery::Service for DeliveryService {
+impl otto_delivery::Service for DeliveryService {
     async fn prepare(
         &self,
         approval_id: &str,
-        preview: &otto_runtime::delivery::Preview,
-    ) -> Result<otto_runtime::delivery::Receipt, String> {
-        let binding = otto_runtime::delivery::ReceiptBinding {
+        preview: &otto_delivery::Preview,
+    ) -> Result<otto_delivery::Receipt, String> {
+        let binding = otto_delivery::ReceiptBinding {
             approval_id: approval_id.into(),
             source_workspace: preview.source_workspace.clone(),
             target_repository: preview
@@ -462,12 +444,12 @@ impl otto_runtime::delivery::Service for DeliveryService {
             handoff_digest: preview.handoff.digest.clone(),
         };
         let stored = self.receipts.prepare(binding)?;
-        if stored.state == otto_runtime::delivery::ReceiptState::Unknown {
+        if stored.state == otto_delivery::ReceiptState::Unknown {
             return Err(
                 "delivery receipt outcome is unknown; inspect the worktree before retrying".into(),
             );
         }
-        let receipt = otto_runtime::delivery::Receipt {
+        let receipt = otto_delivery::Receipt {
             id: approval_id.into(),
             preview: preview.clone(),
             base: stored.binding.base,
@@ -494,7 +476,7 @@ impl otto_runtime::delivery::Service for DeliveryService {
 
     async fn start(
         &self,
-        receipt: &otto_runtime::delivery::Receipt,
+        receipt: &otto_delivery::Receipt,
         cancel: &CancellationToken,
     ) -> Result<String, String> {
         let outcome = self.start_inner(receipt, cancel).await;
@@ -525,7 +507,7 @@ impl DeliveryService {
 
     async fn start_inner(
         &self,
-        receipt: &otto_runtime::delivery::Receipt,
+        receipt: &otto_delivery::Receipt,
         cancel: &CancellationToken,
     ) -> Result<String, String> {
         let stored = self.receipts.begin(&receipt.id)?;
@@ -571,7 +553,7 @@ impl DeliveryService {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(super) struct DeliveryStatus {
     pub(super) approval_id: String,
-    pub(super) state: otto_runtime::delivery::TaskState,
+    pub(super) state: otto_delivery::TaskState,
     pub(super) result: String,
     pub(super) error: String,
 }
@@ -580,7 +562,7 @@ pub(super) struct DeliveryStatus {
 /// runtimes. It is not a tool factory and has no model-visible API.
 pub(super) struct DeliveryManager {
     pub(super) service: Arc<DeliveryService>,
-    pub(super) receipts: Arc<otto_runtime::delivery::ReceiptStore>,
+    pub(super) receipts: Arc<otto_delivery::ReceiptStore>,
     /// Retained for late workspace attachment; the service owns a clone.
     pub(super) broker: DeliveryBroker,
 }
@@ -592,7 +574,7 @@ impl DeliveryManager {
         cancel: CancellationToken,
     ) -> Result<Self, String> {
         let path = Path::new(home).join(".otto/delivery-receipts.db");
-        let receipts = Arc::new(otto_runtime::delivery::ReceiptStore::open(&path)?);
+        let receipts = Arc::new(otto_delivery::ReceiptStore::open(&path)?);
         let broker = DeliveryBroker::new(shared, cancel);
         let service = Arc::new(DeliveryService::new(broker.clone(), Arc::clone(&receipts))?);
         Ok(Self {
@@ -635,7 +617,7 @@ impl DeliveryManager {
     fn service_for(
         self: &Arc<Self>,
         source: otto_runtime::runtime::builder::SharedSession,
-    ) -> Arc<dyn otto_runtime::delivery::Service> {
+    ) -> Arc<dyn otto_delivery::Service> {
         Arc::new(SourceDeliveryService {
             manager: Arc::clone(self),
             source,
@@ -655,12 +637,12 @@ struct SourceDeliveryService {
 }
 
 #[async_trait]
-impl otto_runtime::delivery::Service for SourceDeliveryService {
+impl otto_delivery::Service for SourceDeliveryService {
     async fn prepare(
         &self,
         approval_id: &str,
-        preview: &otto_runtime::delivery::Preview,
-    ) -> Result<otto_runtime::delivery::Receipt, String> {
+        preview: &otto_delivery::Preview,
+    ) -> Result<otto_delivery::Receipt, String> {
         self.manager
             .bind_source_session(approval_id, self.source.clone())?;
         self.manager.service.prepare(approval_id, preview).await
@@ -668,7 +650,7 @@ impl otto_runtime::delivery::Service for SourceDeliveryService {
 
     async fn start(
         &self,
-        receipt: &otto_runtime::delivery::Receipt,
+        receipt: &otto_delivery::Receipt,
         cancel: &CancellationToken,
     ) -> Result<String, String> {
         self.manager.service.start(receipt, cancel).await
@@ -680,15 +662,14 @@ impl otto_runtime::delivery::Service for SourceDeliveryService {
 /// the manager and broker.
 pub(super) struct DeliveryToolFactory {
     pub(super) manager: Arc<DeliveryManager>,
-    pub(super) preflight: Arc<dyn otto_runtime::delivery::Preflight>,
+    pub(super) preflight: Arc<dyn otto_delivery::Preflight>,
 }
 
 impl DeliveryToolFactory {
     pub(super) fn new(manager: Arc<DeliveryManager>) -> Self {
         // The broker is shared with the manager, so the late
         // `attach_workspaces` call is visible to this preflight.
-        let preflight: Arc<dyn otto_runtime::delivery::Preflight> =
-            Arc::new(manager.broker.clone());
+        let preflight: Arc<dyn otto_delivery::Preflight> = Arc::new(manager.broker.clone());
         Self { manager, preflight }
     }
 }
@@ -699,12 +680,10 @@ impl otto_runtime::runtime::builder::ParentToolFactory for DeliveryToolFactory {
         context: &otto_runtime::runtime::builder::ParentToolContext,
     ) -> Result<Vec<Box<dyn otto_tool::Tool + Send + Sync>>, String> {
         let service = self.manager.service_for(context.source_session.clone());
-        Ok(vec![Box::new(
-            otto_runtime::delivery::StartDeliveryTask::new(
-                context.workspace.clone(),
-                service,
-                Arc::clone(&self.preflight),
-            ),
-        )])
+        Ok(vec![Box::new(otto_delivery::StartDeliveryTask::new(
+            context.workspace.clone(),
+            service,
+            Arc::clone(&self.preflight),
+        ))])
     }
 }

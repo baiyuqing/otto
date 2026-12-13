@@ -12,11 +12,8 @@ pub(super) struct DeliverySetupCapability {
 }
 
 impl DeliverySetupCapability {
-    pub(super) fn worktree_executor(&self) -> otto_runtime::delivery::WorktreeExecutor {
-        otto_runtime::delivery::WorktreeExecutor::new(
-            self.executor.clone(),
-            self.environment.clone(),
-        )
+    pub(super) fn worktree_executor(&self) -> otto_delivery::WorktreeExecutor {
+        otto_delivery::WorktreeExecutor::new(self.executor.clone(), self.environment.clone())
     }
 }
 

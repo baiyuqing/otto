@@ -15,7 +15,7 @@ use chrono::Utc;
 use otto_config::{McpAuth, McpTransport};
 use tokio_util::sync::CancellationToken;
 
-use otto_runtime::schedule::remind::{NO_TIMERS, timer_line};
+use otto_delivery::schedule::remind::{NO_TIMERS, timer_line};
 use otto_runtime::subagent::format::{first_runes, one_line, task_line, task_steps};
 use otto_runtime::subagent::record::{self, TaskRow};
 

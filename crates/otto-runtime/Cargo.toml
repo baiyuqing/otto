@@ -23,7 +23,7 @@ fault-injection = ["dep:otto-faults"]
 # `otto-config-store` (`layered::set_trust`), of `otto-tool` (`testutil`) and of
 # `otto-mcp` (`test_support`), of `otto-extension` (`plugin_package`) and of
 # `otto-usage` (`Store::open_in_memory`).
-test-support = ["fault-injection", "otto-session/test-support", "otto-sandbox/test-support", "otto-provider/test-support", "otto-config-store/test-support", "otto-tool/test-support", "otto-mcp/test-support", "otto-extension/test-support", "otto-usage/test-support"]
+test-support = ["fault-injection", "otto-session/test-support", "otto-sandbox/test-support", "otto-provider/test-support", "otto-config-store/test-support", "otto-tool/test-support", "otto-mcp/test-support", "otto-extension/test-support", "otto-usage/test-support", "otto-delivery/test-support"]
 
 [dependencies]
 otto-agent.workspace = true
@@ -35,6 +35,7 @@ otto-tool.workspace = true
 otto-mcp.workspace = true
 otto-extension.workspace = true
 otto-core.workspace = true
+otto-delivery.workspace = true
 otto-serve-protocol.workspace = true
 otto-herdr.workspace = true
 otto-log.workspace = true

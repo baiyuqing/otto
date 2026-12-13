@@ -327,7 +327,7 @@ pub struct Shared {
     pub task_recorder: Option<Arc<dyn crate::subagent::record::TaskRepository>>,
     /// The scheduled-delivery store (`~/.otto/schedule.db`). `None` when it
     /// could not be opened; the schedule tools then report it as unavailable.
-    pub schedule: Option<Arc<dyn crate::schedule::ScheduleStore>>,
+    pub schedule: Option<Arc<dyn otto_delivery::schedule::ScheduleStore>>,
     /// The process-wide memory service, its user scope, and the recall
     /// limits: one file store for the whole process, shared by every
     /// loaded workspace. Each workspace's `Builder` keeps only its own

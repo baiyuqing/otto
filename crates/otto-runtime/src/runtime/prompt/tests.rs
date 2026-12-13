@@ -555,7 +555,7 @@ fn round_trip_guidance_names_only_registered_tools() {
 #[test]
 fn delivery_policy_appears_only_with_start_delivery_task() {
     let prompt = system_prompt_for(
-        &definitions(&["read", crate::delivery::TOOL_NAME]),
+        &definitions(&["read", otto_delivery::TOOL_NAME]),
         off(),
         "",
         "",

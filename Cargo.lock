@@ -1935,6 +1935,7 @@ dependencies = [
  "otto-approval",
  "otto-config",
  "otto-core",
+ "otto-delivery",
  "otto-fs",
  "otto-http-client",
  "otto-http-server",
@@ -1988,6 +1989,7 @@ dependencies = [
  "otto-config",
  "otto-config-store",
  "otto-core",
+ "otto-delivery",
  "otto-extension",
  "otto-faults",
  "otto-fs",
@@ -2111,6 +2113,32 @@ dependencies = [
 ]
 
 [[package]]
+name = "otto-delivery"
+version = "0.5.0"
+dependencies = [
+ "async-trait",
+ "chrono",
+ "hex",
+ "libc",
+ "otto-approval",
+ "otto-core",
+ "otto-faults",
+ "otto-fs",
+ "otto-log",
+ "otto-process",
+ "otto-sandbox",
+ "otto-session",
+ "otto-storage",
+ "otto-tool",
+ "serde",
+ "serde_json",
+ "sha2",
+ "tempfile",
+ "tokio",
+ "tokio-util",
+]
+
+[[package]]
 name = "otto-extension"
 version = "0.5.0"
 dependencies = [
@@ -2181,6 +2209,7 @@ dependencies = [
  "otto-agent",
  "otto-approval",
  "otto-core",
+ "otto-delivery",
  "otto-http-transport",
  "otto-runtime",
  "otto-sandbox",
@@ -2210,6 +2239,7 @@ dependencies = [
  "otto-config",
  "otto-config-store",
  "otto-core",
+ "otto-delivery",
  "otto-extension",
  "otto-fs",
  "otto-http-transport",
@@ -2336,6 +2366,7 @@ dependencies = [
  "otto-config-store",
  "otto-core",
  "otto-deadline",
+ "otto-delivery",
  "otto-extension",
  "otto-faults",
  "otto-fs",

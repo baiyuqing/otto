@@ -32,12 +32,12 @@ use otto_core::safetext::dynamic_redaction_marker;
 use tokio_util::sync::CancellationToken;
 
 use super::builder::{BuildError, Builder, ProviderClient, SharedSession};
-use crate::schedule::remind;
 use crate::subagent;
 use crate::subagent::runner::{
     ChildSession, Config as RunnerConfig, OptionsTemplate, PromptFor, Runner as SubagentRunner,
     Transcript,
 };
+use otto_delivery::schedule::remind;
 use otto_extension::memory::Scope;
 use otto_extension::memory::scope::new_workspace_scope;
 use otto_extension::skill;

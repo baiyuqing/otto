@@ -63,7 +63,7 @@ pub(super) struct Relay {
     /// worker, which uses `schedule` directly, checks it itself.
     pub(super) principal: Principal,
     /// The store this connection delivers scheduled items from.
-    pub(super) schedule: Option<Arc<dyn otto_runtime::schedule::ScheduleStore>>,
+    pub(super) schedule: Option<Arc<dyn otto_delivery::schedule::ScheduleStore>>,
     /// The process log, for the connection's schedule worker.
     pub(super) logger: Arc<otto_log::Logger>,
     /// Sessions this connection opened, with their prompt slots.
@@ -88,7 +88,7 @@ impl Relay {
     /// A relay to no server, for tests of connection-level behavior.
     #[cfg(test)]
     pub(super) fn unreachable(
-        schedule: Option<Arc<dyn otto_runtime::schedule::ScheduleStore>>,
+        schedule: Option<Arc<dyn otto_delivery::schedule::ScheduleStore>>,
     ) -> Self {
         Self {
             client: Client::new(Path::new("/nonexistent/otto.sock")).expect("client"),
@@ -523,7 +523,7 @@ fn turn_end_reply(event: &WireEvent) -> Reply {
 pub async fn run(
     socket: &Path,
     workspace: PathBuf,
-    schedule: Option<Arc<dyn otto_runtime::schedule::ScheduleStore>>,
+    schedule: Option<Arc<dyn otto_delivery::schedule::ScheduleStore>>,
     logger: Arc<otto_log::Logger>,
     stdin: Box<dyn BufRead + Send + 'static>,
     stdout: &mut (dyn Write + Send),

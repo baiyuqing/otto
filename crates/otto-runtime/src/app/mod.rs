@@ -116,12 +116,12 @@ use tokio_util::sync::CancellationToken;
 
 use crate::runtime::SESSION_OPERATION_UNAVAILABLE;
 use crate::runtime::builder::{Builder, Runner, RuntimeInfo, SharedSession};
-use crate::schedule::remind::Reminders;
 pub use channel::Channel;
 pub use encrypted_transcripts::{
     ENCRYPTED_RESUME_REQUIRES_KEY, ENCRYPTED_RESUME_TARGET, is_encrypted_transcript,
 };
 use otto_config_store::sandbox_edit::{self as sandbox_config, SandboxChange};
+use otto_delivery::schedule::remind::Reminders;
 use otto_sandbox::info::SandboxInfo;
 use otto_session::{ArchiveResult, MAX_LIST_SESSIONS};
 
@@ -532,7 +532,7 @@ pub async fn controller_with_approvals(
 pub(crate) async fn controller_with_approvals_and_schedule(
     workspace: &std::path::Path,
     sessions: &std::path::Path,
-    schedule: Option<Arc<dyn crate::schedule::ScheduleStore>>,
+    schedule: Option<Arc<dyn otto_delivery::schedule::ScheduleStore>>,
 ) -> (
     Controller,
     Arc<otto_tool::bash::BashApprovals>,

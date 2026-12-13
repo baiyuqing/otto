@@ -335,7 +335,7 @@ pub(crate) fn system_prompt_parts_for(
             capabilities vary.</memory_policy>\n",
         );
     }
-    if has_tool(crate::delivery::TOOL_NAME) {
+    if has_tool(otto_delivery::TOOL_NAME) {
         prompt.push_str(
             "\n<delivery_policy>Use start_delivery_task only for a user-requested target repository other than this \
             session's workspace. The source stays read-only. Pass a goal and bounded references without source paths \

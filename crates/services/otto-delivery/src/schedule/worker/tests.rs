@@ -2,8 +2,32 @@ use std::collections::VecDeque;
 use std::sync::Mutex;
 
 use super::*;
-use crate::fixtures::CapturedLog;
 use crate::schedule::{Kind, NewItem, State, Store};
+
+/// A log destination that keeps what is written, for asserting on log lines.
+#[derive(Clone, Default)]
+struct CapturedLog(Arc<Mutex<Vec<u8>>>);
+
+impl std::io::Write for CapturedLog {
+    fn write(&mut self, bytes: &[u8]) -> std::io::Result<usize> {
+        self.0.lock().unwrap().extend_from_slice(bytes);
+        Ok(bytes.len())
+    }
+
+    fn flush(&mut self) -> std::io::Result<()> {
+        Ok(())
+    }
+}
+
+impl CapturedLog {
+    fn logger(&self) -> Arc<otto_log::Logger> {
+        Arc::new(otto_log::Logger::new(Box::new(self.clone())))
+    }
+
+    fn text(&self) -> String {
+        String::from_utf8(self.0.lock().unwrap().clone()).expect("UTF-8 log")
+    }
+}
 
 #[tokio::test(start_paused = true)]
 async fn overdue_unclaimable_items_wait_instead_of_polling_at_minimum_idle() {

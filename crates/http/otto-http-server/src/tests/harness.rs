@@ -59,7 +59,7 @@ pub(super) struct HarnessOptions {
     /// [`Script::tool_command`] calls.
     pub(super) elevate: bool,
     /// The scheduled-delivery store behind `/v1/schedule/*`.
-    pub(super) schedule: Option<Arc<dyn otto_runtime::schedule::ScheduleStore>>,
+    pub(super) schedule: Option<Arc<dyn otto_delivery::schedule::ScheduleStore>>,
     /// Backs every session with a real session file instead of memory.
     pub(super) persistent: bool,
     /// `[server].session_idle_timeout` for the harness's server, as the

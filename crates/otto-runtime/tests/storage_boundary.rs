@@ -24,12 +24,14 @@ const DOMAIN_MODULES: &[&str] = &[
 
 /// The directory of a domain module: `src/<module>` in this crate, or the
 /// `src` directory of the crate that holds the domain (`otto-approval`,
-/// `otto-usage`, `otto-extension` for `memory` and `skill`).
+/// `otto-usage`, `otto-delivery` for `schedule`, `otto-extension` for `memory`
+/// and `skill`).
 fn domain_dir(module: &str) -> PathBuf {
     let manifest = Path::new(env!("CARGO_MANIFEST_DIR"));
     match module {
         "approval" => manifest.join("../services/otto-approval/src"),
         "usage" => manifest.join("../storage/otto-usage/src"),
+        "schedule" => manifest.join("../services/otto-delivery/src/schedule"),
         "memory" | "skill" => manifest.join("../adapters/otto-extension/src").join(module),
         _ => manifest.join("src").join(module),
     }
@@ -391,11 +393,15 @@ fn fixtures_prove_forbidden_edges_are_detected() {
         );
         assert!(domain_violations(&approval.join(repository), usage_sql).is_empty());
     }
-    for repository in [
-        "schedule/sqlite/tests/claims_and_backoff.rs",
-        "schedule/sqlite/claims.rs",
-        "subagent/sqlite.rs",
-    ] {
+    let schedule = domain_dir("schedule");
+    for repository in ["sqlite/tests/claims_and_backoff.rs", "sqlite/claims.rs"] {
+        assert!(
+            is_domain_repository(&schedule.join(repository)),
+            "{repository}"
+        );
+        assert!(domain_violations(&schedule.join(repository), usage_sql).is_empty());
+    }
+    for repository in ["subagent/sqlite.rs"] {
         assert!(is_domain_repository(&src.join(repository)), "{repository}");
         assert!(domain_violations(&src.join(repository), usage_sql).is_empty());
     }
@@ -405,8 +411,8 @@ fn fixtures_prove_forbidden_edges_are_detected() {
     for other in ["service.rs", "lib.rs"] {
         assert!(!is_domain_repository(&approval.join(other)), "{other}");
     }
+    assert!(!is_domain_repository(&schedule.join("mod.rs")));
     for other in [
-        "schedule/mod.rs",
         "subagent/tasks.rs",
         "skill/sqlite_like.rs",
         "skill/mod.rs",
@@ -418,11 +424,7 @@ fn fixtures_prove_forbidden_edges_are_detected() {
     assert!(!domain_violations(&approval_service, usage_sql).is_empty());
     assert!(!domain_violations(&approval_service, "use otto_approval::sqlite::Store;").is_empty());
     assert!(
-        !domain_violations(
-            &src.join("schedule/service.rs"),
-            "use rusqlite::Connection;"
-        )
-        .is_empty()
+        !domain_violations(&schedule.join("service.rs"), "use rusqlite::Connection;").is_empty()
     );
     let usage_other = domain_dir("usage").join("lib.rs");
     assert!(

@@ -65,15 +65,15 @@ async fn controlled_delivery_run_persists_notifies_and_closes() {
         .bind_source_session("approval-1", source.clone())
         .expect("bind source");
     let worktree = startup_path.join(".otto/delivery-worktrees/delivery-1");
-    let handoff = otto_runtime::delivery::handoff(
+    let handoff = otto_delivery::handoff(
         "Ship frozen design",
         [("source-ref-1".into(), "Selected design text".into())],
     )
     .unwrap();
-    let preview = otto_runtime::delivery::Preview {
+    let preview = otto_delivery::Preview {
         source_workspace: "/source".into(),
-        plan: otto_runtime::delivery::WorktreePlan {
-            target: otto_runtime::delivery::Target {
+        plan: otto_delivery::WorktreePlan {
+            target: otto_delivery::Target {
                 repository: startup_path.clone(),
                 common_dir: startup_path.join(".git"),
             },
@@ -84,14 +84,14 @@ async fn controlled_delivery_run_persists_notifies_and_closes() {
         base: "a".repeat(40),
         handoff,
     };
-    let receipt = otto_runtime::delivery::Receipt {
+    let receipt = otto_delivery::Receipt {
         id: "approval-1".into(),
         base: preview.base.clone(),
         preview,
     };
     manager
         .receipts
-        .prepare(otto_runtime::delivery::ReceiptBinding {
+        .prepare(otto_delivery::ReceiptBinding {
             approval_id: receipt.id.clone(),
             source_workspace: receipt.preview.source_workspace.clone(),
             target_repository: receipt
@@ -146,7 +146,7 @@ async fn controlled_delivery_run_persists_notifies_and_closes() {
         .status("source-session", "approval-1")
         .unwrap()
         .unwrap();
-    assert_eq!(status.state, otto_runtime::delivery::TaskState::Succeeded);
+    assert_eq!(status.state, otto_delivery::TaskState::Succeeded);
     assert_eq!(status.result, "target completed the frozen handoff");
     let messages = source.messages();
     assert_eq!(messages.len(), 1);
@@ -191,7 +191,7 @@ async fn delivery_source_notification_is_once_only_and_capability_free() {
         .bind_source_session("approval-1", source.clone())
         .expect("bind source");
     let worktree = startup_path.join(".otto/delivery-worktrees/delivery-1");
-    let binding = otto_runtime::delivery::ReceiptBinding {
+    let binding = otto_delivery::ReceiptBinding {
         approval_id: "approval-1".into(),
         source_workspace: "/source".into(),
         target_repository: startup_path.to_string_lossy().into_owned(),
@@ -210,7 +210,7 @@ async fn delivery_source_notification_is_once_only_and_capability_free() {
         .receipts
         .finish_task(
             "approval-1",
-            otto_runtime::delivery::TaskState::Succeeded,
+            otto_delivery::TaskState::Succeeded,
             "target work is complete",
             "",
         )
@@ -277,14 +277,8 @@ async fn delivery_tool_factory_is_fresh_and_unadmitted_preflight_has_no_source_b
     let second = factory.tools(&context).expect("second tools");
     assert_eq!(first.len(), 1);
     assert_eq!(second.len(), 1);
-    assert_eq!(
-        first[0].definition().name,
-        otto_runtime::delivery::TOOL_NAME
-    );
-    assert_eq!(
-        second[0].definition().name,
-        otto_runtime::delivery::TOOL_NAME
-    );
+    assert_eq!(first[0].definition().name, otto_delivery::TOOL_NAME);
+    assert_eq!(second[0].definition().name, otto_delivery::TOOL_NAME);
 
     let outside = tempfile::tempdir().expect("outside");
     let arguments = otto_tool::testutil::raw(&format!(
@@ -452,7 +446,7 @@ async fn delivery_factory_complete_controlled_flow_persists_status_notifies_and_
             otto_core::tool::ToolCall {
                 tool_call_id: "call",
                 operation_id: &operation_id,
-                name: otto_runtime::delivery::TOOL_NAME,
+                name: otto_delivery::TOOL_NAME,
                 arguments: &arguments,
                 attempt: 1,
             },
@@ -472,7 +466,7 @@ async fn delivery_factory_complete_controlled_flow_persists_status_notifies_and_
         .status("source-session", "approval-1")
         .unwrap()
         .unwrap();
-    assert_eq!(status.state, otto_runtime::delivery::TaskState::Succeeded);
+    assert_eq!(status.state, otto_delivery::TaskState::Succeeded);
     assert_eq!(status.result, "completed controlled target work");
     let message = source.messages().pop().expect("source notice").text();
     assert!(message.contains("completed controlled target work"));
@@ -537,11 +531,11 @@ async fn delivery_start_error_releases_source_session_and_closes_registered_runt
         "approval-1".into(),
         Box::new(ClosableRun(Arc::clone(&closed))),
     );
-    let handoff = otto_runtime::delivery::handoff("ship", [("ref".into(), "text".into())]).unwrap();
-    let preview = otto_runtime::delivery::Preview {
+    let handoff = otto_delivery::handoff("ship", [("ref".into(), "text".into())]).unwrap();
+    let preview = otto_delivery::Preview {
         source_workspace: "/source".into(),
-        plan: otto_runtime::delivery::WorktreePlan {
-            target: otto_runtime::delivery::Target {
+        plan: otto_delivery::WorktreePlan {
+            target: otto_delivery::Target {
                 repository: startup_path.clone(),
                 common_dir: startup_path.join(".git"),
             },
@@ -553,12 +547,12 @@ async fn delivery_start_error_releases_source_session_and_closes_registered_runt
         handoff,
     };
     // No receipt was prepared in the store, so `receipts.begin` fails first.
-    let receipt = otto_runtime::delivery::Receipt {
+    let receipt = otto_delivery::Receipt {
         id: "approval-1".into(),
         base: preview.base.clone(),
         preview,
     };
-    use otto_runtime::delivery::Service;
+    use otto_delivery::Service;
     manager
         .service
         .start(&receipt, &CancellationToken::new())

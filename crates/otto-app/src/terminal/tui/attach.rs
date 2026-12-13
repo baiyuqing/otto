@@ -34,10 +34,10 @@ use tokio_util::sync::CancellationToken;
 use super::app::{Action, App, Backend, compaction_line};
 use super::{TerminalInput, TuiEvent, frame_gate, render, spawn_key_reader};
 use crate::terminal::cli::repl::Error as ReplError;
+use otto_delivery::schedule::Scope;
+use otto_delivery::schedule::worker::{DeliverRole, Sink, Worker};
 use otto_http_client::{Client, Error, StatusRow, StatusStream, TurnStream};
 use otto_runtime::app::Info;
-use otto_runtime::schedule::Scope;
-use otto_runtime::schedule::worker::{DeliverRole, Sink, Worker};
 use otto_session::origin::Origin;
 
 mod event_loop;
@@ -205,7 +205,7 @@ pub async fn run(
     socket: &Path,
     workspace: &str,
     start: Start,
-    schedule: Option<Arc<dyn otto_runtime::schedule::ScheduleStore>>,
+    schedule: Option<Arc<dyn otto_delivery::schedule::ScheduleStore>>,
     cancel: &CancellationToken,
     stderr: &mut (dyn Write + Send),
 ) -> i32 {
@@ -226,7 +226,7 @@ pub async fn run_with_observer_bindings(
     socket: &Path,
     workspace: &str,
     start: Start,
-    schedule: Option<Arc<dyn otto_runtime::schedule::ScheduleStore>>,
+    schedule: Option<Arc<dyn otto_delivery::schedule::ScheduleStore>>,
     cancel: &CancellationToken,
     stderr: &mut (dyn Write + Send),
     bindings: &otto_config::ui::ObserverBindings,

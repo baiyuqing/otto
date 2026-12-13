@@ -18,7 +18,7 @@ use std::path::{Path, PathBuf};
 use otto_core::inbox::{Entry, Inbox, MAX_MAILBOX_TOTAL_BYTES, PersistError};
 use sha2::{Digest, Sha256};
 
-use crate::schedule::remind;
+use otto_delivery::schedule::remind;
 use otto_fs::{PosixPublish, PublishOps};
 
 /// IDs backed by a recoverable intent in this exact session/workspace.

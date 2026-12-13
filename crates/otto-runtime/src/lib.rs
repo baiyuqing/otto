@@ -7,7 +7,6 @@
 pub const VERSION: &str = concat!(env!("CARGO_PKG_VERSION"), "+", env!("OTTO_BUILD_METADATA"));
 
 pub mod app;
-pub mod delivery;
 #[cfg(any(test, feature = "fault-injection"))]
 pub mod faults;
 /// Test support for this crate's tests and for the tests of dependent crates;
@@ -16,5 +15,4 @@ pub mod faults;
 pub mod fixtures;
 mod random;
 pub mod runtime;
-pub mod schedule;
 pub mod subagent;

@@ -330,8 +330,8 @@ impl Builder {
                     legacy: self.bash_approvals.clone(),
                 }));
             }
-            tools.extend(crate::schedule::tools::tools_with_session(
-                &crate::schedule::tools::Context {
+            tools.extend(otto_delivery::schedule::tools::tools_with_session(
+                &otto_delivery::schedule::tools::Context {
                     store: self.schedule.clone(),
                     origin: Arc::clone(&schedule_origin),
                     session_id: session.header().id.clone(),

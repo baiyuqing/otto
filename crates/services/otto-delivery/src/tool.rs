@@ -116,7 +116,7 @@ impl StartDeliveryTask {
     }
 }
 
-pub(crate) const START_DELIVERY_TASK_RETRY: (&str, otto_core::model::RetrySafety) = (
+pub const START_DELIVERY_TASK_RETRY: (&str, otto_core::model::RetrySafety) = (
     "start_delivery_task",
     otto_core::model::RetrySafety::NonIdempotent,
 );

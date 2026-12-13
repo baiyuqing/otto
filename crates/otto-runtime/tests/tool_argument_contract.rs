@@ -15,15 +15,16 @@
 
 use std::path::Path;
 
-/// Tool sources outside the tool directories, relative to `src`: the tools of
-/// a feature live in the feature's module.
+/// Tool sources outside the tool directories, relative to the manifest
+/// directory of this crate: the tools of a feature live in the feature's module
+/// or crate.
 const FEATURE_TOOLS: &[&str] = &[
-    "delivery/tool.rs",
-    "runtime/otto_tool.rs",
-    "runtime/task_control/tools.rs",
-    "schedule/remind.rs",
-    "schedule/tools.rs",
-    "subagent/tools.rs",
+    "../services/otto-delivery/src/tool.rs",
+    "src/runtime/otto_tool.rs",
+    "src/runtime/task_control/tools.rs",
+    "../services/otto-delivery/src/schedule/remind.rs",
+    "../services/otto-delivery/src/schedule/tools.rs",
+    "src/subagent/tools.rs",
 ];
 
 /// Non-argument fields or intentional patch semantics, as `file:field`.
@@ -65,8 +66,7 @@ fn every_optional_list_argument_reads_an_empty_list_as_absent() {
                 .filter(|path| path.extension().is_some_and(|ext| ext == "rs")),
         );
     }
-    let src = Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
-    entries.extend(FEATURE_TOOLS.iter().map(|path| src.join(path)));
+    entries.extend(FEATURE_TOOLS.iter().map(|path| manifest.join(path)));
     entries.sort();
     assert!(!entries.is_empty(), "no tool sources found in {dirs:?}");
 

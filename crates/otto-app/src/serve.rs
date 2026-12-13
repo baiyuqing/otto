@@ -204,7 +204,7 @@ pub async fn run(
     // Serve claims only items whose workspace it admits (the check
     // `FactoryRunner` repeats); other items stay claimable by a TUI or REPL
     // open on that workspace.
-    let admit_workspace_for_runs: Arc<otto_runtime::schedule::WorkspaceAdmit> = {
+    let admit_workspace_for_runs: Arc<otto_delivery::schedule::WorkspaceAdmit> = {
         let workspaces = Arc::clone(&workspaces);
         Arc::new(move |workspace: &str| workspaces.admit(workspace).is_ok())
     };
@@ -217,10 +217,10 @@ pub async fn run(
     .await;
     let schedule_worker = builder.schedule.clone().map(|store| {
         tokio::spawn(
-            otto_runtime::schedule::worker::Worker {
+            otto_delivery::schedule::worker::Worker {
                 store,
-                run: Some(otto_runtime::schedule::worker::RunRole {
-                    scope: otto_runtime::schedule::Scope::Any,
+                run: Some(otto_delivery::schedule::worker::RunRole {
+                    scope: otto_delivery::schedule::Scope::Any,
                     workspace: None,
                     admit: Some(admit_workspace_for_runs),
                     runner: Arc::new(otto_http_server::schedule::FactoryRunner(factory)),

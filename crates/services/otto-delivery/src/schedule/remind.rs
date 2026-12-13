@@ -14,7 +14,7 @@
 //! process-local.
 //!
 //! Ownership: [`Reminders`] is the single record of what is armed and what is
-//! on disk; the three tools and [`crate::runtime::builder::Runner`] hold
+//! on disk; the three tools and the runtime `Runner` hold
 //! `Arc`s of it, and `/timers` reads the runner's. Concurrency: `execute`
 //! takes `&self` and may run concurrently, so every mutation goes through one
 //! mutex. Cancellation: the *turn* token only aborts a call that has not yet
@@ -278,7 +278,7 @@ pub(crate) fn replace_private_with(
     replace_private_typed(path, body, publish).map_err(|error| error.to_string())
 }
 
-pub(crate) fn replace_private_mailbox_with(
+pub fn replace_private_mailbox_with(
     path: &Path,
     body: &[u8],
     publish: &dyn PublishOps,
@@ -286,7 +286,7 @@ pub(crate) fn replace_private_mailbox_with(
     replace_private_typed(path, body, publish).map_err(mailbox_persist_error)
 }
 
-pub(crate) fn remove_private_mailbox_with(
+pub fn remove_private_mailbox_with(
     path: &Path,
     publish: &dyn PublishOps,
 ) -> Result<(), otto_core::mailbox::PersistError> {
@@ -370,7 +370,7 @@ fn replace_private_typed(
 /// the rest of that call and afterwards. Shared by the reminders sidecar
 /// (via [`Inner::save`]) and the inbox sidecar (via `write_inbox_file` in
 /// `runtime::wiring`).
-pub(crate) fn session_file_exists(sidecar: &Path, suffix: &str) -> bool {
+pub fn session_file_exists(sidecar: &Path, suffix: &str) -> bool {
     let Some(name) = sidecar.file_name().and_then(|name| name.to_str()) else {
         return true;
     };
@@ -398,7 +398,7 @@ impl Reminders {
     /// Restores any timers already stored at `path`, then keeps writing new
     /// ones there. A timer that is already due fires as soon as the runtime
     /// polls it.
-    pub(crate) fn with_persist(mailbox: Arc<dyn Mailbox>, path: PathBuf) -> Self {
+    pub fn with_persist(mailbox: Arc<dyn Mailbox>, path: PathBuf) -> Self {
         let stored: Vec<StoredReminder> = std::fs::read_to_string(&path)
             .ok()
             .and_then(|raw| serde_json::from_str(&raw).ok())
@@ -470,7 +470,7 @@ impl Reminders {
     /// so its timers cannot come back when the file is gone.
     /// Holds the callback persistence lock across irreversible session cleanup.
     /// On failure pending timers are preserved; success cancels without saving.
-    pub(crate) fn deleting_session(
+    pub fn deleting_session(
         &self,
         delete: impl FnOnce() -> Result<(), String>,
     ) -> Result<(), String> {
@@ -553,7 +553,7 @@ impl Reminders {
     /// session re-arms from it. Emptying the list makes `Inner::fire` a no-op
     /// for a timer whose sleep and cancellation complete in the same moment.
     /// Idempotent; also runs on drop.
-    pub(crate) fn stop(&self) {
+    pub fn stop(&self) {
         self.token.cancel();
         if let Ok(mut armed) = self.inner.armed.lock() {
             armed.clear();
@@ -678,7 +678,7 @@ pub(crate) struct RemindTool {
     reminders: Arc<Reminders>,
 }
 
-pub(crate) const REMIND_RETRY: (&str, otto_core::model::RetrySafety) =
+pub const REMIND_RETRY: (&str, otto_core::model::RetrySafety) =
     ("remind", otto_core::model::RetrySafety::NonIdempotent);
 
 #[async_trait::async_trait]
@@ -731,7 +731,7 @@ pub(crate) struct RemindStatusTool {
     reminders: Arc<Reminders>,
 }
 
-pub(crate) const REMIND_STATUS_RETRY: (&str, otto_core::model::RetrySafety) =
+pub const REMIND_STATUS_RETRY: (&str, otto_core::model::RetrySafety) =
     ("remind_status", otto_core::model::RetrySafety::ReadOnly);
 
 #[async_trait::async_trait]
@@ -766,7 +766,7 @@ pub(crate) struct RemindCancelTool {
     reminders: Arc<Reminders>,
 }
 
-pub(crate) const REMIND_CANCEL_RETRY: (&str, otto_core::model::RetrySafety) = (
+pub const REMIND_CANCEL_RETRY: (&str, otto_core::model::RetrySafety) = (
     "remind_cancel",
     otto_core::model::RetrySafety::NonIdempotent,
 );

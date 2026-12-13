@@ -35,7 +35,7 @@ async fn user_turns_set_the_origin_and_wake_turns_keep_it() {
 async fn the_next_user_turn_appends_a_delivery_once_before_the_user_message() {
     let workspace = tempfile::tempdir().unwrap();
     let sessions = tempfile::tempdir().unwrap();
-    let store = Arc::new(crate::schedule::Store::open_in_memory().unwrap());
+    let store = Arc::new(otto_delivery::schedule::Store::open_in_memory().unwrap());
     let controller = schedule_controller(
         workspace.path(),
         sessions.path(),
@@ -79,7 +79,7 @@ async fn the_next_user_turn_appends_a_delivery_once_before_the_user_message() {
 async fn a_chat_turn_appends_deliveries_created_by_another_session() {
     let workspace = tempfile::tempdir().unwrap();
     let sessions = tempfile::tempdir().unwrap();
-    let store = Arc::new(crate::schedule::Store::open_in_memory().unwrap());
+    let store = Arc::new(otto_delivery::schedule::Store::open_in_memory().unwrap());
     let controller = schedule_controller(
         workspace.path(),
         sessions.path(),
@@ -104,7 +104,7 @@ async fn a_chat_turn_appends_deliveries_created_by_another_session() {
 
 #[tokio::test]
 async fn a_scheduled_run_maps_the_turn_end_to_an_outcome() {
-    use crate::schedule::RunOutcome;
+    use otto_delivery::schedule::RunOutcome;
     assert_eq!(
         scheduled_run(vec![("checking ", true), ("all fine ", false)]).await,
         RunOutcome::Reply("checking\n\nall fine".into())

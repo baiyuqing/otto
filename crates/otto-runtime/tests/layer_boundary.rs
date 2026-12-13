@@ -22,7 +22,7 @@ use source_scan::{non_test, sources};
 /// The layers, lowest first, with the top-level modules of each.
 const LAYERS: &[(&str, &[&str])] = &[
     ("persistence", &["random"]),
-    ("orchestration", &["subagent", "schedule", "delivery"]),
+    ("orchestration", &["subagent"]),
     ("assembly", &["runtime"]),
     ("application", &["app"]),
     ("test-support", &["fixtures", "faults"]),
@@ -135,14 +135,14 @@ fn module_files(src: &Path) -> BTreeMap<String, Vec<PathBuf>> {
     modules
 }
 
-fn layer_of(module: &str) -> Option<usize> {
-    LAYERS
+fn layer_of(layers: &[(&str, &[&str])], module: &str) -> Option<usize> {
+    layers
         .iter()
         .position(|(_, members)| members.contains(&module))
 }
 
-fn in_test_support(module: &str) -> bool {
-    layer_of(module).is_some_and(|rank| LAYERS[rank].0 == TEST_SUPPORT)
+fn in_test_support(layers: &[(&str, &[&str])], module: &str) -> bool {
+    layer_of(layers, module).is_some_and(|rank| layers[rank].0 == TEST_SUPPORT)
 }
 
 /// Check that the table and the module list name the same modules, each once.
@@ -172,12 +172,13 @@ fn table_problems(modules: &BTreeSet<String>) -> Vec<String> {
 
 /// The violating `(from, to)` pairs among `edges`, each with its sites.
 fn violations(
+    layers: &[(&str, &[&str])],
     edges: &BTreeMap<(String, String), Vec<String>>,
 ) -> BTreeMap<(String, String), Vec<String>> {
     // Same-layer reachability, to find the edges that lie on a cycle.
     let mut next: BTreeMap<&str, Vec<&str>> = BTreeMap::new();
     for (from, to) in edges.keys() {
-        if layer_of(from) == layer_of(to) {
+        if layer_of(layers, from) == layer_of(layers, to) {
             next.entry(from).or_default().push(to);
         }
     }
@@ -196,12 +197,13 @@ fn violations(
     };
     let mut found = BTreeMap::new();
     for ((from, to), sites) in edges {
-        let (Some(from_layer), Some(to_layer)) = (layer_of(from), layer_of(to)) else {
+        let (Some(from_layer), Some(to_layer)) = (layer_of(layers, from), layer_of(layers, to))
+        else {
             continue;
         };
-        let bad = if in_test_support(from) {
+        let bad = if in_test_support(layers, from) {
             false
-        } else if in_test_support(to) {
+        } else if in_test_support(layers, to) {
             true
         } else if from_layer == to_layer {
             reaches(to, from)
@@ -245,7 +247,7 @@ fn modules_respect_the_layer_order() {
             }
         }
     }
-    let found = violations(&edges);
+    let found = violations(LAYERS, &edges);
     let mut report = Vec::new();
     for (pair, sites) in &found {
         let mut sites = sites.clone();
@@ -353,26 +355,32 @@ fn test_only_items_are_not_scanned() {
 
 #[test]
 fn a_same_layer_cycle_is_a_violation_and_a_one_way_edge_is_not() {
+    // A fixture table: `first` and `second` share a layer, `high` is above it.
+    const FIXTURE: &[(&str, &[&str])] = &[
+        ("low", &["first", "second"]),
+        ("high", &["high"]),
+        (TEST_SUPPORT, &["fixtures"]),
+    ];
     let edge = |a: &str, b: &str| ((a.to_string(), b.to_string()), vec!["site".to_string()]);
-    let one_way: BTreeMap<_, _> = [edge("subagent", "schedule")].into_iter().collect();
-    assert!(violations(&one_way).is_empty());
-    let cycle: BTreeMap<_, _> = [edge("subagent", "schedule"), edge("schedule", "subagent")]
+    let one_way: BTreeMap<_, _> = [edge("first", "second")].into_iter().collect();
+    assert!(violations(FIXTURE, &one_way).is_empty());
+    let cycle: BTreeMap<_, _> = [edge("first", "second"), edge("second", "first")]
         .into_iter()
         .collect();
-    assert_eq!(violations(&cycle).len(), 2);
+    assert_eq!(violations(FIXTURE, &cycle).len(), 2);
     let upward: BTreeMap<_, _> = [
-        edge("random", "app"),
-        edge("app", "random"),
-        edge("app", "fixtures"),
+        edge("first", "high"),
+        edge("high", "first"),
+        edge("high", "fixtures"),
     ]
     .into_iter()
     .collect();
-    let keys: Vec<_> = violations(&upward).into_keys().collect();
+    let keys: Vec<_> = violations(FIXTURE, &upward).into_keys().collect();
     assert_eq!(
         keys,
         vec![
-            ("app".to_string(), "fixtures".to_string()),
-            ("random".to_string(), "app".to_string())
+            ("first".to_string(), "high".to_string()),
+            ("high".to_string(), "fixtures".to_string())
         ]
     );
 }

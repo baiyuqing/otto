@@ -7,7 +7,7 @@ use std::fmt::Write as _;
 
 use chrono::Utc;
 
-use crate::schedule::remind::{NO_TIMERS, timer_line};
+use otto_delivery::schedule::remind::{NO_TIMERS, timer_line};
 use otto_extension::skill;
 use otto_mcp::{Era, ServerState};
 

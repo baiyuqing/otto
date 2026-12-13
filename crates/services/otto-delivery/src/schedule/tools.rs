@@ -76,7 +76,7 @@ impl Context {
     }
 }
 
-pub(crate) fn tools_with_session(
+pub fn tools_with_session(
     context: &Context,
     session: Arc<dyn otto_session::SessionHandle>,
 ) -> Vec<Box<dyn Tool + Send + Sync>> {
@@ -88,7 +88,7 @@ pub(crate) fn tools_with_session(
 }
 
 #[derive(serde::Serialize, serde::Deserialize)]
-pub(crate) struct ScheduledAuthority {
+pub struct ScheduledAuthority {
     pub body_digest: String,
     pub source_session: String,
     pub context: otto_approval::reviewer::ReviewContext,
@@ -168,7 +168,7 @@ fn one_line(body: &str, max: usize) -> String {
 
 struct ScheduleTool(Context, Option<Arc<dyn otto_session::SessionHandle>>);
 
-pub(crate) const SCHEDULE_RETRY: (&str, otto_core::model::RetrySafety) =
+pub const SCHEDULE_RETRY: (&str, otto_core::model::RetrySafety) =
     ("schedule", otto_core::model::RetrySafety::NonIdempotent);
 
 #[async_trait::async_trait]
@@ -354,7 +354,7 @@ fn build_item(
 
 struct ListTool(Context);
 
-pub(crate) const SCHEDULE_LIST_RETRY: (&str, otto_core::model::RetrySafety) =
+pub const SCHEDULE_LIST_RETRY: (&str, otto_core::model::RetrySafety) =
     ("schedule_list", otto_core::model::RetrySafety::ReadOnly);
 
 #[async_trait::async_trait]
@@ -422,7 +422,7 @@ fn list_line(item: &Item) -> String {
 
 struct CancelTool(Context);
 
-pub(crate) const SCHEDULE_CANCEL_RETRY: (&str, otto_core::model::RetrySafety) = (
+pub const SCHEDULE_CANCEL_RETRY: (&str, otto_core::model::RetrySafety) = (
     "schedule_cancel",
     otto_core::model::RetrySafety::NonIdempotent,
 );

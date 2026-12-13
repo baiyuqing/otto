@@ -79,11 +79,11 @@ impl Factory for ServeFactory {
             status.map(|status| otto_http_server::delivery::Status {
                 approval_id: status.approval_id,
                 state: match status.state {
-                    otto_runtime::delivery::TaskState::Running => "running",
-                    otto_runtime::delivery::TaskState::Succeeded => "succeeded",
-                    otto_runtime::delivery::TaskState::Failed => "failed",
-                    otto_runtime::delivery::TaskState::Canceled => "canceled",
-                    otto_runtime::delivery::TaskState::Unknown => "unknown",
+                    otto_delivery::TaskState::Running => "running",
+                    otto_delivery::TaskState::Succeeded => "succeeded",
+                    otto_delivery::TaskState::Failed => "failed",
+                    otto_delivery::TaskState::Canceled => "canceled",
+                    otto_delivery::TaskState::Unknown => "unknown",
                 }
                 .into(),
                 result: status.result,

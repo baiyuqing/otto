@@ -156,7 +156,7 @@ async fn delivery_manager_owns_private_receipts_status_and_shutdown() {
             .unwrap()
             .contains_key("approval-1")
     );
-    let binding = otto_runtime::delivery::ReceiptBinding {
+    let binding = otto_delivery::ReceiptBinding {
         approval_id: "approval-1".into(),
         source_workspace: "/source".into(),
         target_repository: startup_path.to_string_lossy().into_owned(),
@@ -185,7 +185,7 @@ async fn delivery_manager_owns_private_receipts_status_and_shutdown() {
             .expect("status")
             .expect("task")
             .state,
-        otto_runtime::delivery::TaskState::Running
+        otto_delivery::TaskState::Running
     );
     assert!(home.path().join(".otto/delivery-receipts.db").is_file());
     // The process that ran the task has exited by the time of the restart.
@@ -209,7 +209,7 @@ async fn delivery_manager_owns_private_receipts_status_and_shutdown() {
         .status("source-session", "approval-1")
         .expect("status")
         .expect("task");
-    assert_eq!(status.state, otto_runtime::delivery::TaskState::Unknown);
+    assert_eq!(status.state, otto_delivery::TaskState::Unknown);
     assert_eq!(status.error, "delivery runner interrupted");
     restarted.shutdown().await;
 }
@@ -270,10 +270,10 @@ async fn delivery_broker_refuses_unadmitted_target_before_loading_a_host() {
     let broker = DeliveryBroker::new(&shared, CancellationToken::new());
     broker.attach_workspaces(&workspaces);
 
-    let error = otto_runtime::delivery::Preflight::preview(
+    let error = otto_delivery::Preflight::preview(
         &broker,
         "/source",
-        &otto_runtime::delivery::Request {
+        &otto_delivery::Request {
             target: outside.path().to_string_lossy().into_owned(),
             objective: "ship".into(),
             branch: None,

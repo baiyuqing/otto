@@ -9,9 +9,9 @@ use otto_core::inbox::Inbox;
 
 use super::SessionResources;
 use crate::runtime::builder::{Builder, SharedSession};
-use crate::schedule::remind::Reminders;
 use crate::subagent;
 use crate::subagent::tasks::Tasks;
+use otto_delivery::schedule::remind::Reminders;
 
 impl Builder {
     /// Returns the session's resources, creating them on the first call for

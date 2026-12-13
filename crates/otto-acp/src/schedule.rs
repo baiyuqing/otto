@@ -18,9 +18,9 @@ use serde_json::{Value, json};
 
 use super::{Backend, Connection};
 use otto_config::resolve::Runtime;
+use otto_delivery::schedule::worker::{DeliverRole, PromptRunner, RunRole, Sink, Worker};
+use otto_delivery::schedule::{RunOutcome, Scope};
 use otto_runtime::app::scheduled::run_new_session;
-use otto_runtime::schedule::worker::{DeliverRole, PromptRunner, RunRole, Sink, Worker};
-use otto_runtime::schedule::{RunOutcome, Scope};
 use otto_session::origin::Origin;
 
 const DELIVERY_TIMEOUT: Duration = Duration::from_secs(60);

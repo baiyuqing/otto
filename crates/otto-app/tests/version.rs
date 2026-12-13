@@ -105,6 +105,7 @@ fn release_version_is_consistent_across_files() {
         "otto-tool",
         "otto-mcp",
         "otto-extension",
+        "otto-delivery",
         "otto-fs",
         "otto-process",
         "otto-sandbox",

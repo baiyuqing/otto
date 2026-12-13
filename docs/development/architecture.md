@@ -7,16 +7,16 @@
 - `otto-core` owns portable contracts and formats: the `Provider`,
   `ToolExecutor`, `Session` and `Mailbox` ports, the transcript model, the Pi v3
   session codec, approval and memory contracts, and the types a contract needs
-  from the loop (`AgentError`, `budget`, `progress`, `inbox`) and the `RecallRedaction` trait that the `Session` port takes. It must
+  from the loop (`AgentError`, the `Exceeded` and `Stall` outcomes of `budget` and `progress`, the `HolderControl` pause contract, `inbox`) and the `RecallRedaction` trait that the `Session` port takes. It must
   remain I/O-free: no filesystem, network, process, environment,
   stdio or wall-clock access. Provider-specific wire types are in `otto-provider`
   (`codec`), behind the neutral provider contract. The
   [crate architecture plan](../specs/2026-12-13-crate-architecture.md) describes
   the split.
 - `otto-agent` owns the agent loop (turns, compaction, memory recall, steering,
-  events). It depends on `otto-core` only and is I/O-free. `otto-config` owns the
+  events). It depends on `otto-core`, `otto-redact` and `otto-turn-limits` and is I/O-free. `otto-config` owns the
   configuration schema, parsing, layered merge and resolution, and depends on
-  `otto-core` only. `otto-serve-protocol` owns the `otto serve` wire format
+  `otto-core`, `otto-model-catalog` and `otto-turn-limits`. `otto-serve-protocol` owns the `otto serve` wire format
   (`WireEvent`, SSE frames, transcript reducers); `otto-http-server`,
   `otto-http-client`, `otto-session` (event log), `otto-application`, `otto-acp`
   and `otto-cli` import it, and the server and the client do not import each
@@ -52,6 +52,20 @@
   history (`identity`), admission of a requested directory (`admission`) and
   workspace path normalization and the identity lock (`path`). It depends on
   `otto-fs` and `otto-random` only. Callers import `otto_workspace::...`; no
+  crate re-exports it.
+- `otto-turn-limits` holds the policies that decide when a turn must stop: the
+  token, provider-step and active-time budget (`budget`: `BudgetPolicy`,
+  `RootBudget`, `TurnBudget`, `BudgetScope`, the clock and `Holder`,
+  `SessionBudgetCell`) and the no-progress guard (`progress`: `ProgressPolicy`,
+  `ProgressGuard`). It depends on `otto-core` and `serde_json`. The outcomes
+  that core contracts carry (`Exceeded`, `Stall`) and the pause handle
+  (`HolderHandle`, `UserPause`, the `HolderControl` trait that `Holder`
+  implements) stay in `otto_core::budget` and `otto_core::progress`, so core
+  does not import this crate. Callers import `otto_turn_limits::...`; no crate
+  re-exports it.
+- `otto-model-catalog` holds the context-window sizes of known models
+  (`ModelLimits`, `resolve_model_limits`). It depends on no workspace crate.
+  `otto-config` and `otto-provider` import it as `otto_model_catalog::...`; no
   crate re-exports it.
 - `otto-redact` detects and removes secrets and personal data from text at
   process and provider boundaries: the `Redactor` (`redactor`), deterministic
@@ -111,7 +125,7 @@
 - `otto-provider` connects Otto to model providers: the Claude, OpenAI-compatible
   and OpenAI Responses wire codecs (`codec`), the HTTP clients, the model
   catalog, retry arithmetic, and ChatGPT credential storage and login (`auth`).
-  It depends on `otto-config`, `otto-core`, `otto-http-transport` and `otto-random` and never
+  It depends on `otto-config`, `otto-core`, `otto-http-transport`, `otto-model-catalog`, `otto-random` and `otto-redact` and never
   on `otto-application`. `otto-application` and the crates above it import it as
   `otto_provider::...`; `otto-application` does not re-export it.
 - `otto-usage` holds usage collection (`Collector`, `Sink`, the usage records)
@@ -157,6 +171,8 @@
   serve frontend), `otto-acp` (ACP stdio and attach frontends) and `otto-cli`
   (the `otto` binary, composition root, and the terminal frontend: the TUI and
   the REPL) are separate packages. Dependencies are one-way:
+  `otto-core` <- `otto-turn-limits` <- `otto-agent`, `otto-config`, `otto-approval`, `otto-subagent`, `otto-application`,
+  `otto-model-catalog` <- `otto-config`, `otto-provider`,
   `otto-core` <- `otto-agent`, `otto-config`,
   `otto-agent` <- `otto-serve-protocol`,
   `otto-fs` and `otto-random` <- `otto-workspace`,

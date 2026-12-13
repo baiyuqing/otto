@@ -13,7 +13,7 @@
 
 ## Boundaries
 
-- Dependencies: `otto-core`, `otto-config` (`TrustedEndpoint`, endpoint rules), `otto-http-transport` (TLS provider, SSE parser), `otto-random`, `otto-redact` (the exact-value `Redactor` of the ChatGPT client and credential capture) and external crates (`reqwest`, `tokio`, `nix`, `serde_json`, `sha2`, `base64`, `regex`, `chrono`, `hex`). Dependents: `otto-application`, `otto-http-server`, `otto-cli`. `otto-agent` uses it in a test only (dev-dependency).
+- Dependencies: `otto-core`, `otto-config` (`TrustedEndpoint`, endpoint rules), `otto-http-transport` (TLS provider, SSE parser), `otto-model-catalog` (the Claude output budget), `otto-random`, `otto-redact` (the exact-value `Redactor` of the ChatGPT client and credential capture) and external crates (`reqwest`, `tokio`, `nix`, `serde_json`, `sha2`, `base64`, `regex`, `chrono`, `hex`). Dependents: `otto-application`, `otto-http-server`, `otto-cli`. `otto-agent` uses it in a test only (dev-dependency).
 - It does not know sessions, tools, approval or usage accounting. A test that needs the usage store sits in `otto-application` (`tests/claude_cache_usage.rs`).
 - The OAuth flow takes random bytes and hex strings from `otto-random` (`random_bytes`, `random_hex`).
 - Credentials are never logged or placed in error text. Keep that property when adding an error path.

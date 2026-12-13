@@ -2,7 +2,7 @@
 
 `otto-agent` is Otto's agent loop: one user message, then provider calls alternating with tool calls until the model stops asking for tools. It wraps the loop in proactive and overflow-triggered compaction, memory recall, inbox notifications, the secret redactor and the tool-result overlay. It uses no filesystem, network, process, environment or wall-clock API. The caller supplies the clock, the identifier generator, the provider transport, the tool executor and the session store through the `Provider`, `ToolExecutor` and `Session` ports of [`otto-core`](../core/README.md).
 
-The crate depends on `otto-core` and `otto-redact` (the `Redactor` and the tool-argument placeholder check). The native implementations of the ports live in [`crates/application`](../application/README.md) and the crates above it.
+The crate depends on `otto-core`, `otto-redact` (the `Redactor` and the tool-argument placeholder check) and `otto-turn-limits` (the budget and the progress guard). The native implementations of the ports live in [`crates/application`](../application/README.md) and the crates above it.
 
 ## Modules
 

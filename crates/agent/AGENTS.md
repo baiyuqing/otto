@@ -9,7 +9,7 @@ agent loop. Contracts and formats it uses are in
   `std::process`, `std::net`, `std::env`, stdio and `now()` calls outside
   `#[cfg(test)]`. The caller injects the clock, the identifier generator, the
   provider, the tool executor and the session.
-- Dependencies: `otto-core`, `otto-redact` and external crates only. Never depend on
+- Dependencies: `otto-core`, `otto-redact`, `otto-turn-limits` and external crates only. Never depend on
   `otto-application`, `otto-session` or a crate above them. The loop does not name
   a concrete provider codec in production code. Provider-specific request
   shaping goes through the `Provider` and `RequestSizer` ports.

@@ -7,7 +7,7 @@ service and its persistence. The request and decision types are
 - Scope: request creation and decisions, review coordination, rule and
   policy routing, static shell analysis, the SQLite repository and the
   persisted envelope format.
-- Dependencies: `otto-core`, `otto-config`, `otto-config-store`,
+- Dependencies: `otto-core`, `otto-turn-limits`, `otto-config`, `otto-config-store`,
   `otto-process`, `otto-session`, `otto-storage` and external crates. Never
   depend on `otto-application` or a crate above it. The model-backed
   `ReviewProvider` lives in `otto-application`.

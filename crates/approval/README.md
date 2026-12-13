@@ -15,7 +15,7 @@
 
 ## Boundaries
 
-- Dependencies: `otto-core`, `otto-config`, `otto-config-store`, `otto-process`, `otto-session`, `otto-storage` and external crates (`tree-sitter`, `tree-sitter-bash`, `sha2`, `serde`, `tokio`). It never imports `otto-application` or a frontend crate.
+- Dependencies: `otto-core`, `otto-turn-limits` (the run budget that a user wait does not count against), `otto-config`, `otto-config-store`, `otto-process`, `otto-session`, `otto-storage` and external crates (`tree-sitter`, `tree-sitter-bash`, `sha2`, `serde`, `tokio`). It never imports `otto-application` or a frontend crate.
 - Dependents: `otto-tool` (the registry that creates requests), `otto-application`, `otto-http-client`, `otto-http-server`, `otto-acp`, `otto-cli`.
 - SQL and the SQLite driver are confined to `sqlite.rs` and `sqlite/`. `otto-application/tests/storage_boundary.rs` checks this for this crate.
 

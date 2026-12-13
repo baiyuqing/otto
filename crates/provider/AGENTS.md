@@ -8,7 +8,7 @@ The [repository rules](../../AGENTS.md) apply. Use the
   `openaicompat`, `chatgpt`), model catalogs, retry arithmetic, and ChatGPT
   credential storage and login (`auth/`). Supported providers are only
   `claude`, `openai-compatible` and `chatgpt`.
-- Dependencies: `otto-core`, `otto-config`, `otto-http-transport` and `otto-redact`. This crate
+- Dependencies: `otto-core`, `otto-config`, `otto-http-transport`, `otto-model-catalog` and `otto-redact`. This crate
   never imports `otto-application`, a session crate or a frontend crate. The
   `Provider` trait and `RequestSizer` stay in `otto-core`.
 - `codec/` is I/O-free: no network, no clock, no filesystem. HTTP, retry and

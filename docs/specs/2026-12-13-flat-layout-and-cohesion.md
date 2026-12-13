@@ -186,7 +186,7 @@
 | 0 | 平铺：`crates/<分类>/otto-x` 移到 `crates/x`，只改路径，不改代码。已完成，commit 62c821ed |
 | 1 | `workspace`。已完成，commit bedf6be8 |
 | 2 | `redact`。已完成，commit 72ae14b8 |
-| 3 | otto-core 拆分：`turn-limits`、`model-catalog`、`transcript` |
+| 3 | otto-core 拆分：`turn-limits`、`model-catalog`、`transcript`。3a（`model-catalog`、`turn-limits`）已完成，commit 6caf359d、b536ffd4。3b（`transcript`）待执行 |
 | 4 | otto-serve-protocol 拆分：`events`、`transcript-view`，sse 和 `McpServer` 移走 |
 | 5 | `auth` |
 | 6 | otto-tool 拆分 |
@@ -219,6 +219,29 @@
 - **新增依赖方**：`otto-agent`、`otto-log`、`otto-provider`、`otto-session`、`otto-sandbox`、`otto-tool`、`otto-mcp`、`otto-extension`、`otto-subagent`、`otto-application`、`otto-cli` 依赖 `otto-redact`。
 - **层号重算**：`otto-agent` 使用 `Redactor`，所以 `otto-redact` 必须低于 `otto-agent`，原编号表无法容纳。决定：`LAYERS` 重新计算为最长依赖路径（无工作区依赖为 0，否则为 1 加依赖的最高层号），`otto-faults` 的处理不变。步骤 12 再改为命名层。新编号：0 为 `otto-core`、`otto-fs`、`otto-http-transport`、`otto-process`、`otto-random`、`otto-storage`，1 为 `otto-config`、`otto-deadline`、`otto-redact`、`otto-workspace`，2 为 `otto-agent`、`otto-config-store`、`otto-log`、`otto-provider`、`otto-sandbox`，3 为 `otto-herdr`、`otto-serve-protocol`、`otto-usage`，4 为 `otto-session`，5 为 `otto-approval`，6 为 `otto-tool`，7 为 `otto-delivery`、`otto-mcp`，8 为 `otto-extension`，9 为 `otto-subagent`，10 为 `otto-application`，11 为 `otto-http-client`、`otto-http-server`，12 为 `otto-acp`，13 为 `otto-cli`。`docs/code-organization.md` 中的层图、边表和层号文字同步改写。
 - **`gourl` 保持私有**：`gourl` 只被 `urlprivacy` 使用，在 `otto-redact` 中仍是私有模块（`mod gourl`）。
+
+### 步骤 3a 记录
+
+与方案不同或方案未写明的地方：
+
+- **按契约和策略拆分 `budget`、`progress`**：`otto-core` 自己的契约引用 `budget::{Exceeded, HolderHandle, UserPause}` 和 `progress::Stall`（`AgentError`、`Diagnostics`、`OperationControl`），所以这些项不能移走，`otto-core` 也不能依赖新 crate。决定：`otto_core::budget` 和 `otto_core::progress` 两个模块名保留，只含被契约引用的类型。下表给出每一项的去向。移动前测量：移走的部分占原 `budget` 和 `progress` 共 2.3k 行（含测试）中的约 2.2k 行，`otto-core` 留下 180 行，不满足"策略部分不足三分之一"的停止条件。
+- **`HolderHandle` 引用了具体的 `RootBudget`**：`HolderHandle` 和 `UserPause` 原先持有 `Arc<HolderShared>`，其中有 `RootBudget` 和时钟，所以不能原样留在 core。决定（依赖倒置，与步骤 2 的 `RecallRedaction` 相同）：core 新增 trait `budget::HolderControl`，方法为 `begin_pause` 和 `end_pause`。`HolderHandle` 和 `UserPause` 持有 `Arc<dyn HolderControl>`，`pause_for_user` 调用 `begin_pause`，`UserPause` 的 `Drop` 调用 `end_pause`。`otto-turn-limits` 的 `HolderShared` 实现该 trait，方法体是原来 `pause_for_user` 和 `UserPause::drop` 中对 phase 和时钟的同一段代码，行为不变。
+- **`otto-log` 不依赖 `turn-limits`**：方案列出的使用方包含 `otto-log`，测量后它只使用 `Exceeded`、`BudgetKind`、`Stall`、`StallKind`，这些留在 core，所以 `otto-log` 没有新增依赖。`turn-limits` 的使用方是 `otto-agent`、`otto-application`、`otto-approval`、`otto-config`、`otto-subagent`。
+- **`model-catalog` 无依赖**：`model_limits.rs` 整体移为 `otto_model_catalog`，没有改动代码，不依赖任何工作区 crate 或外部 crate。otto-core 没有其他模块使用它。`otto-provider` 的 `catalog` 和 `catalog_cache` 是向 provider 网络查询模型列表（`CatalogModel`、`ModelCatalog` 和 ChatGPT 账号范围的缓存），不含 context window 数据，不属于同一职责，没有移动。
+- **层号重算**：`otto-config` 依赖 `otto-turn-limits`（层 1），升为 2。`otto-config-store` 和 `otto-provider` 随之升为 3。新编号：0 为 `otto-core`、`otto-fs`、`otto-http-transport`、`otto-model-catalog`、`otto-process`、`otto-random`、`otto-storage`，1 为 `otto-deadline`、`otto-redact`、`otto-turn-limits`、`otto-workspace`，2 为 `otto-agent`、`otto-config`、`otto-log`、`otto-sandbox`，3 为 `otto-config-store`、`otto-herdr`、`otto-provider`、`otto-serve-protocol`、`otto-usage`，4 至 13 与步骤 2 相同。
+
+`budget`、`progress` 的拆分：
+
+| 项 | 去向 | 原因 |
+|---|---|---|
+| `budget::Exceeded`、`BudgetKind` | 留在 `otto_core::budget` | `AgentError::BudgetExceeded` 和 `Diagnostics::turn_budget_exceeded` 引用 |
+| `budget::HolderHandle`、`UserPause`、新 trait `HolderControl` | 留在 `otto_core::budget` | `OperationControl::holder` 返回 `HolderHandle` |
+| `progress::Stall`、`StallKind` | 留在 `otto_core::progress` | `AgentError::NoProgress` 和 `Diagnostics::turn_stalled` 引用 |
+| `budget::Limit`、`BudgetPolicy`、`DEFAULT_MAX_*` | `otto_turn_limits::budget` | 只有配置和策略使用，core 的契约不引用 |
+| `budget::RootBudget`、`TurnBudget`、`BudgetScope` | `otto_turn_limits::budget` | 计数和判定 |
+| `budget::Holder`（实现 `HolderControl`）、`clock`（`MonotonicClock`、`SharedClock`、`Untimed`、`untimed`、`ManualClock`） | `otto_turn_limits::budget` | 活动时间计量 |
+| `budget::SessionBudgetCell`、`SessionBudget`、`WakeGate`、`Withheld`、`SkipReport` | `otto_turn_limits::budget` | 会话级预算根，core 的契约不引用 |
+| `progress::ProgressPolicy`、`ProgressGuard`、`canonical_arguments`、`DEFAULT_REPEATED_CALLS`、`DEFAULT_CONSECUTIVE_FAILURES` | `otto_turn_limits::progress` | 观察工具调用并判定停滞 |
 
 ## 风险
 

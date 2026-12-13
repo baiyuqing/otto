@@ -33,6 +33,19 @@ See the [user manual](docs/user-manual.md) for current behavior and the
     queue are lost if the connector stops, and that `/queue` replies when the
     prompt enters that queue. See the
     [chat connector](docs/manual/chat-connector.md#messages-and-replies).
+- ACP: queued prompts that `session/load` restores now run when the token
+  budget withholds the wake turn. They used to wait indefinitely.
+- ACP: `session/load` restores every saved queued prompt. Before, prompts
+  beyond the 16th stayed in the journal and did not run.
+- ACP: a failed wake turn is retried after 5 s, 30 s and 120 s, three times in
+  all. It used to be retried every 5 s without limit.
+- ACP: a `session/prompt` sent between two queued prompts waits until the queue
+  ends and then runs. It used to fail with "a prompt is already running".
+- ACP: `/queue` with an `input_id` that is already queued answers accepted when
+  the queue is full. It used to answer "queue is full".
+- ACP: when the save of a queued prompt has an unknown outcome, the prompt still
+  runs in this process and `/queue` answers the same error. It used to run only
+  after a restart, or not at all.
 
 - Breaking: the memory command protocol no longer has the operations
   `prepare`, `apply`, `operation_status` and `feedback`. Otto never sent them.

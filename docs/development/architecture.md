@@ -493,13 +493,17 @@ Each transition method returns whether it moved the phase, and the keeper stops
 the process only when `Held` or `Superseded` moved to `Fenced`, so a decision
 that raced a release is a no-op. `check` reads the error text from the phase.
 
-`otto-acp/src/prompt_slot.rs` owns connection-local prompt admission. Its activity
-is `Idle`, `Prompt(token)` or `Wake(token)`; the occupied states carry the token
-that cancellation signals. Admission, wake handoff and release transition under
-the same slot mutex. Cancellation clears queued prompts and signals active,
-waiting and follow-up tokens, but only the active owner's completion releases
-the slot. Queue draining and ordered follow-up admission remain separate from
-activity; saved inputs retain their deduplication and recovery ordering.
+A local ACP session runs its turns through one `otto_controller::TurnScheduler`
+(`otto-acp/src/local_host.rs` implements its `TurnHost`). The scheduler's state
+covers a whole turn, so a prompt claim, a queued prompt and a wake turn exclude
+each other. `session/prompt` claims the session with `claim_when_idle` after
+steering admission, `/queue` calls `enqueue`, and `session/cancel` calls
+`cancel_all`, which clears the journal before the queue and cancels the running
+turn even when the journal fails. A wake turn discards its events and denies
+every approval because no request owns it. `otto-acp/src/prompt_slot.rs` is left
+with the attached session's admission: its activity is `Idle` or `Prompt(token)`,
+and cancellation signals the prompt and follow-up tokens, but only their
+completion releases the slot.
 
 `otto-http-server/src/session_activity.rs` owns HTTP session admission: `Open` or
 `Closing`, the latest turn, which status and SSE replay read but which does not

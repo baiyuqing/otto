@@ -218,15 +218,19 @@ Notes:
 - **Queued prompts** waiting for the active turn (`otto serve` turns sent
   with `"queue": true`, which includes the attached TUI and attached ACP, and
   local ACP `/queue`) are written to `<session-id>.turns.json` before they
-  are accepted; a definite write failure is not queued. An uncertain commit
-  returns `input_commit_unknown`, may still run, and must only be retried with
-  the same `input_id`. A prompt's entry is removed once it has run, or when it is cancelled, its session is
+  are accepted; a definite write failure is not queued. A prompt that starts
+  at once is not written. An uncertain commit
+  returns `input_commit_unknown` (ACP: an error that says the prompt may still
+  run), the prompt still waits in memory and runs in this process, and a retry
+  must reuse the same `input_id`. A prompt's entry is removed once it has run, or when it is cancelled, its session is
   deleted, or the session is archived. When the Otto process stops, or
   `otto serve` shuts down, before they run, the next frontend that opens the
   session (`otto serve`, local ACP `session/load`, or the TUI) runs them in
   their original order after the interrupted turn's automatic resume, each
   once: a prompt whose message is already in the session is not run again.
-  The first of them delivers a notice saying how many were restored.
+  `otto serve` and local ACP restore every saved prompt, however many, and the
+  limit of 16 waiting prompts counts them. Local ACP runs them when the token budget
+  withholds the wake turn too. The first of them delivers a notice saying how many were restored.
   Images in a queued prompt are not saved; the notice says when one was
   dropped. Opening nothing runs nothing. The REPL does not restore them;
   they wait for one of those frontends.

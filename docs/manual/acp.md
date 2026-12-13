@@ -79,13 +79,27 @@ prompt. `otto acp --attach` does the same, running the command on
 context/compaction/skill/model commands are rejected while the session runs
 a prompt. `/steer <guidance>` bypasses the occupied prompt slot and accepts
 guidance for that run. `/queue <prompt>` acknowledges acceptance immediately,
-then streams the independent answer as later session updates; local ACP keeps
-at most 16 waiting prompts and attached ACP uses the server queue. Local
-queued prompts are saved with the session (see [Sessions](sessions.md#sessions)): when
-the process stops before they run, `session/load` in a new process runs them
-after the interrupted turn's resume, and their answers arrive as session
-updates. Cancellation clears local queued prompts, including their saved
-copies, and cancels this connection's attached follow-ups.
+then streams the independent answer as later session updates. Local ACP holds
+at most 16 waiting prompts, restored ones included, and answers `queue is full
+(16 pending prompts)` for the 17th. A prompt queued while nothing runs or
+waits starts at once and is not saved. A prompt that has to wait is saved with
+the session before it is accepted (see [Sessions](sessions.md#sessions)).
+Sending `/queue` again with an `input_id` that is already queued, running or
+finished recently answers accepted again without queuing a second copy, also
+when the queue is full. An `input_id` that the session already holds answers
+`invalid params`. If the save outcome is unknown, `/queue` answers an error
+that says the prompt may still run, and the prompt waits in this process. When
+the process stops before saved prompts run, `session/load` in a new process
+restores all of them, however many were saved, and runs them in their saved
+order after the interrupted turn's resume. They run even when the token budget
+withholds the wake turn. Their answers arrive as session updates. A repeated
+`session/load` of a session that is already open does not restore again.
+`session/cancel` cancels the running turn, the prompts waiting for the
+session, and the queued prompts including their saved copies, and replies
+`Canceled <n> queued follow-up prompt(s).` when it dropped any. When the saved
+copies cannot be cleared, the queued prompts stay and Otto says so in a
+message. On `otto acp --attach`, `session/cancel` cancels this connection's
+follow-ups and the queue belongs to `otto serve`.
 
 ACP advertises `_meta.otto.taskControl:true`. `_otto/tasks/steer` and
 `_otto/tasks/control` use the HTTP bodies above plus `sessionId`; replies are
@@ -137,13 +151,18 @@ option over ACP.
 
 ### Background results start a wake turn
 
-When a session is open and no prompt runs, a pending notification (a fired
-`remind` timer, a finished sub-agent, or another inbox item) starts a wake
-turn, as in the REPL. Otto checks when the session is opened with
-`session/new` or `session/load`, when a sub-agent task changes, and when a
-prompt ends. The wake turn sends no `session/update` while it runs, and an
-elevated `bash` request in it is denied. A `session/prompt` sent during a wake
-turn waits for it to end and then runs; `session/cancel` cancels both.
+When a session is open and nothing runs or waits, a pending notification (a
+fired `remind` timer, a finished sub-agent, or another inbox item) starts a
+wake turn, as in the REPL. Queued prompts run before a wake turn. Otto checks
+when the session is opened with `session/new` or `session/load`, when the
+notification inbox or a sub-agent task changes, and when a prompt, a queued
+prompt, a wake turn or `/compact` ends. A check that finds the session busy
+with a direct operation such as a model switch repeats after 1 s. After a wake
+turn fails, Otto retries it after 5 s, 30 s and 120 s, three times in all, and
+then waits for the next change. The wake turn sends no `session/update` while it
+runs, and an elevated `bash` request in it is denied. A `session/prompt` sent
+while a wake turn runs, or while queued prompts run or wait, waits until none
+runs or waits and then runs. `session/cancel` cancels both.
 
 If the wake turn writes assistant text, Otto sends it after the turn as one
 `agent_message_chunk` outside any prompt, with

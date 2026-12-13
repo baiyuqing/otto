@@ -355,7 +355,7 @@ fn start_without_serve_prints_the_reason_and_exits_with_status_1() {
 }
 
 #[test]
-fn a_slash_command_during_a_turn_is_refused_and_is_not_sent_as_guidance() {
+fn a_slash_command_during_a_turn_waits_and_is_not_sent_as_guidance() {
     let home = tempfile::tempdir().unwrap();
     let workspace = tempfile::tempdir().unwrap();
     let (base_url, received, release) = serve_gated(vec![text_reply("reply to first")]);
@@ -366,23 +366,45 @@ fn a_slash_command_during_a_turn_is_refused_and_is_not_sent_as_guidance() {
     let session_id = client.new_session(workspace.path());
     let first = client.start("session/prompt", prompt(&session_id, "first"));
     wait_for_count(&received, 1);
-
-    let (frames, response) = client.call("session/prompt", prompt(&session_id, "/context"));
-    assert_eq!(response["error"]["code"], -32603, "{response}");
-    assert!(
-        response["error"]["message"]
-            .as_str()
-            .unwrap()
-            .contains("a turn is running"),
-        "{response}"
-    );
-    assert!(!agent_text(&frames).contains("Guidance accepted"));
-
+    let command = client.start("session/prompt", prompt(&session_id, "/context"));
+    // The command is still waiting: it has no response and sent no guidance.
+    std::thread::sleep(Duration::from_millis(300));
     release.send(()).unwrap();
+
+    // The first response arrives before the command's.
     let (first_frames, first_response) = client.finish(first, &mut |frame| panic!("{frame}"));
     assert_eq!(first_response["result"]["stopReason"], "end_turn");
     assert_eq!(agent_text(&first_frames), "reply to first");
+    let (frames, response) = client.finish(command, &mut |frame| panic!("{frame}"));
+    assert_eq!(response["result"]["stopReason"], "end_turn", "{response}");
+    let text = agent_text(&frames);
+    assert!(!text.contains("Guidance accepted"), "{text}");
+    assert!(!text.is_empty(), "the command produced no reply");
     // Guidance would have caused a second provider request.
     assert_eq!(received.load(Ordering::SeqCst), 1);
+    assert_eq!(client.close(), Some(0));
+}
+
+#[test]
+fn session_cancel_ends_a_slash_command_that_waits_for_a_turn() {
+    let home = tempfile::tempdir().unwrap();
+    let workspace = tempfile::tempdir().unwrap();
+    let (base_url, accepted) = serve_stalled();
+    configure(home.path(), &base_url, None);
+    let serve = Serve::start(home.path(), workspace.path(), "off");
+    let mut client = Client::attach(home.path(), workspace.path(), Some(&serve.socket));
+    client.initialize();
+    let session_id = client.new_session(workspace.path());
+    let first = client.start("session/prompt", prompt(&session_id, "wait"));
+    wait_for_count(&accepted, 1);
+    let command = client.start("session/prompt", prompt(&session_id, "/context"));
+    std::thread::sleep(Duration::from_millis(300));
+    client.cancel(&session_id);
+    let (frames, response) = client.finish(command, &mut |frame| panic!("{frame}"));
+    assert_eq!(response["result"]["stopReason"], "cancelled", "{response}");
+    assert!(!agent_text(&frames).contains("Guidance accepted"));
+    let (_, response) = client.finish(first, &mut |frame| panic!("{frame}"));
+    assert_eq!(response["result"]["stopReason"], "cancelled", "{response}");
+    assert_eq!(accepted.load(Ordering::SeqCst), 1);
     assert_eq!(client.close(), Some(0));
 }

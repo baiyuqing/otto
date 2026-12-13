@@ -38,7 +38,7 @@ mod session_notices;
 mod shared_approval;
 pub mod update;
 
-use std::collections::HashMap;
+use std::collections::{HashMap, VecDeque};
 use std::io::{BufRead, Write};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -155,12 +155,18 @@ struct PromptState {
     followups: HashMap<u64, CancellationToken>,
     next_followup: u64,
     next_followup_admission: u64,
+    /// Slash commands waiting for the slot, in arrival order.
+    waiting_commands: VecDeque<(u64, CancellationToken)>,
+    next_waiting_command: u64,
 }
 
 #[derive(Default)]
 struct PromptSlot {
     state: Mutex<PromptState>,
     followup_changed: Notify,
+    /// Woken when the slot may have become idle or the head of
+    /// `waiting_commands` changed.
+    slot_changed: Notify,
 }
 
 /// One loaded local session: its controller, its turn scheduler and the

@@ -406,7 +406,8 @@ impl Dispatcher {
 
     /// An attached prompt claims the slot here, before its task is spawned,
     /// so a `session/cancel` read next finds the token. When the slot is busy
-    /// the task claims it again before it answers.
+    /// the task claims it again before it answers. A slash command that finds
+    /// the slot busy waits for it instead (`PromptSlot::enqueue_command`).
     fn start_attached_prompt(
         &mut self,
         id: Value,
@@ -419,6 +420,19 @@ impl Dispatcher {
         let early_token = slot.begin(&stop);
         let holds_slot = early_token.is_some();
         let is_command = command::is_command(&text);
+        // A command that finds the slot busy waits for this connection's own
+        // prompt and follow-ups, in arrival order. It is registered here so a
+        // `session/cancel` read next reaches it.
+        let waiter = if is_command && early_token.is_none() {
+            match slot.enqueue_command(&stop) {
+                Ok(waiter) => Some(waiter),
+                Err(message) => {
+                    return connection.reply(id, Err(error(INTERNAL_ERROR, message)));
+                }
+            }
+        } else {
+            None
+        };
         self.tasks.spawn(async move {
             // A slash command is never guidance for the running task.
             if !is_command {
@@ -459,18 +473,22 @@ impl Dispatcher {
                 }
             }
 
-            let Some(token) = early_token.or_else(|| slot.begin(&stop)) else {
-                return connection.reply(
-                    id,
-                    Err(error(
-                        INTERNAL_ERROR,
-                        if is_command {
-                            "a turn is running; send the command after it ends"
-                        } else {
-                            "a prompt is already running"
-                        },
-                    )),
-                );
+            let token = if let Some(waiter) = waiter {
+                match waiter.acquire().await {
+                    Some(token) => token,
+                    None => {
+                        return connection
+                            .reply(id, result(PromptResponse::new(StopReason::Cancelled)));
+                    }
+                }
+            } else {
+                let Some(token) = early_token.or_else(|| slot.begin(&stop)) else {
+                    return connection.reply(
+                        id,
+                        Err(error(INTERNAL_ERROR, "a prompt is already running")),
+                    );
+                };
+                token
             };
             let reply = connection
                 .prompt(

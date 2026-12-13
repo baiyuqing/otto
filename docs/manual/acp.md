@@ -90,8 +90,10 @@ prompt. `otto acp --attach` does the same, running the command on
 A command sent while a turn runs is never delivered to that turn as guidance.
 Local ACP holds it until the running turn and the prompts waiting before it
 have ended, then runs it, and `session/cancel` ends it while it waits. With
-`--attach`, a command sent on a connection whose prompt is still running
-answers the error `a turn is running; send the command after it ends`.
+`--attach`, the command waits until this connection's running prompt and its
+`/queue` follow-ups have ended, in arrival order with at most 16 waiting
+commands, and `session/cancel` ends it while it waits. It does not wait for
+turns that other clients start on `otto serve`.
 `/steer <guidance>` bypasses the occupied
 prompt slot and accepts guidance for that run. `/queue <prompt>` acknowledges acceptance immediately,
 then streams the independent answer as later session updates. Local ACP holds

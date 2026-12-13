@@ -98,8 +98,9 @@ See the [user manual](docs/user-manual.md) for current behavior and the
   was delivered to that turn as guidance, so the model received the command
   text. Local ACP now holds the command until the running turn and the prompts
   waiting before it end, then runs it, and `session/cancel` ends it while it
-  waits. With `--attach`, the command answers the error "a turn is running; send
-  the command after it ends".
+  waits. With `--attach`, the command waits until this connection's running prompt
+  and its `/queue` follow-ups have ended (not for turns that other clients
+  start on `otto serve`), and `session/cancel` ends it while it waits.
 - ACP: `/queue` with an `input_id` that is already queued answers accepted when
   the queue is full. It used to answer "queue is full".
 - ACP: when the save of a queued prompt has an unknown outcome, the prompt still

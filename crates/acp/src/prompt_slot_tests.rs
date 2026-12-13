@@ -67,3 +67,121 @@ fn followup_handles_are_limited_and_a_running_prompt_takes_one_slot_of_the_limit
     }
     assert!(busy.begin_followup(&parent).is_err());
 }
+
+fn pending<T>(task: &tokio::task::JoinHandle<T>) -> bool {
+    !task.is_finished()
+}
+
+#[tokio::test]
+async fn a_command_waits_for_the_running_prompt_and_takes_the_slot_after_end() {
+    let slot = Arc::new(PromptSlot::default());
+    let parent = CancellationToken::new();
+    slot.begin(&parent).unwrap();
+    let waiter = slot.enqueue_command(&parent).unwrap();
+    let task = tokio::spawn(waiter.acquire());
+    tokio::task::yield_now().await;
+    assert!(pending(&task), "the slot is busy");
+
+    slot.end();
+    let token = task.await.unwrap().expect("the command runs");
+    assert!(!token.is_cancelled());
+    assert!(slot.begin(&parent).is_none(), "the command owns the slot");
+    slot.end();
+    assert!(slot.begin(&parent).is_some());
+}
+
+#[tokio::test]
+async fn waiting_commands_take_the_slot_in_arrival_order() {
+    let slot = Arc::new(PromptSlot::default());
+    let parent = CancellationToken::new();
+    slot.begin(&parent).unwrap();
+    let first = slot.enqueue_command(&parent).unwrap();
+    let second = slot.enqueue_command(&parent).unwrap();
+    // The later command's task starts first.
+    let second_task = tokio::spawn(second.acquire());
+    let first_task = tokio::spawn(first.acquire());
+    tokio::task::yield_now().await;
+
+    slot.end();
+    first_task.await.unwrap().expect("first runs");
+    tokio::task::yield_now().await;
+    assert!(pending(&second_task), "second waits for first to end");
+    slot.end();
+    second_task.await.unwrap().expect("second runs");
+}
+
+#[tokio::test]
+async fn cancel_cancels_and_removes_waiting_commands() {
+    let slot = Arc::new(PromptSlot::default());
+    let parent = CancellationToken::new();
+    let prompt = slot.begin(&parent).unwrap();
+    let task = tokio::spawn(slot.enqueue_command(&parent).unwrap().acquire());
+    tokio::task::yield_now().await;
+
+    slot.cancel();
+    assert!(prompt.is_cancelled());
+    assert!(task.await.unwrap().is_none(), "the command is cancelled");
+    assert!(slot.state.lock().unwrap().waiting_commands.is_empty());
+    slot.end();
+    assert!(slot.begin(&parent).is_some());
+}
+
+#[test]
+fn an_ordinary_prompt_does_not_overtake_a_waiting_command() {
+    let slot = Arc::new(PromptSlot::default());
+    let parent = CancellationToken::new();
+    slot.begin(&parent).unwrap();
+    let waiter = slot.enqueue_command(&parent).unwrap();
+    slot.end();
+    assert!(
+        slot.begin(&parent).is_none(),
+        "the slot is idle but a command is first"
+    );
+    drop(waiter);
+    assert!(slot.begin(&parent).is_some());
+}
+
+#[tokio::test]
+async fn a_command_waits_for_open_followup_handles() {
+    let slot = Arc::new(PromptSlot::default());
+    let parent = CancellationToken::new();
+    let (followup, _token) = slot.begin_followup(&parent).unwrap();
+    let task = tokio::spawn(slot.enqueue_command(&parent).unwrap().acquire());
+    tokio::task::yield_now().await;
+    assert!(pending(&task));
+
+    slot.end_followup(followup);
+    task.await.unwrap().expect("the command runs");
+}
+
+#[test]
+fn the_seventeenth_waiting_command_is_refused() {
+    let slot = Arc::new(PromptSlot::default());
+    let parent = CancellationToken::new();
+    slot.begin(&parent).unwrap();
+    let waiters: Vec<_> = (0..ACP_QUEUE_LIMIT)
+        .map(|_| slot.enqueue_command(&parent).unwrap())
+        .collect();
+    assert_eq!(
+        slot.enqueue_command(&parent).err(),
+        Some("too many commands are waiting (16)")
+    );
+    drop(waiters);
+    assert!(slot.enqueue_command(&parent).is_ok());
+}
+
+#[tokio::test]
+async fn a_dropped_waiter_future_removes_its_entry_and_the_next_waiter_proceeds() {
+    let slot = Arc::new(PromptSlot::default());
+    let parent = CancellationToken::new();
+    slot.begin(&parent).unwrap();
+    let first = tokio::spawn(slot.enqueue_command(&parent).unwrap().acquire());
+    let second = tokio::spawn(slot.enqueue_command(&parent).unwrap().acquire());
+    tokio::task::yield_now().await;
+
+    first.abort();
+    let _ = first.await;
+    assert_eq!(slot.state.lock().unwrap().waiting_commands.len(), 1);
+    slot.end();
+    second.await.unwrap().expect("the second waiter proceeds");
+}

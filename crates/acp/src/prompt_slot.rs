@@ -24,7 +24,8 @@ impl PromptState {
     }
 
     fn begin_prompt(&mut self, parent: &CancellationToken) -> Option<CancellationToken> {
-        if !self.is_idle() {
+        // A waiting command is ahead of any later ordinary prompt.
+        if !self.is_idle() || !self.waiting_commands.is_empty() {
             return None;
         }
         let token = parent.child_token();
@@ -44,6 +45,9 @@ impl PromptState {
         for token in self.followups.values() {
             token.cancel();
         }
+        for (_, token) in &self.waiting_commands {
+            token.cancel();
+        }
     }
 }
 
@@ -56,6 +60,7 @@ impl PromptSlot {
 
     pub(super) fn end(&self) {
         self.state.lock().expect("prompt slot").end_activity();
+        self.slot_changed.notify_waiters();
     }
 
     /// Signals the active prompt and every follow-up handle to stop. The
@@ -115,5 +120,88 @@ impl PromptSlot {
             .expect("prompt slot")
             .followups
             .remove(&id);
+        self.slot_changed.notify_waiters();
+    }
+
+    /// Registers a slash command that waits for the slot. The entry is added
+    /// here, in arrival order, so a `session/cancel` read next reaches it.
+    pub(super) fn enqueue_command(
+        self: &Arc<Self>,
+        parent: &CancellationToken,
+    ) -> Result<CommandWaiter, &'static str> {
+        let mut state = self.state.lock().expect("prompt slot");
+        if state.waiting_commands.len() >= ACP_QUEUE_LIMIT {
+            return Err("too many commands are waiting (16)");
+        }
+        state.next_waiting_command = state.next_waiting_command.wrapping_add(1);
+        let id = state.next_waiting_command;
+        let token = parent.child_token();
+        state.waiting_commands.push_back((id, token.clone()));
+        Ok(CommandWaiter {
+            slot: Arc::clone(self),
+            id,
+            token,
+        })
+    }
+
+    fn remove_waiting_command(&self, id: u64) {
+        let mut state = self.state.lock().expect("prompt slot");
+        let before = state.waiting_commands.len();
+        state.waiting_commands.retain(|(entry, _)| *entry != id);
+        let removed = state.waiting_commands.len() != before;
+        drop(state);
+        if removed {
+            self.slot_changed.notify_waiters();
+        }
+    }
+}
+
+/// A slash command waiting for the slot. Dropping it removes its entry and
+/// wakes the other waiters, so a dropped task never blocks the list.
+pub(super) struct CommandWaiter {
+    slot: Arc<PromptSlot>,
+    id: u64,
+    token: CancellationToken,
+}
+
+impl CommandWaiter {
+    /// Waits until the slot is idle and this command is first in the list,
+    /// then installs it as the running prompt. `None` when the command was
+    /// cancelled while it waited.
+    pub(super) async fn acquire(self) -> Option<CancellationToken> {
+        loop {
+            // Created and enabled before the state check, so a change between
+            // the check and the await is not lost.
+            let mut changed = Box::pin(self.slot.slot_changed.notified());
+            changed.as_mut().enable();
+            if self.token.is_cancelled() {
+                return None;
+            }
+            {
+                let mut state = self.slot.state.lock().expect("prompt slot");
+                let first = state
+                    .waiting_commands
+                    .front()
+                    .is_some_and(|(id, _)| *id == self.id);
+                if first && state.is_idle() {
+                    state.waiting_commands.pop_front();
+                    state.activity = PromptActivity::Prompt(self.token.clone());
+                    drop(state);
+                    // The next waiter is now first, though the slot is busy.
+                    self.slot.slot_changed.notify_waiters();
+                    return Some(self.token.clone());
+                }
+            }
+            tokio::select! {
+                () = changed => {}
+                () = self.token.cancelled() => return None,
+            }
+        }
+    }
+}
+
+impl Drop for CommandWaiter {
+    fn drop(&mut self) {
+        self.slot.remove_waiting_command(self.id);
     }
 }

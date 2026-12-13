@@ -369,6 +369,18 @@ withdraws the request (`$/cancel_request`) and the chat gets "permission
 request answered elsewhere". A later `/allow` or `/deny` gets "No pending
 request."
 
+### Telegram timeouts and retries
+
+Each Bot API call has a deadline: `getUpdates` ends after the long-poll
+timeout plus 10 s, and every other call after 30 s. A `getUpdates` that times
+out is retried after the normal backoff. A reply part that fails with a
+transport error, a timeout, or a 5xx response is sent again after 1 s, 2 s,
+and 4 s, then dropped with a `chat_reply_failed` log line. A 429 response
+is retried after its `retry_after` up to 3 attempts. Other 4xx responses are
+not retried. A retry after a transport error can deliver a reply twice
+if Telegram accepted the first request. The connector prefers a duplicate to a
+lost reply.
+
 ### Agent process exits
 
 If `otto acp` exits, each running turn ends and its chat gets one message

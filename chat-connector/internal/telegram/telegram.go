@@ -28,6 +28,9 @@ const (
 	maxUnits = 4096
 	// sendAttempts bounds the retries of a rate-limited (429) sendMessage.
 	sendAttempts = 3
+	// maxTransientRetries bounds the resends of a sendMessage that failed with
+	// a transport error, timeout or 5xx.
+	maxTransientRetries = 3
 	// callTimeout bounds every Bot API call except getUpdates. The connector
 	// downloads no files, so there is no download timeout.
 	callTimeout = 30 * time.Second
@@ -47,7 +50,9 @@ type Bot struct {
 	backoffMin, backoffMax time.Duration
 	// callTimeout and pollGrace set the per-call deadlines (see the constants).
 	callTimeout, pollGrace time.Duration
-	menuChatIDs            []string
+	// retryBase is the first wait before resending a failed sendMessage.
+	retryBase   time.Duration
+	menuChatIDs []string
 
 	// Set by Run before the first update is handled; read only by Run.
 	botID    int64
@@ -70,6 +75,7 @@ func New(token string, store *state.Store, menuChatIDs ...string) *Bot {
 		backoffMax:  30 * time.Second,
 		callTimeout: callTimeout,
 		pollGrace:   pollGrace,
+		retryBase:   time.Second,
 		menuChatIDs: append([]string(nil), menuChatIDs...),
 	}
 }
@@ -439,15 +445,55 @@ func clipEntities(ents []entity, start, length int) []entity {
 	return out
 }
 
+// transientSend reports whether a failed sendMessage may succeed when sent
+// again: a failure before a response was read (including a timeout) or a 5xx
+// response.
+func transientSend(err error) bool {
+	var te *transportError
+	if errors.As(err, &te) {
+		return true
+	}
+	var ae *apiError
+	return errors.As(err, &ae) && ae.Status >= 500
+}
+
+// sendWithRetry sends one sendMessage. A 429 is resent after its retry_after,
+// at most sendAttempts attempts in all. A transport error, timeout or 5xx is
+// resent after retryBase, 2*retryBase and 4*retryBase (1 s, 2 s and 4 s by
+// default). Other errors, including other 4xx, are returned at once.
+//
+// Retrying after a transport error or timeout can deliver the message twice:
+// Telegram may have accepted the request before the response was lost. A
+// duplicate is preferred to a lost reply.
 func (b *Bot) sendWithRetry(ctx context.Context, params map[string]any) error {
-	for attempt := 1; ; attempt++ {
+	limited, retries := 0, 0
+	delay := b.retryBase
+	for {
 		err := b.call(ctx, "sendMessage", params, nil)
-		var ae *apiError
-		if err == nil || attempt == sendAttempts || !errors.As(err, &ae) || ae.Code != http.StatusTooManyRequests {
-			return err
+		if err == nil {
+			return nil
 		}
-		if !sleep(ctx, time.Duration(ae.RetryAfter)*time.Second) {
-			return ctx.Err()
+		var ae *apiError
+		switch {
+		case errors.As(err, &ae) && ae.Code == http.StatusTooManyRequests:
+			limited++
+			if limited >= sendAttempts {
+				return err
+			}
+			if !sleep(ctx, time.Duration(ae.RetryAfter)*time.Second) {
+				return ctx.Err()
+			}
+		case transientSend(err):
+			if retries >= maxTransientRetries {
+				return err
+			}
+			retries++
+			if !sleep(ctx, delay) {
+				return ctx.Err()
+			}
+			delay *= 2
+		default:
+			return err
 		}
 	}
 }

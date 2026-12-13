@@ -3,9 +3,13 @@ package telegram
 import (
 	"context"
 	"errors"
+	"net/http"
+	"net/http/httptest"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
+	"time"
 	"unicode/utf8"
 )
 
@@ -139,5 +143,93 @@ func TestSendReturnsAPIError(t *testing.T) {
 	err := newBot(api, nil).Send(context.Background(), "1", "", "hi", false)
 	if err == nil || !strings.Contains(err.Error(), "chat not found") {
 		t.Errorf("err = %v", err)
+	}
+}
+
+// A 5xx response is resent with backoff and the send then succeeds.
+func TestSendRetriesServerError(t *testing.T) {
+	var mu sync.Mutex
+	failing := 2
+	api := newAPI(t, func(string, map[string]any) resp {
+		mu.Lock()
+		defer mu.Unlock()
+		if failing > 0 {
+			failing--
+			return errR(502, "Bad Gateway", 0)
+		}
+		return okR(true)
+	})
+	if err := newBot(api, nil).Send(context.Background(), "1", "", "hi", false); err != nil {
+		t.Fatal(err)
+	}
+	if n := len(sends(api)); n != 3 {
+		t.Errorf("%d attempts, want 3", n)
+	}
+
+	mu.Lock()
+	failing = 100
+	mu.Unlock()
+	before := len(sends(api))
+	err := newBot(api, nil).Send(context.Background(), "1", "", "hi", false)
+	var ae *apiError
+	if !errors.As(err, &ae) || ae.Status != 502 {
+		t.Fatalf("err = %v, want a 502 apiError", err)
+	}
+	if n := len(sends(api)) - before; n != 1+maxTransientRetries {
+		t.Errorf("%d attempts, want %d", n, 1+maxTransientRetries)
+	}
+}
+
+// A transport error (connection closed without a response) is resent.
+func TestSendRetriesTransportError(t *testing.T) {
+	var attempts atomic.Int32
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if attempts.Add(1) <= 2 {
+			conn, _, _ := w.(http.Hijacker).Hijack()
+			conn.Close()
+			return
+		}
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(`{"ok":true,"result":true}`))
+	}))
+	t.Cleanup(srv.Close)
+	b := New(testToken, nil)
+	b.APIBase = srv.URL
+	b.retryBase = time.Millisecond
+	if err := b.Send(context.Background(), "1", "", "hi", false); err != nil {
+		t.Fatal(err)
+	}
+	if n := attempts.Load(); n != 3 {
+		t.Errorf("%d attempts, want 3", n)
+	}
+}
+
+// The backoff doubles from retryBase: 1 s, 2 s, 4 s with the default base.
+func TestSendBackoffDoubles(t *testing.T) {
+	api := newAPI(t, func(string, map[string]any) resp { return errR(500, "Internal Server Error", 0) })
+	b := newBot(api, nil)
+	b.retryBase = 20 * time.Millisecond // waits 20, 40, 80 ms
+	start := time.Now()
+	if err := b.Send(context.Background(), "1", "", "hi", false); err == nil {
+		t.Fatal("want an error")
+	}
+	if elapsed := time.Since(start); elapsed < 140*time.Millisecond {
+		t.Errorf("retries took %v, want at least 140 ms of backoff", elapsed)
+	}
+	if b2 := New(testToken, nil); b2.retryBase != time.Second {
+		t.Errorf("default retryBase = %v, want 1 s", b2.retryBase)
+	}
+}
+
+// Other 4xx responses are not retried.
+func TestSendDoesNotRetryBadRequest(t *testing.T) {
+	api := newAPI(t, func(string, map[string]any) resp { return errR(400, "Bad Request: chat not found", 0) })
+	err := newBot(api, nil).Send(context.Background(), "1", "", "hi", false)
+	var ae *apiError
+	if !errors.As(err, &ae) || ae.Status != 400 {
+		t.Fatalf("err = %v, want a 400 apiError", err)
+	}
+	if n := len(sends(api)); n != 1 {
+		t.Errorf("%d attempts, want 1", n)
 	}
 }

@@ -132,6 +132,7 @@ func newBot(api *fakeAPI, store *state.Store, menuChatIDs ...string) *Bot {
 	b.APIBase = api.srv.URL
 	b.PollTimeout = 0
 	b.backoffMin, b.backoffMax = time.Millisecond, 4*time.Millisecond
+	b.retryBase = time.Millisecond
 	return b
 }
 

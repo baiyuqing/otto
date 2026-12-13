@@ -19,6 +19,7 @@ otto-config.workspace = true
 otto-config-store.workspace = true
 otto-core.workspace = true
 otto-fs.workspace = true
+otto-random.workspace = true
 otto-http-transport.workspace = true
 otto-provider.workspace = true
 otto-sandbox.workspace = true
@@ -27,7 +28,6 @@ async-trait.workspace = true
 base64.workspace = true
 chrono = { workspace = true, features = ["clock", "std"] }
 encoding_rs.workspace = true
-getrandom.workspace = true
 hex.workspace = true
 htmd.workspace = true
 nix.workspace = true

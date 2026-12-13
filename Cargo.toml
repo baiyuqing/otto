@@ -8,6 +8,7 @@ members = [
     "crates/otto-deadline",
     "crates/os/otto-fs",
     "crates/os/otto-process",
+    "crates/os/otto-random",
     "crates/os/otto-sandbox",
     "crates/adapters/otto-provider",
     "crates/adapters/otto-tool",
@@ -121,6 +122,7 @@ otto-config-store = { path = "crates/otto-config-store" }
 otto-deadline = { path = "crates/otto-deadline" }
 otto-fs = { path = "crates/os/otto-fs" }
 otto-process = { path = "crates/os/otto-process" }
+otto-random = { path = "crates/os/otto-random" }
 otto-sandbox = { path = "crates/os/otto-sandbox" }
 otto-provider = { path = "crates/adapters/otto-provider" }
 otto-tool = { path = "crates/adapters/otto-tool" }

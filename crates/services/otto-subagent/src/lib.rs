@@ -17,7 +17,6 @@ pub mod format;
 pub mod inherit;
 pub mod interrupted;
 pub mod prompt;
-mod random;
 pub mod record;
 pub mod recovery;
 mod reports;
@@ -36,7 +35,7 @@ pub use tasks::{Task, TaskStatus, Tasks};
 /// A new identifier for a root budget, empty when randomness is unavailable.
 /// It only correlates the log records of one root.
 pub fn new_budget_id() -> String {
-    crate::random::random_id()
+    otto_random::random_id()
         .map(|random| format!("bud_{random}"))
         .unwrap_or_default()
 }

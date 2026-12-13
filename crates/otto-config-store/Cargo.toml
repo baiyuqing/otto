@@ -16,9 +16,9 @@ test-support = []
 [dependencies]
 otto-config.workspace = true
 otto-fs.workspace = true
+otto-random.workspace = true
 otto-sandbox.workspace = true
 chrono = { workspace = true, features = ["clock", "std"] }
-getrandom.workspace = true
 hex.workspace = true
 libc.workspace = true
 nix.workspace = true

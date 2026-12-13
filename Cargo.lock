@@ -1929,8 +1929,6 @@ dependencies = [
  "async-trait",
  "axum",
  "chrono",
- "getrandom 0.3.4",
- "hex",
  "otto-agent",
  "otto-application",
  "otto-approval",
@@ -1941,6 +1939,7 @@ dependencies = [
  "otto-http-client",
  "otto-http-server",
  "otto-log",
+ "otto-random",
  "otto-sandbox",
  "otto-serve-protocol",
  "otto-session",
@@ -1975,8 +1974,6 @@ dependencies = [
  "async-trait",
  "chrono",
  "futures-util",
- "getrandom 0.3.4",
- "hex",
  "libc",
  "nix",
  "otto-agent",
@@ -1995,6 +1992,7 @@ dependencies = [
  "otto-mcp",
  "otto-process",
  "otto-provider",
+ "otto-random",
  "otto-sandbox",
  "otto-session",
  "otto-storage",
@@ -2047,7 +2045,6 @@ dependencies = [
  "base64",
  "chrono",
  "crossterm",
- "getrandom 0.3.4",
  "hex",
  "image",
  "libc",
@@ -2073,6 +2070,7 @@ dependencies = [
  "otto-mcp",
  "otto-process",
  "otto-provider",
+ "otto-random",
  "otto-sandbox",
  "otto-serve-protocol",
  "otto-session",
@@ -2116,13 +2114,13 @@ name = "otto-config-store"
 version = "0.5.0"
 dependencies = [
  "chrono",
- "getrandom 0.3.4",
  "hex",
  "libc",
  "nix",
  "otto-config",
  "otto-faults",
  "otto-fs",
+ "otto-random",
  "otto-sandbox",
  "serde",
  "serde_json",
@@ -2326,11 +2324,10 @@ name = "otto-log"
 version = "0.5.0"
 dependencies = [
  "chrono",
- "getrandom 0.3.4",
- "hex",
  "libc",
  "otto-core",
  "otto-fs",
+ "otto-random",
  "serde_json",
  "tempfile",
 ]
@@ -2378,7 +2375,6 @@ dependencies = [
  "base64",
  "chrono",
  "futures-util",
- "getrandom 0.3.4",
  "hex",
  "nix",
  "otto-agent",
@@ -2386,6 +2382,7 @@ dependencies = [
  "otto-core",
  "otto-faults",
  "otto-http-transport",
+ "otto-random",
  "regex",
  "reqwest",
  "serde",
@@ -2396,6 +2393,14 @@ dependencies = [
  "tokio",
  "tokio-util",
  "url",
+]
+
+[[package]]
+name = "otto-random"
+version = "0.5.0"
+dependencies = [
+ "getrandom 0.3.4",
+ "hex",
 ]
 
 [[package]]
@@ -2443,6 +2448,7 @@ dependencies = [
  "otto-faults",
  "otto-fs",
  "otto-process",
+ "otto-random",
  "otto-serve-protocol",
  "serde",
  "serde_json",
@@ -2471,8 +2477,6 @@ dependencies = [
  "async-trait",
  "chrono",
  "futures-util",
- "getrandom 0.3.4",
- "hex",
  "libc",
  "nix",
  "otto-agent",
@@ -2486,6 +2490,7 @@ dependencies = [
  "otto-log",
  "otto-process",
  "otto-provider",
+ "otto-random",
  "otto-sandbox",
  "otto-serve-protocol",
  "otto-session",
@@ -2509,7 +2514,6 @@ dependencies = [
  "base64",
  "chrono",
  "encoding_rs",
- "getrandom 0.3.4",
  "hex",
  "htmd",
  "libc",
@@ -2522,6 +2526,7 @@ dependencies = [
  "otto-fs",
  "otto-http-transport",
  "otto-provider",
+ "otto-random",
  "otto-sandbox",
  "otto-session",
  "regex",

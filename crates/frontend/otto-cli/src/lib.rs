@@ -12,7 +12,6 @@ pub mod flags;
 pub mod mcp;
 pub mod panic_cleanup;
 pub mod plugin;
-mod random;
 pub mod resume_token;
 pub mod run;
 pub mod sandbox_setup;

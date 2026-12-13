@@ -28,7 +28,7 @@ use otto_core::safetext::{self, SecretCollector};
 use serde::{Deserialize, Serialize};
 use tokio_util::sync::CancellationToken;
 
-use crate::random::random_hex;
+use otto_random::random_hex;
 
 pub const MAX_CREDENTIAL_FILE_BYTES: usize = 1 << 20;
 

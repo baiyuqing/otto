@@ -386,7 +386,7 @@ fn bind(listen: &ServerRuntime, server_token: &str, log: &Arc<Logger>) -> Result
             bound.token = server_token.to_string();
             bound.token_from_env = true;
         } else {
-            bound.token = crate::random::random_id().map_err(|error| format!("serve: {error}"))?;
+            bound.token = otto_random::random_id().map_err(|error| format!("serve: {error}"))?;
         }
         let acceptor = listen
             .tls

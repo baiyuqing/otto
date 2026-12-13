@@ -17,5 +17,4 @@ pub mod openaicompat;
 /// Helpers shared by the provider tests that run against a loopback origin.
 #[cfg(test)]
 mod origin_tests;
-mod random;
 mod retry;

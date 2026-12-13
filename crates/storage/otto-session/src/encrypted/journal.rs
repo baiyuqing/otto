@@ -132,7 +132,7 @@ impl<'key> Journal<'key> {
         let len = header.as_bytes().len();
         let tmp = format!(
             "{}.enc.tmp",
-            crate::random::random_hex::<16>().map_err(access)?
+            otto_random::random_hex::<16>().map_err(access)?
         );
         let mut file = root
             .open_journal(&tmp, JournalOpen::CreateNew)

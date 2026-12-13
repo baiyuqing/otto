@@ -15,5 +15,4 @@ pub mod faults;
 /// see the `test-support` feature.
 #[cfg(any(test, feature = "test-support"))]
 pub mod fixtures;
-mod random;
 pub mod runtime;

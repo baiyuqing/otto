@@ -22,6 +22,7 @@ otto-deadline.workspace = true
 otto-extension.workspace = true
 otto-fs.workspace = true
 otto-process.workspace = true
+otto-random.workspace = true
 otto-sandbox.workspace = true
 otto-serve-protocol.workspace = true
 otto-session.workspace = true
@@ -32,8 +33,6 @@ async-trait.workspace = true
 chrono = { workspace = true, features = ["clock", "std"] }
 # Boxed futures of the scripted provider in `doubles`.
 futures-util = { workspace = true, optional = true }
-getrandom.workspace = true
-hex.workspace = true
 libc.workspace = true
 nix.workspace = true
 serde.workspace = true

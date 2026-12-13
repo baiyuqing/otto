@@ -21,7 +21,7 @@ const SESSION_CRATE = /^crates\/(?:[^/]+\/)*otto-session\//;
 // filter would miss them, and any change there selects the full test run.
 const LIB_CRATES = [
   'otto-application', 'otto-config-store', 'otto-deadline', 'otto-approval', 'otto-tool', 'otto-mcp', 'otto-extension', 'otto-delivery', 'otto-subagent',
-  'otto-fs', 'otto-process', 'otto-sandbox', 'otto-provider',
+  'otto-fs', 'otto-process', 'otto-random', 'otto-sandbox', 'otto-provider',
   'otto-http-transport', 'otto-log', 'otto-herdr', 'otto-storage', 'otto-usage', 'otto-faults',
   'otto-session', 'otto-http-server', 'otto-acp', 'otto-cli',
 ];

@@ -152,7 +152,7 @@ pub fn read(workspace: &Path) -> Result<Option<Identity>, PiError> {
 }
 
 fn uuid() -> Result<String, PiError> {
-    let mut bytes = crate::random::random_bytes::<16>().map_err(io_error)?;
+    let mut bytes = otto_random::random_bytes::<16>().map_err(io_error)?;
     bytes[6] = (bytes[6] & 0x0f) | 0x40;
     bytes[8] = (bytes[8] & 0x3f) | 0x80;
     let hex: String = bytes.iter().map(|byte| format!("{byte:02x}")).collect();
@@ -178,7 +178,7 @@ fn publish(
     }
     let temp_name = format!(
         ".workspace-{}",
-        crate::random::random_hex::<8>().map_err(io_error)?
+        otto_random::random_hex::<8>().map_err(io_error)?
     );
     otto_fs::publish_file(
         dir,

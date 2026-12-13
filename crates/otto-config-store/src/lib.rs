@@ -12,7 +12,6 @@
 
 use std::collections::HashMap;
 pub mod layered;
-mod random;
 pub mod sandbox_edit;
 use std::fs;
 use std::fs::File as FsFile;
@@ -169,7 +168,7 @@ fn write_bytes_with(
     if let Some(current) = current {
         back_up(directory, &current)?;
     }
-    let suffix = random::random_id().map_err(|_| "cannot create temporary configuration")?;
+    let suffix = otto_random::random_id().map_err(|_| "cannot create temporary configuration")?;
     let temp_name = format!(".otto-config-{suffix}");
     let (parent, name) =
         otto_fs::open_parent(path).map_err(|_| "cannot create temporary configuration")?;
@@ -448,7 +447,7 @@ fn create_bytes_if_absent(path: &Path, contents: &[u8]) -> Result<(), &'static s
         return Err("configuration already exists; no changes made");
     }
     let directory = parent_directory(path);
-    let suffix = random::random_id().map_err(|_| "cannot create temporary configuration")?;
+    let suffix = otto_random::random_id().map_err(|_| "cannot create temporary configuration")?;
     let temp_path = directory.join(format!(".otto-config-{suffix}"));
     let result = fs::OpenOptions::new()
         .write(true)

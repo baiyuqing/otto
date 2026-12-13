@@ -109,6 +109,7 @@ fn release_version_is_consistent_across_files() {
         "otto-subagent",
         "otto-fs",
         "otto-process",
+        "otto-random",
         "otto-sandbox",
         "otto-provider",
         "otto-http-transport",

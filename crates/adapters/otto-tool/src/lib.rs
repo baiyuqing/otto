@@ -22,7 +22,6 @@ pub mod goal;
 pub mod models;
 pub mod plan;
 pub mod project_guard;
-mod random;
 pub mod read;
 pub mod registry;
 pub mod result;

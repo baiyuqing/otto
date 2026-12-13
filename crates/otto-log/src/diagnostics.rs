@@ -130,7 +130,7 @@ impl Writer {
         let dir = otto_fs::open_dir_at_no_follow(&otto, "logs")?;
         otto_fs::fchmod_dir(&dir)?;
         cleanup(&dir, SystemTime::now(), RETENTION);
-        let id = super::random::random_id()?;
+        let id = otto_random::random_id()?;
         let prefix = format!("diagnostic-{}-{id}", std::process::id());
         let owner = regular(otto_fs::create_at_no_follow(
             &dir,

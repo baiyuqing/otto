@@ -1,0 +1,21 @@
+[package]
+name = "otto-log"
+edition.workspace = true
+version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+otto-core.workspace = true
+otto-fs.workspace = true
+hex.workspace = true
+getrandom.workspace = true
+chrono = { workspace = true, features = ["clock", "std"] }
+libc.workspace = true
+serde_json.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true

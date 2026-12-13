@@ -19,7 +19,7 @@ use tokio_util::sync::CancellationToken;
 
 use super::store::{Item, WorkspaceAdmit, delivery_text, run_text};
 use super::{RunOutcome, ScheduleStore, Scope};
-use otto_platform::log::Logger;
+use otto_log::Logger;
 use otto_session::origin::Origin;
 
 /// A run is cancelled after this long; the claim lease is 15 min.

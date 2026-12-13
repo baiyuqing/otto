@@ -4,4 +4,3 @@
 //! They sit between `otto-core` and `otto-runtime`.
 
 pub mod herdr;
-pub mod log;

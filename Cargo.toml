@@ -3,6 +3,7 @@ resolver = "3"
 members = [
     "crates/otto-core",
     "crates/otto-platform",
+    "crates/otto-log",
     "crates/os/otto-fs",
     "crates/os/otto-process",
     "crates/http/otto-http-transport",
@@ -101,6 +102,7 @@ tokio-rustls = { version = "=0.26.6", default-features = false, features = ["rin
 rusqlite = { version = "=0.43.0", default-features = false, features = ["bundled", "cache"] }
 otto-core = { path = "crates/otto-core" }
 otto-platform = { path = "crates/otto-platform" }
+otto-log = { path = "crates/otto-log" }
 otto-fs = { path = "crates/os/otto-fs" }
 otto-process = { path = "crates/os/otto-process" }
 otto-http-transport = { path = "crates/http/otto-http-transport" }

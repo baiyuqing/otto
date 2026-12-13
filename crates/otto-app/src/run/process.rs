@@ -257,9 +257,9 @@ pub async fn run_process(
     // Stderr is free for serve and acp; the REPL, TUI and one-shot
     // frontends own the terminal or already print warnings there.
     let logger = Arc::new(if options.serve || options.acp {
-        otto_platform::log::Logger::stderr()
+        otto_log::Logger::stderr()
     } else {
-        otto_platform::log::Logger::discard()
+        otto_log::Logger::discard()
     });
     let composed = match startup::compose(
         startup::ComposeOptions {

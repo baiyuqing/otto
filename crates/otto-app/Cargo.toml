@@ -24,6 +24,7 @@ nix.workspace = true
 otto-runtime.workspace = true
 otto-core.workspace = true
 otto-platform.workspace = true
+otto-log.workspace = true
 otto-fs.workspace = true
 otto-process.workspace = true
 hex.workspace = true

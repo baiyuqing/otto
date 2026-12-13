@@ -242,7 +242,7 @@ pub struct Runner {
     system_prompt: String,
     definitions: Vec<ToolDefinition>,
     usage: Option<crate::usage::Collector>,
-    logger: Arc<otto_platform::log::Logger>,
+    logger: Arc<otto_log::Logger>,
     /// The sub-agent executor.
     pub(crate) subagents: Option<Arc<crate::subagent::runner::Runner>>,
     /// The skills discovered for this runner. `/skills` and `/skill` display this fixed catalog.
@@ -337,7 +337,7 @@ pub struct Shared {
     /// The process log, built once at the composition root. Interactive
     /// frontends get `Logger::discard()` because stderr would overwrite the
     /// screen.
-    pub logger: Arc<otto_platform::log::Logger>,
+    pub logger: Arc<otto_log::Logger>,
     /// Frontend-owned parent tools, installed only after the frontend has
     /// assembled any capabilities they need. Every workspace builder for this
     /// process shares this slot.

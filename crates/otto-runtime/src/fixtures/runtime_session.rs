@@ -83,7 +83,7 @@ impl Runtime {
                 explicit_config: false,
                 cwd: options.workspace.to_string_lossy().into_owned(),
                 overrides: Default::default(),
-                logger: Arc::new(otto_platform::log::Logger::stderr()),
+                logger: Arc::new(otto_log::Logger::stderr()),
             },
             &cancel,
             &mut std::io::stderr(),
@@ -276,7 +276,7 @@ struct StartOptions {
     pub explicit_config: bool,
     pub cwd: String,
     pub overrides: Overrides,
-    pub logger: Arc<otto_platform::log::Logger>,
+    pub logger: Arc<otto_log::Logger>,
 }
 
 struct Started {
@@ -421,7 +421,7 @@ mod tests {
                 explicit_config: false,
                 cwd: workspace.to_string_lossy().into_owned(),
                 overrides: Overrides::default(),
-                logger: Arc::new(otto_platform::log::Logger::discard()),
+                logger: Arc::new(otto_log::Logger::discard()),
             },
             &cancel,
             &mut stderr,

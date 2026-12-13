@@ -23,7 +23,7 @@ fn execution(workspace: PathBuf) -> Execution {
         workspace,
         guard: None,
         secrets: vec!["test-private-value".into()],
-        logger: Arc::new(otto_platform::log::Logger::discard()),
+        logger: Arc::new(otto_log::Logger::discard()),
     }
 }
 

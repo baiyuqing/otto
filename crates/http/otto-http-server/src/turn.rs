@@ -42,7 +42,7 @@ use serde::Serialize;
 use tokio::sync::watch;
 use tokio_util::sync::CancellationToken;
 
-use otto_platform::log::Logger;
+use otto_log::Logger;
 
 use crate::session_event_log::SessionEventLog;
 use event_store::{EventHub, FailureReport, ReadPlan, StoredEvent};

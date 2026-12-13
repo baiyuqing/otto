@@ -1935,6 +1935,7 @@ dependencies = [
  "otto-fs",
  "otto-http-client",
  "otto-http-server",
+ "otto-log",
  "otto-platform",
  "otto-runtime",
  "otto-session",
@@ -1968,6 +1969,7 @@ dependencies = [
  "otto-http-client",
  "otto-http-server",
  "otto-http-transport",
+ "otto-log",
  "otto-platform",
  "otto-process",
  "otto-runtime",
@@ -2063,6 +2065,7 @@ dependencies = [
  "otto-core",
  "otto-fs",
  "otto-http-transport",
+ "otto-log",
  "otto-platform",
  "otto-process",
  "otto-runtime",
@@ -2088,16 +2091,24 @@ dependencies = [
 ]
 
 [[package]]
-name = "otto-platform"
+name = "otto-log"
 version = "0.5.0"
 dependencies = [
  "chrono",
  "getrandom 0.3.4",
  "hex",
  "libc",
- "nix",
  "otto-core",
  "otto-fs",
+ "serde_json",
+ "tempfile",
+]
+
+[[package]]
+name = "otto-platform"
+version = "0.5.0"
+dependencies = [
+ "otto-core",
  "serde_json",
  "tempfile",
  "tokio",
@@ -2131,6 +2142,7 @@ dependencies = [
  "otto-faults",
  "otto-fs",
  "otto-http-transport",
+ "otto-log",
  "otto-platform",
  "otto-process",
  "otto-runtime",

@@ -17,7 +17,7 @@ use tokio_rustls::rustls::pki_types::{CertificateDer, PrivateKeyDer, pem::PemObj
 use tokio_rustls::server::TlsStream;
 use tokio_rustls::{TlsAcceptor, rustls};
 
-use otto_platform::log::Logger;
+use otto_log::Logger;
 
 /// Time a client has to finish the TLS handshake after the TCP connection.
 pub const HANDSHAKE_TIMEOUT: Duration = Duration::from_secs(5);

@@ -21,7 +21,7 @@ pub struct RunnerBuild<'a> {
 /// a content-free `automatic_memory_operation` event. A skipped operation
 /// reports no duration.
 fn memory_timing_observer(
-    logger: Arc<otto_platform::log::Logger>,
+    logger: Arc<otto_log::Logger>,
 ) -> Arc<otto_core::agent::memory::MemoryObserver> {
     use otto_core::agent::memory::{MemoryOutcome, MemoryStage};
     Arc::new(move |stage, outcome, duration| {

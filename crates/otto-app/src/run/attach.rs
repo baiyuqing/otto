@@ -37,7 +37,7 @@ pub(super) async fn run_attach(
             &socket,
             PathBuf::from(workspace_path),
             schedule,
-            Arc::new(otto_platform::log::Logger::stderr()),
+            Arc::new(otto_log::Logger::stderr()),
             stdin,
             stdout,
             stderr,

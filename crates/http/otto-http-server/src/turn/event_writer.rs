@@ -25,7 +25,7 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use otto_core::wire::events::TURN_END;
-use otto_platform::log::Logger;
+use otto_log::Logger;
 use otto_session::event_log::{EventLogError, SegmentWriter};
 
 use super::event_store::{BeginState, EventHub};

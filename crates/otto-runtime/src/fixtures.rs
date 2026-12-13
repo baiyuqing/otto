@@ -63,8 +63,8 @@ impl std::io::Write for CapturedLog {
 }
 
 impl CapturedLog {
-    pub fn logger(&self) -> Arc<otto_platform::log::Logger> {
-        Arc::new(otto_platform::log::Logger::new(Box::new(self.clone())))
+    pub fn logger(&self) -> Arc<otto_log::Logger> {
+        Arc::new(otto_log::Logger::new(Box::new(self.clone())))
     }
 
     pub fn text(&self) -> String {
@@ -179,7 +179,7 @@ pub fn builder(workspace_root: &Path, session_root: &Path) -> Builder {
         task_recorder: None,
         schedule: None,
         memory: Default::default(),
-        logger: Arc::new(otto_platform::log::Logger::discard()),
+        logger: Arc::new(otto_log::Logger::discard()),
         parent_tool_factory: crate::runtime::builder::ParentToolSlot::default(),
     });
     let mut builder = Builder::for_workspace(
@@ -238,7 +238,7 @@ pub fn shared_with_offline_sandbox(root: &Path) -> Arc<Shared> {
         task_recorder: None,
         schedule: None,
         memory: Default::default(),
-        logger: Arc::new(otto_platform::log::Logger::discard()),
+        logger: Arc::new(otto_log::Logger::discard()),
         parent_tool_factory: crate::runtime::builder::ParentToolSlot::default(),
     })
 }
@@ -274,7 +274,7 @@ pub fn shared_with_sandbox_driver_override(root: &Path, driver: &str) -> Arc<Sha
         task_recorder: None,
         schedule: None,
         memory: Default::default(),
-        logger: Arc::new(otto_platform::log::Logger::discard()),
+        logger: Arc::new(otto_log::Logger::discard()),
         parent_tool_factory: crate::runtime::builder::ParentToolSlot::default(),
     })
 }

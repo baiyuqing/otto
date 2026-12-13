@@ -9,7 +9,7 @@
 
 use std::sync::Arc;
 
-use otto_platform::log::Logger;
+use otto_log::Logger;
 use otto_session::event_log::{EventLog, ReadError, TurnChunk};
 use serde::Deserialize;
 

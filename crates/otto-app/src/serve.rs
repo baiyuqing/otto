@@ -24,7 +24,7 @@ use tokio_util::sync::CancellationToken;
 use otto_http_server::listen::{AllowedHosts, Listener, listen_tcp, listen_unix};
 use otto_http_server::tls::{TlsListener, load_acceptor};
 use otto_http_server::{self, Factory, Info, Options, SESSION_NOT_FOUND, Server};
-use otto_platform::log::Logger;
+use otto_log::Logger;
 use otto_runtime::app::Controller;
 use otto_runtime::sandbox::control::SandboxControl;
 use otto_session::{self as sessionfs, MAX_LIST_SESSIONS};

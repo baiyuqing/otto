@@ -202,7 +202,7 @@ pub struct Execution {
     pub workspace: PathBuf,
     pub guard: Option<crate::tool::project_guard::Guard>,
     pub secrets: Vec<String>,
-    pub logger: Arc<otto_platform::log::Logger>,
+    pub logger: Arc<otto_log::Logger>,
 }
 impl Runtime {
     pub fn new(

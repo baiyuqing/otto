@@ -570,7 +570,7 @@ async fn otto_commands_require_content_trust_and_revoke_without_reloading() {
         package_environment: Default::default(),
         guard: None,
         secrets: Vec::new(),
-        logger: Arc::new(otto_platform::log::Logger::discard()),
+        logger: Arc::new(otto_log::Logger::discard()),
     };
     let snapshot = Snapshot::load(f.home.path(), &File::default(), &f.env());
     let untrusted = hooks::Runtime::new(

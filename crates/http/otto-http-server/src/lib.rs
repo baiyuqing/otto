@@ -78,8 +78,8 @@ use tokio::sync::watch;
 use tokio_util::sync::CancellationToken;
 
 use otto_core::wire::events::WireEvent;
-pub use otto_platform::log::Logger;
-pub(crate) use otto_platform::log::request_id;
+pub use otto_log::Logger;
+pub(crate) use otto_log::request_id;
 use otto_runtime::app::{self, ApprovalDecision, ApprovalRequest, Channel, Controller, Step, Stop};
 use otto_runtime::runtime::task_control::DUPLICATE_INPUT;
 use otto_runtime::sandbox::info::SandboxInfo;

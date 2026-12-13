@@ -12,7 +12,7 @@ pub struct ComposeOptions {
     pub headless: bool,
     pub overrides: Overrides,
     pub explicit_config: bool,
-    pub logger: Arc<otto_platform::log::Logger>,
+    pub logger: Arc<otto_log::Logger>,
 }
 
 pub struct Composed {

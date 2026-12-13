@@ -557,7 +557,7 @@ impl Runner {
             system_prompt: String::new(),
             definitions,
             usage: None,
-            logger: Arc::new(otto_platform::log::Logger::discard()),
+            logger: Arc::new(otto_log::Logger::discard()),
             subagents: None,
             skills: Catalog::default(),
             discovered_skills: Catalog::default(),
@@ -621,11 +621,7 @@ fn lost_steering_notice(lost: &[otto_core::agent::steering::Message]) -> String 
     notice
 }
 
-pub(super) fn log_runtime_event(
-    logger: &otto_platform::log::Logger,
-    session: &SharedSession,
-    event: &Event,
-) {
+pub(super) fn log_runtime_event(logger: &otto_log::Logger, session: &SharedSession, event: &Event) {
     match event {
         Event::ProviderApiCall {
             operation_id,

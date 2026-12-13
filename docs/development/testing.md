@@ -20,7 +20,8 @@ changes need no new tests.
   Add descriptor-inheritance regression coverage when fixing such flakes.
 - Contract changes cover ownership, invalid states, cancellation and history/wire
   compatibility. Test both `MemorySession` and native `Store` for shared behavior;
-  run session/mailbox/storage conformance for new implementations and wrappers.
+  run session (`otto_transcript::conformance`), mailbox (`otto_core::conformance`)
+  and storage conformance for new implementations and wrappers.
 - Report failures and reruns accurately; distinguish unchanged baseline failures.
   Never weaken safety/validation or delete unrelated assertions to pass a gate.
 - File-memory tests use temporary roots; legacy import tests construct temporary

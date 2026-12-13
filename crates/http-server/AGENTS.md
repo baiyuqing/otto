@@ -8,7 +8,7 @@ The [repository rules](../../AGENTS.md) apply. Use the
   authentication middleware, workspaces, tasks, timers and
   schedule routes. Entry point: `src/lib.rs` (`otto_http_server::Server`).
 - Dependencies are one-way: `otto-core` <- `otto-application` <- `otto-http-server`. This
-  crate imports `otto-application`, `otto-core`, `otto-agent`, `otto-config` and
+  crate imports `otto-application`, `otto-core`, `otto-transcript`, `otto-agent`, `otto-config` and
   `otto-serve-protocol` only. It never imports `otto-acp` or
   `otto-cli`. Process startup and flags belong in `otto-cli`.
 - Behavior shared with other frontends belongs in `otto_application::app`, not here. If

@@ -96,8 +96,8 @@
 
 - 新建 `turn-limits`：`budget`、`progress`。职责是规定一个 turn 何时必须停止。使用方为 otto-agent、otto-application、otto-approval、otto-config、otto-log、otto-subagent。
 - 新建 `model-catalog`：`model_limits`。职责是模型 context window 数据。使用方为 otto-config、otto-provider。执行时检查 otto-provider 的 `catalog` 是否属于同一职责。
-- 新建 `transcript`：Pi v3 记录类型、编解码和记录树解析（`session/pi.rs`、`session/codec.rs`、`session/context.rs`）。使用方为 otto-agent、otto-application、otto-session、otto-subagent。执行前测量：`Session` trait 的签名是否引用 Pi 类型。目前看到的签名只用 `Message`、`OperationFact` 和 compaction 类型，若有引用则停下报告。
-- otto-core 保留：port（`Provider`、`ToolExecutor`、`Session`、`Mailbox`）、模型和消息类型、approval、memory、goal 契约、`inbox`、conformance 测试。
+- 新建 `transcript`（包名 `otto-transcript`）：transcript 记录模型、它的 Pi v3 JSONL 编码，以及存放它的 `Session` port。原 `otto_core::session` 整个模块移入：`Session`、`MemorySession`、`pi`、`codec`、`context`、`compaction`、`fork`、`trace`、`turn`、`plan`、`operation`、`memory_recall`、`provider_call`、`recall`、`local_command`、`session_types`，以及 `Session` 的 conformance 检查（feature `conformance`，默认开启）。使用方为 otto-agent、otto-application、otto-session、otto-subagent、otto-tool、otto-delivery、otto-serve-protocol、otto-http-client、otto-http-server、otto-acp、otto-cli。
+- otto-core 保留：port（`Provider`、`ToolExecutor`、`Mailbox`）、模型和消息类型、approval、memory、goal 契约、`inbox`、`agent_error`（含 `session_error::SessionError`）、`remote_compaction::RemoteCompaction`、`redaction::RecallRedaction`、`Mailbox` 的 conformance 检查和 `conformance::Failure`。
 
 ### 4. 拆分 otto-serve-protocol
 
@@ -186,7 +186,7 @@
 | 0 | 平铺：`crates/<分类>/otto-x` 移到 `crates/x`，只改路径，不改代码。已完成，commit 62c821ed |
 | 1 | `workspace`。已完成，commit bedf6be8 |
 | 2 | `redact`。已完成，commit 72ae14b8 |
-| 3 | otto-core 拆分：`turn-limits`、`model-catalog`、`transcript`。3a（`model-catalog`、`turn-limits`）已完成，commit 6caf359d、b536ffd4。3b（`transcript`）待执行 |
+| 3 | otto-core 拆分：`turn-limits`、`model-catalog`、`transcript`。3a（`model-catalog`、`turn-limits`）已完成，commit 6caf359d、b536ffd4。3b（`transcript`）已完成，commit fd7e9013。步骤 3 全部完成 |
 | 4 | otto-serve-protocol 拆分：`events`、`transcript-view`，sse 和 `McpServer` 移走 |
 | 5 | `auth` |
 | 6 | otto-tool 拆分 |
@@ -242,6 +242,31 @@
 | `budget::Holder`（实现 `HolderControl`）、`clock`（`MonotonicClock`、`SharedClock`、`Untimed`、`untimed`、`ManualClock`） | `otto_turn_limits::budget` | 活动时间计量 |
 | `budget::SessionBudgetCell`、`SessionBudget`、`WakeGate`、`Withheld`、`SkipReport` | `otto_turn_limits::budget` | 会话级预算根，core 的契约不引用 |
 | `progress::ProgressPolicy`、`ProgressGuard`、`canonical_arguments`、`DEFAULT_REPEATED_CALLS`、`DEFAULT_CONSECUTIVE_FAILURES` | `otto_turn_limits::progress` | 观察工具调用并判定停滞 |
+
+### 步骤 3b 记录
+
+与方案不同或方案未写明的地方：
+
+- **移动范围从 Pi v3 格式扩大到整个 `session` 模块**：方案只移 `pi.rs`、`codec.rs`、`context.rs`，`Session` port 留在 core。移动前测量：`session` 模块其余文件都建立在该格式上，`fork.rs` 调用 `codec::decode_pi_entry`，`context.rs` 使用 `plan`、`memory_recall`、`turn` 和 `compaction`，`trace`、`session_types` 和 `mod.rs` 使用 `context` 和 `pi`。整个模块在自身之外只依赖 `crate::goal` 和 `crate::model`。决定：整个模块移入 `otto-transcript`，crate 根（`lib.rs`）是原 `session/mod.rs`，所以原路径 `otto_core::session::X` 对应 `otto_transcript::X`，`session::codec::...` 对应 `otto_transcript::codec::...`。移动的代码含测试约 13.4k 行（`git mv`，历史保留）。
+- **`Session` trait 的签名不引用 Pi 类型**：执行前测量的结论。签名只用 `Message`、`OperationFact`、`OperationLedger`、compaction、`PlanStep`、`TurnMemoryReferences`、`recall::CitationSources` 等 transcript 自己的类型，所以 `Session` 随记录模型一起移动，不需要反转依赖。
+- **留在 core 的项**：core 的契约引用它们，core 不能依赖 `otto-transcript`。
+
+| 项 | 去向 | 原因 |
+|---|---|---|
+| `SessionError`、`OperationFactError` | 新模块 `otto_core::session_error` | `AgentError::Persist` 的 `source` 是 `SessionError`，`SessionError::Operation` 携带 `OperationFactError`。两者只依赖 `model::ValidationError`。`otto_transcript::operation` 从 core 导入 `OperationFactError`，不再导出 |
+| `RemoteCompaction`（结构体和 `Debug`） | 新模块 `otto_core::remote_compaction` | `provider::Request` 和 `Response` 携带它。原 `session/remote_compaction.rs` 的校验、编码、解码、常量和 `PiError` 依赖留在 `otto_transcript::remote_compaction`，结构体从 core 导入 |
+| `RecallRedaction` trait | 新模块 `otto_core::redaction` | 见下一条 |
+| `Mailbox` 的 conformance 检查、`conformance::Failure` | `otto_core::conformance`（feature `conformance`） | `Mailbox` port 留在 core。`Failure` 是两个 crate 共用的错误类型 |
+| `Session` 的 conformance 检查（含 `memory_references`） | `otto_transcript::conformance`（feature `conformance`，默认开启） | 检查使用 `OperationFact`、`CompactionDetails` 等 transcript 类型。失败返回 `otto_core::conformance::Failure`。`ensure` 和 `fail` 两个私有辅助函数在两个 crate 各有一份 |
+
+- **`RecallRedaction` 没有随 `recall` 移动**：方案记录和任务说明预期它随 `recall` 移入 `otto-transcript`，这样 `otto-redact` 要依赖 `otto-transcript`。没有环（`otto-transcript` 不依赖 `otto-redact`），但 `otto-redact` 会升到层 2，`otto-agent` 及其上所有依赖 `otto-redact` 的 crate 的层号都要顺延，而 `otto-redact` 只为一个两方法的 trait 依赖整个记录模型。决定（与步骤 3a 的 `HolderControl` 相同的做法）：trait 留在 core，模块名 `otto_core::redaction`。`otto-redact` 为 `Redactor` 实现它，`otto-transcript` 的 `Session::citation_sources` 以 `&dyn RecallRedaction` 接收它，行为不变。结果是 `otto-redact` 不依赖 `otto-transcript`，`otto-transcript` 不依赖 `otto-redact`。步骤 2 记录中的路径 `otto_core::session::recall::RecallRedaction` 因此改为 `otto_core::redaction::RecallRedaction`。
+- **`model/input_provenance_tests.rs` 移入 `otto-transcript`**：该测试验证 `project_input_provenance` 经过 Pi 条目往返后的结果，使用 `Header` 和 `context` 函数，所以移为 `otto_transcript::input_provenance_tests`。被测的 `project_input_provenance` 仍在 `otto_core::model`。
+- **I/O 守卫随代码移动**：`crates/core/tests/io_boundary.rs` 原本扫描整个 core `src`，其中包含 `session`。移动后新增 `crates/transcript/tests/io_boundary.rs`（同一份扫描，`otto-core` 的两个预期测试文件换成 `tests.rs` 和 `codec/tests.rs`），否则这部分代码不再受 I/O 约束。
+- **fixture 路径**：`codec/tests.rs` 的 `include_bytes!` 相对路径少一级（从 5 个 `..` 改为 4 个）。`testdata/session/pi-v3` 文件没有移动。
+- **core 移除的外部依赖**：`regex`（只有 `session/context.rs` 使用）和 `sha2`（只有 `session/recall.rs` 使用）。`otto-transcript` 的外部依赖是 `async-trait`、`chrono`、`regex`、`serde`、`serde_json`、`sha2`、`thiserror`，版本取工作区依赖。
+- **依赖边**：新增 `otto-transcript` -> `otto-core`。新增依赖 `otto-transcript` 的 crate：`otto-agent`、`otto-session`、`otto-tool`、`otto-delivery`、`otto-serve-protocol`、`otto-subagent`、`otto-application`、`otto-http-client`、`otto-http-server`、`otto-acp`、`otto-cli`。`otto-provider` 只在测试中使用 `MemorySession`，所以是 dev-dependency。`otto-redact` 没有新边。
+- **层号重算**：`otto-transcript` 只依赖 `otto-core`，层号 1。其他 crate 的层号不变，因为每个依赖它的 crate 原本已高于层 1。新编号：1 为 `otto-deadline`、`otto-redact`、`otto-transcript`、`otto-turn-limits`、`otto-workspace`，其余与步骤 3a 相同。
+- **未改动**：Pi v3 JSONL 格式、每条校验规则和错误字符串、持久化记录和 wire 输出。`codec` 测试和 `testdata/session/pi-v3` fixture 逐字节检查。`tool_definitions.jsonl` 的 md5 仍为 ed75c052d0fd529c1c2fab80b3639986。
 
 ## 风险
 

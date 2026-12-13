@@ -8,7 +8,7 @@ The [repository rules](../../AGENTS.md) apply. Use the
   reducers that read it (`transcript`). The crate is I/O-free;
   `tests/io_boundary.rs` fails on `std::fs`, `std::process`, `std::net`,
   `std::env`, stdio and `now()` calls outside `#[cfg(test)]`.
-- Dependencies: `otto-core`, `serde` and `serde_json`. Never depend on
+- Dependencies: `otto-core`, `otto-transcript`, `serde` and `serde_json`. Never depend on
   `otto-http-server`, `otto-http-client`, `otto-application` or a crate above them.
   The server and the client share only this crate.
 - Callers import `otto_serve_protocol::<module>::<item>`. Neither this crate

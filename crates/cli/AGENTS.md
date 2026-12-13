@@ -15,7 +15,7 @@ The [repository rules](../../AGENTS.md) apply. Use the
   `terminal::tui::run_with_observer_bindings`, `terminal::tui::attach`,
   `terminal::cli::repl`, `terminal::cli::login`.
 - Dependencies are one-way: this crate is last. It imports `otto-core`,
-  `otto-agent`, `otto-config`, `otto-serve-protocol`, `otto-application`, `otto-http-client`, `otto-http-server` and `otto-acp`. No other crate imports it.
+  `otto-transcript`, `otto-agent`, `otto-config`, `otto-serve-protocol`, `otto-application`, `otto-http-client`, `otto-http-server` and `otto-acp`. No other crate imports it.
 - Domain behavior belongs in `otto-application` (`app` is the shared lifecycle),
   HTTP in `otto-http-server` and `otto-http-client`, ACP in `otto-acp`. A
   command module, TUI presenter or REPL command calls them and does not

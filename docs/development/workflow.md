@@ -197,7 +197,7 @@ Weeks start on Monday. Git and release tags retain the full history.
 
 `[workspace.package] version` in `Cargo.toml` is shared by `otto-application`, `otto-core`,
 `otto-fs`, `otto-process`, `otto-random`, `otto-http-transport`, `otto-log`, `otto-herdr`,
-`otto-storage`, `otto-faults`, `otto-session`,
+`otto-storage`, `otto-faults`, `otto-session`, `otto-transcript`,
 `otto-http-client`, `otto-http-server`, `otto-acp` and `otto-cli`; their `Cargo.lock` entries must match
 (covered by `crates/cli/tests/version.rs`).
 Version changes belong **only in release PRs** via `make bump VERSION=X.Y.Z`,

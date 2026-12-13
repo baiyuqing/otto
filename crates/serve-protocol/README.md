@@ -2,7 +2,7 @@
 
 `otto-serve-protocol` defines the `otto serve` wire format and the reducers that read it. The server serializes [`events::WireEvent`](src/events.rs) into SSE frames. The attached terminal client, the HTTP client and the ACP attach relay parse the same frames back, and the reducers in [`transcript`](src/transcript.rs) turn history and events into transcript items. One definition here replaces two that would have to be kept in step.
 
-The crate is I/O-free: no clock, filesystem, network, process or environment access. It depends on `otto-core` (message, approval, session-plan and tool-result types the frames carry), `serde` and `serde_json`.
+The crate is I/O-free: no clock, filesystem, network, process or environment access. It depends on `otto-core` (message, approval and tool-result types the frames carry), `otto-transcript` (the session-plan type), `serde` and `serde_json`.
 
 ## Modules
 

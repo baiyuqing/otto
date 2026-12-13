@@ -4,7 +4,7 @@
 
 ## Boundaries
 
-This crate is the last workspace dependency layer. It composes `otto-application`, `otto-core`, `otto-agent`, `otto-config`, `otto-serve-protocol`, `otto-fs`, `otto-process`, `otto-http-transport`, `otto-log`, `otto-herdr`, `otto-session`, `otto-storage`, `otto-http-server`, `otto-http-client`, and `otto-acp`. Keep domain behavior in `otto-application`, HTTP routes in `otto-http-server`, the HTTP client in `otto-http-client`, and ACP in `otto-acp`. Command modules and the terminal frontend call those owners rather than duplicate their behavior. Terminal attach mode (`--attach`) goes through `otto-http-client`. Keep internal TUI dependencies flowing through the interaction kernel, feature presenters, and rendering layers as checked by [`tests/tui_boundary.rs`](tests/tui_boundary.rs).
+This crate is the last workspace dependency layer. It composes `otto-application`, `otto-core`, `otto-transcript`, `otto-agent`, `otto-config`, `otto-serve-protocol`, `otto-fs`, `otto-process`, `otto-http-transport`, `otto-log`, `otto-herdr`, `otto-session`, `otto-storage`, `otto-http-server`, `otto-http-client`, and `otto-acp`. Keep domain behavior in `otto-application`, HTTP routes in `otto-http-server`, the HTTP client in `otto-http-client`, and ACP in `otto-acp`. Command modules and the terminal frontend call those owners rather than duplicate their behavior. Terminal attach mode (`--attach`) goes through `otto-http-client`. Keep internal TUI dependencies flowing through the interaction kernel, feature presenters, and rendering layers as checked by [`tests/tui_boundary.rs`](tests/tui_boundary.rs).
 
 ## Source map and reading path
 

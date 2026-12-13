@@ -1,9 +1,9 @@
 # otto-core
 
-`otto-core` holds Otto's I/O-free contracts and formats. It
+`otto-core` holds Otto's I/O-free contracts. It
 uses no filesystem, network, process, environment or wall-clock API: the caller
 supplies the clock, the identifier generator, the provider transport, the tool
-executor and the session store. The implementations of these contracts for
+executor and the session store (the `Session` port is in [`otto-transcript`](../transcript/README.md)). The implementations of these contracts for
 native use (HTTP providers, file-backed sessions, built-in tools, sandbox) live
 in [`crates/application`](../application) and the crates above it.
 
@@ -30,36 +30,39 @@ workspace `Cargo.lock` pins only the `otto` binary. The minimum Rust version is
 | `agent_error` | `AgentError`, the error a turn returns |
 | `approval` | Frontend-neutral approval requests, choices and lifecycle values |
 | `budget` | The turn-limit outcome `Exceeded` (with `BudgetKind`) and the pause handle (`HolderHandle`, `UserPause`, the `HolderControl` trait). The budget policy that counts and decides is in [`otto-turn-limits`](../turn-limits/README.md) |
-| `conformance` | Behavioural checks of the `Session` and `Mailbox` ports (feature `conformance`) |
+| `conformance` | Behavioural checks of the `Mailbox` port and the `Failure` type that the `Session` checks of [`otto-transcript`](../transcript/README.md) also report (feature `conformance`) |
 | `diagnostics` | Content-free execution observations |
 | `duration_text` | The Go `time.Duration` spelling of an elapsed time (`round_to_seconds`) |
 | `inbox` | The in-memory notification queue and notification types |
 | `mailbox` | The FIFO mailbox contract for agent notifications |
 | `memory` | Service-neutral long-term memory contracts |
-| `model` | Transcript data model: roles, content blocks, messages, tool definitions, token usage |
+| `model` | Message data model: roles, content blocks, messages, tool definitions, token usage |
 | `operation` | Operation-wide cancellation and deadline state |
 | `progress` | The no-progress outcome `Stall` (with `StallKind`). The guard that detects a stall is in [`otto-turn-limits`](../turn-limits/README.md) |
 | `provider` | The neutral `Provider` contract |
-| `session` | The transcript store contract (`Session`) and an in-memory implementation (`MemorySession`). `session::recall::RecallRedaction` is the trait through which the port asks for redaction of local recall text. [`otto-redact`](../redact/README.md) implements it |
+| `redaction` | `RecallRedaction`, the trait through which the `Session` port of [`otto-transcript`](../transcript/README.md) asks for redaction of local recall text. [`otto-redact`](../redact/README.md) implements it |
+| `remote_compaction` | `RemoteCompaction`, the provider-managed compaction item that a provider request and response carry. Its validation and encoding are in `otto-transcript` |
+| `session_error` | `SessionError` and `OperationFactError`, the errors of an append. `AgentError` carries `SessionError`. The `Session` port that returns them is in `otto-transcript` |
 | `tool` | The `ToolExecutor` contract and the `CallGuard` hook |
 
 ## The `conformance` feature
 
 The feature is enabled by default. It compiles `otto_core::conformance`, which
-checks the behavioural rules of the `Session` and `Mailbox` ports against
-instances you supply: message ordering, exactly-once input delivery, the
-interrupted turn, the operation ledger, and mailbox FIFO, acknowledgement and
-deduplication. Each failure names a stable check such as `session.input_id`.
-Run these checks in the tests of your own `Session` or `Mailbox`
-implementation. Disable default features to leave the module out.
+checks the behavioural rules of the `Mailbox` port against instances you
+supply: FIFO order, acknowledgement and deduplication. Each failure is a
+`Failure` that names a stable check such as `mailbox.fifo`. Run these checks in
+the tests of your own `Mailbox` implementation. The `Session` port's checks are
+in [`otto_transcript::conformance`](../transcript/README.md#the-conformance-feature)
+and report the same `Failure`. Disable default features to leave the module
+out.
 
 ## Reading and changing a flow
 
-For a port change, start at `src/provider.rs`, `src/tool.rs` or `src/session/mod.rs`, check how the loop in [`../agent/`](../agent/README.md) calls it, and then check the native implementations in [`../application/README.md`](../application/README.md). For configuration behavior, see [`../config/README.md`](../config/README.md). A contract change must update its implementation in `otto-application` in the same change. Update this README in the same PR whenever a change alters the responsibilities, paths, dependency guidance, or workflows described here.
+For a port change, start at `src/provider.rs`, `src/tool.rs` or `src/mailbox.rs` (for the `Session` port, `crates/transcript/src/lib.rs`), check how the loop in [`../agent/`](../agent/README.md) calls it, and then check the native implementations in [`../application/README.md`](../application/README.md). For configuration behavior, see [`../config/README.md`](../config/README.md). A contract change must update its implementation in `otto-application` in the same change. Update this README in the same PR whenever a change alters the responsibilities, paths, dependency guidance, or workflows described here.
 
 ## Focused verification
 
-Run `cargo test -p otto-core`; narrow iterations can use `cargo test -p otto-core <filter>`. The default `conformance` feature exports checks for downstream `Session` and `Mailbox` implementations. For changes to a port contract, run its conformance checks against the implementation as well as core tests. See [`Cargo.toml`](Cargo.toml) for dependencies and feature defaults.
+Run `cargo test -p otto-core`; narrow iterations can use `cargo test -p otto-core <filter>`. The default `conformance` feature exports checks for downstream `Mailbox` implementations. For changes to a port contract, run its conformance checks against the implementation as well as core tests. See [`Cargo.toml`](Cargo.toml) for dependencies and feature defaults.
 
 ## Stability
 

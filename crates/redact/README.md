@@ -4,7 +4,7 @@
 
 ## Scope and entry points
 
-- [`src/redactor.rs`](src/redactor.rs) and `src/redactor/`: `Redactor` (exact-value replacement, credential-pattern detection, PII detection, the egress guard on provider requests, recording copies), `StreamRedactor`, `REDACTION_MARKER` and `encode_json_string`. `Redactor` implements `otto_core::session::recall::RecallRedaction`.
+- [`src/redactor.rs`](src/redactor.rs) and `src/redactor/`: `Redactor` (exact-value replacement, credential-pattern detection, PII detection, the egress guard on provider requests, recording copies), `StreamRedactor`, `REDACTION_MARKER` and `encode_json_string`. `Redactor` implements `otto_core::redaction::RecallRedaction`.
 - [`src/safetext.rs`](src/safetext.rs): deterministic text canonicalization, secret value forms, `SecretCollector` and the redaction marker selection shared by the redactor and the URL checks.
 - [`src/tool_arguments.rs`](src/tool_arguments.rs): the reserved-placeholder contract for operational tool arguments (`argument_error`, `guards_arguments`, `contains_placeholder`, `placeholder_only`, `ARGUMENT_POLICY`, `ARGUMENT_ERROR`).
 - [`src/urlprivacy.rs`](src/urlprivacy.rs): URL userinfo extraction (`userinfo_forms`, `has_userinfo_password`, `endpoint_host`, `url_secret_forms`). Its private parser is `src/gourl.rs`, a port of Go's `net/url` checked against vectors produced by Go.

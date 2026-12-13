@@ -4,17 +4,19 @@
 
 ## Package boundaries
 
-- `otto-core` owns portable contracts and formats: the `Provider`,
-  `ToolExecutor`, `Session` and `Mailbox` ports, the transcript model, the Pi v3
-  session codec, approval and memory contracts, and the types a contract needs
-  from the loop (`AgentError`, the `Exceeded` and `Stall` outcomes of `budget` and `progress`, the `HolderControl` pause contract, `inbox`) and the `RecallRedaction` trait that the `Session` port takes. It must
+- `otto-core` owns portable contracts: the `Provider`, `ToolExecutor` and
+  `Mailbox` ports, the message and tool-definition model, approval, memory and
+  goal contracts, and the types a contract needs from the loop (`AgentError`
+  with `SessionError`, the `Exceeded` and `Stall` outcomes of `budget` and
+  `progress`, the `HolderControl` pause contract, `inbox`, the `RemoteCompaction`
+  value) and the `RecallRedaction` trait that the `Session` port takes. It must
   remain I/O-free: no filesystem, network, process, environment,
   stdio or wall-clock access. Provider-specific wire types are in `otto-provider`
   (`codec`), behind the neutral provider contract. The
   [crate architecture plan](../specs/2026-12-13-crate-architecture.md) describes
   the split.
 - `otto-agent` owns the agent loop (turns, compaction, memory recall, steering,
-  events). It depends on `otto-core`, `otto-redact` and `otto-turn-limits` and is I/O-free. `otto-config` owns the
+  events). It depends on `otto-core`, `otto-redact`, `otto-transcript` and `otto-turn-limits` and is I/O-free. `otto-config` owns the
   configuration schema, parsing, layered merge and resolution, and depends on
   `otto-core`, `otto-model-catalog` and `otto-turn-limits`. `otto-serve-protocol` owns the `otto serve` wire format
   (`WireEvent`, SSE frames, transcript reducers); `otto-http-server`,
@@ -63,6 +65,16 @@
   implements) stay in `otto_core::budget` and `otto_core::progress`, so core
   does not import this crate. Callers import `otto_turn_limits::...`; no crate
   re-exports it.
+- `otto-transcript` holds the transcript record model, its Pi v3 JSONL
+  encoding and the `Session` port that stores it: `Session`, `MemorySession`,
+  the codec (`pi`, `codec`, `context`), compaction and fork planning, the
+  versioned `otto.*` records (`turn`, `plan`, `operation`, `memory_recall`,
+  `provider_call`, `remote_compaction`), trace building (`trace`) and the
+  `Session` conformance checks (feature `conformance`). It depends on
+  `otto-core` and external crates. The items that core contracts name stay in
+  `otto-core`: `session_error::SessionError`, `remote_compaction::RemoteCompaction`
+  and `redaction::RecallRedaction`, so core does not import this crate.
+  Callers import `otto_transcript::...`; no crate re-exports it.
 - `otto-model-catalog` holds the context-window sizes of known models
   (`ModelLimits`, `resolve_model_limits`). It depends on no workspace crate.
   `otto-config` and `otto-provider` import it as `otto_model_catalog::...`; no
@@ -71,14 +83,14 @@
   process and provider boundaries: the `Redactor` (`redactor`), deterministic
   text canonicalization (`safetext`), the reserved-placeholder contract for tool
   arguments (`tool_arguments`) and URL userinfo extraction (`urlprivacy`). It
-  depends on `otto-core` and implements `otto_core::session::recall::RecallRedaction`
+  depends on `otto-core` and implements `otto_core::redaction::RecallRedaction`
   for the `Redactor`, so core does not import it. Callers import
   `otto_redact::...`; no crate re-exports it.
 - `otto-session` holds session files: the JSONL session
   `Store`, its writer lease, prepared sessions, listing, fork, archive and
   delete, the `SessionRepository` contract with the POSIX implementation, the
   `Origin` of a turn and `failover` (the commit guard that enforces the lease at tool
-  calls, and the process-wide writer registry). It depends on `otto-core`, `otto-fs`, `otto-process`,
+  calls, and the process-wide writer registry). It depends on `otto-core`, `otto-transcript`, `otto-fs`, `otto-process`,
   `otto-random`, `otto-redact`, `otto-serve-protocol` and `otto-workspace` (tests also on `otto-faults`) and never on `otto-application`; its `test-support`
   feature adds test accessors. `otto-application` and the crates above it import it as
   `otto_session::...`; `otto-application` does not re-export it.
@@ -171,7 +183,7 @@
   serve frontend), `otto-acp` (ACP stdio and attach frontends) and `otto-cli`
   (the `otto` binary, composition root, and the terminal frontend: the TUI and
   the REPL) are separate packages. Dependencies are one-way:
-  `otto-core` <- `otto-turn-limits` <- `otto-agent`, `otto-config`, `otto-approval`, `otto-subagent`, `otto-application`,
+  `otto-core` <- `otto-transcript`, `otto-turn-limits` <- `otto-agent`, `otto-config`, `otto-approval`, `otto-subagent`, `otto-application`,
   `otto-model-catalog` <- `otto-config`, `otto-provider`,
   `otto-core` <- `otto-agent`, `otto-config`,
   `otto-agent` <- `otto-serve-protocol`,
@@ -302,7 +314,7 @@ bounded `otto_storage::worker::Worker`; async callers await `call`, while
 `call_blocking` requires a multi-thread runtime or a separate blocking thread.
 Accepted work is not withdrawn by cancellation; close/drop drain owned work.
 Lost acknowledgements retain existing command/receipt and unknown-effect rules.
-Run `otto_core::conformance::{session,mailbox}` against every implementation
+Run `otto_transcript::conformance::session` and `otto_core::conformance::mailbox` against every implementation
 and wrapper, with reopen support for durable state.
 
 ## Core contracts
@@ -332,7 +344,7 @@ and wrapper, with reopen support for durable state.
   explicitly write or drop entries. Provider-owned compaction is returned only
   to its producer, never projected as UI/model text. Turn and provider-call
   records remain versioned and redacted; their codecs live in
-  `otto-core/src/session/{turn,provider_call,memory_recall}.rs`. Memory recall
+  `otto-transcript/src/{turn,provider_call,memory_recall}.rs`. Memory recall
   records and checkpoint memory fields hold record IDs and revisions only.
 - Interrupted calls distinguish possible execution from known nonexecution.
   Recovery uses typed operation facts and tool-owned retry safety, never tool

@@ -10,7 +10,7 @@ schema or description follow
   project trust guard. Feature tools (MCP, skill, memory, scheduling,
   delivery, task control, sub-agents, approval controls) stay with their
   features.
-- Dependencies: `otto-core`, `otto-config`, `otto-config-store`,
+- Dependencies: `otto-core`, `otto-transcript`, `otto-config`, `otto-config-store`,
   `otto-approval`, `otto-sandbox`, `otto-session`, `otto-workspace`, `otto-provider`, `otto-fs`,
   `otto-http-transport`, `otto-redact` and external crates. Never depend on `otto-application`,
   `otto-mcp`, `otto-extension` or a frontend crate. When a tool needs

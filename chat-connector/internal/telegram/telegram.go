@@ -28,6 +28,11 @@ const (
 	maxUnits = 4096
 	// sendAttempts bounds the retries of a rate-limited (429) sendMessage.
 	sendAttempts = 3
+	// callTimeout bounds every Bot API call except getUpdates. The connector
+	// downloads no files, so there is no download timeout.
+	callTimeout = 30 * time.Second
+	// pollGrace is added to PollTimeout for the getUpdates deadline.
+	pollGrace = 10 * time.Second
 )
 
 // Bot implements bridge.Platform for one bot token.
@@ -40,6 +45,8 @@ type Bot struct {
 	client *http.Client
 
 	backoffMin, backoffMax time.Duration
+	// callTimeout and pollGrace set the per-call deadlines (see the constants).
+	callTimeout, pollGrace time.Duration
 	menuChatIDs            []string
 
 	// Set by Run before the first update is handled; read only by Run.
@@ -61,6 +68,8 @@ func New(token string, store *state.Store, menuChatIDs ...string) *Bot {
 		client:      &http.Client{},
 		backoffMin:  time.Second,
 		backoffMax:  30 * time.Second,
+		callTimeout: callTimeout,
+		pollGrace:   pollGrace,
 		menuChatIDs: append([]string(nil), menuChatIDs...),
 	}
 }
@@ -101,9 +110,22 @@ type envelope struct {
 	} `json:"parameters"`
 }
 
+// timeout is the deadline of one call of method: the long-poll timeout plus
+// pollGrace for getUpdates, callTimeout for every other method.
+func (b *Bot) timeout(method string) time.Duration {
+	if method == "getUpdates" {
+		return b.PollTimeout + b.pollGrace
+	}
+	return b.callTimeout
+}
+
 // call posts params as JSON to the method endpoint and decodes result into
-// out (if non-nil). It never returns an error containing the token.
+// out (if non-nil). The call, including reading the response, ends at the
+// deadline from timeout; a call that times out returns a *transportError. It
+// never returns an error containing the token.
 func (b *Bot) call(ctx context.Context, method string, params, out any) error {
+	ctx, cancel := context.WithTimeout(ctx, b.timeout(method))
+	defer cancel()
 	body, err := json.Marshal(params)
 	if err != nil {
 		return fmt.Errorf("telegram %s: %w", method, err)

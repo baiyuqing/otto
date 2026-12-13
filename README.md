@@ -110,5 +110,5 @@ and run the checks for the code you change. The repository has no CI; PRs must
 report local verification.
 
 [Architecture and crate boundaries](docs/code-organization.md#rust-layers) ·
-[Use `otto-core` as a Rust library](crates/core/otto-core/README.md) ·
+[Use `otto-core` as a Rust library](crates/core/README.md) ·
 [License](LICENSE)

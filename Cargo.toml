@@ -1,35 +1,35 @@
 [workspace]
 resolver = "3"
 members = [
-    "crates/core/otto-core",
-    "crates/core/otto-agent",
-    "crates/otto-config",
-    "crates/otto-config-store",
-    "crates/otto-deadline",
-    "crates/os/otto-fs",
-    "crates/os/otto-process",
-    "crates/os/otto-random",
-    "crates/os/otto-sandbox",
-    "crates/adapters/otto-provider",
-    "crates/adapters/otto-tool",
-    "crates/adapters/otto-mcp",
-    "crates/adapters/otto-extension",
-    "crates/http/otto-http-transport",
-    "crates/storage/otto-storage",
-    "crates/storage/otto-usage",
-    "crates/services/otto-approval",
-    "crates/services/otto-delivery",
-    "crates/services/otto-subagent",
-    "crates/otto-herdr",
-    "crates/otto-log",
-    "crates/otto-faults",
-    "crates/storage/otto-session",
-    "crates/otto-application",
-    "crates/http/otto-serve-protocol",
-    "crates/http/otto-http-client",
-    "crates/http/otto-http-server",
-    "crates/frontend/otto-acp",
-    "crates/frontend/otto-cli",
+    "crates/core",
+    "crates/agent",
+    "crates/config",
+    "crates/config-store",
+    "crates/deadline",
+    "crates/fs",
+    "crates/process",
+    "crates/random",
+    "crates/sandbox",
+    "crates/provider",
+    "crates/tool",
+    "crates/mcp",
+    "crates/extension",
+    "crates/http-transport",
+    "crates/storage",
+    "crates/usage",
+    "crates/approval",
+    "crates/delivery",
+    "crates/subagent",
+    "crates/herdr",
+    "crates/log",
+    "crates/faults",
+    "crates/session",
+    "crates/application",
+    "crates/serve-protocol",
+    "crates/http-client",
+    "crates/http-server",
+    "crates/acp",
+    "crates/cli",
 ]
 
 [workspace.package]
@@ -115,34 +115,34 @@ tower = { version = "=0.5.3", features = ["util"] }
 tokio-rustls = { version = "=0.26.6", default-features = false, features = ["ring"] }
 # Embedded SQLite, compiled from the bundled C source.
 rusqlite = { version = "=0.43.0", default-features = false, features = ["bundled", "cache"] }
-otto-core = { path = "crates/core/otto-core" }
-otto-agent = { path = "crates/core/otto-agent" }
-otto-config = { path = "crates/otto-config" }
-otto-config-store = { path = "crates/otto-config-store" }
-otto-deadline = { path = "crates/otto-deadline" }
-otto-fs = { path = "crates/os/otto-fs" }
-otto-process = { path = "crates/os/otto-process" }
-otto-random = { path = "crates/os/otto-random" }
-otto-sandbox = { path = "crates/os/otto-sandbox" }
-otto-provider = { path = "crates/adapters/otto-provider" }
-otto-tool = { path = "crates/adapters/otto-tool" }
-otto-mcp = { path = "crates/adapters/otto-mcp" }
-otto-extension = { path = "crates/adapters/otto-extension" }
-otto-http-transport = { path = "crates/http/otto-http-transport" }
-otto-storage = { path = "crates/storage/otto-storage" }
-otto-usage = { path = "crates/storage/otto-usage" }
-otto-approval = { path = "crates/services/otto-approval" }
-otto-delivery = { path = "crates/services/otto-delivery" }
-otto-subagent = { path = "crates/services/otto-subagent" }
-otto-herdr = { path = "crates/otto-herdr" }
-otto-log = { path = "crates/otto-log" }
-otto-faults = { path = "crates/otto-faults" }
-otto-session = { path = "crates/storage/otto-session" }
-otto-application = { path = "crates/otto-application" }
-otto-serve-protocol = { path = "crates/http/otto-serve-protocol" }
-otto-http-client = { path = "crates/http/otto-http-client" }
-otto-http-server = { path = "crates/http/otto-http-server" }
-otto-acp = { path = "crates/frontend/otto-acp" }
+otto-core = { path = "crates/core" }
+otto-agent = { path = "crates/agent" }
+otto-config = { path = "crates/config" }
+otto-config-store = { path = "crates/config-store" }
+otto-deadline = { path = "crates/deadline" }
+otto-fs = { path = "crates/fs" }
+otto-process = { path = "crates/process" }
+otto-random = { path = "crates/random" }
+otto-sandbox = { path = "crates/sandbox" }
+otto-provider = { path = "crates/provider" }
+otto-tool = { path = "crates/tool" }
+otto-mcp = { path = "crates/mcp" }
+otto-extension = { path = "crates/extension" }
+otto-http-transport = { path = "crates/http-transport" }
+otto-storage = { path = "crates/storage" }
+otto-usage = { path = "crates/usage" }
+otto-approval = { path = "crates/approval" }
+otto-delivery = { path = "crates/delivery" }
+otto-subagent = { path = "crates/subagent" }
+otto-herdr = { path = "crates/herdr" }
+otto-log = { path = "crates/log" }
+otto-faults = { path = "crates/faults" }
+otto-session = { path = "crates/session" }
+otto-application = { path = "crates/application" }
+otto-serve-protocol = { path = "crates/serve-protocol" }
+otto-http-client = { path = "crates/http-client" }
+otto-http-server = { path = "crates/http-server" }
+otto-acp = { path = "crates/acp" }
 
 # Release binary size. Measured 2026-10-25 on macOS arm64 with Rust 1.99.0:
 # the default release profile produced a 65,633,504-byte `otto` (52,751,472
@@ -164,7 +164,7 @@ strip = "symbols"
 # Dev-profile debuginfo. Measured 2026-11-01 on macOS arm64 with Rust 1.99.1
 # (`cargo build --timings`, 10 cores): a clean dev build took 58.1 s with the
 # default `debug = 2` and 52.2 s with line tables only; a one-line body edit in
-# crates/otto-application/src/cli/acp.rs rebuilt in 8.5 s (otto codegen 3.4 s, bin link
+# crates/application/src/cli/acp.rs rebuilt in 8.5 s (otto codegen 3.4 s, bin link
 # 1.7 s) against 6.1 s (1.8 s, 0.8 s). Backtraces and panic locations keep
 # file:line; a debugger shows no local variables or types. A developer who
 # needs them sets `[profile.dev] debug = 2` in `~/.cargo/config.toml`, which

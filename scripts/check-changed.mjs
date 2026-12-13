@@ -8,25 +8,24 @@ import { fileURLToPath } from 'node:url';
 
 const ROOT_RUST = ['Cargo.toml', 'Cargo.lock', 'rust-toolchain.toml'];
 // Crate manifests, build scripts and crate roots affect every test target of the crate.
-// Crates may sit in category directories below crates/ (`crates/<category>/<crate>`), so
-// `CRATE_DIRS` matches one or more directory levels.
+// Crate directories are `crates/<crate>`; `CRATE_DIRS` also accepts deeper levels.
 const CRATE_DIRS = String.raw`(?:[^/]+/)+`;
 const CRATE_ENTRY = new RegExp(String.raw`^crates/${CRATE_DIRS}(?:Cargo\.toml|build\.rs|src/lib\.rs|src/main\.rs)$`);
-const FIXTURES = /^crates\/(?:[^/]+\/)*otto-application\/src\/fixtures(?:\/|\.rs$)/;
-const CORE_CRATE = /^crates\/(?:[^/]+\/)*otto-core\//;
-const SESSION_CRATE = /^crates\/(?:[^/]+\/)*otto-session\//;
+const FIXTURES = /^crates\/application\/src\/fixtures(?:\/|\.rs$)/;
+const CORE_CRATE = /^crates\/core\//;
+const SESSION_CRATE = /^crates\/session\//;
 // Lib crates whose `src/<module>` paths map to a `--lib -- <module>::` filter;
 // their lib tests share one `cargo test --workspace --lib` invocation.
-// `otto-http-client` is not listed: its tests sit in one `tests` module, so a module
+// `http-client` is not listed: its tests sit in one `tests` module, so a module
 // filter would miss them, and any change there selects the full test run.
 const LIB_CRATES = [
-  'otto-application', 'otto-config-store', 'otto-deadline', 'otto-approval', 'otto-tool', 'otto-mcp', 'otto-extension', 'otto-delivery', 'otto-subagent',
-  'otto-fs', 'otto-process', 'otto-random', 'otto-sandbox', 'otto-provider',
-  'otto-http-transport', 'otto-log', 'otto-herdr', 'otto-storage', 'otto-usage', 'otto-faults',
-  'otto-session', 'otto-http-server', 'otto-acp', 'otto-cli',
+  'application', 'config-store', 'deadline', 'approval', 'tool', 'mcp', 'extension', 'delivery', 'subagent',
+  'fs', 'process', 'random', 'sandbox', 'provider',
+  'http-transport', 'log', 'herdr', 'storage', 'usage', 'faults',
+  'session', 'http-server', 'acp', 'cli',
 ];
-const MODULE_PATH = new RegExp(`^crates/(?:[^/]+/)*(?:${LIB_CRATES.join('|')})/src/([^/.]+)(?:/|\\.rs$)`);
-const TEST_PATH = new RegExp(`^crates/(?:[^/]+/)*(?:${LIB_CRATES.join('|')})/tests/([^/]+)\\.rs$`);
+const MODULE_PATH = new RegExp(`^crates/(?:${LIB_CRATES.join('|')})/src/([^/.]+)(?:/|\\.rs$)`);
+const TEST_PATH = new RegExp(`^crates/(?:${LIB_CRATES.join('|')})/tests/([^/]+)\\.rs$`);
 const LICENSE_INPUTS = /^(Cargo\.toml|Cargo\.lock|crates\/(?:[^/]+\/)+Cargo\.toml|scripts\/license-check\.mjs)$/;
 const KEYCHAIN_ACCEPTANCE = /^(?:native\/macos\/keychain-acceptance\/|scripts\/keychain-acceptance\/)/;
 const SELECTOR_INPUTS = new Set(['Makefile', 'scripts/check-changed.mjs', 'scripts/check-changed.test.mjs']);

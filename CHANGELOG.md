@@ -279,8 +279,9 @@ See the [user manual](docs/user-manual.md) for current behavior and the
   plaintext sessions are unchanged.
 
 - Development: the Cargo packages `otto-app` and `otto-runtime` are renamed to
-  `otto-cli` and `otto-application`, and `otto-cli` and `otto-acp` move to
-  `crates/frontend/`. Use `cargo build -p otto-cli` and `cargo test -p otto-cli`.
+  `otto-cli` and `otto-application`. Every crate directory is `crates/<name>`
+  with the `otto-` prefix removed, for example `crates/cli`. Use
+  `cargo build -p otto-cli` and `cargo test -p otto-cli`.
   The executable is still `otto`, and the command-line flags, configuration,
   session format, `otto serve` wire format and Cargo feature names are
   unchanged. See the [crate architecture](docs/specs/2026-12-13-crate-architecture.md).

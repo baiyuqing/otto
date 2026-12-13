@@ -100,7 +100,7 @@ the lower and frontend crates run per crate: `cargo test -p otto-fs`, `cargo tes
 `cargo test -p otto-http-client`,
 `cargo test -p otto-http-server`,
 `cargo test -p otto-acp`, and `cargo test -p otto-cli --test <name>` for a file
-in `crates/frontend/otto-cli/tests/`. `cargo test -p otto-cli --test crate_dependencies` checks the crate dependency direction (see [code organization](../code-organization.md#crate-dependency-direction-test)). The first `cargo test -p <crate>` after a
+in `crates/cli/tests/`. `cargo test -p otto-cli --test crate_dependencies` checks the crate dependency direction (see [code organization](../code-organization.md#crate-dependency-direction-test)). The first `cargo test -p <crate>` after a
 `--workspace` build compiles a second set of dependency artifacts, because
 `-p` unifies Cargo features over fewer packages; both sets stay cached in
 `target/`. `make check-fast` therefore selects tests with `--workspace --lib
@@ -123,7 +123,7 @@ counts under its directory name and a Go `_test` suffix is ignored.
 `GENERIC_NAME_EXCEPTIONS` is empty. No baseline exempts a file from the
 size limits.
 
-A Rust file under `crates/**/src` (a crate may sit in a category directory) is test-only when its `mod name;`
+A Rust file under `crates/**/src` is test-only when its `mod name;`
 declaration, or an ancestor module's, carries a `cfg` that requires `test`,
 such as `#[cfg(test)]` or `#[cfg(all(test, unix))]` but not
 `#[cfg(any(test, feature = "..."))]`. The check walks the module tree from
@@ -140,7 +140,7 @@ untracked, not ignored, code file in the worktree.
 
 ### ACP integration-test navigation
 
-`crates/frontend/otto-cli/tests/acp_stdio.rs` and `acp_attach.rs` own the process/JSON-RPC
+`crates/cli/tests/acp_stdio.rs` and `acp_attach.rs` own the process/JSON-RPC
 harnesses. Scenario modules under their matching directories cover protocol,
 approvals, commands, tasks and relay behavior. Add cases to the owning
 scenario module rather than duplicating harnesses.
@@ -199,7 +199,7 @@ Weeks start on Monday. Git and release tags retain the full history.
 `otto-fs`, `otto-process`, `otto-random`, `otto-http-transport`, `otto-log`, `otto-herdr`,
 `otto-storage`, `otto-faults`, `otto-session`,
 `otto-http-client`, `otto-http-server`, `otto-acp` and `otto-cli`; their `Cargo.lock` entries must match
-(covered by `crates/frontend/otto-cli/tests/version.rs`).
+(covered by `crates/cli/tests/version.rs`).
 Version changes belong **only in release PRs** via `make bump VERSION=X.Y.Z`,
 never feature/fix PRs. Versioning is patch-only in 0.x, even for incompatible
 changes; 1.0.0 is a maintainer decision.
@@ -218,7 +218,7 @@ curated changelog, especially migration instructions.
 
 ### Build metadata
 
-`crates/otto-application/build.rs` embeds the 12-character commit plus `.dirty` for tracked
+`crates/application/build.rs` embeds the 12-character commit plus `.dirty` for tracked
 changes when the build script runs. Without Git it falls back to `OTTO_GIT_HASH`,
 then `unknown`. `otto_application::VERSION` is shown by `--version`, ACP agent info and MCP
 client info. Build metadata is not a release version bump.

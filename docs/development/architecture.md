@@ -184,7 +184,7 @@
 
 ### Modules inside `otto-application`
 
-`crates/otto-application/src` has four top-level modules and a private `random`:
+`crates/application/src` has four top-level modules and a private `random`:
 
 | Module | Owns |
 | --- | --- |
@@ -193,7 +193,7 @@
 | `fixtures`, `faults` | Compiled only for tests or the `fault-injection` feature; production code never imports them. `faults` holds the doubles that need `otto-application` modules (`mcp`, `sandbox`: the fault decorators over `otto_mcp::Transport` and the sandbox driver); the rest is the `otto-faults` crate |
 | `random` | Random identifiers (private) |
 
-The modules `runtime` and `app` are paths inside one crate (`otto_application::runtime`, `otto_application::app`), not crates. In non-test code `app` imports `runtime`, and `runtime` does not import `app`. No source test enforces this order. The crate-level direction between crates is enforced by `crates/frontend/otto-cli/tests/crate_dependencies.rs`, and `crates/otto-application/tests/faults_boundary.rs` keeps `fixtures` and `faults` out of production code.
+The modules `runtime` and `app` are paths inside one crate (`otto_application::runtime`, `otto_application::app`), not crates. In non-test code `app` imports `runtime`, and `runtime` does not import `app`. No source test enforces this order. The crate-level direction between crates is enforced by `crates/cli/tests/crate_dependencies.rs`, and `crates/application/tests/faults_boundary.rs` keeps `fixtures` and `faults` out of production code.
 
 Rules:
 

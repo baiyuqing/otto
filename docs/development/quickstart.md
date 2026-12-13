@@ -26,7 +26,7 @@ live in the linked development contracts.
 
    ```bash
    rg -n 'TypeName|function_name' crates docs
-   rg -n '#\[test\]|#\[tokio::test\]' crates/otto-application
+   rg -n '#\[test\]|#\[tokio::test\]' crates/application
    rg -n 'error text or user-visible phrase' crates docs
    ```
 

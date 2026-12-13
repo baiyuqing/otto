@@ -3,7 +3,7 @@
 // the pre-commit hook. A code file has at most MAX_LINES lines, a line at most
 // MAX_LINE_CHARS characters (Unicode code points), and no file or Rust module
 // is named after a generic container (GENERIC_NAMES). A Rust file under
-// crates/**/src (a crate may sit in a category directory) is compiled only under cfg(test) exactly when its path has a
+// crates/**/src is compiled only under cfg(test) exactly when its path has a
 // component named `tests` or `<domain>_tests`. Rules: AGENTS.md.
 //
 // `--staged` checks the staged content of staged code files (the hook); without

@@ -1,0 +1,35 @@
+# otto-agent
+
+`otto-agent` is Otto's agent loop: one user message, then provider calls alternating with tool calls until the model stops asking for tools. It wraps the loop in proactive and overflow-triggered compaction, memory recall, inbox notifications, the secret redactor and the tool-result overlay. It uses no filesystem, network, process, environment or wall-clock API. The caller supplies the clock, the identifier generator, the provider transport, the tool executor and the session store through the `Provider`, `ToolExecutor` and `Session` ports of [`otto-core`](../core/README.md).
+
+The crate depends on `otto-core`. The native implementations of the ports live in [`crates/application`](../application/README.md) and the crates above it.
+
+## Modules
+
+| Module | Contents |
+| --- | --- |
+| `lib.rs` | `Agent<P, T, S>`, `Options`, `Agent::run`, `INIT_PROMPT` |
+| `events` | `Event`, `EventSink`, the compaction and API-status vocabulary |
+| `turn_run`, `provider_step`, `provider_call`, `provider_request`, `provider_hooks`, `tool_dispatch`, `step_control`, `attempt_failure` | One turn: provider calls, tool dispatch, retries and step interrupts |
+| `compaction`, `compaction_select`, `summary`, `summary_details`, `summary_validate`, `overflow`, `context_cost`, `context_estimate`, `context_exclusion`, `context_report` | Compaction planning, summary requests and validation, overflow handling |
+| `memory`, `memory_step`, `memory_retraction`, `memory_message_evidence` | Memory recall, observation and retraction notices |
+| `steering`, `goals`, `hooks`, `oneshot`, `capabilities`, `image_input`, `sent_request`, `tool_result_usage` | Mid-turn guidance, goal handling, hook ports and one-shot requests |
+| `run_tests`, `tests` | Loop tests that drive an `Agent` with scripted providers, tools and sessions |
+
+Values the loop shares with the session, config and mailbox contracts are in `otto-core` instead: `agent_error::AgentError`, `budget`, `progress`, `inbox` and `redactor`.
+
+## Example
+
+`examples/scripted_agent.rs` runs one agent turn offline with a scripted `Provider`, a `ToolExecutor` and a `MemorySession`.
+
+```sh
+cargo run -p otto-agent --example scripted_agent
+```
+
+## Reading and changing a flow
+
+Start at `src/lib.rs`, then follow `turn_run.rs` into `provider_step.rs` and `tool_dispatch.rs`. A change to a port contract belongs in `otto-core` and updates its implementations in `otto-application` in the same change. Update this README in the same PR whenever a change alters the responsibilities, paths or dependencies described here.
+
+## Verification
+
+Run `cargo test -p otto-agent`. `tests/io_boundary.rs` fails on filesystem, process, network, environment, stdio and clock access outside `#[cfg(test)]`. `tests/memory_retraction_boundary.rs` fails when the retraction notice code reads record text, a candidate reason or a model explanation. `run_tests/claude_cache_prefix.rs` encodes the requests of consecutive turns with the Claude codec of `otto-provider` (`codec::claude`) and is the only reference from this crate to a provider codec. It is test code, and `otto-provider` is a dev-dependency of this crate.

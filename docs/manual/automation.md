@@ -27,7 +27,7 @@ name: executor
 description: Apply approved edits under owned paths.
 tools: read, edit, write, bash
 write_policy: owned_paths
-write_paths: crates/otto-application/**, docs/**
+write_paths: crates/application/**, docs/**
 ---
 ```
 

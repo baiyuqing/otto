@@ -56,7 +56,7 @@ with `test-support` (`otto_application::fixtures`: offline configuration, contro
 temporary directories and the scripted provider server), for the integration
 tests. `otto-http-client`, `otto-http-server`, `otto-acp` and `otto-cli` enable both features through
 a dev-dependency on `otto-application`. The `test-support` feature of `otto-application` also enables the
-`test-support` feature of `otto-session` (`Lease::for_test`, `Store::hold_state_for_test`), of `otto-sandbox` (`skip_seatbelt_test`) and of `otto-provider` (`with_model_idle_timeout`, `with_test_read_timeout`). `crates/otto-application/tests/faults_boundary.rs` guards
+`test-support` feature of `otto-session` (`Lease::for_test`, `Store::hold_state_for_test`), of `otto-sandbox` (`skip_seatbelt_test`) and of `otto-provider` (`with_model_idle_timeout`, `with_test_read_timeout`). `crates/application/tests/faults_boundary.rs` guards
 production references in every crate (`otto_application::faults` and `otto_faults`) and
 forbids `otto_application::faults` from depending on frontend/runtime/provider/tool
 modules; Cargo enforces the same for `otto-faults`, which cannot import `otto-application`.
@@ -83,7 +83,7 @@ fault, not merely the returned error. Before/after faults are not interchangeabl
 | --- | --- |
 | HTTP/SSE | `otto_faults::http`: raw TCP loopback server with controlled chunks, barriers and disconnects |
 | SQL | `otto_faults::sql::FaultySqlDriver` (implements `otto_storage::SqlDriver`); repository `open_with_driver`; `tests/fault_storage.rs`; SQL layer and SQLite driver unit tests: `cargo test -p otto-storage` |
-| Session files | `otto_faults::files::FaultyFileDriver`; Store `*_with_driver`; `crates/storage/otto-session/tests/fault_session.rs` |
+| Session files | `otto_faults::files::FaultyFileDriver`; Store `*_with_driver`; `crates/session/tests/fault_session.rs` |
 | Atomic publish | `otto_faults::publish::FaultyPublishOps`; `otto_fs::publish_file` call-site unit tests |
 | Sandbox launch | `faults::sandbox::FaultyDriver`; Bash tests and sandbox conformance |
 | MCP | `faults::mcp::FaultyTransport`; client timeout/cancellation tests |

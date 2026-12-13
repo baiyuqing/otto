@@ -130,7 +130,7 @@ Stdout is one JSON object, `{"result":{...}}` or `{"error":{"kind":"unavailable"
   or `background_evolution`. The removed effect `store_evidence` fails
   validation, and `observe` requests carry no `mode` field.
 - `request` and `result` are the JSON forms of the request and result types in
-  `crates/core/otto-core/src/memory/memory_types.rs`, for example `RecallRequest`
+  `crates/core/src/memory/memory_types.rs`, for example `RecallRequest`
   and `RecallResult`, `RememberRequest` and `Receipt`. A top-level key other
   than `result` or `error` fails. Unknown fields inside a result, such as the
   removed `organization_id` of a memory reference, are ignored.

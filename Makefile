@@ -4,6 +4,7 @@
 BINARY := otto
 INSTALL_DIR ?= $(HOME)/.local/bin
 SKILLS_INSTALL_DIR ?= $(HOME)/.otto/skills
+GO ?= go
 
 CHAT_CONNECTOR_DIR := chat-connector
 
@@ -94,12 +95,12 @@ test-tui: ## run only the TUI PTY tests, local and --attach (rust-test runs them
 # features off, which changes even proc-macro crates).
 connect-check: ## Go chat connector: gofmt, vet, race tests; builds target/debug/otto for its end-to-end test
 	cargo test --workspace --no-run
-	@unformatted="$$(cd $(CHAT_CONNECTOR_DIR) && gofmt -l .)"; test -z "$$unformatted" || { echo "gofmt needed: $$unformatted"; exit 1; }
-	cd $(CHAT_CONNECTOR_DIR) && go vet ./...
-	cd $(CHAT_CONNECTOR_DIR) && OTTO_BIN="$(abspath $(or $(CARGO_TARGET_DIR),target))/debug/otto" go test -race ./...
+	@unformatted="$$(cd $(CHAT_CONNECTOR_DIR) && "$$($(GO) env GOROOT)/bin/gofmt" -l .)"; test -z "$$unformatted" || { echo "gofmt needed: $$unformatted"; exit 1; }
+	cd $(CHAT_CONNECTOR_DIR) && $(GO) vet ./...
+	cd $(CHAT_CONNECTOR_DIR) && OTTO_BIN="$(abspath $(or $(CARGO_TARGET_DIR),target))/debug/otto" $(GO) test -race ./...
 
 connect-build: ## build the chat connector to target/otto-connect
-	cd $(CHAT_CONNECTOR_DIR) && go build -o ../target/otto-connect ./cmd/otto-connect
+	cd $(CHAT_CONNECTOR_DIR) && $(GO) build -o ../target/otto-connect ./cmd/otto-connect
 
 .PHONY: test-foundation-consumer
 test-foundation-consumer: ## run the independent Rust foundation consumer

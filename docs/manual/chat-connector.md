@@ -29,7 +29,9 @@ connector sends again after a restart, runs once in its session.
 
 ### Building and running
 
-Building requires Go at the version in `chat-connector/go.mod`.
+Building requires Go 1.27.5 (the version in `chat-connector/go.mod`). If the
+`go` on `PATH` is older and `GOTOOLCHAIN=local`, Go refuses to build. Pass the
+newer toolchain with `make connect-build GO=<path to go1.27.5>/bin/go`.
 
 ```bash
 make connect-build                 # writes target/otto-connect

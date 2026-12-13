@@ -46,7 +46,7 @@ Canonical targets (see root `Makefile`):
 | `make rust-test` | Workspace native tests, including PTY tests |
 | `make sandbox-acceptance` | Sandbox tests with `OTTO_REQUIRE_SEATBELT=1`: skips fail; macOS 26+, outside any sandbox |
 | `make test-tui` | Only `tui_pty` and `tui_attach_pty` |
-| `make connect-check` | Build test runtime; Go formatting, vet and race tests |
+| `make connect-check` | Build test runtime; Go formatting, vet and race tests (needs Go 1.27.5, see below) |
 | `make scripts-test` | Offline Node tests beside scripts |
 | `make license-check` | Rust non-dev dependency license policy |
 | `make code-limits` | File length, line length and file-name limits |
@@ -66,6 +66,13 @@ state nested under a writable worktree root.
 Keep Cargo feature sets aligned across targets: `connect-check` uses `cargo test --workspace
 --no-run` to reuse the native test build, not a separate `cargo build` feature
 set. Default tests remain offline; live provider probes are opt-in.
+
+The chat connector requires Go 1.27.5 (`chat-connector/go.mod`). When the `go`
+on `PATH` is older and `GOTOOLCHAIN=local`, Go refuses to build the module.
+Pass the toolchain explicitly, for example
+`make connect-check GO=$HOME/sdk/go1.27.5/bin/go`. `connect-check` and
+`connect-build` use `$(GO)` for `go vet`, `go test`, `go build` and for the
+`gofmt` in the same `GOROOT`.
 
 ### Dependency licenses
 

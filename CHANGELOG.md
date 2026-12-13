@@ -33,6 +33,8 @@ See the [user manual](docs/user-manual.md) for current behavior and the
     queue are lost if the connector stops, and that `/queue` replies when the
     prompt enters that queue. See the
     [chat connector](docs/manual/chat-connector.md#messages-and-replies).
+  - Building the chat connector now requires Go 1.27.5. `make connect-check`
+    and `make connect-build` accept `GO=<path to go>` to select the toolchain.
 - ACP: queued prompts that `session/load` restores now run when the token
   budget withholds the wake turn. They used to wait indefinitely.
 - ACP: `session/load` restores every saved queued prompt. Before, prompts

@@ -41,6 +41,8 @@ waits and then runs (see [Background results start a wake turn](#background-resu
 | `session/list` | The newest 20 sessions of the workspace, titled by session name or the last user message (truncated to 80 characters). |
 | `session/prompt` | Runs one turn. Text blocks are joined with newlines; a `resource_link` block becomes a line `<name>: <uri>`. Optional `_meta.otto.channel` (`telegram`) selects fixed guidance for this turn without altering the user's text or permissions. Optional `_meta.otto.chat` (`<platform>:<chat id>`) is the turn's chat origin for [`schedule`](safety-and-tools.md#schedule); an invalid value, or a platform that differs from `_meta.otto.channel`, is ignored with a warning on stderr. Optional `_meta.otto.inputId` is the prompt's [`input_id`](servers-and-connectors.md#agent-server): a retry with the same value in the same session runs once, and a malformed value is rejected; `_meta.otto.requestId` only correlates logs. Returns `end_turn`, or `cancelled` after `session/cancel`. |
 | `_otto/approvals/message` | Restricted pending-approval dialogue with `sessionId` and `text`; advertised by `_meta.otto.approvalDialogue`. Returns `null` or `{"text","queued"}`. Available in local and attach mode. |
+| `_otto/approvals/list`, `watch`, `get`, `decide`, `withdraw` | Shared approval queue of the session, advertised by `_meta.otto.approvals`. Params: `sessionId`, and as needed `requestId`, `revision`, `after` (the event cursor of `watch`) and `optionId` (`approve` or `reject`, for `decide`). |
+| `_otto/approval_mode/get\|set`, `_otto/approval_policy/get\|set` | Approval mode and policy of the session, advertised by `_meta.otto.approvalMode` and `approvalPolicy`; see [Safety and tools](safety-and-tools.md). |
 | `session/cancel` | Cancels the session's running prompt and any pending permission request. |
 
 `mcpServers` in `session/new` and `session/load` must be empty: MCP servers
@@ -72,18 +74,20 @@ prompt items of those chats that were created in its workspace; with
 ### `/compact` and `/context` are slash commands
 
 After `session/new` and `session/load` has replied, Otto sends a
-`session/update` of type `available_commands_update` listing `compact`,
-`context`, `model`, `skill`, `steer`, `queue`, and `auto`.
-A `session/prompt` containing `/context`, `/compact [focus]`, `/model`, or
-`/model <provider>/<model_id>` is run by Otto itself and is not sent to the task model. Command names must match
+`session/update` of type `available_commands_update` listing `model`,
+`context`, `compact`, `remember`, `steer`, `queue`, and `permissions`.
+A `session/prompt` containing `/context`, `/compact [focus]`, `/model`,
+`/model <provider>/<model_id>`, `/remember <args>` or `/permissions [<args>]`
+(`/auto` is an unlisted alias of `/permissions`) is run by Otto itself and is
+not sent to the task model. `/remember` is described under
+[Local command history](memory-and-extensions.md#local-command-history) and
+`/permissions` under [Safety and tools](safety-and-tools.md). Command names must match
 whole words; `/compactx`, `/models` or a sentence that contains `/context` is a normal
 prompt. `otto acp --attach` does the same, running the command on
 `otto serve` through its existing HTTP APIs. Each command answers with one
 `agent_message_chunk` and the stop reason `end_turn`; `session/cancel` during
-`/compact` answers `cancelled`. Existing
-context/compaction/skill/model commands are rejected while the session runs
-a prompt. `/steer <guidance>` bypasses the occupied prompt slot and accepts
-guidance for that run. `/queue <prompt>` acknowledges acceptance immediately,
+`/compact` answers `cancelled`. `/steer <guidance>` bypasses the occupied
+prompt slot and accepts guidance for that run. `/queue <prompt>` acknowledges acceptance immediately,
 then streams the independent answer as later session updates. Local ACP holds
 at most 16 waiting prompts, restored ones included, and answers `queue is full
 (16 pending prompts)` for the 17th. A prompt queued while nothing runs or
@@ -107,7 +111,8 @@ message. On `otto acp --attach`, `session/cancel` cancels this connection's
 follow-ups and the queue belongs to `otto serve`.
 
 ACP advertises `_meta.otto.taskControl:true`. `_otto/tasks/steer` and
-`_otto/tasks/control` use the HTTP bodies above plus `sessionId`; replies are
+`_otto/tasks/control` use the bodies of `POST /v1/sessions/{id}/tasks/steer`
+and `.../tasks/control` ([HTTP API](http-api.md)) plus `sessionId`; replies are
 JSON-only, separate from the running prompt's updates.
 
 - `/compact [focus]` summarizes earlier messages as in the other frontends
@@ -246,6 +251,7 @@ See [Chat connector](chat-connector.md#chat-connector).
 - `session/resume`, `session/close`, `session/delete`, session modes and
   config options, and client-supplied MCP servers.
 - Image, audio, and embedded-resource prompt content.
-- Slash commands other than `/compact`, `/context`, `/model`, `/steer`, `/queue`, and the
-  supported `/skill` operations, such as `/approve` or
-  `/sandbox`: text from the client reaches the model as a user message.
+- Slash commands other than `/compact`, `/context`, `/model`, `/remember`,
+  `/steer`, `/queue` and `/permissions` (`/auto`), such as `/approve`,
+  `/skill` or `/sandbox`: text from the client reaches the model as a user
+  message.

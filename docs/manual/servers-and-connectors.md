@@ -2,7 +2,7 @@
 
 Related pages: [HTTP API reference](http-api.md) · [ACP](acp.md) · [Chat connector guide](chat-connector.md) · [Logs and diagnostics](observability.md).
 
-Previous: [Safety and tools](safety-and-tools.md) · [Documentation index](../README.md) · Next: [Automation](automation.md)
+Previous: [Limits and deadlines](limits.md) · [Documentation index](../README.md) · Next: [HTTP API reference](http-api.md)
 
 ## Agent server
 
@@ -13,7 +13,7 @@ workspaces loaded on first use; it manages any number of sessions across all
 loaded workspaces. Turns in different sessions run concurrently. A session
 runs one turn at a time; a turn requested while another runs is queued when
 the request asks for it, and otherwise returns `409` (see
-[Turn queue](servers-and-connectors.md#turn-queue)). It listens on a Unix domain socket (the default),
+[Turn queue](#turn-queue)). It listens on a Unix domain socket (the default),
 a TCP port, or both.
 
 Clients authenticated by the server token or Unix-socket permissions share
@@ -214,17 +214,8 @@ for every workspace.
 - `POST /v1/sessions` takes an optional `"workspace"`; the default is the
   startup workspace. `GET /v1/sessions` takes an optional `?workspace=`; absent, it covers every loaded workspace. Every workspace value is admitted
   before any lookup, so an unadmitted path is `403` even for a read.
-- `POST /v1/sandbox/reload` reloads every loaded workspace's sandbox and
-  keeps the single-workspace `409` guard: it fails while any open session in
-  any loaded workspace has a turn running, and also fails `409` if any
-  workspace's reload itself errors. With one loaded workspace the response is
-  unchanged, the reloaded sandbox object; with more than one, it adds a
-  `workspaces` array with each workspace's own reload result. The sandbox
-  object has the optional string array `inert_read_paths`, which lists
-  `read_paths` entries that are not below any denied path, and the optional
-  string array `skipped_deny_paths`, which lists built-in denylist entries that
-  contain a writable root and are not applied. Each array is present only when
-  it is non-empty.
+- `POST /v1/sandbox/reload` reloads every loaded workspace's sandbox, see
+  [HTTP API](http-api.md#http-api).
 - `DELETE /v1/workspaces?path=...` unloads a workspace and removes it from
   the persisted list: `204` on success, `404 WORKSPACE_NOT_FOUND` when it is
   neither loaded nor listed, `409 WORKSPACE_IS_STARTUP` for the startup
@@ -319,8 +310,8 @@ attached (the image data is not repeated). Delivered in-turn queued guidance als
 emits `user_message` with its text, so clients retain a visible user transcript
 entry after the queued banner clears. Wake turns have no initial `user_message`,
 but may emit one if user guidance is delivered while they run.
-The last frame of every turn is `turn_end` with `status` (`ok`, `error`, or
-`canceled`) and, for `error`, the error text. Both frames are kept in the
+The last frame of every turn is `turn_end` with `status` (`ok`, `error`,
+`canceled`, or `interrupted`) and, for `error`, the error text. Both frames are kept in the
 turn's event buffer, so a reader that resumes with `?after=N` receives them
 as well. Turn errors are redacted of configured secrets before they are
 stored, returned, sent in `agent_error` or `turn_end`, or logged.

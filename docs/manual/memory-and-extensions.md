@@ -2,7 +2,7 @@
 
 Related pages: [Skills and extensions](extensions.md).
 
-Previous: [Automation](automation.md) · [Documentation index](../README.md) · Next: [Troubleshooting](troubleshooting.md)
+Previous: [Automation](automation.md) · [Documentation index](../README.md) · Next: [Skills and extensions](extensions.md)
 
 ## Memory
 
@@ -123,17 +123,14 @@ Stdout is one JSON object, `{"result":{...}}` or `{"error":{"kind":"unavailable"
 
 - `operation` is `describe`, which has no `request` and returns a
   `ServiceDescription`, or an operation the description declares: `recall`,
-  `observe`, `remember`, `forget`, `inspect`, `lifecycle`. The protocol has no
-  `feedback`, `prepare`, `apply` or `operation_status` operation, and a
-  description that declares one fails validation. A description lists at most
-  6 capabilities, one per operation. A capability effect is `change_memory`
-  or `background_evolution`. The removed effect `store_evidence` fails
-  validation, and `observe` requests carry no `mode` field.
+  `observe`, `remember`, `forget`, `inspect`, `lifecycle`. A description
+  that declares any other operation fails validation. A description lists at
+  most 6 capabilities, one per operation. A capability effect is
+  `change_memory` or `background_evolution`.
 - `request` and `result` are the JSON forms of the request and result types in
   `crates/core/src/memory/memory_types.rs`, for example `RecallRequest`
   and `RecallResult`, `RememberRequest` and `Receipt`. A top-level key other
-  than `result` or `error` fails. Unknown fields inside a result, such as the
-  removed `organization_id` of a memory reference, are ignored.
+  than `result` or `error` fails. Unknown fields inside a result are ignored.
 - `error.kind` is one of `invalid_input`, `unauthorized`, `unsupported`,
   `conflict`, `rejected`, `unavailable`, `rate_limited`, `outcome_unknown`,
   `canceled`, `closed`. Otto shows its fixed message for the kind, never plugin
@@ -197,26 +194,12 @@ set of [hook protocol v1](extensions.md#hook-protocol-v1)) to `observe`:
 
 See [hooks and custom tools](extensions.md#hooks-and-custom-tools) for package bindings.
 
-
 ### Storage operations
 
 Approvals, schedule, usage and tasks are stored in
 local SQLite databases under `~/.otto/`; sessions are POSIX files under
 `~/.otto/sessions/`. Otto stores no memory records locally: a memory plugin
 owns its own storage.
-
-For callers of `storage::Connection`, SQLite's regular `execute`, `prepare` and query APIs
-accept exactly one statement, rejecting stacked SQL and embedded NUL before
-live preparation. Validation uses SQLite's trigger-aware boundary recognizer on
-scratch state, outside the live connection lock. SQL text is limited to **8 MiB**
-and cumulative boundary-recognizer scanning to **64 MiB** per validation; unusually
-semicolon-dense literals, comments or trigger bodies may hit the work limit even
-below the text limit. `ValidationLimit` reports both limits and recovery in its
-visible error message, without echoing submitted SQL. Bind large data values as
-parameters or simplify trigger definitions. Only explicitly trusted scripts
-should use `execute_batch`, which intentionally permits multiple statements and
-does not provide these single-statement guards. Normal single-statement calls
-within the limits retain existing behavior, including accepted PRAGMA effects.
 
 Read usage peaks without the `sqlite3` tool using
 `otto storage window-peaks ~/.otto/usage.db <session-id>` (read-only JSON).
@@ -227,7 +210,7 @@ Recalled record text is request-local. It is not copied into session JSONL,
 compaction summaries or logs. The ids and revisions of injected records are
 recorded, without text, in the turn's `otto.memory_recall` session entry and in
 compaction checkpoints (`memoryRecords`, `memoryCoverage`). A turn or
-checkpoint written before these entries existed has unknown coverage.
+checkpoint written without these entries has unknown coverage.
 
 Recalled records are rendered as `<memory>` entries of one request-local
 message, marked as untrusted reference material. `recall_tokens` bounds their

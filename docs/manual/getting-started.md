@@ -17,7 +17,7 @@ sandbox uses Seatbelt. Linux builds and runs Otto but has no confined shell
 driver: `auto` and `seatbelt` disable `bash` rather than silently running it
 unconfined. File tools remain available. `--sandbox off` explicitly grants
 unconfined shell access; do not use it merely to silence a warning. See
-[Safety and tools](shell-sandbox.md#bash-sandbox-policy).
+[Shell sandbox and endpoint trust](shell-sandbox.md#bash-sandbox-policy).
 
 ## Quick start
 
@@ -45,9 +45,15 @@ environment, not TOML, a command-line argument, or a prompt:
 export ANTHROPIC_API_KEY='…'  # set privately; avoid saving a real key in shell history
 otto --model claude/MODEL_ID
 
-export OPENAI_API_KEY='…'
-otto --model openai-compatible/MODEL_ID --base-url https://llm.example.com/v1
+export OTTO_API_KEY='…'
+otto --model openai-compatible/MODEL_ID --base-url https://api.openai.com/v1
 ```
+
+The `openai-compatible` provider has no default key variable. Otto reads
+`OTTO_API_KEY` when the provider's `api_key_env` is unset, or when the variable
+that `api_key_env` names is empty. `otto setup` writes an `api_key_env`
+(default `OPENAI_API_KEY`) for this provider. A different endpoint needs an
+origin grant (see [Endpoint trust](#endpoint-trust)).
 
 The built-in `claude` provider defaults to `https://api.anthropic.com`, API version
 `2026-10-21`, and the `ANTHROPIC_API_KEY` binding. If the key is not scoped to
@@ -182,7 +188,7 @@ runtime.
 | `otto --cwd DIR` | Start in a selected workspace |
 | `otto --model PROVIDER/MODEL_ID` | Select the model for this run ([selectors](#providers-and-models)) |
 | `otto --base-url URL` | Override the selected provider's endpoint |
-| `otto --prompt TEXT` | One headless turn; combine with `--no-session` if persistence is unwanted |
+| `otto --prompt TEXT` (or `@FILE`) | One headless turn; combine with `--no-session` if persistence is unwanted |
 | `otto --continue` / `--resume PATH` | Reopen history for the current workspace |
 | `otto --archive PATH` | Archive one active session and exit; recoverable and does not reclaim disk space |
 | `otto delete <SESSION>` | Permanently delete by ID or exact name; prompts for confirmation and shows the ID (`--force` requires an ID); cannot be undone |
@@ -206,7 +212,9 @@ Use the environment binding selected by the active provider
 (`api_key_env` for Claude and OpenAI-compatible providers, plus optional
 `workspace_id_env` for Claude). MCP, chat and plugin package credentials
 likewise come from their configured environment bindings, never literal
-secrets in configuration. `otto login` manages ChatGPT credentials.
+secrets in configuration. `otto login` manages ChatGPT credentials. When the
+named variable is unset or empty, Claude and OpenAI-compatible providers read
+`OTTO_API_KEY` instead.
 
 Set variables in the process that actually performs the work. An attaching
 terminal's environment does not replace the server's; a supervisor, container
@@ -235,6 +243,7 @@ local files in Git yourself. Unsafe paths or malformed discovered files fail
 loading.
 
 Scalars override, tables merge recursively, and lists replace (`[]` clears).
+The exception is `plugins.disabled` in a project config (shared or local): its list is merged with the entries already set by lower layers, so a project can disable more plugins but `[]` there does not re-enable one.
 Providers merge by name, then model ID, then field; MCP servers merge by name then field. There is no `+item`, `-item`,
 `null` or deletion syntax. Use `enabled = false` where supported. Changing an
 MCP transport removes its former transport's fields.
@@ -354,17 +363,17 @@ with `<provider>/<model_id>`; the model ID may itself contain `/`.
 Otto ships an offline preset catalog for ChatGPT, Claude and DeepSeek. `otto
 setup` suggests presets when you create your first config, and `/model` lists
 presets alongside your own entries. For a one-off run, pass the selector to
-`--model`. Upgrading does not rewrite your config or switch your default.
+`--model`.
 
 | Provider | Example presets | Authentication |
 | --- | --- | --- |
-| `chatgpt` | GPT-6 Luna, GPT-6.1 Terra, GPT-6.2 Sol and Astra | Run `otto login`; model access depends on your account. |
-| `claude` | Haiku 5.5, Sonnet 4.6, Opus 4.8 | Set the Anthropic API key in your local environment. |
+| `chatgpt` | `gpt-6-luna`, `gpt-6.1-terra`, `gpt-6.2-sol`, `gpt-6.2-astra`, `gpt-6.3-astra`, `gpt-5.6-luna`, `gpt-5.6-terra`, `gpt-5.6-sol` | Run `otto login`; model access depends on your account. |
+| `claude` | `claude-haiku-5-5`, `claude-sonnet-4-6`, `claude-opus-4-8` | Set the Anthropic API key in your local environment. |
 | `deepseek` | `deepseek-flash`, `deepseek-v4-pro` | Set the DeepSeek API key in your local environment. |
 
 The official DeepSeek integration uses Chat Completions with
 [thinking disabled](https://api-docs.deepseek.com/guides/thinking_mode/) so tool
-calls can continue without reasoning replay. Fable 5.2, Opus 5.5 and Sonnet 5.5
+calls can continue without reasoning replay. Claude Fable, Opus 5.5 and Sonnet 5.5
 are not Claude presets: Otto does not yet support the
 [signed thinking replay](https://platform.claude.com/docs/en/build-with-claude/preserved-thinking/change-tools-or-instructions)
 those models can require during tool use.
@@ -430,71 +439,20 @@ compatibility. An unknown provider name is an error.
 | `--provider P --model ID`, `OTTO_PROVIDER=P` with `OTTO_MODEL=ID` | Deprecated; same as `P/ID`. |
 | `--model ID` without `--provider` | Error; Otto does not take the provider from `default_model`. |
 
-### GPT-6.3 Astra
-
-Select the `gpt-6.3-astra` preset in `/model`, or start a run with
-`otto --model chatgpt/gpt-6.3-astra`. Existing defaults are unchanged.
-Otto recognizes a 1,050,000-token context window, 922,000-token hard input
-limit and 128,000-token output limit; its conservative built-in working
-window remains 272,000 tokens. Supported thinking settings are `low`,
-`medium`, `high`, `xhigh` and `max`. See the official
-[model specification](https://developers.openai.com/api/docs/models/gpt-6.3-astra).
-
-ChatGPT sign-in and account access are required. Otto's catalog request uses
-Codex compatibility version 0.177.1 and refreshes caches from earlier versions.
-Restart running Otto processes after upgrading; a preset does not guarantee
-account availability. This integration uses the existing text/image and tool
-Responses path, not native audio/video or persistent reasoning. No new Pro
-or Ultrafast controls are added.
-
-This change targets Otto's `chatgpt` provider and its existing Responses path.
-OpenAI also lists Chat Completions for this model in the
-[API changelog](https://developers.openai.com/api/docs/changelog); this change
-does not verify the `openai-compatible` provider against that endpoint.
-
-### GPT-6.2
-
-OpenAI's official model IDs are `gpt-6.2-sol` and `gpt-6.2-astra`, not
-`gpt-6.2`. Otto recognizes both with a 1,050,000-token context window,
-922,000-token hard input limit and 128,000-token output limit. The built-in
-working window stays at the conservative 272,000-token policy; provider
-metadata and explicit configuration may supply different runtime limits.
-See the official [Sol](https://developers.openai.com/api/docs/models/gpt-6.2-sol)
-and [Astra](https://developers.openai.com/api/docs/models/gpt-6.2-astra) specifications.
-
-Choose either preset in `/model`, or select `--model chatgpt/gpt-6.2-sol` for one run.
-Keep your existing default unless you want to change it. ChatGPT sign-in and
-account access are still required; listing a model does not grant access.
-Restart long-lived runtimes after configuration changes. If a model is not
-available to your account, select an accessible model rather than repeatedly
-retrying the unavailable ID.
-
-[GPT-6.2 tool calling requires the Responses API](https://developers.openai.com/api/docs/changelog).
-Otto's `chatgpt` provider uses Responses; the `openai-compatible` provider uses
-Chat Completions, so do not select GPT-6.2 there for Otto's tool workflows
-unless your gateway explicitly translates those requests to Responses.
+The `chatgpt` provider sends requests through the Responses API, and the
+`openai-compatible` provider uses Chat Completions. OpenAI documents that
+GPT-6.2 tool calling requires the Responses API, so select GPT-6.x models
+through `chatgpt` unless your gateway translates Chat Completions requests to
+Responses. Listing a model in `/model` does not grant account access.
 
 ### Precedence
 
 The model is chosen in this order: `--model`, `OTTO_MODEL`, the resumed
 session's model (only when neither of the two selected one), then
 `default_model`. `--provider` without
-`--model` is an error. A session recorded before selectors existed stores a
-provider type and model ID; it resumes on the provider of `default_model` when
-that provider has the same type, otherwise on the built-in provider of that
-type. `--base-url` overrides the endpoint of the selected provider. Other
+`--model` is an error. `--base-url` overrides the endpoint of the selected provider. Other
 stored values follow the source rules above. Select a model by its full
 selector rather than mixing provider, endpoint and credential overrides.
-
-### Removed `[profiles]` keys
-
-`[profiles.<name>]`, `default_profile`, `approval.reviewer_profile`, `--profile`
-and `OTTO_PROFILE` are no longer read. A configuration file that still holds
-one of these keys fails to load with an unknown-field error, and `--profile` is
-an unknown option. Define models under `[providers.<name>.models]` and select
-one with `default_model`, `approval.reviewer_model`, `--model` or `OTTO_MODEL`.
-Session history and usage records keep their stored `profile` field
-names.
 
 Subagents normally use authenticated `list_models` discovery, falling back to
 the session model if discovery is unavailable or suitability unknown. Explicit
@@ -529,8 +487,7 @@ The built-in HTTPS origins `api.anthropic.com` (Claude), `api.openai.com`
 types. An origin is the scheme, normalized host and effective port, not a path.
 Lookalike domains, different ports, and HTTP are not official origins.
 
-Custom endpoints **fail closed**, including existing configurations after an
-upgrade, `--base-url` overrides, setup input, model catalogs and background agents.
+Custom endpoints **fail closed**, including `--base-url` overrides, setup input, model catalogs and background agents.
 Setup does not silently trust a URL. For a custom endpoint, manually add an
 explicit grant to the matching provider table in your user configuration
 (`~/.config/otto/config.toml`, or the trusted user file selected by `--config`), or ask

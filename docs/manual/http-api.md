@@ -4,8 +4,8 @@
 
 ### HTTP API
 
-API endpoints are under `/v1/`; `/`, `/assets/` and `/healthz`
-are served at the root. Request and error bodies are JSON.
+API endpoints are under `/v1/`; `/healthz` is served at the root. The server
+serves no web page or other frontend resource. Request and error bodies are JSON.
 
 | Method and path | Behavior |
 | --- | --- |
@@ -15,7 +15,7 @@ are served at the root. Request and error bodies are JSON.
 | `DELETE /v1/workspaces?path=...` | Unload a workspace and remove it from `~/.otto/serve-workspaces.json`. `204` on success; `404 WORKSPACE_NOT_FOUND`, `409 WORKSPACE_IS_STARTUP`, or `409 WORKSPACE_IN_USE` otherwise. |
 | `GET /v1/workspaces/diff?workspace=<path>` | Read-only changes of a working directory (default the startup workspace) against `HEAD`, or the empty tree before the first commit: staged, unstaged, and untracked files under that directory, ignored files excluded. `{"workspace", "repository", "branch", "files": [{"path", "old_path", "status", "binary", "patch", "truncated"}...], "truncated"}`. `status` is `modified`, `added`, `deleted`, `renamed`, or `untracked`; paths are relative to the directory. `repository:false` when the directory is not in a git work tree. git runs through the workspace's sandbox with external diff and textconv drivers disabled. Limits: 256 KiB of patch per file, about 1 MiB in total, patches for the first 200 untracked files, 10 s for all git commands. `400`/`403` as `POST /v1/workspaces`; `501 diff_unavailable` without a usable sandbox; `500 git_failed`; `504 git_timeout`. |
 | `POST /v1/sessions` | Create a session (`{}`, optionally `"workspace":"<path>"`, default the startup workspace) or open one by id (`{"resume":"<id>"}`, 32 lowercase hexadecimal characters, looked up in `workspace` if given, else every loaded workspace, including sessions older than the newest 20 listed). Creation may include a stable `"request_id"` (1 to 128 ASCII letters, digits, `.`, `_`, `:`, `-`); a retry after a lost response returns the original session with `200`, even after restart. It cannot accompany `resume`. `201` for a new session, `200` for an existing one. Returns the session object. |
-| `GET /v1/status` | `text/event-stream` of `event: status` snapshots of every session open in this process, in every loaded workspace: `{"sessions":[{"id","workspace","turn","turn_id","queued","approvals","tasks"}...]}`, sorted by workspace, then id. `turn` is `running`, the last finished turn's `ok`, `error`, or `canceled`, or `null` before the first turn; `turn_id` is the running turn's id, else the newest turn's; `queued` counts the turns that wait, including those restored after a restart that have not run yet; `approvals` counts Bash approvals waiting for a decision; `tasks` counts queued or running sub-agent tasks. The current snapshot is sent on connect and again whenever it changes; there is no replay. The stream ends when the server shuts down. |
+| `GET /v1/status` | `text/event-stream` of `event: status` snapshots of every session open in this process, in every loaded workspace: `{"sessions":[{"id","workspace","turn","turn_id","queued","approvals","tasks"}...]}`, sorted by workspace, then id. `turn` is `running`, the last finished turn's `ok`, `error`, or `canceled`, or `null` before the first turn; `turn_id` is the running turn's id, else the newest turn's; `queued` counts the turns that wait, including those restored after a restart that have not run yet; `approvals` counts approvals waiting for a decision; `tasks` counts queued or running sub-agent tasks. Each entry also carries `human_pending`, `reviewing`, `application_failed`, `auto_mode`, `approval_mode` and `approval_settings`, the approval state described in [Safety and tools](safety-and-tools.md). The current snapshot is sent on connect and again whenever it changes; there is no replay. The stream ends when the server shuts down. |
 | `GET /v1/sessions?workspace=<path>` | List sessions: on-disk sessions merged with sessions currently open in this process, each flagged `open`, with `last_user_text` (at most 80 characters) and `modified` (RFC 3339). Without `workspace`, every loaded workspace; with it, that workspace only. |
 | `GET /v1/sessions/{id}` | Return one session's info, re-opening it first when the server closed it for being idle (see [Session lifetime](#session-lifetime)). `404` if the session does not exist, or was closed by `DELETE`. |
 | `PATCH /v1/sessions/{id}` | Rename an open session with `{"name":"dev"}`. `409 turn_active` while a turn is running. |
@@ -35,12 +35,11 @@ are served at the root. Request and error bodies are JSON.
 | `HEAD /v1/streams/sessions/{id}` | Return the stream's tail offset in `Stream-Next-Offset`, no body. |
 | `GET /v1/streams/sessions/{id}/turns/{turn_id}` | Read the events of one turn as a stream that is closed when the turn's events are complete. Same request forms and responses as the session event stream. See [Turn event stream](#turn-event-stream). |
 | `HEAD /v1/streams/sessions/{id}/turns/{turn_id}` | Return the turn stream's end offset in `Stream-Next-Offset`, and `Stream-Closed: true` when the stream is closed; no body. |
+| `GET /v1/sessions/{id}/skills` | The session's loaded skill catalog: `{skills:[{name,description,location}]}`, where `location` is the skill directory. `404` for an unknown session. |
+| `GET /v1/sessions/{id}/skills/{name}` | One catalog entry in the same shape; `404` for an unknown session or skill. |
 | `GET /v1/sessions/{id}/skill-manager` | Authenticated, session-scoped management snapshot, including discovered disabled skills. Returns `{global_enabled,skills:[{skill:{name,description,contract,directory,path},enabled,loaded}]}`; `contract` is `null` or `{input,output}`. `global_enabled` reflects the latest persisted `skills.enabled` (default true), even for an empty inventory; row `enabled` is the per-skill preference, and `loaded` reflects the fixed current-session catalog. Discovery inventory remains available when globally disabled; no field implies hot reload. `404` for an unknown session; `500 skill_config_read_failed` if configuration cannot be read. |
 | `GET /v1/sessions/{id}/skill-manager/{name}` | Read-only details: `{skill,body}`. `skill` has the same metadata shape as the list's row `skill`. Reads instructions through the confined skill loader, never executes them. Encode the skill name as one URL path segment. `404` for an unknown session; `400 skill_read_failed` for an unknown skill or a confined read failure. |
 | `POST /v1/sessions/{id}/skills/{name}/enable` and `/disable` | Persist a skill's configured state through the shared configuration writer. Returns `{name,enabled,restart_required:true}`; restart the serving Otto process to apply it. Does not remove skill files or change the current session catalog. These writes require the same server authentication as other management routes; a failed write must not be shown as a confirmed state change. |
-
-
-
 | `GET /v1/sessions/{id}/wake-replies` | The assistant text of this session's finished wake turns, as `{notices:[{id,text}],last}`. Pass `last` as `after` to read only newer replies; the 20 newest are kept. It also carries the one notice per root turn that says notifications are held because the token or active-time budget is used up (see [Turn budget](limits.md#turn-budget)). `otto acp --attach` reads it to send wake replies to its ACP client. |
 | `POST /v1/sessions/{id}/compact` | Run one context compaction now, optionally with `{"focus":"..."}`, and return the compaction result (`noop:true` when there was nothing to compact). `409 turn_active` while a turn runs or is queued, or another compaction runs; `409 compaction_failed` when the compaction fails and the previous context stays in effect. Closing the request cancels the compaction. |
 | `POST /v1/sessions/{id}/inputs` | Admit ordinary `{"text":"..."}` without model routing or implicit queuing. Returns `"steered"` when bound to the active run's next safe boundary, `"idle"` when the caller may explicitly start a new turn, or `"approval_pending"` while an approval owns input. Nonblank text is limited to 32,000 UTF-8 bytes. An optional `input_id` admits a retry once (`409 duplicate_input` after delivery). `503 input_not_persisted` when the guidance definitely was not saved and was not accepted; `503 input_commit_unknown` when it remains queued but crash durability is uncertain, so retry only with the same `input_id`. |
@@ -58,7 +57,6 @@ are served at the root. Request and error bodies are JSON.
 | `GET /v1/config/providers/{name}` | Return one provider in the same shape; `404 provider_not_found`. |
 | `GET /v1/config/models?provider=<name>` | Query the provider's model catalog: `{"provider","models":[ids]}`. `501 models_unsupported` for `chatgpt`, `400 invalid_provider` for an unsupported provider type, `400 api_key_unavailable` when the key variable is unset, `404 provider_not_found`, `502 models_failed` when the endpoint request fails. |
 | `POST /v1/config/changes` | Prepare an approval-gated change to the user configuration. Body `{"kind":...}` with `set_default_model{model}`, `set_provider{provider,type,base_url?,api_key_env?,api_version?,workspace_id_env?}`, `set_provider_field{provider,field,value}`, `remove_provider{provider}`, `set_model{model,thinking?}`, `set_model_field{model,field:"thinking",value}` or `remove_model{model}`. Returns `{"id","expires_in_seconds","operation","target","field"?,"diff"}`; the preview holds no API-key values. `400 invalid_provider`, `invalid_field` or `invalid_change`; `409 model_in_use` when `default_model` or `approval.reviewer_model` selects the target. A prepared change is confirmed with `POST /v1/config/changes/{id}` (`404` unknown or used id, `409` configuration changed since the preview, `410` expired; a restart is required afterwards) or cancelled with `DELETE /v1/config/changes/{id}` (`204`). |
-| `GET /v1/config/providers` | List providers with their model tables. API keys appear only as environment variable names, never as values. |
 | `GET /v1/sessions/{id}/tasks` | List the session's sub-agent tasks in creation order. |
 | `GET /v1/sessions/{id}/tasks/observer` | Read a bounded snapshot of the current parent's live and recorded children for the TUI observer. Returns `{tasks:[{row,entries,missing}],truncated}`; `truncated:true` indicates that only recent tasks are included. Entry tails are bounded and contain visible assistant text and tool activity, not reasoning. Uses ordinary session/workspace access checks, grants no task-control or approval authority, and requires no extra configuration. |
 | `GET /v1/sessions/{id}/tasks/{task_id}` | Return one task plus its child session's history. |
@@ -69,6 +67,9 @@ are served at the root. Request and error bodies are JSON.
 | `POST /v1/sessions/{id}/timers/{timer_id}/cancel` | Cancel one outstanding timer and return it. `404` if no timer has that id. |
 | `POST /v1/schedule/claim` | Body `{}`. Claims up to 10 due [`schedule`](safety-and-tools.md#schedule) items with origin `web` for 120 s and returns `{"items":[{"id":"s7","due_at":<unix ms>,"text":"..."}]}`; a claimed item is not returned again until the claim expires. `503 schedule_unavailable` when `~/.otto/schedule.db` could not be opened. |
 | `POST /v1/schedule/{id}/delivered` | Body `{"due_at":<unix ms>}` from the claim. Records the delivery and returns `{}`, also when it was already recorded. `404` for an id that is not `s<n>`, `400` for a bad body, `503` as above. |
+| `POST /v1/sessions/{id}/local-commands` | Run a local command such as `/remember` without a model turn, see [Local command history](memory-and-extensions.md#local-command-history). |
+| `GET\|PUT /v1/sessions/{id}/approval-mode`, `GET\|PUT /v1/sessions/{id}/approval-policy`, `GET /v1/sessions/{id}/approval-events`, and `/v1/approvals*` | Approval mode, policy, event history and the shared approval queue, see [Safety and tools](safety-and-tools.md) and [Approvals inside a turn](servers-and-connectors.md#approvals-inside-a-turn). |
+| `GET /v1/sessions/{id}/deliveries/{approval_id}` | Result of a cross-workspace delivery, see [Cross-workspace deliveries](servers-and-connectors.md#cross-workspace-deliveries). |
 | `GET /v1/sessions/{id}/mcp` | List the session's MCP servers and their connection state, in configuration order. |
 | `POST /v1/sandbox/reload` | Re-read `[sandbox]` and apply it to every loaded workspace; `409` while any session in any loaded workspace has a turn in flight, or `409 sandbox_reload_failed` when any workspace's reload fails; `501` when the process has no reloadable sandbox. With one loaded workspace, returns the sandbox object now in effect, as before; with more than one, the startup workspace's sandbox fields stay at the top level and an added `workspaces` array carries each workspace's own `{"workspace", "sandbox", "error"}` (`sandbox` and `error` are mutually exclusive). A `summary` warning about cleanup of the previous sandbox is an applied replacement, not a conflict. The optional `excluded_commands` string array lists effective unconfined command rules (empty means none, absent means not reported). The sandbox object carries the optional arrays `inert_read_paths` (`read_paths` entries not below any denied path) and `skipped_deny_paths` (built-in denylist entries that contain a writable root); each is present only when non-empty. |
 | `POST /v1/sessions/{id}/sandbox/changes` | Write one `[sandbox]` change to the serve process's configuration file and reload every loaded workspace: `{"change":"allow_read_path"\|"network"\|"exclude_command","value":"..."}`. A read path is resolved to an absolute, symlink-free path first. `200` returns the sandbox object as `POST /v1/sandbox/reload` does, plus `change_summary`, `config_path` and `followup` (the prompt that makes the model retry a refused command; `null` for `network deny`). `400 invalid_sandbox_change`; `404` unknown session; `409 turn_active` while any session has a turn in flight; `409 sandbox_change_failed` (for example the path is already readable, or the reload failed and the change was rolled back); `409 sandbox_reload_failed` when another workspace fails to reload; `501` without a reloadable sandbox. |
@@ -95,7 +96,7 @@ start, or turn end for `[server].session_idle_timeout` (default `"30m"`) is
 closed, and when more than `[server].max_open_sessions` (default `64`) sessions
 are open the least recently used ones are closed first; the sweep runs once a
 minute. A setting of `"0"`, or `0` for the cap, turns that rule off. Both are on
-by default and need no restart to change. Busy sessions are never closed,
+by default and are read at startup. Busy sessions are never closed,
 whatever their age or the count: a running or queued turn, a compaction, a
 waiting approval, an unfinished sub-agent task, or an undelivered notification
 keeps a session open.
@@ -257,6 +258,7 @@ curl -s -I --unix-socket ~/.otto/otto.sock 'http://otto/v1/streams/sessions/<id>
   "provider": "...",
   "provider_type": "...",
   "model": "...",
+  "thinking": "...",
   "context_window": 0,
   "usage": {
     "input_tokens": 0,
@@ -270,13 +272,17 @@ curl -s -I --unix-socket ~/.otto/otto.sock 'http://otto/v1/streams/sessions/<id>
     "bash_available": true,
     "summary": "..."
   },
+  "auto_mode": false,
+  "approval_mode": "...",
+  "approval_settings": {},
   "turn": { "id": "...", "trigger": "user", "status": "..." },
   "forked_from": { "session_id": "...", "entry_id": "..." },
-  "plan": [{ "text": "...", "status": "in_progress" }]
+  "plan": [{ "text": "...", "status": "in_progress" }],
+  "local_commands": []
 }
 ```
 
-`plan` is the [session plan](servers-and-connectors.md#session-plan), omitted when there is none.
+`auto_mode`, `approval_mode` and `approval_settings` report the session'''s approval state ([Safety and tools](safety-and-tools.md)). `local_commands` lists the receipts of local commands ([local command history](memory-and-extensions.md#local-command-history)). `recorded_usage` is described under [Observability](#observability). `plan` is the [session plan](servers-and-connectors.md#session-plan), omitted when there is none.
 
 `forked_from` is present only on a fork: the source session and the user
 message the fork stops before (`entry_id` is absent for a fork of the whole
@@ -318,7 +324,7 @@ unless `status` is `error`; `finished_at` is omitted while the turn runs.
 Each SSE frame carries `id: <sequence>`, `event: <name>`, and a JSON `data:`
 payload. Event names are the `agent.Event` type names: `agent_started`,
 `text_delta`, `reasoning_delta`, `tool_call_started`, `tool_call_finished`, `provider_usage`,
-`provider_retry`, `compaction_planned`, `compaction_started`, `compaction_completed`,
+`provider_retry`, `provider_api_call`, `approval_changed`, `compaction_planned`, `compaction_started`, `compaction_completed`,
 `compaction_warning`, `memory_warning`, `agent_finished`, and `agent_error`,
 plus `notification` when a sub-agent task finishes, `plan_updated` after a
 tool call changes the [session plan](servers-and-connectors.md#session-plan), carrying the whole plan as
@@ -347,6 +353,58 @@ The last frame of a turn is `turn_end`. It carries `status` (`ok`, `error`,
 finish (see [Turn event log](#turn-event-log)); a turn summary never has that
 status, because the summary of such a turn is no longer in memory.
 
+### Input source claims
+
+HTTP turn creation (`POST /v1/sessions/{id}/turns`) and active input admission
+(`POST /v1/sessions/{id}/inputs`, including the explicit task-steer endpoint)
+accept optional `client_source`: `unknown`, `tui`, `repl`, `one_shot`, `http`,
+`acp`, `connector`, `runtime`, or `agent`. These are descriptive claims only.
+The server always supplies confirmed HTTP source/transport and actual delivery;
+a client cannot supply trusted `tui`, `local`, or security authority. Omitting the
+field preserves existing API behavior.
+Unknown enum values are rejected. Turn creation also accepts `queued_input: true`
+for explicit follow-up intent (ACP `/queue`); unlike `queue: true`, which only
+permits waiting behind an active turn, this preserves queued delivery even when
+admitted while idle. It grants no source or security authority.
+User-message events additionally expose
+optional `input_id` and `input_provenance` for the accepted input.
+
+ACP clients can declare `_meta.otto.inputSource` in `clientCapabilities` during
+initialization. Otto Connect declares `connector`. This becomes only an
+unverified `client_source`; ACP source and transport remain runtime-confirmed.
+For a full explanation of persistence, legacy unknown provenance and local versus
+attached terminals, see [Per-message input origin](sessions.md#per-message-input-origin).
+
+### Input identity and control dialogue receipts
+
+HTTP and ACP reuse the shared stable input IDs, canonical delivered user messages,
+and `InputProvenance` (`source`, `transport`, `delivery`, optional `client_source`).
+Delivery values are `direct`, `queued`, and `steering`; they do not imply source or
+successful effects. Confirmed HTTP/ACP ingress is never replaced by a client's
+TUI/connector claim. Originless legacy records remain unknown, and generated
+runtime/control answers remain context rather than human messages.
+
+The native local TUI additionally saves a recoverable intent before clearing its
+editor ([local recovery](interactive-use.md#local-input-ids-and-recovery)). This
+local editor guarantee does **not** cover external HTTP/ACP client editors.
+Existing remote durable turn queues and guidance recovery keep their existing
+semantics; they are not replaced with the local journal or new endpoints. Remote
+clients own their display and draft retention. A delivered ID is evidence that
+its user message entered context, not an exactly-once external-effect guarantee.
+
+Existing HTTP `POST /v1/sessions/{id}/approvals/message` and
+`POST /v1/sessions/{id}/tasks/control` accept optional `input_id` and
+`client_source`, just like runtime-owned identity/provenance elsewhere. Their
+non-null control receipts include `input_id`; omitted IDs are allocated by the
+runtime. Existing ACP `_otto/approvals/message` and `_otto/tasks/control` accept
+optional `inputId` and return the same receipt ID. ACP source comes from the
+connection's observed transport; application claims retain their unverified
+meaning. These additions are backward compatible and create no new endpoints.
+Approval messages keep original human text/identity; generated dialogue answers
+are separate context and cannot grant an approval or authorize effects. A queued
+control reply remains an admission instruction to the caller, not delivered
+message evidence. An absent/non-applicable control reply is still `null`.
+
 ### Errors
 
 An error body has the shape `{"error":{"code":"...","message":"..."}}`.
@@ -359,7 +417,7 @@ Status codes:
 | `403` | `forbidden`: the client may not perform this operation. The owner, the only caller today, never receives it. Workspace routes also answer `403` for a directory outside the admitted workspaces. |
 | `404` | Session, turn or task not found. |
 | `410` | `offset_expired`: a [session event stream](#session-event-stream) offset points into a turn whose events were deleted. |
-| `409` | `turn_active`: a turn is running or queued, or a compaction is active, on this session. `queue_full`: 16 turns are already queued. `approval_decided` and `approval_failed` name the approval conflicts. `compaction_failed`, `skills_unavailable`, `sandbox_reload_failed`, and `task_done` name the other conflicts. |
+| `409` | `turn_active`: a turn is running or queued, or a compaction is active, on this session. `queue_full`: 16 turns are already queued. `approval_decided` and `approval_failed` name the approval conflicts. `compaction_failed`, `sandbox_reload_failed`, and `task_done` name the other conflicts. |
 | `500` | Internal error. The response body is a fixed `internal error` message; details go to the server log only. |
 
 ### Observability
@@ -409,8 +467,7 @@ Every sub-agent task started by the `agent` tool is recorded in
 `~/.otto/tasks.db` (SQLite, file mode `0600`), one row per task, keyed by
 parent session and task id. Otto writes the row when the task is queued and
 again when it starts, after each provider step and tool call, and when it
-finishes. Each Otto process writes only its own tasks; `/agents`, the Web
-UI's **Agents** view, and `GET /v1/tasks` read every process's rows.
+finishes. Each Otto process writes only its own tasks; `/agents` and `GET /v1/tasks` read every process's rows.
 
 A row holds the workspace, the parent session id and file (for a
 `--no-session` parent, the id is `memory:<pid>:<process start time>` and the
@@ -426,9 +483,9 @@ A queued or running row whose owning process has exited (or whose process id
 now belongs to a different process) is shown as `interrupted`; the stored row
 is not changed.
 
-If `tasks.db` cannot be opened, was written by a newer Otto with a schema this
-build does not know, or was written by Otto 0.4.8 or earlier (schema version 1,
-not migrated; delete the file to start fresh), Otto prints one warning at
+If `tasks.db` cannot be opened, or its schema version is not 2, the version
+this build writes (a different Otto version wrote it; delete the file to start
+fresh), Otto prints one warning at
 startup and runs without recording. A write error later in the process stops recording for that
 process without output. Neither affects the task.
 
@@ -472,5 +529,4 @@ curl -s -H "Authorization: Bearer $TOKEN" -X POST http://127.0.0.1:8787/v1/sessi
 - On the [session](#session-event-stream) and [turn](#turn-event-stream)
   event streams: the Durable Streams create, append, close and delete
   operations.
-- Idle session eviction or a limit on how many sessions can stay open.
 - SSE heartbeats.

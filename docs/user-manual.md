@@ -15,12 +15,12 @@ for commands available in your installed version.
 | [Shell sandbox and endpoint trust](manual/shell-sandbox.md) | Shell access, approvals and provider endpoints |
 | [Limits and deadlines](manual/limits.md) | Timeouts, output and progress limits, parallelism, removed keys |
 | [Servers and connectors](manual/servers-and-connectors.md) | HTTP API, ACP, chat clients and diagnostics |
-| [HTTP API reference](manual/http-api.md) | Routes, events and errors |
+| [HTTP API reference](manual/http-api.md) | Routes, events, errors and [input identity](manual/http-api.md#input-identity-and-control-dialogue-receipts) |
 | [ACP](manual/acp.md) | Stdio and Unix socket attach |
 | [Chat connector guide](manual/chat-connector.md) | Telegram setup and operation |
-| [Logs and diagnostics](manual/observability.md) | Logs, metrics and input identity |
+| [Logs and diagnostics](manual/observability.md) | Logs and metrics |
 | [Automation](manual/automation.md) | Agent definitions, write policies and workspace identity |
-| [Memory and extensions](manual/memory-and-extensions.md) | Memory, skills, MCP, plugins and hooks |
+| [Memory](manual/memory-and-extensions.md) | Plugin memory source, memory commands, recall and local command history |
 | [Skills and extensions](manual/extensions.md) | Skills, MCP, plugins and hooks |
 | [Troubleshooting](manual/troubleshooting.md) | Common failures and recovery |
 

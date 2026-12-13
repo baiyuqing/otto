@@ -342,17 +342,6 @@ redacted both ways. Cancellation/timeout kills and reaps the process group.
 Running package commands recheck authorization/resources every 500 ms. Hooked
 calls and unknown effects are never automatically replayed after process loss.
 
-### Lua handlers are not supported
-
-Otto no longer includes a Lua engine. A `dev.otto` manifest whose hook or
-custom tool sets `lua` fails to load with
-`hook <event> declares the Lua handler <path>: Lua handlers are no longer supported; use a command handler`
-(`tool <name> ...` for a custom tool). `otto plugin install` rejects the
-package. An already installed package of this kind is skipped at load with
-`plugin <name>: invalid snapshot manifest: <that error>`, and other packages
-still load. Replace the `lua` field with a `command` argv. A standalone TOML hook
-with `lua` fails the same way.
-
 ### Custom tools
 
 The example registers `plugin__demo__inspect` (complete name ≤64 chars; package

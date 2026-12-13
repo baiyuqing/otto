@@ -1,6 +1,6 @@
 # Troubleshooting
 
-Previous: [Memory and extensions](memory-and-extensions.md) · [Documentation index](../README.md)
+Previous: [Skills and extensions](extensions.md) · [Documentation index](../README.md)
 
 Restart the process actually doing work after changing configuration,
 credentials or installed extensions, including `otto serve`/ACP rather than
@@ -13,7 +13,8 @@ Otto still starts without a key; this error appears when a turn reaches a
 Claude or OpenAI-compatible provider that has none, and nothing is sent. Either
 switch to a model whose provider has credentials (`/model`, or `--model` on the
 next start), or set the active provider's `api_key_env` variable privately in the runtime's
-environment, then restart. For Claude this is normally `ANTHROPIC_API_KEY`; if
+environment, then restart. For Claude this is normally `ANTHROPIC_API_KEY`. When
+the variable is unset or empty, Otto reads `OTTO_API_KEY` instead. If
 the key is not scoped to one workspace, also set the variable named by
 `workspace_id_env`. When using `otto-connect`, change the environment of the
 `otto acp` child or existing `otto serve` process that performs model requests,
@@ -43,7 +44,10 @@ partial output and repeats the generation, which the endpoint bills again.
 HTTP 429 and 503 retry before any delta (Claude also retries 529
 `overloaded_error`); a numeric `Retry-After` replaces
 backoff, capped at 30 s and bounded by the remaining deadline. Other HTTP errors and
-malformed events are not retried. A sent request may have started remotely
+malformed events are not retried. The `chatgpt` provider allows up to six retries
+(backoff upper bound grows from 1 s to 30 s) for transport failures, HTTP
+429, 500, 502, 503 and 504, and stream-reported `server_is_overloaded` or
+`server_error`, including after partial output. A sent request may have started remotely
 even if no output arrived; inspect effects before resubmitting.
 
 ### `warning: bash is unavailable because the configured sandbox could not be established ...`
@@ -156,9 +160,7 @@ Malformed, truncated or duplicate-key arguments never become executable calls;
 Otto never replaces them with empty arguments. Empty input fragments leave the initial
 input object unchanged. Streamed and initial arguments preserve numeric literals.
 
-If an older binary reports `message_delta: content block still open`, update and
-restart the process performing the model request. That check incorrectly treated
-message metadata as a content-completion barrier. See the official
+See the official
 [streaming protocol](https://platform.claude.com/docs/en/build-with-claude/streaming)
 and [SDK accumulator](https://github.com/anthropics/anthropic-sdk-go/blob/main/messageutil.go).
 
@@ -190,11 +192,10 @@ are never repaired or passed to tools. Include the full content-free error and
 session ID when reporting repeated failures. See the official
 [truncated tool-use guidance](https://platform.claude.com/docs/en/build-with-claude/handling-stop-reasons#incomplete-tool-use-blocks).
 
-## Provider endpoint is not trusted
+### Provider endpoint is not trusted
 
 This is a local policy error, not a provider/API-key failure. No rejected request
-is sent. Existing custom endpoints are not grandfathered after an upgrade.
-Independently verify the service and add its exact origin to the relevant
+is sent. Independently verify the service and add its exact origin to the relevant
 provider's `trusted_origins` in **user or managed** configuration; HTTP also
 needs `allow_http_origins`. Project/model settings and `--base-url` cannot grant
 trust. Follow [endpoint trust](getting-started.md#endpoint-trust), preserve model

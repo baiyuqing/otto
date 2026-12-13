@@ -163,9 +163,8 @@ use. All three limits are on by default.
 The defaults of `max_tokens` and `max_steps` are twice the 99th percentile of 150
 local turns (2,096,868 tokens and 27 steps). The default of `max_duration` is twice
 the 99th percentile of the active time of those turns (1,213 s, so 2,426 s,
-rounded to 2,400 s = 40 minutes). Interactive turns had no default deadline
-before this limit; `turn_timeout` is still unset by default and bounds wall-clock
-time, not active time.
+rounded to 2,400 s = 40 minutes). `turn_timeout` is unset by default and bounds wall-clock time, not active
+time.
 
 `0` disables the limit it is set on; `0` for all three disables the budget.
 `max_tokens` must be between 0 and 1000000000000 and `max_steps` between 0 and
@@ -362,16 +361,6 @@ Raise a limit for work that legitimately needs many model calls, such as a large
 refactoring, or for a turn that starts several sub-agents, which all charge the
 same `max_tokens` and run on the same `max_duration`. Disable all three only for turns that are bounded another way, for
 example by `unattended_turn_timeout` and by your own review of the output.
-
-## Removed keys
-
-These keys now fail to load with an unknown-field error that names the key, in
-the user, project and local configuration files alike. Delete the lines.
-
-| Key | Why it is gone |
-| --- | --- |
-| `[agent].max_turns` | It never limited anything: no code read it. Use the deadlines and no-progress limits above. |
-| `[web]` table, including `[web].allow_hosts` | Public web access needs no host list. The network policy is `[sandbox].network`; see [web tools](safety-and-tools.md#web-tools). |
 
 ---
 

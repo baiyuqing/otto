@@ -57,7 +57,7 @@ calls. Live execution uses the original arguments subject to the placeholder
 validation below. Resuming restores the sanitized text, so
 removed credentials cannot be recovered from history. Calls whose recorded
 arguments contain redaction markers are not automatically replayed after a
-crash. Existing logs are left as they are.
+crash.
 
 Model-bound tool results carry an `otto_redaction` notice when content was
 hidden: `status="partial"` means some content remains visible; `status="withheld"`
@@ -83,7 +83,9 @@ subject to credential detection. Registered secret values still take precedence,
 including when a secret happens to equal one of those source expressions or
 public names. Existing recorded placeholders are not restored automatically.
 
-Session JSONL is still plaintext. This is not complete secret detection:
+Session JSONL is plaintext, except a transcript created with `OTTO_TRANSCRIPT_KEY`
+(see [Encrypt a local transcript](interactive-use.md#encrypt-a-local-transcript)).
+This is not complete secret detection:
 unknown formats, encoded/transformed values, non-English wallet phrases,
 images/binary wallet files and business-confidential prose may remain.
 Approval content retains its [scanning exception](safety-and-tools.md).
@@ -112,7 +114,8 @@ which can be deleted.
 Notes:
 
 - `--continue` reopens the newest valid Pi v3 session for the current canonical
-  workspace. Invalid files and old Otto v1 files are skipped.
+  workspace. Invalid files and old Otto v1 files are skipped. Old Otto v1 files
+  are left untouched, are not listed by `/resume`, and cannot be resumed.
 - `--resume PATH` reopens a specific valid Pi v3 session only when its recorded
   workspace matches the current `--cwd`.
 - Resuming restores conversation history, not model selection. `/resume` keeps
@@ -120,8 +123,6 @@ Notes:
   Otto with `--resume` or `--continue` uses the resolved startup configuration
   and command-line overrides, not the historical session's model settings.
   Historical model changes remain in the append-only session for tracing.
-- Old Otto v1 files are left untouched, are not listed by `/resume`, and cannot
-  be resumed.
 - `--no-session` keeps history in memory only.
 - **Archiving** moves an active session into a sibling `archive/` directory:
   `~/.otto/sessions/<workspace-key>/archive/<session-id>.jsonl`. The move is
@@ -135,7 +136,7 @@ Notes:
   ./otto --cwd /path/to/project --resume ~/.otto/sessions/<key>/archive/<session-id>.jsonl
   ```
   `--archive PATH` archives one active session for the current `--cwd` and
-  exits. Archiving is recoverable and reclaims no disk space. It cannot be
+  exits. It cannot be
   combined with `--continue`, `--resume`, `--no-session`, or `--prompt`.
 - `otto delete <SESSION>` permanently deletes one session and exits. `SESSION`
   accepts a session ID or exact name; an ID takes precedence, and a name must
@@ -704,7 +705,7 @@ What a checkpoint keeps:
 Otto ships a static limit catalog for common GPT, o-series, and Claude model IDs
 so it can size compaction conservatively.
 
-- Listed full-size GPT-5.4/5.5/5.6 aliases use `context_window=1050000`,
+- Listed full-size GPT-5.4/5.5/5.6 and GPT-6.x aliases use `context_window=1050000`,
   `hard_input_window=922000`, and `compaction_window=272000`.
 - `gpt-5.4-mini`, `gpt-5.4-nano`, GPT-5/5.1/5.2 aliases, and `gpt-5.3-codex` use
   the 400K catalog family with a 272K working window.
@@ -747,10 +748,6 @@ background task results, stops after
 (default `30m`) and the run exits with `1`. Set it to `"0"` to remove the
 limit.
 
----
-
-Previous: [Getting started](getting-started.md) · [Documentation index](../README.md) · Next: [Safety and tools](safety-and-tools.md)
-
 ## Per-message input origin
 
 Otto records source metadata for each new input that arrives through a user
@@ -785,6 +782,6 @@ source. Old history and old queue entries without metadata remain **unknown**,
 not inferred from the frontend that reopens the session. Local command receipts
 remain separate from model context.
 
-After upgrading, rebuild/reinstall and restart Otto and connectors as described
-in Getting started. Existing request formats and session files remain readable;
-old clients need not add metadata. New source labels apply to new inputs only.
+---
+
+Previous: [Slash command reference](slash-commands.md) · [Documentation index](../README.md) · Next: [Safety and tools](safety-and-tools.md)

@@ -2,7 +2,7 @@
 
 Related pages: [Slash command reference](slash-commands.md) · [Sessions and context](sessions.md).
 
-Previous: [Getting started](getting-started.md) · [Documentation index](../README.md) · Next: [Safety and tools](safety-and-tools.md)
+Previous: [Getting started](getting-started.md) · [Documentation index](../README.md) · Next: [Slash command reference](slash-commands.md)
 
 ## Local memory trend
 
@@ -37,8 +37,7 @@ nullable `outstanding_subagent_tasks`. Exported data contains no transcript
 text, prompts, tool output, session/workspace IDs, or paths. Before any completed
 turn it is a valid snapshot with an empty `samples` array. Consumers should
 check `schema_version` before interpreting fields. Reopen the command to refresh
-its static snapshot. Upgrade using the normal source-install/restart procedure;
-no migration or persistent trend state is involved.
+its static snapshot. No trend state is persisted.
 
 ## Rex terminal status
 
@@ -67,17 +66,13 @@ list the TUI already reads, which is refreshed about every 500 ms, so the record
 can trail a task by that interval. `otto --attach` writes the record from the
 task list it receives from the server. The line REPL does not write it.
 
-To use it after upgrading, rebuild/install Otto using the
-[installation and upgrade instructions](../../README.md#install-from-source),
-then restart the terminal client, including an attached client. Existing
-processes do not acquire the new reporter without a restart. This integration
-does not cover the line REPL, headless runs, HTTP clients or ACP clients.
+The `id=subagents` record is not written by the line REPL, headless runs, HTTP
+clients or ACP clients.
 
-If no status appears, check that the rebuilt TUI client is running in a terminal
+If no status appears, check that the TUI client is running in a terminal
 that supports OSC 7501 and that any terminal multiplexer forwards the sequence.
 Status presentation is controlled by the terminal; ordinary TUI operation and
-approval remain available without it. No extra permissions or relaxed sandbox
-settings are needed to recover.
+approval remain available without it.
 
 ## Rex tab title
 
@@ -89,8 +84,7 @@ It does not rename the Rex tab or session. A forced kill may skip cleanup.
 
 This is automatic when Rex provides the pane ID (`REX_BLOCK`) and `rex` is on
 the terminal client's `PATH`; no session ID is needed. Otto reads the previous
-title from Rex with a short timeout; if it cannot read it, it leaves the title alone. Rebuild or
-upgrade Otto, then restart the terminal client to pick up the change. If the
+title from Rex with a short timeout; if it cannot read it, it leaves the title alone. If the
 name still does not appear, check Rex's **Settings → Terminal → Titles → Prefer
 generated titles** and any manually assigned tab name, which can take precedence.
 
@@ -247,8 +241,7 @@ and Esc to close. Copying leaves the popup open with success or failure feedback
 Ctrl-C keeps its existing behavior. A failed copy can be retried after fixing the
 terminal host's clipboard helper (`pbcopy` on macOS, or `wl-copy`, `xclip` or `xsel`
 on Linux). In `--attach` mode, copying runs on the terminal client, not the server.
-No OSC 52 fallback is used. Restart the rebuilt/reinstalled terminal client to use
-the updated popup.
+No OSC 52 fallback is used.
 
 ## Local input IDs and recovery
 
@@ -272,8 +265,6 @@ With no pending guidance, Esc cancels the turn. In the local TUI,
 Ctrl+Enter instead cancels the turn and prioritizes that prompt as a new turn,
 if the terminal reports Ctrl+Enter distinctly. Neither interruption rolls back
 work already performed.
-No flag or new permission is required: rebuild/reinstall with `make install`,
-stop the old process, and restart `otto` normally.
 
 Every submission gets a distinct stable input ID, even when its text is identical
 to an earlier input. Status notices show `[ID] source / delivery / status`; use
@@ -481,8 +472,7 @@ passes without another submission. Each new submission restarts the timer,
 with no total time limit. Otto sends the batch in order as one prompt. While
 it is pending, Esc brings the batch back into the composer without losing any
 new draft text. Pending text is not journaled until it is sent. Slash commands,
-image prompts, active-turn input, and attached sessions keep their existing
-behavior.
+image prompts, active-turn input, and attached sessions are not batched.
 
 - Feature panels open over the conversation. `Tab`/`Shift+Tab` change focus,
   arrows navigate, Enter activates, and Esc returns/dismisses without deciding.
@@ -544,13 +534,12 @@ behavior.
   an animated spinner and the current phase, without thinking/reasoning or
   total-turn duration. The phase is `waiting for model`,
   `reasoning`, `responding`, `compacting`, or `running TOOL` (raw arguments
-  stay in the expanded record). During a provider transport retry — a ChatGPT
-  retry, or an OpenAI-compatible one whose reason is `connection failed`,
-  `connection interrupted`, `model output idle timeout`, `HTTP 429` or
-  `HTTP 503` — it shows
+  stay in the expanded record). During a provider retry (a `provider_retry`
+  event) it shows
   `retry A/M after REASON, waiting Ns`, with a live countdown, followed by
-  `requesting` once the delay ends. `A/M` counts retries (1/3 through 3/3);
-  the retry countdown keeps updating. Esc or Ctrl+C cancels the retry,
+  `requesting` once the delay ends. `A/M` counts retries: 1/3 through 3/3 for
+  the Claude and OpenAI-compatible providers, up to 6/6 for ChatGPT. REASON is
+  the provider's retry reason, for example `HTTP 429`. Esc or Ctrl+C cancels the retry,
   including its wait. This countdown is a retry delay, not reasoning duration.
 - When a thinking effort is set and the provider returns reasoning summaries,
   the summary text streams as a dimmed `reasoning` entry before the reply and
@@ -582,11 +571,7 @@ behavior.
 
   The argument is `path` for `read`, `write`, and `edit`, `url` for
   `web_fetch`, `query` for `web_search`, `name` for `skill`, and `command` for
-  `bash`. Older transcripts still show `path` for `ls` and `"pattern" in path`
-  for `find` and `grep`.
-  For `run_process` calls stored by an earlier version, the preview shows the
-  requested executable and literal arguments, even while the call is running. Whitespace and shell punctuation
-  are quoted for display, not for shell execution. Previews are cut after two
+  `bash`. Previews are cut after two
   terminal rows with `…`. Other tools show their name only; their arguments
   appear in the `Ctrl+O` view. Result rows are cut to one
   terminal row each with `…`, and control characters are escaped.
@@ -595,21 +580,18 @@ behavior.
     numbers for removed rows), green `+` and red `-` rows, `...` between hunks,
     and notes the tool appended. At most 12 diff and note rows are shown.
   - `bash` shows `stdout` and `stderr` (at most four output lines), or
-    `(No output)`, without the successful exit status. Stored `run_process`
-    cards use the same output preview and also show the exit status first. Neither preview shows
-    log paths. A call stored by an earlier version that kept only byte counts
-    shows them (`stdout N bytes · stderr M bytes`) instead of output lines.
+    `(No output)`, without the successful exit status. The preview shows no
+    log paths.
   - `read` shows `Read N lines`. `update_plan`, `skill` and `list_models` show
     one summary row. Every other tool shows up to 4 non-empty output lines, or
     `(No output)`.
   - A result with more lines than the cap ends with `… +K lines (Ctrl+O)`.
   - A running call shows `running`. A failed, cancelled or uncertain call
     shows `error`, `cancelled` or `effect unknown` (in red, or bold yellow for
-    an uncertain effect) with the exit status of `bash` or `run_process`, then up to 4 lines of
+    an uncertain effect) with the exit status of `bash`, then up to 4 lines of
     its error output.
 
-  Press `Ctrl+O` to show recorded arguments (program and numbered literal
-  arguments for stored `run_process` calls), output and colored file diffs, the full
+  Press `Ctrl+O` to show recorded arguments, output and colored file diffs, the full
   invocation ID and original provider call ID, and the locally
   observed elapsed time, frozen at the tool's terminal result, including errors
   and cancellation; press it again to return. Retried attempts
@@ -620,7 +602,7 @@ behavior.
   Operation IDs keep live/replayed calls deduplicated across attach/reconnect;
   retries update the same logical invocation. Legacy records without operation
   identity use deterministic message/block IDs and cannot promise live replay
-  deduplication. No configuration or migration is required, including on resume.
+  deduplication.
 - The composer keeps a prompt history: `↑`/`↓` walk back and forth through the
   lines already submitted, and `↓` past the newest one restores what was being
   typed. It starts from the prompts the session already had, so a resumed
@@ -732,12 +714,8 @@ server snapshot contract. Stored child history is used when reopening a parent
 session; missing history and disconnected/query failures are shown explicitly rather than
 as an empty successful transcript.
 
-No feature flag, additional credentials or permissions are required. Build and
-install through the normal `make install` path. After upgrading, stop and restart
-Otto, including `otto serve` for attached sessions, so both ends understand the
-observer endpoint. If an attached query fails, check that serve is reachable and
-up to date; the last successful pane contents are not evidence that a child is
-still running.
+If an attached query fails, check that `otto serve` is reachable; the last successful pane contents are not
+evidence that a child is still running.
 
 ### TUI keys
 
@@ -848,13 +826,14 @@ Commands available while attached: `/help`, `/init`, `/session`, `/new`,
 `/context`, `/agents`, `/model`, `/thinking`, `/remember`, `/skill`,
 `/permissions`, `/sandbox`, `/sandbox reload`, `/sandbox allow|network|exclude`,
 `/approve [<id>]`, `/approve <id> always`, `/task`, `/tasks`,
-`/timers`, `/mcp` (status only), `/archive`, `/delete`, and `/exit`.
+`/timers`, `/queue`, `/mcp` (status only), `/archive`, `/delete`, and `/exit`.
 Under `--attach`, `/model` and `/thinking` change the current session only, and
 `/thinking <level> --save` reports that nothing was saved; neither writes the
 configuration file. Under `--attach`, `/archive` and `/delete` act on sessions
 by id, and retiring the current session opens a new session in the workspace.
 Every other command prints `/<command>: not available with --attach` and does
-nothing: `/login`, `/logout`, `/mcp login`, `/inputs`, and `/recover`.
+nothing: `/login`, `/logout`, `/mcp login`, `/inputs`, `/recover` and
+`/memory-trend`.
 Under `--attach`, `/sandbox allow|network|exclude` and `/approve <id> always`
 write the change to the serve process's configuration file, and the sandbox
 change is applied to every loaded workspace.
@@ -938,8 +917,7 @@ hc attach otto
 Core reads Otto's [OSC 7501 status](#rex-terminal-status) from the terminal,
 without the Herdr TUI socket integration. For `otto --attach`,
 the client in that terminal reports the state, not `otto serve`. If status is
-missing, check that the terminal is managed by Core and restart the Otto TUI
-client with an updated build.
+missing, check that the terminal is managed by Core.
 
 Attach to the terminal and use Otto's approval UI to review or decide a request.
 The status report does not carry approval details, grant permissions, or give

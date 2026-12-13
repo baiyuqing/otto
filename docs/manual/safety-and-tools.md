@@ -1,6 +1,7 @@
 # Safety and tools
 
-Related pages: [Shell sandbox and endpoint trust](shell-sandbox.md).
+Related pages: [Shell sandbox and endpoint trust](shell-sandbox.md),
+[Limits and deadlines](limits.md).
 
 ## Runner identity
 
@@ -11,10 +12,7 @@ ID, matching its transcript header when persisted. Resuming an interrupted child
 retains that child's existing ID. With `--no-session`, main and child IDs remain
 stable for that runtime but do not imply a saved or resumable session. The tool
 exposes no paths, history or credentials and needs no approval or configuration.
-It is enabled by default; named child tool allowlists still apply. Rebuild/reinstall
-and restart Otto to make a newly added built-in available in an existing process.
-
-Previous: [Interactive use](interactive-use.md) · [Documentation index](../README.md) · Next: [Servers and connectors](servers-and-connectors.md)
+It is enabled by default; named child tool allowlists still apply.
 
 Approval titles, reasons, request details, reviewer context/reasons and decision
 feedback are not secret-scanned, including credential-shaped text, redaction
@@ -156,16 +154,9 @@ The response includes `policy`, `reviewer`, `revision`, legacy `mode` and
 ACP exposes `_otto/approval_policy/get|set` with `sessionId`, and the setter
 requires `expectedRevision`, `policy` and `reviewer`. Updates reject stale revisions; refresh settings before retrying.
 
-Before database upgrades, stop all Otto/server/connector writers, install with
-`make install`, then restart. Mixed-version writers are unsupported. Otto opens
-`approvals.db` only at schema version 4 or as a new file. A file at an earlier
-version, last opened by Otto 0.4.5 or earlier, is rejected with "unsupported
-approval database version" and is not migrated or backed up. Delete the file to
-start fresh. Downgrades need a copy of the database made before the upgrade with
-all writers stopped. Preserve the newer journal separately: restoring a copy
-loses later decisions. `/permissions manual` disables automatic review without a
-restore.
-
+Otto opens `approvals.db` only at schema version 4 or as a new file. A file at
+another version is rejected with "unsupported approval database version" and is
+not migrated or backed up. Delete the file to start fresh.
 
 Otto uses one approval service for tool permissions, generated skills and model configuration changes. Pending requests survive in
 `~/.otto/approvals.db`. A decision and the outcome of applying it are separate:
@@ -511,8 +502,7 @@ What the tools refuse:
 
 Public web access needs no approval when `[sandbox].network = "allow"` (the
 default). The same destination, credential and network checks apply to
-sub-agents and scheduled runs. The `[web]` config table was removed; see
-[removed keys](limits.md#removed-keys).
+sub-agents and scheduled runs.
 
 Web content is untrusted. Results begin with a notice saying so. A page can
 still try to steer the model.
@@ -641,8 +631,7 @@ Terminal lifecycle facts precede completion notification. Stable task/attempt
 input IDs let reopening regenerate pending notices without duplicate delivery.
 Persistence failures stay visible; they never count as a successfully recorded
 completion. Independent custom events, including local command receipts, do not
-turn a completed attempt back into an unfinished one. Upgrade using the normal
-source-install procedure and restart all processes before reopening saved sessions.
+turn a completed attempt back into an unfinished one.
 
 Assign bounded file scopes and request findings with file/line evidence. After
 delegation, the parent relies on the child report and reads its saved report
@@ -685,10 +674,8 @@ ignored by Git and remain until explicitly removed. Existing read permissions
 still apply. File storage failures produce an explicit warning instead of a
 nonexistent report pointer and do not change the task outcome. If only index
 creation fails, the complete report path is still returned. Runtimes without a
-bound workspace cannot save report files. Completed tasks from before this
-feature are not retroactively exported.
+bound workspace cannot save report files.
 
-Complete child transcripts and task results remain recorded as before.
 `agent_status` defaults to bounded status/result text without recent steps;
 `include_history: true` includes recent steps within the same preview cap.
 `agent_report` messages remain bounded handoffs while a child is running; use
@@ -739,7 +726,6 @@ the usual way. `/task cancel <id|name>`,
 the same operation. A finished task cannot be canceled and answers with an
 error instead.
 
-#### Stopping a turn that makes no progress
+---
 
-See [Stopping a turn that makes no progress](limits.md#stopping-a-turn-that-makes-no-progress).
-All deadlines and limits are listed in [Limits and deadlines](limits.md).
+Previous: [Sessions and context](sessions.md) · [Documentation index](../README.md) · Next: [Shell sandbox and endpoint trust](shell-sandbox.md)

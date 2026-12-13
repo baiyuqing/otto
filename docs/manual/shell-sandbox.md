@@ -42,9 +42,7 @@ pipelines and scripts, run with the configured sandbox and do not require
 per-call approval. Classified effects (such as `git push` or recursive
 deletion), escalation and persistent read grants use the approval policies
 below. `[sandbox] excluded_commands` patterns apply to the command string. The
-explicit `off` setting remains unconfined. Transcript entries from the
-`run_process` tool that replaced `bash` for a short period keep that name and
-are displayed as stored.
+explicit `off` setting remains unconfined.
 
 On macOS, the default is `--sandbox auto`, which means Seatbelt. The sandboxed
 command can write the whole workspace, the admitted linked worktrees and the
@@ -206,19 +204,19 @@ Three configuration and runtime inputs change the effective list:
   workspace is accepted: reads of that subtree are denied and writes stay
   allowed.
 - A built-in entry that equals or contains the workspace or a linked worktree
-  is skipped, because the sandbox cannot work without reading it. `/sandbox`
-  prints `Sandbox deny_read_paths <path>: contains a writable root; not applied`
-  for each skipped entry.
+  is skipped, because the sandbox cannot work without reading it. In the REPL,
+  `/sandbox` prints `Sandbox deny_read_paths <path>: contains a writable root; not applied`
+  for each skipped entry. The TUI prints `Read denial "<path>": contains a writable root; not applied.`
 - `[sandbox] read_paths` lists exceptions inside the denylist. An entry is
   active only when its resolved path equals or lies below a denied path. An
   entry that is not below any denied path, or that is an ancestor of a denied
-  path, is inert: it changes nothing, and `/sandbox` prints
+  path, is inert: it changes nothing. In the REPL, `/sandbox` prints
   `Sandbox read_paths <path>: not below any denied path; remove it from read_paths`.
+  The TUI prints `Read exception "<path>": already readable; no effect.`
   For example, `~/.otto` does not lift the denial of `~/.otto/auth`. Otto
   rejects `read_paths` that overlap Otto's private sandbox state. An
   unavailable configured `read_paths` entry is skipped until it exists again;
   remove obsolete entries from the configuration to keep the policy clear.
-  Existing configurations load unchanged.
 
 Add only the narrow exceptions you need. An exception for a credential
 location lets command code read it and, with `network = "allow"`, send it off
@@ -393,9 +391,9 @@ not detected or supported.
 
 #### Bash output
 
-The default shell timeout is 180 seconds. The general tool-output cap is
-50 KiB. The `read` and `web_fetch` tools additionally bound body text
-to 4 KiB. A `bash` result contains the stdout and stderr text after
+The default shell timeout and the general tool-output cap are listed in
+[Limits and deadlines](limits.md#shell-calls-and-tool-output). The `read` and
+`web_fetch` tools additionally bound body text to 4 KiB. A `bash` result contains the stdout and stderr text after
 UTF-8 normalization and secret redaction, then any sandbox denials and the exit
 code, signal, timeout or cancellation. Each stream returns at most 4 KiB, or
 the configured output cap when it is smaller. A longer stream keeps the first
@@ -405,10 +403,6 @@ lines, or redirect a long run to a file and search that file.
 
 The model, the session transcript and the live terminal receive the same
 result text, so later turns and a resumed conversation still include it.
-Results stored by earlier versions are sent as stored. Some hold only byte
-counts and `stdout_log:` paths, and those temporary logs no longer exist. A
-provider-owned checkpoint created earlier stays opaque and may still represent
-older output.
 
 When several small lookups contribute to one answer, combine them in a shell
 pipeline or a short script and return the result with enough evidence to check it.
@@ -424,24 +418,13 @@ locally and print only the requested result. Saved logs are untrusted data.
 Configure the shell timeout and output caps with `--shell-timeout` and
 `--max-output-bytes` or `[agent]`.
 
----
-
-Previous: [Interactive use](interactive-use.md) · [Documentation index](../README.md) · Next: [Servers and connectors](servers-and-connectors.md)
-
 ## Provider endpoint trust
 
-Provider origin authorization is separate from endpoint syntax and API keys.
-Custom Claude/OpenAI-compatible endpoints require independent user/managed
-origin grants before credential lookup or network access. Local/private
-origins require the same explicit grant; plaintext HTTP needs an additional
-acknowledgement. Literal metadata/link-local targets are rejected and provider
-redirects are disabled, including when callers try to inject HTTP clients.
-See [endpoint trust and recovery](getting-started.md#endpoint-trust).
-
-This does not detect every malicious HTTPS service or pin DNS. Grants authorize
-the entire origin, including every path. User/managed config is trusted;
-approved shell access that can modify it remains a security-sensitive authority.
-Project configuration, model changes and URL overrides cannot grant trust.
+Origin grants, the built-in trusted origins and the plaintext HTTP
+acknowledgement are described in [endpoint trust](getting-started.md#endpoint-trust).
+Grants are checked before credential lookup or network access, and provider
+redirects are disabled. A grant authorizes the entire origin, including every
+path. Project configuration, model changes and URL overrides cannot grant trust.
 
 Provider transports check every DNS answer before connecting. A result set with
 any metadata/link-local address is rejected in full, including mapped IPv4 and
@@ -451,3 +434,7 @@ Owned provider completion and catalog clients disable environment/system proxies
 (including `HTTP_PROXY`, `HTTPS_PROXY`, and `ALL_PROXY`) because a proxy could
 resolve the destination outside this policy. Transparent OS/network routing is
 outside Otto's resolver boundary; grants are still not service certification.
+
+---
+
+Previous: [Safety and tools](safety-and-tools.md) · [Documentation index](../README.md) · Next: [Limits and deadlines](limits.md)

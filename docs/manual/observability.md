@@ -135,8 +135,9 @@ Provider runtime events shared by non-interactive frontends:
 
 | Event | Fields |
 | --- | --- |
-| `http_request` | `method`, `route`, `status`, `duration_ms`, `request_id`, `peer` (TCP and TLS listeners only) |
+| `http_request` | `method`, `route`, `status`, `duration_ms`, `request_id`, `principal` (`owner` once the caller is authorized), `peer` (TCP and TLS listeners only) |
 | `session_evicted` | `session_id`, `idle_ms` |
+| `session_close_error` | `session_id`, `error`; closing an evicted session failed |
 | `turn_started` | `session_id`, `turn_id`, `trigger`, `request_id`, `inbox_kind` on wake turns |
 | `provider_request_finished` | `session_id`, `turn_id`, `request_id`, `provider`, `model`, `status`, `attempts`, `duration_ms` |
 | `tool_call_finished` | `session_id`, `turn_id`, `request_id`, `tool`, `status`, `duration_ms` |
@@ -146,6 +147,10 @@ Provider runtime events shared by non-interactive frontends:
 | `event_log_retention_failed` | `session_id`, `turn_id`, `request_id`, `error`; a file older than `[server].event_retention` could not be deleted when the turn started. The file is kept and the next turn tries again |
 | `event_log_read_failed` | `session_id`, `turn_id`, `request_id` when the turn is in memory, `error`; a read of a turn's event file failed or a record in it has no `type` field. The event stream that requested it ends |
 | `event_log_open_failed` | `session_id`, `turn_id`, `error`; the session's event log could not be opened for a request that names a turn no longer in memory. The request is answered `404` |
+| `wake_turn_error` | `error`; a wake check failed, or a wake turn failed before it began. A failure inside a wake turn is logged as `turn_error` |
+| `internal_error` | `error`; the cause of a `500` response, whose body is the fixed text `internal error` |
+| `tls_handshake_failed` | `peer`, `error`; a TLS handshake failed or did not finish in 5 s |
+| `tls_handshake_dropped` | `peer`; 64 handshakes were already in flight (see [Non-loopback TCP](servers-and-connectors.md#listener)) |
 | `schedule_run_finished` | `schedule_id`, `due_at`, `outcome`, `duration_ms` |
 | `schedule_delivery_finished` | `channel`, `outcome`, `error` on failure |
 | `schedule_store_error` | `operation`, `error` |
@@ -275,56 +280,4 @@ No metric has a chat, sender, session, or request label.
 
 ---
 
-Previous: [Safety and tools](safety-and-tools.md) · [Documentation index](../README.md) · Next: [Automation](automation.md)
-
-### Optional input source claims
-
-HTTP turn creation (`POST /v1/sessions/{id}/turns`) and active input admission
-(`POST /v1/sessions/{id}/inputs`, including the explicit task-steer endpoint)
-accept optional `client_source`: `unknown`, `tui`, `repl`, `one_shot`, `http`,
-`acp`, `connector`, `runtime`, or `agent`. These are descriptive claims only.
-The server always supplies confirmed HTTP source/transport and actual delivery;
-a client cannot supply trusted `tui`, `local`, or security authority. Omitting the
-field preserves existing API behavior.
-Unknown enum values are rejected. Turn creation also accepts `queued_input: true`
-for explicit follow-up intent (ACP `/queue`); unlike `queue: true`, which only
-permits waiting behind an active turn, this preserves queued delivery even when
-admitted while idle. It grants no source or security authority.
-User-message events additionally expose
-optional `input_id` and `input_provenance` for the accepted input.
-
-ACP clients can declare `_meta.otto.inputSource` in `clientCapabilities` during
-initialization. Otto Connect declares `connector`. This becomes only an
-unverified `client_source`; ACP source and transport remain runtime-confirmed.
-For a full explanation of persistence, legacy unknown provenance and local versus
-attached terminals, see [Per-message input origin](sessions.md#per-message-input-origin).
-
-## Input identity, origin, and control dialogue receipts
-
-HTTP and ACP reuse the shared stable input IDs, canonical delivered user messages,
-and `InputProvenance` (`source`, `transport`, `delivery`, optional `client_source`).
-Delivery values are `direct`, `queued`, and `steering`; they do not imply source or
-successful effects. Confirmed HTTP/ACP ingress is never replaced by a client's
-TUI/connector claim. Originless legacy records remain unknown, and generated
-runtime/control answers remain context rather than human messages.
-
-The native local TUI additionally saves a recoverable intent before clearing its
-editor ([local recovery](interactive-use.md#local-input-ids-and-recovery)). This
-local editor guarantee does **not** cover external HTTP/ACP client editors.
-Existing remote durable turn queues and guidance recovery keep their existing
-semantics; they are not replaced with the local journal or new endpoints. Remote
-clients own their display and draft retention. A delivered ID is evidence that
-its user message entered context, not an exactly-once external-effect guarantee.
-
-Existing HTTP `POST /v1/sessions/{id}/approvals/message` and
-`POST /v1/sessions/{id}/tasks/control` accept optional `input_id` and
-`client_source`, just like runtime-owned identity/provenance elsewhere. Their
-non-null control receipts include `input_id`; omitted IDs are allocated by the
-runtime. Existing ACP `_otto/approvals/message` and `_otto/tasks/control` accept
-optional `inputId` and return the same receipt ID. ACP source comes from the
-connection's observed transport; application claims retain their unverified
-meaning. These additions are backward compatible and create no new endpoints.
-Approval messages keep original human text/identity; generated dialogue answers
-are separate context and cannot grant an approval or authorize effects. A queued
-control reply remains an admission instruction to the caller, not delivered
-message evidence. An absent/non-applicable control reply is still `null`.
+Previous: [Chat connector guide](chat-connector.md) · [Documentation index](../README.md) · Next: [Automation](automation.md)

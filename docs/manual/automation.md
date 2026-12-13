@@ -1,12 +1,8 @@
 # Automation
 
-Previous: [Servers and connectors](servers-and-connectors.md) · [Documentation index](../README.md) · Next: [Memory and extensions](memory-and-extensions.md)
+Previous: [Logs and diagnostics](observability.md) · [Documentation index](../README.md) · Next: [Memory](memory-and-extensions.md)
 
 ## Agent definitions: tools and write policies
-
-If an existing agent tool allowlist names the retired `ls` or `find` tools,
-remove those names. Add `bash` only if the agent should be allowed to run shell
-commands for file discovery; its write policy and sandbox still apply.
 
 ### Write policies limit edit, write and Bash
 
@@ -54,8 +50,8 @@ segment `**` matches any number of whole path segments, including none; `*`
 matches any characters within one segment; every other character is literal.
 `docs/**` matches `docs` and every path below it, and `docs/*.md` matches
 `docs/a.md` but not `docs/a/b.md`. A pattern that is empty or absolute, that
-has an empty, `.` or `..` segment, or that uses `**` inside a segment is
-rejected when the definition loads; a leading `./` is removed.
+contains a backslash or a control character, that has an empty, `.` or `..`
+segment, or that uses `**` inside a segment is rejected when the definition loads; a leading `./` is removed.
 
 Only the macOS Seatbelt sandbox can limit Bash writes. Without it, with
 `--sandbox off` or on Linux, a Bash call of a `read_only`, `propose_only` or
@@ -75,12 +71,12 @@ Git so new clones and independently created Git worktrees get new identities.
 Stop Otto before moving the directory. Moving it with its marker keeps its
 session and memory scope.
 A directory without a marker gets a new identity on first initialization: a
-random UUID and a random 32-character session key, which names the directory
-under `~/.otto/sessions` that holds the workspace's sessions. The memory scope
+random UUID and a 32-character session key (the UUID without hyphens), which
+names the directory under `~/.otto/sessions` that holds the workspace's
+sessions. The memory scope
 is a configured `[memory.workspace_ids]` override, or else the directory name
 followed by the first 12 hex digits of the SHA-256 of the canonical path, such
-as `otto-60ef11ccec92`. Sessions that an earlier release stored under a
-path-derived session key are not listed for a new identity. Later conflicting
+as `otto-60ef11ccec92`. Later conflicting
 memory overrides fail startup rather than silently switch to another scope.
 
 Do not delete the marker casually: the next startup creates a new identity with
@@ -116,4 +112,4 @@ Malformed or symlinked markers are rejected rather than regenerated.
 
 ---
 
-Previous: [Servers and connectors](servers-and-connectors.md) · [Documentation index](../README.md) · Next: [Memory and extensions](memory-and-extensions.md)
+Previous: [Logs and diagnostics](observability.md) · [Documentation index](../README.md) · Next: [Memory](memory-and-extensions.md)

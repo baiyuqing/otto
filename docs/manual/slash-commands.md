@@ -24,12 +24,6 @@ Shared commands:
   see [Session lifecycle](sessions.md#session-lifecycle).
 - `/clear` is an alias for `/new`: it starts a fresh session, so the transcript,
   context counter, and per-session usage reset together.
-- `/fork` opens a picker of the current session's prompts that start a turn,
-  newest first. `Enter` writes a new session with the history before that
-  prompt's turn, switches to it, and puts the prompt in the editor without
-  sending it. See [Sessions](sessions.md#sessions). Without `--attach` it is rejected
-  while a turn is in flight; in `--no-session` mode it reports that session
-  persistence is disabled.
 - `/rename <name>` renames the current session. The new name is written as
   append-only session metadata and is shown in session lists. It is rejected
   while a turn is in flight.
@@ -52,7 +46,7 @@ Shared commands:
   The switch itself still applies to the running session.
   Changing the model or reasoning effort keeps the session's running
   sub-agents, pending notifications, timers and MCP servers; only the model
-  connection and system prompt are rebuilt. `/new`, `/load`, closing the
+  connection and system prompt are rebuilt. `/new`, `/resume`, closing the
   session and exiting the process cancel its sub-agents and stop its MCP
   servers.
 - `/thinking [LEVEL] [--save]` shows or changes the current reasoning effort.
@@ -135,8 +129,7 @@ Shared commands:
   Use `/approve <id>` for those. An exact entry still runs whatever files its
   arguments name: approve `always` only for a command whose arguments do not
   point at files the model can write. To exclude every invocation of a program
-  deliberately, write `/sandbox exclude '<program> *'`. Entries of the form
-  `<program> *` that earlier versions added are kept as they are.
+  deliberately, write `/sandbox exclude '<program> *'`.
   `/sandbox exclude 'git *'` is accepted, and it removes the protection
   described in
   [Git metadata is read-only](shell-sandbox.md#git-metadata-is-read-only-in-the-seatbelt-sandbox)
@@ -168,6 +161,20 @@ Shared commands:
   tasks in only the current session; `/tasks` remains accepted as a compatibility
   alias for the list.
 - `/exit` exits when idle (REPL EOF also exits).
+
+- `/permissions [manual|auto|yolo | policy on_request|never | reviewer user|auto_review]`
+  shows the approval mode, policy, reviewer and revision, or changes them for
+  the session. `/auto` is an alias. The modes are described in
+  [Unified approvals](safety-and-tools.md#unified-approvals). In the REPL,
+  `/approve <id> [feedback]`, `/deny <id> [feedback]` and `/withdraw <id>`
+  decide or withdraw a pending approval request by ID, also while a turn is
+  running, and `/stop` cancels the running turn.
+- `/task` lists this session's sub-agent tasks. `/task <id|name>` shows one
+  task's steps and result. `/task cancel <id|name>` cancels a queued or
+  running task.
+- `/timers` lists this session's outstanding timers. `/timers cancel <id>`
+  cancels one.
+- `/quit` is an alias for `/exit`.
 
 In the local TUI, entering `/compact`, `/login`, `/mcp login`, or `/exit` while
 an agent turn is active requests orderly cancellation first, then runs the
@@ -206,8 +213,7 @@ TUI-only commands:
   Prompt attribution preserves the unsplit prompt estimate (rounding is assigned
   in request order). If a provider hook replaces the prompt, unmatched content
   remains unattributed rather than guessed. No settings, credentials or new
-  permissions are required. Reopen `/context` to refresh; after upgrading,
-  restart both server and attached client to use the updated presentation.
+  permissions are required. Reopen `/context` to refresh.
   Keys: `↑`/`↓` select; `Enter` expands a section or opens an item's full text
   (`↑`/`↓`/`PgUp`/`PgDn` scroll it); `r` switches the basis; `o` switches between
   grouping by section and request order; `/` starts a search; `Esc` returns
@@ -262,6 +268,21 @@ TUI-only commands:
   turn; a second `Esc`, with the panel closed, cancels the turn as it always
   does.
 
+- `/fork` opens a picker of the current session's prompts that start a turn,
+  newest first. `Enter` writes a new session with the history before that
+  prompt's turn, switches to it, and puts the prompt in the editor without
+  sending it. See [Sessions](sessions.md#sessions). Without `--attach` it is rejected
+  while a turn is in flight; in `--no-session` mode it reports that session
+  persistence is disabled.
+- `/queue <message>` submits the message as a separate turn that starts when
+  the session is idle (see [Local input IDs and recovery](interactive-use.md#local-input-ids-and-recovery)).
+- `/inputs` lists the local input IDs of the session with source, delivery and
+  status. `/recover <id>` restores a saved input as a draft only. Neither is
+  available with `--attach`.
+- `/memory-trend` shows the local per-turn memory trend and is not available
+  with `--attach` (see [Local memory trend](interactive-use.md#local-memory-trend)).
+- `/attach-image <path>` attaches a PNG or JPEG file on macOS (see
+  [Image input on macOS](interactive-use.md#image-input-on-macos)).
 - `/resume` opens a centered panel of the up to 50 most recently modified valid sessions
   for the current canonical workspace. `↑`/`↓` or `PgUp`/`PgDn` to navigate,
   `Enter` to resume, `Esc` to close. It does not search other workspaces. Each

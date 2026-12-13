@@ -106,7 +106,7 @@ impl Builder {
                 .map(|agents| agents.enabled)
                 .unwrap_or(true)
         {
-            definitions.extend(subagent::tools::tool_definitions());
+            definitions.extend(otto_subagent::tools::tool_definitions());
             definitions.extend(remind::definitions());
         }
         definitions

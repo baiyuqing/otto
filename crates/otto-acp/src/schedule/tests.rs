@@ -468,7 +468,7 @@ async fn writes_back_after_prompt(meta: Value) -> bool {
     let runner = otto_runtime::runtime::builder::Runner::scripted(
         controller.current_session(),
         Arc::new(OkProvider),
-        Arc::new(otto_runtime::subagent::tasks::Tasks::new()),
+        Arc::new(otto_subagent::tasks::Tasks::new()),
     );
     let info = builder.runtime_info(&runtime);
     let id = controller.info().session_id;

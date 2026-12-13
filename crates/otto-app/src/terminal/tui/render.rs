@@ -305,7 +305,7 @@ use unicode_width::UnicodeWidthStr;
 #[cfg(test)]
 use {
     super::transcript,
-    otto_runtime::subagent::tasks::{Task, TaskStatus},
+    otto_subagent::tasks::{Task, TaskStatus},
 };
 
 #[cfg(test)]

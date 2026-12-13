@@ -362,7 +362,7 @@ impl Runner {
         &self.skills
     }
 
-    pub fn subagents(&self) -> Option<Arc<crate::subagent::runner::Runner>> {
+    pub fn subagents(&self) -> Option<Arc<otto_subagent::runner::Runner>> {
         self.subagents.clone()
     }
 
@@ -377,7 +377,7 @@ impl Runner {
     /// Installs the sub-agent runner, for a test that spawns sub-agents
     /// through a scripted runner.
     #[cfg(any(test, feature = "test-support"))]
-    pub fn install_subagents(&mut self, subagents: Arc<crate::subagent::runner::Runner>) {
+    pub fn install_subagents(&mut self, subagents: Arc<otto_subagent::runner::Runner>) {
         self.subagents = Some(subagents);
     }
 
@@ -396,7 +396,7 @@ impl Runner {
     /// The session's sub-agent task registry, absent when sub-agents are off.
     /// `/tasks` and `/task` read it; it is the same value for every runner of
     /// the session.
-    pub(crate) fn tasks(&self) -> Option<&Arc<crate::subagent::tasks::Tasks>> {
+    pub(crate) fn tasks(&self) -> Option<&Arc<otto_subagent::tasks::Tasks>> {
         self.session().resources()?.tasks()
     }
 
@@ -418,7 +418,7 @@ impl Runner {
     /// Runs during a SIGTERM migration, after this session's turn was
     /// already cancelled: cancels every non-final sub-agent task, waits for
     /// each to reach a final status, and leaves one notification describing
-    /// what moved (see `crate::subagent::session_recovery::notify_moved`).
+    /// what moved (see `otto_subagent::session_recovery::notify_moved`).
     /// Returns no warnings and does nothing when sub-agents are off
     /// (`self.tasks()` is `None`) or the session has no persisted path
     /// (`--no-session`, so there is no children directory to scan).
@@ -439,7 +439,7 @@ impl Runner {
             .as_ref()
             .map(|subagents| subagents.max_output_bytes())
             .unwrap_or(0);
-        crate::subagent::session_recovery::notify_moved(
+        otto_subagent::session_recovery::notify_moved(
             tasks.notifications().as_ref(),
             &children_dir,
             self.subagents
@@ -461,7 +461,7 @@ impl Runner {
     pub fn scripted(
         session: SharedSession,
         provider: Arc<dyn Provider + Send + Sync>,
-        tasks: Arc<crate::subagent::tasks::Tasks>,
+        tasks: Arc<otto_subagent::tasks::Tasks>,
     ) -> Self {
         Self::scripted_with_tools(session, provider, tasks, Vec::new())
     }
@@ -472,7 +472,7 @@ impl Runner {
     pub fn scripted_with_tools(
         session: SharedSession,
         provider: Arc<dyn Provider + Send + Sync>,
-        tasks: Arc<crate::subagent::tasks::Tasks>,
+        tasks: Arc<otto_subagent::tasks::Tasks>,
         tools: Vec<Box<dyn otto_tool::Tool + Send + Sync>>,
     ) -> Self {
         Self::scripted_with_budget(
@@ -491,7 +491,7 @@ impl Runner {
     pub fn scripted_with_budget(
         session: SharedSession,
         provider: Arc<dyn Provider + Send + Sync>,
-        tasks: Arc<crate::subagent::tasks::Tasks>,
+        tasks: Arc<otto_subagent::tasks::Tasks>,
         tools: Vec<Box<dyn otto_tool::Tool + Send + Sync>>,
         budget_policy: otto_core::budget::BudgetPolicy,
         diagnostics: Option<Arc<dyn otto_core::diagnostics::Diagnostics>>,
@@ -513,7 +513,7 @@ impl Runner {
     pub fn scripted_with_clock(
         session: SharedSession,
         provider: Arc<dyn Provider + Send + Sync>,
-        tasks: Arc<crate::subagent::tasks::Tasks>,
+        tasks: Arc<otto_subagent::tasks::Tasks>,
         tools: Vec<Box<dyn otto_tool::Tool + Send + Sync>>,
         budget_policy: otto_core::budget::BudgetPolicy,
         diagnostics: Option<Arc<dyn otto_core::diagnostics::Diagnostics>>,

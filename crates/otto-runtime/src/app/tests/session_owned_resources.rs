@@ -1,10 +1,10 @@
 //! Sub-agent registry, inbox, admission cap and MCP servers survive a runner swap.
 
 use super::*;
-use crate::fixtures::subagent_doubles::{FakeProvider, Hook, assistant_text, match_any};
 use crate::runtime::builder::TEST_SCRIPTED_SUBAGENT_HOMES;
-use crate::subagent::runner::StartRequest;
-use crate::subagent::tasks::TaskStatus;
+use otto_subagent::doubles::{FakeProvider, Hook, assistant_text, match_any};
+use otto_subagent::runner::StartRequest;
+use otto_subagent::tasks::TaskStatus;
 
 /// A controller whose parent and children use one scripted provider. Every
 /// provider call sends `()` on `entered` and then waits for one

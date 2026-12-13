@@ -243,7 +243,7 @@ pub struct Runner {
     usage: Option<otto_usage::Collector>,
     logger: Arc<otto_log::Logger>,
     /// The sub-agent executor.
-    pub(crate) subagents: Option<Arc<crate::subagent::runner::Runner>>,
+    pub(crate) subagents: Option<Arc<otto_subagent::runner::Runner>>,
     /// The skills discovered for this runner. `/skills` and `/skill` display this fixed catalog.
     pub(crate) skills: Catalog,
     pub(crate) discovered_skills: Catalog,
@@ -324,7 +324,7 @@ pub struct Shared {
     /// `Builder::session_resources` from recording task history, matching today's
     /// behaviour; `Builder::session_resources` injects it into every `Tasks` registry it
     /// builds.
-    pub task_recorder: Option<Arc<dyn crate::subagent::record::TaskRepository>>,
+    pub task_recorder: Option<Arc<dyn otto_subagent::record::TaskRepository>>,
     /// The scheduled-delivery store (`~/.otto/schedule.db`). `None` when it
     /// could not be opened; the schedule tools then report it as unavailable.
     pub schedule: Option<Arc<dyn otto_delivery::schedule::ScheduleStore>>,

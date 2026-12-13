@@ -1,5 +1,5 @@
 use super::*;
-use crate::fixtures::subagent_doubles::child_store;
+use otto_subagent::doubles::child_store;
 
 /// The awaited process-exit path waits for the real MCP close, and the
 /// runner's own `close` afterwards neither panics nor closes anything twice.
@@ -23,7 +23,7 @@ async fn close_resources_before_close_actually_waits_for_the_real_close() {
     let runner = Runner::scripted(
         SharedSession::memory(Header::default()),
         Arc::new(UnusedProvider) as Arc<dyn Provider + Send + Sync>,
-        Arc::new(crate::subagent::tasks::Tasks::new()),
+        Arc::new(otto_subagent::tasks::Tasks::new()),
     )
     .with_mcp(Arc::new(mcp));
 
@@ -138,23 +138,23 @@ impl SessionHandle for FixedPathSession {
 }
 
 /// S7: the central migration path, exercised end to end from
-/// [`Runner::migrate`] down through [`crate::subagent::tasks::Tasks::begin_migration`]
-/// and [`crate::subagent::session_recovery::notify_moved`]: a running task and a
+/// [`Runner::migrate`] down through [`otto_subagent::tasks::Tasks::begin_migration`]
+/// and [`otto_subagent::session_recovery::notify_moved`]: a running task and a
 /// queued task are both cancelled, both transcripts end up recorded
 /// interrupted, the parent inbox gets no `task_finished` notification for
 /// either, and it gets exactly one "moved" notification naming both.
 #[tokio::test]
 async fn migrate_cancels_running_and_queued_subagent_tasks_and_notifies_the_parent() {
-    use crate::fixtures::subagent_doubles::{FakeProvider, assistant_text, match_any, wait_status};
-    use crate::subagent::runner::StartRequest;
-    use crate::subagent::tasks::TaskStatus;
     use otto_core::inbox::NotificationKind;
     use otto_core::model::Usage;
+    use otto_subagent::doubles::{FakeProvider, assistant_text, match_any, wait_status};
+    use otto_subagent::runner::StartRequest;
+    use otto_subagent::tasks::TaskStatus;
 
     let dir = tempfile::tempdir().expect("dir");
     let parent_path = dir.path().join("parent.jsonl");
 
-    let tasks = Arc::new(crate::subagent::tasks::Tasks::new());
+    let tasks = Arc::new(otto_subagent::tasks::Tasks::new());
 
     let child_provider = FakeProvider::new();
     child_provider.set_hook(Arc::new(|cancel, _request| {
@@ -162,14 +162,13 @@ async fn migrate_cancels_running_and_queued_subagent_tasks_and_notifies_the_pare
     }));
     child_provider.add_route(match_any, vec![assistant_text("done", Usage::default())]);
 
-    let mut child_config =
-        crate::fixtures::subagent_doubles::test_config(&child_provider, &tasks, Vec::new());
+    let mut child_config = otto_subagent::doubles::test_config(&child_provider, &tasks, Vec::new());
     child_config.max_parallel = 1;
     let child_parent = parent_path.clone();
     child_config.child_session = Some(Arc::new(move |task_id: &str, _session_id: &str| {
         Ok(Some(child_store(&child_parent, task_id, None)))
     }));
-    let (subagents, _) = crate::subagent::runner::Runner::new(child_config).expect("valid config");
+    let (subagents, _) = otto_subagent::runner::Runner::new(child_config).expect("valid config");
     let subagents = Arc::new(subagents);
 
     subagents
@@ -242,7 +241,7 @@ async fn migrate_on_an_idle_session_with_no_tasks_is_a_no_op() {
 
     let dir = tempfile::tempdir().expect("dir");
     let parent_path = dir.path().join("parent.jsonl");
-    let tasks = Arc::new(crate::subagent::tasks::Tasks::new());
+    let tasks = Arc::new(otto_subagent::tasks::Tasks::new());
 
     let session = SharedSession::new(Arc::new(FixedPathSession {
         inner: MemorySession::new(),

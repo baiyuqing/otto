@@ -9,8 +9,8 @@ use unicode_width::{UnicodeWidthChar, UnicodeWidthStr};
 
 use crate::terminal::tui::app::App;
 use crate::terminal::tui::layout::{escape_single_line_text, footer_workspace};
-use otto_runtime::subagent::tasks::TaskStatus;
 use otto_sandbox::info::SandboxMode;
+use otto_subagent::tasks::TaskStatus;
 
 mod context_bar;
 mod usage;

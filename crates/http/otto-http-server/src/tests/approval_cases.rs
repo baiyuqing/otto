@@ -264,7 +264,7 @@ async fn an_approval_not_decided_in_ten_minutes_times_out_as_a_denial() {
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn a_task_turn_waits_for_an_approval_too() {
-    let tasks = Arc::new(otto_runtime::subagent::tasks::Tasks::new());
+    let tasks = Arc::new(otto_subagent::tasks::Tasks::new());
     let harness = Harness::with(HarnessOptions {
         script: Script {
             tool_command: Some("echo hi".to_string()),

@@ -9,9 +9,9 @@ use otto_core::inbox::Inbox;
 
 use super::SessionResources;
 use crate::runtime::builder::{Builder, SharedSession};
-use crate::subagent;
-use crate::subagent::tasks::Tasks;
 use otto_delivery::schedule::remind::Reminders;
+use otto_subagent;
+use otto_subagent::tasks::Tasks;
 
 impl Builder {
     /// Returns the session's resources, creating them on the first call for
@@ -50,7 +50,7 @@ impl Builder {
 
             if let Some(tasks) = &tasks {
                 if !self.no_session && !session.path().is_empty() {
-                    crate::subagent::recovery::activate_with(
+                    otto_subagent::recovery::activate_with(
                         Path::new(&session.path()),
                         Some(self.storage.sessions()),
                         tasks,
@@ -98,8 +98,8 @@ impl Builder {
                 };
                 let session_handle = session.downgrade();
                 Tasks::with_recorder_from(
-                    Arc::clone(store) as Arc<dyn subagent::record::Recorder>,
-                    subagent::record::TaskContext {
+                    Arc::clone(store) as Arc<dyn otto_subagent::record::Recorder>,
+                    otto_subagent::record::TaskContext {
                         parent_session,
                         parent_session_path: session.path(),
                         workspace: self.workspace_path.clone(),
@@ -158,7 +158,7 @@ impl Builder {
         if self.sidecar_path(session, "inbox.json").is_none() {
             return;
         }
-        let recovery_warnings = subagent::session_recovery::notify_with(
+        let recovery_warnings = otto_subagent::session_recovery::notify_with(
             inbox.as_ref(),
             session.take_recovery(),
             Path::new(&session.path()),

@@ -397,7 +397,7 @@ struct PendingTransport<'a> {
 
 struct Snapshot {
     info: Option<Info>,
-    tasks: Option<Vec<otto_runtime::subagent::tasks::Task>>,
+    tasks: Option<Vec<otto_subagent::tasks::Task>>,
     history: Option<Vec<Message>>,
     stream: Option<TurnStream>,
     done: Option<String>,

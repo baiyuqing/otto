@@ -77,10 +77,8 @@ async fn builtin_file_tools_are_registered_in_a_fixed_order() {
 #[tokio::test]
 async fn retired_file_tools_are_neither_replayable_nor_dispatched_through_bash() {
     let dir = tempfile::tempdir().expect("temp dir");
-    let bash = crate::fixtures::subagent_doubles::StubTool::new(
-        "bash",
-        otto_core::tool::ToolResult::default(),
-    );
+    let bash =
+        otto_subagent::doubles::StubTool::new("bash", otto_core::tool::ToolResult::default());
     let bash_calls = bash.counter();
     let mut tools = builder(dir.path()).builtin_file_tools(4096);
     tools.push(bash.boxed());
@@ -128,7 +126,7 @@ async fn with_lease_guard_refuses_a_tool_call_once_the_session_lease_is_lost() {
     store.set_lease_check(Arc::clone(&lease) as Arc<dyn otto_session::WriterOwnership>);
     let session = SharedSession::new(Arc::new(store));
 
-    let stub = crate::fixtures::subagent_doubles::StubTool::new(
+    let stub = otto_subagent::doubles::StubTool::new(
         "write",
         otto_core::tool::ToolResult {
             content: "wrote".to_string(),

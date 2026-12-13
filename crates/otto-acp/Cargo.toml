@@ -22,6 +22,7 @@ hex.workspace = true
 getrandom.workspace = true
 otto-sandbox.workspace = true
 otto-session.workspace = true
+otto-subagent.workspace = true
 otto-http-server.workspace = true
 otto-http-client.workspace = true
 async-trait.workspace = true

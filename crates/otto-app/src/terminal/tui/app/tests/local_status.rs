@@ -164,7 +164,7 @@ async fn background_status_rejects_old_scopes_and_generations_and_preserves_live
     );
 }
 
-fn status_with(app: &App, tasks: Vec<otto_runtime::subagent::tasks::Task>) -> backend::LocalStatus {
+fn status_with(app: &App, tasks: Vec<otto_subagent::tasks::Task>) -> backend::LocalStatus {
     backend::LocalStatus {
         info: app.info.clone(),
         tasks,
@@ -183,7 +183,7 @@ fn reported(app: &mut App) -> String {
 /// that both the idle loop and the turn loop issue on their timers.
 #[test]
 fn local_status_completion_reports_outstanding_subagent_tasks() {
-    use otto_runtime::subagent::tasks::{Task, TaskStatus};
+    use otto_subagent::tasks::{Task, TaskStatus};
     let task = |id: &str, status| Task {
         id: id.into(),
         status,

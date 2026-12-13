@@ -1,7 +1,7 @@
 //! Local status projections run on the backend's blocking worker, never per draw.
 
 use super::*;
-use otto_runtime::subagent::tasks::Task;
+use otto_subagent::tasks::Task;
 
 #[derive(Debug)]
 pub(crate) struct LocalStatus {

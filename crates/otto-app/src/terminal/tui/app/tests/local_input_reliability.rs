@@ -298,7 +298,7 @@ fn no_session_input_events_live_only_in_the_handle() {
 
 #[tokio::test]
 async fn active_enter_steers_the_same_turn_with_original_id_and_source() {
-    use otto_runtime::fixtures::subagent_doubles::{FakeProvider, assistant_text, match_any};
+    use otto_subagent::doubles::{FakeProvider, assistant_text, match_any};
     let workspace = tempfile::tempdir().unwrap();
     let sessions = tempfile::tempdir().unwrap();
     let provider = FakeProvider::new();

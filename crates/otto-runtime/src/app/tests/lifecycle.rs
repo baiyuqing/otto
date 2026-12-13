@@ -113,8 +113,8 @@ async fn close_revokes_an_unstarted_wake_without_running_it() {
 
 #[tokio::test]
 async fn a_started_wake_keeps_admission_until_its_owner_releases_it() {
-    use crate::fixtures::subagent_doubles::{FakeProvider, assistant_text, match_any};
-    use crate::subagent::tasks::Tasks;
+    use otto_subagent::doubles::{FakeProvider, assistant_text, match_any};
+    use otto_subagent::tasks::Tasks;
 
     let workspace = tempfile::tempdir().expect("workspace");
     let sessions = tempfile::tempdir().expect("sessions");

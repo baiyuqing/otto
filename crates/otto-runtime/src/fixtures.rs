@@ -11,7 +11,6 @@
 pub mod memory_injection;
 pub mod runtime_session;
 pub mod scripted_provider;
-pub mod subagent_doubles;
 
 use std::collections::HashMap;
 use std::path::Path;

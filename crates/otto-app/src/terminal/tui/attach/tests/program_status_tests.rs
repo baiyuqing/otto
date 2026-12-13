@@ -72,7 +72,7 @@ async fn attached_task_snapshots_report_outstanding_subagent_tasks() {
     let cancel = CancellationToken::new();
     let mut ui = attached_ui(&remote, &cancel).await;
     status(&mut ui);
-    let task = |status| otto_runtime::subagent::tasks::Task {
+    let task = |status| otto_subagent::tasks::Task {
         id: "t1".into(),
         status,
         ..Default::default()
@@ -86,11 +86,11 @@ async fn attached_task_snapshots_report_outstanding_subagent_tasks() {
         row: None,
     };
     ui.commit_snapshot(snapshot(vec![task(
-        otto_runtime::subagent::tasks::TaskStatus::Running,
+        otto_subagent::tasks::TaskStatus::Running,
     )]));
     assert!(status(&mut ui).contains("state=working:id=subagents:app=otto"));
     ui.commit_snapshot(snapshot(vec![task(
-        otto_runtime::subagent::tasks::TaskStatus::Succeeded,
+        otto_subagent::tasks::TaskStatus::Succeeded,
     )]));
     assert_eq!(status(&mut ui), "\x1b]7501;state=clear:id=subagents\x1b\\");
 }

@@ -180,7 +180,7 @@ impl Controller {
             .map(|runner| Arc::clone(runner.mailbox()))
     }
 
-    pub fn subagent_tasks(&self) -> Option<Arc<crate::subagent::tasks::Tasks>> {
+    pub fn subagent_tasks(&self) -> Option<Arc<otto_subagent::tasks::Tasks>> {
         self.current_runner()?.tasks().cloned()
     }
 

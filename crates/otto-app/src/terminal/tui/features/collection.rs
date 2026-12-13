@@ -5,8 +5,8 @@ use super::{Document, Presenter, Transition};
 use crate::terminal::tui::backend::{Reply, Request};
 use crate::terminal::tui::interaction::{Action, Activation, Row, View};
 use crate::terminal::tui::layout::{footer_workspace, format_token_count};
-use otto_runtime::subagent::format::{first_runes, one_line};
-use otto_runtime::subagent::record::{ListQuery, TaskRow};
+use otto_subagent::format::{first_runes, one_line};
+use otto_subagent::record::{ListQuery, TaskRow};
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Status {

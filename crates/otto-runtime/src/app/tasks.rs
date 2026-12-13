@@ -1,6 +1,6 @@
 //! The frontend-safe read/control view of a runner's sub-agent tasks.
 //!
-//! Ownership: [`crate::subagent::tasks::Tasks`] owns the registry itself. This
+//! Ownership: [`otto_subagent::tasks::Tasks`] owns the registry itself. This
 //! module owns the wire record and the read/control contract, and [`task_view`]
 //! adapts one to the other. A runner without a registry answers `None`.
 //!
@@ -15,7 +15,7 @@ use otto_core::model::{Message, Usage};
 use serde::{Deserialize, Serialize};
 
 use crate::runtime::builder::Runner;
-use crate::subagent::tasks::{TaskError, TaskStatus as SubagentStatus, Tasks as Registry};
+use otto_subagent::tasks::{TaskError, TaskStatus as SubagentStatus, Tasks as Registry};
 
 /// The server maps it to 409 `task_done`.
 pub const TASK_FINISHED: &str = "task already finished";
@@ -108,7 +108,7 @@ pub trait TaskView: Send + Sync {
 ///
 /// `created_at` is set by the sub-agent runner on every real task; a record
 /// that never got one serializes the Unix epoch.
-fn wire(task: &crate::subagent::tasks::Task) -> Task {
+fn wire(task: &otto_subagent::tasks::Task) -> Task {
     Task {
         id: task.id.clone(),
         name: task.name.clone(),
@@ -139,8 +139,8 @@ fn wire(task: &crate::subagent::tasks::Task) -> Task {
 
 /// The registry record for one wire task, as a client of serve reads it.
 /// `prompt` and `context` are empty because the wire omits them.
-pub fn from_wire(task: Task) -> crate::subagent::tasks::Task {
-    crate::subagent::tasks::Task {
+pub fn from_wire(task: Task) -> otto_subagent::tasks::Task {
+    otto_subagent::tasks::Task {
         id: task.id,
         name: task.name,
         agent: task.agent,
@@ -208,7 +208,7 @@ mod tests {
 
     #[test]
     fn unavailable_registry_snapshot_maps_to_non_success_wire_diagnostic() {
-        let observed = wire(&crate::subagent::tasks::Task {
+        let observed = wire(&otto_subagent::tasks::Task {
             id: "t1".into(),
             status: SubagentStatus::Unavailable,
             error: "ownership unavailable; resume unavailable".into(),
@@ -266,14 +266,14 @@ mod tests {
         let registry = Registry::new();
         let added = registry
             .add(
-                crate::subagent::tasks::Task {
+                otto_subagent::tasks::Task {
                     name: "lint".to_string(),
                     agent: "reviewer".to_string(),
                     description: "check the diff".to_string(),
                     prompt: "the prompt the wire record omits".to_string(),
                     model: "gpt-5".to_string(),
                     created_at: DateTime::from_timestamp(0, 0),
-                    ..crate::subagent::tasks::Task::default()
+                    ..otto_subagent::tasks::Task::default()
                 },
                 None,
                 None,

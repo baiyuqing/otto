@@ -82,7 +82,7 @@ impl App {
     /// memory (the same statuses the sub-agent panel shows): no lock, query or
     /// allocation. Called wherever `tasks` is replaced.
     pub(crate) fn report_outstanding_subagents(&mut self) {
-        use otto_runtime::subagent::tasks::TaskStatus;
+        use otto_subagent::tasks::TaskStatus;
         let outstanding = self
             .tasks
             .iter()

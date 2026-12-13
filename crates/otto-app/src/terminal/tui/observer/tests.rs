@@ -10,7 +10,7 @@ use crate::terminal::tui::{
     attach::Remote,
 };
 use crossterm::event::KeyModifiers;
-use otto_runtime::subagent::tasks::observed::{
+use otto_subagent::tasks::observed::{
     ObserverEntry, ObserverEntryKind, ObserverSnapshot, ObserverTask,
 };
 use ratatui::{Terminal, backend::TestBackend};
@@ -325,7 +325,7 @@ async fn observer_accepts_controller_snapshot_rows_without_workspace() {
     let controller = otto_runtime::fixtures::controller(workspace.path(), sessions.path()).await;
     let registry = controller.subagent_tasks().expect("registry");
     let task = registry
-        .add(otto_runtime::subagent::tasks::Task::default(), None, None)
+        .add(otto_subagent::tasks::Task::default(), None, None)
         .expect("add task");
     registry.mark_running(&task.id, chrono::Utc::now());
     registry.observe(

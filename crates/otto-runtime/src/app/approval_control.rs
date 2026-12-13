@@ -424,7 +424,7 @@ mod tests {
             let runner = Runner::scripted(
                 session.clone(),
                 script.clone(),
-                Arc::new(crate::subagent::tasks::Tasks::new()),
+                Arc::new(otto_subagent::tasks::Tasks::new()),
             );
             let info = builder.runtime_info(&runtime);
             let controller = Controller::new(builder, true, session.clone(), runner, info);
@@ -507,7 +507,7 @@ mod tests {
         let runner = Runner::scripted(
             session.clone(),
             script,
-            Arc::new(crate::subagent::tasks::Tasks::new()),
+            Arc::new(otto_subagent::tasks::Tasks::new()),
         );
         let info = builder.runtime_info(&runtime);
         let controller = Arc::new(Controller::new(builder, true, session, runner, info));
@@ -552,7 +552,7 @@ mod tests {
         let runner = Runner::scripted(
             session.clone(),
             script,
-            Arc::new(crate::subagent::tasks::Tasks::new()),
+            Arc::new(otto_subagent::tasks::Tasks::new()),
         );
         let info = builder.runtime_info(&runtime);
         let controller = Controller::new(builder, true, session, runner, info);

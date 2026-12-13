@@ -302,7 +302,7 @@ async fn deleting_a_workspace_with_an_open_session_answers_409() {
     let runner = Runner::scripted(
         session.clone(),
         Arc::clone(&harness.provider) as Arc<dyn Provider + Send + Sync>,
-        Arc::new(otto_runtime::subagent::tasks::Tasks::new()),
+        Arc::new(otto_subagent::tasks::Tasks::new()),
     );
     let other_ctrl = Controller::with_builder(
         other_builder,

@@ -21,7 +21,7 @@ use otto_core::agent_error::AgentError;
 use otto_core::model::{EffectCertainty, OperationDisposition, OperationOutcome};
 use tokio_util::sync::CancellationToken;
 
-use otto_runtime::subagent::tasks::TaskError;
+use otto_subagent::tasks::TaskError;
 
 use super::controller::{Controller, MODEL_SWITCH_UNAVAILABLE};
 use otto_config_store::sandbox_edit::{SandboxChange, parse_exclude_entry};

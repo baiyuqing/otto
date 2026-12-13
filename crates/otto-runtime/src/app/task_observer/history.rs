@@ -4,10 +4,10 @@ use std::io::Read;
 use std::os::unix::fs::MetadataExt;
 use std::path::{Component, Path};
 
-use crate::subagent::record::TaskRow;
-use crate::subagent::tasks::observed::ObserverEntry;
-use crate::subagent::tasks::observer::Projection;
 use otto_fs::{Dir, open_at_no_follow, open_dir_at_no_follow, open_dir_no_follow};
+use otto_subagent::record::TaskRow;
+use otto_subagent::tasks::observed::ObserverEntry;
+use otto_subagent::tasks::observer::Projection;
 
 const MAX_TRANSCRIPT_BYTES: u64 = 16 * 1024 * 1024;
 
@@ -103,7 +103,7 @@ pub(super) fn read_with(
     let mut file = open_history(
         session_root,
         row,
-        crate::subagent::interrupted::transcript_suffix(sessions),
+        otto_subagent::interrupted::transcript_suffix(sessions),
     )?;
     let metadata = file.metadata().ok()?;
     if !metadata.is_file() || metadata.len() > MAX_TRANSCRIPT_BYTES {
@@ -127,7 +127,7 @@ pub(super) fn read_with(
     {
         return None;
     }
-    let jsonl = crate::subagent::interrupted::transcript_jsonl(
+    let jsonl = otto_subagent::interrupted::transcript_jsonl(
         sessions,
         Path::new(&row.session_path),
         &bytes,

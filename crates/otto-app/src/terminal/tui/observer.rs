@@ -2,7 +2,7 @@
 use crossterm::event::{KeyCode, KeyEvent};
 
 pub(crate) mod bindings;
-use otto_runtime::subagent::tasks::observed::{ObserverEntryKind, ObserverSnapshot};
+use otto_subagent::tasks::observed::{ObserverEntryKind, ObserverSnapshot};
 use ratatui::{
     Frame,
     layout::{Position, Rect},
@@ -15,7 +15,7 @@ use super::{
     layout::escape_single_line_text,
     transcript,
 };
-use otto_runtime::subagent::record::TaskRow;
+use otto_subagent::record::TaskRow;
 
 #[derive(Default)]
 pub(super) struct Observer {

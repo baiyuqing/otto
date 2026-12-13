@@ -1,11 +1,9 @@
 //! The turn budget across approval continuations, wake turns and follow-ups.
 
 use super::*;
-use crate::fixtures::subagent_doubles::{
-    FakeProvider, assistant_text, assistant_tool_call, match_any,
-};
 use otto_core::budget::{BudgetKind, BudgetPolicy, Limit};
 use otto_core::model::Usage;
+use otto_subagent::doubles::{FakeProvider, assistant_text, assistant_tool_call, match_any};
 
 fn policy(max_tokens: u64, max_steps: u64) -> BudgetPolicy {
     BudgetPolicy {
@@ -27,7 +25,7 @@ const APPROVAL_CALL: &str = r#"{"command":"git push","sandbox_permissions":"requ
 /// A controller whose bash tool always asks for approval and whose provider
 /// plays `steps`.
 async fn budget_controller(
-    steps: Vec<crate::fixtures::subagent_doubles::RouteStep>,
+    steps: Vec<otto_subagent::doubles::RouteStep>,
     policy: BudgetPolicy,
 ) -> (Controller, Arc<FakeProvider>, [tempfile::TempDir; 2]) {
     let workspace = tempfile::tempdir().unwrap();
@@ -201,7 +199,7 @@ impl otto_core::diagnostics::Diagnostics for SkipLog {
 /// A controller whose root turn uses 150 of 100 tokens, and a task registry
 /// whose inbox the test fills.
 async fn exhausted_controller(
-    steps: Vec<crate::fixtures::subagent_doubles::RouteStep>,
+    steps: Vec<otto_subagent::doubles::RouteStep>,
 ) -> (
     Controller,
     Arc<FakeProvider>,

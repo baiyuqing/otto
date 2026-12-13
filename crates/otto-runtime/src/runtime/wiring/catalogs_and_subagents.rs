@@ -59,9 +59,9 @@ impl Builder {
                 &agents.roots,
                 "agents",
             )?;
-            subagent::Catalog::discover(&roots(&selection))
+            otto_subagent::Catalog::discover(&roots(&selection))
         } else {
-            (subagent::Catalog::default(), Vec::new())
+            (otto_subagent::Catalog::default(), Vec::new())
         };
         // Only a skill that actually became a definition may be marked
         // agent-callable, and only while sub-agents are enabled at all:
@@ -85,7 +85,8 @@ impl Builder {
             tools.push(Box::new(SkillTool::new(catalog.clone(), max_output)));
         }
 
-        let (agent_section, section_warnings) = subagent::prompt_section(&agent_catalog);
+        let (agent_section, section_warnings) =
+            otto_subagent::prompt::prompt_section(&agent_catalog);
         agent_warnings.extend(section_warnings);
         for warning in &agent_warnings {
             let _ = writeln!(stderr, "warning: {warning}");
@@ -204,7 +205,7 @@ impl Builder {
                         return Err("needs a saved session".to_owned());
                     }
                     storage.sessions().fork_context(&path, prompt)
-                }) as subagent::runner::ParentFork
+                }) as otto_subagent::runner::ParentFork
             }),
             max_parallel: catalogs.agents.max_parallel.max(0) as usize,
             max_output_bytes: runtime.max_output_bytes.max(0) as usize,
@@ -234,7 +235,7 @@ impl Builder {
         }
 
         let runner = Arc::new(runner);
-        tools.extend(subagent::tools::tools(&runner));
+        tools.extend(otto_subagent::tools::tools(&runner));
         // Parent-only; the child registry drops the timer tools by name.
         tools.extend(remind::tools(&reminders));
         Ok(Some(runner))

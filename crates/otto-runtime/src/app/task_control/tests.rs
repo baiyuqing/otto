@@ -3,13 +3,13 @@ use crate::{
     app::Controller,
     fixtures::{builder, initial_runtime},
     runtime::builder::Runner,
-    subagent::tasks::Tasks,
 };
 use otto_core::{
     model::{Block, BlockType, FinishReason, Message, Role},
     operation::OperationControl,
     provider::{Provider, ProviderSettlement, Request, Response, StreamSink},
 };
+use otto_subagent::tasks::Tasks;
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use tokio::sync::oneshot;

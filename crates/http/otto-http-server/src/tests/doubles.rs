@@ -331,11 +331,11 @@ pub(super) struct TestFactory {
     /// resumes of one id.
     pub(super) open_gate: Option<CancellationToken>,
     /// Every controller shares this registry. `None` gives each its own.
-    pub(super) tasks: Option<Arc<otto_runtime::subagent::tasks::Tasks>>,
+    pub(super) tasks: Option<Arc<otto_subagent::tasks::Tasks>>,
     pub(super) list: Option<ListResult>,
     /// Backs `Factory::tasks_list`/`tasks_get`. `None` keeps the trait's
     /// empty defaults, matching a process with no recorder wired.
-    pub(super) task_recorder: Option<Arc<otto_runtime::subagent::record::Store>>,
+    pub(super) task_recorder: Option<Arc<otto_subagent::record::Store>>,
     pub(super) workspaces: FakeWorkspaces,
     /// Canned `Factory::list` answer for a named workspace (`?workspace=`).
     /// An absent key falls back to `list`.
@@ -409,7 +409,7 @@ impl TestFactory {
             Arc::clone(&self.provider) as Arc<dyn Provider + Send + Sync>,
             self.tasks
                 .clone()
-                .unwrap_or_else(|| Arc::new(otto_runtime::subagent::tasks::Tasks::new())),
+                .unwrap_or_else(|| Arc::new(otto_subagent::tasks::Tasks::new())),
             tools,
         );
         if self.builder.config.skills.paths.is_some() {
@@ -520,11 +520,11 @@ impl Factory for TestFactory {
 
     fn tasks_list(
         &self,
-        query: &otto_runtime::subagent::record::ListQuery,
-    ) -> Result<otto_runtime::subagent::record::ListResult, String> {
+        query: &otto_subagent::record::ListQuery,
+    ) -> Result<otto_subagent::record::ListResult, String> {
         match &self.task_recorder {
             Some(store) => store.list(query).map_err(|error| error.to_string()),
-            None => Ok(otto_runtime::subagent::record::ListResult::default()),
+            None => Ok(otto_subagent::record::ListResult::default()),
         }
     }
 
@@ -532,7 +532,7 @@ impl Factory for TestFactory {
         &self,
         parent_session: &str,
         task_id: &str,
-    ) -> Result<Option<otto_runtime::subagent::record::TaskRow>, String> {
+    ) -> Result<Option<otto_subagent::record::TaskRow>, String> {
         match &self.task_recorder {
             Some(store) => store
                 .get(parent_session, task_id)

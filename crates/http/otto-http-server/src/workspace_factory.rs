@@ -87,9 +87,9 @@ pub trait Factory: Send + Sync {
     /// machine. An empty result when no recorder is wired.
     fn tasks_list(
         &self,
-        _query: &otto_runtime::subagent::record::ListQuery,
-    ) -> Result<otto_runtime::subagent::record::ListResult, String> {
-        Ok(otto_runtime::subagent::record::ListResult::default())
+        _query: &otto_subagent::record::ListQuery,
+    ) -> Result<otto_subagent::record::ListResult, String> {
+        Ok(otto_subagent::record::ListResult::default())
     }
     /// One task row from `tasks.db` by its primary key. `Ok(None)` when no
     /// recorder is wired.
@@ -97,7 +97,7 @@ pub trait Factory: Send + Sync {
         &self,
         _parent_session: &str,
         _task_id: &str,
-    ) -> Result<Option<otto_runtime::subagent::record::TaskRow>, String> {
+    ) -> Result<Option<otto_subagent::record::TaskRow>, String> {
         Ok(None)
     }
     /// A delivery status scoped to its source session. The status is a narrow

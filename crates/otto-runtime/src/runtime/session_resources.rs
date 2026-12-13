@@ -20,8 +20,8 @@ use otto_core::budget::SessionBudgetCell;
 use otto_core::inbox::Inbox;
 
 use super::builder::SharedSession;
-use crate::subagent::tasks::Tasks;
 use otto_delivery::schedule::remind::Reminders;
+use otto_subagent::tasks::Tasks;
 
 mod construction;
 mod session_mcp;

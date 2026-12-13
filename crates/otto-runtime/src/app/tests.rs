@@ -1,11 +1,11 @@
 mod session_delete;
 
 use super::*;
-use crate::fixtures::subagent_doubles::child_store;
 use crate::fixtures::{builder, controller, initial_runtime, seatbelt_info, user};
 use otto_config_store::sandbox_edit::SandboxChange;
 use otto_sandbox::control::FakeSandbox;
 use otto_sandbox::info::SandboxNetwork;
+use otto_subagent::doubles::child_store;
 
 /// The `heartbeat` file layout `session::lease` writes, reproduced here
 /// to simulate a running holder without a live `Lease` of this process's

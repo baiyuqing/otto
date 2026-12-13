@@ -1,8 +1,8 @@
 //! Draws the plan summary line and the sub-agent task rows below the composer.
 use chrono::{DateTime, Utc};
 use otto_core::duration_text::round_to_seconds;
-use otto_runtime::subagent::format::one_line;
-use otto_runtime::subagent::tasks::{Task, TaskStatus};
+use otto_subagent::format::one_line;
+use otto_subagent::tasks::{Task, TaskStatus};
 use ratatui::buffer::Buffer;
 use ratatui::layout::{Alignment, Rect};
 use ratatui::style::{Modifier, Style};

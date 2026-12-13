@@ -5,8 +5,8 @@ use super::*;
 // ---- wake turns ----
 
 /// A harness whose every controller shares `tasks`, plus the registry.
-pub(super) fn wake_harness(script: Script) -> (Harness, Arc<otto_runtime::subagent::tasks::Tasks>) {
-    let tasks = Arc::new(otto_runtime::subagent::tasks::Tasks::new());
+pub(super) fn wake_harness(script: Script) -> (Harness, Arc<otto_subagent::tasks::Tasks>) {
+    let tasks = Arc::new(otto_subagent::tasks::Tasks::new());
     let harness = Harness::with(HarnessOptions {
         script,
         tasks: Some(Arc::clone(&tasks)),
@@ -151,7 +151,7 @@ async fn a_recovery_notification_starts_a_wake_turn_while_idle() {
         replayable: Vec::new(),
         interrupted_turn: None,
     };
-    otto_runtime::subagent::session_recovery::notify(
+    otto_subagent::session_recovery::notify(
         tasks.notifications().as_ref(),
         Some(takeover),
         &tempfile::tempdir().expect("dir").path().join("children"),
@@ -216,7 +216,7 @@ async fn a_notification_during_a_user_turn_waits_for_it_to_finish() {
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn a_notification_landing_as_a_user_turn_ends_starts_one_wake_turn() {
-    let tasks = Arc::new(otto_runtime::subagent::tasks::Tasks::new());
+    let tasks = Arc::new(otto_subagent::tasks::Tasks::new());
     let pusher = Arc::clone(&tasks);
     let harness = Harness::with(HarnessOptions {
         script: Script {
@@ -264,7 +264,7 @@ const OVER_THE_DEFAULT_TOKEN_LIMIT: i64 = 5_000_000;
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn a_wake_withheld_by_the_token_budget_waits_for_the_next_user_turn() {
-    let tasks = Arc::new(otto_runtime::subagent::tasks::Tasks::new());
+    let tasks = Arc::new(otto_subagent::tasks::Tasks::new());
     let pusher = Arc::clone(&tasks);
     let harness = Harness::with(HarnessOptions {
         script: Script {

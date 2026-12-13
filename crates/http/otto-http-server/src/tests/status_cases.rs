@@ -13,7 +13,7 @@ use super::*;
 pub(super) fn child_store(
     parent: &std::path::Path,
     task_id: &str,
-) -> (otto_runtime::subagent::runner::Transcript, String) {
+) -> (otto_subagent::runner::Transcript, String) {
     let name = format!("{task_id}-child");
     let store = otto_session::Store::create_child_lazy(
         parent,
@@ -52,11 +52,9 @@ pub(super) fn heartbeat_released(session_path: &str) -> bool {
 /// `Server::migrate` after cancelling its token.
 #[tokio::test]
 async fn migrate_cancels_a_running_child_task_and_releases_the_lease() {
-    use otto_runtime::fixtures::subagent_doubles::{
-        FakeProvider, assistant_text, match_any, wait_status,
-    };
-    use otto_runtime::subagent::runner::StartRequest;
-    use otto_runtime::subagent::tasks::{TaskStatus, Tasks};
+    use otto_subagent::doubles::{FakeProvider, assistant_text, match_any, wait_status};
+    use otto_subagent::runner::StartRequest;
+    use otto_subagent::tasks::{TaskStatus, Tasks};
 
     let harness = Harness::new();
 
@@ -82,15 +80,13 @@ async fn migrate_cancels_a_running_child_task_and_releases_the_lease() {
     }));
     child_provider.add_route(match_any, vec![assistant_text("done", Usage::default())]);
 
-    let mut child_config =
-        otto_runtime::fixtures::subagent_doubles::test_config(&child_provider, &tasks, Vec::new());
+    let mut child_config = otto_subagent::doubles::test_config(&child_provider, &tasks, Vec::new());
     child_config.max_parallel = 1;
     let parent_path = PathBuf::from(&session_path);
     child_config.child_session = Some(Arc::new(move |task_id: &str, _session_id: &str| {
         Ok(Some(child_store(&parent_path, task_id)))
     }));
-    let (subagents, _) =
-        otto_runtime::subagent::runner::Runner::new(child_config).expect("valid config");
+    let (subagents, _) = otto_subagent::runner::Runner::new(child_config).expect("valid config");
     let subagents = Arc::new(subagents);
 
     subagents
@@ -120,11 +116,11 @@ async fn migrate_cancels_a_running_child_task_and_releases_the_lease() {
         TaskStatus::Canceled
     );
     let children_dir = std::path::Path::new(&session_path).with_extension("");
-    let records = otto_runtime::subagent::interrupted::scan(&children_dir);
+    let records = otto_subagent::interrupted::scan(&children_dir);
     assert_eq!(records.len(), 1, "{records:?}");
     assert_eq!(
         records[0].final_status.as_deref(),
-        Some(otto_runtime::subagent::interrupted::INTERRUPTED_STATUS)
+        Some(otto_subagent::interrupted::INTERRUPTED_STATUS)
     );
     assert!(
         heartbeat_released(&session_path),

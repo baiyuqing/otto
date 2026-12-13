@@ -25,23 +25,23 @@ impl Builder {
 
     pub fn tasks_list(
         &self,
-        query: &crate::subagent::record::ListQuery,
-    ) -> Result<crate::subagent::record::ListResult, String> {
+        query: &otto_subagent::record::ListQuery,
+    ) -> Result<otto_subagent::record::ListResult, String> {
         match &self.task_recorder {
             Some(store) => store.list(query).map_err(|error| error.to_string()),
-            None => Ok(crate::subagent::record::ListResult::default()),
+            None => Ok(otto_subagent::record::ListResult::default()),
         }
     }
 
     pub(crate) fn tasks_list_observer(
         &self,
-        query: &crate::subagent::record::ListQuery,
-    ) -> Result<crate::subagent::record::ListResult, String> {
+        query: &otto_subagent::record::ListQuery,
+    ) -> Result<otto_subagent::record::ListResult, String> {
         match &self.task_recorder {
             Some(store) => store
                 .list_observer(query)
                 .map_err(|error| error.to_string()),
-            None => Ok(crate::subagent::record::ListResult::default()),
+            None => Ok(otto_subagent::record::ListResult::default()),
         }
     }
 
@@ -49,7 +49,7 @@ impl Builder {
         &self,
         parent_session: &str,
         task_id: &str,
-    ) -> Result<Option<crate::subagent::record::TaskRow>, String> {
+    ) -> Result<Option<otto_subagent::record::TaskRow>, String> {
         match &self.task_recorder {
             Some(store) => store
                 .get(parent_session, task_id)

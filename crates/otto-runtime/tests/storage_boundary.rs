@@ -24,14 +24,15 @@ const DOMAIN_MODULES: &[&str] = &[
 
 /// The directory of a domain module: `src/<module>` in this crate, or the
 /// `src` directory of the crate that holds the domain (`otto-approval`,
-/// `otto-usage`, `otto-delivery` for `schedule`, `otto-extension` for `memory`
-/// and `skill`).
+/// `otto-usage`, `otto-delivery` for `schedule`, `otto-subagent`,
+/// `otto-extension` for `memory` and `skill`).
 fn domain_dir(module: &str) -> PathBuf {
     let manifest = Path::new(env!("CARGO_MANIFEST_DIR"));
     match module {
         "approval" => manifest.join("../services/otto-approval/src"),
         "usage" => manifest.join("../storage/otto-usage/src"),
         "schedule" => manifest.join("../services/otto-delivery/src/schedule"),
+        "subagent" => manifest.join("../services/otto-subagent/src"),
         "memory" | "skill" => manifest.join("../adapters/otto-extension/src").join(module),
         _ => manifest.join("src").join(module),
     }
@@ -150,13 +151,14 @@ fn is_domain_mod(path: &Path) -> bool {
     path.file_name().and_then(|name| name.to_str()) == Some("mod.rs")
         || path == domain_dir("approval").join("lib.rs")
         || path == domain_dir("usage").join("lib.rs")
+        || path == domain_dir("subagent").join("lib.rs")
 }
 
 fn is_named_legacy_facade(path: &Path) -> bool {
-    let Ok(relative) = path.strip_prefix(Path::new(env!("CARGO_MANIFEST_DIR")).join("src")) else {
+    let Ok(relative) = path.strip_prefix(domain_dir("subagent")) else {
         return false;
     };
-    [Path::new("subagent/record.rs")].contains(&relative)
+    [Path::new("record.rs")].contains(&relative)
 }
 
 fn is_pure_legacy_facade(path: &Path, source: &str) -> bool {
@@ -370,7 +372,7 @@ fn fixtures_prove_forbidden_edges_are_detected() {
         )
         .is_empty()
     );
-    let task_record = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/subagent/record.rs");
+    let task_record = domain_dir("subagent").join("record.rs");
     assert!(domain_violations(&task_record, "pub use crate::subagent::sqlite::Store;").is_empty());
     assert!(
         !domain_violations(
@@ -401,10 +403,9 @@ fn fixtures_prove_forbidden_edges_are_detected() {
         );
         assert!(domain_violations(&schedule.join(repository), usage_sql).is_empty());
     }
-    for repository in ["subagent/sqlite.rs"] {
-        assert!(is_domain_repository(&src.join(repository)), "{repository}");
-        assert!(domain_violations(&src.join(repository), usage_sql).is_empty());
-    }
+    let subagent = domain_dir("subagent");
+    assert!(is_domain_repository(&subagent.join("sqlite.rs")));
+    assert!(domain_violations(&subagent.join("sqlite.rs"), usage_sql).is_empty());
     assert!(is_domain_repository(
         &domain_dir("usage").join("sqlite/events.rs")
     ));
@@ -412,12 +413,8 @@ fn fixtures_prove_forbidden_edges_are_detected() {
         assert!(!is_domain_repository(&approval.join(other)), "{other}");
     }
     assert!(!is_domain_repository(&schedule.join("mod.rs")));
-    for other in [
-        "subagent/tasks.rs",
-        "skill/sqlite_like.rs",
-        "skill/mod.rs",
-        "tool/sqlite.rs",
-    ] {
+    assert!(!is_domain_repository(&subagent.join("tasks.rs")));
+    for other in ["skill/sqlite_like.rs", "skill/mod.rs", "tool/sqlite.rs"] {
         assert!(!is_domain_repository(&src.join(other)), "{other}");
     }
     let approval_service = approval.join("service.rs");

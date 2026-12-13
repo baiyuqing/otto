@@ -30,8 +30,8 @@ pub(super) struct HarnessOptions {
     pub(super) open_gate: Option<CancellationToken>,
     pub(super) list: Option<ListResult>,
     pub(super) list_by_workspace: HashMap<String, ListResult>,
-    pub(super) tasks: Option<Arc<otto_runtime::subagent::tasks::Tasks>>,
-    pub(super) task_recorder: Option<Arc<otto_runtime::subagent::record::Store>>,
+    pub(super) tasks: Option<Arc<otto_subagent::tasks::Tasks>>,
+    pub(super) task_recorder: Option<Arc<otto_subagent::record::Store>>,
     /// `startup` is always overwritten with the harness's own workspace;
     /// set `admitted`/`error`/`gate` for `/v1/workspaces` tests.
     pub(super) workspaces: FakeWorkspaces,

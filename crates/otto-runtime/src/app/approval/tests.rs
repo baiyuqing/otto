@@ -1,8 +1,6 @@
 use super::*;
 
-use crate::{
-    app::PROMPT_ACTIVE, fixtures::initial_runtime, runtime::builder::Runner, subagent::tasks::Tasks,
-};
+use crate::{app::PROMPT_ACTIVE, fixtures::initial_runtime, runtime::builder::Runner};
 use otto_core::session::Session as _;
 use otto_core::{
     model::{Block, BlockType, FinishReason, Message, Role},
@@ -10,6 +8,7 @@ use otto_core::{
     provider::{Provider, ProviderSettlement, Request, Response, StreamSink},
     tool::ToolResult,
 };
+use otto_subagent::tasks::Tasks;
 use otto_tool::{Tool, definition};
 use serde_json::{json, value::RawValue};
 use std::sync::{

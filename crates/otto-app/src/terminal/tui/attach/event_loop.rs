@@ -184,8 +184,8 @@ pub(super) async fn run_loop<B: TerminalBackend>(
                     || ui.app.tasks.iter().any(|t| {
                         matches!(
                             t.status,
-                            otto_runtime::subagent::tasks::TaskStatus::Queued
-                                | otto_runtime::subagent::tasks::TaskStatus::Running
+                            otto_subagent::tasks::TaskStatus::Queued
+                                | otto_subagent::tasks::TaskStatus::Running
                         )
                     })
                 {

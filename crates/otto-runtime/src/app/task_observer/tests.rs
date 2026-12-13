@@ -158,7 +158,7 @@ async fn observer_live_projection_takes_precedence_over_child_history_and_surviv
     let registry = controller.subagent_tasks().expect("registry");
     let task = registry
         .add(
-            crate::subagent::tasks::Task::default(),
+            otto_subagent::tasks::Task::default(),
             None,
             Some(std::sync::Arc::new(|| {
                 vec![Message {
@@ -183,7 +183,7 @@ async fn observer_live_projection_takes_precedence_over_child_history_and_surviv
     assert_eq!(snapshot.tasks[0].row.status, "running");
     registry.finish(
         &task.id,
-        crate::subagent::tasks::TaskStatus::Succeeded,
+        otto_subagent::tasks::TaskStatus::Succeeded,
         chrono::Utc::now(),
         "done",
         "",
@@ -195,7 +195,7 @@ async fn observer_live_projection_takes_precedence_over_child_history_and_surviv
 
 #[tokio::test]
 async fn observer_missing_history_is_unavailable_not_truncated() {
-    use crate::subagent::record::{Recorder, Store, TaskContext};
+    use otto_subagent::record::{Recorder, Store, TaskContext};
     let workspace = tempfile::tempdir().unwrap();
     let sessions = tempfile::tempdir().unwrap();
     let store = std::sync::Arc::new(Store::open_in_memory().unwrap());
@@ -222,9 +222,9 @@ async fn observer_missing_history_is_unavailable_not_truncated() {
             workspace,
             ..Default::default()
         },
-        &crate::subagent::tasks::Task {
+        &otto_subagent::tasks::Task {
             id: "unavailable".into(),
-            status: crate::subagent::tasks::TaskStatus::Succeeded,
+            status: otto_subagent::tasks::TaskStatus::Succeeded,
             ..Default::default()
         },
     );
@@ -240,7 +240,7 @@ async fn observer_missing_history_is_unavailable_not_truncated() {
 
 #[tokio::test]
 async fn observer_recorder_resolves_parent_session_path_after_first_write() {
-    use crate::subagent::record::Store;
+    use otto_subagent::record::Store;
     let workspace = tempfile::tempdir().unwrap();
     let sessions = tempfile::tempdir().unwrap();
     let store = std::sync::Arc::new(Store::open_in_memory().unwrap());
@@ -265,7 +265,7 @@ async fn observer_recorder_resolves_parent_session_path_after_first_write() {
     assert!(!session.path().is_empty());
     let registry = runner.tasks().expect("registry");
     let task = registry
-        .add(crate::subagent::tasks::Task::default(), None, None)
+        .add(otto_subagent::tasks::Task::default(), None, None)
         .unwrap();
     let row = store
         .get(&session.header().id, &task.id)
@@ -276,7 +276,7 @@ async fn observer_recorder_resolves_parent_session_path_after_first_write() {
 
 #[tokio::test]
 async fn observer_includes_stored_rows_recorded_without_parent_session_path() {
-    use crate::subagent::record::{Recorder, Store, TaskContext};
+    use otto_subagent::record::{Recorder, Store, TaskContext};
     let workspace = tempfile::tempdir().unwrap();
     let sessions = tempfile::tempdir().unwrap();
     let store = std::sync::Arc::new(Store::open_in_memory().unwrap());
@@ -349,9 +349,9 @@ async fn observer_includes_stored_rows_recorded_without_parent_session_path() {
             workspace,
             ..Default::default()
         },
-        &crate::subagent::tasks::Task {
+        &otto_subagent::tasks::Task {
             id: "t1".into(),
-            status: crate::subagent::tasks::TaskStatus::Succeeded,
+            status: otto_subagent::tasks::TaskStatus::Succeeded,
             session_path: child_path,
             ..Default::default()
         },

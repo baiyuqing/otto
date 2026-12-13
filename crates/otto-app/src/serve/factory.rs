@@ -240,8 +240,8 @@ impl Factory for ServeFactory {
 
     fn tasks_list(
         &self,
-        query: &otto_runtime::subagent::record::ListQuery,
-    ) -> Result<otto_runtime::subagent::record::ListResult, String> {
+        query: &otto_subagent::record::ListQuery,
+    ) -> Result<otto_subagent::record::ListResult, String> {
         self.builder().tasks_list(query)
     }
 
@@ -249,7 +249,7 @@ impl Factory for ServeFactory {
         &self,
         parent_session: &str,
         task_id: &str,
-    ) -> Result<Option<otto_runtime::subagent::record::TaskRow>, String> {
+    ) -> Result<Option<otto_subagent::record::TaskRow>, String> {
         self.builder().tasks_get(parent_session, task_id)
     }
 

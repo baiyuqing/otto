@@ -293,13 +293,13 @@ async fn the_task_routes_list_and_detail_a_real_task() {
         .expect("registry");
     let added = registry
         .add(
-            otto_runtime::subagent::tasks::Task {
+            otto_subagent::tasks::Task {
                 name: "lint".to_string(),
                 agent: "reviewer".to_string(),
                 description: "check the diff".to_string(),
                 model: "gpt-5".to_string(),
                 created_at: Some(chrono::Utc::now()),
-                ..otto_runtime::subagent::tasks::Task::default()
+                ..otto_subagent::tasks::Task::default()
             },
             None,
             None,
@@ -349,7 +349,7 @@ async fn the_task_routes_list_and_detail_a_real_task() {
     assert_eq!(canceled.json()["status"], "queued");
     registry.finish(
         &added.id,
-        otto_runtime::subagent::tasks::TaskStatus::Canceled,
+        otto_subagent::tasks::TaskStatus::Canceled,
         chrono::Utc::now(),
         "",
         "",
@@ -368,8 +368,8 @@ async fn the_task_routes_list_and_detail_a_real_task() {
 // ---- cross-process task routes (tasks.db) ----
 
 /// A `TaskContext` for `parent_session`, workspace `/work`.
-pub(super) fn agents_context(parent_session: &str) -> otto_runtime::subagent::record::TaskContext {
-    otto_runtime::subagent::record::TaskContext {
+pub(super) fn agents_context(parent_session: &str) -> otto_subagent::record::TaskContext {
+    otto_subagent::record::TaskContext {
         parent_session: parent_session.to_string(),
         parent_session_path: format!("/home/me/.otto/sessions/{parent_session}.jsonl"),
         workspace: "/work".to_string(),
@@ -382,10 +382,10 @@ pub(super) fn agents_context(parent_session: &str) -> otto_runtime::subagent::re
 /// determines list order and the `before` cursor) vary per call.
 pub(super) fn agents_task(
     task_id: &str,
-    status: otto_runtime::subagent::tasks::TaskStatus,
+    status: otto_subagent::tasks::TaskStatus,
     created_at: &str,
-) -> otto_runtime::subagent::tasks::Task {
-    otto_runtime::subagent::tasks::Task {
+) -> otto_subagent::tasks::Task {
+    otto_subagent::tasks::Task {
         id: task_id.to_string(),
         name: "reviewer".to_string(),
         agent: "code-reviewer".to_string(),
@@ -396,14 +396,14 @@ pub(super) fn agents_task(
             .ok()
             .map(|dt| dt.with_timezone(&chrono::Utc)),
         session_path: format!("/home/me/.otto/sessions/parent/{task_id}-child.jsonl"),
-        ..otto_runtime::subagent::tasks::Task::default()
+        ..otto_subagent::tasks::Task::default()
     }
 }
 
 #[tokio::test]
 async fn the_v1_tasks_route_lists_newest_first_and_filters_by_status_and_workspace() {
-    use otto_runtime::subagent::record::{Recorder, Store, TaskContext};
-    use otto_runtime::subagent::tasks::TaskStatus;
+    use otto_subagent::record::{Recorder, Store, TaskContext};
+    use otto_subagent::tasks::TaskStatus;
 
     let store = Arc::new(Store::open_in_memory().expect("store"));
     store.upsert(
@@ -459,8 +459,8 @@ async fn the_v1_tasks_route_lists_newest_first_and_filters_by_status_and_workspa
 
 #[tokio::test]
 async fn the_v1_tasks_route_bounds_limit_and_pages_with_before() {
-    use otto_runtime::subagent::record::{Recorder, Store};
-    use otto_runtime::subagent::tasks::TaskStatus;
+    use otto_subagent::record::{Recorder, Store};
+    use otto_subagent::tasks::TaskStatus;
 
     let store = Arc::new(Store::open_in_memory().expect("store"));
     for n in 0..3 {
@@ -509,8 +509,8 @@ async fn the_v1_tasks_route_bounds_limit_and_pages_with_before() {
 
 #[tokio::test]
 async fn the_v1_tasks_route_marks_cancelable_only_for_an_owned_non_final_task() {
-    use otto_runtime::subagent::record::{Recorder, Store, TaskContext};
-    use otto_runtime::subagent::tasks::TaskStatus;
+    use otto_subagent::record::{Recorder, Store, TaskContext};
+    use otto_subagent::tasks::TaskStatus;
 
     let store = Arc::new(Store::open_in_memory().expect("store"));
     let harness = Harness::with(HarnessOptions {
@@ -564,8 +564,8 @@ async fn the_v1_tasks_route_marks_cancelable_only_for_an_owned_non_final_task() 
 
 #[tokio::test]
 async fn the_v1_tasks_detail_route_reads_the_child_transcript_and_reports_a_missing_one() {
-    use otto_runtime::subagent::record::{Recorder, Store};
-    use otto_runtime::subagent::tasks::TaskStatus;
+    use otto_subagent::record::{Recorder, Store};
+    use otto_subagent::tasks::TaskStatus;
 
     let sessions = tempfile::tempdir().expect("sessions");
     let store = Arc::new(Store::open_in_memory().expect("store"));

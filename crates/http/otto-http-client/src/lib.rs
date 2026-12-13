@@ -40,9 +40,9 @@ use serde_json::{Value, json};
 
 use otto_http_transport::sse::SseParser;
 use otto_runtime::app::{ActiveInputAdmission, Channel};
-use otto_runtime::subagent::record::{ListQuery, ListResult, TaskRow};
 use otto_sandbox::info::{SandboxMode, SandboxNetwork};
 use otto_session::origin::Origin;
+use otto_subagent::record::{ListQuery, ListResult, TaskRow};
 
 mod approvals;
 mod mcp;

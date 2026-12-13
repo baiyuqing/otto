@@ -12,7 +12,7 @@ use tokio_util::sync::CancellationToken;
 use super::attach::Remote;
 use otto_config_store::sandbox_edit::SandboxChange;
 use otto_runtime::app::{Controller, Info, ModelSummary};
-use otto_runtime::subagent::record::{ListQuery, ListResult, TaskRow};
+use otto_subagent::record::{ListQuery, ListResult, TaskRow};
 
 mod local;
 mod local_command;
@@ -133,7 +133,7 @@ pub(crate) enum Reply {
     Context(ContextReport),
     SandboxPath(String),
     Agents(ListResult),
-    ObserverSnapshot(otto_runtime::subagent::tasks::observed::ObserverSnapshot),
+    ObserverSnapshot(otto_subagent::tasks::observed::ObserverSnapshot),
     AgentDetail {
         row: TaskRow,
         history: Vec<Message>,

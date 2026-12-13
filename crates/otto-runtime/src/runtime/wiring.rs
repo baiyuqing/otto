@@ -32,17 +32,16 @@ use otto_core::safetext::dynamic_redaction_marker;
 use tokio_util::sync::CancellationToken;
 
 use super::builder::{BuildError, Builder, ProviderClient, SharedSession};
-use crate::subagent;
-use crate::subagent::runner::{
-    ChildSession, Config as RunnerConfig, OptionsTemplate, PromptFor, Runner as SubagentRunner,
-    Transcript,
-};
 use otto_delivery::schedule::remind;
 use otto_extension::memory::Scope;
 use otto_extension::memory::scope::new_workspace_scope;
 use otto_extension::skill;
 use otto_extension::tool::skill::SkillTool;
 use otto_mcp::tool::{McpCatalogEntry, McpTool, router_tools, tools_for};
+use otto_subagent::runner::{
+    ChildSession, Config as RunnerConfig, OptionsTemplate, PromptFor, Runner as SubagentRunner,
+    Transcript,
+};
 use otto_tool::Tool;
 use otto_tool::result::redact_exact_text;
 
@@ -286,7 +285,7 @@ pub struct CatalogWiring {
     pub skills: skill::Catalog,
     pub skill_section: String,
     pub agents: AgentsRuntime,
-    pub agent_catalog: subagent::Catalog,
+    pub agent_catalog: otto_subagent::Catalog,
     pub agent_section: String,
 }
 
@@ -448,7 +447,7 @@ fn child_sessions(parent: SharedSession, storage: Arc<super::storage::Storage>) 
 /// Builds a child's durable mailbox, `<child transcript>.inbox.json`, and
 /// restores the parent messages it had not read. An unreadable sidecar is
 /// moved aside and the child is told so in its first notification.
-pub(crate) fn child_mailbox() -> crate::subagent::runner::ChildMailbox {
+pub(crate) fn child_mailbox() -> otto_subagent::runner::ChildMailbox {
     Arc::new(|transcript: &str| {
         let mailbox = Arc::new(otto_core::mailbox::InMemoryMailbox::new(None));
         let sidecar = otto_session::transcript_sidecar_path(Path::new(transcript), "inbox.json");
@@ -465,6 +464,8 @@ pub(crate) fn child_mailbox() -> crate::subagent::runner::ChildMailbox {
     })
 }
 
+#[cfg(test)]
+mod child_mailbox_tests;
 #[cfg(test)]
 mod tests;
 

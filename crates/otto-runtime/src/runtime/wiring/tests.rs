@@ -243,7 +243,7 @@ fn recovery_test_builder(root: &Path) -> (Builder, Runtime, ProviderClient, Cata
             roots: Vec::new(),
             max_parallel: 4,
         },
-        agent_catalog: subagent::Catalog::default(),
+        agent_catalog: otto_subagent::Catalog::default(),
         agent_section: String::new(),
     };
     (builder, runtime, client, catalogs)
@@ -327,7 +327,7 @@ fn a_takeover_with_a_dangling_call_and_an_interrupted_child_pushes_one_recovery_
     .expect("create child");
     child
         .append_custom_entry(
-            crate::subagent::runner::TASK_SPEC_CUSTOM_TYPE,
+            otto_subagent::runner::TASK_SPEC_CUSTOM_TYPE,
             &serde_json::json!({
                 "id": "t1",
                 "name": "worker",
@@ -383,14 +383,14 @@ fn a_takeover_with_a_dangling_call_and_an_interrupted_child_pushes_one_recovery_
             .expect("decode inbox file");
     assert_eq!(on_disk.len(), 3, "{on_disk:?}");
 
-    let records = crate::subagent::interrupted::scan(&children_dir);
+    let records = otto_subagent::interrupted::scan(&children_dir);
     let record = records
         .iter()
         .find(|record| record.task_id == "t1")
         .expect("the child transcript was scanned");
     assert_eq!(
         record.final_status,
-        Some(crate::subagent::interrupted::INTERRUPTED_STATUS.to_string()),
+        Some(otto_subagent::interrupted::INTERRUPTED_STATUS.to_string()),
         "activation must persist interruption before notifying"
     );
 }
@@ -429,7 +429,7 @@ fn a_plain_reopen_after_process_loss_notifies_and_marks_children_interrupted() {
     .expect("create child");
     child
         .append_custom_entry(
-            crate::subagent::runner::TASK_SPEC_CUSTOM_TYPE,
+            otto_subagent::runner::TASK_SPEC_CUSTOM_TYPE,
             &serde_json::json!({
                 "id": "t1",
                 "name": "worker",
@@ -462,13 +462,13 @@ fn a_plain_reopen_after_process_loss_notifies_and_marks_children_interrupted() {
     assert!(text.contains("previous Otto process"), "{text}");
     assert!(text.contains("Continue the interrupted turn"), "{text}");
     assert!(text.contains("bash"), "{text}");
-    let record = crate::subagent::interrupted::scan(&children_dir)
+    let record = otto_subagent::interrupted::scan(&children_dir)
         .into_iter()
         .find(|record| record.task_id == "t1")
         .expect("the child transcript was scanned");
     assert_eq!(
         record.final_status,
-        Some(crate::subagent::interrupted::INTERRUPTED_STATUS.to_string()),
+        Some(otto_subagent::interrupted::INTERRUPTED_STATUS.to_string()),
     );
 }
 

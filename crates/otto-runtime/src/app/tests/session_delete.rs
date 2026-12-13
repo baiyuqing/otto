@@ -139,7 +139,7 @@ async fn permanent_delete_refuses_running_children_without_cancelling() {
     let cancel = CancellationToken::new();
     let task = tasks
         .add(
-            crate::subagent::tasks::Task {
+            otto_subagent::tasks::Task {
                 agent: "explorer".into(),
                 prompt: "working".into(),
                 ..Default::default()

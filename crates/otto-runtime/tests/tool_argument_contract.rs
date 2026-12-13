@@ -24,7 +24,7 @@ const FEATURE_TOOLS: &[&str] = &[
     "src/runtime/task_control/tools.rs",
     "../services/otto-delivery/src/schedule/remind.rs",
     "../services/otto-delivery/src/schedule/tools.rs",
-    "src/subagent/tools.rs",
+    "../services/otto-subagent/src/tools.rs",
 ];
 
 /// Non-argument fields or intentional patch semantics, as `file:field`.

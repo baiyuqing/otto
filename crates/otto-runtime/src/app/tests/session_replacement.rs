@@ -54,7 +54,7 @@ async fn new_session_keeps_runtime_changed_in_the_current_session() {
 
 #[tokio::test]
 async fn resume_keeps_process_selection_and_appends_without_rewriting_history() {
-    use crate::fixtures::subagent_doubles::{FakeProvider, assistant_text, match_any};
+    use otto_subagent::doubles::{FakeProvider, assistant_text, match_any};
     let workspace = tempfile::tempdir().expect("workspace");
     let sessions = tempfile::tempdir().expect("sessions");
     let provider = FakeProvider::new();

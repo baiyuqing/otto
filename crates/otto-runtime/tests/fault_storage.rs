@@ -172,7 +172,7 @@ fn schedule(factory: &SqlRepositories, address: &str) -> Option<Handle> {
 fn tasks(factory: &SqlRepositories, address: &str) -> Option<Handle> {
     let store = factory.tasks(Path::new(address)).ok()?;
     let listed = store.clone();
-    let context = otto_runtime::subagent::record::TaskContext {
+    let context = otto_subagent::record::TaskContext {
         parent_session: "memory:contract".into(),
         workspace: "/contract".into(),
         ..Default::default()
@@ -184,9 +184,9 @@ fn tasks(factory: &SqlRepositories, address: &str) -> Option<Handle> {
             // visible to the caller.
             store.upsert(
                 &context,
-                &otto_runtime::subagent::tasks::Task {
+                &otto_subagent::tasks::Task {
                     id: format!("task-{n}"),
-                    status: otto_runtime::subagent::tasks::TaskStatus::Succeeded,
+                    status: otto_subagent::tasks::TaskStatus::Succeeded,
                     created_at: Some(now),
                     finished_at: Some(now),
                     ..Default::default()
@@ -195,7 +195,7 @@ fn tasks(factory: &SqlRepositories, address: &str) -> Option<Handle> {
             Outcome::Written
         }),
         list: Some(Box::new(move || {
-            let query = otto_runtime::subagent::record::ListQuery {
+            let query = otto_subagent::record::ListQuery {
                 workspace: Some("/contract".into()),
                 ..Default::default()
             };

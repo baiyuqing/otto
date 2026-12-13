@@ -26,7 +26,7 @@ impl Provider for CancelledProvider {
 /// it is gone, and before this the guidance simply vanished.
 #[tokio::test]
 async fn a_cancelled_turn_reports_the_guidance_it_never_delivered() {
-    use crate::subagent::tasks::Tasks;
+    use otto_subagent::tasks::Tasks;
 
     let runner = Runner::scripted(
         SharedSession::memory(Header::default()),
@@ -70,9 +70,9 @@ async fn a_cancelled_turn_reports_the_guidance_it_never_delivered() {
 /// A turn that delivers its guidance loses nothing, so it adds no notice.
 #[tokio::test]
 async fn a_turn_that_delivers_its_guidance_reports_no_loss() {
-    use crate::fixtures::subagent_doubles::{FakeProvider, assistant_text, match_any};
-    use crate::subagent::tasks::Tasks;
     use otto_core::model::Usage;
+    use otto_subagent::doubles::{FakeProvider, assistant_text, match_any};
+    use otto_subagent::tasks::Tasks;
 
     let provider = FakeProvider::new();
     provider.add_route(match_any, vec![assistant_text("done", Usage::default())]);
@@ -146,7 +146,7 @@ async fn unattended_turn_ends(origin: otto_session::origin::Origin, headless: bo
     let mut runner = Runner::scripted(
         SharedSession::memory(Header::default()),
         Arc::new(UntilStopped),
-        Arc::new(crate::subagent::tasks::Tasks::new()),
+        Arc::new(otto_subagent::tasks::Tasks::new()),
     );
     runner.unattended_turn_timeout = Some(Duration::from_secs(30 * 60));
     runner.headless = headless;

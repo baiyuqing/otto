@@ -58,9 +58,9 @@ fn saved_finished_parent_hydrates_children_without_executor_or_parent_recovery()
     let task = tasks
         .get("t1")
         .expect("activation must import original child");
-    assert_eq!(task.status, crate::subagent::TaskStatus::Interrupted);
+    assert_eq!(task.status, otto_subagent::TaskStatus::Interrupted);
     assert_eq!(
-        crate::subagent::interrupted::scan(&path.with_extension(""))[0]
+        otto_subagent::interrupted::scan(&path.with_extension(""))[0]
             .final_status
             .as_deref(),
         Some("interrupted")

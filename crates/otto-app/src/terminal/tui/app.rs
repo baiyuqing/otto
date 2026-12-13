@@ -16,14 +16,12 @@ use otto_core::{
     model::{Message, Usage},
     tool::ToolResult,
 };
-use otto_runtime::{
-    app::{Controller, Info},
-    subagent::tasks::Task,
-};
+use otto_runtime::app::{Controller, Info};
 use otto_serve_protocol::{
     events::{APPROVAL_DECIDED, APPROVAL_REQUESTED, USER_MESSAGE, WireEvent},
     transcript,
 };
+use otto_subagent::tasks::Task;
 use std::{
     collections::{HashMap, HashSet, VecDeque},
     future,

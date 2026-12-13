@@ -1,6 +1,6 @@
 use super::*;
 use crossterm::event::KeyModifiers;
-use otto_runtime::subagent::tasks::observed::ObserverSnapshot;
+use otto_subagent::tasks::observed::ObserverSnapshot;
 use ratatui::{Terminal, backend::TestBackend};
 
 fn toggle(app: &mut App, remote: &Remote) {

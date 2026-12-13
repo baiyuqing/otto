@@ -15,4 +15,3 @@ pub mod faults;
 pub mod fixtures;
 mod random;
 pub mod runtime;
-pub mod subagent;

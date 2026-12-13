@@ -213,13 +213,13 @@ fn approval_refresh_keeps_the_exact_revision_and_approve_default() {
 
 #[test]
 fn agent_collection_selection_tracks_the_row_id_after_refresh_reorders_rows() {
-    let task = |parent: &str, id: &str| otto_runtime::subagent::record::TaskRow {
+    let task = |parent: &str, id: &str| otto_subagent::record::TaskRow {
         parent_session: parent.into(),
         task_id: id.into(),
         ..Default::default()
     };
     let mut agents = Agents::new("/work".into());
-    agents.receive(Reply::Agents(otto_runtime::subagent::record::ListResult {
+    agents.receive(Reply::Agents(otto_subagent::record::ListResult {
         tasks: vec![task("parent", "one"), task("parent", "two")],
         ..Default::default()
     }));
@@ -238,7 +238,7 @@ fn agent_collection_selection_tracks_the_row_id_after_refresh_reorders_rows() {
         "moving down must select the second row"
     );
 
-    agents.receive(Reply::Agents(otto_runtime::subagent::record::ListResult {
+    agents.receive(Reply::Agents(otto_subagent::record::ListResult {
         tasks: vec![task("parent", "two"), task("parent", "one")],
         ..Default::default()
     }));

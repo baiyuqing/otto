@@ -54,7 +54,7 @@ async fn the_loop_wakes_only_when_a_notification_is_pending() {
     let driver = async {
         // A registry signal with nothing pending must not wake a turn.
         tasks
-            .add(otto_runtime::subagent::tasks::Task::default(), None, None)
+            .add(otto_subagent::tasks::Task::default(), None, None)
             .expect("add");
         tokio::time::sleep(std::time::Duration::from_millis(50)).await;
         assert_eq!(
@@ -92,7 +92,7 @@ async fn a_one_shot_run_waits_for_a_running_task_and_then_wakes() {
     let sessions = tempfile::tempdir().expect("sessions");
     let tasks = Arc::new(Tasks::new());
     let added = tasks
-        .add(otto_runtime::subagent::tasks::Task::default(), None, None)
+        .add(otto_subagent::tasks::Task::default(), None, None)
         .expect("add");
     tasks.mark_running(&added.id, chrono::Utc::now());
     let child = Arc::clone(&tasks);
@@ -115,7 +115,7 @@ async fn a_one_shot_run_waits_for_a_running_task_and_then_wakes() {
             });
             child.finish(
                 &id,
-                otto_runtime::subagent::tasks::TaskStatus::Succeeded,
+                otto_subagent::tasks::TaskStatus::Succeeded,
                 chrono::Utc::now(),
                 "child done",
                 "",

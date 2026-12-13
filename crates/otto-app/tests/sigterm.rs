@@ -247,12 +247,12 @@ fn sigterm_migrates_a_lease_managed_session_and_a_later_resume_takes_over_immedi
         "every child toolCall must have a toolResult"
     );
 
-    let records = otto_runtime::subagent::interrupted::scan(&children_dir);
+    let records = otto_subagent::interrupted::scan(&children_dir);
     assert_eq!(records.len(), 1, "{records:?}");
     assert_eq!(records[0].task_id, "t1");
     assert_eq!(
         records[0].final_status.as_deref(),
-        Some(otto_runtime::subagent::interrupted::INTERRUPTED_STATUS)
+        Some(otto_subagent::interrupted::INTERRUPTED_STATUS)
     );
 
     let inbox_path = session_path.with_extension("inbox.json");

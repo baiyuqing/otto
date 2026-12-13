@@ -18,6 +18,7 @@ otto-serve-protocol.workspace = true
 otto-http-transport.workspace = true
 otto-sandbox.workspace = true
 otto-session.workspace = true
+otto-subagent.workspace = true
 otto-usage.workspace = true
 # The client can call an in-process axum `Router` instead of a socket.
 axum.workspace = true

@@ -41,6 +41,7 @@ getrandom.workspace = true
 otto-provider.workspace = true
 otto-sandbox.workspace = true
 otto-session.workspace = true
+otto-subagent.workspace = true
 otto-usage.workspace = true
 zeroize.workspace = true
 otto-storage.workspace = true

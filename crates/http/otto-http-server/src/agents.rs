@@ -2,7 +2,7 @@
 //! /v1/tasks/{parent_session}/{task_id}`. Unlike `tasks.rs`'s per-session
 //! routes, which read one open [`otto_runtime::app::Controller`]'s in-memory
 //! registry, these read `tasks.db` directly through
-//! [`otto_runtime::subagent::record`] and answer for tasks started by any otto
+//! [`otto_subagent::record`] and answer for tasks started by any otto
 //! process on the machine, not only ones this server has open.
 
 use std::path::Path as FsPath;
@@ -15,7 +15,7 @@ use otto_core::model::Message;
 use serde::{Deserialize, Serialize};
 
 use super::{Server, internal_error, json_response, not_found};
-use otto_runtime::subagent::record::{self, TaskRow};
+use otto_subagent::record::{self, TaskRow};
 
 #[derive(Debug, Default, Deserialize)]
 pub struct ListFilter {

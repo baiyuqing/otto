@@ -36,12 +36,12 @@ const BASE_SAFETY: &[(&str, RetrySafety)] = &[
     otto_delivery::schedule::tools::SCHEDULE_RETRY,
     otto_delivery::schedule::tools::SCHEDULE_LIST_RETRY,
     otto_delivery::schedule::tools::SCHEDULE_CANCEL_RETRY,
-    crate::subagent::tools::AGENT_YIELD_RETRY,
-    crate::subagent::tools::AGENT_RETRY,
-    crate::subagent::tools::AGENT_STATUS_RETRY,
-    crate::subagent::tools::AGENT_SEND_RETRY,
-    crate::subagent::tools::AGENT_CANCEL_RETRY,
-    crate::subagent::runner::AGENT_REPORT_RETRY,
+    otto_subagent::tools::AGENT_YIELD_RETRY,
+    otto_subagent::tools::AGENT_RETRY,
+    otto_subagent::tools::AGENT_STATUS_RETRY,
+    otto_subagent::tools::AGENT_SEND_RETRY,
+    otto_subagent::tools::AGENT_CANCEL_RETRY,
+    otto_subagent::runner::AGENT_REPORT_RETRY,
     otto_delivery::START_DELIVERY_TASK_RETRY,
     otto_mcp::tool::MCP_SEARCH_TOOLS_RETRY,
     otto_mcp::tool::MCP_CALL_TOOL_RETRY,
@@ -78,9 +78,14 @@ mod tests {
                 let path = entry.expect("source entry").path();
                 let name = path.file_name().unwrap().to_string_lossy();
                 // Out-of-line test modules: `tests`, `tests.rs`, `*_tests`, `*_tests.rs`;
-                // `fixtures` is test support compiled under `cfg(test)` or `test-support`.
+                // `fixtures` and `doubles` are test support compiled under `cfg(test)` or
+                // `test-support`.
                 let stem = name.trim_end_matches(".rs");
-                if stem == "tests" || stem.ends_with("_tests") || stem == "fixtures" {
+                if stem == "tests"
+                    || stem.ends_with("_tests")
+                    || stem == "fixtures"
+                    || stem == "doubles"
+                {
                     continue;
                 }
                 if path.is_dir() {
@@ -111,6 +116,8 @@ mod tests {
             manifest.join("../adapters/otto-tool/src"),
             manifest.join("../adapters/otto-mcp/src"),
             manifest.join("../adapters/otto-extension/src"),
+            manifest.join("../services/otto-delivery/src"),
+            manifest.join("../services/otto-subagent/src"),
         ] {
             check(&dir, &mut count);
         }

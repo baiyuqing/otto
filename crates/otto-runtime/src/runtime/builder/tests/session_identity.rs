@@ -1,8 +1,6 @@
 use super::*;
-use crate::fixtures::subagent_doubles::{
-    FakeProvider, assistant_text, assistant_tool_call, match_any,
-};
 use otto_core::model::BlockType;
+use otto_subagent::doubles::{FakeProvider, assistant_text, assistant_tool_call, match_any};
 
 #[tokio::test]
 async fn session_info_main_runner_binds_actual_persisted_and_no_session_identity() {

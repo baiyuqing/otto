@@ -12,7 +12,7 @@ impl Runner {
     /// count against it.
     pub(crate) fn begin_root_turn(&self) -> TurnBudget {
         self.budget
-            .begin_root(crate::subagent::new_budget_id(), self.budget_policy)
+            .begin_root(otto_subagent::new_budget_id(), self.budget_policy)
     }
 
     /// Decides one wake turn on the session's current root. With no root yet
@@ -20,7 +20,7 @@ impl Runner {
     /// that withholds the turn calls [`Self::report_wake_withheld`].
     pub(crate) fn wake_gate(&self) -> WakeGate {
         self.budget
-            .wake_gate(crate::subagent::new_budget_id, self.budget_policy)
+            .wake_gate(otto_subagent::new_budget_id, self.budget_policy)
     }
 
     /// Writes the `turn_budget_wake_skipped` record, once for each root: the
@@ -47,7 +47,7 @@ impl Runner {
         }
         Ok(self
             .budget
-            .new_turn(crate::subagent::new_budget_id, self.budget_policy))
+            .new_turn(otto_subagent::new_budget_id, self.budget_policy))
     }
 }
 

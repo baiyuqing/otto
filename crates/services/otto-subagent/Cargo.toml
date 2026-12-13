@@ -1,0 +1,56 @@
+[package]
+name = "otto-subagent"
+edition.workspace = true
+version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[features]
+# Test doubles (`otto_subagent::doubles`: the scripted provider, stub tools,
+# a test `Config`) for the tests of dependent crates. Off in every shipped
+# build.
+test-support = ["dep:futures-util"]
+
+[dependencies]
+otto-agent.workspace = true
+otto-approval.workspace = true
+otto-core.workspace = true
+otto-deadline.workspace = true
+otto-extension.workspace = true
+otto-fs.workspace = true
+otto-process.workspace = true
+otto-sandbox.workspace = true
+otto-serve-protocol.workspace = true
+otto-session.workspace = true
+otto-storage.workspace = true
+otto-tool.workspace = true
+otto-usage.workspace = true
+async-trait.workspace = true
+chrono = { workspace = true, features = ["clock", "std"] }
+# Boxed futures of the scripted provider in `doubles`.
+futures-util = { workspace = true, optional = true }
+getrandom.workspace = true
+hex.workspace = true
+libc.workspace = true
+nix.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+tokio = { workspace = true, features = ["rt", "sync", "time", "macros", "fs"] }
+tokio-util.workspace = true
+
+[dev-dependencies]
+otto-config.workspace = true
+otto-log.workspace = true
+futures-util.workspace = true
+otto-session = { workspace = true, features = ["test-support"] }
+otto-usage = { workspace = true, features = ["test-support"] }
+otto-faults.workspace = true
+otto-provider.workspace = true
+url.workspace = true
+otto-tool = { workspace = true, features = ["test-support"] }
+tempfile.workspace = true
+tokio = { workspace = true, features = ["rt", "macros", "test-util"] }

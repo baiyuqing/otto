@@ -2,8 +2,8 @@ use super::*;
 
 #[tokio::test]
 async fn observer_task_list_transport_preserves_optional_parent_filter() {
-    use otto_runtime::subagent::record::{Recorder, Store, TaskContext};
-    use otto_runtime::subagent::tasks::{Task, TaskStatus};
+    use otto_subagent::record::{Recorder, Store, TaskContext};
+    use otto_subagent::tasks::{Task, TaskStatus};
     let store = Arc::new(Store::open_in_memory().expect("store"));
     for parent in ["first", "second"] {
         store.upsert(
@@ -44,7 +44,7 @@ async fn observer_route_is_static_session_scoped_and_tracks_terminal_status() {
     let tasks = session.ctrl.subagent_tasks().expect("registry");
     let task = tasks
         .add(
-            otto_runtime::subagent::tasks::Task {
+            otto_subagent::tasks::Task {
                 description: "first session only".into(),
                 prompt: "private child prompt".into(),
                 ..Default::default()
@@ -75,7 +75,7 @@ async fn observer_route_is_static_session_scoped_and_tracks_terminal_status() {
     assert_eq!(other.json()["tasks"], serde_json::json!([]));
     tasks.finish(
         &task.id,
-        otto_runtime::subagent::tasks::TaskStatus::Succeeded,
+        otto_subagent::tasks::TaskStatus::Succeeded,
         chrono::Utc::now(),
         "done",
         "",

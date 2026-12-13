@@ -482,7 +482,7 @@ async fn the_idle_loop_wakes_only_when_a_notification_is_pending() {
     use ratatui::backend::TestBackend;
 
     use otto_runtime::runtime::builder::Runner;
-    use otto_runtime::subagent::tasks::Tasks;
+    use otto_subagent::tasks::Tasks;
 
     let workspace = tempfile::tempdir().expect("workspace");
     let sessions = tempfile::tempdir().expect("sessions");
@@ -506,7 +506,7 @@ async fn the_idle_loop_wakes_only_when_a_notification_is_pending() {
     let driver = async {
         tokio::time::sleep(Duration::from_millis(20)).await;
         tasks
-            .add(otto_runtime::subagent::tasks::Task::default(), None, None)
+            .add(otto_subagent::tasks::Task::default(), None, None)
             .expect("add");
         tokio::time::sleep(Duration::from_millis(50)).await;
         assert_eq!(
@@ -561,7 +561,7 @@ async fn the_idle_loop_shows_one_notice_for_a_withheld_wake() {
     use ratatui::backend::TestBackend;
 
     use otto_runtime::runtime::builder::Runner;
-    use otto_runtime::subagent::tasks::Tasks;
+    use otto_subagent::tasks::Tasks;
 
     let workspace = tempfile::tempdir().expect("workspace");
     let sessions = tempfile::tempdir().expect("sessions");
@@ -639,7 +639,7 @@ async fn saved_queued_prompts_run_in_order_when_the_tui_opens_the_session() {
     use ratatui::backend::TestBackend;
 
     use otto_runtime::runtime::builder::Runner;
-    use otto_runtime::subagent::tasks::Tasks;
+    use otto_subagent::tasks::Tasks;
 
     let workspace = tempfile::tempdir().expect("workspace");
     let sessions = tempfile::tempdir().expect("sessions");

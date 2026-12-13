@@ -7,7 +7,7 @@ impl Client {
     pub async fn observer_snapshot(
         &self,
         session: &str,
-    ) -> Result<otto_runtime::subagent::tasks::observed::ObserverSnapshot, Error> {
+    ) -> Result<otto_subagent::tasks::observed::ObserverSnapshot, Error> {
         let response = self
             .send(
                 self.http
@@ -22,7 +22,7 @@ impl Client {
     pub async fn session_tasks(
         &self,
         session_id: &str,
-    ) -> Result<Vec<otto_runtime::subagent::tasks::Task>, Error> {
+    ) -> Result<Vec<otto_subagent::tasks::Task>, Error> {
         Ok(self
             .session_task_records(session_id)
             .await?

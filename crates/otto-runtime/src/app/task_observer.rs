@@ -3,9 +3,9 @@ use std::collections::HashMap;
 use std::sync::Mutex;
 
 use super::Controller;
-use crate::subagent::record::{ListQuery, TaskRow};
-use crate::subagent::tasks::observed::{ObserverEntry, ObserverSnapshot, ObserverTask};
-use crate::subagent::tasks::observer::{MAX_TASKS, bounded};
+use otto_subagent::record::{ListQuery, TaskRow};
+use otto_subagent::tasks::observed::{ObserverEntry, ObserverSnapshot, ObserverTask};
+use otto_subagent::tasks::observer::{MAX_TASKS, bounded};
 
 mod history;
 

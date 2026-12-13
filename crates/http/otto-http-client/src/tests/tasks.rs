@@ -35,10 +35,7 @@ async fn session_tasks_converts_wire_tasks_to_registry_tasks() {
     let task = &tasks[0];
     assert_eq!(task.id, "a1");
     assert_eq!(task.agent, "explorer");
-    assert_eq!(
-        task.status,
-        otto_runtime::subagent::tasks::TaskStatus::Canceled
-    );
+    assert_eq!(task.status, otto_subagent::tasks::TaskStatus::Canceled);
     assert_eq!(task.created_at.map(|t| t.timestamp()), Some(1_700_000_000));
     assert_eq!((task.steps, task.tool_calls), (3, 2));
     assert_eq!(task.error, "boom");

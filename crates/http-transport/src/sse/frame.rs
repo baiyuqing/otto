@@ -1,4 +1,4 @@
-//! Server-Sent Events framing.
+//! Framing of the `otto serve` event stream.
 //!
 //! One frame is `id: <seq>\nevent: <type>\ndata: <json>\n\n`, written by
 //! [`format_frame`] and read by `parseFrames` in `ui/src/sse.ts`.

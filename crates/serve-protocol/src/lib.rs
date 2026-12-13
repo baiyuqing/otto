@@ -8,4 +8,3 @@
 //! process access.
 
 pub mod mcp;
-pub mod sse;

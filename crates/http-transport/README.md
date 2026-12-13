@@ -1,22 +1,23 @@
 # `otto-http-transport`
 
-`otto-http-transport` is Otto's outbound HTTP infrastructure: the process-wide rustls crypto provider, the `reqwest` client constructors that need it, and the Server-Sent Events parser for streamed responses. Outbound HTTP means the calls Otto makes to model providers, to the ChatGPT login endpoints and to MCP servers over HTTP. This crate is unrelated to `otto serve`: the `otto serve` routes and wire format are in [`otto-http-server`](../http-server/README.md), and its client is [`otto-http-client`](../http-client/README.md).
+`otto-http-transport` is Otto's HTTP infrastructure: the process-wide rustls crypto provider, the `reqwest` client constructors that need it, and Server-Sent Events (SSE): the parser for streamed responses and the framing of the `otto serve` event stream. Outbound HTTP means the calls Otto makes to model providers, to the ChatGPT login endpoints and to MCP servers over HTTP. The `otto serve` routes are in [`otto-http-server`](../http-server/README.md), its client is [`otto-http-client`](../http-client/README.md), and the event JSON the frames carry is in [`otto-events`](../events/README.md).
 
 ## Scope and entry points
 
 - [`src/tls_provider.rs`](src/tls_provider.rs): `install` (installs `ring` as the process default provider and returns it), `http_client_builder` and `http_client`. `reqwest` is built with `rustls-no-provider` and panics in `ClientBuilder::build` when no provider is installed, so every `reqwest` client in the workspace is built through these functions.
-- [`src/sse.rs`](src/sse.rs): `SseParser` and `SseEvent`, the WHATWG Server-Sent Events parser. `otto-application` uses it for MCP HTTP responses (`mcp/http.rs`) and `otto-http-client` uses it to read `otto serve` event streams.
-- [`src/lib.rs`](src/lib.rs): the two `pub mod` declarations. Callers import `otto_http_transport::tls_provider::...` and `otto_http_transport::sse::...`.
+- [`src/sse/parser.rs`](src/sse/parser.rs): `SseParser` and `SseEvent`, the WHATWG Server-Sent Events parser. `otto-mcp` uses it for MCP HTTP responses (`http.rs`) and `otto-http-client` uses it to read `otto serve` event streams.
+- [`src/sse/frame.rs`](src/sse/frame.rs): `format_frame`, `parse_frames`, `Frame` and `ParsedFrames`, the `id:`/`event:`/`data:` frame of the `otto serve` event stream. `otto-http-server` writes frames with `format_frame`. The browser reads the same frames with `parseFrames` in `ui/src/sse.ts`. The parser and the framing are separate submodules because they read different formats: the parser follows the WHATWG rules for any server, the framing is the exact form otto serve writes.
+- [`src/sse.rs`](src/sse.rs) and [`src/lib.rs`](src/lib.rs): the `pub mod` declarations. Callers import `otto_http_transport::tls_provider::...`, `otto_http_transport::sse::parser::...` and `otto_http_transport::sse::frame::...`.
 
 ## Boundaries
 
-- Dependencies are `reqwest` and `tokio-rustls` only, no workspace crate. The crate holds no provider, MCP or `otto serve` concept.
+- Dependencies are `reqwest`, `tokio-rustls` and `serde` only, no workspace crate. The crate holds no provider, MCP or event concept: the frame carries `data` as an opaque string.
 - `otto-http-server` calls `tls_provider::install` to take the same crypto provider for its TLS listener (`src/tls.rs`). That is its only use of this crate. The listener, certificates and routes stay in `otto-http-server`.
-- The `otto serve` frame format (`otto_serve_protocol::sse`) is a separate encoder and parser and does not live here.
+- A frame change is a wire-format change for the HTTP client and the browser. Keep the bytes of `format_frame` stable unless the change is intended and documented.
 
 ## Trace a change
 
-For a TLS failure or a client built without a provider, start at `tls_provider.rs` and then at the caller's `http_client_builder` call (`otto-provider`: `endpoint_dns.rs`, `auth/oauth.rs`; `otto-application`: `mcp/http.rs`, `tool/web/client.rs`). For a streaming parse fault, start at `sse.rs`, then the stream reader in the caller.
+For a TLS failure or a client built without a provider, start at `tls_provider.rs` and then at the caller's `http_client_builder` call (`otto-provider`: `endpoint_dns.rs`, `auth/oauth.rs`; `otto-application`: `mcp/http.rs`, `tool/web/client.rs`). For a streaming parse fault, start at `sse/parser.rs`, then the stream reader in the caller.
 
 ## Verification
 

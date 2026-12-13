@@ -70,7 +70,7 @@ use axum::response::Response;
 use axum::routing::post;
 use otto_agent::Event;
 use otto_core::model::{Block, MAX_IMAGE_BYTES, Message, Usage};
-use otto_serve_protocol::sse::format_frame;
+use otto_http_transport::sse::frame::format_frame;
 use otto_transcript::ListResult;
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};

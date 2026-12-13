@@ -2347,6 +2347,7 @@ name = "otto-http-transport"
 version = "0.5.0"
 dependencies = [
  "reqwest",
+ "serde",
  "tokio-rustls",
 ]
 

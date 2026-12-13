@@ -25,7 +25,7 @@ use tokio_util::sync::CancellationToken;
 
 use crate::jsonrpc::{self, Incoming, Notification, Request, RpcError};
 use crate::{BearerSource, CallError, Era, MODERN_VERSION, Outbound, Transport};
-use otto_http_transport::sse::SseParser;
+use otto_http_transport::sse::parser::SseParser;
 
 /// SSE event size cap: matches the stdio transport's frame cap.
 const MAX_SSE_EVENT_BYTES: usize = 16 * 1024 * 1024;

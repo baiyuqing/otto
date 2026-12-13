@@ -443,3 +443,5 @@ at `<path>`: `<error>`". Both reach the chat as an agent exit. Restart
 - Streaming partial replies; the reply is sent when the turn ends.
 - Images, files, and other attachments.
 - Running as a login service (launchd or systemd).
+
+Previous: [ACP](acp.md) · [Documentation index](../README.md) · Next: [Logs and diagnostics](observability.md)

@@ -73,7 +73,8 @@ Crate dependency edges (production dependencies between workspace crates):
 | `otto-agent` | `otto-core`, `otto-redact`, `otto-transcript`, `otto-turn-limits` |
 | `otto-config-store` | `otto-config`, `otto-fs`, `otto-random`, `otto-workspace` |
 | `otto-log` | `otto-core`, `otto-fs`, `otto-random`, `otto-redact` |
-| `otto-provider` | `otto-config`, `otto-core`, `otto-http-transport`, `otto-model-catalog`, `otto-random`, `otto-redact` |
+| `otto-auth` | `otto-http-transport`, `otto-random`, `otto-redact` |
+| `otto-provider` | `otto-auth`, `otto-config`, `otto-core`, `otto-http-transport`, `otto-model-catalog`, `otto-redact` |
 | `otto-sandbox` | `otto-fs`, `otto-process`, `otto-redact`, `otto-workspace` |
 | `otto-herdr` | `otto-agent`, `otto-core` |
 | `otto-events` | `otto-agent`, `otto-core`, `otto-transcript` |
@@ -83,14 +84,14 @@ Crate dependency edges (production dependencies between workspace crates):
 | `otto-approval` | `otto-config-store`, `otto-config`, `otto-core`, `otto-process`, `otto-session`, `otto-storage`, `otto-turn-limits` |
 | `otto-tool` | `otto-approval`, `otto-config`, `otto-config-store`, `otto-core`, `otto-fs`, `otto-http-transport`, `otto-provider`, `otto-random`, `otto-redact`, `otto-sandbox`, `otto-session`, `otto-transcript`, `otto-workspace` |
 | `otto-delivery` | `otto-approval`, `otto-core`, `otto-fs`, `otto-log`, `otto-process`, `otto-sandbox`, `otto-session`, `otto-storage`, `otto-tool`, `otto-transcript`, `otto-workspace` |
-| `otto-mcp` | `otto-approval`, `otto-core`, `otto-http-transport`, `otto-process`, `otto-provider`, `otto-redact`, `otto-tool` |
+| `otto-mcp` | `otto-approval`, `otto-auth`, `otto-core`, `otto-http-transport`, `otto-process`, `otto-redact`, `otto-tool` |
 | `otto-extension` | `otto-agent`, `otto-config`, `otto-config-store`, `otto-core`, `otto-fs`, `otto-log`, `otto-mcp`, `otto-redact`, `otto-sandbox`, `otto-session`, `otto-tool`, `otto-transcript`, `otto-workspace` |
 | `otto-subagent` | `otto-agent`, `otto-approval`, `otto-core`, `otto-deadline`, `otto-extension`, `otto-fs`, `otto-process`, `otto-random`, `otto-redact`, `otto-sandbox`, `otto-session`, `otto-storage`, `otto-tool`, `otto-transcript`, `otto-transcript-view`, `otto-turn-limits`, `otto-usage`, `otto-workspace` |
-| `otto-application` | `otto-agent`, `otto-approval`, `otto-config-store`, `otto-config`, `otto-core`, `otto-deadline`, `otto-delivery`, `otto-extension`, `otto-fs`, `otto-herdr`, `otto-log`, `otto-mcp`, `otto-process`, `otto-provider`, `otto-random`, `otto-redact`, `otto-sandbox`, `otto-session`, `otto-storage`, `otto-subagent`, `otto-tool`, `otto-transcript`, `otto-turn-limits`, `otto-usage`, `otto-workspace` |
+| `otto-application` | `otto-agent`, `otto-approval`, `otto-auth`, `otto-config-store`, `otto-config`, `otto-core`, `otto-deadline`, `otto-delivery`, `otto-extension`, `otto-fs`, `otto-herdr`, `otto-log`, `otto-mcp`, `otto-process`, `otto-provider`, `otto-random`, `otto-redact`, `otto-sandbox`, `otto-session`, `otto-storage`, `otto-subagent`, `otto-tool`, `otto-transcript`, `otto-turn-limits`, `otto-usage`, `otto-workspace` |
 | `otto-http-client` | `otto-agent`, `otto-application`, `otto-approval`, `otto-core`, `otto-delivery`, `otto-events`, `otto-http-transport`, `otto-mcp`, `otto-sandbox`, `otto-session`, `otto-subagent`, `otto-transcript`, `otto-usage` |
 | `otto-http-server` | `otto-agent`, `otto-application`, `otto-approval`, `otto-config`, `otto-config-store`, `otto-core`, `otto-delivery`, `otto-events`, `otto-extension`, `otto-fs`, `otto-http-transport`, `otto-log`, `otto-mcp`, `otto-process`, `otto-provider`, `otto-sandbox`, `otto-session`, `otto-subagent`, `otto-transcript`, `otto-usage` |
 | `otto-acp` | `otto-agent`, `otto-application`, `otto-approval`, `otto-config`, `otto-core`, `otto-delivery`, `otto-events`, `otto-fs`, `otto-http-client`, `otto-http-server`, `otto-log`, `otto-random`, `otto-sandbox`, `otto-session`, `otto-subagent`, `otto-transcript`, `otto-transcript-view` |
-| `otto-cli` | `otto-acp`, `otto-agent`, `otto-application`, `otto-approval`, `otto-config`, `otto-config-store`, `otto-core`, `otto-delivery`, `otto-events`, `otto-extension`, `otto-fs`, `otto-herdr`, `otto-http-client`, `otto-http-server`, `otto-log`, `otto-mcp`, `otto-process`, `otto-provider`, `otto-random`, `otto-redact`, `otto-sandbox`, `otto-session`, `otto-storage`, `otto-subagent`, `otto-tool`, `otto-transcript`, `otto-transcript-view`, `otto-usage`, `otto-workspace` |
+| `otto-cli` | `otto-acp`, `otto-agent`, `otto-application`, `otto-approval`, `otto-auth`, `otto-config`, `otto-config-store`, `otto-core`, `otto-delivery`, `otto-events`, `otto-extension`, `otto-fs`, `otto-herdr`, `otto-http-client`, `otto-http-server`, `otto-log`, `otto-mcp`, `otto-process`, `otto-random`, `otto-redact`, `otto-sandbox`, `otto-session`, `otto-storage`, `otto-subagent`, `otto-tool`, `otto-transcript`, `otto-transcript-view`, `otto-usage`, `otto-workspace` |
 
 `otto-faults` is test support, depending on `otto-fs` and `otto-storage` (and
 `otto-http-transport` in its own tests). It is linked only in tests or through
@@ -115,7 +116,8 @@ Crate dependency edges (production dependencies between workspace crates):
 | [`crates/turn-limits/`](../crates/turn-limits/README.md) | The policies that decide when a turn must stop: the token, provider-step and active-time budget (`budget`) and the no-progress guard (`progress`); depends on `otto-core` | `src/budget.rs`, `src/progress.rs` |
 | [`crates/redact/`](../crates/redact/README.md) | Detecting and removing secrets and personal data from text at process and provider boundaries: the `Redactor` (`redactor`), text canonicalization (`safetext`), the tool-argument placeholder contract (`tool_arguments`) and URL userinfo extraction (`urlprivacy`, with its private parser `gourl`); depends on `otto-core` | `src/lib.rs`, `src/redactor.rs` |
 | [`crates/sandbox/`](../crates/sandbox/README.md) | Restricting what tools and child processes can access: the Seatbelt driver and the unconfined driver, process-group control, environment filtering, the read denylist and write scopes, and the sandbox status and reload contracts; depends on `otto-fs`, `otto-process`, `otto-redact` and `otto-workspace` | `src/lib.rs` (`Executor`, `Driver`) |
-| [`crates/provider/`](../crates/provider/README.md) | Model providers: the Claude, OpenAI-compatible and OpenAI Responses wire codecs (`codec`), the HTTP clients, model catalog and retry, and ChatGPT credential storage and login (`auth`); implements the `Provider` port | `src/lib.rs`, `src/claude.rs`, `src/chatgpt.rs`, `src/auth/` |
+| [`crates/auth/`](../crates/auth/README.md) | The ChatGPT sign-in flow and the storage of its credentials: the credential file, the OAuth PKCE login, token refresh and the loopback callback listener that MCP OAuth reuses; depends on `otto-http-transport`, `otto-random` and `otto-redact` | `src/lib.rs`, `src/service.rs`, `src/token.rs` |
+| [`crates/provider/`](../crates/provider/README.md) | Model providers: the Claude, OpenAI-compatible and OpenAI Responses wire codecs (`codec`), the HTTP clients, model catalog and retry; implements the `Provider` port; the ChatGPT client takes its tokens from `otto-auth` | `src/lib.rs`, `src/claude.rs`, `src/chatgpt.rs` |
 | [`crates/log/`](../crates/log/README.md) | The process log (`Logger`) and the content-free diagnostics file; depends on `otto-core` and `otto-fs` | `src/lib.rs`, `src/diagnostics.rs` |
 | [`crates/herdr/`](../crates/herdr/README.md) | Reports session state and metadata to a Herdr pane | `src/lib.rs` |
 | [`crates/deadline/`](../crates/deadline/README.md) | `Deadline` (absolute monotonic deadline) and `Control` (the `OperationControl` of one invocation: deadline, cancellation token, first stop reason). The Go-style spelling of elapsed times is `otto_core::duration_text` | `src/lib.rs` |
@@ -141,7 +143,7 @@ Crate dependency edges (production dependencies between workspace crates):
 | `testdata/` | Shared test fixtures and wire-contract inputs | The adjacent test that consumes a fixture |
 | `scripts/` | Build and development helpers invoked by the Makefile; `release.mjs` implements `make bump` and `make release-tag`, `license-check.mjs` implements `make license-check`, `otto.sh` is the `make run` launcher that turns `otto.env` into command-line options, and `otto-serve-connect.sh` supervises `otto serve` and an `otto-connect` that reaches it through `otto acp --attach` | `Makefile` |
 
-The root Cargo workspace contains `otto-core`, `otto-agent`, `otto-config`, `otto-events`, `otto-transcript-view`, `otto-fs`, `otto-process`, `otto-random`, `otto-workspace`, `otto-redact`, `otto-model-catalog`, `otto-turn-limits`, `otto-transcript`, `otto-sandbox`, `otto-provider`, `otto-http-transport`, `otto-storage`, `otto-usage`, `otto-deadline`, `otto-herdr`, `otto-log`, `otto-faults`, `otto-session`, `otto-config-store`, `otto-approval`, `otto-tool`, `otto-mcp`, `otto-extension`, `otto-delivery`, `otto-subagent`, `otto-application`, `otto-http-client`,
+The root Cargo workspace contains `otto-core`, `otto-agent`, `otto-config`, `otto-events`, `otto-transcript-view`, `otto-fs`, `otto-process`, `otto-random`, `otto-workspace`, `otto-redact`, `otto-model-catalog`, `otto-turn-limits`, `otto-transcript`, `otto-sandbox`, `otto-auth`, `otto-provider`, `otto-http-transport`, `otto-storage`, `otto-usage`, `otto-deadline`, `otto-herdr`, `otto-log`, `otto-faults`, `otto-session`, `otto-config-store`, `otto-approval`, `otto-tool`, `otto-mcp`, `otto-extension`, `otto-delivery`, `otto-subagent`, `otto-application`, `otto-http-client`,
 `otto-http-server`, `otto-acp` and `otto-cli`.
 `chat-connector/` has its own build definition and is not a root workspace crate.
 
@@ -192,7 +194,7 @@ otto-config-store, otto-events, otto-herdr, otto-provider,
 otto-usage                                                            (layer 3)
      │
      ▼
-otto-agent, otto-config, otto-log, otto-sandbox                       (layer 2)
+otto-agent, otto-auth, otto-config, otto-log, otto-sandbox            (layer 2)
      │
      ▼
 otto-deadline, otto-redact, otto-transcript, otto-turn-limits,
@@ -218,8 +220,9 @@ handle are core contracts. `otto-config` depends on `otto-core`,
 `otto-redact` also holds the `Redactor` implementation of
 `otto_core::redaction::RecallRedaction`, and `otto-core` does not import
 it. `otto-agent` depends on `otto-core`, `otto-redact`, `otto-transcript` and `otto-turn-limits`. `otto-herdr` depends on `otto-agent` and `otto-core`. `otto-events` depends on `otto-agent`, `otto-core` and `otto-transcript`, and `otto-transcript-view` on `otto-core` and `otto-events`. `otto-log` depends on
-`otto-core`, `otto-fs`, `otto-random` and `otto-redact`. `otto-provider` depends on
-`otto-config`, `otto-core`, `otto-http-transport`, `otto-model-catalog`, `otto-random` and `otto-redact`.
+`otto-core`, `otto-fs`, `otto-random` and `otto-redact`. `otto-auth` depends on
+`otto-http-transport`, `otto-random` and `otto-redact`. `otto-provider` depends on
+`otto-auth`, `otto-config`, `otto-core`, `otto-http-transport`, `otto-model-catalog` and `otto-redact`.
 `otto-workspace` depends on `otto-fs` and `otto-random`. `otto-session` depends on
 `otto-core`, `otto-events`, `otto-fs`, `otto-process`, `otto-random`, `otto-redact`,
 `otto-transcript` and `otto-workspace`. `otto-sandbox` depends on `otto-fs`,
@@ -314,7 +317,7 @@ Keep provider transport and credential behavior out of this crate: it belongs to
 ### `crates/application`: application layer
 
 `crates/application` is a library. Its dependencies are one-way:
-`otto-core` <- `otto-redact`, `otto-transcript`, `otto-turn-limits` <- `otto-config` <- `otto-agent`; `otto-model-catalog` <- `otto-config`, `otto-provider`; `otto-fs` <- `otto-workspace` <- `otto-session`, `otto-sandbox`, `otto-config-store` <- `otto-approval` <- `otto-tool` <- `otto-mcp`, `otto-delivery` <- `otto-extension` <- `otto-subagent` <- `otto-application` <- {`otto-http-client`, `otto-http-server`};
+`otto-core` <- `otto-redact`, `otto-transcript`, `otto-turn-limits` <- `otto-config` <- `otto-agent`; `otto-model-catalog` <- `otto-config`, `otto-provider`; `otto-auth` <- `otto-provider`, `otto-mcp`; `otto-fs` <- `otto-workspace` <- `otto-session`, `otto-sandbox`, `otto-config-store` <- `otto-approval` <- `otto-tool` <- `otto-mcp`, `otto-delivery` <- `otto-extension` <- `otto-subagent` <- `otto-application` <- {`otto-http-client`, `otto-http-server`};
 `otto-acp` imports `otto-application`, `otto-http-server` and `otto-http-client`;
 `otto-cli` imports all of them.
 `src/runtime/` assembles one runnable agent from
@@ -361,7 +364,7 @@ a layer table. The table is the `LAYERS` constant in that file, computed as the
 longest production-dependency path: `otto-core`, `otto-fs`, `otto-http-transport`,
 `otto-model-catalog`, `otto-process`, `otto-random` and `otto-storage` 0,
 `otto-deadline`, `otto-redact`, `otto-transcript`, `otto-turn-limits` and `otto-workspace` 1,
-`otto-agent`, `otto-config`, `otto-log` and `otto-sandbox` 2,
+`otto-agent`, `otto-auth`, `otto-config`, `otto-log` and `otto-sandbox` 2,
 `otto-config-store`, `otto-events`, `otto-herdr`, `otto-provider` and
 `otto-usage` 3, `otto-session` and `otto-transcript-view` 4, `otto-approval` 5, `otto-tool` 6, `otto-delivery` and
 `otto-mcp` 7, `otto-extension` 8, `otto-subagent` 9, `otto-application` 10,
@@ -435,7 +438,7 @@ dependency directions inside `terminal/tui/`.
 The other modules group native responsibilities:
 
 - **User entry points:** the terminal frontend (`terminal/tui/`, `terminal/cli/{login,repl,repl_commands}`) and the binary are in `otto-cli`. The HTTP server, ACP frontends and the `otto serve` client are in `otto-http-server`, `otto-acp` and `otto-http-client`.
-- **Remote and external integrations:** the `otto-mcp` crate (MCP client), the `otto-extension` crate (plugins, skills and the client of a memory plugin), the `otto-provider` crate (provider clients, wire codecs and ChatGPT login), and
+- **Remote and external integrations:** the `otto-mcp` crate (MCP client), the `otto-extension` crate (plugins, skills and the client of a memory plugin), the `otto-provider` crate (provider clients and wire codecs), the `otto-auth` crate (ChatGPT sign-in and credential storage), and
   the `otto-http-client` crate (the client for a running `otto serve`).
 - **Local state and reliability:** the `otto-approval` crate (shared authority), the `otto-session` crate (session files, writer lease), the `otto-workspace` crate (workspace identity marker), the `otto-config-store` crate (configuration files),
   the `otto-usage` crate (usage collection and the usage store), `otto_session::failover` (commit guard and writer registry), and `otto-delivery`'s `schedule/` (typed store port, tools, worker).

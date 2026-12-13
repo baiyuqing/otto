@@ -188,7 +188,7 @@
 | 2 | `redact`。已完成，commit 72ae14b8 |
 | 3 | otto-core 拆分：`turn-limits`、`model-catalog`、`transcript`。3a（`model-catalog`、`turn-limits`）已完成，commit 6caf359d、b536ffd4。3b（`transcript`）已完成，commit fd7e9013。步骤 3 全部完成 |
 | 4 | otto-serve-protocol 拆分：`events`、`transcript-view`，sse 和 `McpServer` 移走。已完成，commit 38fca6af（`events`）、c7973891（`transcript-view`）、902a9c97（sse）、c97d2601（`McpServer` 和删除 otto-serve-protocol） |
-| 5 | `auth` |
+| 5 | `auth`。已完成，commit a2d93d1b |
 | 6 | otto-tool 拆分 |
 | 7 | otto-extension 拆分 |
 | 8 | otto-delivery 拆分 |
@@ -280,6 +280,18 @@
 - **新增依赖方**：`otto-events` 的依赖方为 `otto-session`、`otto-transcript-view`、`otto-http-server`、`otto-http-client`、`otto-acp`、`otto-cli`。`otto-transcript-view` 的依赖方为 `otto-acp`、`otto-cli`、`otto-subagent`。`otto-session` 的依赖从 `otto-serve-protocol` 改为 `otto-events`。
 - **层号重算**：`otto-events` 依赖 `otto-agent`（层 2），层号 3。`otto-transcript-view` 依赖 `otto-events`，层号 4。otto-serve-protocol 原为层 3，已删除。其他 crate 的层号不变，因为每个依赖方原本已高于相应的层。新编号：0 为 `otto-core`、`otto-fs`、`otto-http-transport`、`otto-model-catalog`、`otto-process`、`otto-random`、`otto-storage`，1 为 `otto-deadline`、`otto-redact`、`otto-transcript`、`otto-turn-limits`、`otto-workspace`，2 为 `otto-agent`、`otto-config`、`otto-log`、`otto-sandbox`，3 为 `otto-config-store`、`otto-events`、`otto-herdr`、`otto-provider`、`otto-usage`，4 为 `otto-session`、`otto-transcript-view`，5 至 13 与步骤 3b 相同。
 - **未改动**：事件 JSON、SSE 字节、`/v1/sessions/{id}/mcp` 的响应和持久化的事件日志。现有的 wire 测试、`otto-http-server` 和 `otto-http-client` 的测试以及 `otto-session` 的事件日志测试验证这一点。`tool_definitions.jsonl` 的 md5 仍为 ed75c052d0fd529c1c2fab80b3639986。
+
+### 步骤 5 记录
+
+与方案不同或方案未写明的地方：
+
+- **模块路径**：原 `auth/mod.rs` 成为 crate 根（`lib.rs`），子模块 `claims`、`login`、`oauth`、`service`、`token` 保持名称。原路径 `otto_provider::auth::X` 对应 `otto_auth::X`，`otto_provider::auth::token::TokenSource` 对应 `otto_auth::token::TokenSource`。
+- **对 otto-provider 的引用**：编译器确认 `auth` 不引用 otto-provider 的任何模块。`auth` 的工作区依赖为 `otto-http-transport`（`tls_provider`）、`otto-random` 和 `otto-redact`（`safetext`），dev-dependency 为 `otto-faults`。otto-provider 依赖 `otto-auth`：`chatgpt.rs` 用 `TokenSource` 和 `AuthError`，`catalog_cache.rs` 用 `write_secret_file`。
+- **可见性变化**：`TokenSource::refresh_rejected` 由 `pub(crate)` 改为 `pub`，因为 `chatgpt.rs` 现在在另一个 crate。`TokenSource::with_endpoint` 和 `expiry` 原为 `pub(crate)`（后者 `cfg(test)`），ChatGPT 客户端测试需要它们，改为 `pub` 并以 `#[cfg(any(test, feature = "test-support"))]` 限定，新增 feature `test-support`，行为与 otto-provider 的同名 feature 相同。`TokenSource::new` 原先调用 `with_endpoint`，改为调用私有的 `from_endpoint`，使生产构建不依赖该 feature。`Service::with_flow` 原来由 otto-provider 的 `test-support` 开启，现在由 `otto-auth/test-support` 开启，otto-cli 和 otto-provider 的 dev-dependency 启用它。
+- **依赖变化**：otto-cli 和 otto-mcp 不再依赖 otto-provider，改为依赖 `otto-auth`（两者只用 `auth`）。otto-application 增加 `otto-auth`，保留 otto-provider（客户端类型）。otto-tool 和 otto-subagent 只在测试中用 `otto_auth`，增加 dev-dependency，保留 otto-provider。otto-provider 删除 `nix` 和 `otto-random`（只有 `auth` 使用），这两项移入 `otto-auth`。`otto-auth` 另外声明 OAuth 使用的 `sha2`、`base64`、`chrono`、`reqwest`、`thiserror`、`tokio`、`tokio-util`、`serde` 和 `serde_json`。其中 `sha2`、`base64`、`chrono` 仍被 otto-provider 的其他模块使用，所以两个 crate 都声明。
+- **层号**：`otto-auth` 依赖 `otto-redact`（层 1），层号 2。`otto-provider` 依赖 `otto-auth` 和 `otto-config`（层 2），层号仍为 3。其他 crate 的层号不变。新编号：2 为 `otto-agent`、`otto-auth`、`otto-config`、`otto-log`、`otto-sandbox`，其余与步骤 4 相同。
+- **未改动**：凭据文件的字节布局和路径、回环端口、token 刷新、错误文本。`otto login` 的测试和 otto-provider 的 ChatGPT 测试验证这一点。`tool_definitions.jsonl` 的 md5 仍为 ed75c052d0fd529c1c2fab80b3639986。
+- **`.gitleaksignore`**：auth 测试的 token 样例没有被 gitleaks 报告，没有新增条目。
 
 ## 风险
 

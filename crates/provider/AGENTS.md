@@ -5,10 +5,10 @@ The [repository rules](../../AGENTS.md) apply. Use the
 [package contracts](../../docs/development/architecture.md#package-boundaries).
 
 - Scope: provider wire codecs (`codec/`), provider HTTP clients (`claude`,
-  `openaicompat`, `chatgpt`), model catalogs, retry arithmetic, and ChatGPT
-  credential storage and login (`auth/`). Supported providers are only
+  `openaicompat`, `chatgpt`), model catalogs, retry arithmetic. The ChatGPT
+  credential storage and login are in `otto-auth`. Supported providers are only
   `claude`, `openai-compatible` and `chatgpt`.
-- Dependencies: `otto-core`, `otto-config`, `otto-http-transport`, `otto-model-catalog` and `otto-redact`. This crate
+- Dependencies: `otto-auth`, `otto-core`, `otto-config`, `otto-http-transport`, `otto-model-catalog` and `otto-redact`. This crate
   never imports `otto-application`, a session crate or a frontend crate. The
   `Provider` trait and `RequestSizer` stay in `otto-core`.
 - `codec/` is I/O-free: no network, no clock, no filesystem. HTTP, retry and
@@ -16,7 +16,7 @@ The [repository rules](../../AGENTS.md) apply. Use the
 - Callers import `otto_provider::<module>::<item>`. Neither this crate nor its
   callers re-export them.
 - API keys and tokens are never logged or placed in error text. ChatGPT
-  credentials come from `otto login` and are stored 0600 under a file lock.
+  credentials come from `otto login`; `otto-auth` stores them 0600 under a file lock.
 - Tests are offline: loopback origins from `otto-faults`, no live provider and
   no real credential. `origin_tests.rs` is test-only (its name keeps it out of
   the production source scan of `otto-application/tests/faults_boundary.rs`).

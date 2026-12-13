@@ -7,10 +7,11 @@ and [package contracts](../../docs/development/architecture.md#package-boundarie
 - This crate is a library. It keeps the runtime assembly, the application
   lifecycle (`app`), the task control tools and `fixtures`. The
   sandbox and the confined `Workspace` live in
-  [otto-sandbox](../sandbox/AGENTS.md), the provider clients, wire codecs and
-  ChatGPT login in [otto-provider](../provider/AGENTS.md), and the
+  [otto-sandbox](../sandbox/AGENTS.md), the provider clients and wire codecs
+  in [otto-provider](../provider/AGENTS.md), the ChatGPT login in
+  [otto-auth](../auth/AGENTS.md), and the
   failover commit guard in `otto_session::failover`, imported as
-  `otto_sandbox::...`, `otto_provider::...` and `otto_session::failover::...`
+  `otto_sandbox::...`, `otto_provider::...`, `otto_auth::...` and `otto_session::failover::...`
   and not re-exported. The process-wide primitives live in
   [otto-fs](../fs/AGENTS.md) (pinned file operations),
   [otto-process](../process/AGENTS.md) (child process registry, process identity),

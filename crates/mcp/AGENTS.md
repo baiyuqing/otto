@@ -8,7 +8,7 @@ the tools it presents follow
 - Scope: JSON-RPC codec, stdio and HTTP transports, OAuth 2.1 and token
   storage, era negotiation, `Servers` and the `McpTool` adapter. Building
   transports from configuration and connecting them stay in `otto-application`.
-- Dependencies: `otto-core`, `otto-tool`, `otto-approval`, `otto-provider`,
+- Dependencies: `otto-core`, `otto-tool`, `otto-approval`, `otto-auth`,
   `otto-process`, `otto-http-transport`, `otto-redact` and external
   crates. Never depend on `otto-application` or a frontend crate. `otto-tool` must
   not depend on this crate: the registry knows the tool name prefix as

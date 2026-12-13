@@ -139,10 +139,18 @@
   `otto-application`.
 - `otto-provider` connects Otto to model providers: the Claude, OpenAI-compatible
   and OpenAI Responses wire codecs (`codec`), the HTTP clients, the model
-  catalog, retry arithmetic, and ChatGPT credential storage and login (`auth`).
-  It depends on `otto-config`, `otto-core`, `otto-http-transport`, `otto-model-catalog`, `otto-random` and `otto-redact` and never
+  catalog and retry arithmetic. The ChatGPT client takes its tokens from
+  `otto-auth`. It depends on `otto-auth`, `otto-config`, `otto-core`, `otto-http-transport`, `otto-model-catalog` and `otto-redact` and never
   on `otto-application`. `otto-application` and the crates above it import it as
   `otto_provider::...`; `otto-application` does not re-export it.
+- `otto-auth` holds the ChatGPT sign-in flow and the storage of its credentials:
+  the credential file (`Credentials`, `load`, `write_secret_file`), the OAuth
+  PKCE login (`login`, `oauth`), token refresh (`TokenSource`) and the login
+  `Service`. `otto-mcp` reuses its PKCE helpers, loopback listener and file
+  writer for MCP OAuth. It depends on `otto-http-transport`, `otto-random` and
+  `otto-redact` and never on `otto-provider`. Callers import `otto_auth::...`.
+  Its `test-support` feature exposes `Service::with_flow`,
+  `TokenSource::with_endpoint` and `expiry`.
 - `otto-usage` holds usage collection (`Collector`, `Sink`, the usage records)
   and the SQLite usage store with its aggregate queries (`UsageRepository`). It
   depends on `otto-core`, `otto-agent` and `otto-storage`. Callers import
@@ -188,6 +196,7 @@
   the REPL) are separate packages. Dependencies are one-way:
   `otto-core` <- `otto-transcript`, `otto-turn-limits` <- `otto-agent`, `otto-config`, `otto-approval`, `otto-subagent`, `otto-application`,
   `otto-model-catalog` <- `otto-config`, `otto-provider`,
+  `otto-http-transport`, `otto-random` and `otto-redact` <- `otto-auth` <- `otto-provider`, `otto-mcp`,
   `otto-core` <- `otto-agent`, `otto-config`,
   `otto-agent` and `otto-transcript` <- `otto-events` <- `otto-transcript-view`, `otto-session`,
   `otto-transcript-view` <- `otto-subagent`, `otto-acp`, `otto-cli`,

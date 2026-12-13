@@ -243,7 +243,7 @@ Dependencies inside the layer:
 prefix as `otto_tool::registry::MCP_NAME_PREFIX`. A tool that belongs to a
 feature lives in the crate of that feature and is registered by
 `otto-assembly`. The `approval_revoke` tool withdraws a pending bash approval
-through `approval::RevocableApprovals`, which `otto-shell-tool` implements.
+through `otto_tool::approval::RevocableApprovals`, which `otto-shell-tool` implements.
 
 ### Application: assembly and session control
 
@@ -299,7 +299,8 @@ dev-dependency, and other crates take it as a dev-dependency.
 
 - Test-only items that a dependent crate's tests need are public and gated
   `#[cfg(any(test, feature = "test-support"))]`, not `#[cfg(test)]`. Dependent
-  crates enable `otto/test-support` in `[dev-dependencies]` and take
+  crates enable the `test-support` feature of `otto-assembly` or
+  `otto-controller` in `[dev-dependencies]` and take
   scaffolding from `otto_assembly::fixtures` and, for fixtures that need a
   `Controller`, `otto_controller::fixtures`.
 - `otto-assembly/src/startup.rs` is the shared composition root for the CLI and
@@ -345,9 +346,10 @@ forgetting. See the
 | `builder`, `wiring`, `prompt`, `session_resources`, `task_control`, `approval_review`, `sandbox_runtime`, `sandbox_switch`, `workspace_context` | Building one runnable agent from resolved configuration and what a session owns across runner replacement |
 | `startup`, `boundary`, `storage` | The startup phases, the secret-redaction boundary and the opening of local storage |
 | `mailbox_updates`, `sidecar_mailbox` | The mailbox change signal and the durable mailbox adapter |
+| `clock` | The process monotonic clock behind the active-time limit of a turn budget (`pub(crate)`) |
 | `fixtures`, `faults` | Compiled only for tests or the `fault-injection` feature; production code never imports them. `faults` holds the doubles that need `otto-assembly` modules (`mcp`, `sandbox`: the fault decorators over `otto_mcp::Transport` and the sandbox driver); the rest is the `otto-faults` crate |
 
-`crates/controller/src` holds `Controller` (`lib.rs`) and the modules of the session lifecycle: `approval`, `approval_control`, `otto_tool`, `management`, `task_control`, `task_observer`, `tasks`, `steering`, `wake`, `turn_queue`, `scheduled`, `notices`, `channel`, `session_ops`, `session_delete`, `replacement`, `lifecycle`, `retry_safety`, `fixtures` and others listed in the [crate README](../../crates/controller/README.md).
+`crates/controller/src` holds `Controller` (`lib.rs`) and the modules of the session lifecycle: `approval`, `approval_control`, `otto_tool`, `management`, `task_control`, `task_observer`, `tasks`, `steering`, `wake`, `turn_queue`, `turn_scheduler`, `scheduled`, `notices`, `channel`, `session_ops`, `session_delete`, `replacement`, `lifecycle`, `retry_safety`, `fixtures` and others listed in the [crate README](../../crates/controller/README.md).
 
 `otto-controller` imports `otto-assembly` and `otto-assembly` does not import `otto-controller`. `crates/cli/tests/crate_dependencies.rs` enforces the direction and `crates/controller/tests/faults_boundary.rs` keeps `fixtures` and `faults` out of production code. `otto_tool.rs` and `retry_safety.rs` are in `otto-controller` because `otto_tool` needs `Controller` and `retry_safety` lists the `approval_queue` tool of `otto_tool`.
 

@@ -50,9 +50,9 @@ Canonical targets (see root `Makefile`):
 | `make scripts-test` | Offline Node tests beside scripts |
 | `make license-check` | Rust non-dev dependency license policy |
 | `make code-limits` | File length, line length and file-name limits |
-| `make check` | macOS: code limits, formatting, lint and `check-tests` |
-| `make check-tests` | Native, connector and script tests; diff whitespace check |
-| `make check-linux` | Code limits, formatting, lint, native/connector tests, script/license checks |
+| `make check` | macOS: code limits, formatting, lint (including `lint-encrypted-sessions`) and `check-tests` |
+| `make check-tests` | Native, encrypted-session, connector, script and keychain-acceptance tests; diff whitespace check |
+| `make check-linux` | Code limits, formatting, lint, native, encrypted-session, connector, script and keychain-acceptance tests, license check, diff whitespace check |
 | `make check-fast` | Manual path-selected checks since merge-base with `origin/main` |
 | `make lint-encrypted-sessions test-encrypted-sessions` | Lint and test `otto-session` with the opt-in draft enabled, including integration tests |
 | `make test-keychain-acceptance` | Run the offline Python checks; on macOS also run the Swift state tests and compile the acceptance app (no signing or UI launch) |
@@ -202,11 +202,10 @@ Weeks start on Monday. Git and release tags retain the full history.
 
 ## Releases
 
-`[workspace.package] version` in `Cargo.toml` is shared by `otto-assembly`, `otto-controller`, `otto-core`,
-`otto-fs`, `otto-process`, `otto-random`, `otto-http-transport`, `otto-log`, `otto-herdr`,
-`otto-storage`, `otto-faults`, `otto-session`, `otto-transcript`,
-`otto-http-client`, `otto-http-server`, `otto-acp`, `otto-tui` and `otto-cli`; their `Cargo.lock` entries must match
-(covered by `crates/cli/tests/version.rs`).
+`[workspace.package] version` in `Cargo.toml` is shared by every workspace crate
+(`version.workspace = true`). The `Cargo.lock` entries of the crates that
+`scripts/release.mjs` rewrites must match it (covered by
+`crates/cli/tests/version.rs`).
 Version changes belong **only in release PRs** via `make bump VERSION=X.Y.Z`,
 never feature/fix PRs. Versioning is patch-only in 0.x, even for incompatible
 changes; 1.0.0 is a maintainer decision.

@@ -18,8 +18,8 @@ The [repository rules](../AGENTS.md) apply.
   removing a page; do not add historical placeholder pages.
 - Keep notable changes in the root changelog using
   [the changelog rules](development/workflow.md#changelog).
-- Do not describe `Binding.Observe`, memory
-  backup/restore/verify or `allowed-tools` enforcement as working features.
+- Do not describe `allowed-tools` enforcement as a working feature: the skill
+  loader parses it and enforces nothing.
 - Documentation-only edits need no new tests. Check links, paths, examples
   and Markdown layout, and keep any behavioral descriptions aligned with
   their owning code/tests.

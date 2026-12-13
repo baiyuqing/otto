@@ -24,8 +24,6 @@ changes need no new tests.
   and storage conformance for new implementations and wrappers.
 - Report failures and reruns accurately; distinguish unchanged baseline failures.
   Never weaken safety/validation or delete unrelated assertions to pass a gate.
-- File-memory tests use temporary roots; legacy import tests construct temporary
-  schema-version-2 databases, not real user stores.
 
 ## Encrypted journal process-exit coverage
 
@@ -51,8 +49,9 @@ The `otto-faults` crate provides deterministic seams (fault vocabulary, file,
 publish, SQL and crash doubles, scripted HTTP server); `otto_assembly::faults` adds the
 doubles that need `otto-assembly` modules (`mcp`, `sandbox`: the decorators over `otto_mcp::Transport` and the sandbox driver). Both are test support:
 `otto_assembly::faults` is compiled only for tests or the `fault-injection` feature,
-which also links `otto-faults`; `otto-assembly`, `otto-controller` and the frontend crates also list
-`otto-faults` as a dev-dependency where their tests use it. The crate's self dev-dependency enables it, together
+which also links `otto-faults`; `otto-assembly`, `otto-controller` and the crates whose tests use it (for example
+`otto-session`, `otto-provider`, `otto-mcp` and `otto-subagent`) also list
+`otto-faults` as a dev-dependency. The crate's self dev-dependency enables it, together
 with `test-support` (`otto_assembly::fixtures`: offline configuration, `Builder` and `Shared` on
 temporary directories and the scripted provider server, and `otto_controller::fixtures`: controllers on
 temporary directories and `runtime_session`), for the integration

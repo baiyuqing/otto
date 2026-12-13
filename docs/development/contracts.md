@@ -34,7 +34,7 @@ Approval content is **not secret-scanned**, including titles, reasons, details,
 feedback, review context and reviewer output. It may be displayed/persisted;
 callers must not include real secrets. Structural/size validation, permissions,
 policy and human checkpoints remain enforced. Non-approval secret protections
-are unchanged; `Service::protect_secrets` is a compatibility no-op, not a toggle.
+are unchanged.
 
 `ApprovalSettings { policy, reviewer, revision }` separates sandbox permissions
 from policy. `/permissions manual|auto|yolo` applies presets; `/permissions

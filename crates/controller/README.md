@@ -33,7 +33,7 @@
 ## Useful entry points
 
 - [`src/lib.rs`](src/lib.rs): `Controller`, its admission rule and the module list.
-- [`src/approval.rs`](src/approval.rs): the approval loop of a turn.
+- [`src/approval.rs`](src/approval.rs): the approval loop of a turn and `Controller::resolve_shared_approval`, the shared-record check that `otto serve` and ACP run before they ask a human.
 - [`src/management.rs`](src/management.rs): management commands.
 - [`src/otto_tool.rs`](src/otto_tool.rs): the session-scoped approval control tools.
 - [`tests/definition_parity.rs`](tests/definition_parity.rs): compares the model-visible tool definitions with [`tests/testdata/tool_definitions.jsonl`](tests/testdata/tool_definitions.jsonl).

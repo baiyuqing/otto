@@ -408,7 +408,7 @@ serve 为每个会话建一个 `Controller`（`http-server/src/lib.rs:160` 的 `
 
 把队列、wake 循环和恢复移进 `Controller` 有两个前提。第一，`Controller` 的 `Activity` 只有 Idle、WakeReserved、Active（`app/lifecycle.rs:5-9`），审批等待期间会释放准入，前端则在整个 turn 期间保持忙碌，所以需要新增一个整 turn 状态。第二，上表每一行都要选定一种策略，至少一个前端的行为会改变。
 
-结论：不执行“server 改用 `Controller`”，otto-http-server 判为内聚。可选的小改动是给 `Controller` 加一个共享审批检查方法，供上面两处调用。统一 serve 与 ACP 的队列、wake 循环和恢复需要单独的设计。两处文档已过时：`application/src/app/mod.rs:3` 写着 “a later TUI”，`docs/code-organization.md` 写着 http-server 只依赖 otto-application 和 otto-core。
+结论：不执行“server 改用 `Controller`”，otto-http-server 判为内聚。可选的小改动是给 `Controller` 加一个共享审批检查方法，供上面两处调用。该改动已于 2026-12-13 完成，方法为 `Controller::resolve_shared_approval`，提交为 0c648f17。统一 serve 与 ACP 的队列、wake 循环和恢复需要单独的设计。两处文档已过时：`application/src/app/mod.rs:3` 写着 “a later TUI”，`docs/code-organization.md` 写着 http-server 只依赖 otto-application 和 otto-core。
 
 #### 调查 B：compaction 可以拆出，但循环不能只依赖一个小 trait
 

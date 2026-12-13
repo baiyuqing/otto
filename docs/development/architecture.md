@@ -256,6 +256,8 @@ through `approval::RevocableApprovals`, which `otto-shell-tool` implements.
   built for it and the admission rule that lets one operation touch them at a
   time. It also owns the use cases the frontends share: approvals, management
   commands, task control, scheduled prompts and the durable turn queue.
+  `otto serve` and ACP call `Controller::resolve_shared_approval` to look up
+  and wait on the shared approval record before they ask a human.
 
 Dependency inside the layer: `otto-controller` depends on `otto-assembly`, and
 `otto-assembly` does not import `otto-controller`. The public API of both

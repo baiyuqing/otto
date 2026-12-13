@@ -84,21 +84,14 @@ has no compatibility layer either. The plugin protocol version stays 1.
 | Reviewed-changes mode | `AuthorizationMode`, the reviewed branch of the client's authorization check, and `Client::new` without a grant. `Client::new(service, grant)` always carries a `LearningGrant`, and `Client::with_learning` is removed. The grant of a plugin source is unchanged. |
 | Embedding API | `MemoryExtension` (`crates/otto-runtime/src/runtime/wiring.rs`), the `memory_extension` parameter of `otto_app::run::run_process` and of the startup composition (`ComposeOptions`), and `otto_app::run::run_with_extensions`. The injection that tests need moved to `otto_runtime::fixtures::memory_injection`, which exists only under `cfg(test)` or the `test-support` feature. |
 | Evaluation | The specification `2026-11-06-memory-retraction-eval.md`. The `otto-eval` crate it described was removed earlier. |
+| Organization scope | `MemoryContext.organization_id`, `MemoryRef.organization_id`, `ScopeNamespace::Organization`, the organization validation in `Scope::validate`, `Client::remember_organization_human`, `MemoryInjection::with_organization`, the organization scope of the memory context built in `memory_binding.rs`, `/remember --scope organization` (now a usage error), and the value `organization` in the tool schemas, tool descriptions and system prompt memory section. Only the removed `MemoryExtension` set an organization. |
+| Archive-only observe | `ObserveMode` (both variants, so the `mode` field of `ObserveRequest` is gone), `Effect::StoreEvidence` and the archive-only branch of `Client::observe`. `observe` always requires the learning grant. |
+| Provider shutdown flag | `Client::with_provider_shutdown` and the `provider_shutdown` field. `Client::close` always closes the service once. The plugin memory service does not override `MemoryService::close`, so for a plugin source the call is the trait default, which does nothing, and `Client::close` is not called outside tests. |
+| Help text | The line `otto eval memory-retraction` in `otto --help`. |
 
 Kept, with the reason:
 
-- `Effect::StoreEvidence` and `ObserveMode::ArchiveOnly`: the client still
-  admits an archive-only `observe` request to a service whose capability lists
-  exactly that effect. No production code sends an archive-only request, so
-  this path has no production caller and is a candidate for a later removal.
 - `Capability.idempotent` and `Capability.conditional_updates`: declared
   guarantees that the contract keeps, although no Otto code reads them yet.
 - `Receipt`, `Completion`, `Visibility`, `Admission` and `ItemState`: receipts
   of `observe`, `remember` and `forget` still carry them.
-- `Client::with_provider_shutdown`: used by tests only. The plugin source
-  has no shutdown to assign.
-- Organization scope (`MemoryContext.organization_id`,
-  `Client::remember_organization_human`, `/remember --scope organization`):
-  the only way to set an organization was the removed `MemoryExtension`, so no
-  production path reaches it now. It was outside the decision and stays until
-  the owner decides.

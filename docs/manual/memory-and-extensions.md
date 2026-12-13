@@ -126,11 +126,14 @@ Stdout is one JSON object, `{"result":{...}}` or `{"error":{"kind":"unavailable"
   `observe`, `remember`, `forget`, `inspect`, `lifecycle`. The protocol has no
   `feedback`, `prepare`, `apply` or `operation_status` operation, and a
   description that declares one fails validation. A description lists at most
-  6 capabilities, one per operation.
+  6 capabilities, one per operation. A capability effect is `change_memory`
+  or `background_evolution`. The removed effect `store_evidence` fails
+  validation, and `observe` requests carry no `mode` field.
 - `request` and `result` are the JSON forms of the request and result types in
   `crates/otto-core/src/memory/memory_types.rs`, for example `RecallRequest`
-  and `RecallResult`, `RememberRequest` and `Receipt`. Unknown output fields
-  fail.
+  and `RecallResult`, `RememberRequest` and `Receipt`. A top-level key other
+  than `result` or `error` fails. Unknown fields inside a result, such as the
+  removed `organization_id` of a memory reference, are ignored.
 - `error.kind` is one of `invalid_input`, `unauthorized`, `unsupported`,
   `conflict`, `rejected`, `unavailable`, `rate_limited`, `outcome_unknown`,
   `canceled`, `closed`. Otto shows its fixed message for the kind, never plugin
@@ -171,7 +174,7 @@ The result is:
 #### Turn observation
 
 After the `turn_end` hook, Otto sends the turn's messages (the `turn.messages`
-set of [hook protocol v1](extensions.md#hook-protocol-v1)) to `observe` with mode `learn`:
+set of [hook protocol v1](extensions.md#hook-protocol-v1)) to `observe`:
 
 - One observation per `text`, `tool_call` and `tool_result` block. Text
   content is the text; a tool call is the JSON text `{"id","name","arguments"}`;

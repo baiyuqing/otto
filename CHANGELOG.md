@@ -21,6 +21,17 @@ See the [user manual](docs/user-manual.md) for current behavior and the
     removed, together with `run_with_extensions` and the `MemoryExtension`
     type. A host can no longer embed a memory service. Memory comes only from
     `[memory] backend = "plugin:<package>"`.
+  - The organization scope is removed. `/remember --scope organization` is a
+    usage error (only `user` and `workspace` remain), the `memory_search`,
+    `remember` and `forget` tools no longer accept `organization` as a scope
+    value, and Otto no longer sends `organization_id` to a memory plugin. A
+    plugin that returns `organization_id` in a memory reference keeps working,
+    because Otto ignores it.
+  - The capability effect `store_evidence` and the `mode` field of `observe`
+    requests are removed. A description that declares `store_evidence` fails
+    validation, and `observe` requests no longer carry `mode` (it was always
+    `learn`).
+  - `otto --help` no longer lists `otto eval memory-retraction`.
 
 - The sandbox now withholds more environment variables that are likely to hold
   a secret. A sandboxed command no longer receives a variable whose name ends

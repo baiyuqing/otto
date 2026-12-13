@@ -57,6 +57,15 @@ receipt field `operation_ref` were removed with them. A plugin that still
 sends these three fields keeps working, because Otto ignores unknown fields in
 these objects.
 
+Later on 2026-12-13 the owner removed the organization scope. Otto no longer
+sends `organization_id` in `MemoryContext` or `MemoryRef`, and a plugin that
+returns it in a memory reference has it ignored. The capability effect
+`store_evidence` and the `mode` field of `observe` requests are removed too: a
+description that declares `store_evidence` fails validation, and `observe`
+requests are always for delegated learning and carry no `mode`. The
+scope-filter value `organization` of `recall` is no longer accepted from the
+model.
+
 ## Authority and downgrade boundary
 
 Selecting the source in user/managed configuration grants delegated learning

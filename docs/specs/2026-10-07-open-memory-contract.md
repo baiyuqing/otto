@@ -9,10 +9,11 @@ Git history; examples below describe consumer boundaries, not supported
 third-party provider integrations.
 
 Revision of 2026-12-13: the owner removed the reviewed-changes mode, the
-`prepare`, `apply`, `operation_status` and `feedback` operations, and the
+`prepare`, `apply`, `operation_status` and `feedback` operations, the
 embedding API (`MemoryExtension`, `embed::OttoBuilder::memory_service`, the
-`memory_extension` parameter of `otto_app::run`), because no production caller
-used them. See the
+`memory_extension` parameter of `otto_app::run`), the organization scope, the
+archive-only observe mode with the effect `store_evidence`, and the optional
+provider shutdown of the client, because no production caller used them. See the
 [removal record](2026-12-12-remove-builtin-memory-store.md#follow-up-removals-2026-12-13).
 
 ## Objective and decisions
@@ -60,8 +61,8 @@ declarations alone never create a user-facing or model-callable capability.
 `observe`, `remember` and `lifecycle` have different meanings:
 
 - `observe` submits evidence, including messages, tool outcomes or completed
-  task events. A service may archive it, learn from it, or support only one of
-  those effects. An archive-only request cannot silently trigger learning.
+  task events, for delegated learning. The host checks the learning grant
+  before every `observe` request, and the request has no archive-only mode.
 - `remember` submits an explicit content or correction intent. It is not a
   promise that only one existing item changes: an implementation may reconcile
   related items if that effect is authorized and declared.
@@ -108,7 +109,7 @@ source. Tests inject a fake service through
 | Value | Contract |
 | --- | --- |
 | Service identity | Stable logical instance identity and contract version; no credentials or transport addresses |
-| Capability | Supported operation and effects; available modes, target forms, preconditions, retry and completion guarantees |
+| Capability | Supported operation and effects; target forms, preconditions, retry and completion guarantees |
 | Memory context | Host-established principal, authorized scopes, workspace/session/task identity and caller origin |
 | Observation | Stable event ID, content, source reference, role/origin, occurrence time and host trust classification |
 | Memory reference | Service-owned opaque ID, bound to the service instance and scope; revision is optional and opaque |
@@ -137,8 +138,8 @@ learning does not approve every derived item as a standing instruction.
 
 ## Authorization and effects
 
-The service description declares whether each operation stores evidence,
-changes semantic memory, or authorizes continuing background evolution.
+The service description declares whether each operation changes semantic
+memory or authorizes continuing background evolution.
 Otto checks these effects before submitting a request.
 
 ### Delegated learning
@@ -190,8 +191,8 @@ preserves references to accepted work whose completion is still pending or
 unknown; it does not promise to cancel remote background processing.
 
 Service idempotency claims do not silently enable retries. Closing the client
-releases only the client unless the host assigned provider shutdown to it, in
-which case close reports the provider's actual shutdown result.
+closes the service once and reports the service's actual shutdown result. The
+client is the only holder of its service.
 
 ## Forgetting
 

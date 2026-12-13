@@ -7,10 +7,11 @@ use std::sync::Arc;
 
 use otto_agent::memory::{MemoryError, MemoryRecall, RecallRequest, RecallResult, Record, Scope};
 use otto_agent::{Agent, Options};
-use otto_assembly::builder::{SessionHandle, SharedSession};
+use otto_assembly::builder::SharedSession;
 use otto_assembly::fixtures::scripted_provider::{NoTools, Script, serve_trusted, text_reply};
 use otto_core::model::{Block, FinishReason, Message, Role};
 use otto_provider::openaicompat;
+use otto_session::SessionHandle;
 use otto_session::Store;
 use otto_transcript::{
     CompactionCheckpoint, CompactionDetails, MemoryRecordRef, MemoryReferenceCoverage, Session,

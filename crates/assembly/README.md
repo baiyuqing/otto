@@ -6,7 +6,7 @@
 
 | Module | Contents |
 | --- | --- |
-| `builder` | `Builder`, `Shared`, `Runner` and `SharedSession`, and a re-export of `otto_session::SessionHandle`: the construction of a runner (provider client, tool registry, hooks, prompt) from a resolved `Runtime` |
+| `builder` | `Builder`, `Shared`, `Runner` and `SharedSession`: the construction of a runner (provider client, tool registry, hooks, prompt) from a resolved `Runtime` |
 | `startup` | The startup phases: environment capture, layered configuration, the redaction boundary, storage, workspace, sandbox and memory service. `otto_cli::run` and `otto serve` call them in order |
 | `wiring` | Memory, skills, plugins and sub-agents wired into one runner build |
 | `sandbox_runtime`, `sandbox_switch` | Opening the process sandbox, the `[sandbox]` reloader and the switch the bash tool captures |

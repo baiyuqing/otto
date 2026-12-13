@@ -41,7 +41,7 @@ use otto_deadline::{Control, Deadline};
 use otto_file_tools::{edit, read, write};
 use otto_provider::openaicompat::Client;
 use otto_sandbox::CommandExecutor;
-pub use otto_session::SessionHandle;
+use otto_session::SessionHandle;
 #[cfg(test)]
 use otto_session::Store;
 use otto_session::failover;

@@ -36,10 +36,12 @@ newer toolchain with `make connect-build GO=<path to go1.27.5>/bin/go`.
 ```bash
 make connect-build                 # writes target/otto-connect
 export OTTO_CONNECT_TELEGRAM_TOKEN=<bot token from @BotFather>   # for [telegram]
-target/otto-connect [--config PATH]
+target/otto-connect [--config PATH] [--log-level debug|info|warn|error]
 ```
 
-`otto-connect` runs in the foreground and logs to stderr. `SIGINT` or
+`otto-connect` runs in the foreground and logs to stderr. `--log-level`
+(default `info`) sets the lowest level that is written. An unknown value exits
+with status 2 and an error that lists the four values. `SIGINT` or
 `SIGTERM` sends `session/cancel` for every running prompt, stops polling
 Telegram, closes the agent's stdin, and kills the agent if it has not exited
 5 s later. Otto stops its running commands and MCP servers when its input
@@ -96,8 +98,8 @@ listen = "127.0.0.1:9465"          # the default; "" turns the endpoint off
 - Log lines contain chat ids, sender ids, and errors. The connector does not
   log message text. The lines that `otto acp` writes to its own stderr are
   logged at debug level (`agent stderr: ...`) because they can hold paths,
-  provider error bodies and prompt fragments, and the connector has no log
-  level setting, so they are not written. When the agent exits during a turn,
+  provider error bodies and prompt fragments. With the default `--log-level
+  info` they are not written, and `--log-level debug` writes them. When the agent exits during a turn,
   its last 20 stderr lines are logged at warn level as `chat_agent_exited` and
   are never sent to the chat. See [Logs, metrics, and request correlation](observability.md#logs-metrics-and-request-correlation).
 

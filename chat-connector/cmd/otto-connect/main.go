@@ -31,14 +31,39 @@ func main() {
 	}
 }
 
+var logLevelNames = []string{"debug", "info", "warn", "error"}
+
+// parseLogLevel maps a -log-level value to a slog level. An empty value is
+// info. Any other value than debug, info, warn or error is an error that lists
+// the valid values.
+func parseLogLevel(name string) (slog.Level, error) {
+	switch name {
+	case "debug":
+		return slog.LevelDebug, nil
+	case "", "info":
+		return slog.LevelInfo, nil
+	case "warn":
+		return slog.LevelWarn, nil
+	case "error":
+		return slog.LevelError, nil
+	}
+	return slog.LevelInfo, fmt.Errorf("invalid -log-level %q: valid values are %s", name, strings.Join(logLevelNames, ", "))
+}
+
 func run() error {
 	home, err := os.UserHomeDir()
 	if err != nil {
 		return err
 	}
 	configPath := flag.String("config", filepath.Join(home, ".config", "otto", "connect.toml"), "path of connect.toml")
+	logLevel := flag.String("log-level", "info", "log level: "+strings.Join(logLevelNames, ", "))
 	flag.Parse()
-	slog.SetDefault(slog.New(slog.NewTextHandler(os.Stderr, nil)))
+	level, err := parseLogLevel(*logLevel)
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "otto-connect:", err)
+		os.Exit(2)
+	}
+	slog.SetDefault(slog.New(slog.NewTextHandler(os.Stderr, &slog.HandlerOptions{Level: level})))
 
 	cfg, err := config.Load(*configPath)
 	if err != nil {

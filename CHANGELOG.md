@@ -81,6 +81,10 @@ See the [user manual](docs/user-manual.md) for current behavior and the
     closes the agent's input, gives Otto 5 s to stop them, and kills the agent
     only if it is still running. This replaces the earlier 10 s wait on
     shutdown.
+  - `otto-connect` has a `--log-level` flag (`debug`, `info`, `warn` or
+    `error`, default `info`). `--log-level debug` writes the `otto acp` stderr
+    lines, which are logged at debug level. An unknown value exits with status 2
+    and lists the valid values.
 - ACP: queued prompts that `session/load` restores now run when the token
   budget withholds the wake turn. They used to wait indefinitely.
 - ACP: `session/load` restores every saved queued prompt. Before, prompts

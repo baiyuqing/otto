@@ -64,3 +64,30 @@ func TestServeMetricsBusyPortLogsAndReturns(t *testing.T) {
 		}
 	}
 }
+
+func TestParseLogLevel(t *testing.T) {
+	valid := map[string]slog.Level{
+		"debug": slog.LevelDebug,
+		"info":  slog.LevelInfo,
+		"warn":  slog.LevelWarn,
+		"error": slog.LevelError,
+		"":      slog.LevelInfo,
+	}
+	for name, want := range valid {
+		got, err := parseLogLevel(name)
+		if err != nil || got != want {
+			t.Errorf("parseLogLevel(%q) = %v, %v; want %v, nil", name, got, err, want)
+		}
+	}
+	for _, name := range []string{"trace", "INFO", "warning"} {
+		_, err := parseLogLevel(name)
+		if err == nil {
+			t.Fatalf("parseLogLevel(%q) returned no error", name)
+		}
+		for _, v := range []string{"debug", "info", "warn", "error"} {
+			if !strings.Contains(err.Error(), v) {
+				t.Errorf("error %q does not list %q", err, v)
+			}
+		}
+	}
+}

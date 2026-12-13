@@ -38,10 +38,10 @@ use tokio_util::sync::CancellationToken;
 
 use crate::deadline::{Control, Deadline};
 use crate::failover;
-use crate::provider::openaicompat::Client;
 use crate::skill::Catalog;
 use crate::tool::registry::Registry;
 use crate::tool::{Tool, bash, edit, models, read, write};
+use otto_provider::openaicompat::Client;
 use otto_sandbox::CommandExecutor;
 use otto_sandbox::workspace::confined::Workspace;
 pub use otto_session::SessionHandle;
@@ -176,12 +176,12 @@ pub enum ProviderClient {
         cancellation_grace: Duration,
     },
     Claude {
-        client: Arc<crate::provider::claude::Client>,
+        client: Arc<otto_provider::claude::Client>,
         timeout: Option<Duration>,
         cancellation_grace: Duration,
     },
     ChatGpt {
-        client: Arc<crate::provider::chatgpt::Client>,
+        client: Arc<otto_provider::chatgpt::Client>,
         timeout: Option<Duration>,
         cancellation_grace: Duration,
     },
@@ -315,7 +315,7 @@ pub struct Shared {
     /// The captured `~/.otto/auth/chatgpt.json`.
     pub auth_path: String,
     /// The captured credentials, valid only when loaded is true.
-    pub auth_credentials: crate::auth::Credentials,
+    pub auth_credentials: otto_provider::auth::Credentials,
     pub auth_credentials_loaded: bool,
     /// Process-wide append-only token usage storage. `None` keeps usage
     /// collection from affecting an otherwise usable runtime.
@@ -609,25 +609,25 @@ pub fn validate_session_workspace(session_workspace: &str, workspace: &str) -> R
 /// The ChatGPT provider client for the signed-in credentials at `path`.
 fn chatgpt_client(
     path: &str,
-    credentials: &crate::auth::Credentials,
+    credentials: &otto_provider::auth::Credentials,
     loaded: bool,
-) -> Result<crate::provider::chatgpt::Client, String> {
+) -> Result<otto_provider::chatgpt::Client, String> {
     if !loaded {
-        return Err(crate::auth::AuthError::NoCredentials.to_string());
+        return Err(otto_provider::auth::AuthError::NoCredentials.to_string());
     }
     let path = path.trim();
     if path.is_empty() {
-        return Err(crate::auth::AuthError::CredentialsUnavailable.to_string());
+        return Err(otto_provider::auth::AuthError::CredentialsUnavailable.to_string());
     }
     // `build_runner` has no token to pass, so the source gets a fresh
     // never-cancelled base and every request still aborts on the per-call token
     // the agent hands `Provider::complete`.
-    let tokens = crate::auth::token::TokenSource::new(
+    let tokens = otto_provider::auth::token::TokenSource::new(
         credentials.clone(),
         std::path::PathBuf::from(path),
         tokio_util::sync::CancellationToken::new(),
     );
-    Ok(crate::provider::chatgpt::Client::new(
+    Ok(otto_provider::chatgpt::Client::new(
         tokens,
         &credentials.account_id,
     ))

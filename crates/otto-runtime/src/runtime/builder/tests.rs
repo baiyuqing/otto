@@ -41,7 +41,7 @@ fn shared_with_no_session(root: &Path, no_session: bool) -> Arc<Shared> {
         sandbox_driver_override: None,
         explicit_config: false,
         auth_path: String::new(),
-        auth_credentials: crate::auth::Credentials::default(),
+        auth_credentials: otto_provider::auth::Credentials::default(),
         auth_credentials_loaded: false,
         usage: None,
         task_recorder: None,

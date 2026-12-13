@@ -20,7 +20,7 @@ use otto_config::{
 };
 use tokio_util::sync::CancellationToken;
 
-use crate::auth::{CapturedAuth, capture_auth_credentials};
+use otto_provider::auth::{CapturedAuth, capture_auth_credentials};
 use otto_sandbox::direct::DirectDriver;
 use otto_sandbox::environment::{EnvironmentOptions, EnvironmentSnapshot, resolve_environment};
 use otto_sandbox::{Executor, FilesystemMode, NetworkMode, Policy};

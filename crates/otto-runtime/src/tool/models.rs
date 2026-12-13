@@ -14,7 +14,7 @@ use tokio_util::sync::CancellationToken;
 
 use super::result::decode_strict_json;
 use super::{CONTEXT_CANCELED, Tool, definition, error_result, text_result};
-use crate::provider::openaicompat::Client;
+use otto_provider::openaicompat::Client;
 
 const DESCRIPTION: &str = "List this session's provider model catalog before choosing a model id \
     for a reply, config, or agent call; never invent IDs. Returns complete \
@@ -58,14 +58,14 @@ impl ListModelsTool {
         }
     }
 
-    pub fn claude(client: Arc<crate::provider::claude::Client>, max_output: usize) -> Self {
+    pub fn claude(client: Arc<otto_provider::claude::Client>, max_output: usize) -> Self {
         Self {
             client: CatalogClient::Claude(client),
             max_output,
         }
     }
 
-    pub fn chatgpt(client: Arc<crate::provider::chatgpt::Client>, max_output: usize) -> Self {
+    pub fn chatgpt(client: Arc<otto_provider::chatgpt::Client>, max_output: usize) -> Self {
         Self {
             client: CatalogClient::ChatGpt(client),
             max_output,
@@ -75,11 +75,11 @@ impl ListModelsTool {
 
 enum CatalogClient {
     Compat(Arc<Client>),
-    Claude(Arc<crate::provider::claude::Client>),
-    ChatGpt(Arc<crate::provider::chatgpt::Client>),
+    Claude(Arc<otto_provider::claude::Client>),
+    ChatGpt(Arc<otto_provider::chatgpt::Client>),
 }
 
-fn render(catalog: &crate::provider::catalog::ModelCatalog, max: usize) -> String {
+fn render(catalog: &otto_provider::catalog::ModelCatalog, max: usize) -> String {
     let mut lines = Vec::new();
     for model in &catalog.models {
         let mut line = model.id.clone();
@@ -221,7 +221,7 @@ mod tests {
 
     #[tokio::test]
     async fn chatgpt_tool_lists_subscription_catalog_metadata() {
-        use crate::auth::{Credentials, token::TokenSource};
+        use otto_provider::auth::{Credentials, token::TokenSource};
         let base_url = serve(200, r#"{"models":[{"slug":"fixture-codex","input_modalities":["text"],"display_name":"Fixture model","supported_in_api":false}]}"#).await;
         let tokens = TokenSource::new(
             Credentials {
@@ -243,7 +243,7 @@ mod tests {
         )
         .unwrap();
         let client =
-            crate::provider::chatgpt::Client::new_trusted(&endpoint, tokens, "fixture-account");
+            otto_provider::chatgpt::Client::new_trusted(&endpoint, tokens, "fixture-account");
         let result = run(
             &ListModelsTool::chatgpt(Arc::new(client), MAX_OUTPUT_BYTES),
             "{}",
@@ -260,7 +260,7 @@ mod tests {
 
     #[test]
     fn truncation_preserves_complete_ids_and_is_explicit() {
-        use crate::provider::catalog::{CatalogModel, ModelCatalog};
+        use otto_provider::catalog::{CatalogModel, ModelCatalog};
         let catalog = ModelCatalog {
             models: (0..30)
                 .map(|i| CatalogModel {

@@ -12,8 +12,8 @@ use otto_core::session::{
     CompactionCheckpoint, CompactionDetails, MemoryRecordRef, MemoryReferenceCoverage, Session,
     encode_memory_recall,
 };
+use otto_provider::openaicompat;
 use otto_runtime::fixtures::scripted_provider::{NoTools, Script, serve_trusted, text_reply};
-use otto_runtime::provider::openaicompat;
 use otto_runtime::runtime::builder::{SessionHandle, SharedSession};
 use otto_session::Store;
 use tokio_util::sync::CancellationToken;

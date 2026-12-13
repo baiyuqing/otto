@@ -8,7 +8,6 @@ pub const VERSION: &str = concat!(env!("CARGO_PKG_VERSION"), "+", env!("OTTO_BUI
 
 pub mod app;
 pub mod approval;
-pub mod auth;
 pub mod config;
 pub mod deadline;
 pub mod delivery;
@@ -22,7 +21,6 @@ pub mod fixtures;
 pub mod mcp;
 pub mod memory;
 pub mod plugin;
-pub mod provider;
 mod random;
 pub mod runtime;
 pub mod schedule;

@@ -339,17 +339,17 @@ async fn create_session_with_failover_disabled_creates_no_lease_directory() {
 
 #[test]
 fn the_chatgpt_client_needs_loaded_credentials_and_a_path() {
-    let stored = crate::auth::Credentials {
+    let stored = otto_provider::auth::Credentials {
         account_id: "acct-1".to_owned(),
-        ..crate::auth::Credentials::default()
+        ..otto_provider::auth::Credentials::default()
     };
     assert_eq!(
         chatgpt_client("/tmp/x.json", &stored, false).err(),
-        Some(crate::auth::AuthError::NoCredentials.to_string())
+        Some(otto_provider::auth::AuthError::NoCredentials.to_string())
     );
     assert_eq!(
         chatgpt_client("   ", &stored, true).err(),
-        Some(crate::auth::AuthError::CredentialsUnavailable.to_string())
+        Some(otto_provider::auth::AuthError::CredentialsUnavailable.to_string())
     );
     assert!(chatgpt_client("/tmp/x.json", &stored, true).is_ok());
 }

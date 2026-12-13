@@ -28,4 +28,6 @@ tokio-util = { version = "0.7.20", default-features = false }
 
 # tokio is the test runtime only.
 [dev-dependencies]
+# The Claude request encoder for the cache-prefix test (`run_tests/claude_cache_prefix.rs`).
+otto-provider.workspace = true
 tokio = { workspace = true, features = ["macros", "rt"] }

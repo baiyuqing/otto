@@ -283,10 +283,10 @@ async fn chatgpt_stream_recovery_completes_child_and_persists_safe_attempt_facts
         std::slice::from_ref(&origin),
     )
     .expect("test-owned HTTP endpoint");
-    config.provider = Arc::new(crate::provider::chatgpt::Client::new_trusted(
+    config.provider = Arc::new(otto_provider::chatgpt::Client::new_trusted(
         &endpoint,
-        crate::auth::token::TokenSource::new(
-            crate::auth::Credentials {
+        otto_provider::auth::token::TokenSource::new(
+            otto_provider::auth::Credentials {
                 access_token: "test-token".into(),
                 ..Default::default()
             },

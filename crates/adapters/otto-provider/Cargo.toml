@@ -1,0 +1,45 @@
+[package]
+name = "otto-provider"
+edition.workspace = true
+version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[features]
+# Test-only constructors (`Client::with_missing_credential`, `with_hosted_web_search`,
+# `with_catalog_cache`, the loopback-origin builders) for the tests of dependent
+# crates. Off in every shipped build.
+test-support = []
+
+[dependencies]
+otto-config.workspace = true
+otto-core.workspace = true
+otto-http-transport.workspace = true
+async-trait.workspace = true
+base64.workspace = true
+chrono = { workspace = true, features = ["clock", "std"] }
+futures-util.workspace = true
+getrandom.workspace = true
+hex.workspace = true
+nix.workspace = true
+regex.workspace = true
+reqwest.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+sha2.workspace = true
+thiserror.workspace = true
+tokio = { workspace = true, features = ["rt-multi-thread", "macros", "io-util", "time", "sync", "fs", "net"] }
+tokio-util.workspace = true
+
+[dev-dependencies]
+# Loopback origin servers for the client tests.
+otto-faults.workspace = true
+# `Agent` over the ChatGPT client in the retry tests.
+otto-agent.workspace = true
+tempfile.workspace = true
+url.workspace = true
+# `start_paused` drives the retry backoff without real waits.
+tokio = { workspace = true, features = ["test-util", "net"] }

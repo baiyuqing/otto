@@ -403,11 +403,11 @@ fn resolve_api_key(env: &HashMap<String, String>, api_key_env: &str) -> String {
     String::new()
 }
 
-/// Re-implements `otto_runtime::provider::openaicompat::normalize_base_url` on the
+/// Re-implements `otto_provider::openaicompat::normalize_base_url` on the
 /// `url` crate.
 ///
 /// ponytail: this duplicates (rather than calls)
-/// `otto_runtime::provider::openaicompat::normalize_base_url`, because otto-core cannot
+/// `otto_provider::openaicompat::normalize_base_url`, because otto-core cannot
 /// depend on the native `otto-runtime` crate that owns it. The tests below pin every
 /// accepted and rejected form, so the two implementations stay in sync.
 pub(super) fn normalize_base_url(base_url: &str) -> Result<String, &'static str> {

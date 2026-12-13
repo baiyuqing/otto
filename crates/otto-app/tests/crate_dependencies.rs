@@ -32,6 +32,7 @@ const LAYERS: &[(&str, u8)] = &[
     ("otto-storage", 1),
     ("otto-herdr", 2),
     ("otto-log", 2),
+    ("otto-provider", 2),
     ("otto-serve-protocol", 2),
     ("otto-session", 3),
     ("otto-sandbox", 4),

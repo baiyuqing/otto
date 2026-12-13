@@ -60,7 +60,7 @@ async fn mcp_login(
         url,
         client_id: oauth_client_id.as_deref(),
         scopes: oauth_scopes,
-        ports: &otto_runtime::auth::oauth::LOOPBACK_PORTS,
+        ports: &otto_provider::auth::oauth::LOOPBACK_PORTS,
         token_path: &token_path,
     };
     let result = otto_runtime::mcp::oauth::login(request, cancel, &opener).await;

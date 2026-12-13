@@ -2,7 +2,7 @@
 //! though each turn adds a request-local memory message and a live tool-result overlay.
 
 use super::*;
-use otto_core::claude::protocol::build_request;
+use otto_provider::codec::claude::protocol::build_request;
 use serde_json::Value;
 
 /// Serialized Claude body of every ordinary provider request, in call order.

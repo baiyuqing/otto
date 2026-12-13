@@ -20,7 +20,7 @@ fault-injection = ["dep:otto-faults"]
 # `otto_faults::http`. It also turns on the test accessors of `otto-session`
 # (`Lease::for_test`, `Store::hold_state_for_test`) and of `otto-sandbox`
 # (`seatbelt::driver::skip_seatbelt_test`).
-test-support = ["fault-injection", "otto-session/test-support", "otto-sandbox/test-support"]
+test-support = ["fault-injection", "otto-session/test-support", "otto-sandbox/test-support", "otto-provider/test-support"]
 
 [dependencies]
 # Static shell analysis for approval rules and review facts (`approval::shell`).
@@ -39,6 +39,7 @@ otto-http-transport.workspace = true
 hex.workspace = true
 getrandom.workspace = true
 otto-sandbox.workspace = true
+otto-provider.workspace = true
 otto-session.workspace = true
 otto-storage.workspace = true
 # Test support; linked only through the `fault-injection` feature.

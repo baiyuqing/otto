@@ -24,9 +24,7 @@ const LAYERS: &[(&str, &[&str])] = &[
     ("persistence", &["usage", "random", "deadline"]),
     (
         "capability",
-        &[
-            "auth", "provider", "config", "tool", "mcp", "skill", "memory", "approval",
-        ],
+        &["config", "tool", "mcp", "skill", "memory", "approval"],
     ),
     (
         "orchestration",

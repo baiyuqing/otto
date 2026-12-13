@@ -227,7 +227,7 @@ fn recovery_test_builder(root: &Path) -> (Builder, Runtime, ProviderClient, Cata
         ..Runtime::default()
     };
     let client = ProviderClient::Compat {
-        client: Arc::new(crate::provider::openaicompat::Client::new(
+        client: Arc::new(otto_provider::openaicompat::Client::new(
             &runtime.base_url,
             "test-key",
         )),

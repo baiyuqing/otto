@@ -281,7 +281,7 @@ impl Builder {
         } else if runtime.provider_type == otto_config::PROVIDER_CLAUDE {
             ProviderClient::Claude {
                 client: {
-                    let client = crate::provider::claude::Client::new_trusted(
+                    let client = otto_provider::claude::Client::new_trusted(
                         runtime
                             .endpoint
                             .as_ref()

@@ -10,7 +10,6 @@
 
 pub mod memory_injection;
 pub mod plugin_package;
-pub mod provider_http;
 pub mod runtime_session;
 pub mod scripted_provider;
 pub mod subagent_doubles;
@@ -173,7 +172,7 @@ pub fn builder(workspace_root: &Path, session_root: &Path) -> Builder {
         sandbox_driver_override: None,
         explicit_config: false,
         auth_path: String::new(),
-        auth_credentials: crate::auth::Credentials::default(),
+        auth_credentials: otto_provider::auth::Credentials::default(),
         auth_credentials_loaded: false,
         usage: None,
         task_recorder: None,
@@ -232,7 +231,7 @@ pub fn shared_with_offline_sandbox(root: &Path) -> Arc<Shared> {
         sandbox_driver_override: None,
         explicit_config: false,
         auth_path: String::new(),
-        auth_credentials: crate::auth::Credentials::default(),
+        auth_credentials: otto_provider::auth::Credentials::default(),
         auth_credentials_loaded: false,
         usage: None,
         task_recorder: None,
@@ -268,7 +267,7 @@ pub fn shared_with_sandbox_driver_override(root: &Path, driver: &str) -> Arc<Sha
         sandbox_driver_override: Some(driver.to_string()),
         explicit_config: false,
         auth_path: String::new(),
-        auth_credentials: crate::auth::Credentials::default(),
+        auth_credentials: otto_provider::auth::Credentials::default(),
         auth_credentials_loaded: false,
         usage: None,
         task_recorder: None,

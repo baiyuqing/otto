@@ -12,10 +12,10 @@ use axum::http::{HeaderMap, StatusCode};
 use axum::response::Response;
 use serde::{Deserialize, Serialize};
 
+use otto_provider::openaicompat::Client as OpenAiClient;
 use otto_runtime::config::{
     self as native, ModelChange, ModelChangeError, ModelField, ProviderField, ProviderType,
 };
-use otto_runtime::provider::openaicompat::Client as OpenAiClient;
 
 use super::{Server, error_response, json_response};
 
@@ -238,7 +238,7 @@ pub async fn models(
     };
     let cancel = tokio_util::sync::CancellationToken::new();
     let result = if runtime.provider_type == otto_config::PROVIDER_CLAUDE {
-        otto_runtime::provider::claude::Client::new(
+        otto_provider::claude::Client::new(
             &runtime.base_url,
             &runtime.api_key,
             &runtime.api_version,

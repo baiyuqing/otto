@@ -1956,6 +1956,7 @@ dependencies = [
  "async-trait",
  "chrono",
  "otto-core",
+ "otto-provider",
  "serde",
  "serde_json",
  "sha2",
@@ -1992,6 +1993,7 @@ dependencies = [
  "otto-http-transport",
  "otto-log",
  "otto-process",
+ "otto-provider",
  "otto-runtime",
  "otto-sandbox",
  "otto-serve-protocol",
@@ -2116,6 +2118,7 @@ dependencies = [
  "otto-http-transport",
  "otto-log",
  "otto-process",
+ "otto-provider",
  "otto-runtime",
  "otto-sandbox",
  "otto-serve-protocol",
@@ -2164,6 +2167,34 @@ dependencies = [
 ]
 
 [[package]]
+name = "otto-provider"
+version = "0.5.0"
+dependencies = [
+ "async-trait",
+ "base64",
+ "chrono",
+ "futures-util",
+ "getrandom 0.3.4",
+ "hex",
+ "nix",
+ "otto-agent",
+ "otto-config",
+ "otto-core",
+ "otto-faults",
+ "otto-http-transport",
+ "regex",
+ "reqwest",
+ "serde",
+ "serde_json",
+ "sha2",
+ "tempfile",
+ "thiserror",
+ "tokio",
+ "tokio-util",
+ "url",
+]
+
+[[package]]
 name = "otto-runtime"
 version = "0.5.0"
 dependencies = [
@@ -2187,6 +2218,7 @@ dependencies = [
  "otto-http-transport",
  "otto-log",
  "otto-process",
+ "otto-provider",
  "otto-runtime",
  "otto-sandbox",
  "otto-serve-protocol",

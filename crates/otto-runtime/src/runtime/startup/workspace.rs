@@ -220,7 +220,7 @@ fn configure_with_readers(
     startup.sandbox_secrets = merged;
     startup.complete =
         startup.complete && configured_snapshot.redactions_complete() && merged_complete;
-    let captured_auth = read_auth(&crate::auth::path_for_home(Path::new(home)));
+    let captured_auth = read_auth(&otto_provider::auth::path_for_home(Path::new(home)));
     let (merged, merged_complete) =
         merge_redactions(&startup.sandbox_secrets, &captured_auth.redaction_values);
     startup.sandbox_secrets = merged;

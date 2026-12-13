@@ -1,7 +1,7 @@
 //! PTY test that the full-screen TUI renders the markdown of an assistant
 //! reply: emphasis and inline code delimiters are consumed by the renderer
-//! and do not reach the screen as literal characters. A heading keeps its
-//! `# ` prefix by design (`markdown.rs`, `Tag::Heading`).
+//! and do not reach the screen as literal characters. A heading shows without
+//! its `#` markers, and `**` next to CJK punctuation renders bold.
 
 use std::io::Write as _;
 use std::process::Command;
@@ -12,7 +12,7 @@ mod binary_harness;
 use binary_harness::pty::{wait_for_screen_text, wait_for_screen_text_gone};
 use otto_assembly::fixtures::scripted_provider;
 
-const REPLY: &str = "# Heading text\n\nA paragraph with **bold word** and `code span` here.\n\n- first item\n- second item\n\n**粗体中文**\n";
+const REPLY: &str = "# Heading text\n\nA paragraph with **bold word** and `code span` here.\n\n- first item\n- second item\n\n**粗体中文**\n\n**结论：**这是正文\n";
 
 #[test]
 fn the_tui_renders_markdown_in_an_assistant_reply() {
@@ -64,11 +64,11 @@ fn the_tui_renders_markdown_in_an_assistant_reply() {
         "code span",
         "first item",
         "粗体中文",
-        "# Heading text",
+        "结论：这是正文",
     ] {
         assert!(screen.contains(visible), "{visible:?} missing:\n{screen}");
     }
-    for markup in ["**", "`code span`"] {
+    for markup in ["**", "`code span`", "# Heading text"] {
         assert!(
             !screen.contains(markup),
             "literal {markup:?} on screen:\n{screen}"

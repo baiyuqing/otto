@@ -1,0 +1,327 @@
+use super::*;
+
+/// Every span's text, concatenated, in document order. Enough to check
+/// content and control-character safety without pinning exact layout.
+fn flat_text(text: &Text<'_>) -> String {
+    let mut out = String::new();
+    for (index, line) in text.lines.iter().enumerate() {
+        if index > 0 {
+            out.push('\n');
+        }
+        for span in &line.spans {
+            out.push_str(&span.content);
+        }
+    }
+    out
+}
+
+fn rows(text: &Text<'_>) -> Vec<String> {
+    text.lines
+        .iter()
+        .map(|line| {
+            line.spans
+                .iter()
+                .map(|span| span.content.as_ref())
+                .collect()
+        })
+        .collect()
+}
+
+/// The text of every span carrying `Modifier::BOLD`, in order.
+fn bold_pieces(text: &Text<'_>) -> Vec<String> {
+    text.lines
+        .iter()
+        .flat_map(|line| &line.spans)
+        .filter(|span| span.style.add_modifier.contains(Modifier::BOLD))
+        .map(|span| span.content.to_string())
+        .collect()
+}
+
+#[test]
+fn a_heading_is_bold_colored_and_on_its_own_line_without_a_hash_prefix() {
+    let text = render("# Title\n\nbody");
+    assert_eq!(
+        rows(&text),
+        ["Title", "", "body"],
+        "heading and body must occupy separate rows"
+    );
+    let heading = &text.lines[0].spans[0];
+    assert!(heading.style.add_modifier.contains(Modifier::BOLD));
+    assert_eq!(heading.style.fg, Some(Color::Cyan));
+}
+
+#[test]
+fn a_cjk_heading_has_no_hash_prefix_and_keeps_its_style() {
+    let text = render("# 标题");
+    assert_eq!(rows(&text), ["标题"]);
+    let heading = &text.lines[0].spans[0];
+    assert!(heading.style.add_modifier.contains(Modifier::BOLD));
+    assert_eq!(heading.style.fg, Some(Color::Cyan));
+}
+
+#[test]
+fn bold_next_to_cjk_punctuation_in_a_heading_has_no_asterisks() {
+    let text = render("## **结论：**正文");
+    assert_eq!(rows(&text), ["结论：正文"]);
+    assert!(!flat_text(&text).contains("**"));
+}
+
+#[test]
+fn bold_closed_by_cjk_punctuation_before_text_renders_bold() {
+    for (source, plain, bold) in [
+        ("**粗体：**文字", "粗体：文字", "粗体："),
+        ("这是**“粗体”**文字", "这是“粗体”文字", "“粗体”"),
+        ("所以**这样做。**然后", "所以这样做。然后", "这样做。"),
+    ] {
+        let text = render(source);
+        assert_eq!(flat_text(&text), plain, "{source}");
+        assert_eq!(bold_pieces(&text), [bold], "{source}");
+    }
+}
+
+#[test]
+fn bold_the_parser_recognises_still_renders_bold_without_asterisks() {
+    let text = render("这是**粗体**文字");
+    assert_eq!(flat_text(&text), "这是粗体文字");
+    assert_eq!(bold_pieces(&text), ["粗体"]);
+}
+
+#[test]
+fn delimiters_without_a_valid_pair_stay_literal() {
+    for source in ["2**10", "a ** b", "**a ** b", "a**"] {
+        let text = render(source);
+        assert_eq!(flat_text(&text), source, "{source}");
+        assert!(bold_pieces(&text).is_empty(), "{source}");
+    }
+}
+
+#[test]
+fn entities_and_escaped_backslashes_are_handled_in_delimiters() {
+    let text = render("&ast;&ast;x&ast;&ast;");
+    assert_eq!(flat_text(&text), "**x**");
+    assert!(bold_pieces(&text).is_empty());
+
+    let text = render("\\\\**粗体：**文字");
+    assert_eq!(flat_text(&text), "\\粗体：文字");
+    assert_eq!(bold_pieces(&text), ["粗体："]);
+}
+
+#[test]
+fn escaped_asterisks_are_not_delimiters() {
+    let text = render("\\*\\*不是粗体\\*\\*");
+    assert_eq!(flat_text(&text), "**不是粗体**");
+    assert!(bold_pieces(&text).is_empty());
+}
+
+#[test]
+fn code_spans_and_code_blocks_keep_their_asterisks() {
+    let text = render("`**code**`");
+    assert_eq!(flat_text(&text), "**code**");
+    assert!(bold_pieces(&text).is_empty());
+
+    let text = render("```\n**x：**y\n```");
+    assert_eq!(rows(&text), ["**x：**y"]);
+    assert!(bold_pieces(&text).is_empty());
+}
+
+#[test]
+fn inline_code_splits_the_run_so_the_asterisks_around_it_stay_literal() {
+    let text = render("**用 `x`：**文字");
+    assert_eq!(flat_text(&text), "**用 x：**文字");
+    assert!(bold_pieces(&text).is_empty());
+}
+
+#[test]
+fn link_text_with_asterisks_is_not_altered() {
+    let text = render("[**链接：**文字](https://example.com)");
+    let flat = flat_text(&text);
+    assert!(flat.contains("**链接：**文字"), "{flat}");
+}
+
+#[test]
+fn table_cells_keep_their_asterisks() {
+    let text = render("| a |\n|---|\n| **x：**y |");
+    assert!(flat_text(&text).contains("**x：**y"));
+}
+
+#[test]
+fn bold_pairing_applies_in_list_items_and_blockquotes() {
+    let text = render("- **a：**b\n\n> **c：**d");
+    assert_eq!(rows(&text), ["- a：b", "", "> c：d"]);
+    assert_eq!(bold_pieces(&text), ["a：", "c："]);
+}
+
+#[test]
+fn emphasis_and_strong_and_strikethrough_set_modifiers() {
+    let text = render("*em* **strong** ~~gone~~");
+    let styled: Vec<_> = text.lines[0]
+        .spans
+        .iter()
+        .filter(|span| !span.content.trim().is_empty())
+        .map(|span| (span.content.as_ref(), span.style.add_modifier))
+        .collect();
+    assert_eq!(
+        styled,
+        [
+            ("em", Modifier::ITALIC),
+            ("strong", Modifier::BOLD),
+            ("gone", Modifier::CROSSED_OUT),
+        ],
+        "styles must match their text"
+    );
+}
+
+#[test]
+fn inline_code_is_not_escaped_as_a_markdown_span_but_kept_literal() {
+    let text = render("use `value * 2` here");
+    assert_eq!(flat_text(&text), "use value * 2 here");
+    assert!(
+        text.lines[0]
+            .spans
+            .iter()
+            .any(|span| { span.content == "value * 2" && span.style.fg == Some(Color::Yellow) }),
+        "inline code must retain its distinct style"
+    );
+}
+
+#[test]
+fn an_unordered_list_gets_dash_bullets_and_a_nested_item_indents() {
+    let text = render("- one\n  - two");
+    let flat = flat_text(&text);
+    assert!(flat.contains("- one"));
+    assert!(flat.contains("  - two"));
+}
+
+#[test]
+fn an_ordered_list_numbers_items_in_order() {
+    let text = render("1. first\n2. second");
+    let rows: Vec<String> = text
+        .lines
+        .iter()
+        .map(|line| {
+            line.spans
+                .iter()
+                .map(|span| span.content.as_ref())
+                .collect()
+        })
+        .collect();
+    assert_eq!(
+        rows,
+        ["1. first", "2. second"],
+        "ordered list rows must remain in order"
+    );
+}
+
+#[test]
+fn a_fenced_code_block_keeps_its_own_lines_and_shows_the_language() {
+    let text = render("```rust\nfn main() {}\nfn helper() {}\n```");
+    let rows: Vec<String> = text
+        .lines
+        .iter()
+        .map(|line| {
+            line.spans
+                .iter()
+                .map(|span| span.content.as_ref())
+                .collect()
+        })
+        .collect();
+    assert_eq!(
+        rows,
+        ["rust", "fn main() {}", "fn helper() {}"],
+        "code block rows must stay separate"
+    );
+}
+
+#[test]
+fn a_link_shows_its_text_and_its_destination() {
+    let text = render("[Read the guide](https://example.com/docs)");
+    let flat = flat_text(&text);
+    assert!(
+        flat.contains("Read the guide"),
+        "link label must be visible"
+    );
+    assert!(flat.contains("https://example.com/docs"));
+}
+
+#[test]
+fn an_autolink_does_not_repeat_its_own_url() {
+    let text = render("<https://example.com>");
+    let flat = flat_text(&text);
+    assert_eq!(flat.matches("https://example.com").count(), 1);
+}
+
+#[test]
+fn a_table_renders_a_header_separator_and_aligned_body() {
+    let text = render("| a | bb |\n|---|---:|\n| 1 | 2 |");
+    let rows: Vec<String> = text
+        .lines
+        .iter()
+        .map(|line| {
+            line.spans
+                .iter()
+                .map(|span| span.content.as_ref())
+                .collect()
+        })
+        .collect();
+    assert_eq!(
+        rows,
+        ["a | bb", "--+---", "1 |  2"],
+        "table separator and alignment must be visible"
+    );
+}
+
+#[test]
+fn a_blockquote_prefixes_every_line_with_the_quote_marker() {
+    let text = render("> first\n>\n> second");
+    let rows: Vec<String> = text
+        .lines
+        .iter()
+        .map(|line| {
+            line.spans
+                .iter()
+                .map(|span| span.content.as_ref())
+                .collect()
+        })
+        .collect();
+    assert_eq!(
+        rows,
+        ["> first", "", "> second"],
+        "each quoted paragraph needs a marker"
+    );
+}
+
+// This renderer never produces ANSI in the first place, so the property
+// checked here is that no raw control byte from a hostile document ever
+// reaches a `Span`'s text, while ordinary visible content and link/code
+// semantics survive intact.
+#[test]
+fn malicious_documents_lose_no_raw_controls_but_keep_their_visible_content() {
+    let input = "safe bold **text**\n\
+        direct \u{1b}]52;c;direct\u{7} and \u{9d}52;c;c1-direct\u{9c}\n\
+        entity &#27;]52;c;decimal&#7;\n\
+        [docs](https://example.com/docs?a=1)\n\
+        `&copy;` and `&#27;`";
+    let text = render(input);
+    let flat = flat_text(&text);
+
+    for forbidden in ['\u{1b}', '\u{7}', '\u{9d}', '\u{9c}'] {
+        assert!(
+            !flat.contains(forbidden),
+            "raw control {forbidden:?} survived escaping: {flat:?}"
+        );
+    }
+    assert!(flat.contains("safe bold"));
+    assert!(flat.contains("text"));
+    assert!(flat.contains("docs"));
+    assert!(flat.contains("https://example.com/docs?a=1"));
+    assert!(flat.contains("&copy;"));
+    assert!(flat.contains("&#27;"));
+}
+
+#[test]
+fn raw_html_is_shown_as_literal_escaped_text_never_interpreted() {
+    let text = render("before <script>alert(1)</script> after");
+    let flat = flat_text(&text);
+    assert!(flat.contains("<script>"));
+    assert!(flat.contains("alert(1)"));
+}

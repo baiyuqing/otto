@@ -14,6 +14,10 @@
 //! as a real escape sequence via `crossterm::style::Print`. See
 //! `tests::malicious_documents_lose_no_raw_controls` for that check.
 //!
+//! A heading is shown bold and colored on its own line, without its `#`
+//! markers. The parser does not recognise `**` next to CJK punctuation as
+//! strong text, so `Renderer::flush_run` pairs such leftover `**` itself.
+//!
 //! ponytail: no syntax highlighting for fenced code blocks (language tag is
 //! shown as a dim label above the block, content is a flat color), no hanging
 //! indent for a list item's second line, and heading levels collapse to two
@@ -35,10 +39,39 @@ use super::layout::{escape_plain_text, escape_single_line_text};
 pub fn render(source: &str) -> Text<'static> {
     let options = Options::ENABLE_TABLES | Options::ENABLE_STRIKETHROUGH;
     let mut renderer = Renderer::default();
-    for event in Parser::new_ext(source, options) {
-        renderer.event(event);
+    for (event, range) in Parser::new_ext(source, options).into_offset_iter() {
+        match event {
+            // A `**` is a delimiter only when it is literally `**` in the
+            // source. An entity makes the source slice differ from the text.
+            // The range of an escaped character excludes its backslash, so
+            // the slice equals the text and the escape is found by looking
+            // at the backslashes before the range.
+            Event::Text(text) if renderer.pairs_bold_delimiters() => {
+                let literal_in_source = source
+                    .get(range.clone())
+                    .is_some_and(|slice| slice == &*text)
+                    && !is_escaped(source, range.start);
+                renderer.push_run(&text, literal_in_source);
+            }
+            other => {
+                renderer.flush_run();
+                renderer.event(other);
+            }
+        }
     }
+    renderer.flush_run();
     renderer.finish()
+}
+
+/// Whether the byte at `index` of `source` follows an odd number of
+/// backslashes, so a backslash escape consumed the byte before it.
+fn is_escaped(source: &str, index: usize) -> bool {
+    let backslashes = source.as_bytes()[..index]
+        .iter()
+        .rev()
+        .take_while(|byte| **byte == b'\\')
+        .count();
+    backslashes % 2 == 1
 }
 
 struct LinkState {
@@ -69,6 +102,9 @@ struct Renderer {
     in_code_block: bool,
     link: Vec<LinkState>,
     table: Option<TableState>,
+    /// Consecutive `Event::Text` texts of the current inline container, each
+    /// with whether its `**` may count as a delimiter. See `flush_run`.
+    run: Vec<(String, bool)>,
 }
 
 impl Renderer {
@@ -104,10 +140,6 @@ impl Renderer {
                     Style::new()
                         .add_modifier(Modifier::BOLD)
                         .fg(heading_color(level)),
-                );
-                self.append(
-                    format!("{} ", "#".repeat(level as usize)),
-                    self.current_style(),
                 );
             }
             Tag::BlockQuote(_) => {
@@ -277,6 +309,96 @@ impl Renderer {
         }
         let style = self.current_style();
         self.append(escape_plain_text(text), style);
+    }
+
+    /// Whether ordinary text may have unmatched `**` paired into bold: not in
+    /// a code block, a link or image, or a table cell (a plain padded string).
+    fn pairs_bold_delimiters(&self) -> bool {
+        !self.in_code_block && self.link.is_empty() && self.table.is_none()
+    }
+
+    fn push_run(&mut self, text: &str, delimiters_allowed: bool) {
+        self.run.push((text.to_string(), delimiters_allowed));
+    }
+
+    /// Renders the buffered run of text events, rendering the text between a
+    /// pair of `**` bold when the parser left both literal. The parser follows
+    /// the CommonMark flanking rules, which do not treat CJK punctuation as a
+    /// word boundary, so it leaves the `**` of `**结论：**正文` as text.
+    ///
+    /// A run is the consecutive `Event::Text` events of one inline container.
+    /// Any other event (inline code, a soft or hard break, a tag, inline HTML)
+    /// ends it, and a pair never spans two runs: a `**` before and a
+    /// `**` after an inline code span stay literal because the code splits the
+    /// run.
+    ///
+    /// An opening `**` needs a following non-whitespace character, a closing
+    /// `**` a preceding one, and the content between them must be non-empty.
+    /// The first valid opener pairs with the next valid closer. Any other `**`
+    /// stays literal, as does every `**` of a piece whose source text differs
+    /// from its text.
+    fn flush_run(&mut self) {
+        if self.run.is_empty() {
+            return;
+        }
+        let run = mem::take(&mut self.run);
+        // The parser may emit each `*` as its own text event, so delimiters
+        // are searched in the joined text. `literal[i]` is whether byte `i`
+        // came from a piece whose source text equals its text.
+        let mut joined = String::new();
+        let mut literal = Vec::new();
+        for (text, allowed) in &run {
+            joined.push_str(text);
+            literal.resize(joined.len(), *allowed);
+        }
+        let mut delimiters = Vec::new();
+        let mut from = 0;
+        while let Some(found) = joined[from..].find("**") {
+            let at = from + found;
+            if literal[at] && literal[at + 1] {
+                delimiters.push(at);
+            }
+            from = at + 2;
+        }
+        let can_open = |at: usize| {
+            joined[at + 2..]
+                .chars()
+                .next()
+                .is_some_and(|c| !c.is_whitespace())
+        };
+        let can_close = |at: usize| {
+            joined[..at]
+                .chars()
+                .next_back()
+                .is_some_and(|c| !c.is_whitespace())
+        };
+        let mut pairs = Vec::new();
+        let mut open: Option<usize> = None;
+        for &at in &delimiters {
+            match open {
+                None if can_open(at) => open = Some(at),
+                Some(start) if at > start + 2 && can_close(at) => {
+                    pairs.push((start, at));
+                    open = None;
+                }
+                _ => {}
+            }
+        }
+        let plain = self.current_style();
+        let bold = plain.add_modifier(Modifier::BOLD);
+        let mut position = 0;
+        for (start, end) in pairs {
+            self.append_text(&joined[position..start], plain);
+            self.append_text(&joined[start + 2..end], bold);
+            position = end + 2;
+        }
+        self.append_text(&joined[position..], plain);
+    }
+
+    fn append_text(&mut self, text: &str, style: Style) {
+        if !text.is_empty() {
+            self.append(escape_plain_text(text), style);
+        }
     }
 
     fn code(&mut self, text: &str) {
@@ -455,222 +577,4 @@ fn pad_cell(content: &str, width: usize, alignment: Alignment) -> String {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    /// Every span's text, concatenated, in document order. Enough to check
-    /// content and control-character safety without pinning exact layout.
-    fn flat_text(text: &Text<'_>) -> String {
-        let mut out = String::new();
-        for (index, line) in text.lines.iter().enumerate() {
-            if index > 0 {
-                out.push('\n');
-            }
-            for span in &line.spans {
-                out.push_str(&span.content);
-            }
-        }
-        out
-    }
-
-    #[test]
-    fn a_heading_is_bold_and_on_its_own_line() {
-        let text = render("# Title\n\nbody");
-        let rows: Vec<String> = text
-            .lines
-            .iter()
-            .map(|line| {
-                line.spans
-                    .iter()
-                    .map(|span| span.content.as_ref())
-                    .collect()
-            })
-            .collect();
-        assert_eq!(
-            rows,
-            ["# Title", "", "body"],
-            "heading and body must occupy separate rows"
-        );
-        let heading_line = &text.lines[0];
-        assert!(
-            heading_line
-                .spans
-                .iter()
-                .any(|s| s.style.add_modifier.contains(Modifier::BOLD))
-        );
-    }
-
-    #[test]
-    fn emphasis_and_strong_and_strikethrough_set_modifiers() {
-        let text = render("*em* **strong** ~~gone~~");
-        let styled: Vec<_> = text.lines[0]
-            .spans
-            .iter()
-            .filter(|span| !span.content.trim().is_empty())
-            .map(|span| (span.content.as_ref(), span.style.add_modifier))
-            .collect();
-        assert_eq!(
-            styled,
-            [
-                ("em", Modifier::ITALIC),
-                ("strong", Modifier::BOLD),
-                ("gone", Modifier::CROSSED_OUT),
-            ],
-            "styles must match their text"
-        );
-    }
-
-    #[test]
-    fn inline_code_is_not_escaped_as_a_markdown_span_but_kept_literal() {
-        let text = render("use `value * 2` here");
-        assert_eq!(flat_text(&text), "use value * 2 here");
-        assert!(
-            text.lines[0].spans.iter().any(|span| {
-                span.content == "value * 2" && span.style.fg == Some(Color::Yellow)
-            }),
-            "inline code must retain its distinct style"
-        );
-    }
-
-    #[test]
-    fn an_unordered_list_gets_dash_bullets_and_a_nested_item_indents() {
-        let text = render("- one\n  - two");
-        let flat = flat_text(&text);
-        assert!(flat.contains("- one"));
-        assert!(flat.contains("  - two"));
-    }
-
-    #[test]
-    fn an_ordered_list_numbers_items_in_order() {
-        let text = render("1. first\n2. second");
-        let rows: Vec<String> = text
-            .lines
-            .iter()
-            .map(|line| {
-                line.spans
-                    .iter()
-                    .map(|span| span.content.as_ref())
-                    .collect()
-            })
-            .collect();
-        assert_eq!(
-            rows,
-            ["1. first", "2. second"],
-            "ordered list rows must remain in order"
-        );
-    }
-
-    #[test]
-    fn a_fenced_code_block_keeps_its_own_lines_and_shows_the_language() {
-        let text = render("```rust\nfn main() {}\nfn helper() {}\n```");
-        let rows: Vec<String> = text
-            .lines
-            .iter()
-            .map(|line| {
-                line.spans
-                    .iter()
-                    .map(|span| span.content.as_ref())
-                    .collect()
-            })
-            .collect();
-        assert_eq!(
-            rows,
-            ["rust", "fn main() {}", "fn helper() {}"],
-            "code block rows must stay separate"
-        );
-    }
-
-    #[test]
-    fn a_link_shows_its_text_and_its_destination() {
-        let text = render("[Read the guide](https://example.com/docs)");
-        let flat = flat_text(&text);
-        assert!(
-            flat.contains("Read the guide"),
-            "link label must be visible"
-        );
-        assert!(flat.contains("https://example.com/docs"));
-    }
-
-    #[test]
-    fn an_autolink_does_not_repeat_its_own_url() {
-        let text = render("<https://example.com>");
-        let flat = flat_text(&text);
-        assert_eq!(flat.matches("https://example.com").count(), 1);
-    }
-
-    #[test]
-    fn a_table_renders_a_header_separator_and_aligned_body() {
-        let text = render("| a | bb |\n|---|---:|\n| 1 | 2 |");
-        let rows: Vec<String> = text
-            .lines
-            .iter()
-            .map(|line| {
-                line.spans
-                    .iter()
-                    .map(|span| span.content.as_ref())
-                    .collect()
-            })
-            .collect();
-        assert_eq!(
-            rows,
-            ["a | bb", "--+---", "1 |  2"],
-            "table separator and alignment must be visible"
-        );
-    }
-
-    #[test]
-    fn a_blockquote_prefixes_every_line_with_the_quote_marker() {
-        let text = render("> first\n>\n> second");
-        let rows: Vec<String> = text
-            .lines
-            .iter()
-            .map(|line| {
-                line.spans
-                    .iter()
-                    .map(|span| span.content.as_ref())
-                    .collect()
-            })
-            .collect();
-        assert_eq!(
-            rows,
-            ["> first", "", "> second"],
-            "each quoted paragraph needs a marker"
-        );
-    }
-
-    // This renderer never produces ANSI in the first place, so the property
-    // checked here is that no raw control byte from a hostile document ever
-    // reaches a `Span`'s text, while ordinary visible content and link/code
-    // semantics survive intact.
-    #[test]
-    fn malicious_documents_lose_no_raw_controls_but_keep_their_visible_content() {
-        let input = "safe bold **text**\n\
-            direct \u{1b}]52;c;direct\u{7} and \u{9d}52;c;c1-direct\u{9c}\n\
-            entity &#27;]52;c;decimal&#7;\n\
-            [docs](https://example.com/docs?a=1)\n\
-            `&copy;` and `&#27;`";
-        let text = render(input);
-        let flat = flat_text(&text);
-
-        for forbidden in ['\u{1b}', '\u{7}', '\u{9d}', '\u{9c}'] {
-            assert!(
-                !flat.contains(forbidden),
-                "raw control {forbidden:?} survived escaping: {flat:?}"
-            );
-        }
-        assert!(flat.contains("safe bold"));
-        assert!(flat.contains("text"));
-        assert!(flat.contains("docs"));
-        assert!(flat.contains("https://example.com/docs?a=1"));
-        assert!(flat.contains("&copy;"));
-        assert!(flat.contains("&#27;"));
-    }
-
-    #[test]
-    fn raw_html_is_shown_as_literal_escaped_text_never_interpreted() {
-        let text = render("before <script>alert(1)</script> after");
-        let flat = flat_text(&text);
-        assert!(flat.contains("<script>"));
-        assert!(flat.contains("alert(1)"));
-    }
-}
+mod tests;

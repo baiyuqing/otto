@@ -286,6 +286,10 @@ See the [user manual](docs/user-manual.md) for current behavior and the
   session format, `otto serve` wire format and Cargo feature names are
   unchanged. See the [crate architecture](docs/specs/2026-12-13-crate-architecture.md).
 
+- The TUI no longer shows `#` before headings in assistant replies. Bold text
+  marked with `**` next to Chinese or Japanese punctuation, for example
+  `**结论：**正文`, now renders bold instead of showing the asterisks.
+
 ## Weekly archive
 
 - [2026-11-30](docs/changelog/2026-11-30.md)

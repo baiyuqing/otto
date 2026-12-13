@@ -138,6 +138,82 @@ async fn a_wake_turn_resuming_an_interrupted_turn_reports_trigger_recovery() {
     assert!(!session.ctrl.resumes_interrupted_turn());
 }
 
+/// After a restart that left an interrupted turn, the wake turn that resumes it
+/// finishes with status `completed`, reports trigger `recovery`, and logs no
+/// `wake_turn_error`. `run_with_channel` begins the resumed task itself, so the
+/// wake step must not begin it a second time ("a task is already active").
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_recovery_wake_turn_after_a_restart_completes_without_a_wake_error() {
+    let tasks = Arc::new(otto_subagent::tasks::Tasks::new());
+    let mut harness = Harness::with(HarnessOptions {
+        script: Script {
+            deltas: vec!["ok".to_string()],
+            ..Script::default()
+        },
+        tasks: Some(Arc::clone(&tasks)),
+        persistent: true,
+        ..HarnessOptions::default()
+    });
+    let id = harness.create().await;
+    let session = harness.server.lookup(&id).expect("session");
+    let runner = session.ctrl.current_runner().expect("runner");
+    otto_transcript::Session::append(
+        runner.session(),
+        otto_core::model::Message {
+            role: Role::User,
+            blocks: vec![otto_core::model::Block::text("an earlier request")],
+            created_at: chrono::Utc::now(),
+            ..otto_core::model::Message::default()
+        },
+    )
+    .await
+    .expect("an earlier request");
+    otto_transcript::Session::append_custom(
+        runner.session(),
+        otto_transcript::TURN_CUSTOM_TYPE,
+        &otto_transcript::encode_turn_record(&otto_transcript::TurnRecord::started(
+            "op_lost",
+            otto_transcript::TurnTrigger::User,
+            1,
+            None,
+        )),
+    )
+    .await
+    .expect("seed an interrupted turn");
+    drop(runner);
+    drop(session);
+
+    harness.restart().await;
+    let reopened = harness
+        .send(
+            "POST",
+            "/v1/sessions",
+            Some(&serde_json::json!({ "resume": id }).to_string()),
+        )
+        .await;
+    assert_eq!(reopened.status, StatusCode::OK, "{}", reopened.body);
+    tasks.notifications().push(notification());
+
+    let session = harness.server.lookup(&id).expect("reopened session");
+    let mut turn = None;
+    for _ in 0..600 {
+        turn = session.current_turn();
+        if turn.is_some() {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(5)).await;
+    }
+    let turn = turn.expect("the notification started a wake turn");
+    let done = harness.wait_turn_done(&id, &turn.id).await;
+    assert_eq!(done["trigger"], turn::TRIGGER_RECOVERY, "{done}");
+    assert_eq!(done["status"], turn::TURN_OK, "{done}");
+    assert!(
+        log_lines(&harness, "wake_turn_error").is_empty(),
+        "{}",
+        harness.logged()
+    );
+}
+
 /// R13: `subagent::session_recovery::notify` pushes through the same
 /// `tasks.notifications()` inbox `Builder::session_resources` wires the recovery
 /// push into, so it starts a wake turn the same way any other pending

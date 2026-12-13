@@ -6,6 +6,14 @@
 //!
 //! Lifetime: the claim is held by an [`Admission`], so dropping a
 //! [`WakeOperation`] without running it releases the claim.
+//!
+//! A wake turn runs in one of two ways. [`WakeOperation::run`] is the direct
+//! way (terminal frontends): no task exists, so when the wake resumes an
+//! interrupted turn, `run` begins the resumed task and runs its journaled
+//! follow-ups after the turn. `Controller::run_with_channel` with `Step::Wake`
+//! (serve, ACP) begins the resumed task itself before the step, adopts the
+//! follow-ups and runs them after the step, so it calls
+//! `WakeOperation::run_in_task`, which skips the follow-up run.
 
 use otto_agent::EventSink;
 use otto_core::agent_error::AgentError;
@@ -22,7 +30,7 @@ pub struct WakeOperation<'a> {
     /// the claim was made.
     budget: TurnBudget,
     /// Whether this wake resumes the interrupted turn of the session, decided
-    /// when the claim was made.
+    /// when the claim was made, while no task was active.
     resumes: bool,
 }
 
@@ -32,9 +40,9 @@ impl<'a> WakeOperation<'a> {
         admission: Admission<'a>,
         budget: TurnBudget,
     ) -> Self {
-        // Decided before the turn runs: running it records a new turn. A wake
-        // inside `run_with_channel` already has a task that adopted the
-        // follow-ups and runs them itself.
+        // Decided before the turn runs: running it records a new turn. The
+        // value does not say who runs the follow-ups: `run` runs them, and
+        // `run_in_task` leaves them to the task `run_with_channel` began.
         let resumes = controller.resumable_interrupted_turn()
             && controller
                 .runner()
@@ -49,9 +57,9 @@ impl<'a> WakeOperation<'a> {
 
     /// Whether this wake turn resumes a turn that process loss interrupted and
     /// still has its automatic resume. It is false when the session's resumes
-    /// are used up, and when a task is already active and runs the follow-ups
-    /// itself. The value is fixed when the claim is made, and [`Self::run`]
-    /// uses the same value.
+    /// are used up, and when a task is already active. The value is fixed when
+    /// the claim is made. [`Self::run`] runs the interrupted task's journaled
+    /// follow-ups when it is true.
     pub fn resumes_interrupted_turn(&self) -> bool {
         self.resumes
     }
@@ -65,9 +73,31 @@ impl<'a> WakeOperation<'a> {
     /// Executes the claimed turn once with empty user text, which is how the
     /// agent signals "deliver pending notifications".
     pub async fn run(
+        self,
+        emit: EventSink<'_>,
+        cancel: &CancellationToken,
+    ) -> Result<(), AgentError> {
+        self.run_turn(emit, cancel, true).await
+    }
+
+    /// [`Self::run`] for a wake step inside `Controller::run_with_channel`.
+    /// That call began the task before the step: for a resuming wake the task
+    /// adopted the interrupted task's journaled follow-ups and runs them after
+    /// the step. A second `begin_resuming` here would fail with "a task is
+    /// already active", so this runs the turn only.
+    pub(super) async fn run_in_task(
+        self,
+        emit: EventSink<'_>,
+        cancel: &CancellationToken,
+    ) -> Result<(), AgentError> {
+        self.run_turn(emit, cancel, false).await
+    }
+
+    async fn run_turn(
         mut self,
         emit: EventSink<'_>,
         cancel: &CancellationToken,
+        run_resumed_followups: bool,
     ) -> Result<(), AgentError> {
         let Some(admission) = self.admission.take() else {
             return Err(AgentError::Other(CLOSED.to_string()));
@@ -94,8 +124,9 @@ impl<'a> WakeOperation<'a> {
             )
             .await;
         // A wake turn that resumed an interrupted task runs the follow-ups
-        // that task had scheduled and not yet started.
-        if result.is_ok() && resumes && !cancel.is_cancelled() {
+        // that task had scheduled and not yet started. Inside a task the
+        // caller's follow-up loop does it.
+        if run_resumed_followups && result.is_ok() && resumes && !cancel.is_cancelled() {
             result = self
                 .controller
                 .run_resumed_followups(&runner, &mut *emit, cancel)

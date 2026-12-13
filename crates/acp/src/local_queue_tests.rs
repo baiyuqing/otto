@@ -7,6 +7,7 @@ use std::time::Duration;
 use otto_assembly::builder::Runner;
 use otto_assembly::fixtures::{builder, initial_runtime};
 use otto_controller::turn_queue::QueuedPrompt;
+use otto_controller::turn_scheduler::{RunResult, TurnHost};
 use otto_core::mailbox::{InMemoryMailbox, PersistError};
 use otto_core::model::ToolDefinition;
 use otto_core::model::Usage;
@@ -566,6 +567,67 @@ async fn approvals_in_a_wake_turn_are_denied() {
             .all(|frame| frame["method"] != "session/request_permission"),
         "a wake turn asks the client for nothing"
     );
+    world.finish().await;
+}
+
+/// After a restart, the wake turn that resumes the session's interrupted turn
+/// completes. `run_with_channel` begins the resumed task itself, so the wake
+/// step must not begin it again: that failed with "a task is already active",
+/// which the scheduler reports through `wake_failed` and retries after 5 s.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_wake_turn_resuming_an_interrupted_turn_completes() {
+    use otto_transcript::{Session as _, TURN_CUSTOM_TYPE, TurnRecord, TurnTrigger};
+
+    let world = world().await;
+    let session = world.controller.current_session();
+    session
+        .append(otto_core::model::Message {
+            role: otto_core::model::Role::User,
+            blocks: vec![otto_core::model::Block::text("an earlier request")],
+            created_at: chrono::Utc::now(),
+            ..otto_core::model::Message::default()
+        })
+        .await
+        .expect("an earlier request");
+    session
+        .append_custom(
+            TURN_CUSTOM_TYPE,
+            &otto_transcript::encode_turn_record(&TurnRecord::started(
+                "op_lost",
+                TurnTrigger::User,
+                1,
+                None,
+            )),
+        )
+        .await
+        .expect("an interrupted turn");
+    world
+        .tasks
+        .notifications()
+        .push(otto_core::inbox::Notification {
+            text: "[task] finished".into(),
+            ..Default::default()
+        });
+    let wake = world
+        .controller
+        .prepare_wake()
+        .expect("prepare")
+        .expect("a wake claim");
+    assert!(wake.resumes_interrupted_turn());
+    let host = LocalHost {
+        connection: Arc::downgrade(&world.connection),
+        controller: Arc::clone(&world.controller),
+        session_id: world.session_id.clone(),
+        turn: Arc::new(ActiveTurn::default()),
+    };
+
+    // The scheduler calls `wake_failed` and retries only for `Error`.
+    let result = host.run_wake(wake, CancellationToken::new()).await;
+    assert!(
+        matches!(result, RunResult::Completed),
+        "the wake turn ended with {result:?}"
+    );
+    assert_eq!(world.requests().len(), 1, "the wake turn reached the model");
     world.finish().await;
 }
 

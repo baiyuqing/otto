@@ -424,7 +424,7 @@ impl Controller {
                             )
                             .await
                         }
-                        Some(Step::Wake(wake)) => wake.run(&mut send, cancel).await,
+                        Some(Step::Wake(wake)) => wake.run_in_task(&mut send, cancel).await,
                         None => {
                             let _admission = match first_admission.take() {
                                 Some(admission) => admission,

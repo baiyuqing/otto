@@ -56,6 +56,10 @@ See the [user manual](docs/user-manual.md) for current behavior and the
 - ACP: when the save of a queued prompt has an unknown outcome, the prompt still
   runs in this process and `/queue` answers the same error. It used to run only
   after a restart, or not at all.
+- After a restart that left an interrupted turn, the wake turn that resumes it
+  no longer fails with "a task is already active". In `otto serve` that
+  recovery turn used to end with an error status. In ACP it logged a wake
+  failure and was retried.
 
 - Breaking: the memory command protocol no longer has the operations
   `prepare`, `apply`, `operation_status` and `feedback`. Otto never sent them.

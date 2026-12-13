@@ -15,8 +15,9 @@
   (`codec`), behind the neutral provider contract. The
   [crate architecture plan](../specs/2026-12-13-crate-architecture.md) describes
   the split.
-- `otto-agent` owns the agent loop (turns, compaction, memory recall, steering,
-  events). It depends on `otto-core`, `otto-redact`, `otto-transcript` and `otto-turn-limits` and is I/O-free. `otto-config` owns the
+- `otto-agent` owns the agent loop (turns, the compaction orchestration, memory recall, steering,
+  events). It depends on `otto-compaction`, `otto-context-estimate`, `otto-core`, `otto-redact`, `otto-transcript` and `otto-turn-limits` and is I/O-free.
+  `otto-compaction` chooses which history to compact and builds and validates the summary request and its checkpoint block format, and `otto-context-estimate` estimates token sizes. Both are I/O-free, and neither imports `otto-agent`. The hooks, turn budget, provider calls and session writes of a compaction stay in `otto-agent`. `otto-config` owns the
   configuration schema, parsing, layered merge and resolution, and depends on
   `otto-core`, `otto-model-catalog` and `otto-turn-limits`. `otto-events` owns the JSON schema of turn events
   (`WireEvent`), which `otto-session` persists in the event log and
@@ -215,7 +216,9 @@
   `otto-core` <- `otto-transcript`, `otto-turn-limits` <- `otto-agent`, `otto-config`, `otto-approval`, `otto-subagent`, `otto-application`,
   `otto-model-catalog` <- `otto-config`, `otto-provider`,
   `otto-http-transport`, `otto-random` and `otto-redact` <- `otto-auth` <- `otto-provider`, `otto-mcp`,
-  `otto-core` <- `otto-agent`, `otto-config`,
+  `otto-core` and `otto-transcript` <- `otto-context-estimate`,
+  `otto-context-estimate`, `otto-core`, `otto-redact` and `otto-transcript` <- `otto-compaction` <- `otto-agent`,
+  `otto-core` <- `otto-config`,
   `otto-agent` and `otto-transcript` <- `otto-events` <- `otto-transcript-view`, `otto-session`,
   `otto-transcript-view` <- `otto-subagent`, `otto-acp`, `otto-tui`,
   `otto-fs` and `otto-random` <- `otto-workspace`,

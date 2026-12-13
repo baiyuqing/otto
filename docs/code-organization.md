@@ -13,6 +13,8 @@ use this map for the owning crate, entry point and dependency direction.
 | --- | --- |
 | I/O-free contracts and formats | [`otto-core`](../crates/core/AGENTS.md) |
 | Agent loop | [`otto-agent`](../crates/agent/AGENTS.md), `src/lib.rs` |
+| Choosing which history to compact, building and validating the summary request, the checkpoint block format | [`otto-compaction`](../crates/compaction/AGENTS.md), `src/lib.rs` |
+| Token size estimates of messages and provider requests | [`otto-context-estimate`](../crates/context-estimate/AGENTS.md), `src/lib.rs` |
 | Configuration schema, parsing, layered merge, resolution | [`otto-config`](../crates/config/AGENTS.md), `src/lib.rs` |
 | Turn event JSON schema (event log and SSE) | [`otto-events`](../crates/events/AGENTS.md), `src/lib.rs` |
 | Folding history and turn events into the displayed transcript | [`otto-transcript-view`](../crates/transcript-view/AGENTS.md), `src/lib.rs` |
@@ -70,7 +72,9 @@ Crate dependency edges (production dependencies between workspace crates):
 | `otto-deadline`, `otto-redact`, `otto-transcript`, `otto-turn-limits` | `otto-core` |
 | `otto-config` | `otto-core`, `otto-model-catalog`, `otto-turn-limits` |
 | `otto-workspace` | `otto-fs`, `otto-random` |
-| `otto-agent` | `otto-core`, `otto-redact`, `otto-transcript`, `otto-turn-limits` |
+| `otto-context-estimate` | `otto-core`, `otto-transcript` |
+| `otto-compaction` | `otto-context-estimate`, `otto-core`, `otto-redact`, `otto-transcript` |
+| `otto-agent` | `otto-compaction`, `otto-context-estimate`, `otto-core`, `otto-redact`, `otto-transcript`, `otto-turn-limits` |
 | `otto-config-store` | `otto-config`, `otto-fs`, `otto-random`, `otto-workspace` |
 | `otto-log` | `otto-core`, `otto-fs`, `otto-random`, `otto-redact` |
 | `otto-auth` | `otto-http-transport`, `otto-random`, `otto-redact` |
@@ -112,7 +116,9 @@ Crate dependency edges (production dependencies between workspace crates):
 | --- | --- | --- |
 | [`crates/core/`](../crates/core/README.md) | I/O-free contracts: the `Provider`, `ToolExecutor` and `Mailbox` ports, the message and tool-definition model, approval, memory and goal contracts, the `CallGuard` hook of the tool executor, the loop-facing types `agent_error` (with `session_error::SessionError`), `inbox` and `remote_compaction::RemoteCompaction`, the `redaction::RecallRedaction` trait that the `Session` port takes, the outcomes `budget::Exceeded` and `progress::Stall`, and the `budget::HolderControl` pause contract | `src/lib.rs` |
 | [`crates/transcript/`](../crates/transcript/README.md) | The transcript record model, its Pi v3 JSONL encoding and the `Session` port that stores it: `Session`, `MemorySession`, the Pi v3 codec (`pi`, `codec`, `context`), compaction and fork planning, the `otto.*` records, trace building (`trace`) and the `Session` conformance checks (feature `conformance`); depends on `otto-core` | `src/lib.rs`, `src/codec.rs`, `src/context.rs` |
-| [`crates/agent/`](../crates/agent/README.md) | The agent loop: turns, compaction, memory recall, steering and events; I/O-free | `src/lib.rs`, `src/turn_run.rs` |
+| [`crates/agent/`](../crates/agent/README.md) | The agent loop: turns, the compaction orchestration (hooks, turn budget, provider calls, session writes), memory recall, steering and events; I/O-free | `src/lib.rs`, `src/turn_run.rs` |
+| [`crates/compaction/`](../crates/compaction/README.md) | Choosing which history to compact, building and validating the summary request and its checkpoint block format: `compaction_select`, `summary`, `summary_details`, `summary_validate`, `citations`, `memory_references`, `response` and `budget` (with `CompactionRequestSettings`); I/O-free; depends on `otto-context-estimate`, `otto-core`, `otto-redact` and `otto-transcript` | `src/lib.rs`, `src/compaction_select.rs`, `src/summary.rs` |
+| [`crates/context-estimate/`](../crates/context-estimate/README.md) | Estimating the token size of messages and provider requests; I/O-free; depends on `otto-core` and `otto-transcript` | `src/lib.rs` |
 | [`crates/config/`](../crates/config/README.md) | Configuration schema, TOML parsing, layered merge, in-place edit and resolution; I/O-free | `src/lib.rs`, `src/layered.rs`, `src/resolve.rs` |
 | [`crates/events/`](../crates/events/README.md) | The JSON schema of turn events (`WireEvent`, the event-name constants and the conversion from the agent `Event`), persisted in the session event log and sent over SSE; I/O-free; depends on `otto-agent`, `otto-core` and `otto-transcript` | `src/lib.rs` |
 | [`crates/transcript-view/`](../crates/transcript-view/README.md) | Folding stored history and live turn events into the transcript a frontend displays (`Item`, `from_history`, `reduce`, phase text, `format_args_compact`); I/O-free; depends on `otto-core` and `otto-events` | `src/lib.rs` |
@@ -177,47 +183,53 @@ The root Cargo workspace contains `otto-core`, `otto-agent`, `otto-config`, `ott
 ## Rust layers
 
 ```text
-otto-cli: `otto` binary, composition root                            (layer 14)
+otto-cli: `otto` binary, composition root                            (layer 16)
         │
         ▼
-otto-acp: ACP frontends, otto-tui: terminal interface                 (layer 13)
+otto-acp: ACP frontends, otto-tui: terminal interface                 (layer 15)
      │
      ▼
-otto-http-server    otto-http-client                                  (layer 12)
+otto-http-server    otto-http-client                                  (layer 14)
 HTTP serve               client of `otto serve`
      │                        │
      ▼                        ▼
-otto-application: agent assembly and session lifecycle controller     (layer 11)
+otto-application: agent assembly and session lifecycle controller     (layer 13)
      │
      ▼
-otto-subagent: sub-agents                                             (layer 10)
+otto-subagent: sub-agents                                             (layer 12)
      │
      ▼
-otto-plugin: plugin packages                                          (layer 9)
+otto-plugin: plugin packages                                          (layer 11)
      │
      ▼
-otto-skill: skills                                                    (layer 8)
+otto-skill: skills                                                    (layer 10)
      │
      ▼
 otto-mcp, otto-memory, otto-delivery, otto-schedule, otto-file-tools,
 otto-shell-tool, otto-web-tools, otto-session-tools,
-otto-model-tools                                                      (layer 7)
+otto-model-tools                                                      (layer 9)
      │
      ▼
-otto-tool: Tool trait, Registry, tool helpers (the tool port)         (layer 6)
+otto-tool: Tool trait, Registry, tool helpers (the tool port)         (layer 8)
      │
      ▼
-otto-approval: approval authority                                     (layer 5)
+otto-approval: approval authority                                     (layer 7)
      │
      ▼
-otto-session: session files, otto-transcript-view: display transcript (layer 4)
+otto-session: session files, otto-transcript-view: display transcript (layer 6)
      │
      ▼
-otto-config-store, otto-events, otto-herdr, otto-provider,
-otto-usage                                                            (layer 3)
+otto-events, otto-herdr, otto-usage                                   (layer 5)
      │
      ▼
-otto-agent, otto-auth, otto-config, otto-log, otto-sandbox            (layer 2)
+otto-agent: the agent loop                                            (layer 4)
+     │
+     ▼
+otto-compaction, otto-config-store, otto-provider                     (layer 3)
+     │
+     ▼
+otto-auth, otto-config, otto-context-estimate, otto-log,
+otto-sandbox                                                          (layer 2)
      │
      ▼
 otto-deadline, otto-redact, otto-transcript, otto-turn-limits,
@@ -242,7 +254,7 @@ handle are core contracts. `otto-config` depends on `otto-core`,
 `otto-model-catalog` and `otto-turn-limits`.
 `otto-redact` also holds the `Redactor` implementation of
 `otto_core::redaction::RecallRedaction`, and `otto-core` does not import
-it. `otto-agent` depends on `otto-core`, `otto-redact`, `otto-transcript` and `otto-turn-limits`. `otto-herdr` depends on `otto-agent` and `otto-core`. `otto-events` depends on `otto-agent`, `otto-core` and `otto-transcript`, and `otto-transcript-view` on `otto-core` and `otto-events`. `otto-log` depends on
+it. `otto-context-estimate` depends on `otto-core` and `otto-transcript`, `otto-compaction` on `otto-context-estimate`, `otto-core`, `otto-redact` and `otto-transcript`, and `otto-agent` on `otto-compaction`, `otto-context-estimate`, `otto-core`, `otto-redact`, `otto-transcript` and `otto-turn-limits`. The agent loop keeps the compaction orchestration (hooks, turn budget, provider calls, session writes) and calls the functions of the two lower crates, which never import `otto-agent`. `otto-herdr` depends on `otto-agent` and `otto-core`. `otto-events` depends on `otto-agent`, `otto-core` and `otto-transcript`, and `otto-transcript-view` on `otto-core` and `otto-events`. `otto-log` depends on
 `otto-core`, `otto-fs`, `otto-random` and `otto-redact`. `otto-auth` depends on
 `otto-http-transport`, `otto-random` and `otto-redact`. `otto-provider` depends on
 `otto-auth`, `otto-config`, `otto-core`, `otto-http-transport`, `otto-model-catalog` and `otto-redact`.

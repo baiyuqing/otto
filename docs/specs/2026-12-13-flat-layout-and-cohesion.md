@@ -8,7 +8,7 @@
 
 1. `crates/` 改为平铺，每个 crate 一个目录 `crates/<名字>`，目录名不带 `otto-` 前缀。包名和 lib 名保留前缀（`otto-core`、`otto_core`）。
 2. 层级关系写在一份从下往上讲的架构文档 `docs/development/architecture.md` 中。依赖方向测试保留，15 个编号层改为 7 个命名层。
-3. 每个 crate 只有一个职责。按 SOLID 原则逐个检查现有 29 个 crate，其中 10 个承担多个职责，2 个需要进一步测量，拆分后共 46 个 crate。crate 数量不设上限，不接受一个 crate 承担多个职责。
+3. 每个 crate 只有一个职责。按 SOLID 原则逐个检查现有 29 个 crate，其中 10 个承担多个职责，2 个需要进一步测量，拆分后共 48 个 crate。crate 数量不设上限，不接受一个 crate 承担多个职责。
 
 ## 问题
 
@@ -160,19 +160,19 @@
 |---|---|---|
 | base | fs, process, random, storage, http-transport | 通用基础库，不含 Otto 领域类型，不依赖其他 workspace crate |
 | domain | core, transcript, redact, turn-limits, model-catalog, deadline, workspace, config | port、领域类型、存储格式和配置模型 |
-| agent | agent, events, transcript-view | agent 循环和 turn 事件 |
+| agent | context-estimate, compaction, agent, events, transcript-view | agent 循环、compaction 的选择和摘要函数、token 估算和 turn 事件 |
 | infra | config-store, session, sandbox, provider, auth, usage, log, herdr | port 的实现：持久化、沙箱、模型接入、日志 |
 | capabilities | approval, tool, file-tools, shell-tool, web-tools, session-tools, model-tools, mcp, skill, memory, plugin, delivery, schedule, subagent | 模型可调用的能力和它们的审批 |
 | application | assembly, controller | 组装和会话控制 |
 | interfaces | http-server, http-client, acp, tui, cli | 对外入口 |
 | （测试） | faults | 只用于测试，不参与分层 |
 
-共 46 个 crate（45 个参与分层）。第 11 项调查若导致新建 `compaction`，它属于 agent 层。
+共 48 个 crate（47 个参与分层）。`compaction` 和 `context-estimate` 属于 agent 层。
 
 同层内部的依赖（其余依赖都指向更低的层）：
 
 - domain：其余 crate 可依赖 core，config → turn-limits、model-catalog。workspace 只依赖 base 层的 fs。
-- agent：events → agent，transcript-view → events。
+- agent：compaction → context-estimate，agent → compaction、context-estimate，events → agent，transcript-view → events。
 - infra：provider → auth。session 与 sandbox 不再相互依赖，两者都依赖 domain 层的 workspace。
 - capabilities：approval 在最下面。tool → approval。各工具 crate、mcp、skill、memory、delivery → tool。plugin → skill、memory、mcp。schedule → delivery。subagent → tool、它使用的工具 crate 和扩展 crate。
 - application：controller → assembly。
@@ -195,7 +195,7 @@
 | 8 | otto-delivery 拆分。已完成，commit 95537bc8（拆分和 `otto-schedule` 的 README、AGENTS）、文档 commit 紧随其后 |
 | 9 | otto-application 拆分 |
 | 10 | otto-cli 拆分。已完成，commit aa41317e（拆分和 `otto-tui` 的 README、AGENTS）、文档 commit 紧随其后 |
-| 11 | 两项调查，结果写回本文档 |
+| 11 | 两项调查，结果写回本文档。调查 A 结论为 http-server 内聚。调查 B 的部分拆分（`context-estimate`、`compaction`）已完成，commit 1a43fe7c |
 | 12 | `LAYERS` 改为命名层，改写 `docs/development/architecture.md`，测试检查文档与 `LAYERS` 一致，更新各 README 和 `docs/code-organization.md` |
 
 ### 步骤 1 记录
@@ -351,6 +351,77 @@
 - **脚本**：`scripts/check-changed.mjs` 的 `LIB_CRATES` 加入 `tui`，`otto-tui` 的模块路径映射为 `--lib -- <模块>::` 过滤，`check-changed.test.mjs` 中原来针对 `crates/cli/src/terminal/` 的用例改为 `crates/tui/src/`。`scripts/release.mjs` 和 `crates/cli/tests/version.rs` 的 `Cargo.lock` 清单加入 `otto-tui`。`code-limits`、`retry_safety`、`storage_boundary`、`faults_boundary` 和 `.gitleaksignore` 不引用 `terminal/` 下的文件，没有改动。
 - **clippy 基线**：`session_details_tests.rs:128` 的警告随文件移到 `crates/tui/src/tui/features/session_details_tests.rs:128`，其余 5 个警告点不变，没有新增。
 - **未改动**：TUI 渲染、按键、REPL 命令、终端转义序列输出和 attach 协议。`tool_definitions.jsonl` 的 md5 仍为 ed75c052d0fd529c1c2fab80b3639986。
+
+### 步骤 11 记录
+
+调查基于 `main` 167cc7c2，只读源码，没有改代码。两项结论如下，第二项的后续改动需要批准后执行。
+
+#### 调查 A：otto-http-server 没有重复实现 `Controller` 的 turn 生命周期
+
+| 职责 | 归属 | 位置 |
+|---|---|---|
+| 执行 turn（agent 运行、审批重试、后续步骤、预算、wake 运行） | `Controller` | `turn_runner.rs:267-271` 调用 `ctrl.run_with_channel`，实现在 `application/src/app/approval.rs:123` |
+| wake 准入（mailbox 非空、预算、预留） | `Controller` | `turn_runner.rs:90` 调用 `prepare_wake`（`app/steering.rs:313`） |
+| steering、中断、撤回、控制消息 | `Controller` | `http-server/src/task_control.rs`，每个路由调用一次 `ctrl.*` |
+| 排队 prompt 的持久化 | `Controller` 的 `TurnQueue` | `app/turn_queue.rs` |
+| HTTP 准入（409 `turn_active`、`queue_full`、`input_id` 去重）和内存中的 `Turn` 队列 | http-server | `turn_runner.rs:453-640`，`session_activity.rs` |
+| wake 循环（何时尝试 wake） | http-server | `turn_runner.rs:19-151` |
+| 重启后恢复排队的 turn | http-server | `turn_runner.rs:157-234` |
+| 等待审批决定（`decide` 回调，600 s 超时） | http-server | `turn_runner.rs:314-418` |
+| turn 事件存储、SSE 和事件日志 | http-server | `turn.rs`、`turn/`、`session_stream*` |
+
+serve 为每个会话建一个 `Controller`（`http-server/src/lib.rs:160` 的 `OpenSession.ctrl`）。`turn_runner.rs` 是 `Controller` 外面的 HTTP 层，执行和准入规则都在 `Controller` 里。
+
+重复存在于前端之间，不在 server 与 `Controller` 之间。otto-http-server 和 otto-acp 各自实现了队列（上限都是 16）、`input_id` 去重、wake 循环和重启恢复，TUI 也有自己的恢复顺序。规则不完全相同：
+
+| 规则 | http-server | otto-acp |
+|---|---|---|
+| 取消排队的工作 | 按 turn id 取消一个 | 清空整个队列 |
+| wake 失败 | 记录日志，不等待 | 等待 5 s 后重试 |
+| wake turn 中的审批 | 交给 HTTP 客户端 | 一律拒绝（`acp/src/local_session.rs:36`） |
+| 审批超时 | 600 s 后拒绝 | 无 |
+
+完全相同的代码只有共享审批检查：`turn_runner.rs:322-346` 和 `acp/src/prompt_turns.rs:386-406`，约 25 行。
+
+把队列、wake 循环和恢复移进 `Controller` 有两个前提。第一，`Controller` 的 `Activity` 只有 Idle、WakeReserved、Active（`app/lifecycle.rs:5-9`），审批等待期间会释放准入，前端则在整个 turn 期间保持忙碌，所以需要新增一个整 turn 状态。第二，上表每一行都要选定一种策略，至少一个前端的行为会改变。
+
+结论：不执行“server 改用 `Controller`”，otto-http-server 判为内聚。可选的小改动是给 `Controller` 加一个共享审批检查方法，供上面两处调用。统一 serve 与 ACP 的队列、wake 循环和恢复需要单独的设计。两处文档已过时：`application/src/app/mod.rs:3` 写着 “a later TUI”，`docs/code-organization.md` 写着 http-server 只依赖 otto-application 和 otto-core。
+
+#### 调查 B：compaction 可以拆出，但循环不能只依赖一个小 trait
+
+循环调用 compaction 的入口有三处：`provider_step.rs:170`（阈值或空闲时主动压缩）、`provider_step.rs:229`（上下文溢出）和公开的 `Agent::compact_with_control`（`compaction.rs:69`，手动压缩，由 `application/src/runtime/builder/runner.rs:208` 调用）。面向循环的 trait 只需要一个 `compact` 方法。
+
+实现一侧约 948 行是 `impl Agent` 方法（`compaction.rs:54-469`、`compaction/summary_requests.rs`、`compaction/remote.rs`、`compaction/memory_references.rs:52-90`），它们使用：
+
+- `Agent` 的字段：`provider`、`tools`、`session`、`options`、`redactor`。
+- hook：`start_hooks`、`hook`（写入私有的 `hook_turn_id`）以及错误、警告、通知三种 hook 输出。
+- turn 预算：`begin_budget`、`charge_budget`、`admit_shared`、`report_budget`。自动压缩计入当前 turn 的预算。
+- provider 调用记录：`emit_provider_api_call` 和 `append_provider_call`，与普通模型调用写同一种 `otto.provider_call` 记录。
+
+所以把实现移到不依赖 otto-agent 的 crate，需要一个反方向的 `CompactionHost`，约 10 个方法，由 `Agent` 自己实现。还要先把 `context_estimate`（151 行，循环和 compaction 都用）、`memory_retraction` 的 4 个项、`hooks::Response`/`Decision` 和 `Compaction*` 事件类型移到 otto-agent 下层。turn 预算、hook turn id 和 provider 调用记录无论如何都留在 agent 里。
+
+其余约 1,954 行是不访问 `Agent` 的自由函数：`compaction_select`（457）、`summary`（348）、`summary_details`（529）、`summary_validate`（285）、`compaction/citations.rs`（105）、`compaction/memory_references.rs:1-47` 和 `compaction.rs:471-589`。
+
+其他 crate 的生产代码不直接调用 compaction 内部，只有 `compact_with_control` 一个入口。otto-subagent 只用 `CompactionSettings`。
+
+结论：不做 `Compactor` + `CompactionHost` 的完整依赖倒置，因为 host 由 `Agent` 实现，与 turn 绑定的状态留在 agent，循环并不因此只依赖 trait。建议的替代方案是新建 `compaction` crate，只放上面约 1,954 行自由函数（选择、摘要请求构造、摘要校验、checkpoint 块格式、引用），编排部分约 950 行（`compact_locked`、`compact_remote`、`execute_summary_request`、`prepare_summary_requests`、`compaction_retractions`）留在 otto-agent，otto-agent 依赖 otto-compaction。`summary.rs` 和 `compaction.rs:515`、`:536` 改为接收一个小的设置结构体，不再接收 `Options`。`context_estimate` 放进 otto-compaction 或单独成 crate，待定。此方案无行为变化，待批准后执行。
+
+#### 执行：部分拆分（2026-12-13）
+
+2026-12-13 所有者批准了部分拆分，并确定 `context_estimate` 单独成 crate `context-estimate`，不放进 `compaction`。原因是循环（`provider_step`、`provider_request`、`provider_hooks`、`context_report`、`context_exclusion`）和 compaction 函数都使用它，放进 `compaction` 会让循环为了估算 token 而依赖整个 compaction crate。
+
+- **新 crate**：`otto-context-estimate`（layer 2）由 `context_estimate.rs` 构成，依赖 `otto-core` 和 `otto-transcript`。`otto-compaction`（layer 3）依赖 `otto-context-estimate`、`otto-core`、`otto-redact`、`otto-transcript`。`otto-agent` 依赖两者，不被两者依赖。
+- **`otto-compaction` 的模块**：`compaction_select`、`summary`、`summary_details`、`summary_validate`、`citations`、`memory_references`（只含 `summarized_memory_references`）、`response`（`validate_provider_response_message`、`validate_raw_summary_response_bound`）、`budget`（`compaction_retained_budget`、`estimate_compacted_context`、`saturating_token_add`）。
+- **`AgentError` 的位置**：`AgentError` 已在 `otto-core`（`otto_core::agent_error`），不需要移动。`compaction.rs` 中的 `stopped` 调用 `super::stopped_provider_error`，它属于编排部分，不在被移动的范围内，留在 `otto-agent`。
+- **设置结构体**：`summary.rs` 和 `compaction.rs` 中的两个函数读取 `Options` 的 `model`、`system_prompt`、`thinking`、`cache_key`、`request_sizer` 以及 `compaction.hard_input_window`、`compaction.reserve_tokens`。新增 `otto_compaction::budget::CompactionRequestSettings<'a>`，借用这些字段，由 `Options::compaction_request_settings` 构造。`build_summary_request`、`build_cited_summary_request`、`compaction_retained_budget`、`estimate_compacted_context` 的第一个参数由 `&Options` 改为它。
+- **移动的类型**：没有。`CompactionSettings`、`CompactionPlan`、`CompactionReason`、`CompactionResult` 不被移动的函数使用，仍在 `otto-agent` 的 `events.rs`，所以 `otto-events`、`otto-usage`、`otto-application`、`otto-subagent`、`otto-cli` 的路径不变。
+- **可见性变化**：`build_cited_summary_request`、`validate_provider_response_message`、`citations` 的 `split`、`previous_claims`、`allowed_for`、`summarized_memory_references`，以及 `context_estimate` 中原为 `pub(crate)` 或 `pub(super)` 的 `estimate_string`、`estimate_bytes`、`estimate_tool_definition`、`estimate_unanchored_request` 改为 `pub`。
+- **改写的使用者**：`otto-agent` 内部的 `super::summary_details` 等路径改为 `otto_compaction::...`，`context_estimate::` 改为 `otto_context_estimate::`。`otto-http-server` 的 `session_activity_cases.rs` 和 `otto-application` 的 `context_report.rs` 测试改用 `otto_compaction::{summary_validate, summary_details}`，两者增加 dev-dependency `otto-compaction`。
+- **留在 `otto-agent` 的部分**：`compaction.rs`（506 行，含 `compact`、`compact_with_control`、`compact_locked`、`SummaryControl`）、`compaction/summary_requests.rs`（300）、`compaction/remote.rs`（193）、新文件 `compaction/retractions.rs`（47，原 `memory_references.rs` 的 `compaction_retractions`）。
+- **测试**：`compaction/tests.rs` 的 5 个测试和 `summary_provenance_tests.rs` 随代码移入 `otto-compaction`，其中读取 `Options` 的预算测试改为构造 `CompactionRequestSettings`，断言不变。`otto-agent` 拆分前有 388 个单元测试，拆分后 `otto-agent` 307、`otto-compaction` 72、`otto-context-estimate` 9，合计 388。两个新 crate 各增加 `tests/io_boundary.rs`（2 个测试）。
+- **层号**：重新按最长依赖路径计算。`otto-agent` 由 2 变为 4，`otto-events`、`otto-herdr`、`otto-usage` 由 3 变为 5，`otto-session`、`otto-transcript-view` 由 4 变为 6，其上每个 crate 加 2，`otto-cli` 为 16（与 `otto-tui`、`otto-skill`、`otto-memory`、`otto-plugin`、`otto-schedule` 的拆分合并后的结果）。
+- **未改动**：compaction 行为、摘要 prompt 文本、checkpoint 块格式、持久化的 compaction 记录、事件和 `otto.provider_call` 记录。`tool_definitions.jsonl` 的 md5 仍为 ed75c052d0fd529c1c2fab80b3639986。
+- **commit**：1a43fe7c（拆分和两个 crate 的 README、AGENTS），文档 commit 紧随其后。
 
 ## 风险
 

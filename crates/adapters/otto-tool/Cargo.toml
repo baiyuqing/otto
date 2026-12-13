@@ -42,6 +42,8 @@ serde_json.workspace = true
 thiserror.workspace = true
 
 [dev-dependencies]
+otto-session = { workspace = true, features = ["test-support"] }
+otto-config-store = { workspace = true, features = ["test-support"] }
 otto-faults.workspace = true
 # `FakeSandbox` for the read-access grant tests.
 otto-sandbox = { workspace = true, features = ["test-support"] }

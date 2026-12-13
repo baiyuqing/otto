@@ -34,6 +34,7 @@ tokio = { workspace = true, features = ["rt-multi-thread", "macros", "process", 
 tokio-util.workspace = true
 
 [dev-dependencies]
+otto-tool = { workspace = true, features = ["test-support"] }
 otto-faults.workspace = true
 tempfile.workspace = true
 tokio = { workspace = true, features = ["test-util", "net"] }

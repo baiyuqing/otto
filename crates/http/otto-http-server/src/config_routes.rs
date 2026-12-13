@@ -12,10 +12,10 @@ use axum::http::{HeaderMap, StatusCode};
 use axum::response::Response;
 use serde::{Deserialize, Serialize};
 
-use otto_provider::openaicompat::Client as OpenAiClient;
-use otto_runtime::config::{
+use otto_config_store::{
     self as native, ModelChange, ModelChangeError, ModelField, ProviderField, ProviderType,
 };
+use otto_provider::openaicompat::Client as OpenAiClient;
 
 use super::{Server, error_response, json_response};
 

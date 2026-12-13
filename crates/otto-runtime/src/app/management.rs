@@ -330,7 +330,7 @@ impl Controller {
                 })
             }
             SkillSet { name, enabled } => {
-                crate::config::set_skill_disabled_file(
+                otto_config_store::set_skill_disabled_file(
                     &self.builder().config_path,
                     &name,
                     !enabled,

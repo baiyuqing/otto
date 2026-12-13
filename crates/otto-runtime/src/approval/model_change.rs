@@ -1,6 +1,6 @@
 //! Model and provider changes retain typed operations and hashes, not whole config copies.
 use super::{Domain, Error, Result};
-use crate::config::{ModelChange, ModelChangePreview};
+use otto_config_store::{ModelChange, ModelChangePreview};
 use otto_core::approval::{Request, State};
 use serde::{Deserialize, Serialize};
 use std::path::PathBuf;
@@ -14,7 +14,7 @@ pub struct Artifact {
 }
 impl Artifact {
     pub fn authority(&self) -> otto_core::approval::Authority {
-        use crate::config::{ModelChange, ProviderField};
+        use otto_config_store::{ModelChange, ProviderField};
         if matches!(
             &self.change,
             ModelChange::SetProvider { .. }
@@ -77,11 +77,11 @@ impl Domain for Adapter {
         if hash(&current) != artifact.before {
             return Err(Error::Conflict);
         }
-        let preview = crate::config::preview_model_change(&self.path, &artifact.change)
+        let preview = otto_config_store::preview_model_change(&self.path, &artifact.change)
             .map_err(|_| Error::Conflict)?;
         if hash(&preview.original) != artifact.before || hash(&preview.updated) != artifact.after {
             return Err(Error::Conflict);
         }
-        crate::config::commit_model_change(&self.path, &preview).map_err(|_| Error::Conflict)
+        otto_config_store::commit_model_change(&self.path, &preview).map_err(|_| Error::Conflict)
     }
 }

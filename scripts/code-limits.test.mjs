@@ -30,7 +30,6 @@ test('generic file and module names are rejected, domain names are not', () => {
     assert.equal(violations(p, '').length, 1, p);
   }
   const allowed = ['src/memory_types.rs', 'src/server/tests.rs', 'src/config/sandbox.rs'];
-  allowed.push('crates/otto-runtime/src/config/mod.rs');
   for (const p of allowed) {
     assert.deepEqual(violations(p, ''), [], p);
   }

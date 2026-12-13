@@ -8,7 +8,6 @@ pub const VERSION: &str = concat!(env!("CARGO_PKG_VERSION"), "+", env!("OTTO_BUI
 
 pub mod app;
 pub mod approval;
-pub mod config;
 pub mod deadline;
 pub mod delivery;
 #[cfg(any(test, feature = "fault-injection"))]

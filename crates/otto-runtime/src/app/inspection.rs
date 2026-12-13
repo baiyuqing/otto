@@ -316,7 +316,7 @@ impl Controller {
     }
 
     pub fn managed_skills(&self) -> Result<management::SkillManager, String> {
-        let config = crate::config::load(&self.builder().config_path)
+        let config = otto_config_store::load(&self.builder().config_path)
             .map_err(|e| format!("cannot read skill configuration: {e}"))?;
         let active = self.skills();
         Ok(management::SkillManager {

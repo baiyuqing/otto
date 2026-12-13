@@ -294,14 +294,14 @@ impl Tool for BashTool {
             if expected["path"].as_str() != Some(path) {
                 return Err("read path changed after approval".into());
             }
-            let amendment = crate::config::sandbox_edit::amend_sandbox_config_checked(
+            let amendment = otto_config_store::sandbox_edit::amend_sandbox_config_checked(
                 config,
-                &crate::config::sandbox_edit::SandboxChange::AllowReadPath(path.into()),
+                &otto_config_store::sandbox_edit::SandboxChange::AllowReadPath(path.into()),
                 expected["config"].as_str(),
             )?;
             if let Err(error) = control.reload().await {
                 let rollback =
-                    crate::config::sandbox_edit::revert_sandbox_config(config, &amendment);
+                    otto_config_store::sandbox_edit::revert_sandbox_config(config, &amendment);
                 return Err(format!("{error}; rollback: {rollback:?}"));
             }
         }

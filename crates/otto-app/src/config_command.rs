@@ -52,7 +52,7 @@ fn execute(
     let home = PathBuf::from(resolve_home(lookup)?);
     let explicit = user.is_some();
     let user = user.unwrap_or_else(|| home.join(".config/otto/config.toml"));
-    let loaded = otto_runtime::config::layered::load(&home, &user, explicit, &cwd)?;
+    let loaded = otto_config_store::layered::load(&home, &user, explicit, &cwd)?;
     match args[0].as_str() {
         "explain" if words.is_empty() && scope.is_none() => {
             let mut public_env = HashMap::from([("HOME".to_string(), home.display().to_string())]);
@@ -127,7 +127,7 @@ fn execute(
                     .map_err(|_| "invalid project configuration path")?
                     .to_str()
                     .ok_or("invalid configuration path")?;
-                otto_runtime::config::layered::project_read(&owner, relative)?
+                otto_config_store::layered::project_read(&owner, relative)?
                     .unwrap_or_default()
                     .into_bytes()
             };
@@ -151,7 +151,7 @@ fn execute(
                     .map_err(|_| "invalid configuration value")?;
                 match table {
                     ["providers", provider, "models", model_id] => {
-                        otto_runtime::config::add_model_entry(text, provider, model_id, body)
+                        otto_config_store::add_model_entry(text, provider, model_id, body)
                     }
                     _ => otto_config::edit::insert_table(text, table, body),
                 }
@@ -183,7 +183,7 @@ fn execute(
                     return Err("unsafe project configuration directory".into());
                 }
             }
-            otto_runtime::config::write_bytes(&target, &old, updated.as_bytes())
+            otto_config_store::write_bytes(&target, &old, updated.as_bytes())
                 .map_err(|_| "cannot save configuration")?;
             writeln!(
                 stdout,

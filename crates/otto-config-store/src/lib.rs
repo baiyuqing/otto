@@ -1,4 +1,4 @@
-//! Native filesystem and environment layer for configuration.
+//! Reading and writing the persisted configuration files.
 //!
 //! Loading, in-place edits, and the default path; the pure schema, parsing, and
 //! resolution logic lives in `otto_config`.
@@ -12,6 +12,7 @@
 
 use std::collections::HashMap;
 pub mod layered;
+mod random;
 pub mod sandbox_edit;
 use std::fs;
 use std::fs::File as FsFile;
@@ -168,7 +169,7 @@ fn write_bytes_with(
     if let Some(current) = current {
         back_up(directory, &current)?;
     }
-    let suffix = crate::random::random_id().map_err(|_| "cannot create temporary configuration")?;
+    let suffix = random::random_id().map_err(|_| "cannot create temporary configuration")?;
     let temp_name = format!(".otto-config-{suffix}");
     let (parent, name) =
         otto_fs::open_parent(path).map_err(|_| "cannot create temporary configuration")?;
@@ -447,7 +448,7 @@ fn create_bytes_if_absent(path: &Path, contents: &[u8]) -> Result<(), &'static s
         return Err("configuration already exists; no changes made");
     }
     let directory = parent_directory(path);
-    let suffix = crate::random::random_id().map_err(|_| "cannot create temporary configuration")?;
+    let suffix = random::random_id().map_err(|_| "cannot create temporary configuration")?;
     let temp_path = directory.join(format!(".otto-config-{suffix}"));
     let result = fs::OpenOptions::new()
         .write(true)
@@ -511,7 +512,7 @@ pub fn set_skill_disabled_file(
 
 /// Sets `path`'s `default_model` to the selector `model`, after checking its
 /// provider exists in the file, changing only that value.
-pub(crate) fn set_default_model_file(path: &Path, model: &str) -> Result<(), NativeConfigError> {
+pub fn set_default_model_file(path: &Path, model: &str) -> Result<(), NativeConfigError> {
     set_default_model_file_impl(path, &default_path(), model)
 }
 
@@ -529,7 +530,7 @@ fn set_default_model_file_impl(
 
 /// Sets the `thinking` key of the model table `model` (a selector), creating
 /// the table when absent, or removes the key when `thinking` is empty.
-pub(crate) fn set_model_thinking_file(
+pub fn set_model_thinking_file(
     path: &Path,
     model: &str,
     thinking: &str,

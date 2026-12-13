@@ -21,8 +21,8 @@ use tokio_util::sync::CancellationToken;
 use otto_sandbox::{CommandExecutor, Request, Streams};
 
 use super::run::{fail, sandbox_provider_environment_names};
+use otto_config_store::sandbox_edit::quote;
 use otto_fs::canonical_directory;
-use otto_runtime::config::sandbox_edit::quote;
 use otto_runtime::runtime::sandbox_runtime::{
     OpenOptions, SandboxRuntime, open_sandbox_runtime, settings_from_config,
 };
@@ -124,7 +124,7 @@ pub async fn run(
     };
     let file = match &original {
         None => otto_config::File::default(),
-        Some(_) => match otto_runtime::config::load_required(&path) {
+        Some(_) => match otto_config_store::load_required(&path) {
             Ok(file) => file,
             Err(_) => return fail(stderr, "configuration is invalid; no changes made"),
         },
@@ -254,8 +254,7 @@ pub async fn run(
                 .await;
             }
             "save" => {
-                if let Err(message) = otto_runtime::config::write_bytes(&path, &original, &updated)
-                {
+                if let Err(message) = otto_config_store::write_bytes(&path, &original, &updated) {
                     return fail(stderr, &format!("cannot save configuration: {message}"));
                 }
                 let _ = writeln!(stdout, "Saved. Restart Otto to apply these permissions.");
@@ -452,7 +451,7 @@ mod tests {
                 assert_eq!(config_text, original, "{name}: changed on cancel");
                 continue;
             }
-            let file = otto_runtime::config::load_required(&path).expect("load");
+            let file = otto_config_store::load_required(&path).expect("load");
             assert_eq!(file.sandbox.network.as_deref(), Some("deny"), "{name}");
             assert_eq!(
                 file.sandbox.read_paths,
@@ -656,13 +655,13 @@ mod tests {
         let path = directory.path().join("config.toml");
         std::fs::write(&path, b"changed").expect("write");
         assert_eq!(
-            otto_runtime::config::write_bytes(&path, b"old", b"new"),
+            otto_config_store::write_bytes(&path, b"old", b"new"),
             Err("the configuration changed on disk; rerun to apply this change")
         );
         let link = directory.path().join("link");
         std::os::unix::fs::symlink(&path, &link).expect("symlink");
         assert_eq!(
-            otto_runtime::config::write_bytes(&link, b"changed", b"new"),
+            otto_config_store::write_bytes(&link, b"changed", b"new"),
             Err("configuration must be a regular file, not a symlink")
         );
         assert_eq!(std::fs::read(&path).expect("read"), b"changed");

@@ -22,7 +22,7 @@ pub struct Loaded {
     pub trusted: bool,
 }
 
-pub(crate) fn managed_path() -> &'static Path {
+pub fn managed_path() -> &'static Path {
     #[cfg(target_os = "macos")]
     let path = "/Library/Application Support/Otto/policy.toml";
     #[cfg(not(target_os = "macos"))]
@@ -30,7 +30,7 @@ pub(crate) fn managed_path() -> &'static Path {
     Path::new(path)
 }
 
-pub(crate) fn policy_at(path: &Path) -> Result<Option<ManagedPolicy>, String> {
+pub fn policy_at(path: &Path) -> Result<Option<ManagedPolicy>, String> {
     match std::fs::symlink_metadata(path) {
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(None),
         Err(_) => return Err("cannot inspect managed policy".into()),
@@ -137,7 +137,7 @@ pub fn directories(workspace: &Path) -> Result<Vec<PathBuf>, String> {
 }
 
 /// Management commands read and edit the owning user source, never a merged project.
-pub(crate) fn load_user(_home: &Path, user: &Path, explicit: bool) -> Result<File, String> {
+pub fn load_user(_home: &Path, user: &Path, explicit: bool) -> Result<File, String> {
     let mut merged = Merged::default();
     match std::fs::read_to_string(user) {
         Ok(text) => merged
@@ -173,7 +173,7 @@ fn load_with_policy(
     assemble(home, user, explicit, workspace, policy, None)
 }
 
-pub(crate) fn for_workspace(
+pub fn for_workspace(
     home: &Path,
     user: &Path,
     base: &File,
@@ -259,7 +259,7 @@ fn assemble(
 
 /// Roots admitted by configuration; roots excluded for missing executable
 /// trust are dropped without inspecting their contents.
-pub(crate) fn catalog_roots(
+pub fn catalog_roots(
     file: &File,
     home: &Path,
     workspace: &Path,
@@ -348,10 +348,7 @@ fn grants(home: &Path) -> Result<(Vec<u8>, Grants), String> {
     Ok((bytes, value))
 }
 
-pub(crate) fn command_sources(
-    hooks: &otto_config::plugins::Hooks,
-    workspace: &Path,
-) -> Vec<PathBuf> {
+pub fn command_sources(hooks: &otto_config::plugins::Hooks, workspace: &Path) -> Vec<PathBuf> {
     hooks
         .entries()
         .into_iter()
@@ -549,7 +546,7 @@ pub(crate) fn approved_for(home: &Path, user: &Path, workspace: &Path) -> Result
     authorized_digest(home, user, workspace).map(|identity| identity.is_some())
 }
 
-pub(crate) fn authorized_digest(
+pub fn authorized_digest(
     home: &Path,
     user: &Path,
     workspace: &Path,
@@ -570,12 +567,8 @@ pub(crate) fn authorized_digest(
         .then_some(identity))
 }
 
-#[cfg(test)]
-pub(crate) fn set_trust(
-    home: &Path,
-    workspace: &Path,
-    enable: bool,
-) -> Result<Vec<String>, String> {
+#[cfg(any(test, feature = "test-support"))]
+pub fn set_trust(home: &Path, workspace: &Path, enable: bool) -> Result<Vec<String>, String> {
     set_trust_for(
         home,
         &home.join(".config/otto/config.toml"),
@@ -616,10 +609,7 @@ pub fn set_trust_for(
     Ok(sources)
 }
 
-pub(crate) fn instruction_files(
-    home: &Path,
-    workspace: &Path,
-) -> Result<Vec<(String, String)>, String> {
+pub fn instruction_files(home: &Path, workspace: &Path) -> Result<Vec<(String, String)>, String> {
     let mut out = Vec::new();
     let user = home.join(".config/otto");
     if let Some(text) = project_read(&user, "AGENTS.md")? {

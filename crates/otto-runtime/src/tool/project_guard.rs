@@ -43,12 +43,17 @@ impl Guard {
         })
     }
     pub fn valid(&self) -> bool {
-        let policy = crate::config::layered::policy_at(crate::config::layered::managed_path());
+        let policy =
+            otto_config_store::layered::policy_at(otto_config_store::layered::managed_path());
         policy.is_ok_and(|p| {
             !self.check_trust || p.as_ref().and_then(|p| p.allow_project_executables) != Some(false)
         }) && (!self.check_trust
-            || crate::config::layered::authorized_digest(&self.home, &self.user, &self.workspace)
-                .is_ok_and(|identity| identity.is_some() && identity == self.expected_digest))
+            || otto_config_store::layered::authorized_digest(
+                &self.home,
+                &self.user,
+                &self.workspace,
+            )
+            .is_ok_and(|identity| identity.is_some() && identity == self.expected_digest))
     }
     fn arguments(&self, name: &str, arguments: &RawValue) -> Result<(), ToolResult> {
         if !self.valid() {
@@ -241,14 +246,14 @@ mod tests {
     async fn an_existing_tool_stops_after_revocation() {
         let home = tempfile::tempdir().unwrap();
         let workspace = tempfile::tempdir().unwrap();
-        crate::config::layered::set_trust(home.path(), workspace.path(), true).unwrap();
+        otto_config_store::layered::set_trust(home.path(), workspace.path(), true).unwrap();
         let tool = Guarded {
             guard: Guard {
                 home: home.path().into(),
                 workspace: workspace.path().into(),
                 user: home.path().join(".config/otto/config.toml"),
                 check_trust: true,
-                expected_digest: crate::config::layered::authorized_digest(
+                expected_digest: otto_config_store::layered::authorized_digest(
                     home.path(),
                     &home.path().join(".config/otto/config.toml"),
                     workspace.path(),
@@ -265,7 +270,7 @@ mod tests {
                 .content,
             "ran"
         );
-        crate::config::layered::set_trust(home.path(), workspace.path(), false).unwrap();
+        otto_config_store::layered::set_trust(home.path(), workspace.path(), false).unwrap();
         assert!(
             tool.execute(&arguments, &CancellationToken::new())
                 .await
@@ -311,8 +316,8 @@ mod tests {
         let source = project.path().join(".otto/skills/a/SKILL.md");
         std::fs::create_dir_all(source.parent().unwrap()).unwrap();
         std::fs::write(&source, "first").unwrap();
-        crate::config::layered::set_trust(home.path(), project.path(), true).unwrap();
-        let file = crate::config::layered::load(
+        otto_config_store::layered::set_trust(home.path(), project.path(), true).unwrap();
+        let file = otto_config_store::layered::load(
             home.path(),
             &home.path().join(".config/otto/config.toml"),
             false,
@@ -343,7 +348,7 @@ mod tests {
                 .unwrap();
         assert!(result.is_error);
         assert_eq!(result.content, "cancelled");
-        crate::config::layered::set_trust(home.path(), project.path(), true).unwrap();
+        otto_config_store::layered::set_trust(home.path(), project.path(), true).unwrap();
         assert!(
             !guard.valid(),
             "a changed source requires a new runtime snapshot"

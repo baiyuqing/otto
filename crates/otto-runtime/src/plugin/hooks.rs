@@ -247,7 +247,7 @@ impl Runtime {
                 }
             }
         }
-        let sources = crate::config::layered::command_sources(configured, &execution.workspace)
+        let sources = otto_config_store::layered::command_sources(configured, &execution.workspace)
             .into_iter()
             .map(|path| fingerprint_file(&execution.workspace, &path).map(|digest| (path, digest)))
             .collect::<Result<_, _>>()?;

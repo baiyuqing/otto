@@ -99,6 +99,7 @@ fn release_version_is_consistent_across_files() {
         "otto-core",
         "otto-agent",
         "otto-config",
+        "otto-config-store",
         "otto-fs",
         "otto-process",
         "otto-sandbox",

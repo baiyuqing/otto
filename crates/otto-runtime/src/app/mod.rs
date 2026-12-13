@@ -114,7 +114,6 @@ use otto_core::model::{Block, Message, Usage};
 use otto_core::session::{ListResult, RuntimeMetadata, Session};
 use tokio_util::sync::CancellationToken;
 
-use crate::config::sandbox_edit::{self as sandbox_config, SandboxChange};
 use crate::runtime::SESSION_OPERATION_UNAVAILABLE;
 use crate::runtime::builder::{Builder, Runner, RuntimeInfo, SharedSession};
 use crate::schedule::remind::Reminders;
@@ -122,6 +121,7 @@ pub use channel::Channel;
 pub use encrypted_transcripts::{
     ENCRYPTED_RESUME_REQUIRES_KEY, ENCRYPTED_RESUME_TARGET, is_encrypted_transcript,
 };
+use otto_config_store::sandbox_edit::{self as sandbox_config, SandboxChange};
 use otto_sandbox::info::SandboxInfo;
 use otto_session::{ArchiveResult, MAX_LIST_SESSIONS};
 

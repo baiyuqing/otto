@@ -121,7 +121,7 @@ async fn set_enabled(server: Arc<Server>, id: String, name: String, enabled: boo
     let Some(session) = server.lookup(&id) else {
         return not_found("session not found");
     };
-    match otto_runtime::config::set_skill_disabled_file(
+    match otto_config_store::set_skill_disabled_file(
         &session.ctrl.builder().config_path,
         &name,
         !enabled,

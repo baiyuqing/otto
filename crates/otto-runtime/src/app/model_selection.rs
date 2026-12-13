@@ -22,7 +22,7 @@ impl Controller {
             )
         });
         let config = &self.builder.config;
-        crate::config::configured_model_selectors(config)
+        otto_config_store::configured_model_selectors(config)
             .into_iter()
             .filter_map(|text| {
                 let selector = otto_config::ModelSelector::parse(&text).ok()?;
@@ -55,7 +55,7 @@ impl Controller {
         if !self.dynamic_content {
             return Err(MODEL_SWITCH_UNAVAILABLE.to_string());
         }
-        crate::config::set_default_model_file(&self.builder.config_path, model)
+        otto_config_store::set_default_model_file(&self.builder.config_path, model)
             .map_err(|error| self.builder.redact_error(&error.to_string(), None))
     }
 
@@ -110,7 +110,7 @@ impl Controller {
         if selector.is_empty() {
             return Err("current model is empty".to_string());
         }
-        crate::config::set_model_thinking_file(
+        otto_config_store::set_model_thinking_file(
             &self.builder.config_path,
             &selector,
             &normalize_thinking_arg(thinking),

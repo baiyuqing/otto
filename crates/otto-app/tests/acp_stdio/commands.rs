@@ -272,8 +272,7 @@ fn model_command_reports_and_switches_the_session_without_a_provider_request() {
     let listed = lines[1]
         .strip_prefix("Configured models: ")
         .unwrap_or_else(|| panic!("no model list in {report}"));
-    let mut expected =
-        otto_runtime::config::configured_model_selectors(&otto_config::File::default());
+    let mut expected = otto_config_store::configured_model_selectors(&otto_config::File::default());
     expected.extend(["other/gpt-other".to_string(), "test/gpt-test".to_string()]);
     expected.sort();
     expected.dedup();

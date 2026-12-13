@@ -2,7 +2,7 @@
 //! environment map, session defaults, and CLI overrides into a [`Runtime`].
 //!
 //! `env` is read here by key (never via `std::env::var`, which core cannot
-//! call): the native `otto_runtime::config` layer populates the map from the real
+//! call): the native `otto_config_store` layer populates the map from the real
 //! process environment before calling in.
 
 use std::collections::HashMap;

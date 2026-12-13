@@ -249,7 +249,7 @@ fn write_serializes_stale_threads_in_one_process() {
 fn config_lock_child(path: &Path, result: &Path) -> std::process::Child {
     Command::new(std::env::current_exe().expect("current exe"))
         .arg("--exact")
-        .arg("config::tests::config_lock_child_entry")
+        .arg("tests::config_lock_child_entry")
         .arg("--nocapture")
         .env("OTTO_CONFIG_LOCK_CHILD_PATH", path)
         .env("OTTO_CONFIG_LOCK_CHILD_RESULT", result)

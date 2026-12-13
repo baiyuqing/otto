@@ -120,7 +120,7 @@ file-name rules on code files (`.rs`, `.go`,
 code points per line, and no file or Rust module named `utils`, `util`,
 `helpers`, `helper`, `common`, `misc`, `types` or `config`. A Rust `mod.rs`
 counts under its directory name and a Go `_test` suffix is ignored.
-`GENERIC_NAME_EXCEPTIONS` keeps the configuration module `otto_runtime::config`. No baseline exempts a file from the
+`GENERIC_NAME_EXCEPTIONS` is empty. No baseline exempts a file from the
 size limits.
 
 A Rust file under `crates/**/src` (a crate may sit in a category directory) is test-only when its `mod name;`

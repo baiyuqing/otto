@@ -192,7 +192,7 @@ fn write_edited_config(
 ) -> Result<(), String> {
     let updated = edit(&String::from_utf8_lossy(original))
         .map_err(|error| format!("edit config: {error}"))?;
-    otto_runtime::config::write_bytes(path, original, updated.as_bytes())
+    otto_config_store::write_bytes(path, original, updated.as_bytes())
         .map_err(|error| format!("write config: {error}"))
 }
 

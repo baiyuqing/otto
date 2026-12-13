@@ -285,7 +285,7 @@ impl SandboxReloader {
     }
 
     fn load_config(&self) -> Result<File, String> {
-        crate::config::layered::load(
+        otto_config_store::layered::load(
             Path::new(&self.reopen.home),
             &self.config_path,
             self.explicit_config,

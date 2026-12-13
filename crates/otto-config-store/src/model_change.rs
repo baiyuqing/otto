@@ -522,7 +522,7 @@ fn append_provider_header(
 
 /// Commits a previously generated preview through the normal atomic,
 /// CAS-backed configuration writer.
-pub(crate) fn commit_model_change(
+pub fn commit_model_change(
     path: &Path,
     preview: &ModelChangePreview,
 ) -> Result<(), NativeConfigError> {

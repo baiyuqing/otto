@@ -522,9 +522,7 @@ fn sandbox(args: &str, info: &Info, _: &Catalog) -> Result<Transition, String> {
             command("Sandbox network", Command::SandboxNetwork(mode.into()))
         }
         ("exclude", entry) if !entry.is_empty() => Ok(Transition::Request(Request::Command(
-            Command::SandboxExclude(otto_runtime::config::sandbox_edit::parse_exclude_entry(
-                entry,
-            )?),
+            Command::SandboxExclude(otto_config_store::sandbox_edit::parse_exclude_entry(entry)?),
         ))),
         _ => {
             Err("usage: /sandbox [reload|allow <path>|network [allow|deny]|exclude <entry>]".into())

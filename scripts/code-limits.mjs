@@ -17,10 +17,11 @@ export const MAX_LINES = 800;
 export const MAX_LINE_CHARS = 200;
 export const CODE_EXTENSIONS = new Set(['.rs', '.go', '.js', '.mjs', '.py', '.sh']);
 export const GENERIC_NAMES = new Set(['common', 'config', 'helper', 'helpers', 'misc', 'types', 'util', 'utils']);
-// The configuration domain module of otto-runtime: the module is the
-// domain itself and its files are named per configuration area.
-// The paths are relative to `crates/`, so an exception holds when the crate sits in a category directory.
-export const GENERIC_NAME_EXCEPTIONS = new Set(['otto-runtime/src/config/mod.rs']);
+// Files that may keep a generic name, as paths relative to `crates/`, so an
+// exception holds when the crate sits in a category directory. Empty: the
+// configuration file layer that needed one is the crate `otto-config-store`,
+// whose root file is `lib.rs`.
+export const GENERIC_NAME_EXCEPTIONS = new Set([]);
 
 // isGenericNameException reports whether path is `crates/[<category>/]<exception>`.
 function isGenericNameException(path) {

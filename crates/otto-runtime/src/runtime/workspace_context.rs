@@ -37,7 +37,7 @@ pub(crate) async fn layered_workspace_context(
     environment: Option<&[String]>,
     workspace: &Workspace,
 ) -> Result<String, String> {
-    let files = crate::config::layered::instruction_files(home, Path::new(workspace_path))?;
+    let files = otto_config_store::layered::instruction_files(home, Path::new(workspace_path))?;
     let context = context_for(workspace_path, now, executor, environment, workspace, false).await;
     let (environment, _) = split_workspace_instructions(&context);
     let mut out = environment.to_string();

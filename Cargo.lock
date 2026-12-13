@@ -1984,6 +1984,7 @@ dependencies = [
  "otto-acp",
  "otto-agent",
  "otto-config",
+ "otto-config-store",
  "otto-core",
  "otto-faults",
  "otto-fs",
@@ -2028,6 +2029,27 @@ dependencies = [
  "thiserror",
  "toml",
  "url",
+]
+
+[[package]]
+name = "otto-config-store"
+version = "0.5.0"
+dependencies = [
+ "chrono",
+ "getrandom 0.3.4",
+ "hex",
+ "libc",
+ "nix",
+ "otto-config",
+ "otto-faults",
+ "otto-fs",
+ "otto-sandbox",
+ "serde",
+ "serde_json",
+ "sha2",
+ "tempfile",
+ "thiserror",
+ "toml",
 ]
 
 [[package]]
@@ -2113,6 +2135,7 @@ dependencies = [
  "nix",
  "otto-agent",
  "otto-config",
+ "otto-config-store",
  "otto-core",
  "otto-fs",
  "otto-http-transport",
@@ -2211,6 +2234,7 @@ dependencies = [
  "nix",
  "otto-agent",
  "otto-config",
+ "otto-config-store",
  "otto-core",
  "otto-faults",
  "otto-fs",

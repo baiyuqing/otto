@@ -90,7 +90,7 @@ pub fn load_config_for(
     } else {
         PathBuf::from(config_path)
     };
-    let file = crate::config::layered::load_user(Path::new(home), &path, explicit)?;
+    let file = otto_config_store::layered::load_user(Path::new(home), &path, explicit)?;
     Ok((path.display().to_string(), file))
 }
 
@@ -158,7 +158,7 @@ pub(super) fn load_config(
     } else {
         Path::new(cwd)
     };
-    let loaded = crate::config::layered::load(Path::new(home), &path, explicit, workspace)?;
+    let loaded = otto_config_store::layered::load(Path::new(home), &path, explicit, workspace)?;
     Ok((path.to_string_lossy().into_owned(), loaded.file))
 }
 

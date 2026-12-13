@@ -5,7 +5,7 @@
 //! appended to the file as text through `otto_config::edit`, not written
 //! through a schema round trip, so existing comments and formatting survive; [`otto_config::projects`]
 //! is only the schema `otto serve`'s admission reads back. The write goes
-//! through [`otto_runtime::config::write_bytes`], so it takes a backup and refuses
+//! through [`otto_config_store::write_bytes`], so it takes a backup and refuses
 //! when another process changed the file in between.
 
 use std::collections::HashMap;
@@ -118,7 +118,7 @@ pub fn run(
             Ok(h) => h,
             Err(e) => return fail(stderr, &e),
         };
-        match otto_runtime::config::layered::set_trust_for(
+        match otto_config_store::layered::set_trust_for(
             Path::new(&home),
             &path,
             Path::new(&flags.dir),
@@ -168,7 +168,7 @@ pub(crate) fn trust_directory(config_path: &Path, dir: &Path) -> Result<String, 
         Err(_) => return Err("cannot read configuration".to_string()),
     };
     if let Some(updated) = compute_update(&original, &canonical)? {
-        otto_runtime::config::write_bytes(config_path, &original, &updated)
+        otto_config_store::write_bytes(config_path, &original, &updated)
             .map_err(|message| format!("cannot save configuration: {message}"))?;
     }
     Ok(canonical)
@@ -292,7 +292,7 @@ mod tests {
         std::fs::write(&path, b"default_model = \"p/changed by another otto\"\n").expect("write");
 
         assert_eq!(
-            otto_runtime::config::write_bytes(&path, &original, &updated),
+            otto_config_store::write_bytes(&path, &original, &updated),
             Err("the configuration changed on disk; rerun to apply this change")
         );
     }

@@ -149,7 +149,7 @@ pub async fn run(
         .parent_tool_factory
         .install(Arc::new(DeliveryToolFactory::new(Arc::clone(&delivery))));
     let info = builder.runtime_info(&runtime);
-    let models = otto_runtime::config::configured_model_selectors(&builder.config);
+    let models = otto_config_store::configured_model_selectors(&builder.config);
     let workspace_path = builder.workspace_path.clone();
     let host = Arc::new(WorkspaceHost {
         builder: Arc::clone(&builder),

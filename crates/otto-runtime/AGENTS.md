@@ -33,10 +33,9 @@ and [package contracts](../../docs/development/architecture.md#package-boundarie
   [otto-config](../otto-config/AGENTS.md) and
   [otto-serve-protocol](../http/otto-serve-protocol/AGENTS.md), imported as
   `otto_agent::...`, `otto_config::...` and `otto_serve_protocol::...` and not
-  re-exported. `src/config/` here is the filesystem and environment layer of
-  configuration. It reads `otto_sandbox::workspace::confined::Workspace`, and
-  `config/sandbox_edit.rs` holds the `[sandbox]` table edits that use its
-  writer, so it stays in this crate.
+  re-exported. Configuration file loading, layered sources, trust and the
+  `[sandbox]` table edits live in [otto-config-store](../otto-config-store/AGENTS.md),
+  imported as `otto_config_store::...` and not re-exported.
 - `runtime/startup.rs` is the startup composition root; `otto_app::run`
   and `otto serve` call its phases. `runtime` assembles agents;
   `app` owns shared lifecycle.
@@ -53,7 +52,7 @@ and [package contracts](../../docs/development/architecture.md#package-boundarie
 - A test-only item that a dependent crate's tests need is `pub` and gated
   `#[cfg(any(test, feature = "test-support"))]`, not `#[cfg(test)]`.
   Shared scaffolding lives in `otto_runtime::fixtures`.
-- Native `config` owns source discovery, executable trust and the backed-up
+- `otto-config-store` owns source discovery, executable trust and the backed-up
   compare-and-swap writer. `tool/project_guard.rs` rechecks authorization at
   effects. Provider identity/credentials and security grants never come from
   project preference sources; each workspace resolves its own overlay.

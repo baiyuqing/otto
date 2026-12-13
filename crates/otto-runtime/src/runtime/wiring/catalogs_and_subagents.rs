@@ -30,7 +30,7 @@ impl Builder {
         let mut discovery_config = self.config.clone();
         discovery_config.skills.enabled = Some(true);
         let discovery = resolve_skills(&discovery_config, &self.environment, &self.workspace_path);
-        let skill_roots = crate::config::layered::catalog_roots(
+        let skill_roots = otto_config_store::layered::catalog_roots(
             &self.config,
             Path::new(&self.home),
             Path::new(&self.workspace_path),
@@ -49,7 +49,7 @@ impl Builder {
         let agents = resolve_agents(&self.config, &self.environment, &self.workspace_path)
             .map_err(|error| error.to_string())?;
         let (mut agent_catalog, mut agent_warnings) = if agents.enabled {
-            let selection = crate::config::layered::catalog_roots(
+            let selection = otto_config_store::layered::catalog_roots(
                 &self.config,
                 Path::new(&self.home),
                 Path::new(&self.workspace_path),

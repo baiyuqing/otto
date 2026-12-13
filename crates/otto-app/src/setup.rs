@@ -171,15 +171,12 @@ pub fn run(
         (String::new(), String::new())
     };
 
-    let content = match otto_runtime::config::initial_config_content(
-        &provider,
-        &model,
-        &base_url,
-        &api_key_env,
-    ) {
-        Ok(content) => content,
-        Err(message) => return fail(stderr, &message),
-    };
+    let content =
+        match otto_config_store::initial_config_content(&provider, &model, &base_url, &api_key_env)
+        {
+            Ok(content) => content,
+            Err(message) => return fail(stderr, &message),
+        };
     let _ = writeln!(
         stdout,
         "\nProposed configuration for {}:\n\n{content}",
@@ -191,7 +188,7 @@ pub fn run(
         return 0;
     }
 
-    match otto_runtime::config::create_initial_config(
+    match otto_config_store::create_initial_config(
         &path,
         &provider,
         &model,

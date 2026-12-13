@@ -19,8 +19,9 @@ fault-injection = ["dep:otto-faults"]
 # It implies `fault-injection` because the scripted provider runs on
 # `otto_faults::http`. It also turns on the test accessors of `otto-session`
 # (`Lease::for_test`, `Store::hold_state_for_test`) and of `otto-sandbox`
-# (`seatbelt::driver::skip_seatbelt_test`).
-test-support = ["fault-injection", "otto-session/test-support", "otto-sandbox/test-support", "otto-provider/test-support"]
+# (`seatbelt::driver::skip_seatbelt_test`) and of `otto-config-store`
+# (`layered::set_trust`).
+test-support = ["fault-injection", "otto-session/test-support", "otto-sandbox/test-support", "otto-provider/test-support", "otto-config-store/test-support"]
 
 [dependencies]
 # Static shell analysis for approval rules and review facts (`approval::shell`).
@@ -29,6 +30,7 @@ tree-sitter = "=0.27.1"
 tree-sitter-bash = "=0.25.1"
 otto-agent.workspace = true
 otto-config.workspace = true
+otto-config-store.workspace = true
 otto-core.workspace = true
 otto-serve-protocol.workspace = true
 otto-herdr.workspace = true

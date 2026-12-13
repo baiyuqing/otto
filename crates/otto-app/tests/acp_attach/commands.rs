@@ -150,8 +150,7 @@ fn a_relay_lists_and_switches_profiles_on_serve() {
     let listed = lines[1]
         .strip_prefix("Configured models: ")
         .unwrap_or_else(|| panic!("no model list in {report}"));
-    let mut expected =
-        otto_runtime::config::configured_model_selectors(&otto_config::File::default());
+    let mut expected = otto_config_store::configured_model_selectors(&otto_config::File::default());
     expected.extend(["other/gpt-other".to_string(), "test/gpt-test".to_string()]);
     expected.sort();
     expected.dedup();

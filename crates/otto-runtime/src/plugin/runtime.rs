@@ -93,7 +93,8 @@ impl Authorization {
         if !self.service.authorized(&self.plugin, &self.digest) {
             return false;
         }
-        let policy = crate::config::layered::policy_at(crate::config::layered::managed_path());
+        let policy =
+            otto_config_store::layered::policy_at(otto_config_store::layered::managed_path());
         policy.is_ok_and(|policy| {
             policy.is_none_or(|policy| {
                 let mut file = File::default();

@@ -17,9 +17,9 @@
 ## Boundaries
 
 - Workspace identity and admission stay in `otto-session` (`otto_session::workspace`). `workspace::git_read_only` reads `otto_session::workspace::READ_ONLY_PATHS`, so this crate depends on `otto-session` and sits above it.
-- Editing the `[sandbox]` table of the configuration file is not enforcement and is in `otto-runtime` (`config::sandbox_edit`), because it uses the configuration file writer.
+- Editing the `[sandbox]` table of the configuration file is not enforcement and is in `otto-config-store` (`sandbox_edit`), because it uses the configuration file writer.
 - The wiring that builds an executor from resolved configuration (`runtime::sandbox_runtime`, `runtime::sandbox_switch`) is in `otto-runtime`.
-- Dependencies: `otto-core`, `otto-fs`, `otto-process`, `otto-session`, and external crates (`nix`, `tokio`, `tokio-util`, `serde`, `serde_json`, `thiserror`, `async-trait`). Dependents: `otto-runtime`, `otto-http-client`, `otto-http-server`, `otto-acp`, `otto-app`.
+- Dependencies: `otto-core`, `otto-fs`, `otto-process`, `otto-session`, and external crates (`nix`, `tokio`, `tokio-util`, `serde`, `serde_json`, `thiserror`, `async-trait`). Dependents: `otto-config-store`, `otto-runtime`, `otto-http-client`, `otto-http-server`, `otto-acp`, `otto-app`.
 - The `test-support` feature exposes `seatbelt::driver::skip_seatbelt_test` and `unavailable_reason` to dependent crates' tests. It is off in shipped builds.
 
 ## Trace a change

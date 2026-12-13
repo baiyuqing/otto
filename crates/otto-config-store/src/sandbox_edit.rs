@@ -74,7 +74,7 @@ impl SandboxChange {
 /// What one amendment replaced, so a caller whose reload failed can put the
 /// previous configuration back.
 #[derive(Debug, Clone)]
-pub(crate) struct Amendment {
+pub struct Amendment {
     original: Vec<u8>,
     updated: Vec<u8>,
 }
@@ -133,19 +133,16 @@ pub fn parse_exclude_entry(rest: &str) -> Result<String, String> {
 
 /// Applies `change` to the `[sandbox]` table at `path` and writes the file.
 ///
-/// The write goes through the same [`crate::config::write_bytes`] the
+/// The write goes through the same [`crate::write_bytes`] the
 /// interactive setup uses, so a concurrent edit and a non-regular file are
 /// both refused and the replaced contents are backed up. A change that
 /// would not resolve is rejected before anything is written, and a read path
 /// already present is left alone rather than repeated.
-pub(crate) fn amend_sandbox_config(
-    path: &Path,
-    change: &SandboxChange,
-) -> Result<Amendment, String> {
+pub fn amend_sandbox_config(path: &Path, change: &SandboxChange) -> Result<Amendment, String> {
     amend_sandbox_config_checked(path, change, None)
 }
 
-pub(crate) fn amend_sandbox_config_checked(
+pub fn amend_sandbox_config_checked(
     path: &Path,
     change: &SandboxChange,
     expected: Option<&str>,
@@ -157,7 +154,7 @@ pub(crate) fn amend_sandbox_config_checked(
     };
     let file = match &original {
         None => otto_config::File::default(),
-        Some(_) => crate::config::load_required(path)
+        Some(_) => crate::load_required(path)
             .map_err(|_| "configuration is invalid; no changes made".to_string())?,
     };
     let original = original.unwrap_or_default();
@@ -193,7 +190,7 @@ pub(crate) fn amend_sandbox_config_checked(
         }
         _ => error.to_string(),
     })?;
-    crate::config::write_bytes(path, &original, &updated).map_err(str::to_string)?;
+    crate::write_bytes(path, &original, &updated).map_err(str::to_string)?;
     Ok(Amendment { original, updated })
 }
 
@@ -202,9 +199,8 @@ pub(crate) fn amend_sandbox_config_checked(
 ///
 /// A configuration file the amendment created is emptied rather than removed,
 /// which resolves to the same defaults.
-pub(crate) fn revert_sandbox_config(path: &Path, amendment: &Amendment) -> Result<(), String> {
-    crate::config::write_bytes(path, &amendment.updated, &amendment.original)
-        .map_err(str::to_string)
+pub fn revert_sandbox_config(path: &Path, amendment: &Amendment) -> Result<(), String> {
+    crate::write_bytes(path, &amendment.updated, &amendment.original).map_err(str::to_string)
 }
 
 /// `value` as a double-quoted TOML basic string.

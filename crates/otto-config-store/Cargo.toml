@@ -1,0 +1,33 @@
+[package]
+name = "otto-config-store"
+edition.workspace = true
+version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[features]
+# Test-only helper (`layered::set_trust`) for the tests of dependent crates. Off
+# in every shipped build.
+test-support = []
+
+[dependencies]
+otto-config.workspace = true
+otto-fs.workspace = true
+otto-sandbox.workspace = true
+chrono = { workspace = true, features = ["clock", "std"] }
+getrandom.workspace = true
+hex.workspace = true
+libc.workspace = true
+nix.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+sha2.workspace = true
+thiserror.workspace = true
+toml = { workspace = true, features = ["display"] }
+
+[dev-dependencies]
+otto-faults.workspace = true
+tempfile.workspace = true

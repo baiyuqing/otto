@@ -2,7 +2,7 @@
 
 The [repository rules](../../AGENTS.md) apply. This crate holds the
 configuration schema, parsing, layered merge and resolution. The native
-filesystem and environment layer is `crates/otto-runtime/src/config/`.
+filesystem and environment layer is [`crates/otto-config-store`](../otto-config-store/AGENTS.md).
 
 - The crate performs no I/O. `tests/io_boundary.rs` fails on `std::fs`,
   `std::process`, `std::net`, `std::env`, stdio and `now()` calls outside

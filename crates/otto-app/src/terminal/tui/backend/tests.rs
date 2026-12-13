@@ -178,7 +178,7 @@ async fn sandbox_exclude_saves_reloads_and_returns_feedback_even_when_repeated()
         assert!(message.contains("other approval requirements still apply"));
         assert!(prompt.unwrap().contains("retry it now"));
     }
-    let config = otto_runtime::config::load_required(controller.config_path()).unwrap();
+    let config = otto_config_store::load_required(controller.config_path()).unwrap();
     assert_eq!(config.sandbox.excluded_commands, ["gh *"]);
 }
 

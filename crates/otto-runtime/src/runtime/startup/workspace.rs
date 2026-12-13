@@ -28,7 +28,7 @@ pub async fn load_workspace(
 ) -> Result<(Builder, WorkspaceSandbox), String> {
     let mut scoped = (*shared).clone();
     if shared.config.user_values.is_some() {
-        let loaded = crate::config::layered::for_workspace(
+        let loaded = otto_config_store::layered::for_workspace(
             Path::new(&shared.home),
             &shared.config_path,
             &shared.config,

@@ -197,7 +197,7 @@ func (a *Agent) start(ctx context.Context) (*process, error) {
 	}()
 	// No SetLogger: the receive goroutine reads the logger as soon as the
 	// connection exists, and the SDK's default is slog.Default().
-	p.conn = acp.NewClientSideConnection(&client{a: a, p: p, handler: a.handler}, &stdinWriter{p: p}, stdoutR)
+	p.conn = acp.NewClientSideConnection(&client{a: a, p: p, handler: a.handler}, &stdinWriter{p: p}, newReplayFilter(stdoutR, p))
 	p.startUpdates(a.handler)
 	go func() {
 		<-p.conn.Done()
@@ -291,9 +291,9 @@ func (c *client) SessionUpdate(_ context.Context, n acp.SessionNotification) err
 		return nil
 	}
 	if c.p.isLoading(string(n.SessionId)) {
-		_, wake := WakeReply(n.Update)
-		_, _, notice := SessionNotice(n.Update)
-		if !wake && !notice {
+		// replayFilter dropped the replayed lines before the SDK read
+		// them. This covers an update that raced the start of the load.
+		if !keptDuringLoad(n.Update) {
 			return nil
 		}
 	}

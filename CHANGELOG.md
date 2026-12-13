@@ -49,6 +49,11 @@ See the [user manual](docs/user-manual.md) for current behavior and the
     killed)". The connector now takes each update at once, queues it without a
     bound and hands it to the chat in the order sent. A permission request and
     the end of a turn still wait for the updates sent before them.
+  - Loading a session with a long history no longer risks stopping the agent.
+    The connector now removes the replayed history from the agent's output
+    before the ACP library reads it. The library closes its connection when its
+    reader gets 1024 notifications ahead of its handler, and a replay of
+    thousands of updates could do that even though the connector ignores them.
   - The lines that `otto acp` writes to stderr are logged at debug level, not
     info, so they are not in the connector log by default. They can hold paths
     and prompt fragments. The last 20 lines are still logged at warn level when

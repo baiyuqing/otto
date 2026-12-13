@@ -6,7 +6,7 @@ use std::collections::HashMap;
 use super::resolve::resolve_without_credentials;
 use super::{Overrides, SessionDefaults, parse};
 
-const SAMPLE_CONFIG_TOML: &str = include_str!("../../../../examples/config.example.toml");
+const SAMPLE_CONFIG_TOML: &str = include_str!("../../../../../examples/config.example.toml");
 
 #[test]
 fn sample_config_parses_without_diagnostics() {

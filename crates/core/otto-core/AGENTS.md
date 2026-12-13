@@ -1,8 +1,8 @@
 # Core
 
-The [repository rules](../../AGENTS.md) apply. This crate holds I/O-free
+The [repository rules](../../../AGENTS.md) apply. This crate holds I/O-free
 contracts, formats and the agent loop. `crates/otto-runtime` holds their implementations; the
-[layer map](../../docs/code-organization.md#rust-layers) pairs each contract
+[layer map](../../../docs/code-organization.md#rust-layers) pairs each contract
 with its implementation.
 
 - Code belongs here when it performs no I/O and is a contract (trait or type),
@@ -26,5 +26,5 @@ with its implementation.
 - A contract change updates its `crates/otto-runtime` implementations in the same
   change.
 
-See [package boundaries](../../docs/development/architecture.md#package-boundaries)
+See [package boundaries](../../../docs/development/architecture.md#package-boundaries)
 for module ownership and current compatibility contracts.

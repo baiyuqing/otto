@@ -707,7 +707,7 @@ components:
     Message:
       type: object
       description: >
-        otto_core::model::Message; see crates/otto-core/src/model.rs for the full shape.
+        otto_core::model::Message; see crates/core/otto-core/src/model.rs for the full shape.
         Tool-result blocks may additionally carry optional operation_id, disposition,
         effect_certainty, and stop_reason fields.
     TurnSummary:

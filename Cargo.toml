@@ -1,7 +1,7 @@
 [workspace]
 resolver = "3"
 members = [
-    "crates/otto-core",
+    "crates/core/otto-core",
     "crates/os/otto-fs",
     "crates/os/otto-process",
     "crates/http/otto-http-transport",
@@ -101,7 +101,7 @@ tower = { version = "=0.5.3", features = ["util"] }
 tokio-rustls = { version = "=0.26.6", default-features = false, features = ["ring"] }
 # Embedded SQLite, compiled from the bundled C source.
 rusqlite = { version = "=0.43.0", default-features = false, features = ["bundled", "cache"] }
-otto-core = { path = "crates/otto-core" }
+otto-core = { path = "crates/core/otto-core" }
 otto-fs = { path = "crates/os/otto-fs" }
 otto-process = { path = "crates/os/otto-process" }
 otto-http-transport = { path = "crates/http/otto-http-transport" }

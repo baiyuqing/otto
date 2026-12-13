@@ -609,10 +609,10 @@ history, active-path relationships and recovery state must remain consistent.
 ### Source of truth
 
 For exact version-specific validation and field definitions, see
-[`pi.rs`](../../crates/otto-core/src/session/pi.rs), the
-[entry codec](../../crates/otto-core/src/session/codec/entries.rs), the
-[content codec](../../crates/otto-core/src/session/codec/content.rs), the
-[context reducer](../../crates/otto-core/src/session/context.rs) and the
+[`pi.rs`](../../crates/core/otto-core/src/session/pi.rs), the
+[entry codec](../../crates/core/otto-core/src/session/codec/entries.rs), the
+[content codec](../../crates/core/otto-core/src/session/codec/content.rs), the
+[context reducer](../../crates/core/otto-core/src/session/context.rs) and the
 [POSIX session backend](../../crates/storage/otto-session/src/).
 The tables are a format-reading reference, not a second execution API. Records
 from another Otto version may differ; inspect the matching version's writer and

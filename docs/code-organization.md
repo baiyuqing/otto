@@ -11,7 +11,7 @@ use this map for the owning crate, entry point and dependency direction.
 
 | Change | Owner and starting point |
 | --- | --- |
-| I/O-free contracts, formats, agent loop | [`otto-core`](../crates/otto-core/AGENTS.md) |
+| I/O-free contracts, formats, agent loop | [`otto-core`](../crates/core/otto-core/AGENTS.md) |
 | Pinned file operations, `FileDriver`, atomic publish | [`otto-fs`](../crates/os/otto-fs/AGENTS.md), `src/lib.rs` |
 | Child process registry, process identity | [`otto-process`](../crates/os/otto-process/AGENTS.md), `src/lib.rs` |
 | Outbound HTTP: TLS provider, `reqwest` clients, SSE parser | [`otto-http-transport`](../crates/http/otto-http-transport/AGENTS.md), `src/lib.rs` |
@@ -74,7 +74,7 @@ Crate dependency edges (production dependencies between workspace crates):
 
 | Path | Owns | Start here |
 | --- | --- | --- |
-| [`crates/otto-core/`](../crates/otto-core/README.md) | I/O-free shared domain logic and protocol codecs | `src/lib.rs` |
+| [`crates/core/otto-core/`](../crates/core/otto-core/README.md) | I/O-free shared domain logic and protocol codecs | `src/lib.rs` |
 | [`crates/os/otto-fs/`](../crates/os/otto-fs/README.md) | Pinned POSIX file operations: `Dir` and `openat` primitives, the `FileDriver` contract, the confined directory `Root`, Go-style path helpers, canonical directory and executable-file resolution, atomic publish | `src/lib.rs`, `src/posix.rs`, `src/files.rs` |
 | [`crates/os/otto-process/`](../crates/os/otto-process/README.md) | `child_fence` (process-wide registry of child processes killed when a session lease is lost or a panic aborts) and `process_identity` (process id with start time, and the check that a recorded identity still names a live process) | `Children::global`, `Children::register`, `current_process`, `process_matches` |
 | [`crates/http/otto-http-transport/`](../crates/http/otto-http-transport/README.md) | Otto's outbound HTTP infrastructure (model providers, ChatGPT login, MCP over HTTP): the rustls crypto provider and `reqwest` constructors (`tls_provider`), and the SSE parser (`sse`). Unrelated to `otto serve` | `src/lib.rs` |
@@ -135,7 +135,7 @@ os/otto-fs, os/otto-process, http/otto-http-transport,
 storage/otto-storage, otto-herdr          (layer 1)
      │
      ▼
-crates/otto-core: I/O-free contracts, formats and agent loop
+crates/core/otto-core: I/O-free contracts, formats and agent loop
 ```
 
 The diagram shows layer numbers, not every edge, and is a partial order, not one chain.
@@ -156,13 +156,13 @@ filesystem, process, network and clock access, persistence, authentication,
 the sandbox, startup composition and frontends. A domain service stays in
 `otto-runtime` even where a part of it performs no I/O. `otto-runtime` imports core items as
 `otto_core::...` and does not re-export them. The
-[otto-core rules](../crates/otto-core/AGENTS.md) state the rule and the source
+[otto-core rules](../crates/core/otto-core/AGENTS.md) state the rule and the source
 guards that check it.
 
-### `crates/otto-core`: I/O-free contracts, formats and agent loop
+### `crates/core/otto-core`: I/O-free contracts, formats and agent loop
 
-`crates/otto-core` contains no native runtime integration; its
-[README](../crates/otto-core/README.md) describes use as a git dependency. Its
+`crates/core/otto-core` contains no native runtime integration; its
+[README](../crates/core/otto-core/README.md) describes use as a git dependency. Its
 principal modules are:
 
 - `approval`: frontend-neutral approval requests, choices and lifecycle values.
@@ -471,7 +471,7 @@ ACP v1. See the [ACP guide](manual/acp.md#acp-agent-server).
 | If you are changing… | Start with… | Then check… |
 | --- | --- | --- |
 | A CLI command, flag, REPL command, or process lifecycle behavior | `crates/otto-app/src/` | `app/` and the relevant frontend tests |
-| Shared agent turn behavior, messages, tool schemas, or session encoding | `crates/otto-core/src/agent/`, `model.rs`, `tool.rs`, or `session/` | Native callers |
+| Shared agent turn behavior, messages, tool schemas, or session encoding | `crates/core/otto-core/src/agent/`, `model.rs`, `tool.rs`, or `session/` | Native callers |
 | Provider HTTP behavior | `crates/otto-runtime/src/provider/` | The matching wire module in `otto-core` |
 | Shared approvals and model-initiated consent | `approval/`, `otto-core/src/approval.rs`, `tool/approval.rs` | Domain adapters, TUI, HTTP, ACP and chat connector |
 | Agent self-help and pending approval dialogue | `tool/otto.rs`, `app/approval_control.rs` | `runtime/builder.rs`, ACP, HTTP, chat and TUI input paths |
@@ -484,7 +484,7 @@ ACP v1. See the [ACP guide](manual/acp.md#acp-agent-server).
 | ACP integrations | `crates/otto-acp/src/` | `crates/http/otto-http-client/` for attach mode; `chat-connector/` for chat connector behavior |
 | Wake-turn replies sent outside a prompt | `app/approval.rs` (`run_with_channel`), `crates/otto-acp/src/lib.rs` wake loop | the `wake-replies` HTTP route, `crates/http/otto-http-client/`, `chat-connector/internal/bridge` |
 | Scheduled deliveries (`schedule` tools, due runs, delivery and write-back) | `crates/otto-runtime/src/schedule/`, `app/scheduled.rs` | turn origin in `app/approval.rs`, the worker spawn in `otto-app/src/run/process.rs` and `serve.rs`, HTTP schedule routes, ACP `_otto/schedule/deliver`, `chat-connector/internal/bridge` |
-| Memory recall, observation, `/remember` and retraction notices | `crates/otto-core/src/memory`, `crates/otto-runtime/src/memory/client.rs`, `runtime/wiring/plugin_memory.rs`, `otto-core/src/agent/memory*.rs` | The plugin command protocol in the [manual](manual/memory-and-extensions.md#memory-command-protocol), `crates/otto-runtime/tests/memory_*`, the [decision record](specs/2026-12-12-remove-builtin-memory-store.md) |
+| Memory recall, observation, `/remember` and retraction notices | `crates/core/otto-core/src/memory`, `crates/otto-runtime/src/memory/client.rs`, `runtime/wiring/plugin_memory.rs`, `otto-core/src/agent/memory*.rs` | The plugin command protocol in the [manual](manual/memory-and-extensions.md#memory-command-protocol), `crates/otto-runtime/tests/memory_*`, the [decision record](specs/2026-12-12-remove-builtin-memory-store.md) |
 | Persistent sessions or token aggregates | The matching native state module | Its store and lifecycle tests |
 | Cross-workspace delivery tasks (target admission, approval, worktree setup, handoff) | `crates/otto-runtime/src/delivery.rs`, then `crates/otto-app/src/serve/delivery.rs` (`DeliveryManager`, `DeliveryBroker`, `DeliveryToolFactory`) | [user manual](manual/servers-and-connectors.md#cross-workspace-deliveries), `runtime/workspace_admission.rs`, `ParentToolSlot` in `runtime/builder.rs`, the receipt/task ledger tests |
 

@@ -2,6 +2,7 @@ package bridge
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -27,6 +28,9 @@ func TestApprovalButtonsBoundToRequest(t *testing.T) {
 	click("c1", "u1", first, "/allow")
 	h.waitCall("perm:")
 	h.waitFor(func() bool { h.plat.mu.Lock(); defer h.plat.mu.Unlock(); return len(h.plat.statuses) == 1 }, "card completion")
+	// The turn is over when its reply arrives. A message sent before that is
+	// guidance for the running turn, not a new prompt.
+	h.waitFor(func() bool { return slices.Contains(h.plat.texts(), "outcome=allow_once") }, "end of the first turn")
 	h.say("perm:second")
 	h.waitFor(func() bool { h.plat.mu.Lock(); defer h.plat.mu.Unlock(); return len(h.plat.approvals) == 2 }, "second card")
 	second := h.plat.approvalID()

@@ -86,6 +86,9 @@ func TestAgentDeliversThroughConnection(t *testing.T) {
 	h.waitCall("ext_result:{}")
 	h.waitFor(func() bool { return len(h.plat.texts()) > 0 && h.plat.texts()[0] == "due" }, "delivered text")
 	h.waitCall("end:ext:_otto/schedule/deliver")
+	// The agent logs end before the bridge sees the prompt response. A message
+	// sent while the turn is still active is guidance for it, not a prompt.
+	waitChatIdle(h, h.b.chat(h.plat, "c1"))
 	h.say(`ext:_otto/schedule/deliver {"chat":"telegram:zz","text":"no"}`)
 	if c := h.waitCall("ext_result:error:"); !strings.Contains(c, "allowed") {
 		t.Fatalf("call = %q", c)

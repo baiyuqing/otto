@@ -303,6 +303,14 @@ func (a *agent) Prompt(ctx context.Context, p acp.PromptRequest) (acp.PromptResp
 			a.mu.Unlock()
 		}()
 	}
+	// Counted before start is logged: a test that shuts the agent down once
+	// it sees start relies on Main waiting for this prompt to see
+	// session/cancel.
+	if text == "block" {
+		a.mu.Lock()
+		a.blocked++
+		a.mu.Unlock()
+	}
 	a.log("start:%s", text)
 	if channel := channelFromMeta(p.Meta); channel != "" {
 		a.log("channel:%s", channel)
@@ -329,9 +337,6 @@ func (a *agent) Prompt(ctx context.Context, p acp.PromptRequest) (acp.PromptResp
 		_ = a.conn.Load().SessionUpdate(ctx, acp.SessionNotification{SessionId: p.SessionId, Update: acp.StartToolCall("t1", "ls")})
 		a.chunk(ctx, p.SessionId, "After tool")
 	case text == "block":
-		a.mu.Lock()
-		a.blocked++
-		a.mu.Unlock()
 		<-cancelled
 		a.mu.Lock()
 		a.blocked--

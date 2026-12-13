@@ -19,8 +19,6 @@ pub struct Cursor {
 struct WakeReply {
     id: u64,
     text: String,
-    #[serde(skip_serializing_if = "String::is_empty")]
-    presentation_origin: String,
 }
 
 #[derive(Serialize)]
@@ -43,11 +41,7 @@ pub async fn list(
         &WakeReplies {
             notices: replies
                 .into_iter()
-                .map(|(id, text)| WakeReply {
-                    id,
-                    text,
-                    presentation_origin: String::new(),
-                })
+                .map(|(id, text)| WakeReply { id, text })
                 .collect(),
             last,
         },

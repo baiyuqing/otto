@@ -12,7 +12,7 @@ schema or description follow
   features.
 - Dependencies: `otto-core`, `otto-config`, `otto-config-store`,
   `otto-approval`, `otto-sandbox`, `otto-session`, `otto-workspace`, `otto-provider`, `otto-fs`,
-  `otto-http-transport` and external crates. Never depend on `otto-application`,
+  `otto-http-transport`, `otto-redact` and external crates. Never depend on `otto-application`,
   `otto-mcp`, `otto-extension` or a frontend crate. When a tool needs
   something from a feature, move the needed type or constant down into this
   crate instead of importing up (for example `registry::MCP_NAME_PREFIX`).

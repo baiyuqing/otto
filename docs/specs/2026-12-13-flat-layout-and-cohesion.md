@@ -185,7 +185,7 @@
 |---|---|
 | 0 | 平铺：`crates/<分类>/otto-x` 移到 `crates/x`，只改路径，不改代码。已完成，commit 62c821ed |
 | 1 | `workspace`。已完成，commit bedf6be8 |
-| 2 | `redact` |
+| 2 | `redact`。已完成，commit 72ae14b8 |
 | 3 | otto-core 拆分：`turn-limits`、`model-catalog`、`transcript` |
 | 4 | otto-serve-protocol 拆分：`events`、`transcript-view`，sse 和 `McpServer` 移走 |
 | 5 | `auth` |
@@ -208,6 +208,17 @@
 - **依赖**：`otto-workspace` 依赖 `otto-fs`、`otto-random` 和外部 crate，不依赖 `otto-core`、`otto-session`、`otto-sandbox`、`otto-config`。`otto-session` 删除对 `otto-config` 的依赖，原先只有 `admission.rs` 中的 `trusted_projects` 使用它。
 - **层号**：`otto-workspace` 在当前编号表中为 2。`otto-session`、`otto-sandbox`、`otto-config-store` 都降为 3。第 4、5 层空出，步骤 12 重写 `LAYERS` 时处理。
 - **foundation 示例**：依赖改为 `otto-fs`、`otto-storage`、`otto-workspace`。`otto-core` 的依赖删除，因为示例代码从未直接使用它，只是通过 `otto_session::workspace_key` 返回的 `PiError` 间接引用。因此示例不再检查 `otto-core` 作为外部依赖的可用性。步骤 3 之后如需检查，应在示例中直接使用 `otto-core` 的类型。
+
+### 步骤 2 记录
+
+与方案不同或方案未写明的地方：
+
+- **core 的 `Session` port 引用了 `Redactor`**：`Session::citation_sources` 的参数 `_redactor: &Redactor`（`crates/core/src/session/mod.rs`）使 core 依赖具体的 `Redactor`，而 `otto-redact` 依赖 `otto-core`，形成环。决定（依赖倒置）：在 `otto_core::session::recall` 新增 trait `RecallRedaction`，只有 `allows_dynamic_content(&self) -> bool` 和 `redact_local_recall(&self, text: &str) -> Option<String>` 两个方法，即 `otto-session` 的 `recall` 实际调用的方法。port 参数改为 `&dyn RecallRedaction`，`otto-redact` 为 `Redactor` 实现该 trait。`otto-session` 的 `Store::recall`、`recall_citation_sources`、`safe_text` 和 `SessionHandle::recall` 都只用这两个方法，改为 `&dyn RecallRedaction`，`otto-application` 的 `SharedSession` 同样。`otto-agent` 的 `compaction.rs` 仍传 `&Redactor`，自动转换为 trait 对象。行为不变。
+- **`tool::redaction` 随 `redactor` 一起移走**：`crates/core/src/tool/redaction.rs` 调用 `safetext::contains_redaction_marker`，而 `redactor/feedback.rs` 又调用它，三者互相引用。决定：把它移为 `otto_redact::tool_arguments`，公开项名称不变（`argument_error`、`guards_arguments`、`contains_placeholder`、`placeholder_only`、`ARGUMENT_POLICY`、`ARGUMENT_ERROR`）。移动前核对过，core 内没有其他代码使用它。`otto-agent` 和 `otto-tool` 改为调用 `otto_redact::tool_arguments::...`。工具定义的 md5 不变。移动后 core 不含 `redactor`、`safetext` 和工具参数检查。
+- **依赖**：`otto-redact` 依赖 `otto-core`、`regex`、`memchr`、`url`、`base64`、`sha2`、`chrono`、`serde_json`。`memchr` 和 `url` 在 core 中不再被使用，已从 `otto-core` 的 `Cargo.toml` 删除，`memchr` 加入 `[workspace.dependencies]`（版本与锁文件一致）。`regex`、`base64`、`sha2`、`chrono` 在 core 其他模块仍被使用，保留。`otto-sandbox` 不再直接使用 `otto-core`，改为依赖 `otto-redact`（`SecretCollector` 和 `urlprivacy`），删除对 `otto-core` 的依赖。
+- **新增依赖方**：`otto-agent`、`otto-log`、`otto-provider`、`otto-session`、`otto-sandbox`、`otto-tool`、`otto-mcp`、`otto-extension`、`otto-subagent`、`otto-application`、`otto-cli` 依赖 `otto-redact`。
+- **层号重算**：`otto-agent` 使用 `Redactor`，所以 `otto-redact` 必须低于 `otto-agent`，原编号表无法容纳。决定：`LAYERS` 重新计算为最长依赖路径（无工作区依赖为 0，否则为 1 加依赖的最高层号），`otto-faults` 的处理不变。步骤 12 再改为命名层。新编号：0 为 `otto-core`、`otto-fs`、`otto-http-transport`、`otto-process`、`otto-random`、`otto-storage`，1 为 `otto-config`、`otto-deadline`、`otto-redact`、`otto-workspace`，2 为 `otto-agent`、`otto-config-store`、`otto-log`、`otto-provider`、`otto-sandbox`，3 为 `otto-herdr`、`otto-serve-protocol`、`otto-usage`，4 为 `otto-session`，5 为 `otto-approval`，6 为 `otto-tool`，7 为 `otto-delivery`、`otto-mcp`，8 为 `otto-extension`，9 为 `otto-subagent`，10 为 `otto-application`，11 为 `otto-http-client`、`otto-http-server`，12 为 `otto-acp`，13 为 `otto-cli`。`docs/code-organization.md` 中的层图、边表和层号文字同步改写。
+- **`gourl` 保持私有**：`gourl` 只被 `urlprivacy` 使用，在 `otto-redact` 中仍是私有模块（`mod gourl`）。
 
 ## 风险
 

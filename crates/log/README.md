@@ -1,6 +1,6 @@
 # `otto-log`
 
-`otto-log` writes the process log and the content-free diagnostics file of an Otto process. It depends on `otto-core` (the `Diagnostics` observer contract and the `Redactor`) and `otto-fs` (pinned file operations for the diagnostics directory).
+`otto-log` writes the process log and the content-free diagnostics file of an Otto process. It depends on `otto-core` (the `Diagnostics` observer contract), `otto-redact` (the `Redactor`) and `otto-fs` (pinned file operations for the diagnostics directory).
 
 ## Scope and entry points
 

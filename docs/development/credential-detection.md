@@ -2,7 +2,7 @@
 
 The [session manual](../manual/sessions.md#session-credential-redaction)
 owns user-visible behavior and limitations. The detector lives in
-`crates/core/src/redactor/` and uses the existing `regex`, `url`, `base64`
+`crates/redact/src/redactor/` and uses the existing `regex`, `url`, `base64`
 and `sha2` dependencies. It performs no network verification or subprocess
 execution.
 
@@ -17,11 +17,11 @@ protocol identities, execution and streaming.
 
 Provider-bound tool-result copies add fixed redaction status/reason notices;
 frontends and persisted result formatting stay unchanged. The implementation is
-`agent/redactor/feedback.rs`. Exact marker selection remains collision-safe and
+`crates/redact/src/redactor/feedback.rs`. Exact marker selection remains collision-safe and
 notices themselves pass through known-value replacement. Suppressing/incomplete
 redactors still block provider requests; notices do not bypass that refusal.
 
-`tool::redaction` defines reserved private-use and typed personal-data placeholders
+`otto_redact::tool_arguments` defines reserved private-use and typed personal-data placeholders
 for operational arguments. The core agent checks before hooks and after their
 rewrites; the native registry also checks before authorization/effects. Validation
 returns a not-started error without echoing arguments. Narrative tools remain able

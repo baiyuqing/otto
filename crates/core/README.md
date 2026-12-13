@@ -41,9 +41,7 @@ workspace `Cargo.lock` pins only the `otto` binary. The minimum Rust version is
 | `operation` | Operation-wide cancellation and deadline state |
 | `progress` | No-progress detection policy for a turn |
 | `provider` | The neutral `Provider` contract |
-| `redactor` | Secret redaction and the egress guard on provider requests |
-| `safetext` | Deterministic text canonicalization for security boundaries |
-| `session` | The transcript store contract (`Session`) and an in-memory implementation (`MemorySession`) |
+| `session` | The transcript store contract (`Session`) and an in-memory implementation (`MemorySession`). `session::recall::RecallRedaction` is the trait through which the port asks for redaction of local recall text. [`otto-redact`](../redact/README.md) implements it |
 | `tool` | The `ToolExecutor` contract and the `CallGuard` hook |
 
 ## The `conformance` feature

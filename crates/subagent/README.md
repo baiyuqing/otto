@@ -15,7 +15,7 @@
 
 ## Boundaries
 
-- Dependencies: `otto-tool` (the `Tool` trait and registry), `otto-extension` (skills), `otto-approval`, `otto-sandbox`, `otto-session`, `otto-workspace`, `otto-usage` (the `Collector` that records child usage), `otto-deadline`, `otto-serve-protocol`, `otto-agent`, `otto-core`, `otto-random` and the lower crates. It never imports `otto-application` or a frontend crate.
+- Dependencies: `otto-tool` (the `Tool` trait and registry), `otto-extension` (skills), `otto-approval`, `otto-sandbox`, `otto-session`, `otto-workspace`, `otto-usage` (the `Collector` that records child usage), `otto-deadline`, `otto-serve-protocol`, `otto-agent`, `otto-core`, `otto-random`, `otto-redact` and the lower crates. It never imports `otto-application` or a frontend crate.
 - Dependents: `otto-application` (assembles the `Runner`, the registry and the tools for a session), `otto-http-server`, `otto-http-client`, `otto-acp`, `otto-cli`.
 - The runtime composition is in `otto-application` (`runtime::wiring`, `runtime::session_resources`). This crate takes everything it needs from `Config`: the provider, the parent tools, the session and mailbox builders as closures (`ChildSession`, `ChildMailbox`, `ParentFork`, `PromptFor`) and the shared `SessionBudgetCell`. The sidecar-backed child mailbox, `runtime::wiring::child_mailbox`, is built by `otto-application` and has its tests there.
 - An `AGENT.md` body is untrusted. It is appended to the child's system prompt under a fixed heading and can never widen the child's tool set beyond the parent's or reach the memory tools.

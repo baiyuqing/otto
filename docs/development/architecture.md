@@ -7,7 +7,7 @@
 - `otto-core` owns portable contracts and formats: the `Provider`,
   `ToolExecutor`, `Session` and `Mailbox` ports, the transcript model, the Pi v3
   session codec, approval and memory contracts, and the types a contract needs
-  from the loop (`AgentError`, `budget`, `progress`, `inbox`, `redactor`). It must
+  from the loop (`AgentError`, `budget`, `progress`, `inbox`) and the `RecallRedaction` trait that the `Session` port takes. It must
   remain I/O-free: no filesystem, network, process, environment,
   stdio or wall-clock access. Provider-specific wire types are in `otto-provider`
   (`codec`), behind the neutral provider contract. The
@@ -35,7 +35,7 @@
   the diagnostics file. `otto-herdr` holds the Herdr pane reporting. They have
   no domain knowledge. `otto-fs`, `otto-process`, `otto-random` and `otto-http-transport`
   depend on no workspace crate, `otto-herdr` on `otto-agent` and `otto-core`, and `otto-log` on
-  `otto-core`, `otto-fs` and `otto-random`. `otto-application` and the frontend crates import them
+  `otto-core`, `otto-fs`, `otto-random` and `otto-redact`. `otto-application` and the frontend crates import them
   as `otto_fs::...`, `otto_process::...`, `otto_random::...`, `otto_http_transport::...`,
   `otto_log::...` and `otto_herdr::...`; `otto-application` does not re-export them.
   A module that exactly one crate calls lives in that crate.
@@ -53,18 +53,25 @@
   workspace path normalization and the identity lock (`path`). It depends on
   `otto-fs` and `otto-random` only. Callers import `otto_workspace::...`; no
   crate re-exports it.
+- `otto-redact` detects and removes secrets and personal data from text at
+  process and provider boundaries: the `Redactor` (`redactor`), deterministic
+  text canonicalization (`safetext`), the reserved-placeholder contract for tool
+  arguments (`tool_arguments`) and URL userinfo extraction (`urlprivacy`). It
+  depends on `otto-core` and implements `otto_core::session::recall::RecallRedaction`
+  for the `Redactor`, so core does not import it. Callers import
+  `otto_redact::...`; no crate re-exports it.
 - `otto-session` holds session files: the JSONL session
   `Store`, its writer lease, prepared sessions, listing, fork, archive and
   delete, the `SessionRepository` contract with the POSIX implementation, the
   `Origin` of a turn and `failover` (the commit guard that enforces the lease at tool
   calls, and the process-wide writer registry). It depends on `otto-core`, `otto-fs`, `otto-process`,
-  `otto-random`, `otto-serve-protocol` and `otto-workspace` (tests also on `otto-faults`) and never on `otto-application`; its `test-support`
+  `otto-random`, `otto-redact`, `otto-serve-protocol` and `otto-workspace` (tests also on `otto-faults`) and never on `otto-application`; its `test-support`
   feature adds test accessors. `otto-application` and the crates above it import it as
   `otto_session::...`; `otto-application` does not re-export it.
 - `otto-sandbox` restricts what tools and child processes can access: the
   Seatbelt driver, the unconfined driver, process-group control, environment
-  filtering, the read denylist and write scopes. It depends on `otto-core`,
-  `otto-fs`, `otto-process` and `otto-workspace` (the Seatbelt profile reads
+  filtering, the read denylist and write scopes. It depends on
+  `otto-fs`, `otto-process`, `otto-redact` and `otto-workspace` (the Seatbelt profile reads
   `otto_workspace::identity::READ_ONLY_PATHS`) and never on `otto-session` or
   `otto-application`.
   Editing the `[sandbox]` table of the configuration file is in `otto-config-store`

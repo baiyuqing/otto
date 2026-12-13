@@ -10,10 +10,11 @@ with its implementation.
   a format (Pi v3 session). The provider wire formats are in
   [otto-provider](../provider/AGENTS.md) and the configuration schema in
   [otto-config](../config/AGENTS.md). A type that a
-  core contract needs, such as `AgentError`, `Redactor` or the budget policy,
+  core contract needs, such as `AgentError` or the budget policy,
   lives here, so core never imports `otto-agent`. A domain service that implements a contract stays
   in `crates/application` even where a part of it performs no I/O, for example
   approval policy and memory validation.
+- Redaction of secrets and personal data is in [otto-redact](../redact/AGENTS.md), which depends on this crate. Core names it only through the `RecallRedaction` trait.
 - Filesystem, process, environment, network, stdio and clock access,
   credentials and SQLite stay in `crates/application`, sandbox integration in
   [otto-sandbox](../sandbox/AGENTS.md), provider transports in otto-provider.

@@ -9,7 +9,7 @@ the tools it presents follow
   storage, era negotiation, `Servers` and the `McpTool` adapter. Building
   transports from configuration and connecting them stay in `otto-application`.
 - Dependencies: `otto-core`, `otto-tool`, `otto-approval`, `otto-provider`,
-  `otto-process`, `otto-http-transport`, `otto-serve-protocol` and external
+  `otto-process`, `otto-http-transport`, `otto-redact`, `otto-serve-protocol` and external
   crates. Never depend on `otto-application` or a frontend crate. `otto-tool` must
   not depend on this crate: the registry knows the tool name prefix as
   `otto_tool::registry::MCP_NAME_PREFIX`.

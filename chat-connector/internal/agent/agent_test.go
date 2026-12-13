@@ -423,9 +423,93 @@ func TestExitDuringPromptReturnsExitError(t *testing.T) {
 	}
 }
 
+// shortGrace shortens the stop grace period for the test.
+func shortGrace(t *testing.T, d time.Duration) {
+	t.Helper()
+	old := stopGrace
+	stopGrace = d
+	t.Cleanup(func() { stopGrace = old })
+}
+
+func TestStopLetsProcessExitOnStdinEOFWithoutKill(t *testing.T) {
+	shortGrace(t, 10*time.Second)
+	for name, stop := range map[string]func(*Agent){
+		"close": func(a *Agent) { _ = a.Close() },
+		"kill":  func(a *Agent) { a.Kill() },
+	} {
+		t.Run(name, func(t *testing.T) {
+			a, _, _ := fakeAgent(t)
+			if _, err := a.New(context.Background()); err != nil {
+				t.Fatal(err)
+			}
+			p := a.cur
+			start := time.Now()
+			stop(a)
+			if d := time.Since(start); d > 5*time.Second {
+				t.Fatalf("stop took %v, want far below the grace period", d)
+			}
+			select {
+			case <-p.exited:
+			default:
+				t.Fatal("process still running")
+			}
+			if p.waitErr != nil {
+				t.Fatalf("waitErr = %v, want a normal exit", p.waitErr)
+			}
+		})
+	}
+}
+
+func TestStopKillsProcessThatIgnoresStdinEOFAfterGrace(t *testing.T) {
+	shortGrace(t, 300*time.Millisecond)
+	a, _, _ := fakeAgent(t, "FAKE_NO_EXIT=1")
+	if _, err := a.New(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	p := a.cur
+	start := time.Now()
+	a.Kill()
+	if d := time.Since(start); d < 300*time.Millisecond || d > 5*time.Second {
+		t.Fatalf("Kill took %v, want about the 300 ms grace period", d)
+	}
+	if p.waitErr == nil || !strings.Contains(p.waitErr.Error(), "killed") {
+		t.Fatalf("waitErr = %v, want killed", p.waitErr)
+	}
+}
+
+func TestStopSeveralAgentsRunsGracePeriodsConcurrently(t *testing.T) {
+	const grace = 500 * time.Millisecond
+	const n = 6
+	shortGrace(t, grace)
+	var agents []*Agent
+	for range n {
+		a, _, _ := fakeAgent(t, "FAKE_NO_EXIT=1")
+		if _, err := a.New(context.Background()); err != nil {
+			t.Fatal(err)
+		}
+		agents = append(agents, a)
+	}
+	start := time.Now()
+	var wg sync.WaitGroup
+	for _, a := range agents {
+		wg.Add(1)
+		go func() { defer wg.Done(); _ = a.Close() }()
+	}
+	wg.Wait()
+	d := time.Since(start)
+	if d < grace || d > 3*grace {
+		t.Fatalf("stopping %d agents took %v, want about one grace period (%v), not %v", n, d, grace, n*grace)
+	}
+	for _, a := range agents {
+		if a.cur.waitErr == nil || !strings.Contains(a.cur.waitErr.Error(), "killed") {
+			t.Fatalf("waitErr = %v, want killed", a.cur.waitErr)
+		}
+	}
+}
+
 func TestCloseKillsProcessThatIgnoresStdinEOF(t *testing.T) {
 	a, _, _ := fakeAgent(t, "FAKE_NO_EXIT=1")
-	a.opts.CloseWait = 200 * time.Millisecond
+	shortGrace(t, 200*time.Millisecond)
 	if _, err := a.New(context.Background()); err != nil {
 		t.Fatal(err)
 	}

@@ -22,7 +22,10 @@ const (
 	maxDelay        = 60 * time.Second
 	resetAfter      = 60 * time.Second
 	exitWait        = 5 * time.Second
-	closeTimeout    = 10 * time.Second
+	// stopGraceDefault is how long a stopped child gets after its stdin
+	// closes to run its cleanup (it ends sandboxed commands and MCP servers
+	// in their own process groups) before SIGKILL.
+	stopGraceDefault = 5 * time.Second
 	// initializeTimeout bounds the ACP initialize call.
 	initializeTimeout = 30 * time.Second
 	// waitDelay bounds cmd.Wait after the child exits while a descendant
@@ -72,9 +75,8 @@ type Options struct {
 	Metrics *metrics.Metrics // nil disables counting
 
 	// Test hooks.
-	Now       func() time.Time
-	Sleep     func(ctx context.Context, d time.Duration) error
-	CloseWait time.Duration // time to wait after closing stdin before kill; default 10 s
+	Now   func() time.Time
+	Sleep func(ctx context.Context, d time.Duration) error
 }
 
 // Agent is one ACP agent child process, safe for concurrent use.
@@ -101,9 +103,6 @@ func New(opts Options) *Agent {
 	}
 	if opts.Sleep == nil {
 		opts.Sleep = sleep
-	}
-	if opts.CloseWait == 0 {
-		opts.CloseWait = closeTimeout
 	}
 	return &Agent{opts: opts}
 }
@@ -267,20 +266,16 @@ func (a *Agent) Cancel(ctx context.Context, id string) error {
 	return p.wrap(p.conn.Cancel(ctx, acp.CancelNotification{SessionId: acp.SessionId(id)}))
 }
 
-// Kill terminates the child process. The next operation starts a new one.
+// Kill stops the child process: it closes stdin, waits up to the stop grace
+// period for the child to exit, then kills it. The next operation starts a
+// new one.
 func (a *Agent) Kill() {
 	if p := a.live(); p != nil {
-		if p.cmd != nil {
-			_ = p.cmd.Process.Kill()
-		} else {
-			_ = p.stdin.Close()
-		}
-		<-p.exited
+		p.stop("kill")
 	}
 }
 
-// Close closes the transport, waits up to CloseWait for the child to exit,
-// then kills it. Later calls return ErrClosed.
+// Close stops the child like Kill. Later calls return ErrClosed.
 func (a *Agent) Close() error {
 	a.mu.Lock()
 	a.closed = true
@@ -289,18 +284,7 @@ func (a *Agent) Close() error {
 	if p == nil {
 		return nil
 	}
-	_ = p.stdin.Close()
-	select {
-	case <-p.exited:
-	case <-time.After(a.opts.CloseWait):
-		slog.Warn("agent did not exit after stdin closed; killing", "wait", a.opts.CloseWait)
-		if p.cmd != nil {
-			_ = p.cmd.Process.Kill()
-		} else {
-			_ = p.stdin.Close()
-		}
-		<-p.exited
-	}
+	p.stop("close")
 	return nil
 }
 

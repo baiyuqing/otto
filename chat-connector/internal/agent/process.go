@@ -53,6 +53,7 @@ type process struct {
 	// end of stdout is observed.
 	writeFailed chan struct{}
 	tail        *tail
+	stopOnce    sync.Once
 	exited      chan struct{} // closed after Wait returns and endedAt is set
 
 	startedAt        time.Time
@@ -156,6 +157,43 @@ func (p *process) exitError() *ExitError {
 	return &ExitError{Status: status, Stderr: p.tail.lines()}
 }
 
+// stopGrace is the time a child gets after its stdin closes to exit before
+// SIGKILL. A variable so tests can shorten it.
+var stopGrace = stopGraceDefault
+
+// stop closes the child's stdin and waits up to stopGrace for it to exit,
+// then sends SIGKILL, and returns after the child has exited. Otto runs its
+// cleanup on stdin EOF, which ends the sandboxed commands and MCP servers it
+// started in their own process groups. The goroutine that calls cmd.Wait in
+// start remains the only waiter: stop only observes p.exited. Concurrent
+// calls share one stop; a process that already exited is not logged.
+func (p *process) stop(reason string) {
+	p.stopOnce.Do(func() {
+		select {
+		case <-p.exited:
+			return
+		default:
+		}
+		_ = p.stdin.Close()
+		if p.cmd == nil {
+			return
+		}
+		pid := p.cmd.Process.Pid
+		t := time.NewTimer(stopGrace)
+		defer t.Stop()
+		select {
+		case <-p.exited:
+			slog.Info("agent_stopped", "pid", pid, "reason", reason, "grace", stopGrace)
+		case <-t.C:
+			slog.Warn("agent_killed_after_grace", "pid", pid, "reason", reason, "grace", stopGrace)
+			_ = p.cmd.Process.Kill()
+		}
+	})
+	if p.cmd != nil {
+		<-p.exited
+	}
+}
+
 // start launches the command and runs the ACP initialize handshake. On a
 // handshake failure the process is left in a.cur, exited, so the next call
 // applies the restart delay. a.mu is held.
@@ -204,8 +242,7 @@ func (a *Agent) start(ctx context.Context) (*process, error) {
 		stdoutR.Close()
 		// A closed connection leaves the child unattached; stop it so
 		// exited closes and the next call starts a new one.
-		_ = p.stdin.Close()
-		_ = cmd.Process.Kill()
+		p.stop("connection closed")
 	}()
 	a.cur = p
 
@@ -226,11 +263,7 @@ func (a *Agent) initialize(ctx context.Context, p *process) (*process, error) {
 	}
 	if err != nil {
 		err = p.wrap(err)
-		_ = p.stdin.Close()
-		if p.cmd != nil {
-			_ = p.cmd.Process.Kill()
-		}
-		<-p.exited
+		p.stop("initialize failed")
 		var ee *ExitError
 		if !errors.As(err, &ee) {
 			return nil, fmt.Errorf("initialize agent: %w", err)

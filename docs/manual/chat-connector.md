@@ -42,8 +42,10 @@ target/otto-connect [--config PATH]
 `otto-connect` runs in the foreground and logs to stderr. `SIGINT` or
 `SIGTERM` sends `session/cancel` for every running prompt, stops polling
 Telegram, closes the agent's stdin, and kills the agent if it has not exited
-10 s later. A config error or a token that Telegram rejects (HTTP 401 or 404
-from `getMe`) exits with status 1 and `otto-connect: <message>`. A 401 or 404
+5 s later. Otto stops its running commands and MCP servers when its input
+closes, so the 5 s is the time it gets to do that. The connector gives a
+stopped agent the same 5 s in every other case where it stops one. A config
+error or a token that Telegram rejects (HTTP 401 or 404 from `getMe`) exits with status 1 and `otto-connect: <message>`. A 401 or 404
 from `getUpdates` while the connector runs, as after the token is revoked in
 @BotFather, ends it the same way, with a message that the token was rejected
 while polling and no token in it.

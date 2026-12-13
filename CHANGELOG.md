@@ -75,6 +75,12 @@ See the [user manual](docs/user-manual.md) for current behavior and the
     `getUpdates`, for example after the token is revoked) now ends `otto-connect`
     with status 1 and a message that names the condition. It used to retry every
     30 s without end and never exit.
+  - Stopping the connector, or the connector stopping a chat's agent, could
+    leave the commands and MCP servers that Otto had started running. The
+    connector killed `otto acp` at once, before Otto's cleanup ran. It now
+    closes the agent's input, gives Otto 5 s to stop them, and kills the agent
+    only if it is still running. This replaces the earlier 10 s wait on
+    shutdown.
 - ACP: queued prompts that `session/load` restores now run when the token
   budget withholds the wake turn. They used to wait indefinitely.
 - ACP: `session/load` restores every saved queued prompt. Before, prompts

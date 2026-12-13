@@ -29,9 +29,11 @@ func TestClosedConnectionIsDoneWhileChildRuns(t *testing.T) {
 	}
 }
 
-// A child that closes stdout but keeps running is stopped, so the call fails
-// with an ExitError well before exitWait.
+// A child that closes stdout but keeps running is stopped (killed after the
+// grace period, as this child ignores stdin EOF), so the call fails with an
+// ExitError well before exitWait.
 func TestClosedStdoutStopsChild(t *testing.T) {
+	shortGrace(t, 300*time.Millisecond)
 	a := New(Options{
 		Command: []string{"sh", "-c", "exec 1>&-; exec sleep 30"},
 		Dir:     t.TempDir(),

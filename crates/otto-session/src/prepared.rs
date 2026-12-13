@@ -723,7 +723,7 @@ pub(super) fn validate_listed_candidate_path(
     suffix: &str,
 ) -> Result<(String, String, String, String), PiError> {
     let root_path = fsops::clean_go_path(&absolute(root)?);
-    let workspace_canonical = fsops::canonical_workspace(Path::new(workspace))?;
+    let workspace_canonical = crate::workspace_path::canonical_workspace(Path::new(workspace))?;
     let key = crate::workspace::session_key(&workspace_canonical)?;
     let candidate_path = fsops::clean_go_path(&absolute(path)?);
     let basename = candidate_path

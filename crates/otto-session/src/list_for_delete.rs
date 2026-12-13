@@ -18,7 +18,7 @@ pub(super) fn list_for_delete(
     root: &Path,
     workspace: &str,
 ) -> Result<Vec<DeleteCandidate>, PiError> {
-    let workspace = fsops::canonical_workspace(Path::new(workspace))?;
+    let workspace = crate::workspace_path::canonical_workspace(Path::new(workspace))?;
     let root_dir = open_session_root_no_follow(root)?;
     let Some((directory, directory_path)) =
         open_workspace_session_directory_no_follow(&root_dir, root, &workspace)?

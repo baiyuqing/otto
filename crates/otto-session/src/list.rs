@@ -52,7 +52,7 @@ pub fn list(
             "list limit must be between 1 and {MAX_LIST_SESSIONS}"
         )));
     }
-    let workspace_canonical = fsops::canonical_workspace(Path::new(workspace))?;
+    let workspace_canonical = crate::workspace_path::canonical_workspace(Path::new(workspace))?;
     let root_dir = open_session_root_no_follow(root)?;
     let Some((session_dir, directory)) =
         open_workspace_session_directory_no_follow(&root_dir, root, &workspace_canonical)?
@@ -80,7 +80,7 @@ pub fn list(
     });
 
     let current_canonical = (!current_path.is_empty())
-        .then(|| fsops::canonical_workspace(Path::new(current_path)))
+        .then(|| crate::workspace_path::canonical_workspace(Path::new(current_path)))
         .transpose()?;
     let current_metadata = std::fs::metadata(current_path).ok();
 
@@ -120,7 +120,7 @@ pub fn list(
         if let Some(current_canonical) = current_canonical.as_deref() {
             info.current = match current_metadata.as_ref() {
                 Some(current) => fsops::file_identity(&metadata) == fsops::file_identity(current),
-                None => match fsops::canonical_workspace(Path::new(&path)) {
+                None => match crate::workspace_path::canonical_workspace(Path::new(&path)) {
                     Ok(candidate) => candidate == current_canonical,
                     Err(_) => {
                         result.skipped = increment_skipped(result.skipped);

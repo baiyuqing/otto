@@ -1,6 +1,5 @@
-//! Compatibility facade for shared pinned POSIX operations.
-//! Domain-specific Pi errors, workspace path normalization and atomic file
-//! publishing ([`publish_file`]) stay here. `posix` holds the pinned
+//! Shared pinned POSIX operations and atomic file publishing
+//! ([`publish_file`]). `posix` holds the pinned
 //! descriptor primitives and the local [`PosixDriver`]; `files` holds the
 //! [`files::FileDriver`] contract it implements.
 pub mod canonical;
@@ -10,38 +9,11 @@ pub mod posix;
 pub mod root;
 pub use canonical::canonical_directory;
 pub use canonical::canonical_executable_file;
-use otto_core::session::PiError;
 pub use posix::*;
 use std::io::Write;
 use std::os::fd::OwnedFd;
 use std::os::unix::fs::{OpenOptionsExt, PermissionsExt};
 use std::{fs::File, io, path::Path};
-
-pub fn lock_directory(dir: &Dir) -> Result<File, PiError> {
-    posix::lock_directory(dir)
-        .map_err(|_| PiError::other("workspace identity is busy or unavailable"))
-}
-
-/// The absolute, symlink-resolved form of a workspace path. A path that does
-/// not exist yet is only made absolute and lexically cleaned.
-pub fn canonical_workspace(path: &Path) -> Result<String, PiError> {
-    let absolute = if path.is_absolute() {
-        path.to_path_buf()
-    } else {
-        std::env::current_dir()
-            .map_err(|error| PiError::other(format!("resolve workspace path: {error}")))?
-            .join(path)
-    };
-    match absolute.canonicalize() {
-        Ok(canonical) => Ok(canonical.to_string_lossy().into_owned()),
-        Err(error) if error.kind() == io::ErrorKind::NotFound => {
-            Ok(clean_go_path(&absolute.to_string_lossy()))
-        }
-        Err(error) => Err(PiError::other(format!(
-            "resolve workspace symlinks: {error}"
-        ))),
-    }
-}
 
 /// Go's `path/filepath.Clean` semantics, which the on-disk session paths are
 /// written with: `..` is collapsed lexically, which Rust's `std::path` does

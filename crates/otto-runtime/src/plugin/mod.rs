@@ -138,7 +138,8 @@ impl Service {
     }
     pub fn install(&self, source: &str, revision: Option<&str>) -> Result<Installed, String> {
         let dir = self.open()?;
-        let _lock = fsops::lock_directory(&dir).map_err(|_| "plugin registry is busy")?;
+        let _lock = otto_session::workspace_path::lock_directory(&dir)
+            .map_err(|_| "plugin registry is busy")?;
         let mut registry = self.registry()?;
         let checkout = tempfile::tempdir().map_err(|_| "cannot stage Git checkout")?;
         let (input, canonical_source, commit) = if let Some(rev) = revision {
@@ -220,7 +221,8 @@ impl Service {
     }
     pub fn change(&self, name: &str, action: &str) -> Result<(), String> {
         let dir = self.open()?;
-        let _lock = fsops::lock_directory(&dir).map_err(|_| "plugin registry is busy")?;
+        let _lock = otto_session::workspace_path::lock_directory(&dir)
+            .map_err(|_| "plugin registry is busy")?;
         let mut registry = self.registry()?;
         let installed = registry
             .packages

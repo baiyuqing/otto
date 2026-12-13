@@ -11,6 +11,7 @@ The [repository rules](../../AGENTS.md) apply. Use the
   implementation (`posix_repository.rs`), the writer lease (`lease/`), the
   per-turn event log (`event_log.rs`, `event_log/`; the takeover of its newest
   segment is `lease/event_segment.rs`) and the `origin` of a turn.
+  `workspace_path.rs` holds workspace path normalization and the identity lock.
   `workspace.rs` and `workspace/` hold the workspace identity marker, its move
   history and admission.
 - Session history stays append-only and compatible (see the repository

@@ -32,6 +32,6 @@ pub(crate) fn new_pi_entry_id(seen: &std::collections::HashSet<String>) -> Resul
 
 /// The marker's stable session key, or the legacy digest when no marker exists.
 pub fn workspace_key(workspace: &Path) -> Result<String, PiError> {
-    let canonical = canonical_workspace(workspace)?;
+    let canonical = crate::workspace_path::canonical_workspace(workspace)?;
     crate::workspace::session_key(&canonical)
 }

@@ -222,7 +222,7 @@ fn update(workspace: &Path, memory_override: &str, fork: bool) -> Result<Identit
         Err(error) => return Err(io_error(error)),
     }
     let dir = fsops::open_dir_at_no_follow(&root, ".otto").map_err(io_error)?;
-    let _lock = fsops::lock_directory(&dir)?;
+    let _lock = crate::workspace_path::lock_directory(&dir)?;
     let previous = read_at(&dir)?;
     let mut identity = if !fork && let Some(identity) = previous.as_ref() {
         if !memory_override.is_empty() && memory_override != identity.memory_scope {
@@ -291,7 +291,7 @@ fn historical_path(recorded: &str) -> Result<String, PiError> {
 
 /// Historical path membership is checked only for session ownership.
 pub fn owns_session(workspace: &str, recorded: &str) -> Result<bool, PiError> {
-    let canonical = fsops::canonical_workspace(Path::new(workspace))?;
+    let canonical = crate::workspace_path::canonical_workspace(Path::new(workspace))?;
     let recorded = historical_path(recorded)?;
     if canonical == recorded {
         return Ok(true);

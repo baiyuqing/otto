@@ -28,6 +28,7 @@ pub mod recall;
 mod repository;
 pub(crate) mod store;
 pub mod workspace;
+pub mod workspace_path;
 
 #[cfg(test)]
 mod tests;

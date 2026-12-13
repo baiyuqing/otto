@@ -172,7 +172,7 @@ appears as `unknown`. A missing `message_stop` remains an incomplete stream,
 not a confirmed token-limit failure.
 
 For known Claude models, requests start at the smaller of 16,384 output tokens
-and the [canonical model limit](../../crates/core/src/model_limits.rs).
+and the [canonical model limit](../../crates/model-catalog/src/lib.rs).
 The current Fable 5.1, Opus 5.5, Sonnet 5.5 and Haiku 5.5 aliases resolve to their
 published 128,000-token output ceiling. Unknown models keep a conservative 4,096
 budget and do not grow automatically; no limit is guessed from a name prefix.

@@ -37,7 +37,6 @@ workspace `Cargo.lock` pins only the `otto` binary. The minimum Rust version is
 | `mailbox` | The FIFO mailbox contract for agent notifications |
 | `memory` | Service-neutral long-term memory contracts |
 | `model` | Transcript data model: roles, content blocks, messages, tool definitions, token usage |
-| `model_limits` | The context-window catalog and `ModelLimits` lookup |
 | `operation` | Operation-wide cancellation and deadline state |
 | `progress` | No-progress detection policy for a turn |
 | `provider` | The neutral `Provider` contract |

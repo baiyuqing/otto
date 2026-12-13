@@ -5,8 +5,8 @@ use crate::codec::claude::{
     stream::{StreamAssembler, StreamError},
     tool_input::{ToolInputError, ToolInputFailureKind},
 };
-use otto_core::model_limits::ModelLimits;
 use otto_core::provider::Request;
+use otto_model_catalog::ModelLimits;
 use serde_json::json;
 
 fn block(index: u64, input: &str, explicit_stop: bool) -> String {

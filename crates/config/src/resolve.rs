@@ -9,7 +9,7 @@ use std::collections::HashMap;
 use std::time::Duration;
 
 use super::{CompactionConfig, ConfigError, File, ModelSelector, duration::parse_go_duration};
-use otto_core::model_limits::resolve_model_limits;
+use otto_model_catalog::resolve_model_limits;
 
 use budget::resolve_budget;
 use compaction::{resolve_compaction, validate_thinking};

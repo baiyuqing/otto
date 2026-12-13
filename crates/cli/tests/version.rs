@@ -112,6 +112,7 @@ fn release_version_is_consistent_across_files() {
         "otto-random",
         "otto-workspace",
         "otto-redact",
+        "otto-model-catalog",
         "otto-sandbox",
         "otto-provider",
         "otto-http-transport",

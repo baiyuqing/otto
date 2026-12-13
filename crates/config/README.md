@@ -1,6 +1,6 @@
 # otto-config
 
-`otto-config` holds Otto's configuration schema, TOML parsing, layered merge and resolution. It uses no filesystem or environment access: the caller supplies file text, the home directory, environment values and source trust. The crate `otto-config-store` reads and writes the files, reads the environment and calls this crate for the schema and the resolution logic. It depends on `otto-core` (approval settings, budget and progress policy, model limits), `serde`, `serde_json`, `regex`, `thiserror`, `toml` and `url`.
+`otto-config` holds Otto's configuration schema, TOML parsing, layered merge and resolution. It uses no filesystem or environment access: the caller supplies file text, the home directory, environment values and source trust. The crate `otto-config-store` reads and writes the files, reads the environment and calls this crate for the schema and the resolution logic. It depends on `otto-core` (approval settings, budget and progress policy), `otto-model-catalog` (model limits), `serde`, `serde_json`, `regex`, `thiserror`, `toml` and `url`.
 
 ## Modules
 
@@ -15,7 +15,7 @@
 | `model_selector`, `model_presets` | The `provider/model` selector and the built-in model catalog |
 | `duration` | Go-style duration parsing |
 
-The context-window catalog (`ModelLimits`) is in `otto_core::model_limits` because the Claude request codec in `otto-core` reads it.
+The context-window catalog (`ModelLimits`) is in `otto_model_catalog` because the Claude request codec in `otto-core` reads it.
 
 ## Boundaries
 

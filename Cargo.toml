@@ -3,6 +3,7 @@ resolver = "3"
 members = [
     "crates/core",
     "crates/redact",
+    "crates/model-catalog",
     "crates/agent",
     "crates/config",
     "crates/config-store",
@@ -121,6 +122,7 @@ tokio-rustls = { version = "=0.26.6", default-features = false, features = ["rin
 rusqlite = { version = "=0.43.0", default-features = false, features = ["bundled", "cache"] }
 otto-core = { path = "crates/core" }
 otto-redact = { path = "crates/redact" }
+otto-model-catalog = { path = "crates/model-catalog" }
 otto-agent = { path = "crates/agent" }
 otto-config = { path = "crates/config" }
 otto-config-store = { path = "crates/config-store" }

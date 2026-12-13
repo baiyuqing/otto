@@ -1,4 +1,7 @@
-//! The context-window catalog and lookup.
+//! The context-window sizes of known models.
+//!
+//! [`resolve_model_limits`] maps a model ID to its [`ModelLimits`]. An ID that
+//! is not in the catalog resolves to zeroed limits with `known: false`.
 
 const OPENAI_MODEL_SOURCE_URL: &str = "https://developers.openai.com/api/docs/models/all";
 const ANTHROPIC_MODEL_SOURCE_URL: &str = "https://platform.claude.com/docs/en/models/overview";

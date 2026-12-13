@@ -1,6 +1,6 @@
 //! Claude output budgets reuse the canonical model catalog; unknown IDs never
 //! inherit a guessed family limit.
-use otto_core::model_limits::ModelLimits;
+use otto_model_catalog::ModelLimits;
 
 const INITIAL_TOKENS: u32 = 16_384;
 const UNKNOWN_TOKENS: u32 = 4_096;

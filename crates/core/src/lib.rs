@@ -16,7 +16,6 @@ pub mod inbox;
 pub mod mailbox;
 pub mod memory;
 pub mod model;
-pub mod model_limits;
 pub mod operation;
 pub mod progress;
 pub mod provider;

@@ -1,0 +1,9 @@
+[package]
+name = "otto-model-catalog"
+edition.workspace = true
+version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true

@@ -2106,6 +2106,7 @@ name = "otto-config"
 version = "0.5.0"
 dependencies = [
  "otto-core",
+ "otto-model-catalog",
  "regex",
  "serde",
  "serde_json",
@@ -2367,6 +2368,10 @@ dependencies = [
 ]
 
 [[package]]
+name = "otto-model-catalog"
+version = "0.5.0"
+
+[[package]]
 name = "otto-process"
 version = "0.5.0"
 dependencies = [
@@ -2390,6 +2395,7 @@ dependencies = [
  "otto-core",
  "otto-faults",
  "otto-http-transport",
+ "otto-model-catalog",
  "otto-random",
  "otto-redact",
  "regex",

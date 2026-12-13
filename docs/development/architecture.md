@@ -135,14 +135,21 @@
   uses. Callers import `otto_file_tools::...` and so on.
 - `otto-mcp` holds the MCP client: the JSON-RPC codec, the stdio and HTTP
   transports, OAuth, the per-server `Client`, `Servers` and `McpTool`. It
-  depends on `otto-tool` and never on `otto-extension`: the registry knows the
+  depends on `otto-tool` and never on `otto-plugin`: the registry knows the
   tool name prefix as `otto_tool::registry::MCP_NAME_PREFIX`. Callers import
   `otto_mcp::...`. The composition `runtime::wiring::mcp_connect` stays in
   `otto-application`.
-- `otto-extension` holds plugins, skills and the memory service client, and the
-  `skill` and memory tools. It depends on `otto-tool`, `otto-mcp`,
-  `otto-config-store` and the lower crates. Callers import
-  `otto_extension::...`. Its `test-support` feature exposes
+- `otto-skill` holds the skill catalog and loader and the `skill` tool. It
+  depends on `otto-tool`, `otto-file-tools` and the lower crates. Callers import
+  `otto_skill::...` and `otto_skill::tool::...`.
+- `otto-memory` holds the memory service client, the content guard, the scope
+  rule and the memory tools. It depends on `otto-tool` and the lower crates.
+  Callers import `otto_memory::...` and `otto_memory::tool::...`.
+- `otto-plugin` holds plugin install, trust, revocation, the package manifest,
+  the guarded MCP server wrapper and the hooks runtime. It depends on
+  `otto-skill`, `otto-tool`, `otto-mcp`, `otto-config-store` and the lower
+  crates, and on `otto-memory` only in tests. Callers import
+  `otto_plugin::...`. Its `test-support` feature exposes
   `plugin_package::Fixture`. Tests that need the runtime composition stay in
   `otto-application`.
 - `otto-provider` connects Otto to model providers: the Claude, OpenAI-compatible
@@ -182,7 +189,7 @@
   `Reminders`.
 - `otto-subagent` holds sub-agents: definitions and the catalog, the runner, the
   task registry, the `agent` tools, the SQLite task ledger and crash recovery.
-  It depends on `otto-tool`, `otto-extension`, `otto-usage`, `otto-deadline` and
+  It depends on `otto-tool`, `otto-skill`, `otto-plugin`, `otto-usage`, `otto-deadline` and
   the lower crates, and never on `otto-application`: the session, mailbox and
   parent-fork builders, the provider, the parent tools and the shared budget
   cell are fields of `runner::Config`, which `runtime::wiring` fills. Callers
@@ -214,7 +221,7 @@
   `otto-fs` and `otto-random` <- `otto-workspace`,
   `otto-events` and `otto-core` and `otto-fs` and `otto-process` and `otto-workspace` <- `otto-session`,
   `otto-core` and `otto-fs` and `otto-process` and `otto-workspace` <- `otto-sandbox`,
-  `otto-config` and `otto-fs` and `otto-workspace` <- `otto-config-store` <- `otto-approval` <- `otto-tool` <- `otto-mcp`, `otto-delivery`, `otto-schedule`, `otto-file-tools`, `otto-shell-tool`, `otto-web-tools`, `otto-session-tools`, `otto-model-tools` <- `otto-extension` <- `otto-subagent` <- `otto-application`,
+  `otto-config` and `otto-fs` and `otto-workspace` <- `otto-config-store` <- `otto-approval` <- `otto-tool` <- `otto-mcp`, `otto-delivery`, `otto-schedule`, `otto-file-tools`, `otto-shell-tool`, `otto-web-tools`, `otto-session-tools`, `otto-model-tools`, `otto-memory` <- `otto-skill` <- `otto-plugin` <- `otto-subagent` <- `otto-application`,
   `otto-agent` and `otto-core` and `otto-storage` <- `otto-usage` <- `otto-subagent`, `otto-application`,
   `otto-core` <- `otto-deadline` <- `otto-subagent`, `otto-application`,
   `otto-core` and `otto-fs` and `otto-random` <- `otto-log` <- `otto-application`,
@@ -274,9 +281,9 @@ Rules:
   tool that belongs to a feature lives in that feature's crate or module and
   is registered by `runtime`: scheduling in `otto-schedule`, delivery in `otto-delivery`,
   sub-agents in `otto-subagent`, task control in `otto-application`.
-  `otto-tool` imports no tool crate, neither `otto-mcp` nor `otto-extension`. The MCP tool
-  adapter (`otto_mcp::tool`) and the skill and memory tools
-  (`otto_extension::tool`) implement the trait from above it.
+  `otto-tool` imports no tool crate, neither `otto-mcp`, `otto-skill`, `otto-memory` nor `otto-plugin`. The MCP tool
+  adapter (`otto_mcp::tool`), the `skill` tool (`otto_skill::tool`) and the memory tools
+  (`otto_memory::tool`) implement the trait from above it.
 - A domain's repository implementation (SQLite or file) lives in the domain
   crate. `otto-storage` provides the SQL layer and the SQLite driver.
 

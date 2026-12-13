@@ -118,7 +118,7 @@ denylist model in `otto-sandbox/src/read_denylist.rs` changes.
 
 Core `config::plugins` owns schemas and `agent::hooks` owns the optional async
 port/session lifecycle. Hooks run before dispatch so rewritten arguments pass
-child write policy, validation and exact-argument authorization. `otto-extension`'s `plugin`
+child write policy, validation and exact-argument authorization. `otto-plugin`
 owns pinned discovery, immutable resource digests, sandboxed commands and offline
 JSON Schema validation; parent and child agents use the same composed runtime.
 

@@ -129,7 +129,7 @@
 
 - `skill`：skill 加载和 skill 工具（`tool/skill.rs`）。
 - `memory`：memory 客户端和 memory 工具（`tool/memory_service.rs`）。
-- `plugin`：plugin 包、hooks、运行时，依赖 `skill`、`memory`、`mcp`。
+- `plugin`：plugin 包、hooks、运行时，依赖 `skill`、`mcp`，`memory` 只在测试中使用（见步骤 7 记录）。
 
 ### 8. 拆分 otto-delivery
 
@@ -191,7 +191,7 @@
 | 4 | otto-serve-protocol 拆分：`events`、`transcript-view`，sse 和 `McpServer` 移走。已完成，commit 38fca6af（`events`）、c7973891（`transcript-view`）、902a9c97（sse）、c97d2601（`McpServer` 和删除 otto-serve-protocol） |
 | 5 | `auth`。已完成，commit a2d93d1b |
 | 6 | otto-tool 拆分：`file-tools`、`shell-tool`、`web-tools`、`session-tools`、`model-tools`。已完成，commit 92fad5e6（拆分和各 crate 的 README、AGENTS）、文档 commit 紧随其后 |
-| 7 | otto-extension 拆分 |
+| 7 | otto-extension 拆分：`skill`、`memory`、`plugin`。已完成，commit 7ef235a7（拆分和各 crate 的 README、AGENTS）、文档 commit 紧随其后 |
 | 8 | otto-delivery 拆分。已完成，commit 95537bc8（拆分和 `otto-schedule` 的 README、AGENTS）、文档 commit 紧随其后 |
 | 9 | otto-application 拆分 |
 | 10 | otto-cli 拆分 |
@@ -310,6 +310,19 @@
 - **源码扫描测试**：`tool_argument_contract.rs` 和 `retry_safety.rs` 的扫描目录由 `../tool/src` 改为 `../tool/src` 加五个新 crate 的 `src`。`tool_argument_contract` 只扫描目录下的顶层 `.rs` 文件，所以 `otto-web-tools/src` 的顶层文件现在被扫描，而原来的 `tool/src/web/` 没有。扫描没有报告问题。`.gitleaksignore` 中所有涉及移动文件的条目都带 commit hash，没有修改。
 - **未改动**：工具名、描述、输入 schema 和行为。`tool_definitions.jsonl` 的 md5 仍为 ed75c052d0fd529c1c2fab80b3639986，`definition_parity` 和 `tool_argument_contract` 通过。
 - **commit 数量**：五个新 crate 共享 `Cargo.toml` 成员、`RevocableApprovals` 的改动和扫描测试的路径，分开提交会产生不能构建的中间状态，所以拆分是一个 commit，文档是第二个 commit。
+
+### 步骤 7 记录
+
+与方案不同或方案未写明的地方：
+
+- **`plugin` 对 `memory` 的依赖只在测试中**：测量确认 `plugin` 的生产代码只使用 `skill`（`runtime.rs` 的 `Catalog` 和 `Catalog::extend_plugin`），对 `memory` 的唯一引用是测试 `hooks/memory_source_tests.rs` 构造 `memory::client::Client`。所以 `otto-plugin` 只把 `otto-memory` 列为 dev-dependency，生产依赖是 `otto-skill`、`otto-mcp`、`otto-tool` 和更低的 crate。`skill` 与 `memory` 互不依赖，也都不依赖 `plugin`。
+- **模块路径**：三个模块的根文件成为各 crate 的 `lib.rs`，子模块文件上移一层。工具文件成为各自的 `tool` 子模块：`tool/skill.rs` 成为 `otto_skill::tool`，`tool/memory_service.rs` 成为 `otto_memory::tool`。原路径 `otto_extension::skill::X`、`otto_extension::memory::X`、`otto_extension::plugin::X`、`otto_extension::plugin_package::Fixture`、`otto_extension::tool::skill::X`、`otto_extension::tool::memory_service::X` 对应 `otto_skill::X`、`otto_memory::X`、`otto_plugin::X`、`otto_plugin::plugin_package::Fixture`、`otto_skill::tool::X`、`otto_memory::tool::X`。`plugin_package` 保持 `test-support` feature 门控，`otto-application` 的 `test-support` 和 `otto-cli` 的 dev-dependency 改为启用 `otto-plugin/test-support`。
+- **可见性**：`otto_skill::Catalog::extend_plugin` 原为 `pub(crate)`，现在 `otto-plugin` 在另一个 crate 调用它，改为 `pub`。没有其他可见性变化。
+- **依赖拆分**：`otto-skill` 生产依赖 `otto-core`、`otto-file-tools`、`otto-fs`、`otto-tool`、`otto-workspace`、`async-trait`、`nix`、`serde`、`serde_json`、`tokio-util`，`regex`、`tempfile` 只在测试中使用。`otto-memory` 生产依赖 `otto-core`、`otto-redact`、`otto-tool`、`otto-workspace`、`async-trait`、`regex`、`serde`、`serde_json`、`sha2`、`tokio`、`tokio-util`，`hex`、`tempfile` 只在测试中使用。`otto-plugin` 保留 `jsonschema`、`reqwest`、`url`、`nix`、`hex`、`sha2`、`tempfile`、`otto-mcp`、`otto-agent`、`otto-config`、`otto-config-store`、`otto-log`、`otto-sandbox`、`otto-session`、`otto-redact`。`otto-file-tools` 只被 `otto-skill` 使用，`otto-mcp` 只被 `otto-plugin` 使用。每个依赖都用编译器逐个验证：删除后库不能编译的才保留，只在测试中用到的移入 dev-dependencies。
+- **层号**：`otto-memory` 为 7（只依赖 `otto-tool` 和更低的 crate）。`otto-skill` 依赖 `otto-file-tools`（7），为 8。`otto-plugin` 依赖 `otto-skill`（8）和 `otto-mcp`（7），为 9。`otto-subagent` 依赖 `otto-plugin`，为 10，之上的 crate 各加 1：`otto-application` 11，`otto-http-client` 和 `otto-http-server` 12，`otto-acp` 13，`otto-cli` 14。其他 crate 的层号不变。
+- **源码扫描测试**：`retry_safety.rs` 的扫描目录由 `../extension/src` 改为 `../skill/src`、`../memory/src`、`../plugin/src`。`tool_argument_contract.rs` 原来扫描 `../extension/src/tool` 目录，现在 `tool` 文件是 crate 的一个文件，所以把 `../skill/src/tool.rs` 和 `../memory/src/tool.rs` 加入 `FEATURE_TOOLS`，不扫描整个 `src`。`storage_boundary.rs` 的 `domain_dir` 对 `memory` 和 `skill` 返回各自 crate 的 `src`，原来只扫描 `extension/src/memory` 和 `extension/src/skill` 子目录，现在也包含 `tool.rs`。`otto_extension::memory::Service` 这个禁用 token 改为 `otto_memory::Service`。扫描没有报告问题。`.gitleaksignore` 没有涉及 `crates/extension` 的条目，没有修改。
+- **未改动**：工具名、描述、输入 schema 和行为，plugin 状态文件、skill 文件格式和 memory wire 格式。`tool_definitions.jsonl` 的 md5 仍为 ed75c052d0fd529c1c2fab80b3639986，`definition_parity` 和 `tool_argument_contract` 通过。迁移前后 `otto-extension` 与三个新 crate 的单元测试都是 120 个（skill 51、memory 27、plugin 42）。
+- **commit 数量**：三个新 crate 共享 `Cargo.toml` 成员、调用方的 import 和扫描测试的路径，分开提交会产生不能构建的中间状态，所以拆分是一个 commit，文档是第二个 commit。
 
 ### 步骤 8 记录
 

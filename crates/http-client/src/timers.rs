@@ -1,7 +1,7 @@
 //! Session timer list and cancel calls.
 
 use super::*;
-use otto_delivery::schedule::remind::StoredReminder;
+use otto_schedule::remind::StoredReminder;
 
 impl Client {
     /// `GET /v1/sessions/{id}/timers`: the session's timers.

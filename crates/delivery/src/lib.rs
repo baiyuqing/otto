@@ -590,7 +590,6 @@ impl Preflight for SandboxPreflight {
 }
 
 mod receipt;
-pub mod schedule;
 mod tool;
 
 pub use receipt::*;

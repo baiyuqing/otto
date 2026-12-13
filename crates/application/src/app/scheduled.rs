@@ -12,8 +12,8 @@ use super::Controller;
 use super::approval::{ApprovalDecision, Step, Stop};
 use crate::runtime::builder::Builder;
 use otto_config::resolve::Runtime;
-use otto_delivery::schedule::RunOutcome;
-use otto_delivery::schedule::worker::{PromptRunner, Sink};
+use otto_schedule::RunOutcome;
+use otto_schedule::worker::{PromptRunner, Sink};
 use otto_session::origin::Origin;
 
 const BOUNDARY_CLOSED: &str =
@@ -99,7 +99,7 @@ pub async fn run(controller: &Controller, text: &str, cancel: &CancellationToken
 /// Generated scheduled prompt text itself supplies no authorization.
 pub async fn inherit_authority(
     controller: &Controller,
-    item: &otto_delivery::schedule::Item,
+    item: &otto_schedule::Item,
 ) -> Result<(), String> {
     let builder = controller.builder();
     let authority_json = builder
@@ -112,7 +112,7 @@ pub async fn inherit_authority(
             &format!("otto.schedule.{}", item.label()),
         )
         .ok_or_else(|| "Scheduled creation authorization is unavailable.".to_string())?;
-    let mut authority: otto_delivery::schedule::tools::ScheduledAuthority =
+    let mut authority: otto_schedule::tools::ScheduledAuthority =
         serde_json::from_str(&authority_json)
             .map_err(|_| "Scheduled creation authorization is invalid.".to_string())?;
     if authority.body_digest != otto_approval::digest(&item.body)
@@ -187,7 +187,7 @@ pub struct ControllerRunner(pub Arc<Controller>);
 impl PromptRunner for ControllerRunner {
     async fn run_item(
         &self,
-        item: &otto_delivery::schedule::Item,
+        item: &otto_schedule::Item,
         text: &str,
         cancel: &CancellationToken,
     ) -> RunOutcome {
@@ -270,19 +270,17 @@ mod tests {
             .record_user_authorization("Check the approved build later; do not publish it.")
             .await
             .unwrap();
-        let store = Arc::new(otto_delivery::schedule::Store::open_in_memory().unwrap());
+        let store = Arc::new(otto_schedule::Store::open_in_memory().unwrap());
         let origin = Arc::new(otto_session::origin::TurnOrigin::default());
         origin.set(Some(Origin::terminal()));
-        let context = otto_delivery::schedule::tools::Context {
+        let context = otto_schedule::tools::Context {
             store: Some(store.clone()),
             origin,
             session_id: source.info().session_id,
             workspace: source.info().workspace,
         };
-        let tools = otto_delivery::schedule::tools::tools_with_session(
-            &context,
-            runner.session().handle().clone(),
-        );
+        let tools =
+            otto_schedule::tools::tools_with_session(&context, runner.session().handle().clone());
         let args = serde_json::value::RawValue::from_string(
             r#"{"prompt":"Check build status without publishing","seconds":60}"#.into(),
         )

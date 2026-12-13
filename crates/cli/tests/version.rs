@@ -111,6 +111,7 @@ fn release_version_is_consistent_across_files() {
         "otto-mcp",
         "otto-extension",
         "otto-delivery",
+        "otto-schedule",
         "otto-subagent",
         "otto-fs",
         "otto-process",

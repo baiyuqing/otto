@@ -402,7 +402,7 @@ impl Runner {
 
     /// The session's timer registry, absent when sub-agents are off. `/timers`
     /// lists it and archiving the session clears it.
-    pub(crate) fn reminders(&self) -> Option<&Arc<otto_delivery::schedule::remind::Reminders>> {
+    pub(crate) fn reminders(&self) -> Option<&Arc<otto_schedule::remind::Reminders>> {
         self.session().resources()?.reminders()
     }
 

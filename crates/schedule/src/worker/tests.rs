@@ -2,7 +2,7 @@ use std::collections::VecDeque;
 use std::sync::Mutex;
 
 use super::*;
-use crate::schedule::{Kind, NewItem, State, Store};
+use crate::{Kind, NewItem, State, Store};
 
 /// A log destination that keeps what is written, for asserting on log lines.
 #[derive(Clone, Default)]
@@ -192,7 +192,7 @@ impl Harness {
         self.store.create(item, Utc::now()).unwrap().id
     }
 
-    fn item(&self, origin: &Origin, id: i64) -> crate::schedule::Item {
+    fn item(&self, origin: &Origin, id: i64) -> crate::Item {
         self.store
             .list(origin, Utc::now())
             .unwrap()

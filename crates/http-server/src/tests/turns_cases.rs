@@ -329,18 +329,18 @@ pub(super) async fn post_turn_with_origin(harness: &Harness, session: &str, extr
 /// Records a confirmed web or terminal delivery for `session`, which the
 /// next user turn of that session appends when its origin matches.
 pub(super) fn confirmed_delivery(
-    store: &otto_delivery::schedule::Store,
+    store: &otto_schedule::Store,
     origin: otto_session::origin::Origin,
     session: &str,
 ) {
     let now = chrono::Utc::now();
     let item = store
         .create(
-            otto_delivery::schedule::NewItem {
+            otto_schedule::NewItem {
                 origin,
                 session_id: session.into(),
                 workspace: "/w".into(),
-                kind: otto_delivery::schedule::Kind::Text,
+                kind: otto_schedule::Kind::Text,
                 body: "stretch".into(),
                 repeat: None,
                 local_time: None,
@@ -350,12 +350,7 @@ pub(super) fn confirmed_delivery(
         )
         .expect("create");
     store
-        .claim_deliveries(
-            &otto_delivery::schedule::Scope::Any,
-            Duration::from_secs(60),
-            10,
-            now,
-        )
+        .claim_deliveries(&otto_schedule::Scope::Any, Duration::from_secs(60), 10, now)
         .expect("claim");
     assert!(
         store
@@ -365,7 +360,7 @@ pub(super) fn confirmed_delivery(
 }
 
 pub(super) fn pending(
-    store: &otto_delivery::schedule::Store,
+    store: &otto_schedule::Store,
     origin: &otto_session::origin::Origin,
     session: &str,
 ) -> usize {
@@ -377,7 +372,7 @@ pub(super) fn pending(
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn a_turn_origin_defaults_to_web_and_is_validated() {
-    let store = Arc::new(otto_delivery::schedule::Store::open_in_memory().expect("store"));
+    let store = Arc::new(otto_schedule::Store::open_in_memory().expect("store"));
     let harness = Harness::with(HarnessOptions {
         schedule: Some(store.clone()),
         ..HarnessOptions::default()
@@ -414,7 +409,7 @@ async fn a_turn_origin_defaults_to_web_and_is_validated() {
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn a_queued_turn_keeps_its_own_origin() {
-    let store = Arc::new(otto_delivery::schedule::Store::open_in_memory().expect("store"));
+    let store = Arc::new(otto_schedule::Store::open_in_memory().expect("store"));
     let (gate, mut options) = gated();
     options.schedule = Some(store.clone());
     let harness = Harness::with(options);
@@ -435,8 +430,8 @@ async fn a_queued_turn_keeps_its_own_origin() {
     assert_eq!(pending(&store, &chat, &id), 0);
 }
 
-pub(super) fn schedule_harness() -> (Harness, Arc<otto_delivery::schedule::Store>) {
-    let store = Arc::new(otto_delivery::schedule::Store::open_in_memory().expect("store"));
+pub(super) fn schedule_harness() -> (Harness, Arc<otto_schedule::Store>) {
+    let store = Arc::new(otto_schedule::Store::open_in_memory().expect("store"));
     let harness = Harness::with(HarnessOptions {
         schedule: Some(store.clone()),
         ..HarnessOptions::default()
@@ -445,18 +440,18 @@ pub(super) fn schedule_harness() -> (Harness, Arc<otto_delivery::schedule::Store
 }
 
 pub(super) fn due_text_item(
-    store: &otto_delivery::schedule::Store,
+    store: &otto_schedule::Store,
     origin: otto_session::origin::Origin,
     body: &str,
-) -> otto_delivery::schedule::Item {
+) -> otto_schedule::Item {
     let now = chrono::Utc::now();
     store
         .create(
-            otto_delivery::schedule::NewItem {
+            otto_schedule::NewItem {
                 origin,
                 session_id: "sess".into(),
                 workspace: "/w".into(),
-                kind: otto_delivery::schedule::Kind::Text,
+                kind: otto_schedule::Kind::Text,
                 body: body.into(),
                 repeat: None,
                 local_time: None,
@@ -531,8 +526,8 @@ async fn schedule_routes_answer_503_without_a_store() {
 
 #[tokio::test]
 async fn the_factory_runner_maps_load_and_create_errors_to_outcomes() {
-    use otto_delivery::schedule::RunOutcome;
-    use otto_delivery::schedule::worker::PromptRunner;
+    use otto_schedule::RunOutcome;
+    use otto_schedule::worker::PromptRunner;
     let cancel = CancellationToken::new();
 
     let harness = Harness::with(HarnessOptions {
@@ -563,8 +558,8 @@ async fn the_factory_runner_maps_load_and_create_errors_to_outcomes() {
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn the_factory_runner_runs_the_prompt_and_returns_the_reply() {
-    use otto_delivery::schedule::RunOutcome;
-    use otto_delivery::schedule::worker::PromptRunner;
+    use otto_schedule::RunOutcome;
+    use otto_schedule::worker::PromptRunner;
     let harness = Harness::with(HarnessOptions {
         script: Script {
             deltas: vec!["it is sunny".to_string()],

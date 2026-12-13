@@ -20,8 +20,8 @@ use super::{
     Factory, Server, WorkspaceLoadError, bad_request, error_response, internal_error,
     json_response, not_found,
 };
-use otto_delivery::schedule::worker::PromptRunner;
-use otto_delivery::schedule::{RunOutcome, Scope, delivery_text};
+use otto_schedule::worker::PromptRunner;
+use otto_schedule::{RunOutcome, Scope, delivery_text};
 
 const WEB_LEASE: Duration = Duration::from_secs(120);
 const CLAIM_LIMIT: usize = 10;
@@ -83,7 +83,7 @@ pub async fn delivered(
     let Some(store) = &server.schedule else {
         return unavailable();
     };
-    let Some(number) = otto_delivery::schedule::parse_label(&id) else {
+    let Some(number) = otto_schedule::parse_label(&id) else {
         return not_found("schedule item not found");
     };
     let Ok(parsed) = serde_json::from_slice::<DeliveredBody>(&body) else {
@@ -119,7 +119,7 @@ async fn finish_scheduled_session(controller: otto_application::app::Controller)
 impl PromptRunner for FactoryRunner {
     async fn run_item(
         &self,
-        item: &otto_delivery::schedule::Item,
+        item: &otto_schedule::Item,
         text: &str,
         cancel: &CancellationToken,
     ) -> RunOutcome {

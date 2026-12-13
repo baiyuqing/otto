@@ -137,7 +137,7 @@ pub struct Options {
     pub logger: Option<Arc<Logger>>,
     /// The scheduled-delivery store shared by every workspace; `None` when
     /// `~/.otto/schedule.db` could not be opened.
-    pub schedule: Option<Arc<dyn otto_delivery::schedule::ScheduleStore>>,
+    pub schedule: Option<Arc<dyn otto_schedule::ScheduleStore>>,
     /// `[server].session_idle_timeout`: how long a session with nothing running
     /// stays open. `None` never closes one for being idle.
     pub session_idle_timeout: Option<Duration>,
@@ -318,7 +318,7 @@ pub struct Server {
     /// (`[server].event_sync_interval`, `[server].event_retention`).
     event_settings: EventLogSettings,
     cancel: CancellationToken,
-    schedule: Option<Arc<dyn otto_delivery::schedule::ScheduleStore>>,
+    schedule: Option<Arc<dyn otto_schedule::ScheduleStore>>,
     /// Bumped whenever a `GET /v1/status` snapshot could change: a session
     /// opened or closed, a turn started or finished, a task registry update,
     /// or a granted Bash approval. See [`Server::status_snapshot`].

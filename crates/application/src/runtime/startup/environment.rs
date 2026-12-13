@@ -128,7 +128,7 @@ pub fn open_schedule(
     storage: &crate::runtime::storage::Storage,
     home: &str,
     stderr: &mut (dyn Write + Send),
-) -> Option<Arc<dyn otto_delivery::schedule::ScheduleStore>> {
+) -> Option<Arc<dyn otto_schedule::ScheduleStore>> {
     match storage.schedule(&Path::new(home).join(".otto/schedule.db")) {
         Ok(store) => Some(store),
         Err(_) => {

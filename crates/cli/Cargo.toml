@@ -33,6 +33,7 @@ otto-core.workspace = true
 otto-transcript.workspace = true
 otto-redact.workspace = true
 otto-delivery.workspace = true
+otto-schedule.workspace = true
 otto-events.workspace = true
 otto-transcript-view.workspace = true
 otto-herdr.workspace = true

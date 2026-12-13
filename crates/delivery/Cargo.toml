@@ -14,20 +14,14 @@ workspace = true
 test-support = []
 
 [dependencies]
-otto-approval.workspace = true
 otto-core.workspace = true
-otto-transcript.workspace = true
-otto-fs.workspace = true
-otto-log.workspace = true
 otto-process.workspace = true
 otto-sandbox.workspace = true
 otto-workspace.workspace = true
-otto-session.workspace = true
 otto-storage.workspace = true
 otto-tool.workspace = true
 async-trait.workspace = true
 hex.workspace = true
-chrono = { workspace = true, features = ["clock", "std"] }
 serde.workspace = true
 serde_json.workspace = true
 sha2.workspace = true
@@ -35,8 +29,6 @@ tokio = { workspace = true, features = ["rt", "sync", "time", "macros"] }
 tokio-util.workspace = true
 
 [dev-dependencies]
-otto-faults.workspace = true
 otto-tool = { workspace = true, features = ["test-support"] }
-libc.workspace = true
 tempfile.workspace = true
-tokio = { workspace = true, features = ["rt", "macros", "test-util"] }
+tokio = { workspace = true, features = ["rt", "macros"] }

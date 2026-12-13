@@ -32,12 +32,12 @@ use otto_turn_limits::progress::ProgressPolicy;
 use tokio_util::sync::CancellationToken;
 
 use super::builder::{BuildError, Builder, ProviderClient, SharedSession};
-use otto_delivery::schedule::remind;
 use otto_extension::memory::Scope;
 use otto_extension::memory::scope::new_workspace_scope;
 use otto_extension::skill;
 use otto_extension::tool::skill::SkillTool;
 use otto_mcp::tool::{McpCatalogEntry, McpTool, router_tools, tools_for};
+use otto_schedule::remind;
 use otto_subagent::runner::{
     ChildSession, Config as RunnerConfig, OptionsTemplate, PromptFor, Runner as SubagentRunner,
     Transcript,

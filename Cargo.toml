@@ -30,6 +30,7 @@ members = [
     "crates/usage",
     "crates/approval",
     "crates/delivery",
+    "crates/schedule",
     "crates/subagent",
     "crates/herdr",
     "crates/log",
@@ -158,6 +159,7 @@ otto-storage = { path = "crates/storage" }
 otto-usage = { path = "crates/usage" }
 otto-approval = { path = "crates/approval" }
 otto-delivery = { path = "crates/delivery" }
+otto-schedule = { path = "crates/schedule" }
 otto-subagent = { path = "crates/subagent" }
 otto-herdr = { path = "crates/herdr" }
 otto-log = { path = "crates/log" }

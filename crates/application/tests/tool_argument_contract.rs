@@ -22,8 +22,8 @@ const FEATURE_TOOLS: &[&str] = &[
     "../delivery/src/tool.rs",
     "src/runtime/otto_tool.rs",
     "src/runtime/task_control/tools.rs",
-    "../delivery/src/schedule/remind.rs",
-    "../delivery/src/schedule/tools.rs",
+    "../schedule/src/remind.rs",
+    "../schedule/src/tools.rs",
     "../subagent/src/tools.rs",
 ];
 

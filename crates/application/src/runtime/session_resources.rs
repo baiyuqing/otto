@@ -20,7 +20,7 @@ use otto_core::inbox::Inbox;
 use otto_turn_limits::budget::SessionBudgetCell;
 
 use super::builder::SharedSession;
-use otto_delivery::schedule::remind::Reminders;
+use otto_schedule::remind::Reminders;
 use otto_subagent::tasks::Tasks;
 
 mod construction;

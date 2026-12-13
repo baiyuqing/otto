@@ -1,6 +1,6 @@
 //! SQLite implementation of the schedule repository port.
-use crate::schedule::time::{latest_occurrence, next_occurrence};
-use crate::schedule::{
+use crate::time::{latest_occurrence, next_occurrence};
+use crate::{
     CreateError, Delivery, Error, Item, Kind, NewItem, Repeat, Result, RunOutcome, ScheduleStore,
     Scope, State, WorkspaceAdmit,
 };

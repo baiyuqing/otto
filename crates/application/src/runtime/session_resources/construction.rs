@@ -9,7 +9,7 @@ use otto_core::inbox::Inbox;
 
 use super::SessionResources;
 use crate::runtime::builder::{Builder, SharedSession};
-use otto_delivery::schedule::remind::Reminders;
+use otto_schedule::remind::Reminders;
 use otto_subagent;
 use otto_subagent::tasks::Tasks;
 

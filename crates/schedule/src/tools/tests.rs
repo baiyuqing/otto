@@ -1,7 +1,7 @@
 use otto_core::model::EffectCertainty;
 
 use super::*;
-use crate::schedule::Store;
+use crate::Store;
 use otto_tool::testutil::{run, run_cancelled};
 
 fn context(origin: Option<Origin>) -> Context {

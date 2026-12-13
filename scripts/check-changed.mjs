@@ -19,7 +19,7 @@ const SESSION_CRATE = /^crates\/session\//;
 // `http-client` is not listed: its tests sit in one `tests` module, so a module
 // filter would miss them, and any change there selects the full test run.
 const LIB_CRATES = [
-  'application', 'config-store', 'deadline', 'approval', 'tool', 'file-tools', 'shell-tool', 'web-tools', 'session-tools', 'model-tools', 'mcp', 'extension', 'delivery', 'subagent',
+  'application', 'config-store', 'deadline', 'approval', 'tool', 'file-tools', 'shell-tool', 'web-tools', 'session-tools', 'model-tools', 'mcp', 'extension', 'delivery', 'schedule', 'subagent',
   'fs', 'process', 'random', 'workspace', 'redact', 'model-catalog', 'turn-limits', 'transcript', 'events', 'transcript-view', 'sandbox', 'auth', 'provider',
   'http-transport', 'log', 'herdr', 'storage', 'usage', 'faults',
   'session', 'http-server', 'acp', 'cli',

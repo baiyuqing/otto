@@ -24,14 +24,14 @@ const DOMAIN_MODULES: &[&str] = &[
 
 /// The directory of a domain module: `src/<module>` in this crate, or the
 /// `src` directory of the crate that holds the domain (`otto-approval`,
-/// `otto-usage`, `otto-delivery` for `schedule`, `otto-subagent`,
+/// `otto-usage`, `otto-schedule`, `otto-subagent`,
 /// `otto-extension` for `memory` and `skill`).
 fn domain_dir(module: &str) -> PathBuf {
     let manifest = Path::new(env!("CARGO_MANIFEST_DIR"));
     match module {
         "approval" => manifest.join("../approval/src"),
         "usage" => manifest.join("../usage/src"),
-        "schedule" => manifest.join("../delivery/src/schedule"),
+        "schedule" => manifest.join("../schedule/src"),
         "subagent" => manifest.join("../subagent/src"),
         "memory" | "skill" => manifest.join("../extension/src").join(module),
         _ => manifest.join("src").join(module),
@@ -151,6 +151,7 @@ fn is_domain_mod(path: &Path) -> bool {
     path.file_name().and_then(|name| name.to_str()) == Some("mod.rs")
         || path == domain_dir("approval").join("lib.rs")
         || path == domain_dir("usage").join("lib.rs")
+        || path == domain_dir("schedule").join("lib.rs")
         || path == domain_dir("subagent").join("lib.rs")
 }
 
@@ -367,8 +368,8 @@ fn fixtures_prove_forbidden_edges_are_detected() {
     assert!(!backend_violations("use crate::runtime::Builder;").is_empty());
     assert!(
         domain_violations(
-            Path::new("schedule/mod.rs"),
-            "pub use crate::schedule::sqlite::Store;"
+            &domain_dir("schedule").join("lib.rs"),
+            "pub use crate::sqlite::SqliteScheduleStore as Store;"
         )
         .is_empty()
     );
@@ -412,7 +413,7 @@ fn fixtures_prove_forbidden_edges_are_detected() {
     for other in ["service.rs", "lib.rs"] {
         assert!(!is_domain_repository(&approval.join(other)), "{other}");
     }
-    assert!(!is_domain_repository(&schedule.join("mod.rs")));
+    assert!(!is_domain_repository(&schedule.join("lib.rs")));
     assert!(!is_domain_repository(&subagent.join("tasks.rs")));
     for other in ["skill/sqlite_like.rs", "skill/mod.rs", "tool/sqlite.rs"] {
         assert!(!is_domain_repository(&src.join(other)), "{other}");

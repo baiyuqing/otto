@@ -1,5 +1,5 @@
-use crate::schedule::time::format_local;
-use crate::schedule::{delivery_text, run_text};
+use crate::time::format_local;
+use crate::{delivery_text, run_text};
 use chrono::TimeZone;
 use std::sync::Arc;
 

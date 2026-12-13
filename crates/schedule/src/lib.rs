@@ -1,7 +1,7 @@
 //! Scheduled deliveries: text or prompt items that are delivered to the
 //! origin that created them, now or repeatedly.
 //!
-//! This module owns
+//! This crate owns
 //! the origin scope (the origin value is [`otto_session::origin::Origin`]),
 //! the time rules ([`time`]), the cross-process store ([`store`]), the three
 //! model tools ([`tools`]), the timer tools ([`remind`]) and the worker that
@@ -17,7 +17,7 @@ pub mod time;
 pub mod tools;
 pub mod worker;
 
-pub use crate::schedule::sqlite::SqliteScheduleStore as Store;
+pub use crate::sqlite::SqliteScheduleStore as Store;
 use otto_session::origin::Origin;
 pub(crate) use store::CreateError;
 #[cfg(test)]

@@ -9,18 +9,18 @@ use tokio_util::sync::CancellationToken;
 
 use super::super::Local;
 use super::*;
-use otto_delivery::schedule::{Kind, NewItem, Store};
+use otto_schedule::{Kind, NewItem, Store};
 use otto_transcript::Session as _;
 
 fn connection(
-    schedule: Option<Arc<dyn otto_delivery::schedule::ScheduleStore>>,
+    schedule: Option<Arc<dyn otto_schedule::ScheduleStore>>,
 ) -> (Arc<Connection>, mpsc::UnboundedReceiver<Value>) {
     connection_as(otto_http_server::authorization::Principal::Owner, schedule)
 }
 
 fn connection_as(
     principal: otto_http_server::authorization::Principal,
-    schedule: Option<Arc<dyn otto_delivery::schedule::ScheduleStore>>,
+    schedule: Option<Arc<dyn otto_schedule::ScheduleStore>>,
 ) -> (Arc<Connection>, mpsc::UnboundedReceiver<Value>) {
     let (out, frames) = mpsc::unbounded_channel();
     let mut relay = super::super::attach::Relay::unreachable(schedule);

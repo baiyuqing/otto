@@ -67,18 +67,18 @@ pub(super) async fn run(
     };
     let schedule_worker = match (&frontend, controller.builder().schedule.clone()) {
         (Frontend::Repl | Frontend::Tui, Some(store)) => Some(tokio::spawn(
-            otto_delivery::schedule::worker::Worker {
+            otto_schedule::worker::Worker {
                 store,
-                run: Some(otto_delivery::schedule::worker::RunRole {
-                    scope: otto_delivery::schedule::Scope::Terminal,
+                run: Some(otto_schedule::worker::RunRole {
+                    scope: otto_schedule::Scope::Terminal,
                     workspace: Some(controller.builder().workspace_path.clone()),
                     admit: None,
                     runner: Arc::new(otto_application::app::scheduled::ControllerRunner(
                         Arc::clone(&controller),
                     )),
                 }),
-                deliver: Some(otto_delivery::schedule::worker::DeliverRole {
-                    scope: otto_delivery::schedule::Scope::Terminal,
+                deliver: Some(otto_schedule::worker::DeliverRole {
+                    scope: otto_schedule::Scope::Terminal,
                     sink: Arc::new(otto_application::app::scheduled::NoticeSink(Arc::clone(
                         &controller,
                     ))),

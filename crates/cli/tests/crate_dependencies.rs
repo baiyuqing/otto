@@ -53,6 +53,7 @@ const LAYERS: &[(&str, u8)] = &[
     ("otto-file-tools", 7),
     ("otto-mcp", 7),
     ("otto-model-tools", 7),
+    ("otto-schedule", 7),
     ("otto-session-tools", 7),
     ("otto-shell-tool", 7),
     ("otto-web-tools", 7),

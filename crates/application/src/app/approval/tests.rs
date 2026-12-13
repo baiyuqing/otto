@@ -222,7 +222,7 @@ async fn schedule_controller(
     workspace: &std::path::Path,
     sessions: &std::path::Path,
     script: Vec<(&'static str, bool)>,
-    store: Option<Arc<dyn otto_delivery::schedule::ScheduleStore>>,
+    store: Option<Arc<dyn otto_schedule::ScheduleStore>>,
 ) -> Controller {
     let (controller, _, _) =
         crate::app::controller_with_approvals_and_schedule(workspace, sessions, store).await;
@@ -309,16 +309,16 @@ fn scheduled_messages(controller: &Controller) -> Vec<Message> {
 
 /// A delivered, not yet appended row for `origin`, created by `session`.
 fn delivered_row(
-    store: &otto_delivery::schedule::Store,
+    store: &otto_schedule::Store,
     origin: otto_session::origin::Origin,
     session: &str,
     text: &str,
-) -> otto_delivery::schedule::Delivery {
-    use otto_delivery::schedule::Kind;
+) -> otto_schedule::Delivery {
+    use otto_schedule::Kind;
     let now = chrono::Utc::now();
     let item = store
         .create(
-            otto_delivery::schedule::NewItem {
+            otto_schedule::NewItem {
                 origin: origin.clone(),
                 session_id: session.into(),
                 workspace: "/work".into(),
@@ -333,7 +333,7 @@ fn delivered_row(
         .unwrap();
     store
         .claim_deliveries(
-            &otto_delivery::schedule::Scope::Any,
+            &otto_schedule::Scope::Any,
             std::time::Duration::from_secs(60),
             10,
             now,
@@ -353,7 +353,7 @@ fn delivered_row(
         .expect("pending row")
 }
 
-async fn scheduled_run(script: Vec<(&'static str, bool)>) -> otto_delivery::schedule::RunOutcome {
+async fn scheduled_run(script: Vec<(&'static str, bool)>) -> otto_schedule::RunOutcome {
     let workspace = tempfile::tempdir().unwrap();
     let sessions = tempfile::tempdir().unwrap();
     let controller = wake_controller(workspace.path(), sessions.path(), script).await;

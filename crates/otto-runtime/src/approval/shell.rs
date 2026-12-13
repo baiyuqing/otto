@@ -6,8 +6,8 @@
 
 use std::path::Path;
 
+use otto_config::sandbox::COMMAND_RUNNERS;
 use otto_core::approval::ShellCommand;
-use otto_core::config::sandbox::COMMAND_RUNNERS;
 use tree_sitter::{Node, Parser};
 
 /// Commands longer than this are not parsed.

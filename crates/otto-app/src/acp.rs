@@ -10,7 +10,7 @@ use std::io::{BufRead, Write};
 use std::path::PathBuf;
 use std::sync::Arc;
 
-use otto_core::config::resolve::Runtime;
+use otto_config::resolve::Runtime;
 use tokio_util::sync::CancellationToken;
 
 use otto_acp as acp;

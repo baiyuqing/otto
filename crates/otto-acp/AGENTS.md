@@ -8,7 +8,8 @@ The [repository rules](../../AGENTS.md) apply. Use the
   running `otto serve` (`attach.rs`). Entry point: `src/lib.rs`.
 - Dependencies are one-way: `otto-core` <- `otto-runtime` <- `otto-http-server`, and
   `otto-runtime` <- `otto-http-client`, both <- `otto-acp`. This crate imports `otto-runtime`,
-  `otto-http-server`, `otto-http-client` and `otto-core`. It never imports `otto-app`.
+  `otto-http-server`, `otto-http-client`, `otto-core`, `otto-agent`, `otto-config` and
+  `otto-serve-protocol`. It never imports `otto-app`.
   Command-line parsing and process lifecycle belong
   in `otto-app`.
 - Session lifecycle, approvals, task control and notices come from

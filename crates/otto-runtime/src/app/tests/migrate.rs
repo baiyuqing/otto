@@ -25,7 +25,7 @@ async fn migrate_releases_the_lease_after_cancelling_subagent_tasks() {
     let workspace = tempfile::tempdir().expect("workspace");
     let sessions = tempfile::tempdir().expect("sessions");
     let mut builder = builder(workspace.path(), sessions.path());
-    builder.shared_mut().config.failover = otto_core::config::Failover {
+    builder.shared_mut().config.failover = otto_config::Failover {
         enabled: true,
         lease_seconds: 12,
     };
@@ -111,7 +111,7 @@ async fn migrate_on_an_idle_lease_managed_session_still_releases_the_lease() {
     let workspace = tempfile::tempdir().expect("workspace");
     let sessions = tempfile::tempdir().expect("sessions");
     let mut builder = builder(workspace.path(), sessions.path());
-    builder.shared_mut().config.failover = otto_core::config::Failover {
+    builder.shared_mut().config.failover = otto_config::Failover {
         enabled: true,
         lease_seconds: 12,
     };

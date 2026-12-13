@@ -46,10 +46,10 @@ fn an_oversized_environment_is_refused() {
 
 #[test]
 fn the_config_environment_always_holds_every_fixed_key() {
-    let mut file = otto_core::config::File::default();
+    let mut file = otto_config::File::default();
     file.providers.insert(
         "alpha".to_string(),
-        otto_core::config::ProviderEntry {
+        otto_config::ProviderEntry {
             api_key_env: "ALPHA_KEY".to_string(),
             workspace_id_env: "CLAUDE_WORKSPACE".to_string(),
             ..Default::default()
@@ -89,7 +89,7 @@ fn the_config_environment_always_holds_every_fixed_key() {
 
 #[test]
 fn the_config_environment_carries_the_web_search_keys() {
-    let file = otto_core::config::File::default();
+    let file = otto_config::File::default();
     let keyless = |lookup: &[(&str, &str)]| {
         let lookup: HashMap<String, String> = lookup
             .iter()
@@ -108,10 +108,10 @@ fn the_config_environment_carries_the_web_search_keys() {
 
 #[test]
 fn provider_environment_names_are_sorted_and_deduplicated() {
-    let mut file = otto_core::config::File::default();
+    let mut file = otto_config::File::default();
     file.providers.insert(
         "alpha".to_string(),
-        otto_core::config::ProviderEntry {
+        otto_config::ProviderEntry {
             api_key_env: "ZED_KEY".to_string(),
             workspace_id_env: "CLAUDE_WORKSPACE".to_string(),
             ..Default::default()
@@ -119,7 +119,7 @@ fn provider_environment_names_are_sorted_and_deduplicated() {
     );
     file.providers.insert(
         "beta".to_string(),
-        otto_core::config::ProviderEntry {
+        otto_config::ProviderEntry {
             api_key_env: "OTTO_API_KEY".to_string(),
             ..Default::default()
         },
@@ -146,7 +146,7 @@ fn home_comes_from_the_environment_first() {
 
 #[test]
 fn the_frontend_follows_the_ui_mode_and_the_terminal() {
-    use otto_core::config::UiMode;
+    use otto_config::UiMode;
     assert_eq!(select_frontend(UiMode::Auto, false), Ok(Frontend::Repl));
     assert_eq!(select_frontend(UiMode::Auto, true), Ok(Frontend::Tui));
     assert_eq!(select_frontend(UiMode::Repl, true), Ok(Frontend::Repl));

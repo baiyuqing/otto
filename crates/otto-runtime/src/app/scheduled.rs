@@ -13,7 +13,7 @@ use super::approval::{ApprovalDecision, Step, Stop};
 use crate::runtime::builder::Builder;
 use crate::schedule::RunOutcome;
 use crate::schedule::worker::{PromptRunner, Sink};
-use otto_core::config::resolve::Runtime;
+use otto_config::resolve::Runtime;
 use otto_session::origin::Origin;
 
 const BOUNDARY_CLOSED: &str =

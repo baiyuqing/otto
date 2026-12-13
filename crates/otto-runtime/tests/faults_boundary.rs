@@ -190,7 +190,7 @@ fn fixtures_prove_forbidden_edges_are_detected() {
         )
         .is_empty()
     );
-    assert!(check("use otto_core::config::resolve::SessionDefaults::x;").is_empty());
+    assert!(check("use otto_config::resolve::SessionDefaults::x;").is_empty());
     assert!(!faults_violations("use crate::provider::Client;").is_empty());
     assert!(faults_violations("use std::net::TcpListener;").is_empty());
 }

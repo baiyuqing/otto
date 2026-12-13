@@ -30,7 +30,7 @@ use std::time::Duration;
 use futures_util::TryStreamExt;
 use tokio_util::sync::CancellationToken;
 
-use otto_core::config::endpoint::EndpointRoute;
+use otto_config::endpoint::EndpointRoute;
 use otto_core::model::{EffectCertainty, OperationStopReason};
 use otto_core::openaicompat::overflow::{MAX_ERROR_BODY, classify_overflow};
 use otto_core::openaicompat::protocol::{
@@ -151,7 +151,7 @@ impl Client {
     /// [`Provider::complete`] call.
     pub fn new(base_url: &str, api_key: &str) -> Self {
         let state = match default_http_client() {
-            Ok(http) => otto_core::config::endpoint::TrustedEndpoint::authorize(
+            Ok(http) => otto_config::endpoint::TrustedEndpoint::authorize(
                 base_url,
                 "openai-compatible",
                 &[],
@@ -171,10 +171,7 @@ impl Client {
     }
 
     /// Uses an independently authorized endpoint and an owned no-redirect client.
-    pub fn new_trusted(
-        endpoint: &otto_core::config::endpoint::TrustedEndpoint,
-        api_key: &str,
-    ) -> Self {
+    pub fn new_trusted(endpoint: &otto_config::endpoint::TrustedEndpoint, api_key: &str) -> Self {
         let mut client = Self::new(endpoint.base_url(), api_key);
         client.dialect = match endpoint.route() {
             EndpointRoute::OfficialDeepSeek => RequestDialect::OfficialDeepSeek,
@@ -697,7 +694,7 @@ fn http_client_with_read_timeout(timeout: Duration) -> Result<reqwest::Client, r
 ///
 /// This is a pure function over borrowed input with no shared state.
 fn normalize_base_url(base_url: &str) -> Option<String> {
-    otto_core::config::endpoint::normalize_base_url(base_url).ok()
+    otto_config::endpoint::normalize_base_url(base_url).ok()
 }
 
 #[cfg(test)]

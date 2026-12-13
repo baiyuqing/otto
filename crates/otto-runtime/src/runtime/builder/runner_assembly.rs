@@ -112,13 +112,10 @@ impl Builder {
         let dynamic = redactor.allows_dynamic_content();
         let bash_configured = self.bash_configured();
         let client = self.provider_client(runtime, dynamic)?;
-        let agents_enabled = otto_core::config::resolve_agents(
-            &self.config,
-            &self.environment,
-            &self.workspace_path,
-        )
-        .map_err(|error| error.to_string())?
-        .enabled;
+        let agents_enabled =
+            otto_config::resolve_agents(&self.config, &self.environment, &self.workspace_path)
+                .map_err(|error| error.to_string())?
+                .enabled;
         // Resource creation depends on configuration only, not on whether this
         // runner's provider is available: the first runner of a session may
         // have a closed redaction boundary while a later model does not.
@@ -186,7 +183,7 @@ impl Builder {
             },
             PathBuf::from(&self.workspace_path),
             session.hooks().closed.clone(),
-            otto_core::config::resolve_failover(&self.config)
+            otto_config::resolve_failover(&self.config)
                 .map_err(|e| e.to_string())?
                 .enabled,
         );
@@ -409,7 +406,7 @@ impl Builder {
             .as_ref()
             .and_then(|policy| policy.force.get("approval"))
             .cloned()
-            .map(toml::Value::try_into::<otto_core::config::ApprovalConfig>)
+            .map(toml::Value::try_into::<otto_config::ApprovalConfig>)
             .transpose()
             .map_err(|error| error.to_string())?
             .unwrap_or_default();

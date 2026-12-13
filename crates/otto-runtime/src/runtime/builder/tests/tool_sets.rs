@@ -170,14 +170,14 @@ async fn with_lease_guard_refuses_a_tool_call_once_the_session_lease_is_lost() {
 async fn build_runner_without_mcp_reports_connecting_and_skips_mcp_tools() {
     let dir = tempfile::tempdir().expect("temp dir");
     let mut builder = builder(dir.path());
-    builder.mcp = otto_core::config::McpRuntime {
+    builder.mcp = otto_config::McpRuntime {
         enabled: true,
         call_timeout_secs: 5,
         connect_timeout_secs: 1,
-        servers: vec![otto_core::config::McpServerRuntime {
+        servers: vec![otto_config::McpServerRuntime {
             name: "slow".to_string(),
             enabled: true,
-            transport: otto_core::config::McpTransport::Stdio {
+            transport: otto_config::McpTransport::Stdio {
                 command: "otto-mcp-test-nonexistent-command".to_string(),
                 args: Vec::new(),
                 env: Vec::new(),
@@ -227,7 +227,7 @@ async fn a_chatgpt_runtime_registers_catalog_discovery_without_manual_models() {
         ..crate::auth::Credentials::default()
     };
     let mut runtime = runtime();
-    runtime.provider_type = otto_core::config::PROVIDER_CHATGPT.to_string();
+    runtime.provider_type = otto_config::PROVIDER_CHATGPT.to_string();
     let session = SharedSession::memory(Header::default());
     let runner = builder
         .build_runner(&session, &runtime)

@@ -1,10 +1,8 @@
 use super::*;
 use crate::fixtures;
 use crate::fixtures::plugin_package::Fixture;
-use otto_core::{
-    config::{File, McpTransport, PluginBindings},
-    tool::ToolResult,
-};
+use otto_config::{File, McpTransport, PluginBindings};
+use otto_core::tool::ToolResult;
 use serde_json::json;
 use std::{collections::HashMap, sync::Arc};
 use tokio_util::sync::CancellationToken;
@@ -242,7 +240,7 @@ fn transport_cwd_reserved_variables_and_managed_policy_are_enforced() {
     let snapshot = Snapshot::load(f.home.path(), &File::default(), &f.env());
     assert_eq!(snapshot.servers.len(), 1);
     let file = File {
-        policy: Some(otto_core::config::layered::ManagedPolicy {
+        policy: Some(otto_config::layered::ManagedPolicy {
             allowed_mcp_commands: Some(vec!["other".into()]),
             ..Default::default()
         }),
@@ -460,7 +458,7 @@ fn managed_command_allowlist_uses_resolved_administrator_executable() {
         .to_string_lossy()
         .into_owned();
     let file = File {
-        policy: Some(otto_core::config::layered::ManagedPolicy {
+        policy: Some(otto_config::layered::ManagedPolicy {
             allowed_mcp_commands: Some(vec![executable.clone()]),
             ..Default::default()
         }),

@@ -2,10 +2,8 @@
 use crate::sandbox::{CommandExecutor, Request, Streams};
 use crate::workspace::confined::Workspace;
 use otto_agent::hooks::{Decision, Hooks, Response};
-use otto_core::{
-    config::plugins::{Components, Hook},
-    operation::OperationControl,
-};
+use otto_config::plugins::{Components, Hook};
+use otto_core::operation::OperationControl;
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
 use std::{
@@ -66,7 +64,7 @@ fn validate_command(command: &[String], timeout: &str) -> Result<Duration, Strin
         Duration::from_secs(10)
     } else {
         Duration::from_nanos(
-            u64::try_from(otto_core::config::duration::parse_go_duration(timeout)?)
+            u64::try_from(otto_config::duration::parse_go_duration(timeout)?)
                 .map_err(|_| "extension timeout must be positive")?,
         )
     };
@@ -208,7 +206,7 @@ impl Runtime {
     pub fn new(
         snapshot: &super::Snapshot,
         home: &Path,
-        configured: &otto_core::config::plugins::Hooks,
+        configured: &otto_config::plugins::Hooks,
         execution: Execution,
     ) -> Result<Arc<Self>, String> {
         let service = super::Service::new(home);
@@ -556,7 +554,7 @@ fn matches(pattern: &str, name: &str) -> bool {
 struct CommandTool {
     runtime: Arc<Runtime>,
     package: Package,
-    spec: otto_core::config::plugins::Tool,
+    spec: otto_config::plugins::Tool,
 }
 #[async_trait::async_trait]
 impl crate::tool::Tool for CommandTool {

@@ -182,7 +182,7 @@ mod tests {
     fn tool(base_url: &str) -> ListModelsTool {
         let client = if let Ok(url) = url::Url::parse(base_url) {
             let origin = url.origin().ascii_serialization();
-            let endpoint = otto_core::config::endpoint::TrustedEndpoint::authorize(
+            let endpoint = otto_config::endpoint::TrustedEndpoint::authorize(
                 base_url,
                 "openai-compatible",
                 std::slice::from_ref(&origin),
@@ -235,7 +235,7 @@ mod tests {
             .unwrap()
             .origin()
             .ascii_serialization();
-        let endpoint = otto_core::config::endpoint::TrustedEndpoint::authorize(
+        let endpoint = otto_config::endpoint::TrustedEndpoint::authorize(
             &base_url,
             "chatgpt",
             std::slice::from_ref(&origin),

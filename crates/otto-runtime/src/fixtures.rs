@@ -20,9 +20,9 @@ use std::path::Path;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
-use otto_core::config::File;
-use otto_core::config::providers::{ModelEntry, ProviderEntry};
-use otto_core::config::resolve::{Overrides, Runtime};
+use otto_config::File;
+use otto_config::providers::{ModelEntry, ProviderEntry};
+use otto_config::resolve::{Overrides, Runtime};
 use otto_core::model::{Block, BlockType, Message, Role};
 
 use crate::app::Controller;
@@ -188,7 +188,7 @@ pub fn builder(workspace_root: &Path, session_root: &Path) -> Builder {
             crate::workspace::confined::Workspace::new(workspace_root).expect("workspace"),
         ),
         workspace_root.to_string_lossy().into_owned(),
-        otto_core::config::McpRuntime {
+        otto_config::McpRuntime {
             enabled: false,
             call_timeout_secs: 60,
             connect_timeout_secs: 20,

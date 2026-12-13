@@ -8,7 +8,7 @@
 
 use std::path::{Path, PathBuf};
 
-use otto_core::config::update_sandbox;
+use otto_config::update_sandbox;
 
 /// One `[sandbox]` change a frontend applies to the configuration file while a
 /// session is running, behind `/sandbox allow`, `/sandbox network` and
@@ -156,7 +156,7 @@ pub(crate) fn amend_sandbox_config_checked(
         Err(_) => return Err("cannot read configuration".to_string()),
     };
     let file = match &original {
-        None => otto_core::config::File::default(),
+        None => otto_config::File::default(),
         Some(_) => crate::config::load_required(path)
             .map_err(|_| "configuration is invalid; no changes made".to_string())?,
     };

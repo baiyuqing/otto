@@ -499,6 +499,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "otto-config"
+version = "0.5.0"
+dependencies = [
+ "otto-core",
+ "regex",
+ "serde",
+ "serde_json",
+ "thiserror",
+ "toml",
+ "url",
+]
+
+[[package]]
 name = "otto-core"
 version = "0.5.0"
 dependencies = [
@@ -512,7 +525,6 @@ dependencies = [
  "sha2",
  "thiserror",
  "tokio-util",
- "toml",
  "url",
 ]
 
@@ -552,6 +564,7 @@ dependencies = [
  "getrandom",
  "hex",
  "libc",
+ "otto-config",
  "otto-core",
  "otto-fs",
  "otto-process",

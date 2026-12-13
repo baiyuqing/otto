@@ -8,7 +8,6 @@ pub mod agent_error;
 pub mod approval;
 pub mod budget;
 pub mod claude;
-pub mod config;
 #[cfg(feature = "conformance")]
 pub mod conformance;
 pub mod diagnostics;
@@ -17,6 +16,7 @@ pub mod inbox;
 pub mod mailbox;
 pub mod memory;
 pub mod model;
+pub mod model_limits;
 pub mod openaicompat;
 pub mod openairesponses;
 pub mod operation;

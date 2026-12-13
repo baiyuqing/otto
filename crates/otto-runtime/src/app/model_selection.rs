@@ -25,7 +25,7 @@ impl Controller {
         crate::config::configured_model_selectors(config)
             .into_iter()
             .filter_map(|text| {
-                let selector = otto_core::config::ModelSelector::parse(&text).ok()?;
+                let selector = otto_config::ModelSelector::parse(&text).ok()?;
                 let provider = config.provider_entry(&selector.provider)?;
                 let model = provider.models.get(&selector.model_id);
                 let thinking = current

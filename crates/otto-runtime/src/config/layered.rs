@@ -1,6 +1,6 @@
 //! Native discovery and executable trust. Never writes an effective configuration.
 use crate::workspace::confined::Workspace;
-use otto_core::config::{
+use otto_config::{
     File,
     layered::{Layer, ManagedPolicy, Merged},
 };
@@ -349,7 +349,7 @@ fn grants(home: &Path) -> Result<(Vec<u8>, Grants), String> {
 }
 
 pub(crate) fn command_sources(
-    hooks: &otto_core::config::plugins::Hooks,
+    hooks: &otto_config::plugins::Hooks,
     workspace: &Path,
 ) -> Vec<PathBuf> {
     hooks
@@ -382,7 +382,7 @@ fn digest(
                 let raw: toml::Table =
                     toml::from_str(&text).map_err(|_| "invalid project configuration")?;
                 if let Some(hooks) = raw.get("hooks") {
-                    let hooks: otto_core::config::plugins::Hooks = hooks
+                    let hooks: otto_config::plugins::Hooks = hooks
                         .clone()
                         .try_into()
                         .map_err(|_| "invalid hook configuration")?;
@@ -449,8 +449,8 @@ fn digest(
         .expect("nonempty directory chain")
         .display()
         .to_string();
-    let skills = otto_core::config::resolve_skills(&file, &env, &canonical_workspace);
-    let agents = otto_core::config::resolve_agents(&file, &env, &canonical_workspace)
+    let skills = otto_config::resolve_skills(&file, &env, &canonical_workspace);
+    let agents = otto_config::resolve_agents(&file, &env, &canonical_workspace)
         .map_err(|e| e.to_string())?;
     let mut roots: BTreeSet<PathBuf> = skills
         .roots

@@ -1,8 +1,8 @@
 //! A trusted package's `memory` command exposed as an `otto_core::memory::MemoryService`.
 //! Each operation runs the command once: one JSON request on stdin, one JSON reply on stdout.
 use super::{CommandError, Package, Runtime};
+use otto_config::plugins::MemoryCommand;
 use otto_core::{
-    config::plugins::MemoryCommand,
     memory::{
         Error, ErrorKind, ForgetRequest, InspectRequest, InspectResult, LifecycleRequest,
         LifecycleResult, MemoryService, ObserveRequest, Operation, RecallRequest, RecallResult,

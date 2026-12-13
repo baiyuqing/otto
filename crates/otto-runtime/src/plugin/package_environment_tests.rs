@@ -1,6 +1,6 @@
 use super::*;
 use crate::sandbox::{Executor, FilesystemMode, NetworkMode, Policy, direct::DirectDriver};
-use otto_core::config::{File, PluginBindings};
+use otto_config::{File, PluginBindings};
 use serde_json::json;
 use std::{collections::HashMap, fs, sync::Arc};
 use tokio_util::sync::CancellationToken;
@@ -199,8 +199,8 @@ async fn package_commands_receive_plugin_root_and_data_but_standalone_hooks_do_n
             expected_data.display()
         ))
     );
-    let standalone = otto_core::config::plugins::Hooks {
-        before_prompt: vec![otto_core::config::plugins::Hook {
+    let standalone = otto_config::plugins::Hooks {
+        before_prompt: vec![otto_config::plugins::Hook {
             command: vec!["/bin/sh".into(), "-c".into(), LOCATIONS_SCRIPT.into()],
             timeout: "5s".into(),
             matcher: Vec::new(),

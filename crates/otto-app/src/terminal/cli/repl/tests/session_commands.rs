@@ -290,7 +290,7 @@ async fn model_lists_configured_models_and_switches_to_one() {
         .map(|entry| entry.split(" (thinking ").next().unwrap())
         .collect();
     let mut expected =
-        otto_runtime::config::configured_model_selectors(&otto_core::config::File::default());
+        otto_runtime::config::configured_model_selectors(&otto_config::File::default());
     expected.extend(["alpha/gpt-alpha".to_string(), "beta/gpt-beta".to_string()]);
     expected.sort();
     expected.dedup();

@@ -185,7 +185,7 @@ impl ExcludedCommands {
 
     pub(crate) fn matches(&self, command: &str) -> bool {
         let entries = self.entries.read().expect("excluded commands lock");
-        otto_core::config::sandbox::excluded_command_matches(&entries, command)
+        otto_config::sandbox::excluded_command_matches(&entries, command)
     }
 }
 

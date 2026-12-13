@@ -223,7 +223,7 @@ async fn repl_login_with(
             // The provider is checked here rather than in the controller, so
             // the controller keeps no authentication state.
             let provider = controller.info().provider;
-            if provider != otto_core::config::PROVIDER_CHATGPT {
+            if provider != otto_config::PROVIDER_CHATGPT {
                 let _ = writeln!(
                     stdout,
                     "The {provider} provider authenticates with an API key from the environment; there is nothing to sign in to."

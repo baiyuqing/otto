@@ -23,7 +23,14 @@ and [package contracts](../../docs/development/architecture.md#package-boundarie
   and the `otto` binary live in [otto-http-client](../http/otto-http-client/AGENTS.md),
   [otto-http-server](../http/otto-http-server/AGENTS.md), [otto-acp](../otto-acp/AGENTS.md)
   and [otto-app](../otto-app/AGENTS.md); dependencies run one way and none of
-  them is imported by `otto-runtime`.
+  them is imported by `otto-runtime`. The agent loop, the configuration schema
+  and the `otto serve` wire format live in [otto-agent](../core/otto-agent/AGENTS.md),
+  [otto-config](../otto-config/AGENTS.md) and
+  [otto-serve-protocol](../http/otto-serve-protocol/AGENTS.md), imported as
+  `otto_agent::...`, `otto_config::...` and `otto_serve_protocol::...` and not
+  re-exported. `src/config/` here is the filesystem and environment layer of
+  configuration: it reads `workspace::confined::Workspace`, which stays in this
+  crate until phase 4, so it cannot move into `otto-config`.
 - `runtime/startup.rs` is the startup composition root; `otto_app::run`
   and `otto serve` call its phases. `runtime` assembles agents;
   `app` owns shared lifecycle.

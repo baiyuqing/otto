@@ -12,7 +12,7 @@ use std::sync::Arc;
 use std::sync::Mutex;
 
 use chrono::Utc;
-use otto_core::config::{McpAuth, McpTransport};
+use otto_config::{McpAuth, McpTransport};
 use tokio_util::sync::CancellationToken;
 
 use otto_runtime::schedule::remind::{NO_TIMERS, timer_line};

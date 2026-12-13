@@ -98,6 +98,7 @@ fn release_version_is_consistent_across_files() {
         "otto-runtime",
         "otto-core",
         "otto-agent",
+        "otto-config",
         "otto-fs",
         "otto-process",
         "otto-http-transport",

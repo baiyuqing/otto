@@ -17,10 +17,10 @@ use std::time::{Duration, Instant};
 
 use chrono::Utc;
 use otto_agent::{Agent, CompactionResult, CompactionSettings, Event, EventSink, Options};
+use otto_config::resolve::{Overrides, Runtime, SessionDefaults};
+use otto_config::{ConfigError, File, McpRuntime};
 use otto_core::agent_error::AgentError;
 use otto_core::budget::BudgetScope;
-use otto_core::config::resolve::{Overrides, Runtime, SessionDefaults};
-use otto_core::config::{ConfigError, File, McpRuntime};
 use otto_core::inbox::NotificationKind;
 use otto_core::model::{Block, Message, OperationStopReason, ToolDefinition, Usage};
 use otto_core::operation::OperationControl;
@@ -526,7 +526,7 @@ impl Builder {
     /// session is opened, rather than at process start.
     pub fn create_lease(&self) -> Result<Option<u64>, String> {
         let runtime =
-            otto_core::config::resolve_failover(&self.config).map_err(|error| error.to_string())?;
+            otto_config::resolve_failover(&self.config).map_err(|error| error.to_string())?;
         Ok(runtime.enabled.then_some(runtime.lease_seconds))
     }
 }
@@ -582,7 +582,7 @@ pub fn resolve_initial_runtime(
     environment: &HashMap<String, String>,
     overrides: &Overrides,
 ) -> Result<Runtime, ConfigError> {
-    otto_core::config::resolve::resolve(file, environment, &SessionDefaults::default(), overrides)
+    otto_config::resolve::resolve(file, environment, &SessionDefaults::default(), overrides)
 }
 
 /// A session may be resumed in its original directory or a recorded workspace move.

@@ -63,8 +63,7 @@ async fn profile_switch_saves_the_default_and_reports_the_applied_profile() {
         matches!(reply, Reply::Operation { info, history: Some(_), message, .. } if info.model_selector == "beta/gpt-beta" && message.contains("Set as default model"))
     );
     let saved =
-        otto_core::config::parse(&std::fs::read_to_string(controller.config_path()).unwrap())
-            .unwrap();
+        otto_config::parse(&std::fs::read_to_string(controller.config_path()).unwrap()).unwrap();
     assert_eq!(saved.default_model, "beta/gpt-beta");
 }
 

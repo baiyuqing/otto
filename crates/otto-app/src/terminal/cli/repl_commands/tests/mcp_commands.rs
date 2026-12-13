@@ -10,11 +10,11 @@ use super::*;
 async fn controller_with_mcp_servers(
     workspace: &Path,
     sessions: &Path,
-    servers: Vec<otto_core::config::McpServerRuntime>,
+    servers: Vec<otto_config::McpServerRuntime>,
     dynamic_content: bool,
 ) -> Controller {
     let mut builder = fixtures::builder(workspace, sessions);
-    builder.mcp = otto_core::config::McpRuntime {
+    builder.mcp = otto_config::McpRuntime {
         enabled: true,
         call_timeout_secs: 5,
         connect_timeout_secs: 1,
@@ -30,8 +30,8 @@ async fn controller_with_mcp_servers(
     Controller::new(builder, dynamic_content, session, runner, info)
 }
 
-fn stdio_server(name: &str) -> otto_core::config::McpServerRuntime {
-    otto_core::config::McpServerRuntime {
+fn stdio_server(name: &str) -> otto_config::McpServerRuntime {
+    otto_config::McpServerRuntime {
         name: name.to_string(),
         enabled: false,
         transport: McpTransport::Stdio {
@@ -44,8 +44,8 @@ fn stdio_server(name: &str) -> otto_core::config::McpServerRuntime {
     }
 }
 
-fn http_server(name: &str, auth: McpAuth) -> otto_core::config::McpServerRuntime {
-    otto_core::config::McpServerRuntime {
+fn http_server(name: &str, auth: McpAuth) -> otto_config::McpServerRuntime {
+    otto_config::McpServerRuntime {
         name: name.to_string(),
         enabled: false,
         transport: McpTransport::Http {

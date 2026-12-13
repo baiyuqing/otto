@@ -89,15 +89,12 @@ fn deadline_control(budget: Duration) -> Arc<Control> {
 const STOP: &str = r#"{"choices":[{"delta":{},"finish_reason":"stop"}]}"#;
 const DELTA: &str = r#"{"choices":[{"delta":{"content":"visible"}}]}"#;
 
-fn test_endpoint(
-    base_url: &str,
-    provider_type: &str,
-) -> otto_core::config::endpoint::TrustedEndpoint {
+fn test_endpoint(base_url: &str, provider_type: &str) -> otto_config::endpoint::TrustedEndpoint {
     let origin = url::Url::parse(base_url)
         .unwrap()
         .origin()
         .ascii_serialization();
-    otto_core::config::endpoint::TrustedEndpoint::authorize(
+    otto_config::endpoint::TrustedEndpoint::authorize(
         base_url,
         provider_type,
         std::slice::from_ref(&origin),

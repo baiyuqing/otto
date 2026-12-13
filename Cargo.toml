@@ -3,6 +3,7 @@ resolver = "3"
 members = [
     "crates/core/otto-core",
     "crates/core/otto-agent",
+    "crates/otto-config",
     "crates/os/otto-fs",
     "crates/os/otto-process",
     "crates/http/otto-http-transport",
@@ -76,7 +77,7 @@ tempfile = "=3.27.0"
 reqwest = { version = "=0.13.5", default-features = false, features = ["rustls-no-provider", "stream", "query", "form"] }
 # `TryStreamExt::try_next` over the reqwest byte stream.
 futures-util = { version = "=0.3.34", default-features = false }
-# otto-core only parses TOML (config loading is resolution-only there); the
+# otto-config only parses TOML (config loading is resolution-only there); the
 # native crate adds "display" for Save's serialization.
 toml = { version = "=1.2.1", default-features = false, features = ["parse", "serde", "std"] }
 # Native-only HTML to Markdown conversion for the `web_fetch` tool.
@@ -104,6 +105,7 @@ tokio-rustls = { version = "=0.26.6", default-features = false, features = ["rin
 rusqlite = { version = "=0.43.0", default-features = false, features = ["bundled", "cache"] }
 otto-core = { path = "crates/core/otto-core" }
 otto-agent = { path = "crates/core/otto-agent" }
+otto-config = { path = "crates/otto-config" }
 otto-fs = { path = "crates/os/otto-fs" }
 otto-process = { path = "crates/os/otto-process" }
 otto-http-transport = { path = "crates/http/otto-http-transport" }

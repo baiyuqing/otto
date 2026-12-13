@@ -171,7 +171,7 @@ fn the_commit_fence_rechecks_the_persisted_mode_for_yolo_and_manual() {
         store.settings(&scope).unwrap().unwrap().revision;
     next.review.as_mut().unwrap().status = ReviewStatus::Completed;
     next.review.as_mut().unwrap().policy_digest = crate::approval::digest(
-        &serde_json::to_string(&otto_core::config::ApprovalConfig::default()).unwrap(),
+        &serde_json::to_string(&otto_config::ApprovalConfig::default()).unwrap(),
     );
     next.decision = Some(Decision {
         option_id: "approve".into(),
@@ -253,7 +253,7 @@ fn a_stored_managed_policy_row_with_fields_the_config_no_longer_has_still_reads(
 fn a_written_managed_policy_row_holds_only_policy_and_reviewer() {
     let directory = tempfile::tempdir().unwrap();
     let store = Store::open(&directory.path().join("approvals.db")).unwrap();
-    let forced = otto_core::config::ApprovalConfig {
+    let forced = otto_config::ApprovalConfig {
         policy: Some(ApprovalPolicy::Never),
         reviewer: Some(ApprovalReviewer::User),
         reviewer_model: Some("claude/review".into()),

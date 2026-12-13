@@ -15,8 +15,8 @@ use std::sync::{Arc, Weak};
 use async_trait::async_trait;
 
 use chrono::Utc;
-use otto_core::config::ServerRuntime;
-use otto_core::config::resolve::Runtime;
+use otto_config::ServerRuntime;
+use otto_config::resolve::Runtime;
 use otto_core::model::{Block, Message, Role};
 use otto_core::session::{ListResult, Session};
 use tokio_util::sync::CancellationToken;

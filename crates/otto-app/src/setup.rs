@@ -9,8 +9,8 @@ use std::collections::HashMap;
 use std::io::{BufRead, Write};
 use std::path::PathBuf;
 
-use otto_core::config::providers::BUILTIN_PROVIDERS;
-use otto_core::config::{File, PROVIDER_CHATGPT, PROVIDER_CLAUDE, PROVIDER_OPENAI_COMPATIBLE};
+use otto_config::providers::BUILTIN_PROVIDERS;
+use otto_config::{File, PROVIDER_CHATGPT, PROVIDER_CLAUDE, PROVIDER_OPENAI_COMPATIBLE};
 
 use super::run::{fail, resolve_home};
 
@@ -303,18 +303,18 @@ mod tests {
         );
         assert_eq!(code, 0, "{}", String::from_utf8_lossy(&stderr));
         let text = std::fs::read_to_string(home.path().join(".config/otto/config.toml")).unwrap();
-        let file = otto_core::config::parse(&text).unwrap();
+        let file = otto_config::parse(&text).unwrap();
         assert_eq!(file.default_model, "claude/fixture-claude");
         assert!(
             text.contains("[providers.claude]\ntype = \"claude\"\nmodels.\"fixture-claude\" = {}"),
             "{text}"
         );
         assert!(!text.contains("api_key_env"), "{text}");
-        let runtime = otto_core::config::resolve(
+        let runtime = otto_config::resolve(
             &file,
             &HashMap::from([("ANTHROPIC_API_KEY".to_string(), "test-value".to_string())]),
-            &otto_core::config::SessionDefaults::default(),
-            &otto_core::config::Overrides::default(),
+            &otto_config::SessionDefaults::default(),
+            &otto_config::Overrides::default(),
         )
         .unwrap();
         assert_eq!(runtime.provider_type, "claude");
@@ -369,7 +369,7 @@ mod tests {
         );
         assert_eq!(code, 0, "{}", String::from_utf8_lossy(&stderr));
         let config = std::fs::read_to_string(home.path().join(".config/otto/config.toml")).unwrap();
-        let file = otto_core::config::parse(&config).unwrap();
+        let file = otto_config::parse(&config).unwrap();
         assert_eq!(file.default_model, "deepseek/deepseek-flash");
         assert!(!config.contains("base_url"));
         assert!(!config.contains("api_key_env"));

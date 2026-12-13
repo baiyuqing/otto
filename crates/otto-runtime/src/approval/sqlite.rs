@@ -185,11 +185,7 @@ impl ApprovalStore for Store {
             .map(|v| v.unwrap_or(0))
             .map_err(storage_error)
     }
-    fn managed_policy(
-        &self,
-        workspace: &str,
-        forced: &otto_core::config::ApprovalConfig,
-    ) -> Result<()> {
+    fn managed_policy(&self, workspace: &str, forced: &otto_config::ApprovalConfig) -> Result<()> {
         let mut connection = self.connection.lock().map_err(|_| Error::Unavailable)?;
         let tx = connection.transaction().map_err(storage_error)?;
         let row = ManagedRow {
@@ -611,7 +607,7 @@ struct ManagedRow {
 fn read_managed(
     connection: &Connection,
     workspace: &str,
-) -> Result<Option<otto_core::config::ApprovalConfig>> {
+) -> Result<Option<otto_config::ApprovalConfig>> {
     let body: Option<String> = connection
         .query_row(
             "SELECT body FROM approval_managed_policy WHERE workspace=?1",
@@ -623,7 +619,7 @@ fn read_managed(
     body.map(|body| {
         let row: ManagedRow = serde_json::from_str(&body)
             .map_err(|_| Error::Invalid("invalid managed approval policy"))?;
-        Ok(otto_core::config::ApprovalConfig {
+        Ok(otto_config::ApprovalConfig {
             policy: row.policy,
             reviewer: row.reviewer,
             ..Default::default()

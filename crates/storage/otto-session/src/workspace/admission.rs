@@ -60,7 +60,7 @@ pub fn trusted_projects(config_path: &Path) -> Vec<PathBuf> {
     let Ok(text) = std::fs::read_to_string(config_path) else {
         return Vec::new();
     };
-    let Ok(file) = otto_core::config::parse(&text) else {
+    let Ok(file) = otto_config::parse(&text) else {
         return Vec::new();
     };
     file.projects

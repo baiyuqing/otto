@@ -5,7 +5,7 @@ use super::*;
 #[tokio::test]
 async fn observer_hint_uses_the_configured_entry_key_not_the_back_key() {
     use crate::terminal::tui::observer::bindings::Bindings;
-    use otto_core::config::ui::ObserverBindings;
+    use otto_config::ui::ObserverBindings;
 
     let (_workspace, _sessions, mut app) = app_fixture().await;
     app.tasks = vec![running_task("t1", "review", "check the diff")];

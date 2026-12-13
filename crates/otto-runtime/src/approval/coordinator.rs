@@ -22,8 +22,8 @@ pub(super) type SessionKey = (String, String);
 pub(super) struct ReviewState {
     pub(super) providers: BTreeMap<SessionKey, Arc<dyn ReviewProvider>>,
     pub(super) contexts: BTreeMap<SessionKey, ReviewContext>,
-    configs: BTreeMap<String, otto_core::config::ApprovalConfig>,
-    managed: BTreeMap<String, otto_core::config::ApprovalConfig>,
+    configs: BTreeMap<String, otto_config::ApprovalConfig>,
+    managed: BTreeMap<String, otto_config::ApprovalConfig>,
 }
 fn key(scope: &Scope) -> SessionKey {
     (scope.workspace.clone(), scope.session_id.clone())
@@ -261,7 +261,7 @@ impl Service {
     pub(crate) fn set_policy_config(
         &self,
         workspace: &str,
-        config: otto_core::config::ApprovalConfig,
+        config: otto_config::ApprovalConfig,
     ) -> Result<()> {
         config
             .validate()
@@ -307,7 +307,7 @@ impl Service {
     pub(crate) fn set_managed_policy(
         &self,
         workspace: &str,
-        forced: otto_core::config::ApprovalConfig,
+        forced: otto_config::ApprovalConfig,
     ) -> Result<()> {
         forced
             .validate()

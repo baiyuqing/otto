@@ -3,7 +3,7 @@
 
 use std::time::Duration;
 
-use otto_core::config::endpoint::TrustedEndpoint;
+use otto_config::endpoint::TrustedEndpoint;
 use otto_core::model::OperationStopReason;
 use otto_core::operation::OperationControl;
 use otto_faults::http;

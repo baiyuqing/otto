@@ -31,13 +31,13 @@ workspace `Cargo.lock` pins only the `otto` binary. The minimum Rust version is
 | `approval` | Frontend-neutral approval requests, choices and lifecycle values |
 | `budget` | Turn budget policy, limits and holders |
 | `claude` | I/O-free Claude Messages wire codec |
-| `config` | Configuration schema, parsing and resolution without filesystem or environment access |
 | `conformance` | Behavioural checks of the `Session` and `Mailbox` ports (feature `conformance`) |
 | `diagnostics` | Content-free execution observations |
 | `inbox` | The in-memory notification queue and notification types |
 | `mailbox` | The FIFO mailbox contract for agent notifications |
 | `memory` | Service-neutral long-term memory contracts |
 | `model` | Transcript data model: roles, content blocks, messages, tool definitions, token usage |
+| `model_limits` | The context-window catalog and `ModelLimits` lookup |
 | `openaicompat` | OpenAI-compatible Chat Completions wire codec |
 | `openairesponses` | ChatGPT backend Responses API wire codec |
 | `operation` | Operation-wide cancellation and deadline state |
@@ -60,7 +60,7 @@ implementation. Disable default features to leave the module out.
 
 ## Reading and changing a flow
 
-For a port change, start at `src/provider.rs`, `src/tool.rs` or `src/session/mod.rs`, check how the loop in [`../otto-agent/`](../otto-agent/README.md) calls it, and then check the native implementations in [`../../otto-runtime/README.md`](../../otto-runtime/README.md). For configuration behavior, trace the `config` modules from raw parse through layered resolution; keep I/O and source trust in the native caller. A contract change must update its implementation in `otto-runtime` in the same change. Update this README in the same PR whenever a change alters the responsibilities, paths, dependency guidance, or workflows described here.
+For a port change, start at `src/provider.rs`, `src/tool.rs` or `src/session/mod.rs`, check how the loop in [`../otto-agent/`](../otto-agent/README.md) calls it, and then check the native implementations in [`../../otto-runtime/README.md`](../../otto-runtime/README.md). For configuration behavior, see [`../../otto-config/README.md`](../../otto-config/README.md). A contract change must update its implementation in `otto-runtime` in the same change. Update this README in the same PR whenever a change alters the responsibilities, paths, dependency guidance, or workflows described here.
 
 ## Focused verification
 

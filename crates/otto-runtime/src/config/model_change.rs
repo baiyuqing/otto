@@ -1,8 +1,8 @@
 //! Typed provider and model changes: validation, preview and commit.
 
 use super::*;
-use otto_core::config::ModelSelector;
-use otto_core::config::model_selector::validate_provider_name;
+use otto_config::ModelSelector;
+use otto_config::model_selector::validate_provider_name;
 
 /// The API type of a provider; management never accepts other types.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
@@ -156,7 +156,7 @@ pub(super) fn preview_model_change_impl(
     let (updated, metadata) = apply(&content, &file, change)?;
     // The edit functions prove the text edit is exact; parsing proves the
     // result is a valid Otto configuration (types, fields, selectors).
-    otto_core::config::parse(&updated)?;
+    otto_config::parse(&updated)?;
     let redacted_diff = match metadata.field {
         Some(field) => format!(
             "{} {field} of {:?}: <redacted>",
@@ -186,7 +186,7 @@ fn apply(
         ModelChange::SetDefaultModel { model } => {
             let selector = existing_provider_selector(file, model)?;
             Ok((
-                otto_core::config::set_default_model(content, model)?,
+                otto_config::set_default_model(content, model)?,
                 metadata("set default model", &selector.to_string(), None),
             ))
         }
@@ -223,7 +223,7 @@ fn apply(
             let updated = if file.providers.contains_key(provider) {
                 replace_connection(content, provider, body)?
             } else {
-                otto_core::config::edit::insert_table(content, &["providers", provider], body)?
+                otto_config::edit::insert_table(content, &["providers", provider], body)?
             };
             Ok((updated, metadata("set provider", provider, None)))
         }
@@ -259,7 +259,7 @@ fn apply(
                 }
             }
             Ok((
-                otto_core::config::edit::remove_table(content, &["providers", provider])?,
+                otto_config::edit::remove_table(content, &["providers", provider])?,
                 metadata("remove provider", provider, None),
             ))
         }
@@ -331,10 +331,10 @@ fn apply(
             }
             let path = model_path(&selector);
             let path: Vec<&str> = path.iter().map(String::as_str).collect();
-            let updated = if otto_core::config::edit::has_header(content, &path) {
-                otto_core::config::edit::remove_table(content, &path)?
+            let updated = if otto_config::edit::has_header(content, &path) {
+                otto_config::edit::remove_table(content, &path)?
             } else {
-                otto_core::config::edit::set_inline_table(content, &path[..2], &path[2..], None)?
+                otto_config::edit::set_inline_table(content, &path[..2], &path[2..], None)?
             };
             Ok((
                 updated,
@@ -396,23 +396,18 @@ pub fn add_model_entry(
     body: toml::Table,
 ) -> Result<String, ConfigError> {
     let path = ["providers", provider, "models", model_id];
-    if otto_core::config::edit::has_header_below(content, &path[..3]) {
-        return otto_core::config::edit::insert_table(content, &path, body);
+    if otto_config::edit::has_header_below(content, &path[..3]) {
+        return otto_config::edit::insert_table(content, &path, body);
     }
-    match otto_core::config::edit::set_inline_table(
-        content,
-        &path[..2],
-        &path[2..],
-        Some(body.clone()),
-    ) {
+    match otto_config::edit::set_inline_table(content, &path[..2], &path[2..], Some(body.clone())) {
         Ok(updated) => Ok(updated),
-        Err(_) => otto_core::config::edit::insert_table(content, &path, body),
+        Err(_) => otto_config::edit::insert_table(content, &path, body),
     }
 }
 
 fn set_thinking(content: &str, path: &[&str], thinking: &str) -> Result<String, ConfigError> {
     let value = (!thinking.is_empty()).then(|| toml::Value::String(thinking.into()).to_string());
-    otto_core::config::edit::set_value(content, path, "thinking", value.as_deref())
+    otto_config::edit::set_value(content, path, "thinking", value.as_deref())
 }
 
 /// Sets one provider key. An existing `[providers.<name>]` header is edited in
@@ -432,9 +427,9 @@ fn set_provider_value(
         body.insert(key.into(), value.into());
     }
     if !file.providers.contains_key(provider) {
-        return otto_core::config::edit::insert_table(content, &["providers", provider], body);
+        return otto_config::edit::insert_table(content, &["providers", provider], body);
     }
-    match otto_core::config::edit::set_value(
+    match otto_config::edit::set_value(
         content,
         &["providers", provider],
         key,
@@ -464,7 +459,7 @@ fn replace_connection(
         "workspace_id_env",
     ] {
         let value = body.get(key).map(toml::Value::to_string);
-        updated = match otto_core::config::edit::set_value(
+        updated = match otto_config::edit::set_value(
             &updated,
             &["providers", provider],
             key,
@@ -600,7 +595,7 @@ fn validate_provider_field(
             if value.is_empty() {
                 return Err(ConfigError::new("missing base_url"));
             }
-            otto_core::config::endpoint::normalize_base_url(value).map_err(ConfigError::new)?;
+            otto_config::endpoint::normalize_base_url(value).map_err(ConfigError::new)?;
         }
         ProviderField::ApiKeyEnv => {
             if provider_type == PROVIDER_CHATGPT {

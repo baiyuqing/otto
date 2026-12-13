@@ -1,6 +1,6 @@
 //! Observer-only binding grammar; configuration is resolved before raw mode.
 use crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
-use otto_core::config::ui::ObserverBindings;
+use otto_config::ui::ObserverBindings;
 
 use crate::terminal::tui::layout::escape_single_line_text;
 

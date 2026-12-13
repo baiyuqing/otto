@@ -276,7 +276,7 @@ async fn chatgpt_stream_recovery_completes_child_and_persists_safe_attempt_facts
         .unwrap()
         .origin()
         .ascii_serialization();
-    let endpoint = otto_core::config::endpoint::TrustedEndpoint::authorize(
+    let endpoint = otto_config::endpoint::TrustedEndpoint::authorize(
         &server.url,
         "chatgpt",
         std::slice::from_ref(&origin),

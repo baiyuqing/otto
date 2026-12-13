@@ -22,8 +22,8 @@
 
 use std::collections::HashMap;
 
-use otto_core::config::File;
-use otto_core::config::resolve::Runtime;
+use otto_config::File;
+use otto_config::resolve::Runtime;
 use otto_core::model::ToolDefinition;
 use otto_core::redactor::Redactor;
 use otto_core::safetext::SecretCollector;
@@ -307,7 +307,7 @@ fn collect_url_secret_values(raw: &str, collect: &mut Collect) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use otto_core::config::ProviderEntry;
+    use otto_config::ProviderEntry;
     use otto_core::redactor::REDACTION_MARKER;
 
     fn config_with(profiles: &[(&str, &str, &str)]) -> File {
@@ -360,7 +360,7 @@ mod tests {
         let mut config = File::default();
         config.plugins.bindings.insert(
             "otto-mem".into(),
-            otto_core::config::PluginBindings {
+            otto_config::PluginBindings {
                 env: Some([("T".to_string(), "${PACKAGE_BOUND_VAR}".to_string())].into()),
                 ..Default::default()
             },
@@ -385,7 +385,7 @@ mod tests {
         let mut config = File::default();
         config.providers.insert(
             "claude".into(),
-            otto_core::config::ProviderEntry {
+            otto_config::ProviderEntry {
                 type_: "claude".into(),
                 workspace_id_env: "CLAUDE_WORKSPACE".into(),
                 ..Default::default()

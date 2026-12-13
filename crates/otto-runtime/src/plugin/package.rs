@@ -26,9 +26,9 @@ pub struct Package {
     pub diagnostics: Vec<String>,
     #[serde(
         default,
-        skip_serializing_if = "otto_core::config::plugins::Components::is_default"
+        skip_serializing_if = "otto_config::plugins::Components::is_default"
     )]
-    pub otto: otto_core::config::plugins::Components,
+    pub otto: otto_config::plugins::Components,
 }
 impl Package {
     /// Whether trusting the package authorizes commands: `dev.otto` hooks, tools or memory.
@@ -341,8 +341,7 @@ pub fn discover(path: &Path) -> Result<Package, String> {
                             .chain(server.headers.iter())
                             .flat_map(|m| m.values())
                         {
-                            if otto_core::config::mcp::validate_credential_template(value).is_err()
-                            {
+                            if otto_config::mcp::validate_credential_template(value).is_err() {
                                 return Err("literal credential in MCP configuration; use user-owned environment bindings".into());
                             }
                         }

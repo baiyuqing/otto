@@ -282,7 +282,7 @@ async fn create_session_with_failover_enabled_acquires_a_lease_on_first_append()
     Arc::get_mut(&mut shared)
         .expect("uniquely owned")
         .config
-        .failover = otto_core::config::Failover {
+        .failover = otto_config::Failover {
         enabled: true,
         lease_seconds: 12,
     };
@@ -490,7 +490,7 @@ async fn closing_a_session_cancels_the_owned_startup_hook_after_build_waiter_dro
         .config
         .hooks
         .session_start
-        .push(otto_core::config::plugins::Hook {
+        .push(otto_config::plugins::Hook {
             command: vec![
                 "/bin/sh".into(),
                 "-c".into(),

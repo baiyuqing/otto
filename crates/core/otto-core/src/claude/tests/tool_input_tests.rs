@@ -5,7 +5,7 @@ use crate::claude::{
     stream::{StreamAssembler, StreamError},
     tool_input::{ToolInputError, ToolInputFailureKind},
 };
-use crate::config::ModelLimits;
+use crate::model_limits::ModelLimits;
 use crate::provider::Request;
 use serde_json::json;
 

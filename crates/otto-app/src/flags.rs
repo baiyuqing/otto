@@ -19,7 +19,7 @@ use std::collections::HashSet;
 use std::io::Write;
 use std::time::Duration;
 
-use otto_core::config::duration::parse_go_duration;
+use otto_config::duration::parse_go_duration;
 
 /// Every command-line option, after parsing and validation. The parsed options,
 /// including the `*Set` flags that record which options were written

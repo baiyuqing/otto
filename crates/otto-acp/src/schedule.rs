@@ -17,7 +17,7 @@ use std::time::Duration;
 use serde_json::{Value, json};
 
 use super::{Backend, Connection};
-use otto_core::config::resolve::Runtime;
+use otto_config::resolve::Runtime;
 use otto_runtime::app::scheduled::run_new_session;
 use otto_runtime::schedule::worker::{DeliverRole, PromptRunner, RunRole, Sink, Worker};
 use otto_runtime::schedule::{RunOutcome, Scope};

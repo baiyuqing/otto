@@ -16,7 +16,7 @@
 use std::path::Path;
 use std::sync::Arc;
 
-use otto_core::config::sandbox::{
+use otto_config::sandbox::{
     SandboxDriverMode, SandboxNetworkMode, SandboxSettings as CoreSettings,
 };
 use tokio_util::sync::CancellationToken;

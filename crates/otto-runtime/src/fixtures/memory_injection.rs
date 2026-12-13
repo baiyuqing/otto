@@ -14,8 +14,8 @@
 use std::path::Path;
 use std::sync::Arc;
 
-use otto_core::config::memory::MemoryRuntime;
-use otto_core::config::resolve::Runtime;
+use otto_config::memory::MemoryRuntime;
+use otto_config::resolve::Runtime;
 use otto_core::memory::{LearningGrant, MemoryService, Origin, Scope};
 
 use crate::memory::client::Client;

@@ -1,6 +1,6 @@
 use super::*;
 use crate::sandbox::{Executor, FilesystemMode, NetworkMode, Policy, direct::DirectDriver};
-fn runtime(hooks: otto_core::config::plugins::Hooks) -> (tempfile::TempDir, Arc<Runtime>) {
+fn runtime(hooks: otto_config::plugins::Hooks) -> (tempfile::TempDir, Arc<Runtime>) {
     let temp_dir = tempfile::tempdir().unwrap();
     let workspace = std::fs::canonicalize(temp_dir.path()).unwrap();
     let executor = Executor::new(
@@ -57,7 +57,7 @@ async fn ordered_hooks_exchange_json_and_match_remote_mcp_names() {
     let second = hook(
         "read input; case \"$input\" in *'\"value\":2'*) printf '%s' '{\"decision\":\"deny\",\"reason\":\"blocked\"}';; *) exit 1;; esac",
     );
-    let (_temp, runtime) = runtime(otto_core::config::plugins::Hooks {
+    let (_temp, runtime) = runtime(otto_config::plugins::Hooks {
         before_tool: vec![first, second],
         ..Default::default()
     });
@@ -83,7 +83,7 @@ async fn invalid_timeout_failure_and_unsupported_response_fail_closed() {
     ] {
         let mut entry = hook(script);
         entry.timeout = "50ms".into();
-        let (_temp, runtime) = runtime(otto_core::config::plugins::Hooks {
+        let (_temp, runtime) = runtime(otto_config::plugins::Hooks {
             before_tool: vec![entry],
             ..Default::default()
         });
@@ -100,7 +100,7 @@ async fn input_and_output_are_redacted_and_after_failure_does_not_skip_later_hoo
     let second = hook(
         "read input; case \"$input\" in *test-private-value*) exit 3;; esac; printf '%s' '{\"content\":\"test-private-value\"}'",
     );
-    let (_temp, runtime) = runtime(otto_core::config::plugins::Hooks {
+    let (_temp, runtime) = runtime(otto_config::plugins::Hooks {
         after_tool: vec![first, second.clone()],
         ..Default::default()
     });
@@ -115,7 +115,7 @@ async fn input_and_output_are_redacted_and_after_failure_does_not_skip_later_hoo
             .await
             .is_err()
     );
-    let (_temp, runtime) = self::runtime(otto_core::config::plugins::Hooks {
+    let (_temp, runtime) = self::runtime(otto_config::plugins::Hooks {
         after_tool: vec![second],
         ..Default::default()
     });
@@ -136,7 +136,7 @@ async fn oversized_turn_end_input_drops_the_turn_and_still_runs_the_hook() {
         "input=$(cat); case \"$input\" in *'\"turn\":'*) exit 4;; *'\"turn_omitted\":\"size\"'*) ;; *) exit 5;; esac",
     );
     turn_end.timeout = "10s".into();
-    let (_temp, runtime) = runtime(otto_core::config::plugins::Hooks {
+    let (_temp, runtime) = runtime(otto_config::plugins::Hooks {
         turn_end: vec![turn_end],
         ..Default::default()
     });
@@ -170,7 +170,7 @@ async fn payload_carries_headless_and_the_history_path_read_at_each_call() {
         "read input; printf '%s' \"$input\" | grep -q '\"headless\":true' || exit 3; \
          printf '{\"notice\":\"%s\"}' \"$(printf '%s' \"$input\" | sed 's/.*\"history_path\":\"\\([^\"]*\\)\".*/\\1/')\"",
     );
-    let (_temp, runtime) = runtime(otto_core::config::plugins::Hooks {
+    let (_temp, runtime) = runtime(otto_config::plugins::Hooks {
         turn_end: vec![turn_end],
         ..Default::default()
     });
@@ -202,7 +202,7 @@ async fn notices_from_several_hooks_are_joined_and_accepted_on_every_event() {
     let first = hook("read input; printf '%s' '{\"notice\":\"one\"}'");
     let second = hook("read input; printf '%s' '{\"notice\":\"two\",\"content\":\"x\"}'");
     let turn_end = hook("read input; printf '%s' '{\"notice\":\"n\"}'");
-    let (_temp, runtime) = runtime(otto_core::config::plugins::Hooks {
+    let (_temp, runtime) = runtime(otto_config::plugins::Hooks {
         after_tool: vec![first, second],
         turn_end: vec![turn_end],
         ..Default::default()
@@ -233,7 +233,7 @@ async fn a_denying_hook_keeps_the_notices_of_earlier_hooks() {
     let first = hook("read input; printf '%s' '{\"notice\":\"a\"}'");
     let second =
         hook("read input; printf '%s' '{\"decision\":\"deny\",\"reason\":\"r\",\"notice\":\"b\"}'");
-    let (_temp, runtime) = runtime(otto_core::config::plugins::Hooks {
+    let (_temp, runtime) = runtime(otto_config::plugins::Hooks {
         before_tool: vec![first, second],
         ..Default::default()
     });

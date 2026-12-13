@@ -1,6 +1,6 @@
 # `otto-herdr`
 
-`otto-herdr` reports an Otto session's lifecycle to a Herdr pane. Herdr is a terminal workspace manager for coding agents. The agent reports its own state over a socket that Herdr injects through the environment, and Herdr treats the report as the authority for the pane's agent. This crate is Otto's side of that protocol. It depends on `otto-core` (the agent `Event` and the approval types), `serde_json` and `tokio`.
+`otto-herdr` reports an Otto session's lifecycle to a Herdr pane. Herdr is a terminal workspace manager for coding agents. The agent reports its own state over a socket that Herdr injects through the environment, and Herdr treats the report as the authority for the pane's agent. This crate is Otto's side of that protocol. It depends on `otto-agent` (the agent `Event`), `otto-core` (the approval types), `serde_json` and `tokio`.
 
 ## Scope and entry points
 

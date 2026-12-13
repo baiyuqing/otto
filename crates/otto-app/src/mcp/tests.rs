@@ -229,7 +229,7 @@ fn writing_refuses_a_config_that_changed_since_it_was_read() {
     std::fs::write(&path, concurrent).expect("concurrent write");
 
     let error = write_edited_config(&path, &original, |text| {
-        otto_core::config::edit::remove_table(text, &["mcp", "servers", "docs"])
+        otto_config::edit::remove_table(text, &["mcp", "servers", "docs"])
     })
     .expect_err("stale write");
 
@@ -307,7 +307,7 @@ async fn edits_keep_every_other_byte_of_the_file() {
     let added = read();
     assert!(added.starts_with(&enabled), "{added}");
     assert!(
-        otto_core::config::parse(&added)
+        otto_config::parse(&added)
             .expect("parse")
             .mcp
             .servers

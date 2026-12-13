@@ -45,7 +45,7 @@ fn explicit_rules_precede_presets_and_already_granted_commands_pass_never_user()
         service
             .set_policy_config(
                 &scope().workspace,
-                otto_core::config::ApprovalConfig {
+                otto_config::ApprovalConfig {
                     rules: vec![ApprovalRule {
                         source: Some("sandbox".into()),
                         tool: None,
@@ -66,7 +66,7 @@ fn explicit_rules_precede_presets_and_already_granted_commands_pass_never_user()
     service
         .set_policy_config(
             &scope().workspace,
-            otto_core::config::ApprovalConfig {
+            otto_config::ApprovalConfig {
                 policy: Some(ApprovalPolicy::Never),
                 reviewer: Some(ApprovalReviewer::User),
                 rules: vec![ApprovalRule {
@@ -97,7 +97,7 @@ fn bounded_grants_are_invalidated_by_new_rules_and_managed_settings() {
     service
         .set_policy_config(
             &scope().workspace,
-            otto_core::config::ApprovalConfig {
+            otto_config::ApprovalConfig {
                 rules: vec![ApprovalRule {
                     source: Some("sandbox".into()),
                     tool: None,
@@ -126,7 +126,7 @@ fn bounded_grants_are_invalidated_by_new_rules_and_managed_settings() {
     service
         .set_managed_policy(
             &scope().workspace,
-            otto_core::config::ApprovalConfig {
+            otto_config::ApprovalConfig {
                 reviewer: Some(ApprovalReviewer::User),
                 ..Default::default()
             },

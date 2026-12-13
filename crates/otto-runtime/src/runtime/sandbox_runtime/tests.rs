@@ -1,6 +1,6 @@
 use super::*;
-use otto_core::config::SandboxConfig;
-use otto_core::config::sandbox::resolve_sandbox;
+use otto_config::SandboxConfig;
+use otto_config::sandbox::resolve_sandbox;
 
 fn options(workspace: &Path, driver: DriverMode) -> OpenOptions {
     OpenOptions {

@@ -14,7 +14,7 @@ use fake_memory::FakeMemory;
 
 use chrono::Utc;
 use otto_agent::{Agent, Options};
-use otto_core::config::endpoint::TrustedEndpoint;
+use otto_config::endpoint::TrustedEndpoint;
 use otto_runtime::fixtures::scripted_provider::{
     NoTools, Script, message_text, serve_trusted, text_reply,
 };

@@ -8,7 +8,7 @@ use std::sync::Arc;
 use chrono::Utc;
 use otto_agent::context_exclusion::{ExclusionReason, NotInRequest, not_in_request_for_entries};
 use otto_agent::{Agent, Options};
-use otto_core::config::endpoint::TrustedEndpoint;
+use otto_config::endpoint::TrustedEndpoint;
 use otto_core::model::{InputProvenance, InputSource, ToolDefinition};
 use otto_core::operation::OperationControl;
 use otto_core::tool::{ToolCall, ToolExecution, ToolExecutor, ToolResult};

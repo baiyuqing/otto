@@ -20,7 +20,7 @@ pub struct Guard {
 
 impl Guard {
     pub(crate) fn for_config(
-        file: &otto_core::config::File,
+        file: &otto_config::File,
         home: &str,
         workspace: &str,
     ) -> Option<Self> {

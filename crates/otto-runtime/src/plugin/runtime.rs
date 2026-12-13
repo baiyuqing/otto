@@ -7,7 +7,7 @@ use crate::{
     mcp::{self, CallError, CallOutcome, ToolServer},
     skill::Catalog,
 };
-use otto_core::config::{File, McpAuth, McpServer, McpServerRuntime, McpTransport, resolve_mcp};
+use otto_config::{File, McpAuth, McpServer, McpServerRuntime, McpTransport, resolve_mcp};
 use sha2::{Digest, Sha256};
 use std::{
     collections::{BTreeMap, HashMap},
@@ -618,6 +618,6 @@ fn adapt_server(
     ))
 }
 fn reject_secret(value: &str) -> Result<(), String> {
-    otto_core::config::mcp::validate_credential_template(value)
+    otto_config::mcp::validate_credential_template(value)
         .map_err(|_| "literal credential in package; use user-owned plugin bindings".into())
 }

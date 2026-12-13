@@ -29,7 +29,7 @@ pub(super) fn check_automatic(
             .map_err(storage_error)?;
         let actual = actual.unwrap_or_else(|| {
             crate::approval::digest(
-                &serde_json::to_string(&otto_core::config::ApprovalConfig::default())
+                &serde_json::to_string(&otto_config::ApprovalConfig::default())
                     .expect("approval config encodes"),
             )
         });
@@ -193,7 +193,7 @@ pub(super) fn check_human_basis(
         .map_err(storage_error)?;
     let policy = policy.unwrap_or_else(|| {
         crate::approval::digest(
-            &serde_json::to_string(&otto_core::config::ApprovalConfig::default())
+            &serde_json::to_string(&otto_config::ApprovalConfig::default())
                 .expect("approval config encodes"),
         )
     });

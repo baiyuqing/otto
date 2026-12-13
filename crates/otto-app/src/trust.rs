@@ -2,8 +2,8 @@
 //!
 //! Dispatched before the main flag set is parsed, like `otto sandbox setup`
 //! and `otto mcp`, because its argument grammar is its own. The table is
-//! appended to the file as text through `otto_core::config::edit`, not written
-//! through a schema round trip, so existing comments and formatting survive; [`otto_core::config::projects`]
+//! appended to the file as text through `otto_config::edit`, not written
+//! through a schema round trip, so existing comments and formatting survive; [`otto_config::projects`]
 //! is only the schema `otto serve`'s admission reads back. The write goes
 //! through [`otto_runtime::config::write_bytes`], so it takes a backup and refuses
 //! when another process changed the file in between.
@@ -184,14 +184,14 @@ pub(crate) fn trust_directory(config_path: &Path, dir: &Path) -> Result<String, 
 /// an inline table is refused instead of turned into an invalid file.
 fn compute_update(original: &[u8], canonical: &str) -> Result<Option<Vec<u8>>, String> {
     let text = String::from_utf8_lossy(original);
-    let file = otto_core::config::parse(&text)
-        .map_err(|error| format!("invalid configuration: {error}"))?;
+    let file =
+        otto_config::parse(&text).map_err(|error| format!("invalid configuration: {error}"))?;
     if file.projects.contains_key(canonical) {
         return Ok(None);
     }
     let mut body = toml::Table::new();
     body.insert("trust_level".into(), "trusted".into());
-    let updated = otto_core::config::edit::insert_table(&text, &["projects", canonical], body)
+    let updated = otto_config::edit::insert_table(&text, &["projects", canonical], body)
         .map_err(|error| error.to_string())?;
     Ok(Some(updated.into_bytes()))
 }
@@ -317,7 +317,7 @@ mod tests {
         let updated = compute_update(b"", canonical)
             .expect("compute")
             .expect("an update");
-        let file = otto_core::config::parse(&String::from_utf8(updated).expect("utf-8"))
+        let file = otto_config::parse(&String::from_utf8(updated).expect("utf-8"))
             .expect("the written file parses");
         assert!(file.projects.contains_key(canonical));
     }

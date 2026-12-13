@@ -5,8 +5,8 @@ use otto_core::openaicompat::protocol::build_request;
 
 #[test]
 fn official_deepseek_client_sizes_its_authorized_wire_dialect() {
-    use otto_core::config::endpoint::TrustedEndpoint;
-    use otto_core::config::providers::DEEPSEEK_DEFAULT_BASE_URL;
+    use otto_config::endpoint::TrustedEndpoint;
+    use otto_config::providers::DEEPSEEK_DEFAULT_BASE_URL;
 
     let endpoint = TrustedEndpoint::authorize_for_provider(
         DEEPSEEK_DEFAULT_BASE_URL,

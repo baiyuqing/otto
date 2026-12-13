@@ -46,7 +46,7 @@ use agent_client_protocol_schema::v1::{
     SessionCapabilities, SessionInfo, SessionListCapabilities, SessionNotification, SessionUpdate,
     StopReason, TextContent,
 };
-use otto_core::config::resolve::Runtime;
+use otto_config::resolve::Runtime;
 use otto_core::model::Message;
 use otto_serve_protocol::events::to_wire_compaction;
 use serde::Deserialize;

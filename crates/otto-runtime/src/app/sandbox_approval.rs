@@ -239,7 +239,7 @@ impl Controller {
         let command = approvals
             .pending_command(session_id, id)
             .ok_or_else(|| "approval request not found".to_string())?;
-        let entry = otto_core::config::sandbox::excluded_command_entry(&command)
+        let entry = otto_config::sandbox::excluded_command_entry(&command)
             .map_err(|reason| {
                 format!(
                     "cannot exclude this command from the sandbox: {reason}; use /approve <id> instead for one run, or /sandbox exclude '<program> *' to exclude a program deliberately"

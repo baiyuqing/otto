@@ -9,7 +9,7 @@ fn native_tool_rules_match_bash_and_exact_mcp_capabilities_in_auto_and_yolo() {
         service
             .set_policy_config(
                 &scope().workspace,
-                otto_core::config::ApprovalConfig {
+                otto_config::ApprovalConfig {
                     rules: vec![
                         ApprovalRule {
                             source: None,
@@ -58,7 +58,7 @@ fn known_confirmation_capability_and_source_only_domains_have_exact_rule_identit
     service
         .set_policy_config(
             &scope().workspace,
-            otto_core::config::ApprovalConfig {
+            otto_config::ApprovalConfig {
                 rules: vec![
                     ApprovalRule {
                         source: None,
@@ -97,7 +97,7 @@ fn known_confirmation_capability_and_source_only_domains_have_exact_rule_identit
 async fn restart_retains_pending_authority_basis_without_borrowing_live_review_availability() {
     let dir = tempfile::tempdir().unwrap();
     let path = dir.path().join("approvals.db");
-    let config = otto_core::config::ApprovalConfig {
+    let config = otto_config::ApprovalConfig {
         reviewer_model: Some("fixture/m".into()),
         ..Default::default()
     };
@@ -222,7 +222,7 @@ async fn real_workspace_policy_changes_invalidate_unloaded_roots_without_live_co
     restored
         .set_policy_config(
             &scope().workspace,
-            otto_core::config::ApprovalConfig {
+            otto_config::ApprovalConfig {
                 rules: vec![ApprovalRule {
                     source: Some("unrelated".into()),
                     tool: None,

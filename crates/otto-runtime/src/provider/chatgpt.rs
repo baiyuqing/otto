@@ -364,7 +364,7 @@ impl Client {
 
     /// Uses an independently authorized endpoint with an owned no-redirect client.
     pub fn new_trusted(
-        endpoint: &otto_core::config::endpoint::TrustedEndpoint,
+        endpoint: &otto_config::endpoint::TrustedEndpoint,
         tokens: TokenSource,
         account_id: &str,
     ) -> Self {
@@ -383,10 +383,9 @@ impl Client {
         account_id: &str,
         http: Result<reqwest::Client, String>,
     ) -> Self {
-        let http =
-            otto_core::config::endpoint::TrustedEndpoint::authorize(base_url, "chatgpt", &[], &[])
-                .map_err(str::to_string)
-                .and(http);
+        let http = otto_config::endpoint::TrustedEndpoint::authorize(base_url, "chatgpt", &[], &[])
+            .map_err(str::to_string)
+            .and(http);
         Self {
             base_url: base_url.trim_end_matches('/').to_owned(),
             tokens,

@@ -17,7 +17,7 @@ The [repository rules](../../../AGENTS.md) apply. Use the
 - Session history stays append-only and compatible (see the repository
   rules); the on-disk layout and the lease files are read by other Otto
   processes. File access goes through `otto_fs`.
-- Dependencies: `otto-core`, `otto-fs` and `otto-process` only. Code that needs a
+- Dependencies: `otto-config`, `otto-core`, `otto-fs`, `otto-process` and `otto-serve-protocol` only. Code that needs a
   provider, a tool, the runtime, SQL or any `otto-runtime` module does not belong here;
   `otto-runtime` imports this crate as `otto_session::...` and does not re-export it.
   `otto-faults` is a dev-dependency for unit and integration tests; production

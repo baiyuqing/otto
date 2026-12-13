@@ -8,7 +8,8 @@ with its implementation.
 
 - Code belongs here when it performs no I/O and is a contract (trait or type),
   a format (Pi v3 session, provider wire formats in `openaicompat` or
-  `openairesponses`, configuration schema and layered merge). A type that a
+  `openairesponses`). The configuration schema is in
+  [otto-config](../../otto-config/AGENTS.md). A type that a
   core contract needs, such as `AgentError`, `Redactor` or the budget policy,
   lives here, so core never imports `otto-agent`. A domain service that implements a contract stays
   in `crates/otto-runtime` even where a part of it performs no I/O, for example
@@ -20,11 +21,6 @@ with its implementation.
 - `crates/otto-runtime` imports these items as `otto_core::...` and does not
   re-export them, so each item has one path;
   `crates/otto-runtime/tests/storage_boundary.rs` enforces it.
-- `config/layered.rs` owns raw presence-preserving merge, source authority,
-  provenance and managed constraints. Native callers supply I/O and trust.
-  Never serialize merged/defaulted configuration back over an owning source.
-- In-place config edits use `config::edit` and must reject changes beyond the
-  intended key/table while preserving supported comments and layout.
 - A contract change updates its `crates/otto-runtime` implementations in the same
   change.
 

@@ -246,7 +246,7 @@ fn default_catalogs_follow_root_to_leaf_and_explicit_empty_paths_clear_them() {
         ..Default::default()
     };
     let env = std::collections::HashMap::from([("HOME".into(), home.path().display().to_string())]);
-    let configured = otto_core::config::resolve_skills(&file, &env, leaf.to_str().unwrap());
+    let configured = otto_config::resolve_skills(&file, &env, leaf.to_str().unwrap());
     let roots = catalog_roots(&file, home.path(), &leaf, &configured.roots, "skills").unwrap();
     assert_eq!(
         roots,

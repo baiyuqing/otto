@@ -133,7 +133,7 @@ fn user_message(text: &str) -> Message {
 
 fn runtime() -> Runtime {
     Runtime {
-        model_selector: otto_core::config::ModelSelector {
+        model_selector: otto_config::ModelSelector {
             provider: "default".to_string(),
             model_id: "gpt-test".to_string(),
         },
@@ -141,7 +141,7 @@ fn runtime() -> Runtime {
         provider_type: "openai-compatible".to_string(),
         base_url: "https://gw.example.com/v1".to_string(),
         endpoint: Some(
-            otto_core::config::endpoint::TrustedEndpoint::authorize(
+            otto_config::endpoint::TrustedEndpoint::authorize(
                 "https://gw.example.com/v1",
                 "openai-compatible",
                 &["https://gw.example.com".into()],

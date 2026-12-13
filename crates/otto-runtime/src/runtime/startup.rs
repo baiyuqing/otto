@@ -14,8 +14,8 @@ use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-use otto_core::config::resolve::{Overrides, Runtime};
-use otto_core::config::{
+use otto_config::resolve::{Overrides, Runtime};
+use otto_config::{
     File, MemoryRuntime, SandboxSettings, resolve_mcp, resolve_memory, resolve_sandbox,
 };
 use tokio_util::sync::CancellationToken;

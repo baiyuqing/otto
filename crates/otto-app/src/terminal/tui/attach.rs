@@ -229,7 +229,7 @@ pub async fn run_with_observer_bindings(
     schedule: Option<Arc<dyn otto_runtime::schedule::ScheduleStore>>,
     cancel: &CancellationToken,
     stderr: &mut (dyn Write + Send),
-    bindings: &otto_core::config::ui::ObserverBindings,
+    bindings: &otto_config::ui::ObserverBindings,
 ) -> i32 {
     let bindings = match super::observer::bindings::Bindings::parse(bindings) {
         Ok(bindings) => bindings,

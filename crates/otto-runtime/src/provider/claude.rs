@@ -29,11 +29,11 @@ use std::time::Duration;
 use futures_util::TryStreamExt;
 use tokio_util::sync::CancellationToken;
 
+use otto_config::endpoint::EndpointRoute;
 use otto_core::claude::overflow::{MAX_ERROR_BODY, classify_overflow};
 use otto_core::claude::protocol::{RequestDialect, build_request_for, serialized_request_size_for};
 use otto_core::claude::stream::{StreamAssembler, StreamError};
 use otto_core::claude::{output_budget::OutputBudget, tool_input::ToolInputError};
-use otto_core::config::endpoint::EndpointRoute;
 use otto_core::model::{EffectCertainty, OperationStopReason};
 use otto_core::operation::OperationControl;
 use otto_core::provider::{
@@ -167,14 +167,11 @@ impl Client {
     /// [`Provider::complete`] call.
     pub fn new(base_url: &str, api_key: &str, api_version: &str, workspace_id: &str) -> Self {
         let state = match default_http_client() {
-            Ok(http) => otto_core::config::endpoint::TrustedEndpoint::authorize(
-                base_url,
-                "claude",
-                &[],
-                &[],
-            )
-            .map_err(str::to_string)
-            .and_then(|endpoint| Self::ready(endpoint.base_url(), http)),
+            Ok(http) => {
+                otto_config::endpoint::TrustedEndpoint::authorize(base_url, "claude", &[], &[])
+                    .map_err(str::to_string)
+                    .and_then(|endpoint| Self::ready(endpoint.base_url(), http))
+            }
             Err(error) => Err(format!("build Claude HTTP client: {error}")),
         };
         Self {
@@ -184,7 +181,7 @@ impl Client {
             state,
             model_idle_timeout: MODEL_IDLE_TIMEOUT,
             dialect: if normalize_base_url(base_url).is_some_and(|url| {
-                otto_core::config::endpoint::TrustedEndpoint::authorize(&url, "claude", &[], &[])
+                otto_config::endpoint::TrustedEndpoint::authorize(&url, "claude", &[], &[])
                     .is_ok_and(|endpoint| endpoint.route() == EndpointRoute::OfficialClaude)
             }) {
                 RequestDialect::OfficialClaude
@@ -196,7 +193,7 @@ impl Client {
 
     /// Uses an independently authorized endpoint and an owned no-redirect client.
     pub fn new_trusted(
-        endpoint: &otto_core::config::endpoint::TrustedEndpoint,
+        endpoint: &otto_config::endpoint::TrustedEndpoint,
         api_key: &str,
         api_version: &str,
         workspace_id: &str,
@@ -623,7 +620,7 @@ fn default_http_client() -> Result<reqwest::Client, reqwest::Error> {
 ///
 /// This is a pure function over borrowed input with no shared state.
 fn normalize_base_url(base_url: &str) -> Option<String> {
-    otto_core::config::endpoint::normalize_base_url(base_url).ok()
+    otto_config::endpoint::normalize_base_url(base_url).ok()
 }
 
 #[cfg(test)]

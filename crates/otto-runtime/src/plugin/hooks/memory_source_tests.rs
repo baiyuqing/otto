@@ -1,12 +1,10 @@
 use super::*;
 use crate::plugin::{Service, Snapshot, package};
 use crate::sandbox::{Executor, FilesystemMode, NetworkMode, Policy, direct::DirectDriver};
-use otto_core::{
-    config::{File, plugins::MemoryCommand},
-    memory::{
-        Content, Coverage, ErrorKind, MemoryContext, MemoryService, Origin, RecallRequest,
-        RememberRequest, Scope,
-    },
+use otto_config::{File, plugins::MemoryCommand};
+use otto_core::memory::{
+    Content, Coverage, ErrorKind, MemoryContext, MemoryService, Origin, RecallRequest,
+    RememberRequest, Scope,
 };
 use std::{collections::HashMap, fs};
 

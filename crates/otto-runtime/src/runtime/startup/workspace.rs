@@ -177,7 +177,7 @@ fn configure_with_readers(
                 .map(|value| (name.to_string(), value.clone()))
         })
         .collect();
-    if let Err(error) = otto_core::config::resolve::resolve_without_credentials(
+    if let Err(error) = otto_config::resolve::resolve_without_credentials(
         &loaded.config,
         &selection,
         &Default::default(),

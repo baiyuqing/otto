@@ -2,8 +2,8 @@
 
 use std::collections::BTreeSet;
 
-use otto_core::config::providers::BUILTIN_PROVIDERS;
-use otto_core::config::{File, ModelSelector};
+use otto_config::providers::BUILTIN_PROVIDERS;
+use otto_config::{File, ModelSelector};
 
 /// Static presets and explicit model tables, plus a valid `default_model`.
 /// Results are sorted and deduplicated without remote discovery.

@@ -313,7 +313,7 @@ pub async fn run_process(
     }
 
     let initial_runtime = if options.serve {
-        otto_core::config::resolve::resolve_server_bootstrap(
+        otto_config::resolve::resolve_server_bootstrap(
             &builder.config,
             &builder.environment,
             &builder.overrides,

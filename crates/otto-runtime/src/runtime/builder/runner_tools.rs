@@ -74,7 +74,7 @@ impl Builder {
     /// configured and `[sandbox].network` is not `deny`. The hosted search
     /// runs at OpenAI, outside Otto's host approvals.
     pub(crate) fn hosted_search(&self, runtime: Option<&Runtime>) -> bool {
-        runtime.is_some_and(|runtime| runtime.provider_type == otto_core::config::PROVIDER_CHATGPT)
+        runtime.is_some_and(|runtime| runtime.provider_type == otto_config::PROVIDER_CHATGPT)
             && !self.web_network_denied()
             && crate::tool::web::search_is_keyless(&|name| self.environment.get(name).cloned())
     }

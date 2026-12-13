@@ -90,7 +90,7 @@ pub async fn run(
 pub async fn run_with_observer_bindings(
     controller: &Arc<Controller>,
     cancel: &CancellationToken,
-    bindings: &otto_core::config::ui::ObserverBindings,
+    bindings: &otto_config::ui::ObserverBindings,
     resume: crate::terminal::program_resume::ProgramResume,
 ) -> Result<(), ReplError> {
     let bindings = observer::bindings::Bindings::parse(bindings)

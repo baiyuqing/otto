@@ -13,8 +13,8 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, Weak};
 
 use otto_agent::EventSink;
-use otto_core::config::resolve::Overrides;
-use otto_core::config::resolve::Runtime as ResolvedRuntime;
+use otto_config::resolve::Overrides;
+use otto_config::resolve::Runtime as ResolvedRuntime;
 use otto_core::memory::{MemoryContext, Origin};
 use tokio_util::sync::CancellationToken;
 

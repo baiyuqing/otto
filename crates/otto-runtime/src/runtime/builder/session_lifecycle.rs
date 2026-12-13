@@ -26,7 +26,7 @@ impl Builder {
             provider: String::new(),
             ..self.overrides.clone()
         };
-        otto_core::config::resolve::resolve(
+        otto_config::resolve::resolve(
             &self.config,
             &resume_environment(&self.environment),
             &session_defaults(metadata),
@@ -44,7 +44,7 @@ impl Builder {
             base_url: String::new(),
             ..self.overrides.clone()
         };
-        otto_core::config::resolve::resolve(
+        otto_config::resolve::resolve(
             &self.config,
             &resume_environment(&self.environment),
             &SessionDefaults::default(),
@@ -154,7 +154,7 @@ impl Builder {
 /// The stored session provenance as resolution defaults: the `profile` field
 /// counts as a selector only when it parses as one.
 pub(crate) fn session_defaults(metadata: &RuntimeMetadata) -> SessionDefaults {
-    let model_selector = if otto_core::config::ModelSelector::parse(&metadata.profile).is_ok() {
+    let model_selector = if otto_config::ModelSelector::parse(&metadata.profile).is_ok() {
         metadata.profile.clone()
     } else {
         String::new()

@@ -62,7 +62,7 @@ fn execute(
                     public_env.insert(key.to_string(), value.clone());
                 }
             }
-            let effective = otto_core::config::resolve::resolve_without_credentials(
+            let effective = otto_config::resolve::resolve_without_credentials(
                 &loaded.file,
                 &public_env,
                 &Default::default(),
@@ -145,7 +145,7 @@ fn execute(
                     .and_then(toml::Value::as_table);
             }
             let updated = if existing.is_some() {
-                otto_core::config::edit::set_value(text, table, key, Some(words[1]))
+                otto_config::edit::set_value(text, table, key, Some(words[1]))
             } else {
                 let body: toml::Table = toml::from_str(&format!("{key} = {}", words[1]))
                     .map_err(|_| "invalid configuration value")?;
@@ -153,20 +153,20 @@ fn execute(
                     ["providers", provider, "models", model_id] => {
                         otto_runtime::config::add_model_entry(text, provider, model_id, body)
                     }
-                    _ => otto_core::config::edit::insert_table(text, table, body),
+                    _ => otto_config::edit::insert_table(text, table, body),
                 }
             }
             .map_err(|_| "invalid configuration edit")?;
-            otto_core::config::parse(&updated).map_err(|_| "configuration edit is invalid")?;
+            otto_config::parse(&updated).map_err(|_| "configuration edit is invalid")?;
             if target.starts_with(std::fs::canonicalize(&cwd).map_err(|_| "invalid workspace")?)
                 && scope != Some("user")
             {
-                let mut check = otto_core::config::layered::Merged::default();
+                let mut check = otto_config::layered::Merged::default();
                 check
                     .add(
                         &updated,
                         &target.display().to_string(),
-                        otto_core::config::layered::Layer::Local,
+                        otto_config::layered::Layer::Local,
                         true,
                     )
                     .map_err(|e| e.to_string())?;
@@ -353,7 +353,7 @@ mod tests {
         );
         let local = workspace.path().join(".otto/config.local.toml");
         let saved = std::fs::read_to_string(&local).unwrap();
-        assert_eq!(otto_core::config::parse(&saved).unwrap().ui.mode, "repl");
+        assert_eq!(otto_config::parse(&saved).unwrap().ui.mode, "repl");
         let global = home.path().join(".config/otto/config.toml");
         assert!(!global.exists());
 

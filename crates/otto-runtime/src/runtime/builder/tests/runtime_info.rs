@@ -1,5 +1,5 @@
 use super::*;
-use otto_core::config::{ModelEntry, ProviderEntry};
+use otto_config::{ModelEntry, ProviderEntry};
 
 #[test]
 fn planned_sandbox_info_downgrades_when_the_executor_is_missing() {

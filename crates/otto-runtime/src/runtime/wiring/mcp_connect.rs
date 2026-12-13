@@ -354,7 +354,7 @@ impl Builder {
     /// (Finding 6) without `crate::mcp::oauth` gaining a caller outside tests.
     async fn connect_one(
         &self,
-        server: &otto_core::config::McpServerRuntime,
+        server: &otto_config::McpServerRuntime,
         connect_timeout: Duration,
         call_timeout: Duration,
         cancellation_grace: Duration,

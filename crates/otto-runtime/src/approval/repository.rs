@@ -49,7 +49,7 @@ pub trait ApprovalStore: Send + Sync {
     fn authorization_current(&self, _: &Request) -> Result<bool> {
         Ok(false)
     }
-    fn managed_policy(&self, _: &str, _: &otto_core::config::ApprovalConfig) -> Result<()> {
+    fn managed_policy(&self, _: &str, _: &otto_config::ApprovalConfig) -> Result<()> {
         Err(Error::Unavailable)
     }
     fn take_review_lease(&self, _: &Request, _: &ReviewLease) -> Result<bool> {

@@ -30,7 +30,7 @@ fn execution(workspace: PathBuf) -> Execution {
 fn runtime(
     snapshot: &super::super::Snapshot,
     home: &Path,
-    hooks: otto_core::config::plugins::Hooks,
+    hooks: otto_config::plugins::Hooks,
 ) -> (tempfile::TempDir, Arc<Runtime>) {
     let workspace = tempfile::tempdir().unwrap();
     let root = fs::canonicalize(workspace.path()).unwrap();
@@ -132,7 +132,7 @@ fn response_fields_are_checked_per_event() {
 
 #[test]
 fn toml_and_plugin_json_accept_the_events_without_matchers() {
-    let file: otto_core::config::File = toml::from_str(
+    let file: otto_config::File = toml::from_str(
         "[[hooks.before_provider_call]]\ncommand=[\"/bin/true\"]\n\
          [[hooks.after_provider_call]]\ncommand=[\"/bin/true\"]\ntimeout=\"2s\"\n",
     )
@@ -167,7 +167,7 @@ fn toml_and_plugin_json_accept_the_events_without_matchers() {
             validate_components("example", &components).is_err(),
             "{event}"
         );
-        let mut standalone = otto_core::config::plugins::Hooks::default();
+        let mut standalone = otto_config::plugins::Hooks::default();
         let mut with_matcher = hook("true");
         with_matcher.matcher = vec!["write".into()];
         match event {
@@ -211,7 +211,7 @@ async fn later_hooks_see_earlier_changes_and_their_edits_replace_earlier_ones() 
     let (_workspace, runtime) = runtime(
         &Default::default(),
         home.path(),
-        otto_core::config::plugins::Hooks {
+        otto_config::plugins::Hooks {
             before_provider_call: vec![first, second],
             ..Default::default()
         },
@@ -257,7 +257,7 @@ async fn handles_reports_only_configured_events() {
     let (_workspace, runtime) = runtime(
         &Default::default(),
         home.path(),
-        otto_core::config::plugins::Hooks {
+        otto_config::plugins::Hooks {
             before_provider_call: vec![hook("true")],
             ..Default::default()
         },

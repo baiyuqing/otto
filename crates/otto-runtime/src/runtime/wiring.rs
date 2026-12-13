@@ -22,9 +22,9 @@ use std::sync::{
 use std::time::Duration;
 
 use futures_util::future::join_all;
-use otto_core::config::agents::AgentsRuntime;
-use otto_core::config::memory::MemoryRuntime;
-use otto_core::config::{McpAuth, McpTransport, Runtime, resolve_agents, resolve_skills};
+use otto_config::agents::AgentsRuntime;
+use otto_config::memory::MemoryRuntime;
+use otto_config::{McpAuth, McpTransport, Runtime, resolve_agents, resolve_skills};
 use otto_core::model::ToolDefinition;
 use otto_core::progress::ProgressPolicy;
 use otto_core::redactor::Redactor;
@@ -392,7 +392,7 @@ fn failure_message(error: &mcp::CallError, secrets: &[String], marker: &str) -> 
 }
 
 struct McpConnectOutcome {
-    server: otto_core::config::McpServerRuntime,
+    server: otto_config::McpServerRuntime,
     transport: &'static str,
     result: McpConnectResult,
 }

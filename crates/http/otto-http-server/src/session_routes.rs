@@ -392,7 +392,7 @@ pub(super) async fn set_session_model(
     if parsed.model.is_empty() {
         return bad_request("model must not be empty");
     }
-    if let Err(error) = otto_core::config::ModelSelector::parse(&parsed.model) {
+    if let Err(error) = otto_config::ModelSelector::parse(&parsed.model) {
         return bad_request(&format!("model must be <provider>/<model_id>: {error}"));
     }
     match session.ctrl.switch_model_result(&parsed.model).await {

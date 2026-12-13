@@ -60,7 +60,7 @@ fn create_initial_config_writes_a_default_model_and_only_non_secret_fields() {
         "{content}"
     );
     assert!(!content.contains("profile"), "{content}");
-    let parsed = otto_core::config::parse(&content).expect("parse");
+    let parsed = otto_config::parse(&content).expect("parse");
     let provider = &parsed.providers["openai-compatible"];
     assert_eq!(provider.base_url, "https://api.openai.com/v1");
     assert!(provider.models.contains_key("cheap-model"));
@@ -285,7 +285,7 @@ fn set_provider_validates_names_types_and_environment_variable_names() {
     )
     .expect("new provider");
     let text = updated_text(&created);
-    let parsed = otto_core::config::parse(&text).expect("parse");
+    let parsed = otto_config::parse(&text).expect("parse");
     assert_eq!(parsed.providers["other"].type_, "openai-compatible");
     assert_eq!(parsed.providers["other"].api_key_env, "OTHER_KEY");
     assert!(parsed.providers.contains_key("local"), "{text}");
@@ -332,7 +332,7 @@ fn set_provider_on_an_existing_provider_keeps_its_model_tables() {
     )
     .expect("replace connection");
 
-    let file = otto_core::config::parse(&updated_text(&replaced)).expect("parse");
+    let file = otto_config::parse(&updated_text(&replaced)).expect("parse");
     let provider = &file.providers["local"];
     assert_eq!(provider.base_url, "https://moved.example/v1");
     assert!(provider.api_key_env.is_empty());
@@ -354,7 +354,7 @@ fn provider_field_edits_apply_type_rules_and_work_without_a_provider_header() {
 
     let versioned = preview(&path, &set(ProviderField::ApiVersion, "2026-10-21"))
         .expect("built-in claude without a header");
-    let file = otto_core::config::parse(&updated_text(&versioned)).expect("parse");
+    let file = otto_config::parse(&updated_text(&versioned)).expect("parse");
     assert_eq!(file.providers["claude"].api_version, "2026-10-21");
     assert!(file.providers["claude"].models.contains_key("m"));
     assert_eq!(versioned.metadata.field, Some("api_version"));
@@ -461,7 +461,7 @@ fn new_model_for_a_provider_with_only_header_style_tables_is_written_as_a_header
         updated.contains("[providers.chatgpt.models.b]\nthinking = \"high\"\n"),
         "{updated}"
     );
-    let parsed = otto_core::config::parse(&updated).expect("parse");
+    let parsed = otto_config::parse(&updated).expect("parse");
     assert_eq!(parsed.providers["chatgpt"].models["b"].thinking, "high");
     assert_eq!(parsed.providers["chatgpt"].models["a"].thinking, "low");
 }

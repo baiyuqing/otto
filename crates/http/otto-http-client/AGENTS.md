@@ -7,7 +7,7 @@ The [repository rules](../../../AGENTS.md) apply. Use the
 - Scope: the HTTP client of `otto serve` over its Unix socket
   (`otto_http_client::Client`, `Error`, `TurnStream`, `StatusStream`). One module
   per route family. The contract is in the `src/lib.rs` module comment.
-- Dependencies: `otto-runtime` and `otto-core` only. This crate never imports
+- Dependencies: `otto-runtime`, `otto-core`, `otto-agent` and `otto-serve-protocol` only. The wire types it shares with the server come from `otto-serve-protocol`. This crate never imports
   `otto-http-server`, `otto-acp` or `otto-app`. `otto-app`
   (TUI `--attach`) and `otto-acp` (`--attach` relay) import it.
 - A new `otto serve` route that a frontend calls gets its client call here;

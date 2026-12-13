@@ -82,9 +82,9 @@ struct ProviderResponse {
 /// The provider `name` with its connection fields and model tables, or `None`
 /// when the name is neither configured nor built in. The model named by
 /// `default_model` is listed even without a table.
-fn provider_response(name: &str, file: &otto_core::config::File) -> Option<ProviderResponse> {
+fn provider_response(name: &str, file: &otto_config::File) -> Option<ProviderResponse> {
     let entry = file.provider_entry(name)?;
-    let default_selector = otto_core::config::ModelSelector::parse(&file.default_model).ok();
+    let default_selector = otto_config::ModelSelector::parse(&file.default_model).ok();
     let mut model_ids: Vec<String> = entry.models.keys().cloned().collect();
     if let Some(selector) = default_selector
         .as_ref()
@@ -112,7 +112,7 @@ fn provider_response(name: &str, file: &otto_core::config::File) -> Option<Provi
     Some(ProviderResponse {
         name: name.to_string(),
         provider_type: entry.provider_type(name).to_string(),
-        builtin: otto_core::config::providers::is_builtin_provider(name),
+        builtin: otto_config::providers::is_builtin_provider(name),
         base_url: entry.base_url.clone(),
         api_key_env: entry.api_key_env.clone(),
         api_version: entry.api_version.clone(),
@@ -121,7 +121,7 @@ fn provider_response(name: &str, file: &otto_core::config::File) -> Option<Provi
     })
 }
 
-fn load(server: &Server) -> Result<otto_core::config::File, Box<Response>> {
+fn load(server: &Server) -> Result<otto_config::File, Box<Response>> {
     native::load(&server.config_path).map_err(|error| {
         Box::new(error_response(
             StatusCode::INTERNAL_SERVER_ERROR,
@@ -136,7 +136,7 @@ pub async fn providers(State(server): State<std::sync::Arc<Server>>) -> Response
         Ok(file) => file,
         Err(reply) => return *reply,
     };
-    let mut names: Vec<String> = otto_core::config::providers::BUILTIN_PROVIDERS
+    let mut names: Vec<String> = otto_config::providers::BUILTIN_PROVIDERS
         .iter()
         .map(|name| name.to_string())
         .collect();
@@ -192,7 +192,7 @@ pub async fn models(
         );
     };
     let provider_type = entry.provider_type(&query.provider).to_string();
-    if provider_type == otto_core::config::PROVIDER_CHATGPT {
+    if provider_type == otto_config::PROVIDER_CHATGPT {
         return error_response(
             StatusCode::NOT_IMPLEMENTED,
             "models_unsupported",
@@ -201,7 +201,7 @@ pub async fn models(
     }
     if !matches!(
         provider_type.as_str(),
-        otto_core::config::PROVIDER_OPENAI_COMPATIBLE | otto_core::config::PROVIDER_CLAUDE
+        otto_config::PROVIDER_OPENAI_COMPATIBLE | otto_config::PROVIDER_CLAUDE
     ) {
         return error_response(
             StatusCode::BAD_REQUEST,
@@ -218,11 +218,11 @@ pub async fn models(
         .cloned()
         .unwrap_or_else(|| "list-models".to_string());
     let environment: std::collections::HashMap<String, String> = std::env::vars().collect();
-    let runtime = match otto_core::config::resolve(
+    let runtime = match otto_config::resolve(
         &file,
         &environment,
-        &otto_core::config::SessionDefaults::default(),
-        &otto_core::config::Overrides {
+        &otto_config::SessionDefaults::default(),
+        &otto_config::Overrides {
             model: format!("{}/{connection_model_id}", query.provider),
             ..Default::default()
         },
@@ -237,7 +237,7 @@ pub async fn models(
         }
     };
     let cancel = tokio_util::sync::CancellationToken::new();
-    let result = if runtime.provider_type == otto_core::config::PROVIDER_CLAUDE {
+    let result = if runtime.provider_type == otto_config::PROVIDER_CLAUDE {
         otto_runtime::provider::claude::Client::new(
             &runtime.base_url,
             &runtime.api_key,
@@ -307,9 +307,9 @@ pub(super) enum ChangeRequest {
 
 fn provider_type(value: &str) -> Result<ProviderType, Box<Response>> {
     match value {
-        otto_core::config::PROVIDER_OPENAI_COMPATIBLE => Ok(ProviderType::OpenAiCompatible),
-        otto_core::config::PROVIDER_CHATGPT => Ok(ProviderType::ChatGpt),
-        otto_core::config::PROVIDER_CLAUDE => Ok(ProviderType::Claude),
+        otto_config::PROVIDER_OPENAI_COMPATIBLE => Ok(ProviderType::OpenAiCompatible),
+        otto_config::PROVIDER_CHATGPT => Ok(ProviderType::ChatGpt),
+        otto_config::PROVIDER_CLAUDE => Ok(ProviderType::Claude),
         _ => Err(Box::new(error_response(
             StatusCode::BAD_REQUEST,
             "invalid_provider",
@@ -603,7 +603,7 @@ mod provider_shape_tests {
 
     #[test]
     fn provider_response_lists_connection_fields_and_marks_the_default_model() {
-        let file = otto_core::config::parse(
+        let file = otto_config::parse(
             "default_model='claude/fixture'\n[providers.claude]\napi_version='2026-10-21'\nworkspace_id_env='WORKSPACE_ID'\n\
              [providers.claude.models.fixture]\nthinking='high'\n[providers.claude.models.other]\n",
         )
@@ -632,7 +632,7 @@ mod provider_shape_tests {
 
     #[test]
     fn provider_response_lists_presets_offline_and_respects_visibility() {
-        let file = otto_core::config::File::default();
+        let file = otto_config::File::default();
         let deepseek = provider_response("deepseek", &file).unwrap();
         assert!(deepseek.builtin);
         assert_eq!(deepseek.provider_type, "openai-compatible");
@@ -643,7 +643,7 @@ mod provider_shape_tests {
                 .any(|model| model.selector == "deepseek/deepseek-flash")
         );
 
-        let file = otto_core::config::parse(
+        let file = otto_config::parse(
             "default_model='deepseek/deepseek-v4-pro'\n\
              [providers.deepseek]\ninclude_preset_models=false\nmodels.custom={}\n",
         )

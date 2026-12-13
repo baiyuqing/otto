@@ -1,5 +1,5 @@
 use super::*;
-use otto_core::config::ProviderEntry;
+use otto_config::ProviderEntry;
 use std::cell::Cell;
 
 fn loaded() -> Loaded {

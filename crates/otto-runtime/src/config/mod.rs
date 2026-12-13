@@ -1,7 +1,7 @@
 //! Native filesystem and environment layer for configuration.
 //!
 //! Loading, in-place edits, and the default path; the pure schema, parsing, and
-//! resolution logic lives in `otto_core::config`.
+//! resolution logic lives in `otto_config`.
 //!
 //! ponytail: `default_path`, `load`, and `set_default_model_file` each
 //! have a private `_for_home`/`_impl` twin that takes the otherwise-implicit
@@ -25,7 +25,7 @@ use nix::errno::Errno;
 use nix::fcntl::{FcntlArg, fcntl};
 use otto_fs::{PosixPublish, Publish, PublishMode, PublishOps, PublishStep};
 
-use otto_core::config::{
+use otto_config::{
     ConfigError, File, Overrides, PROVIDER_CHATGPT, PROVIDER_CLAUDE, PROVIDER_OPENAI_COMPATIBLE,
     SessionDefaults,
 };
@@ -69,7 +69,7 @@ fn default_path_for_home(home: Option<&str>) -> PathBuf {
 /// even at the default path.
 pub fn load_required(path: &Path) -> Result<File, NativeConfigError> {
     let text = fs::read_to_string(path)?;
-    Ok(otto_core::config::parse(&text)?)
+    Ok(otto_config::parse(&text)?)
 }
 
 /// Reads and parses `path`, treating a missing file at the default config path
@@ -92,7 +92,7 @@ fn load_impl(path: &Path, default_path: &Path) -> Result<File, NativeConfigError
 fn load_with_bytes(path: &Path, default_path: &Path) -> Result<(Vec<u8>, File), NativeConfigError> {
     match fs::read_to_string(path) {
         Ok(text) => {
-            let file = otto_core::config::parse(&text)?;
+            let file = otto_config::parse(&text)?;
             Ok((text.into_bytes(), file))
         }
         Err(err) if err.kind() == io::ErrorKind::NotFound && path == default_path => {
@@ -377,11 +377,11 @@ pub fn initial_config_content(
     base_url: &str,
     api_key_env: &str,
 ) -> Result<String, String> {
-    if !otto_core::config::providers::is_builtin_provider(provider) {
+    if !otto_config::providers::is_builtin_provider(provider) {
         return Err("unsupported provider; no changes made".to_string());
     }
     let quote = |value: &str| toml::Value::String(value.to_string()).to_string();
-    if provider == otto_core::config::PROVIDER_DEEPSEEK {
+    if provider == otto_config::PROVIDER_DEEPSEEK {
         if !base_url.is_empty() || !api_key_env.is_empty() {
             return Err("DeepSeek setup uses the built-in endpoint and credential variable; configure overrides in the provider table".into());
         }
@@ -389,9 +389,9 @@ pub fn initial_config_content(
             "# DeepSeek uses its built-in endpoint and API-key environment variable.\ndefault_model = {}\n",
             quote(&format!("{provider}/{model_id}"))
         );
-        let parsed = otto_core::config::parse(&content)
+        let parsed = otto_config::parse(&content)
             .map_err(|error| format!("invalid setup values: {error}"))?;
-        otto_core::config::resolve::resolve_without_credentials(
+        otto_config::resolve::resolve_without_credentials(
             &parsed,
             &HashMap::new(),
             &SessionDefaults::default(),
@@ -400,8 +400,8 @@ pub fn initial_config_content(
         .map_err(|error| format!("invalid setup values: {error}"))?;
         return Ok(content);
     }
-    let claude_default_url = otto_core::config::providers::CLAUDE_DEFAULT_BASE_URL;
-    let claude_default_key = otto_core::config::providers::CLAUDE_DEFAULT_API_KEY_ENV;
+    let claude_default_url = otto_config::providers::CLAUDE_DEFAULT_BASE_URL;
+    let claude_default_key = otto_config::providers::CLAUDE_DEFAULT_API_KEY_ENV;
     let mut content = format!(
         "default_model = {}\n\n[providers.{provider}]\ntype = {}\n",
         quote(&format!("{provider}/{model_id}")),
@@ -418,13 +418,13 @@ pub fn initial_config_content(
         content.push_str(&format!("api_key_env = {}\n", quote(api_key_env)));
     }
     content.push_str(&format!("models.{} = {{}}\n", quote(model_id)));
-    let parsed = otto_core::config::parse(&content)
-        .map_err(|error| format!("invalid setup values: {error}"))?;
+    let parsed =
+        otto_config::parse(&content).map_err(|error| format!("invalid setup values: {error}"))?;
     let mut environment = HashMap::new();
     if matches!(provider, PROVIDER_OPENAI_COMPATIBLE | PROVIDER_CLAUDE) {
         environment.insert(api_key_env.to_string(), "configured".to_string());
     }
-    otto_core::config::resolve(
+    otto_config::resolve(
         &parsed,
         &environment,
         &SessionDefaults::default(),
@@ -499,11 +499,11 @@ pub fn set_skill_disabled_file(
     let value = toml::Value::Array(values.clone()).to_string();
     let content = String::from_utf8_lossy(&original);
     let updated = if content.contains("[skills]") {
-        otto_core::config::edit::set_value(&content, &["skills"], "disabled", Some(&value))?
+        otto_config::edit::set_value(&content, &["skills"], "disabled", Some(&value))?
     } else {
         let mut table = toml::Table::new();
         table.insert("disabled".to_string(), toml::Value::Array(values));
-        otto_core::config::edit::insert_table(&content, &["skills"], table)?
+        otto_config::edit::insert_table(&content, &["skills"], table)?
     };
     write_bytes(path, &original, updated.as_bytes()).map_err(io_error)
 }

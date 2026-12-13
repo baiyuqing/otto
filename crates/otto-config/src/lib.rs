@@ -1,0 +1,511 @@
+//! Configuration schema, parsing, and resolution.
+//!
+//! This module is pure: it has no filesystem or environment access. [`parse`]
+//! turns TOML text into a [`File`], and [`edit`] changes one key or table of
+//! already-read text in place. The native crate's
+//! `otto_runtime::config` reads and writes the files, reads the environment, and calls
+//! back into this module for the schema and the resolution logic in
+//! [`mod@resolve`].
+//!
+//! Ownership: every type here is owned data; nothing borrows from the input
+//! text after parsing.
+//!
+//! Errors: every [`ConfigError`] message is the text the CLI prints, and the
+//! tests assert on that wording.
+
+pub mod agents;
+pub mod approval;
+pub mod duration;
+pub mod edit;
+pub mod endpoint;
+pub mod failover;
+pub mod layered;
+pub mod mcp;
+pub mod memory;
+pub mod model_selector;
+mod paths;
+pub mod plugins;
+pub mod projects;
+pub mod providers;
+pub mod resolve;
+pub mod sandbox;
+pub mod sandbox_setup;
+pub mod server;
+pub mod skills;
+pub mod ui;
+
+use std::collections::{BTreeMap, HashMap};
+
+use serde::{Deserialize, Serialize};
+
+pub use agents::{Agents, AgentsRuntime, resolve_agents};
+pub use approval::ApprovalConfig;
+pub use failover::{Failover, FailoverRuntime, resolve_failover};
+pub use mcp::{Mcp, McpAuth, McpRuntime, McpServer, McpServerRuntime, McpTransport, resolve_mcp};
+pub use memory::{Memory, MemoryRuntime, resolve_memory};
+pub use model_selector::ModelSelector;
+pub use plugins::{PluginBindings, Plugins};
+pub use projects::{Project, TrustLevel};
+pub use providers::{ModelEntry, ProviderConnection, ProviderEntry};
+pub use resolve::{
+    CompactionRuntime, DeadlineRuntime, Overrides, ResilienceRuntime, Runtime, SessionDefaults,
+    resolve,
+};
+pub use sandbox::{SandboxDriverMode, SandboxNetworkMode, SandboxSettings, resolve_sandbox};
+pub use sandbox_setup::update_sandbox;
+pub use server::{Server, ServerRuntime, ServerTls, resolve_server};
+pub use skills::{Skills, SkillsRuntime, resolve_skills};
+pub use ui::{UiMode, resolve_ui_mode};
+
+/// Provider identifier for a base-URL-and-key OpenAI-compatible backend.
+pub const PROVIDER_OPENAI_COMPATIBLE: &str = "openai-compatible";
+pub const PROVIDER_CLAUDE: &str = "claude";
+pub const DEFAULT_CLAUDE_API_VERSION: &str = "2026-10-21";
+/// Provider identifier for a ChatGPT subscription via OAuth credentials.
+pub const PROVIDER_CHATGPT: &str = "chatgpt";
+pub const PROVIDER_DEEPSEEK: &str = "deepseek";
+
+mod model_presets;
+#[cfg(test)]
+mod model_presets_tests;
+
+/// A configuration error.
+#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
+#[error("{0}")]
+pub struct ConfigError(String);
+
+impl ConfigError {
+    /// Builds an error carrying `message` verbatim.
+    pub fn new(message: impl Into<String>) -> Self {
+        Self(message.into())
+    }
+}
+
+/// The full contents of one `config.toml` file.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct File {
+    #[serde(default, skip_serializing_if = "ApprovalConfig::is_default")]
+    pub approval: ApprovalConfig,
+    /// Runtime-only authority metadata; never accepted from TOML or written back.
+    #[serde(skip)]
+    pub policy: Option<layered::ManagedPolicy>,
+    #[serde(skip)]
+    pub project_executables: Option<bool>,
+    #[serde(skip)]
+    pub executable_digest: Option<String>,
+    #[serde(skip)]
+    pub user_values: Option<toml::Table>,
+    #[serde(skip)]
+    pub user_source: Option<String>,
+    #[serde(skip)]
+    pub diagnostics: Vec<layered::Diagnostic>,
+    /// The default model selector, `<provider>/<model_id>`.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub default_model: String,
+    #[serde(default)]
+    pub ui: ui::Ui,
+    #[serde(default)]
+    pub agent: Agent,
+    #[serde(default)]
+    pub memory: Memory,
+    #[serde(default)]
+    pub mcp: Mcp,
+    #[serde(default)]
+    pub skills: Skills,
+    #[serde(default)]
+    pub plugins: Plugins,
+    #[serde(default, skip_serializing_if = "plugins::Hooks::is_default")]
+    pub hooks: plugins::Hooks,
+    #[serde(default)]
+    pub agents: Agents,
+    #[serde(default)]
+    pub server: Server,
+    #[serde(default)]
+    pub sandbox: SandboxConfig,
+    #[serde(default)]
+    pub failover: Failover,
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub providers: BTreeMap<String, ProviderEntry>,
+    #[serde(default)]
+    pub projects: HashMap<String, projects::Project>,
+}
+
+/// The `[sandbox]` table as written in the config file, before resolution.
+///
+/// `driver` and `network` are `Option<String>` because absent and
+/// explicit-empty are different: [`resolve_sandbox`] rejects an explicit
+/// empty string but falls back to a default when the key is absent.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct SandboxConfig {
+    pub driver: Option<String>,
+    pub network: Option<String>,
+    #[serde(default)]
+    pub read_paths: Vec<String>,
+    /// Paths added to the built-in sandbox read denylist; relative to the
+    /// home directory when written as `~/...`.
+    #[serde(default)]
+    pub deny_read_paths: Vec<String>,
+    #[serde(default)]
+    pub allow_env: Vec<String>,
+    /// Commands that run outside the sandbox; see
+    /// [`sandbox::excluded_command_matches`].
+    #[serde(default)]
+    pub excluded_commands: Vec<String>,
+}
+
+/// The `[agent]` table.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Agent {
+    #[serde(default)]
+    pub shell_timeout: String,
+    #[serde(default)]
+    pub max_output_bytes: i64,
+    pub turn_timeout: Option<String>,
+    /// Deadline for chat and `otto --prompt` turns. `None` keeps the default
+    /// of 30 minutes; `0` disables it.
+    pub unattended_turn_timeout: Option<String>,
+    pub provider_timeout: Option<String>,
+    pub cancellation_grace: Option<String>,
+    pub subagent_timeout: Option<String>,
+    /// Repetitions of identical consecutive calls or unchanged failed short
+    /// cycles that stop a turn making no progress.
+    /// `None` keeps the built-in default; `0` disables this condition.
+    pub no_progress_repeats: Option<i64>,
+    /// Consecutive failed tool results that stop a turn making no progress.
+    /// `None` keeps the built-in default; `0` disables this condition.
+    pub no_progress_failures: Option<i64>,
+    #[serde(default)]
+    pub compaction: CompactionConfig,
+    #[serde(default)]
+    pub budget: BudgetConfig,
+}
+
+/// The `[agent.budget]` table: per-turn limits. `None` keeps the built-in
+/// default; `0` disables that limit.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct BudgetConfig {
+    /// Tokens one turn may use (input plus output, over every provider
+    /// response of the turn).
+    pub max_tokens: Option<i64>,
+    /// Ordinary provider calls one turn may make.
+    pub max_steps: Option<i64>,
+    /// Active time one root turn and the work it starts may use, as a Go
+    /// duration. `None` keeps the default of 40 minutes; `0` disables it.
+    pub max_duration: Option<String>,
+}
+
+/// The `[agent.compaction]` table. Every field is optional so absent and
+/// explicit-zero/negative stay distinguishable.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct CompactionConfig {
+    pub auto: Option<bool>,
+    pub reserve_tokens: Option<i64>,
+    pub keep_recent_tokens: Option<i64>,
+}
+
+/// Parses `text` as a `config.toml` document, rejecting unknown fields at every
+/// table.
+pub fn parse(text: &str) -> Result<File, ConfigError> {
+    match toml::from_str::<File>(text) {
+        Ok(file) => {
+            file.approval.validate()?;
+            file.validate_providers()?;
+            Ok(file)
+        }
+        Err(err) => {
+            if err.message().contains("unknown field") {
+                Err(ConfigError::new(format!("unknown field: {err}")))
+            } else {
+                Err(ConfigError::new(err.to_string()))
+            }
+        }
+    }
+}
+
+/// Sets the top-level `default_model` of `content` to the selector `model`,
+/// changing only that value; see [`edit::set_value`] for the layout and errors.
+pub fn set_default_model(content: &str, model: &str) -> Result<String, ConfigError> {
+    let selector = ModelSelector::parse(model)?;
+    edit::set_value(
+        content,
+        &[],
+        "default_model",
+        Some(&go_quote(&selector.to_string())),
+    )
+}
+
+/// Renders `value` as a double-quoted string literal for the identifier-like
+/// names and selectors Otto accepts.
+///
+/// ponytail: escapes backslash, double quote, and ASCII control characters
+/// (`\n`, `\t`, `\r`, `\xNN`) but passes non-ASCII text through unescaped
+/// rather than reproducing `strconv.Quote`'s full Unicode-printability table.
+/// Upgrade if a name with exotic Unicode ever needs it.
+fn go_quote(value: &str) -> String {
+    let mut out = String::with_capacity(value.len() + 2);
+    out.push('"');
+    for ch in value.chars() {
+        match ch {
+            '\\' => out.push_str("\\\\"),
+            '"' => out.push_str("\\\""),
+            '\n' => out.push_str("\\n"),
+            '\t' => out.push_str("\\t"),
+            '\r' => out.push_str("\\r"),
+            c if (c as u32) < 0x20 => out.push_str(&format!("\\x{:02x}", c as u32)),
+            c => out.push(c),
+        }
+    }
+    out.push('"');
+    out
+}
+
+#[cfg(test)]
+mod sample_config_tests;
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn unknown_tables_and_keys_keep_the_generic_error() {
+        for text in [
+            "bogus = 1\n",
+            "[inbound]\nenabled = true\n",
+            "[server]\ninbound = 1\n",
+        ] {
+            let message = parse(text).expect_err("unknown key").to_string();
+            assert!(message.starts_with("unknown field:"), "{message}");
+            assert!(!message.contains("was removed"), "{message}");
+        }
+    }
+
+    #[test]
+    fn removed_agent_max_turns_and_web_table_fail_with_the_key_name() {
+        for (text, name) in [
+            ("[agent]\nmax_turns = 20\n", "max_turns"),
+            ("[web]\nallow_hosts = [\"example.com\"]\n", "web"),
+        ] {
+            let message = parse(text).expect_err("removed key").to_string();
+            assert!(message.starts_with("unknown field:"), "{message}");
+            assert!(message.contains(&format!("`{name}`")), "{message}");
+        }
+    }
+
+    #[test]
+    fn other_unknown_remote_keys_keep_the_generic_error() {
+        for text in [
+            "[server]\nremote = 1\n",
+            "remote = 1\n",
+            "[memory]\nbogus = 1\n",
+        ] {
+            let message = parse(text).expect_err("unknown key").to_string();
+            assert!(message.starts_with("unknown field:"), "{message}");
+            assert!(!message.contains("was removed"), "{message}");
+        }
+    }
+
+    #[test]
+    fn parses_a_provider_with_a_model() {
+        let file = parse(
+            r#"default_model = "local/test-model"
+[providers.local]
+type = "openai-compatible"
+base_url = "http://localhost:8080/v1"
+api_key_env = "TEST_KEY"
+[providers.local.models."test-model"]
+thinking = "high"
+"#,
+        )
+        .expect("parse");
+        assert_eq!(file.default_model, "local/test-model");
+        let provider = &file.providers["local"];
+        assert_eq!(provider.type_, "openai-compatible");
+        assert_eq!(provider.base_url, "http://localhost:8080/v1");
+        assert_eq!(provider.models["test-model"].thinking, "high");
+    }
+
+    #[test]
+    fn rejects_unknown_top_level_fields() {
+        let err = parse(
+            r#"default_model = "chatgpt/x"
+unknown = true
+"#,
+        )
+        .unwrap_err();
+        assert!(err.to_string().contains("unknown"), "{err}");
+    }
+
+    #[test]
+    fn deadlines_preserve_absent_and_explicit_values() {
+        let empty = parse("").expect("parse");
+        assert_eq!(empty.agent.turn_timeout, None);
+        assert_eq!(empty.agent.provider_timeout, None);
+        assert_eq!(empty.agent.cancellation_grace, None);
+        assert_eq!(empty.agent.subagent_timeout, None);
+
+        let file = parse(
+            r#"[agent]
+turn_timeout = ""
+provider_timeout = "0s"
+cancellation_grace = "-1s"
+subagent_timeout = "2m"
+"#,
+        )
+        .expect("parse");
+        assert_eq!(file.agent.turn_timeout.as_deref(), Some(""));
+        assert_eq!(file.agent.provider_timeout.as_deref(), Some("0s"));
+        assert_eq!(file.agent.cancellation_grace.as_deref(), Some("-1s"));
+        assert_eq!(file.agent.subagent_timeout.as_deref(), Some("2m"));
+    }
+
+    #[test]
+    fn rejects_removed_agent_retry_table() {
+        let err = parse("[agent.retry]\nmax_attempts = 3\n").unwrap_err();
+        assert!(err.to_string().contains("unknown field"), "{err}");
+        assert!(err.to_string().contains("retry"), "{err}");
+    }
+
+    #[test]
+    fn compaction_preserves_absent_and_explicit_values() {
+        let file = parse(
+            r#"[agent.compaction]
+auto = false
+reserve_tokens = 0
+keep_recent_tokens = -1
+
+[providers.local]
+type = "openai-compatible"
+base_url = "http://localhost/v1"
+[providers.local.models."m"]
+context_window = 0
+compaction_window = -2
+"#,
+        )
+        .expect("parse");
+        assert_eq!(file.agent.compaction.auto, Some(false));
+        assert_eq!(file.agent.compaction.reserve_tokens, Some(0));
+        assert_eq!(file.agent.compaction.keep_recent_tokens, Some(-1));
+        let model = &file.providers["local"].models["m"];
+        assert_eq!(model.context_window, Some(0));
+        assert_eq!(model.compaction_window, Some(-2));
+
+        let empty = parse("").expect("parse");
+        assert_eq!(empty.agent.compaction.auto, None);
+        assert_eq!(empty.agent.compaction.reserve_tokens, None);
+        assert_eq!(empty.agent.compaction.keep_recent_tokens, None);
+    }
+
+    #[test]
+    fn compaction_rejects_unknown_fields() {
+        let err = parse("[agent.compaction]\nunknown = true\n").unwrap_err();
+        assert!(err.to_string().contains("unknown"), "{err}");
+    }
+
+    #[test]
+    fn ui_decodes_mode() {
+        let file = parse("[ui]\nmode = \"auto\"\n").expect("parse");
+        assert_eq!(file.ui.mode, "auto");
+    }
+
+    #[test]
+    fn ui_rejects_unknown_fields() {
+        let err = parse("[ui]\nmode = \"auto\"\nunknown = true\n").unwrap_err();
+        assert!(err.to_string().contains("unknown"), "{err}");
+    }
+
+    #[test]
+    fn sandbox_preserves_absent_and_explicit_values() {
+        let file = parse("").expect("parse");
+        assert_eq!(file.sandbox.driver, None);
+        assert_eq!(file.sandbox.network, None);
+        assert!(file.sandbox.read_paths.is_empty());
+        assert!(file.sandbox.allow_env.is_empty());
+
+        let file = parse(
+            r#"[sandbox]
+driver = ""
+network = ""
+read_paths = ["/opt/sdk", "~/source"]
+allow_env = ["PATH", "PROJECT_TOKEN"]
+"#,
+        )
+        .expect("parse");
+        assert_eq!(file.sandbox.driver, Some(String::new()));
+        assert_eq!(file.sandbox.network, Some(String::new()));
+        assert_eq!(file.sandbox.read_paths, vec!["/opt/sdk", "~/source"]);
+        assert_eq!(file.sandbox.allow_env, vec!["PATH", "PROJECT_TOKEN"]);
+    }
+
+    #[test]
+    fn sandbox_decodes_valid_table() {
+        let file = parse(
+            r#"[sandbox]
+driver = "seatbelt"
+network = "deny"
+read_paths = ["/Library/Developer"]
+allow_env = ["PROJECT_TOKEN"]
+"#,
+        )
+        .expect("parse");
+        assert_eq!(file.sandbox.driver.as_deref(), Some("seatbelt"));
+        assert_eq!(file.sandbox.network.as_deref(), Some("deny"));
+    }
+
+    #[test]
+    fn sandbox_rejects_unknown_fields() {
+        let err = parse("[sandbox]\ndriver = \"auto\"\nunknown = true\n").unwrap_err();
+        assert!(err.to_string().contains("unknown"), "{err}");
+    }
+
+    #[test]
+    fn rejects_raw_secret_field() {
+        let err = parse(
+            r#"[providers.bad]
+type = "openai-compatible"
+base_url = "https://example.com/v1"
+api_key = "secret"
+"#,
+        )
+        .unwrap_err();
+        assert!(err.to_string().contains("unknown"), "{err}");
+    }
+
+    #[test]
+    fn set_default_model_updates_existing_line() {
+        let content = r#"default_model = "chatgpt/old"
+[providers.chatgpt.models."old"]
+[providers.chatgpt.models."new"]
+"#;
+        let updated = set_default_model(content, "chatgpt/new").expect("set");
+        assert!(updated.contains("default_model = \"chatgpt/new\""));
+        assert!(!updated.contains("chatgpt/old\""));
+        let file = parse(&updated).expect("parse");
+        assert_eq!(file.default_model, "chatgpt/new");
+        assert_eq!(file.providers["chatgpt"].models.len(), 2);
+    }
+
+    #[test]
+    fn set_default_model_inserts_missing_line_and_rejects_a_bare_id() {
+        let content = "[providers.chatgpt.models.\"new\"]\n";
+        let updated = set_default_model(content, "chatgpt/new").expect("set");
+        assert!(updated.starts_with("default_model = \"chatgpt/new\"\n"));
+        let error = set_default_model(content, "new").unwrap_err().to_string();
+        assert!(error.contains("<provider>/<model_id>"), "{error}");
+    }
+
+    #[test]
+    fn the_removed_typesafe_skill_check_setting_is_rejected() {
+        let error = parse("[skills]\ntypesafe_skill_check = false\n")
+            .unwrap_err()
+            .to_string();
+        assert!(error.contains("typesafe_skill_check"), "{error}");
+    }
+}
+
+#[cfg(test)]
+mod endpoint_tests;

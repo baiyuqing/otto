@@ -206,7 +206,7 @@ fn suspend_does_not_capture_plain_z_or_alt_control_z() {
 
 #[test]
 fn suspend_binding_is_reserved_before_any_observer_screen_can_capture_it() {
-    let bindings = otto_core::config::ui::ObserverBindings {
+    let bindings = otto_config::ui::ObserverBindings {
         toggle: "Ctrl+Z".into(),
         ..Default::default()
     };

@@ -63,7 +63,7 @@ async fn migrate_cancels_a_running_child_task_and_releases_the_lease() {
     let workspace = tempfile::tempdir().expect("workspace");
     let sessions = tempfile::tempdir().expect("sessions");
     let mut builder = fixtures::builder(workspace.path(), sessions.path());
-    builder.shared_mut().config.failover = otto_core::config::Failover {
+    builder.shared_mut().config.failover = otto_config::Failover {
         enabled: true,
         lease_seconds: 12,
     };

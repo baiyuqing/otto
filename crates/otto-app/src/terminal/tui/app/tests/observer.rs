@@ -105,7 +105,7 @@ fn observer_ctrl_c_keeps_cancel_semantics() {
 fn observer_help_shows_actual_configured_keys() {
     let (mut app, remote) = app();
     app.observer.bindings = crate::terminal::tui::observer::bindings::Bindings::parse(
-        &otto_core::config::ui::ObserverBindings {
+        &otto_config::ui::ObserverBindings {
             toggle: "F8".into(),
             open: "Ctrl+Left".into(),
             back: "Ctrl+Right".into(),

@@ -278,7 +278,7 @@ impl Builder {
         }
         Ok(if !dynamic {
             ProviderClient::Unavailable
-        } else if runtime.provider_type == otto_core::config::PROVIDER_CLAUDE {
+        } else if runtime.provider_type == otto_config::PROVIDER_CLAUDE {
             ProviderClient::Claude {
                 client: {
                     let client = crate::provider::claude::Client::new_trusted(
@@ -298,7 +298,7 @@ impl Builder {
                 timeout: runtime.resilience.deadlines.provider_timeout,
                 cancellation_grace: runtime.resilience.deadlines.cancellation_grace,
             }
-        } else if runtime.provider_type == otto_core::config::PROVIDER_CHATGPT {
+        } else if runtime.provider_type == otto_config::PROVIDER_CHATGPT {
             ProviderClient::ChatGpt {
                 client: Arc::new(
                     chatgpt_client(
@@ -343,7 +343,7 @@ pub(crate) fn missing_credential_message(runtime: &Runtime) -> Option<String> {
         return None;
     }
     let variable = if runtime.api_key_env.is_empty() {
-        otto_core::config::providers::FALLBACK_API_KEY_ENV
+        otto_config::providers::FALLBACK_API_KEY_ENV
     } else {
         runtime.api_key_env.as_str()
     };

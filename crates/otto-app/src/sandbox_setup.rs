@@ -3,7 +3,7 @@
 //! It is dispatched before the main flag set is parsed, because its argument
 //! grammar is its own, and it builds no provider, session or controller: it
 //! reads the configuration file, asks two questions, and rewrites only the
-//! `[sandbox]` table through [`otto_core::config::update_sandbox`].
+//! `[sandbox]` table through [`otto_config::update_sandbox`].
 //!
 //! Safety: the file is written by rename from a sibling temporary file, and
 //! only when the bytes on disk still match what setup read. A configuration
@@ -15,7 +15,7 @@ use std::io::{BufRead, Write};
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
-use otto_core::config::{SandboxNetworkMode, resolve_sandbox, update_sandbox};
+use otto_config::{SandboxNetworkMode, resolve_sandbox, update_sandbox};
 use tokio_util::sync::CancellationToken;
 
 use otto_runtime::sandbox::{CommandExecutor, Request, Streams};
@@ -123,7 +123,7 @@ pub async fn run(
         Err(_) => return fail(stderr, "cannot read configuration"),
     };
     let file = match &original {
-        None => otto_core::config::File::default(),
+        None => otto_config::File::default(),
         Some(_) => match otto_runtime::config::load_required(&path) {
             Ok(file) => file,
             Err(_) => return fail(stderr, "configuration is invalid; no changes made"),

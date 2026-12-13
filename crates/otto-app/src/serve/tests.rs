@@ -39,20 +39,20 @@ fn server_token_length_and_characters_are_validated() {
 }
 
 /// Writes a self-signed certificate and key for `localhost` into `directory`.
-fn self_signed_tls_files(directory: &tempfile::TempDir) -> otto_core::config::ServerTls {
+fn self_signed_tls_files(directory: &tempfile::TempDir) -> otto_config::ServerTls {
     let identity =
         rcgen::generate_simple_self_signed(vec!["localhost".to_string()]).expect("certificate");
     let cert_path = directory.path().join("cert.pem");
     let key_path = directory.path().join("key.pem");
     std::fs::write(&cert_path, identity.cert.pem()).expect("write certificate");
     std::fs::write(&key_path, identity.signing_key.serialize_pem()).expect("write key");
-    otto_core::config::ServerTls {
+    otto_config::ServerTls {
         cert_path: cert_path.to_string_lossy().into_owned(),
         key_path: key_path.to_string_lossy().into_owned(),
     }
 }
 
-fn tcp_runtime(address: &str, tls: Option<otto_core::config::ServerTls>) -> ServerRuntime {
+fn tcp_runtime(address: &str, tls: Option<otto_config::ServerTls>) -> ServerRuntime {
     ServerRuntime {
         listen: address.into(),
         tls,

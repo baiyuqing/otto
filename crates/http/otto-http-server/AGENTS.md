@@ -8,13 +8,14 @@ The [repository rules](../../../AGENTS.md) apply. Use the
   authentication middleware, workspaces, tasks, timers and
   schedule routes. Entry point: `src/lib.rs` (`otto_http_server::Server`).
 - Dependencies are one-way: `otto-core` <- `otto-runtime` <- `otto-http-server`. This
-  crate imports `otto-runtime` and `otto-core` only. It never imports `otto-acp` or
+  crate imports `otto-runtime`, `otto-core`, `otto-agent`, `otto-config` and
+  `otto-serve-protocol` only. It never imports `otto-acp` or
   `otto-app`. Process startup and flags belong in `otto-app`.
 - Behavior shared with other frontends belongs in `otto_runtime::app`, not here. If
   this crate needs an `otto-runtime` item that is `pub(crate)`, widen it to `pub`;
   do not copy domain behavior.
 - HTTP/SSE DTOs stay in this crate, separate from internal types. Share only
-  wire types that cross frontends, from `otto-core`.
+  wire types that cross frontends, from `otto-serve-protocol`.
 - Tests live in `src/tests/` and `src/tests.rs`. Run them with
   `cargo test -p otto-http-server`. Scaffolding comes from `otto_runtime::fixtures` and
   `otto_runtime::faults` through the `test-support` dev-dependency; do not duplicate

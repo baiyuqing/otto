@@ -10,7 +10,7 @@ use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 
-use otto_core::config::{McpAuth, McpServer, McpTransport, resolve_mcp};
+use otto_config::{McpAuth, McpServer, McpTransport, resolve_mcp};
 use tokio_util::sync::CancellationToken;
 
 use super::run::fail;
@@ -167,15 +167,15 @@ fn config_path_for(lookup: &HashMap<String, String>) -> Result<PathBuf, String> 
 /// process wrote in between is reported instead of overwritten.
 fn load_editable_config(
     lookup: &HashMap<String, String>,
-) -> Result<(PathBuf, otto_core::config::File, Vec<u8>), String> {
+) -> Result<(PathBuf, otto_config::File, Vec<u8>), String> {
     let path = config_path_for(lookup)?;
     match std::fs::read_to_string(&path) {
-        Ok(text) => match otto_core::config::parse(&text) {
+        Ok(text) => match otto_config::parse(&text) {
             Ok(file) => Ok((path, file, text.into_bytes())),
             Err(_) => Err("load config: configuration is invalid or unavailable".to_string()),
         },
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
-            Ok((path, otto_core::config::File::default(), Vec::new()))
+            Ok((path, otto_config::File::default(), Vec::new()))
         }
         Err(_) => Err("load config: configuration is invalid or unavailable".to_string()),
     }
@@ -183,12 +183,12 @@ fn load_editable_config(
 
 /// Applies `edit` to the text [`load_editable_config`] read as `original` and
 /// writes the result in its place. `edit` changes one key or table in the
-/// text (see `otto_core::config::edit`), so the rest of the file keeps its
+/// text (see `otto_config::edit`), so the rest of the file keeps its
 /// bytes, comments included.
 fn write_edited_config(
     path: &Path,
     original: &[u8],
-    edit: impl FnOnce(&str) -> Result<String, otto_core::config::ConfigError>,
+    edit: impl FnOnce(&str) -> Result<String, otto_config::ConfigError>,
 ) -> Result<(), String> {
     let updated = edit(&String::from_utf8_lossy(original))
         .map_err(|error| format!("edit config: {error}"))?;
@@ -389,7 +389,7 @@ fn run_add(
         Err(error) => return fail(stderr, &format!("edit config: {error}")),
     };
     let written = write_edited_config(&path, &original, |text| {
-        otto_core::config::edit::insert_table(text, &["mcp", "servers", &name], body)
+        otto_config::edit::insert_table(text, &["mcp", "servers", &name], body)
     });
     if let Err(message) = written {
         return fail(stderr, &message);
@@ -426,7 +426,7 @@ fn run_remove(
         return fail(stderr, &format!("unknown MCP server: {name}"));
     }
     let written = write_edited_config(&path, &original, |text| {
-        otto_core::config::edit::remove_table(text, &["mcp", "servers", name])
+        otto_config::edit::remove_table(text, &["mcp", "servers", name])
     });
     if let Err(message) = written {
         return fail(stderr, &message);
@@ -458,7 +458,7 @@ fn run_enabled(
         return fail(stderr, &format!("unknown MCP server: {name}"));
     }
     let written = write_edited_config(&path, &original, |text| {
-        otto_core::config::edit::set_value(
+        otto_config::edit::set_value(
             text,
             &["mcp", "servers", name],
             "enabled",

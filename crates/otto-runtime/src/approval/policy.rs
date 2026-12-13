@@ -21,7 +21,7 @@ pub(super) fn human_gate(request: &Request) -> bool {
 
 pub(super) fn rule(
     request: &Request,
-    config: &otto_core::config::ApprovalConfig,
+    config: &otto_config::ApprovalConfig,
 ) -> Option<RuleDecision> {
     let body = serde_json::from_str::<serde_json::Value>(&request.subject.details).ok();
     // Built-in producers have fixed capability identities; MCP and plugin

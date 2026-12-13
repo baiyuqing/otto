@@ -1,8 +1,8 @@
 //! A stdio MCP server fixture in `/bin/sh`, shared by the runtime tests.
 
 use crate::mcp;
-use otto_core::config::McpServerRuntime;
-use otto_core::config::McpTransport;
+use otto_config::McpServerRuntime;
+use otto_config::McpTransport;
 
 /// A stdio server in `/bin/sh` that answers the legacy handshake and lists
 /// one tool named `echo`. It uses only shell builtins, because the child's

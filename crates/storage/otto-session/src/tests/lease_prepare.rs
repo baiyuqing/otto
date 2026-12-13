@@ -76,7 +76,7 @@ pub(super) fn read_lease_heartbeat(dir: &Path) -> serde_json::Value {
 }
 
 // R1 (`[failover]` config resolution) is covered by
-// `otto_core::config::failover`'s own tests, not here.
+// `otto_config::failover`'s own tests, not here.
 
 #[test]
 fn resume_removed_journal_does_not_create_lease_state() {

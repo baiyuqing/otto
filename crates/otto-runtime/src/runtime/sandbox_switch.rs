@@ -10,7 +10,7 @@
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
-use otto_core::config::File;
+use otto_config::File;
 use tokio::sync::RwLock;
 use tokio_util::sync::CancellationToken;
 

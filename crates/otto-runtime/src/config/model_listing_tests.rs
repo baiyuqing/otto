@@ -1,5 +1,5 @@
 use super::{configured_model_selectors, initial_config_content};
-use otto_core::config::{File, parse};
+use otto_config::{File, parse};
 
 #[test]
 fn effective_picker_is_sorted_and_keeps_explicit_models_and_hidden_default() {

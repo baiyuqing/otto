@@ -294,8 +294,8 @@ async fn plugin_argument_rewrites_obey_child_owned_path_policy() {
         &workspace,
     )
     .unwrap();
-    let hooks=otto_core::config::plugins::Hooks{
-        before_tool:vec![otto_core::config::plugins::Hook{
+    let hooks=otto_config::plugins::Hooks{
+        before_tool:vec![otto_config::plugins::Hook{
             command:vec![
                 "/bin/sh".into(),
                 "-c".into(),

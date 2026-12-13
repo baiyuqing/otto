@@ -1,5 +1,10 @@
-//! The JSON shape of one turn event.
+//! The JSON schema of one turn event.
 //!
+//! [`WireEvent`] is written to the session event log by `otto-session` and to
+//! the `otto serve` SSE stream by `otto-http-server`. The attached terminal
+//! client, the HTTP client and the ACP attach relay deserialize the same
+//! type. The crate is I/O-free: no clock, filesystem, network or process
+//! access.
 
 use serde::{Deserialize, Serialize};
 use serde_json::value::RawValue;

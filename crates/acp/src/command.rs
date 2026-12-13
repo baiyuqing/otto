@@ -13,7 +13,7 @@ use agent_client_protocol_schema::v1::{
     UnstructuredCommandInput,
 };
 use otto_agent::context_report::{ContextReport, SectionKind};
-use otto_serve_protocol::events::WireCompaction;
+use otto_events::WireCompaction;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(super) enum Command<'a> {

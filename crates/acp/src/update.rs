@@ -11,7 +11,7 @@ use agent_client_protocol_schema::v1::{
 };
 use otto_agent::Event;
 use otto_core::model::{BlockType, Message, OperationDisposition, Role};
-use otto_serve_protocol::events::{WireEvent, to_wire};
+use otto_events::{WireEvent, to_wire};
 use otto_transcript::{PlanStatus, PlanStep};
 use serde_json::Value;
 
@@ -398,7 +398,7 @@ mod tests {
     #[test]
     fn stopped_operations_are_failed_live_and_after_history_replay() {
         use otto_core::model::ToolResultMetadata;
-        use otto_serve_protocol::events::WireToolResult;
+        use otto_events::WireToolResult;
 
         for disposition in [
             OperationDisposition::Cancelled,

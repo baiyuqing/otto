@@ -9,7 +9,7 @@ use serde_json::value::RawValue;
 
 use otto_core::model::{EffectCertainty, OperationDisposition, OperationStopReason};
 
-use crate::events::WireEvent;
+use otto_events::WireEvent;
 
 /// One rendered transcript entry.
 ///

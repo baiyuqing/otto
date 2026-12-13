@@ -12,7 +12,7 @@ use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD as BASE64;
 use otto_agent::Event;
 use otto_core::approval::State as ApprovalState;
-use otto_serve_protocol::events::{APPROVAL_DECIDED, APPROVAL_REQUESTED, WireEvent};
+use otto_events::{APPROVAL_DECIDED, APPROVAL_REQUESTED, WireEvent};
 
 const APP: &str = "otto";
 

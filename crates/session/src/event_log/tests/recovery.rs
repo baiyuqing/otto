@@ -1,15 +1,11 @@
 use std::os::unix::fs::symlink;
 
-use otto_serve_protocol::events::TURN_END_INTERRUPTED;
+use otto_events::TURN_END_INTERRUPTED;
 
 use super::*;
 
 fn interrupted() -> Vec<u8> {
-    serde_json::to_vec(&otto_serve_protocol::events::WireEvent::turn_end(
-        TURN_END_INTERRUPTED,
-        "",
-    ))
-    .expect("encode")
+    serde_json::to_vec(&otto_events::WireEvent::turn_end(TURN_END_INTERRUPTED, "")).expect("encode")
 }
 
 fn assert_interrupted_record(record: &[u8]) {

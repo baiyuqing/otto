@@ -48,7 +48,7 @@ async fn streamed_prompt_busy_appears_once_and_expires_without_a_transcript_entr
     let (_workspace, _sessions, mut app) = app_fixture().await;
     let entries = app.entries.len();
     let busy = otto_application::app::PROMPT_ACTIVE;
-    let mut event = otto_serve_protocol::events::WireEvent {
+    let mut event = otto_events::WireEvent {
         event_type: "agent_error".into(),
         error: busy.into(),
         ..Default::default()
@@ -120,8 +120,8 @@ async fn queued_input_is_pinned_in_a_banded_row_above_the_composer() {
     app.start_turn();
     app.queued_input
         .queue("/memory search vim".to_string(), None);
-    app.apply_event(&otto_serve_protocol::events::WireEvent {
-        event_type: otto_serve_protocol::events::USER_MESSAGE.into(),
+    app.apply_event(&otto_events::WireEvent {
+        event_type: otto_events::USER_MESSAGE.into(),
         text: "guidance for current turn".into(),
         ..Default::default()
     });
@@ -209,8 +209,8 @@ async fn queued_guidance_draws_in_the_banner_and_the_composer_title() {
 
     read(&mut app, vec![message(Status::Queued)]);
     assert!(rendered(&mut app, 72, 12).contains("Guidance queued"));
-    app.apply_event(&otto_serve_protocol::events::WireEvent {
-        event_type: otto_serve_protocol::events::USER_MESSAGE.into(),
+    app.apply_event(&otto_events::WireEvent {
+        event_type: otto_events::USER_MESSAGE.into(),
         text: "use the other branch".into(),
         ..Default::default()
     });

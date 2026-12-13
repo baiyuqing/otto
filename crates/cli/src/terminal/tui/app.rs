@@ -17,10 +17,8 @@ use otto_core::{
     model::{Message, Usage},
     tool::ToolResult,
 };
-use otto_serve_protocol::{
-    events::{APPROVAL_DECIDED, APPROVAL_REQUESTED, USER_MESSAGE, WireEvent},
-    transcript,
-};
+use otto_events::{APPROVAL_DECIDED, APPROVAL_REQUESTED, USER_MESSAGE, WireEvent};
+use otto_serve_protocol::transcript;
 use otto_subagent::tasks::Task;
 use std::{
     collections::{HashMap, HashSet, VecDeque},
@@ -401,7 +399,7 @@ fn operation_receipt(reply: &Reply) -> Option<OperationReceipt> {
         _ => None,
     }
 }
-pub(crate) fn compaction_line(result: &otto_serve_protocol::events::WireCompaction) -> String {
+pub(crate) fn compaction_line(result: &otto_events::WireCompaction) -> String {
     if result.noop {
         return "[context] no-op".into();
     }

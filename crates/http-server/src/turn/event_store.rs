@@ -43,8 +43,8 @@
 use std::sync::{Arc, Condvar, Mutex, MutexGuard};
 use std::time::{Duration, Instant};
 
+use otto_events::TURN_END;
 use otto_log::Logger;
-use otto_serve_protocol::events::TURN_END;
 use otto_session::event_log::EventLog;
 use tokio::sync::watch;
 

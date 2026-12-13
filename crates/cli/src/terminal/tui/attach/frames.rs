@@ -1,7 +1,7 @@
 //! Input, frame, status and action handling on the attached UI.
 
 use crate::terminal::osc7501::Completion;
-use otto_serve_protocol::events::TURN_END_INTERRUPTED;
+use otto_events::TURN_END_INTERRUPTED;
 
 use super::*;
 

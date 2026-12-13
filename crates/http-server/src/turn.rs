@@ -37,7 +37,7 @@ use std::time::{Duration, Instant};
 use chrono::{DateTime, Utc};
 use otto_agent::events::Event;
 use otto_core::model::Usage;
-use otto_serve_protocol::events::{WireEvent, to_wire};
+use otto_events::{WireEvent, to_wire};
 use serde::Serialize;
 use tokio::sync::watch;
 use tokio_util::sync::CancellationToken;

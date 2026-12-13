@@ -96,10 +96,7 @@ impl Entry {
 /// Fold one tool frame by Otto operation identity, not provider ID or arguments.
 /// A frame without an operation id is ignored.
 #[cfg(test)]
-pub(crate) fn reduce_tool_event(
-    entries: &mut Vec<Entry>,
-    event: &otto_serve_protocol::events::WireEvent,
-) {
+pub(crate) fn reduce_tool_event(entries: &mut Vec<Entry>, event: &otto_events::WireEvent) {
     reduce_tool_event_at(entries, event, Some(Instant::now()));
 }
 
@@ -107,7 +104,7 @@ pub(crate) fn reduce_tool_event(
 /// delivery intervals cannot establish tool execution duration.
 pub(crate) fn reduce_tool_event_at(
     entries: &mut Vec<Entry>,
-    event: &otto_serve_protocol::events::WireEvent,
+    event: &otto_events::WireEvent,
     now: Option<Instant>,
 ) {
     if event.operation_id.is_empty() {

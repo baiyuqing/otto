@@ -18,6 +18,7 @@ otto-config-store.workspace = true
 otto-core.workspace = true
 otto-transcript.workspace = true
 otto-delivery.workspace = true
+otto-events.workspace = true
 otto-serve-protocol.workspace = true
 otto-log.workspace = true
 otto-fs.workspace = true

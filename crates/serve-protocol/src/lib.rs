@@ -7,7 +7,6 @@
 //! Everything in this module is I/O-free: no clock, filesystem, network or
 //! process access.
 
-pub mod events;
 pub mod mcp;
 pub mod sse;
 pub mod transcript;

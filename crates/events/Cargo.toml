@@ -1,0 +1,19 @@
+[package]
+name = "otto-events"
+edition.workspace = true
+version.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "The JSON schema of turn events, persisted in the session event log and sent over SSE"
+repository = "https://github.com/baiyuqing/otto"
+readme = "README.md"
+
+[lints]
+workspace = true
+
+[dependencies]
+otto-agent.workspace = true
+otto-core.workspace = true
+otto-transcript.workspace = true
+serde.workspace = true
+serde_json.workspace = true

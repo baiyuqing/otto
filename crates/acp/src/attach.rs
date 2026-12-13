@@ -29,7 +29,7 @@ use std::sync::{Arc, Mutex};
 
 use agent_client_protocol_schema::v1::{PromptResponse, SessionInfo, StopReason};
 use otto_core::model::Message;
-use otto_serve_protocol::events::{TURN_END_INTERRUPTED, WireEvent};
+use otto_events::{TURN_END_INTERRUPTED, WireEvent};
 use serde_json::{Value, json};
 use tokio::sync::oneshot;
 use tokio_util::sync::CancellationToken;

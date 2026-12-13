@@ -3,8 +3,8 @@
 use std::collections::BTreeMap;
 use std::io::{self, SeekFrom};
 
+use otto_events::TURN_END;
 use otto_fs::files::{FileRoot, JournalFile, JournalOpen};
-use otto_serve_protocol::events::TURN_END;
 
 use super::error::EventLogError;
 use super::naming::parse_segment_name;

@@ -184,7 +184,7 @@ fn tool_lines(entry: &Entry, details: bool, width: usize) -> Vec<Line<'static>> 
         return tool_content::compact_lines(entry, width);
     }
     let args = otto_serve_protocol::transcript::format_args_compact(
-        otto_serve_protocol::events::tool_args_raw(&entry.tool_args).as_deref(),
+        otto_events::tool_args_raw(&entry.tool_args).as_deref(),
     );
     let dim = Style::default().add_modifier(Modifier::DIM);
     let (marker_style, result_style) = tool_styles(entry);

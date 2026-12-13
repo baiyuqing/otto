@@ -25,7 +25,7 @@ use std::sync::{Arc, Mutex, MutexGuard};
 use std::time::Duration;
 
 use otto_core::model::Message;
-use otto_serve_protocol::events::{TURN_END, WireCompaction, WireEvent};
+use otto_events::{TURN_END, WireCompaction, WireEvent};
 use ratatui::Terminal;
 use ratatui::backend::Backend as TerminalBackend;
 use tokio::sync::mpsc;

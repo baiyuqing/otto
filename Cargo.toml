@@ -30,6 +30,7 @@ members = [
     "crates/faults",
     "crates/session",
     "crates/application",
+    "crates/events",
     "crates/serve-protocol",
     "crates/http-client",
     "crates/http-server",
@@ -151,6 +152,7 @@ otto-log = { path = "crates/log" }
 otto-faults = { path = "crates/faults" }
 otto-session = { path = "crates/session" }
 otto-application = { path = "crates/application" }
+otto-events = { path = "crates/events" }
 otto-serve-protocol = { path = "crates/serve-protocol" }
 otto-http-client = { path = "crates/http-client" }
 otto-http-server = { path = "crates/http-server" }

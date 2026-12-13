@@ -23,7 +23,7 @@ The [repository rules](../../AGENTS.md) apply. Use the
   imports `tui`.
 - Unit tests sit beside the modules (`cargo test -p otto-tui --lib`). The
   PTY tests that drive the `otto` binary (`tui_pty`, `tui_attach_pty`,
-  `tui_observer_pty`, `tui_queued_input_pty`, `tui_tool_rows`,
+  `tui_observer_pty`, `tui_queued_input_pty`, `tui_markdown_pty`, `tui_tool_rows`,
   `program_resume_pty`) stay in `crates/cli/tests/`; `make test-tui` runs the
   first two.
 - Scaffolding comes from `otto_assembly::fixtures` and `otto_controller::fixtures` through the `test-support`

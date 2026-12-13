@@ -16,8 +16,6 @@ use otto_core::session::PiError;
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 
-use otto_platform::fsops;
-
 pub const MARKER: &str = ".otto/workspace.json";
 /// Protect the marker and its parent entry from model-originated replacement.
 pub const READ_ONLY_PATHS: [(&str, bool); 2] = [(".otto", false), (MARKER, false)];
@@ -108,7 +106,7 @@ fn validate(identity: &Identity) -> Result<(), PiError> {
         || identity.paths.iter().any(|p| {
             !Path::new(p).is_absolute()
                 || p.chars().any(char::is_control)
-                || fsops::clean_go_path(p) != *p
+                || otto_fs::clean_go_path(p) != *p
         })
     {
         return Err(invalid());
@@ -116,8 +114,8 @@ fn validate(identity: &Identity) -> Result<(), PiError> {
     Ok(())
 }
 
-fn read_at(dir: &fsops::Dir) -> Result<Option<Identity>, PiError> {
-    let file = match fsops::open_at_no_follow(dir, NAME, libc::O_RDONLY | libc::O_NONBLOCK) {
+fn read_at(dir: &otto_fs::Dir) -> Result<Option<Identity>, PiError> {
+    let file = match otto_fs::open_at_no_follow(dir, NAME, libc::O_RDONLY | libc::O_NONBLOCK) {
         Ok(file) => file,
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(None),
         Err(error) => return Err(io_error(error)),
@@ -140,12 +138,12 @@ fn read_at(dir: &fsops::Dir) -> Result<Option<Identity>, PiError> {
 
 /// Read-only lookup; `None` when the workspace has no marker.
 pub fn read(workspace: &Path) -> Result<Option<Identity>, PiError> {
-    let root = match fsops::open_dir_no_follow(workspace) {
+    let root = match otto_fs::open_dir_no_follow(workspace) {
         Ok(root) => root,
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(None),
         Err(error) => return Err(io_error(error)),
     };
-    let dir = match fsops::open_dir_at_no_follow(&root, ".otto") {
+    let dir = match otto_fs::open_dir_at_no_follow(&root, ".otto") {
         Ok(dir) => dir,
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(None),
         Err(error) => return Err(io_error(error)),
@@ -169,9 +167,9 @@ fn uuid() -> Result<String, PiError> {
 }
 
 fn publish(
-    dir: &fsops::Dir,
+    dir: &otto_fs::Dir,
     identity: &Identity,
-    publish_ops: &dyn fsops::PublishOps,
+    publish_ops: &dyn otto_fs::PublishOps,
 ) -> Result<(), PiError> {
     validate(identity)?;
     let bytes = serde_json::to_vec_pretty(identity).map_err(|_| invalid())?;
@@ -182,13 +180,13 @@ fn publish(
         ".workspace-{}",
         crate::random::random_hex::<8>().map_err(io_error)?
     );
-    fsops::publish_file(
+    otto_fs::publish_file(
         dir,
-        &fsops::Publish {
+        &otto_fs::Publish {
             name: NAME,
             temp: &temp_name,
             permissions: 0o600,
-            mode: fsops::PublishMode::Replace,
+            mode: otto_fs::PublishMode::Replace,
         },
         &bytes,
         publish_ops,
@@ -212,15 +210,15 @@ pub fn fork(workspace: &Path) -> Result<Identity, PiError> {
 fn update(workspace: &Path, memory_override: &str, fork: bool) -> Result<Identity, PiError> {
     let canonical = std::fs::canonicalize(workspace).map_err(io_error)?;
     let path = canonical.to_str().ok_or_else(invalid)?.to_owned();
-    let root = fsops::open_dir_no_follow(&canonical).map_err(io_error)?;
-    match fsops::mkdir_at(&root, ".otto", 0o700) {
-        Ok(()) => fsops::open_at_no_follow(&root, ".", libc::O_RDONLY | libc::O_DIRECTORY)
+    let root = otto_fs::open_dir_no_follow(&canonical).map_err(io_error)?;
+    match otto_fs::mkdir_at(&root, ".otto", 0o700) {
+        Ok(()) => otto_fs::open_at_no_follow(&root, ".", libc::O_RDONLY | libc::O_DIRECTORY)
             .and_then(|file| file.sync_all())
             .map_err(io_error)?,
         Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => (),
         Err(error) => return Err(io_error(error)),
     }
-    let dir = fsops::open_dir_at_no_follow(&root, ".otto").map_err(io_error)?;
+    let dir = otto_fs::open_dir_at_no_follow(&root, ".otto").map_err(io_error)?;
     let _lock = crate::workspace_path::lock_directory(&dir)?;
     let previous = read_at(&dir)?;
     let mut identity = if !fork && let Some(identity) = previous.as_ref() {
@@ -250,7 +248,7 @@ fn update(workspace: &Path, memory_override: &str, fork: bool) -> Result<Identit
         identity.paths.push(path);
     }
     if previous.as_ref() != Some(&identity) {
-        publish(&dir, &identity, &fsops::PosixPublish)?;
+        publish(&dir, &identity, &otto_fs::PosixPublish)?;
     }
     Ok(identity)
 }
@@ -277,7 +275,7 @@ fn historical_path(recorded: &str) -> Result<String, PiError> {
                 for component in missing.iter().rev() {
                     canonical.push(component);
                 }
-                return Ok(fsops::clean_go_path(&canonical.to_string_lossy()));
+                return Ok(otto_fs::clean_go_path(&canonical.to_string_lossy()));
             }
             Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
                 missing.push(ancestor.file_name().ok_or_else(invalid)?);
@@ -314,7 +312,7 @@ mod tests {
     }
     use otto_faults::publish::FaultyPublishOps;
     use otto_faults::{Fault, FaultError, FaultPlan, Rule, Trigger};
-    use otto_platform::fsops::PublishStep;
+    use otto_fs::PublishStep;
     use std::fs;
     use std::os::unix::fs::symlink;
 
@@ -334,7 +332,7 @@ mod tests {
             Trigger::Always,
             Fault::Before(FaultError::Os(libc::EIO)),
         )]);
-        let otto = fsops::open_dir_no_follow(&dir.path().join(".otto")).unwrap();
+        let otto = otto_fs::open_dir_no_follow(&dir.path().join(".otto")).unwrap();
         let result = publish(&otto, &identity, &FaultyPublishOps::new(plan.clone()));
         plan.assert_all_fired();
         (dir, result, previous, identity)

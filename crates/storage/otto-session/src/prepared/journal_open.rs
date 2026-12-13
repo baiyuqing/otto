@@ -4,7 +4,7 @@ use std::fs::Metadata;
 use std::path::Path;
 
 use otto_core::session::PiError;
-use otto_platform::fsops::files::{FileDriver, JournalFile, JournalOpen};
+use otto_fs::files::{FileDriver, JournalFile, JournalOpen};
 
 pub(super) fn open_listed_prepared_session_file(
     driver: &dyn FileDriver,

@@ -7,8 +7,8 @@ use std::sync::Arc;
 use otto_faults::crash::{self, Role};
 use otto_faults::files::{FaultyFileDriver, FileOp};
 use otto_faults::{Fault, FaultPlan, Rule, Trigger};
-use otto_platform::fsops::PosixDriver;
-use otto_platform::fsops::files::FileDriver;
+use otto_fs::PosixDriver;
+use otto_fs::files::FileDriver;
 use otto_session::encrypted::SessionKey;
 use otto_session::encrypted::journal::{Journal, JournalError};
 

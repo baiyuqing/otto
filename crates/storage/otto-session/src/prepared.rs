@@ -20,7 +20,7 @@ use otto_core::session::{PiError, SessionInfo, Warning};
 
 use crate::expiry::admission::{admission_error, admit_locked, admit_writer};
 use crate::lease::{self, Keeper};
-use otto_platform::fsops::files::{FileDriver, JournalFile};
+use otto_fs::files::{FileDriver, JournalFile};
 
 use super::list::{
     inspect_opened_session, open_session_root_no_follow, open_workspace_session_directory_no_follow,

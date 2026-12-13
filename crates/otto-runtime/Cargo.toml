@@ -28,6 +28,7 @@ tree-sitter = "=0.27.1"
 tree-sitter-bash = "=0.25.1"
 otto-core.workspace = true
 otto-platform.workspace = true
+otto-fs.workspace = true
 hex.workspace = true
 getrandom.workspace = true
 otto-session.workspace = true

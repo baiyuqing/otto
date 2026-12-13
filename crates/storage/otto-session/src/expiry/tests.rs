@@ -139,7 +139,7 @@ fn recent_or_future_member_keeps_family() {
 
 #[test]
 fn normal_writer_lock_blocks_expiry_on_either_journal() {
-    use otto_platform::fsops::files::JournalFile;
+    use otto_fs::files::JournalFile;
 
     let fx = Fixture::new();
     let journal = fx.active();

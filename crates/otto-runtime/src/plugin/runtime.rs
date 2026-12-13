@@ -595,10 +595,8 @@ fn adapt_server(
             .unwrap_or("/usr/bin:/bin");
         let executable = std::env::split_paths(path)
             .find_map(|directory| {
-                otto_platform::fsops::canonical_executable_file(
-                    &Path::new(cwd).join(directory).join(&*command),
-                )
-                .ok()
+                otto_fs::canonical_executable_file(&Path::new(cwd).join(directory).join(&*command))
+                    .ok()
             })
             .ok_or("managed MCP executable is unavailable on PATH")?;
         *command = executable.to_string_lossy().into_owned();

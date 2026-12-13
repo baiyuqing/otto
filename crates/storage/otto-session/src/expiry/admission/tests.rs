@@ -170,7 +170,7 @@ fn a_fresh_replacement_does_not_admit_an_unlinked_read_descriptor() {
 fn own_post_lock_recheck_does_not_turn_idle_history_into_a_live_family() {
     let fx = Fixture::new();
     let lock = File::open(&fx.journal).unwrap();
-    otto_platform::fsops::files::JournalFile::lock_exclusive(&lock).unwrap();
+    otto_fs::files::JournalFile::lock_exclusive(&lock).unwrap();
     touch(&fx.journal, old());
     assert!(
         admit(&fx.journal).is_ok(),
@@ -191,7 +191,7 @@ fn contended_old_child_does_not_authorize_resume_of_the_root() {
         touch(path, old());
     }
     let lock = File::open(&child).unwrap();
-    otto_platform::fsops::files::JournalFile::lock_exclusive(&lock).unwrap();
+    otto_fs::files::JournalFile::lock_exclusive(&lock).unwrap();
     let root_before = fs::read(&fx.journal).unwrap();
     assert_eq!(
         Prepared::prepare(&fx.journal, None).unwrap_err().kind(),

@@ -3,7 +3,7 @@ use crate::tool::testutil::{run, workspace};
 use otto_core::model::{EffectCertainty, OperationDisposition};
 use otto_faults::publish::FaultyPublishOps;
 use otto_faults::{Fault, FaultError, FaultPlan, Rule, Trigger};
-use otto_platform::fsops::PublishStep;
+use otto_fs::PublishStep;
 
 mod diff;
 mod matching;

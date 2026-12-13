@@ -10,7 +10,7 @@ use std::sync::Arc;
 use super::lease::{Keeper, LeaseWait};
 use crate::{PreparedSession, SessionHandle, SessionRepository};
 use otto_core::session::{Header, ListResult, PiError, SessionInfo, Warning};
-use otto_platform::fsops::files::FileDriver;
+use otto_fs::files::FileDriver;
 
 impl SessionHandle for Store {
     fn supports_recall(&self) -> bool {

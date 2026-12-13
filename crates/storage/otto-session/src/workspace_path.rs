@@ -2,14 +2,14 @@
 //! failures as [`PiError`].
 
 use otto_core::session::PiError;
-use otto_platform::fsops::{self, Dir, clean_go_path};
+use otto_fs::{Dir, clean_go_path};
 use std::fs::File;
 use std::io;
 use std::path::Path;
 
 /// Takes the exclusive lock on `dir`, the directory of a workspace identity.
 pub fn lock_directory(dir: &Dir) -> Result<File, PiError> {
-    fsops::posix::lock_directory(dir)
+    otto_fs::posix::lock_directory(dir)
         .map_err(|_| PiError::other("workspace identity is busy or unavailable"))
 }
 

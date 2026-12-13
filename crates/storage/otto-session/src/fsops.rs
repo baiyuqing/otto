@@ -3,7 +3,7 @@
 #![allow(unsafe_code)]
 
 use otto_core::session::PiError;
-pub(crate) use otto_platform::fsops::*;
+pub(crate) use otto_fs::*;
 use std::io;
 use std::path::Path;
 

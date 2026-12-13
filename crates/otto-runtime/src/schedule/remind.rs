@@ -37,7 +37,7 @@ use serde_json::value::RawValue;
 use tokio_util::sync::CancellationToken;
 
 use crate::deadline::round_to_seconds;
-use otto_platform::fsops::{self, PosixPublish, Publish, PublishMode, PublishOps, PublishStep};
+use otto_fs::{PosixPublish, Publish, PublishMode, PublishOps, PublishStep};
 
 use crate::tool::result::decode_strict_json;
 use crate::tool::{CONTEXT_CANCELED, Tool, definition, error_result, preflight_error, text_result};
@@ -199,7 +199,7 @@ impl Inner {
                     return Err(PersistError::before(format!("remove reminders: {error}")));
                 }
             };
-            let synced = fsops::open_parent(path)
+            let synced = otto_fs::open_parent(path)
                 .and_then(|(directory, name)| self.publish.sync_dir(&directory, name));
             return synced.map_err(|error| {
                 let message = format!("sync reminder directory: {error}");
@@ -262,7 +262,7 @@ impl Inner {
 }
 
 /// Publishes `body` as `path` with mode 0600 through
-/// [`fsops::publish_file`]: write the `.tmp` sibling, `fsync` it, rename it
+/// [`otto_fs::publish_file`]: write the `.tmp` sibling, `fsync` it, rename it
 /// over `path`, then `fsync` the containing directory.
 ///
 /// A rename is only durable once its directory entry is itself synced: a
@@ -301,7 +301,7 @@ pub(crate) fn remove_private_mailbox_with(
         }
     };
     let synced =
-        fsops::open_parent(path).and_then(|(directory, name)| publish.sync_dir(&directory, name));
+        otto_fs::open_parent(path).and_then(|(directory, name)| publish.sync_dir(&directory, name));
     synced.map_err(|error| {
         let reason = format!("sync mailbox directory {}: {error}", path.display());
         if removed {
@@ -326,17 +326,17 @@ fn replace_private_typed(
 ) -> Result<(), PersistError> {
     let write_error =
         |error: std::io::Error| PersistError::before(format!("write reminders: {error}"));
-    let (directory, name) = fsops::open_parent(path).map_err(write_error)?;
+    let (directory, name) = otto_fs::open_parent(path).map_err(write_error)?;
     let temp_name = format!("{name}.tmp");
     // A temporary file left by an earlier crash: `publish_file` creates the
     // temporary file exclusively, so it is removed first.
-    match fsops::unlink_at(&directory, &temp_name) {
+    match otto_fs::unlink_at(&directory, &temp_name) {
         Err(error) if error.kind() != std::io::ErrorKind::NotFound => {
             return Err(write_error(error));
         }
         _ => {}
     }
-    fsops::publish_file(
+    otto_fs::publish_file(
         &directory,
         &Publish {
             name,

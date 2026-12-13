@@ -50,7 +50,7 @@ use otto_core::session::{
 use crate::lease::{self, Keeper};
 
 use crate::fsops;
-use otto_platform::fsops::files::{FileDriver, FileRoot, JournalFile, JournalOpen};
+use otto_fs::files::{FileDriver, FileRoot, JournalFile, JournalOpen};
 
 mod deferred;
 mod lifecycle;

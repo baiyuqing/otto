@@ -28,7 +28,7 @@ use crate::sandbox::seatbelt::{Options as SeatbeltOptions, SeatbeltDriver};
 use crate::sandbox::{
     Driver, DriverMode, Error, Executor, FilesystemMode, NetworkMode, Policy, Settings,
 };
-use otto_platform::fsops::{canonical_directory, canonical_executable_file};
+use otto_fs::{canonical_directory, canonical_executable_file};
 
 use crate::sandbox::info::{SandboxInfo, SandboxMode, SandboxNetwork, SandboxReason};
 

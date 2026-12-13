@@ -12,7 +12,7 @@ use super::list::{
 };
 use super::store::{reject_oversized_session_file, validate_pi_header};
 use crate::DeleteCandidate;
-use otto_platform::fsops::{self, Dir};
+use otto_fs::Dir;
 
 pub(super) fn list_for_delete(
     root: &Path,
@@ -65,22 +65,22 @@ pub(super) fn list_for_delete(
 }
 
 fn open_archive(directory: &Dir) -> Result<Option<Dir>, PiError> {
-    match fsops::open_dir_at_no_follow(directory, "archive") {
+    match otto_fs::open_dir_at_no_follow(directory, "archive") {
         Ok(archive) => Ok(Some(archive)),
-        Err(error) if fsops::is_enoent(&error) => Ok(None),
+        Err(error) if otto_fs::is_enoent(&error) => Ok(None),
         Err(error) => Err(PiError::other(format!("open archive directory: {error}"))),
     }
 }
 
 fn directory_metadata(directory: &Dir) -> Result<Metadata, PiError> {
-    fsops::open_at_no_follow(directory, ".", libc::O_RDONLY | libc::O_DIRECTORY)
+    otto_fs::open_at_no_follow(directory, ".", libc::O_RDONLY | libc::O_DIRECTORY)
         .and_then(|file| file.metadata())
         .map_err(|error| PiError::other(format!("stat session directory: {error}")))
 }
 
 fn verify_directory_identity(expected: &Dir, current: &Dir) -> Result<(), PiError> {
-    if fsops::file_identity(&directory_metadata(expected)?)
-        != fsops::file_identity(&directory_metadata(current)?)
+    if otto_fs::file_identity(&directory_metadata(expected)?)
+        != otto_fs::file_identity(&directory_metadata(current)?)
     {
         return Err(PiError::invalid(
             "session directory identity changed during deletion discovery",
@@ -90,7 +90,7 @@ fn verify_directory_identity(expected: &Dir, current: &Dir) -> Result<(), PiErro
 }
 
 fn directory_names(directory: &Dir) -> Result<Vec<String>, PiError> {
-    let mut names = fsops::read_directory_names(directory, usize::MAX)
+    let mut names = otto_fs::read_directory_names(directory, usize::MAX)
         .map_err(|error| PiError::other(format!("read session directory for deletion: {error}")))?;
     names.sort();
     Ok(names)

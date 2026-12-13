@@ -258,7 +258,7 @@ pub(super) fn write_workspace_list(home: &str, workspaces: Vec<String>) -> std::
 fn update_workspace_list(home: &str, change: impl FnOnce(&mut Vec<String>)) -> std::io::Result<()> {
     let directory = Path::new(home).join(".otto");
     std::fs::create_dir_all(&directory)?;
-    let handle = otto_platform::fsops::open_dir_no_follow(&directory)?;
+    let handle = otto_fs::open_dir_no_follow(&directory)?;
     let _lock = otto_session::workspace_path::lock_directory(&handle)
         .map_err(|error| std::io::Error::other(error.to_string()))?;
     let mut workspaces = read_workspace_list(home).unwrap_or_default();

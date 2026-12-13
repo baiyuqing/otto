@@ -399,7 +399,7 @@ impl SessionRepository for PassphraseSessionRepository {
         ),
         String,
     > {
-        use otto_platform::fsops::files::{FileDriver, JournalOpen};
+        use otto_fs::files::{FileDriver, JournalOpen};
         use std::io::Read;
         let (directory, name) = path
             .parent()
@@ -407,7 +407,7 @@ impl SessionRepository for PassphraseSessionRepository {
             .ok_or("not an encrypted transcript")?;
         let limit = crate::encrypted::MAX_CONTAINER_BYTES as u64;
         let mut bytes = Vec::new();
-        otto_platform::fsops::PosixDriver
+        otto_fs::PosixDriver
             .open_root(directory)
             .and_then(|root| root.open_journal(name, JournalOpen::ReadOnly))
             .and_then(|file| file.take(limit + 1).read_to_end(&mut bytes))
@@ -440,7 +440,7 @@ impl SessionRepository for PassphraseSessionRepository {
             )
             .ok_or("not an encrypted transcript")?;
         let unchanged = |metadata: &std::fs::Metadata, current: &[u8]| {
-            otto_platform::fsops::file_identity(metadata) == identity && current == bytes
+            otto_fs::file_identity(metadata) == identity && current == bytes
         };
         let (store, _) = Store::open_passphrase_with_keys(
             directory,

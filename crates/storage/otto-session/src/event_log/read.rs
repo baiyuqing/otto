@@ -4,7 +4,7 @@
 use std::io::SeekFrom;
 use std::sync::Arc;
 
-use otto_platform::fsops::files::{FileRoot, JournalOpen};
+use otto_fs::files::{FileRoot, JournalOpen};
 
 use super::EventLog;
 use super::error::ReadError;

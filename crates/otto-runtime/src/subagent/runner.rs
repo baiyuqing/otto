@@ -286,7 +286,7 @@ pub struct StartRequest {
 /// Builds and runs sub-agent tasks for one session.
 pub struct Runner {
     reports: super::reports::Reports,
-    scratch_root: std::sync::OnceLock<otto_platform::fsops::root::Root>,
+    scratch_root: std::sync::OnceLock<otto_fs::root::Root>,
     /// Owning session of the scratch and report directories.
     scratch_session_id: std::sync::OnceLock<String>,
     config: Config,
@@ -414,11 +414,7 @@ impl Runner {
         ))
     }
 
-    pub(crate) fn bind_scratch_root(
-        &self,
-        root: otto_platform::fsops::root::Root,
-        session_id: &str,
-    ) {
+    pub(crate) fn bind_scratch_root(&self, root: otto_fs::root::Root, session_id: &str) {
         assert!(
             self.scratch_root.set(root).is_ok(),
             "scratch root already bound"

@@ -403,14 +403,14 @@ impl Root {
         &self,
         name: &Path,
         check: &dyn Fn(&[OsString]) -> io::Result<()>,
-    ) -> io::Result<(crate::fsops::Dir, String)> {
+    ) -> io::Result<(crate::Dir, String)> {
         self.walk(name, false, &mut |dirfd, resolved| {
             check(resolved)?;
             let last = resolved[resolved.len() - 1]
                 .to_str()
                 .ok_or_else(|| io::Error::new(ErrorKind::InvalidInput, "file name is not UTF-8"))?
                 .to_owned();
-            Ok((crate::fsops::Dir::from(dirfd.try_clone_to_owned()?), last))
+            Ok((crate::Dir::from(dirfd.try_clone_to_owned()?), last))
         })
     }
 
@@ -580,7 +580,7 @@ mod tests {
             .open_parent(Path::new("a/b/c/from"), &|_| Ok(()))
             .expect("open_parent");
         assert_eq!(name, "from");
-        crate::fsops::rename_at(&parent, "from", "to").expect("rename in the pinned directory");
+        crate::rename_at(&parent, "from", "to").expect("rename in the pinned directory");
         assert!(dir.path().join("a/b/c/to").exists());
         root.remove(Path::new("a/b/c/to")).expect("remove");
         assert!(!dir.path().join("a/b/c/to").exists());
@@ -610,7 +610,7 @@ mod tests {
             .expect("open_parent");
         assert_eq!(name, "to");
         std::fs::write(dir.path().join("real/from"), "x").expect("write");
-        crate::fsops::rename_at(&parent, "from", "to").expect("rename");
+        crate::rename_at(&parent, "from", "to").expect("rename");
         assert!(dir.path().join("real/to").exists());
     }
 

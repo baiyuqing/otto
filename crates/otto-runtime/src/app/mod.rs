@@ -507,7 +507,7 @@ pub(crate) fn canonical_session_path(path: &str) -> String {
 }
 
 fn clean(path: &Path) -> String {
-    otto_platform::fsops::clean_go_path(&path.to_string_lossy())
+    otto_fs::clean_go_path(&path.to_string_lossy())
 }
 
 /// A controller whose builder carries bash approvals and a sandbox control,

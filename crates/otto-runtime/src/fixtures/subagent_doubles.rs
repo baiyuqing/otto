@@ -20,8 +20,8 @@ use otto_core::provider::{
 use otto_core::tool::ToolResult;
 use otto_faults::FaultPlan;
 use otto_faults::files::{FaultyFileDriver, FileOp};
-use otto_platform::fsops::PosixDriver;
-use otto_platform::fsops::files::FileDriver;
+use otto_fs::PosixDriver;
+use otto_fs::files::FileDriver;
 use serde_json::value::RawValue;
 use tokio_util::sync::CancellationToken;
 

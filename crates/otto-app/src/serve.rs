@@ -31,7 +31,7 @@ use otto_session::{self as sessionfs, MAX_LIST_SESSIONS};
 
 use crate::session_retention::SessionRetention;
 
-use otto_platform::fsops::canonical_directory;
+use otto_fs::canonical_directory;
 use otto_runtime::runtime::builder::Builder;
 use otto_runtime::runtime::sandbox_switch::{SandboxReloader, SandboxSwitch};
 use otto_runtime::runtime::startup::load_workspace;

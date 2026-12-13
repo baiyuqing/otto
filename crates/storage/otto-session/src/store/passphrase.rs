@@ -8,7 +8,7 @@ use otto_core::session::{
     ListResult, SessionInfo, TURN_CUSTOM_TYPE, TurnOutcome, TurnRecord, decode_turn_record,
     encode_turn_record,
 };
-use otto_platform::fsops::PosixDriver;
+use otto_fs::PosixDriver;
 use zeroize::Zeroizing;
 
 #[cfg(test)]
@@ -383,7 +383,7 @@ impl StoreState {
     /// published only once complete, and opens it for appends.
     pub(super) fn create_passphrase_file(
         &mut self,
-        directory: &dyn otto_platform::fsops::files::FileRoot,
+        directory: &dyn otto_fs::files::FileRoot,
         path: &Path,
         pending: PendingPassphrase,
     ) -> Result<(), PiError> {

@@ -122,7 +122,7 @@ fn invalid_records_are_rejected_before_anything_is_written() {
 fn a_batch_past_the_segment_limit_is_rejected_and_the_durable_end_stays() {
     let fixture = Fixture::new();
     let log = EventLog::open_limited(
-        std::sync::Arc::new(otto_platform::fsops::PosixDriver),
+        std::sync::Arc::new(otto_fs::PosixDriver),
         &fixture.session,
         None,
         None,
@@ -152,7 +152,7 @@ fn a_batch_past_the_segment_limit_is_rejected_and_the_durable_end_stays() {
 fn a_segment_filled_exactly_to_the_limit_is_accepted() {
     let fixture = Fixture::new();
     let log = EventLog::open_limited(
-        std::sync::Arc::new(otto_platform::fsops::PosixDriver),
+        std::sync::Arc::new(otto_fs::PosixDriver),
         &fixture.session,
         None,
         None,

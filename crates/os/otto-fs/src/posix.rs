@@ -91,7 +91,7 @@ pub fn open_no_follow(path: &Path, flags: libc::c_int) -> io::Result<File> {
 pub const SESSION_LOCK_SPAWN_GRACE: std::time::Duration = std::time::Duration::from_secs(1);
 
 /// Nonblocking exclusive advisory lock on `file`.
-pub(crate) fn try_lock_exclusive(file: &File) -> io::Result<()> {
+pub fn try_lock_exclusive(file: &File) -> io::Result<()> {
     // SAFETY: the borrowed descriptor stays open through this call.
     if unsafe { libc::flock(file.as_raw_fd(), libc::LOCK_EX | libc::LOCK_NB) } < 0 {
         return Err(io::Error::last_os_error());
@@ -100,7 +100,7 @@ pub(crate) fn try_lock_exclusive(file: &File) -> io::Result<()> {
 }
 
 /// Acquires the session's non-blocking advisory write lock.
-pub(crate) fn lock_exclusive(file: &File) -> io::Result<()> {
+pub fn lock_exclusive(file: &File) -> io::Result<()> {
     let deadline = std::time::Instant::now() + SESSION_LOCK_SPAWN_GRACE;
     loop {
         // SAFETY: the borrowed descriptor stays open through this call.
@@ -568,7 +568,7 @@ mod tests {
 
     #[test]
     fn file_driver_confines_journals_to_pinned_root() {
-        use crate::fsops::files::{FileDriver, JournalOpen};
+        use crate::files::{FileDriver, JournalOpen};
         use std::io::{Read, Seek, SeekFrom, Write};
         let home = tempfile::tempdir().unwrap();
         let original = home.path().join("root");

@@ -5,10 +5,7 @@ pub mod hooks;
 pub mod package;
 pub(crate) mod runtime;
 use nix::{fcntl::OFlag, sys::stat::Mode};
-use otto_platform::{
-    fsops,
-    fsops::root::{self, Root},
-};
+use otto_fs::root::{self, Root};
 use package::Package;
 pub(crate) use runtime::GuardedServer;
 pub use runtime::Snapshot;
@@ -62,7 +59,7 @@ impl Service {
     pub fn data_path(&self, name: &str) -> PathBuf {
         self.root.join("data").join(name)
     }
-    fn open(&self) -> Result<fsops::Dir, String> {
+    fn open(&self) -> Result<otto_fs::Dir, String> {
         let home = self.root.parent().ok_or("invalid plugin state root")?;
         fs::create_dir_all(home).map_err(|_| "cannot create Otto state directory")?;
         let root = Root::open(home).map_err(|_| "cannot open Otto state directory")?;
@@ -73,7 +70,7 @@ impl Service {
         .map_err(|_| "cannot create plugin packages directory")?;
         root.mkdir_all(Path::new("plugins/data"), Mode::from_bits_truncate(0o700))
             .map_err(|_| "cannot create plugin data directory")?;
-        fsops::open_dir_no_follow(&self.root)
+        otto_fs::open_dir_no_follow(&self.root)
             .map_err(|_| "cannot open plugin state directory".into())
     }
     fn registry(&self) -> Result<Registry, String> {
@@ -102,7 +99,7 @@ impl Service {
         }
         Ok(registry)
     }
-    fn save(&self, dir: &fsops::Dir, registry: &Registry) -> Result<(), String> {
+    fn save(&self, dir: &otto_fs::Dir, registry: &Registry) -> Result<(), String> {
         let bytes =
             serde_json::to_vec_pretty(registry).map_err(|_| "cannot encode plugin registry")?;
         if bytes.len() > 1 << 20 {
@@ -122,7 +119,7 @@ impl Service {
         file.write_all(&bytes)
             .and_then(|_| file.sync_all())
             .map_err(|_| "cannot write plugin registry")?;
-        fsops::rename_at(dir, &name, "registry.json")
+        otto_fs::rename_at(dir, &name, "registry.json")
             .map_err(|_| "cannot publish plugin registry")?;
         Ok(())
     }
@@ -173,7 +170,7 @@ impl Service {
         if registry.packages.contains_key(&package.name) {
             return Err("plugin name is already installed; remove it before replacing".into());
         }
-        let packages_dir = fsops::open_dir_no_follow(&self.root.join("packages"))
+        let packages_dir = otto_fs::open_dir_no_follow(&self.root.join("packages"))
             .map_err(|_| "cannot open plugin snapshots")?;
         let staging = tempfile::Builder::new()
             .prefix(".install-")
@@ -192,7 +189,7 @@ impl Service {
             .and_then(|s| s.to_str())
             .ok_or("invalid snapshot staging name")?;
         if !self.package_path(&digest).exists() {
-            fsops::publish_directory(&packages_dir, staged_name, &digest, false)
+            otto_fs::publish_directory(&packages_dir, staged_name, &digest, false)
                 .map_err(|_| "cannot publish plugin snapshot")?;
         } else if digest != self::digest(&self.package_path(&digest))? {
             return Err("existing plugin snapshot was modified".into());

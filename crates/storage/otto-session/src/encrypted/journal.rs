@@ -2,7 +2,7 @@
 //! supplies already-redacted record bytes. Never uses the plaintext store.
 use std::io::{self, Read, Seek, SeekFrom, Write};
 
-use otto_platform::fsops::files::{FileRoot, JournalFile, JournalOpen};
+use otto_fs::files::{FileRoot, JournalFile, JournalOpen};
 use thiserror::Error;
 
 use zeroize::Zeroizing;

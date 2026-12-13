@@ -22,9 +22,9 @@ use nix::sys::stat::Mode;
 use super::result::decode_strict_json;
 use super::{Tool, definition, error_result, preflight_error, text_result};
 use crate::workspace::confined::Workspace;
-use otto_platform::fsops::gopath::{bytes, dir, path_from};
-use otto_platform::fsops::root::is_dir;
-use otto_platform::fsops::{PosixPublish, Publish, PublishMode, PublishOps, publish_file};
+use otto_fs::gopath::{bytes, dir, path_from};
+use otto_fs::root::is_dir;
+use otto_fs::{PosixPublish, Publish, PublishMode, PublishOps, publish_file};
 
 #[derive(Debug, Default, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -236,7 +236,7 @@ pub(crate) fn write_file_atomic(
                     path.display()
                 )));
             }
-            mode = otto_platform::fsops::root::mode_bits(&stat) & 0o777;
+            mode = otto_fs::root::mode_bits(&stat) & 0o777;
         }
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
         Err(error) => return Err(before_rename(error.to_string())),
@@ -305,7 +305,7 @@ mod tests {
     use otto_core::model::{EffectCertainty, OperationDisposition};
     use otto_faults::publish::FaultyPublishOps;
     use otto_faults::{Fault, FaultError, FaultPlan, Rule, Trigger};
-    use otto_platform::fsops::PublishStep;
+    use otto_fs::PublishStep;
     use std::os::unix::fs::PermissionsExt;
 
     fn publish_fault(step: PublishStep) -> std::sync::Arc<FaultPlan<PublishStep>> {

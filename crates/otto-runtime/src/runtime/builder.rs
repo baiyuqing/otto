@@ -53,7 +53,7 @@ use super::boundary::{self, BoundaryInputs, FixedText};
 use super::prompt::{subagent_model_guidance, system_prompt_for, system_prompt_parts_for};
 use super::workspace_context::{layered_workspace_context, split_workspace_instructions};
 use crate::sandbox::info::{SandboxInfo, SandboxMode, SandboxNetwork, SandboxReason};
-use otto_platform::fsops::canonical_directory;
+use otto_fs::canonical_directory;
 
 mod builder_inputs;
 mod memory_session;

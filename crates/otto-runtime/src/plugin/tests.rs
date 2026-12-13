@@ -455,7 +455,7 @@ fn managed_command_allowlist_uses_resolved_administrator_executable() {
     let path = f.package("example");
     f.mcp(&path, json!({"tools":{"type":"stdio","command":"sh"}}));
     f.install(&path);
-    let executable = otto_platform::fsops::canonical_executable_file(Path::new("/bin/sh"))
+    let executable = otto_fs::canonical_executable_file(Path::new("/bin/sh"))
         .unwrap()
         .to_string_lossy()
         .into_owned();

@@ -27,7 +27,7 @@ use std::path::Path;
 use super::{Error, PrivateDirectories};
 use crate::sandbox::urlprivacy;
 use otto_core::safetext::SecretCollector;
-use otto_platform::fsops::gopath;
+use otto_fs::gopath;
 
 /// The per-cache subdirectories a confined child is pointed at. Created at mode
 /// 0700 inside `PrivateDirectories::cache`.

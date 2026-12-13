@@ -19,7 +19,7 @@ use otto_core::agent::inbox::{Entry, Inbox, MAX_MAILBOX_TOTAL_BYTES, PersistErro
 use sha2::{Digest, Sha256};
 
 use crate::schedule::remind;
-use otto_platform::fsops::{PosixPublish, PublishOps};
+use otto_fs::{PosixPublish, PublishOps};
 
 /// IDs backed by a recoverable intent in this exact session/workspace.
 pub(crate) fn recoverable_local_ids(
@@ -175,9 +175,8 @@ enum SidecarReadError {
 }
 
 fn read_bounded(path: &Path, maximum: u64) -> Result<String, SidecarReadError> {
-    let (directory, name) =
-        otto_platform::fsops::open_parent(path).map_err(SidecarReadError::Io)?;
-    let file = otto_platform::fsops::posix::open_at_no_follow(&directory, name, libc::O_RDONLY)
+    let (directory, name) = otto_fs::open_parent(path).map_err(SidecarReadError::Io)?;
+    let file = otto_fs::posix::open_at_no_follow(&directory, name, libc::O_RDONLY)
         .map_err(SidecarReadError::Io)?;
     if file.metadata().map_err(SidecarReadError::Io)?.len() > maximum {
         return Err(SidecarReadError::TooLarge);
@@ -238,7 +237,7 @@ fn set_aside(path: &Path, reason: &str) -> String {
     aside.push(format!(".corrupt-{seconds}"));
     let aside = PathBuf::from(aside);
     match std::fs::rename(path, &aside) {
-        Ok(()) => match otto_platform::fsops::open_parent(&aside)
+        Ok(()) => match otto_fs::open_parent(&aside)
             .and_then(|(directory, name)| PosixPublish.sync_dir(&directory, name))
         {
             Ok(()) => format!(
@@ -304,7 +303,7 @@ mod tests {
     use super::*;
     use otto_faults::publish::FaultyPublishOps;
     use otto_faults::{Fault, FaultError, FaultPlan, Rule, Trigger};
-    use otto_platform::fsops::PublishStep;
+    use otto_fs::PublishStep;
 
     fn session_dir() -> (tempfile::TempDir, PathBuf) {
         let dir = tempfile::tempdir().expect("dir");

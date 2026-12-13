@@ -72,7 +72,7 @@ impl Default for Storage {
                 otto_storage::drivers::sqlite::SqliteDriver,
             )),
             sessions: Arc::new(otto_session::PosixSessionRepository::new(
-                Arc::new(otto_platform::fsops::PosixDriver),
+                Arc::new(otto_fs::PosixDriver),
                 otto_session::lease::new_keeper(),
             )),
         }

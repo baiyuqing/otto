@@ -28,9 +28,7 @@ impl Controller {
         };
         if is_current {
             let current_path = self.info().session_path;
-            if otto_platform::fsops::clean_go_path(path)
-                != otto_platform::fsops::clean_go_path(&current_path)
-            {
+            if otto_fs::clean_go_path(path) != otto_fs::clean_go_path(&current_path) {
                 return Err(PiError::other(
                     "permanent delete requires the listed session path, not a path alias",
                 ));

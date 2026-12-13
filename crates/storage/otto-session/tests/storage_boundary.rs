@@ -384,7 +384,7 @@ fn session_does_not_reexport_core() {
 #[test]
 fn fixtures_prove_forbidden_edges_are_detected() {
     let allowed_constructor = "use super::Store;\nuse \
-        otto_platform::fsops::PosixDriver;\nimpl Store { fn \
+        otto_fs::PosixDriver;\nimpl Store { fn \
         create_lazy() { Self::create_lazy_with_driver_and_keeper(); } }";
     assert!(session_legacy_violations(allowed_constructor).is_empty());
     let service_call =

@@ -1932,6 +1932,7 @@ dependencies = [
  "getrandom 0.3.4",
  "hex",
  "otto-core",
+ "otto-fs",
  "otto-http-client",
  "otto-http-server",
  "otto-platform",
@@ -1963,6 +1964,7 @@ dependencies = [
  "otto-acp",
  "otto-core",
  "otto-faults",
+ "otto-fs",
  "otto-http-client",
  "otto-http-server",
  "otto-platform",
@@ -2011,11 +2013,21 @@ name = "otto-faults"
 version = "0.5.0"
 dependencies = [
  "libc",
+ "otto-fs",
  "otto-platform",
  "otto-storage",
  "reqwest",
  "tempfile",
  "tokio",
+]
+
+[[package]]
+name = "otto-fs"
+version = "0.5.0"
+dependencies = [
+ "libc",
+ "nix",
+ "tempfile",
 ]
 
 [[package]]
@@ -2047,6 +2059,7 @@ dependencies = [
  "futures-util",
  "nix",
  "otto-core",
+ "otto-fs",
  "otto-platform",
  "otto-runtime",
  "otto-session",
@@ -2072,6 +2085,7 @@ dependencies = [
  "libc",
  "nix",
  "otto-core",
+ "otto-fs",
  "reqwest",
  "serde_json",
  "tempfile",
@@ -2096,6 +2110,7 @@ dependencies = [
  "nix",
  "otto-core",
  "otto-faults",
+ "otto-fs",
  "otto-platform",
  "otto-runtime",
  "otto-session",
@@ -2129,6 +2144,7 @@ dependencies = [
  "libc",
  "otto-core",
  "otto-faults",
+ "otto-fs",
  "otto-platform",
  "serde",
  "serde_json",

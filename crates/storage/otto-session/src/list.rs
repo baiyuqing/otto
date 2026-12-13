@@ -15,7 +15,7 @@ use otto_core::session::{ListResult, PiError, SessionInfo, Warning, build_contex
 use super::store::{decode_pi_file_read_only, reject_oversized_session_file, validate_pi_header};
 use crate::expiry::admission::admit_read;
 use crate::fsops::{self, Dir};
-use otto_platform::fsops::files::JournalFile;
+use otto_fs::files::JournalFile;
 
 /// The most sessions one [`list`] call may return.
 pub const MAX_LIST_SESSIONS: usize = 20;

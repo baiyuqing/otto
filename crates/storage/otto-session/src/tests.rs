@@ -30,7 +30,7 @@ use super::prepared::Prepared;
 use super::store::Store;
 use otto_faults::files::{FaultyFileDriver, FileOp};
 use otto_faults::{Fault, FaultError, FaultPlan, Filter, Rule, Trigger};
-use otto_platform::fsops::PosixDriver;
+use otto_fs::PosixDriver;
 
 mod cache_usage;
 mod compaction_list;

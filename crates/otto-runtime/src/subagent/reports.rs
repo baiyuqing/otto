@@ -9,8 +9,8 @@ use std::sync::Mutex;
 use nix::sys::stat::Mode;
 
 use crate::tool::session_directory::{create_session_directory, session_directory_name};
-use otto_platform::fsops::root::Root;
-use otto_platform::fsops::{PosixPublish, Publish, PublishMode, publish_file};
+use otto_fs::root::Root;
+use otto_fs::{PosixPublish, Publish, PublishMode, publish_file};
 
 #[derive(Default)]
 pub(super) struct Reports {

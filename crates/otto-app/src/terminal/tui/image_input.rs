@@ -110,7 +110,7 @@ fn checked_absolute(path: &Path) -> Result<std::path::PathBuf, String> {
 }
 
 fn open_pinned(path: &Path) -> std::io::Result<std::fs::File> {
-    use otto_platform::fsops::{open_at_no_follow, open_dir_at_no_follow, open_dir_no_follow};
+    use otto_fs::{open_at_no_follow, open_dir_at_no_follow, open_dir_no_follow};
     use std::path::Component;
 
     // Walk from a pinned root; never follow a symlink in any component. The

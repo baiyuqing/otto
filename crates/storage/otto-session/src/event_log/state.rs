@@ -8,7 +8,7 @@ use std::collections::BTreeMap;
 use std::ops::Bound;
 use std::sync::Arc;
 
-use otto_platform::fsops::files::FileRoot;
+use otto_fs::files::FileRoot;
 
 /// Every 256th record of a segment has its byte position in the index.
 pub(super) const INDEX_STRIDE: u64 = 256;

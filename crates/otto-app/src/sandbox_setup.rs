@@ -21,7 +21,7 @@ use tokio_util::sync::CancellationToken;
 use otto_runtime::sandbox::{CommandExecutor, Request, Streams};
 
 use super::run::{fail, sandbox_provider_environment_names};
-use otto_platform::fsops::canonical_directory;
+use otto_fs::canonical_directory;
 use otto_runtime::runtime::sandbox_runtime::{
     OpenOptions, SandboxRuntime, open_sandbox_runtime, settings_from_config,
 };

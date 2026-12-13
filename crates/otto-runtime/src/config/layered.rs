@@ -43,8 +43,8 @@ pub(crate) fn policy_at(path: &Path) -> Result<Option<ManagedPolicy>, String> {
             return Err("managed policy must be administrator-owned and not user-writable".into());
         }
     }
-    let mut file = otto_platform::fsops::open_no_follow(path, libc::O_RDONLY)
-        .map_err(|_| "cannot read managed policy")?;
+    let mut file =
+        otto_fs::open_no_follow(path, libc::O_RDONLY).map_err(|_| "cannot read managed policy")?;
     let text = bounded_read(&mut file)?;
     toml::from_str(&text)
         .map(Some)
@@ -324,7 +324,7 @@ fn trust_path(home: &Path) -> PathBuf {
 
 fn grants(home: &Path) -> Result<(Vec<u8>, Grants), String> {
     let path = trust_path(home);
-    let mut file = match otto_platform::fsops::open_no_follow(&path, libc::O_RDONLY) {
+    let mut file = match otto_fs::open_no_follow(&path, libc::O_RDONLY) {
         Ok(file) => file,
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
             return Ok((Vec::new(), Grants::default()));

@@ -7,7 +7,7 @@ use std::path::{Component, Path};
 use crate::subagent::record::TaskRow;
 use crate::subagent::tasks::observed::ObserverEntry;
 use crate::subagent::tasks::observer::Projection;
-use otto_platform::fsops::{Dir, open_at_no_follow, open_dir_at_no_follow, open_dir_no_follow};
+use otto_fs::{Dir, open_at_no_follow, open_dir_at_no_follow, open_dir_no_follow};
 
 const MAX_TRANSCRIPT_BYTES: u64 = 16 * 1024 * 1024;
 

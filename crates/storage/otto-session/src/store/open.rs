@@ -20,11 +20,8 @@ impl Store {
     /// Reads a session header without opening a store.
     #[cfg(any(test, feature = "test-support"))]
     pub fn read_header(path: impl AsRef<Path>) -> Result<Header, PiError> {
-        let mut file = open_path_journal(
-            &otto_platform::fsops::PosixDriver,
-            path.as_ref(),
-            JournalOpen::ReadOnly,
-        )?;
+        let mut file =
+            open_path_journal(&otto_fs::PosixDriver, path.as_ref(), JournalOpen::ReadOnly)?;
         reject_oversized_session_file(file.as_ref())?;
         let decoded = decode_pi_file_read_only(file.as_mut())?;
         Ok(resolve_pi_store_state(&decoded)?.header)
@@ -46,11 +43,7 @@ impl Store {
         use crate::expiry::admission::{admission_error, admit_read};
 
         let path = path.as_ref();
-        let mut file = open_path_journal(
-            &otto_platform::fsops::PosixDriver,
-            path,
-            JournalOpen::ReadOnly,
-        )?;
+        let mut file = open_path_journal(&otto_fs::PosixDriver, path, JournalOpen::ReadOnly)?;
         admit_read(path, &file.metadata().map_err(admission_error)?)?;
         reject_oversized_session_file(file.as_ref())?;
         let decoded = decode_pi_file_read_only(file.as_mut())?;

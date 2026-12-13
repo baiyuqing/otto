@@ -9,7 +9,6 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, Weak, mpsc};
 use std::time::{Duration, Instant, SystemTime};
 
-use crate::fsops;
 use otto_core::agent::redactor::Redactor;
 use otto_core::diagnostics::{Diagnostics, Finish, Kind, Observer, Phase, RetryReason};
 use serde_json::{Value, json};
@@ -20,7 +19,7 @@ const RETENTION: Duration = Duration::from_secs(7 * 24 * 60 * 60);
 const HEARTBEAT: Duration = Duration::from_secs(15);
 
 struct Writer {
-    dir: fsops::Dir,
+    dir: otto_fs::Dir,
     prefix: String,
     file: File,
     _owner: File,
@@ -38,8 +37,8 @@ fn regular(file: File) -> io::Result<File> {
     file.set_permissions(std::fs::Permissions::from_mode(0o600))?;
     Ok(file)
 }
-fn create(dir: &fsops::Dir, name: &str, exclusive: bool) -> io::Result<File> {
-    regular(fsops::create_at_no_follow(
+fn create(dir: &otto_fs::Dir, name: &str, exclusive: bool) -> io::Result<File> {
+    regular(otto_fs::create_at_no_follow(
         dir,
         name,
         libc::O_WRONLY
@@ -66,26 +65,26 @@ fn family(lock: &str) -> Option<&str> {
         && parts[2].bytes().all(|c| c.is_ascii_hexdigit()))
     .then_some(prefix)
 }
-fn cleanup(dir: &fsops::Dir, now: SystemTime, retention: Duration) {
-    let Ok(names) = fsops::read_directory_names(dir, 10000) else {
+fn cleanup(dir: &otto_fs::Dir, now: SystemTime, retention: Duration) {
+    let Ok(names) = otto_fs::read_directory_names(dir, 10000) else {
         return;
     };
     for name in names {
         let Some(prefix) = family(&name) else {
             continue;
         };
-        let Ok(owner) = fsops::open_at_no_follow(dir, &name, libc::O_RDWR | libc::O_NONBLOCK)
+        let Ok(owner) = otto_fs::open_at_no_follow(dir, &name, libc::O_RDWR | libc::O_NONBLOCK)
         else {
             continue;
         };
         if !owner.metadata().is_ok_and(|m| m.is_file())
-            || fsops::try_lock_exclusive(&owner).is_err()
+            || otto_fs::try_lock_exclusive(&owner).is_err()
         {
             continue;
         }
         let mut latest = owner.metadata().and_then(|m| m.modified()).unwrap_or(now);
         for suffix in [".jsonl", ".jsonl.1", ".jsonl.2", ".jsonl.3"] {
-            if let Ok(file) = fsops::open_at_no_follow(
+            if let Ok(file) = otto_fs::open_at_no_follow(
                 dir,
                 &format!("{prefix}{suffix}"),
                 libc::O_RDONLY | libc::O_NONBLOCK,
@@ -98,10 +97,10 @@ fn cleanup(dir: &fsops::Dir, now: SystemTime, retention: Duration) {
             let mut removed = true;
             for suffix in [".jsonl", ".jsonl.1", ".jsonl.2", ".jsonl.3"] {
                 removed &=
-                    ignore_missing(fsops::unlink_at(dir, &format!("{prefix}{suffix}"))).is_ok();
+                    ignore_missing(otto_fs::unlink_at(dir, &format!("{prefix}{suffix}"))).is_ok();
             }
             if removed {
-                let _ = fsops::unlink_at(dir, &name);
+                let _ = otto_fs::unlink_at(dir, &name);
             }
         }
     }
@@ -109,31 +108,31 @@ fn cleanup(dir: &fsops::Dir, now: SystemTime, retention: Duration) {
 
 /// Locks the owner file of a new family. Another process's `cleanup` may hold
 /// a non-blocking probe lock on the freshly created file for a moment, so this
-/// retries for the grace period of `fsops::lock_exclusive` before failing.
+/// retries for the grace period of `otto_fs::lock_exclusive` before failing.
 fn lock_new_owner(owner: &File) -> io::Result<()> {
-    fsops::lock_exclusive(owner)
+    otto_fs::lock_exclusive(owner)
 }
 
 impl Writer {
     fn open(home: &Path, version: &'static str) -> io::Result<Self> {
-        let home = fsops::open_dir_no_follow(&std::fs::canonicalize(home)?)?;
-        match fsops::mkdir_at(&home, ".otto", 0o700) {
+        let home = otto_fs::open_dir_no_follow(&std::fs::canonicalize(home)?)?;
+        match otto_fs::mkdir_at(&home, ".otto", 0o700) {
             Ok(()) => {}
             Err(error) if error.kind() == io::ErrorKind::AlreadyExists => {}
             Err(error) => return Err(error),
         }
-        let otto = fsops::open_dir_at_no_follow(&home, ".otto")?;
-        match fsops::mkdir_at(&otto, "logs", 0o700) {
+        let otto = otto_fs::open_dir_at_no_follow(&home, ".otto")?;
+        match otto_fs::mkdir_at(&otto, "logs", 0o700) {
             Ok(()) => {}
             Err(e) if e.kind() == io::ErrorKind::AlreadyExists => {}
             Err(e) => return Err(e),
         }
-        let dir = fsops::open_dir_at_no_follow(&otto, "logs")?;
-        fsops::fchmod_dir(&dir)?;
+        let dir = otto_fs::open_dir_at_no_follow(&otto, "logs")?;
+        otto_fs::fchmod_dir(&dir)?;
         cleanup(&dir, SystemTime::now(), RETENTION);
         let id = super::random::random_id()?;
         let prefix = format!("diagnostic-{}-{id}", std::process::id());
-        let owner = regular(fsops::create_at_no_follow(
+        let owner = regular(otto_fs::create_at_no_follow(
             &dir,
             &format!("{prefix}.lock"),
             libc::O_RDWR | libc::O_EXCL | libc::O_NONBLOCK,
@@ -177,18 +176,18 @@ impl Writer {
             self.reopen = false;
         }
         if self.size > 0 && self.size.saturating_add(bytes.len() as u64) > self.limit {
-            ignore_missing(fsops::unlink_at(
+            ignore_missing(otto_fs::unlink_at(
                 &self.dir,
                 &format!("{}.jsonl.{BACKUPS}", self.prefix),
             ))?;
             for n in (1..BACKUPS).rev() {
-                ignore_missing(fsops::rename_at(
+                ignore_missing(otto_fs::rename_at(
                     &self.dir,
                     &format!("{}.jsonl.{n}", self.prefix),
                     &format!("{}.jsonl.{}", self.prefix, n + 1),
                 ))?;
             }
-            ignore_missing(fsops::rename_at(
+            ignore_missing(otto_fs::rename_at(
                 &self.dir,
                 &format!("{}.jsonl", self.prefix),
                 &format!("{}.jsonl.1", self.prefix),
@@ -513,7 +512,7 @@ mod tests {
                 .unwrap();
         }
         b.write(json!({"event":"other_runtime"})).unwrap();
-        let names = fsops::read_directory_names(&a.dir, 100).unwrap();
+        let names = otto_fs::read_directory_names(&a.dir, 100).unwrap();
         assert!(names.contains(&format!("{}.jsonl.3", a.prefix)));
         assert!(!names.contains(&format!("{}.jsonl.4", a.prefix)));
         assert_eq!(
@@ -555,10 +554,10 @@ mod tests {
         drop(a);
         // A test that spawns a process at the same time duplicates `a`'s
         // descriptor into the child until `exec` (see
-        // `fsops::SESSION_LOCK_SPAWN_GRACE`), so the probe lock in `cleanup`
+        // `otto_fs::SESSION_LOCK_SPAWN_GRACE`), so the probe lock in `cleanup`
         // can fail during that period. Production runs `cleanup` again later;
         // the test repeats it for the same grace period.
-        let deadline = std::time::Instant::now() + fsops::SESSION_LOCK_SPAWN_GRACE;
+        let deadline = std::time::Instant::now() + otto_fs::SESSION_LOCK_SPAWN_GRACE;
         loop {
             cleanup(&b.dir, future, Duration::ZERO);
             if !a_path.exists() || std::time::Instant::now() >= deadline {

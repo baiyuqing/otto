@@ -24,14 +24,15 @@ use std::path::{Path, PathBuf};
 /// Crate name and layer. A crate depends only on crates in lower layers.
 const LAYERS: &[(&str, u8)] = &[
     ("otto-core", 0),
-    ("otto-platform", 1),
+    ("otto-fs", 1),
     ("otto-storage", 1),
-    ("otto-session", 2),
-    ("otto-runtime", 3),
-    ("otto-http-client", 4),
-    ("otto-http-server", 4),
-    ("otto-acp", 5),
-    ("otto-app", 6),
+    ("otto-platform", 2),
+    ("otto-session", 3),
+    ("otto-runtime", 4),
+    ("otto-http-client", 5),
+    ("otto-http-server", 5),
+    ("otto-acp", 6),
+    ("otto-app", 7),
 ];
 
 /// The test-support crate. It is outside the layer table.

@@ -49,7 +49,7 @@ pub(crate) fn open_validated(
                     "recovery transcript changed before write admission",
                 )
             };
-            if otto_platform::fsops::file_identity(metadata) != evidence.identity
+            if otto_fs::file_identity(metadata) != evidence.identity
                 || metadata.len() != evidence.bytes.len() as u64
             {
                 return Err(changed());
@@ -104,7 +104,7 @@ pub fn inventory_with(
         complete: true,
         ..Inventory::default()
     };
-    let dir = match otto_platform::fsops::open_dir_no_follow(&directory) {
+    let dir = match otto_fs::open_dir_no_follow(&directory) {
         Ok(dir) => dir,
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
             result.directory_missing = true;
@@ -119,7 +119,7 @@ pub fn inventory_with(
             return result;
         }
     };
-    let mut names = match otto_platform::fsops::read_directory_names(&dir, MAX_CHILDREN) {
+    let mut names = match otto_fs::read_directory_names(&dir, MAX_CHILDREN) {
         Ok(names) => names,
         Err(error) => {
             result.complete = false;
@@ -147,12 +147,8 @@ pub fn inventory_with(
             result.highest_counter = result.highest_counter.max(counter);
         }
         let checked = (|| -> Result<ChildRecord, String> {
-            let file = otto_platform::fsops::open_at_no_follow(
-                &dir,
-                &name,
-                libc::O_RDONLY | libc::O_NONBLOCK,
-            )
-            .map_err(|error| error.to_string())?;
+            let file = otto_fs::open_at_no_follow(&dir, &name, libc::O_RDONLY | libc::O_NONBLOCK)
+                .map_err(|error| error.to_string())?;
             let metadata = file.metadata().map_err(|error| error.to_string())?;
             if !metadata.is_file() || metadata.len() > MAX_CHILD_BYTES {
                 return Err("not a regular bounded transcript".into());
@@ -222,13 +218,13 @@ pub fn inventory_with(
                     }
                 }
             }
-            let expected = otto_platform::fsops::clean_go_path(&parent.to_string_lossy());
+            let expected = otto_fs::clean_go_path(&parent.to_string_lossy());
             let linked = decoded
                 .header
                 .parent_session
                 .as_deref()
                 .ok_or("missing parentSession linkage")?;
-            if otto_platform::fsops::clean_go_path(linked) != expected {
+            if otto_fs::clean_go_path(linked) != expected {
                 return Err("parentSession does not match selected parent".into());
             }
             let child_id = &decoded.header.id;
@@ -246,7 +242,7 @@ pub fn inventory_with(
                 return Err("task/header/filename identity mismatch".into());
             }
             record.evidence = Some(std::sync::Arc::new(Evidence {
-                identity: otto_platform::fsops::file_identity(&metadata),
+                identity: otto_fs::file_identity(&metadata),
                 bytes,
             }));
             if !task_ids.insert(record.task_id.clone()) {

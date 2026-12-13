@@ -21,7 +21,7 @@ async fn controller_with_failing_journal_sync(
 ) {
     use otto_faults::files::{FaultyFileDriver, FileOp};
     use otto_faults::{Fault, FaultError, FaultPlan, Filter, Rule, Trigger};
-    use otto_platform::fsops::PosixDriver;
+    use otto_fs::PosixDriver;
 
     let builder = builder(workspace, sessions);
     let runtime = initial_runtime(&builder);

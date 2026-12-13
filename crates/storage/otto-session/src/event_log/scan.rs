@@ -4,7 +4,7 @@ use std::collections::BTreeMap;
 use std::io::{self, SeekFrom};
 
 use otto_core::wire::events::TURN_END;
-use otto_platform::fsops::files::{FileRoot, JournalFile, JournalOpen};
+use otto_fs::files::{FileRoot, JournalFile, JournalOpen};
 
 use super::error::EventLogError;
 use super::naming::parse_segment_name;

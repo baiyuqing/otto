@@ -3,7 +3,7 @@
 use crate::tool::session_directory::{create_session_directory, session_directory_name};
 use nix::fcntl::OFlag;
 use nix::sys::stat::Mode;
-use otto_platform::fsops::root::Root;
+use otto_fs::root::Root;
 use std::io::{self, Write};
 use std::path::Path;
 

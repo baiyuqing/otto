@@ -2,7 +2,7 @@
 
 use std::sync::Arc;
 
-use otto_platform::fsops::files::JournalFile;
+use otto_fs::files::JournalFile;
 
 use super::error::EventLogError;
 use super::offset::Offset;

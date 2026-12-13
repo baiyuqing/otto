@@ -1,5 +1,5 @@
 use super::*;
-use otto_platform::fsops::canonical_directory;
+use otto_fs::canonical_directory;
 use otto_runtime::runtime::startup::{
     MAX_CAPTURED_ENVIRONMENT_BYTES, MAX_CAPTURED_ENVIRONMENT_ENTRIES, config_environment,
     load_workspace,

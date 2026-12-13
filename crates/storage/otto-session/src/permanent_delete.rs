@@ -4,7 +4,6 @@ use super::{
     prepared::validate_listed_candidate_path,
 };
 use otto_core::session::PiError;
-use otto_platform::fsops;
 use std::{fs::Metadata, path::Path};
 
 /// Deletes a transcript whose caller holds its exclusive lock, with its
@@ -26,7 +25,7 @@ pub(crate) fn delete_open_file(
     let (directory, _) = open_workspace_session_directory_no_follow(&root_dir, root, &workspace)?
         .ok_or_else(|| PiError::invalid("session directory no longer exists"))?;
     let (directory, basename) = if let Some(basename) = basename.strip_prefix("archive/") {
-        let archive = fsops::open_dir_at_no_follow(&directory, "archive").map_err(|error| {
+        let archive = otto_fs::open_dir_at_no_follow(&directory, "archive").map_err(|error| {
             PiError::other(format!("open archive directory for deletion: {error}"))
         })?;
         (archive, basename.to_owned())
@@ -39,10 +38,10 @@ pub(crate) fn delete_open_file(
             "session workspace does not match expected workspace",
         ));
     }
-    let current = fsops::open_at_no_follow(&directory, &basename, libc::O_RDONLY)
+    let current = otto_fs::open_at_no_follow(&directory, &basename, libc::O_RDONLY)
         .and_then(|file| file.metadata())
         .map_err(|error| PiError::other(format!("verify session identity: {error}")))?;
-    if fsops::file_identity(metadata) != fsops::file_identity(&current) {
+    if otto_fs::file_identity(metadata) != otto_fs::file_identity(&current) {
         return Err(PiError::invalid(
             "session path identity changed before permanent delete",
         ));
@@ -65,20 +64,20 @@ pub(crate) fn delete_open_file(
     names.push(format!("{basename}.torn"));
     // Keep the locked journal as the retry anchor until every sidecar is gone.
     for name in &names {
-        fsops::remove_tree_at_no_follow(&directory, name)
+        otto_fs::remove_tree_at_no_follow(&directory, name)
             .map_err(|error| PiError::other(format!("permanent delete {name}: {error}")))?;
     }
-    fsops::unlink_at(&directory, &basename)
+    otto_fs::unlink_at(&directory, &basename)
         .map_err(|error| PiError::other(format!("permanent delete journal: {error}")))?;
     let lease_name = format!("{stem}.lease");
-    fsops::remove_tree_at_no_follow(&directory, &lease_name)
+    otto_fs::remove_tree_at_no_follow(&directory, &lease_name)
         .map_err(|error| PiError::other(format!("permanent delete lease: {error}")))?;
     names.push(lease_name);
     names.push(basename);
-    fsops::sync_dir(&directory)
+    otto_fs::sync_dir(&directory)
         .map_err(|error| PiError::other(format!("sync permanent delete: {error}")))?;
     for name in names {
-        if fsops::exists_at_no_follow(&directory, &name)
+        if otto_fs::exists_at_no_follow(&directory, &name)
             .map_err(|error| PiError::other(format!("verify permanent delete: {error}")))?
         {
             return Err(PiError::other(format!(

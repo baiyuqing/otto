@@ -166,7 +166,10 @@ Apply to every feature, fix and refactor:
 ### Capability descriptions
 
 The registry supplies the model's tool inventory and definitions. Put each
-tool's usage, arguments and results in its definition. Use conditional guidance
+tool's usage, arguments and results in its definition, which sits in the
+crate that implements the tool (`otto-file-tools`, `otto-shell-tool`,
+`otto-web-tools`, `otto-session-tools`, `otto-model-tools` or a feature crate;
+`otto-tool` holds only the `Tool` trait and the registry). Use conditional guidance
 in `runtime/prompt.rs` for rules spanning tools. `capability_update` notices also use
 the registry. Child exclusions are defined in `otto-subagent/src/runner.rs`, and the
 user manual documents current behavior.

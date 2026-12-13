@@ -118,13 +118,21 @@
   contract, the repository port and its SQLite store. It depends on
   `otto-config`, `otto-config-store`, `otto-core`, `otto-process`,
   `otto-session` and `otto-storage`. Callers import `otto_approval::...`.
-- `otto-tool` holds the `Tool` trait, the `Registry` and the built-in tools
-  (`bash`, `read`, `write`, `edit`, `web`, `plan`, `goal` and the session and
-  model tools), the project trust `Guard` and the approval tool adapters. It
+- `otto-tool` is the tool port: the `Tool` trait, the `Registry`, the result and
+  argument helpers, the project trust `Guard` and the approval request tools. It
   depends on `otto-approval`, `otto-config-store`, `otto-sandbox`,
-  `otto-provider`, `otto-session`, `otto-workspace` and the lower crates. Callers import
-  `otto_tool::...`. Its `test-support` feature exposes `testutil` and test
-  constructors of `BashTool`.
+  `otto-session`, `otto-workspace` and the lower crates, and on no tool
+  implementation crate. Callers import `otto_tool::...`. Its `test-support`
+  feature exposes `testutil`. The `approval_revoke` tool withdraws a pending bash
+  approval through `approval::RevocableApprovals`, which `otto-shell-tool`
+  implements.
+- `otto-file-tools` holds the `read`, `write` and `edit` tools,
+  `otto-shell-tool` the `bash` tool (its `test-support` feature exposes the
+  test constructor `BashTool::new`), `otto-web-tools` the `web_fetch` and
+  `web_search` tools, `otto-session-tools` the `update_plan`, `manage_goal` and
+  `session_info` tools and the session directory helper, and `otto-model-tools`
+  the `list_models` tool. Each depends on `otto-tool` and the lower crates it
+  uses. Callers import `otto_file_tools::...` and so on.
 - `otto-mcp` holds the MCP client: the JSON-RPC codec, the stdio and HTTP
   transports, OAuth, the per-server `Client`, `Servers` and `McpTool`. It
   depends on `otto-tool` and never on `otto-extension`: the registry knows the
@@ -203,7 +211,7 @@
   `otto-fs` and `otto-random` <- `otto-workspace`,
   `otto-events` and `otto-core` and `otto-fs` and `otto-process` and `otto-workspace` <- `otto-session`,
   `otto-core` and `otto-fs` and `otto-process` and `otto-workspace` <- `otto-sandbox`,
-  `otto-config` and `otto-fs` and `otto-workspace` <- `otto-config-store` <- `otto-approval` <- `otto-tool` <- `otto-mcp`, `otto-delivery` <- `otto-extension` <- `otto-subagent` <- `otto-application`,
+  `otto-config` and `otto-fs` and `otto-workspace` <- `otto-config-store` <- `otto-approval` <- `otto-tool` <- `otto-mcp`, `otto-delivery`, `otto-file-tools`, `otto-shell-tool`, `otto-web-tools`, `otto-session-tools`, `otto-model-tools` <- `otto-extension` <- `otto-subagent` <- `otto-application`,
   `otto-agent` and `otto-core` and `otto-storage` <- `otto-usage` <- `otto-subagent`, `otto-application`,
   `otto-core` <- `otto-deadline` <- `otto-subagent`, `otto-application`,
   `otto-core` and `otto-fs` and `otto-random` <- `otto-log` <- `otto-application`,
@@ -257,11 +265,13 @@ Rules:
 - When a lower crate needs an item from a higher one, move the type or contract
   down to the lowest crate that uses it, or define a trait in the lower crate
   and pass the implementation in from the higher one. Do not import upward.
-- The `Tool` trait, the `Registry` and the built-in tools are in `otto-tool`.
-  A tool that belongs to a feature lives in that feature's crate or module and
+- The `Tool` trait and the `Registry` are in `otto-tool`. The built-in tools are
+  in `otto-file-tools`, `otto-shell-tool`, `otto-web-tools`,
+  `otto-session-tools` and `otto-model-tools`, and `runtime` registers them. A
+  tool that belongs to a feature lives in that feature's crate or module and
   is registered by `runtime`: scheduling and delivery in `otto-delivery`,
   sub-agents in `otto-subagent`, task control in `otto-application`.
-  `otto-tool` imports neither `otto-mcp` nor `otto-extension`. The MCP tool
+  `otto-tool` imports no tool crate, neither `otto-mcp` nor `otto-extension`. The MCP tool
   adapter (`otto_mcp::tool`) and the skill and memory tools
   (`otto_extension::tool`) implement the trait from above it.
 - A domain's repository implementation (SQLite or file) lives in the domain
@@ -271,7 +281,7 @@ Use the [ownership map](../code-organization.md) for module entry points rather
 than duplicating their inventory here. Dependencies point toward shared
 contracts; interfaces belong at actual consumer boundaries, not speculative ones.
 
-File-tool confinement belongs in `otto-tool`; Bash delegates to `otto-sandbox`
+File-tool confinement belongs in `otto-file-tools`; Bash delegates to `otto-sandbox`
 and starts in the selected workspace. Only explicit sandbox `off` uses direct
 execution. Provider HTTP/OAuth and credential persistence remain native.
 

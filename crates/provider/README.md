@@ -12,7 +12,7 @@
 
 ## Boundaries
 
-- Dependencies: `otto-auth` (`TokenSource`, `AuthError` and the credential file writer of the catalog cache), `otto-core`, `otto-config` (`TrustedEndpoint`, endpoint rules), `otto-http-transport` (TLS provider, SSE parser), `otto-model-catalog` (the Claude output budget), `otto-redact` (the exact-value `Redactor` of the ChatGPT client and credential capture) and external crates (`reqwest`, `tokio`, `serde_json`, `sha2`, `base64`, `regex`, `chrono`, `hex`). Dependents: `otto-application`, `otto-http-server`, `otto-tool`. `otto-subagent` and `otto-agent` use it in tests only (dev-dependency).
+- Dependencies: `otto-auth` (`TokenSource`, `AuthError` and the credential file writer of the catalog cache), `otto-core`, `otto-config` (`TrustedEndpoint`, endpoint rules), `otto-http-transport` (TLS provider, SSE parser), `otto-model-catalog` (the Claude output budget), `otto-redact` (the exact-value `Redactor` of the ChatGPT client and credential capture) and external crates (`reqwest`, `tokio`, `serde_json`, `sha2`, `base64`, `regex`, `chrono`, `hex`). Dependents: `otto-application`, `otto-http-server`, `otto-model-tools`. `otto-subagent` and `otto-agent` use it in tests only (dev-dependency).
 - It does not know sessions, tools, approval or usage accounting. A test that needs the usage store sits in `otto-application` (`tests/claude_cache_usage.rs`).
 - Credentials are never logged or placed in error text. Keep that property when adding an error path.
 - The `test-support` feature exposes `Client` test constructors (`with_model_idle_timeout`, `with_test_read_timeout`) to dependent crates' tests. It is off in shipped builds.

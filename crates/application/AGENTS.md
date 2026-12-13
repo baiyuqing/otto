@@ -39,9 +39,14 @@ and [package contracts](../../docs/development/architecture.md#package-boundarie
   `[sandbox]` table edits live in [otto-config-store](../config-store/AGENTS.md),
   imported as `otto_config_store::...` and not re-exported. The approval service
   and its SQLite repository live in [otto-approval](../approval/AGENTS.md),
-  imported as `otto_approval::...` and not re-exported. The `Tool` trait, the registry and
-  the built-in tools live in [otto-tool](../tool/AGENTS.md), imported as
-  `otto_tool::...` and not re-exported. The MCP client lives in
+  imported as `otto_approval::...` and not re-exported. The `Tool` trait and the registry
+  live in [otto-tool](../tool/AGENTS.md), imported as `otto_tool::...` and not
+  re-exported. The built-in tools live in
+  [otto-file-tools](../file-tools/AGENTS.md),
+  [otto-shell-tool](../shell-tool/AGENTS.md),
+  [otto-web-tools](../web-tools/AGENTS.md),
+  [otto-session-tools](../session-tools/AGENTS.md) and
+  [otto-model-tools](../model-tools/AGENTS.md). The MCP client lives in
   [otto-mcp](../mcp/AGENTS.md), imported as `otto_mcp::...`. Plugins,
   skills, the memory client and the skill and memory tools live in
   [otto-extension](../extension/AGENTS.md), imported as `otto_extension::...`.

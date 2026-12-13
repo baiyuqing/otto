@@ -9,7 +9,7 @@ memory to the model. Changes to those tools follow
   the memory client and content guards, `SkillTool` and the memory tools.
   Connecting plugin MCP servers to a session and building the per-session tool
   set stay in `otto-application`.
-- Dependencies: `otto-tool`, `otto-mcp`, `otto-config-store` and the lower
+- Dependencies: `otto-tool`, `otto-file-tools`, `otto-mcp`, `otto-config-store` and the lower
   crates. Never depend on `otto-application` or a frontend crate. `otto-tool` and
   `otto-mcp` must not depend on this crate.
 - Callers import `otto_extension::<module>::<item>`. Neither this crate nor

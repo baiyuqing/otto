@@ -8,7 +8,7 @@
 
 1. `crates/` 改为平铺，每个 crate 一个目录 `crates/<名字>`，目录名不带 `otto-` 前缀。包名和 lib 名保留前缀（`otto-core`、`otto_core`）。
 2. 层级关系写在一份从下往上讲的架构文档 `docs/development/architecture.md` 中。依赖方向测试保留，15 个编号层改为 7 个命名层。
-3. 每个 crate 只有一个职责。按 SOLID 原则逐个检查现有 29 个 crate，其中 10 个承担多个职责，2 个需要进一步测量，拆分后共 45 个 crate。crate 数量不设上限，不接受一个 crate 承担多个职责。
+3. 每个 crate 只有一个职责。按 SOLID 原则逐个检查现有 29 个 crate，其中 10 个承担多个职责，2 个需要进一步测量，拆分后共 46 个 crate。crate 数量不设上限，不接受一个 crate 承担多个职责。
 
 ## 问题
 
@@ -119,7 +119,8 @@
 - `file-tools`：`read`、`write`、`edit`。
 - `shell-tool`：`bash`、`bash_output`（含 tree-sitter-bash 依赖）。
 - `web-tools`：`web_fetch`、`web_search`（含 htmd、encoding_rs 依赖）。
-- `session-tools`：`plan`、`goal`、`session_info`、`session_directory`、`models`。
+- `session-tools`：`plan`、`goal`、`session_info`、`session_directory`。
+- `model-tools`：`models`（`list_models`）。它随 provider 的目录 API 变化，不随会话记录模型变化，所以不并入 `session-tools`（2026-12-13 步骤 6 的决定）。
 - 注册表不依赖具体工具。默认工具集由组装层注册，新增工具不修改 `tool`（OCP）。
 - otto-mcp、otto-delivery 和 skill、memory、plugin 只依赖 `tool`（ISP）。otto-subagent 按它实际使用的工具依赖对应 crate。
 - 执行前测量：注册表当前如何构造默认工具集。
@@ -161,12 +162,12 @@
 | domain | core, transcript, redact, turn-limits, model-catalog, deadline, workspace, config | port、领域类型、存储格式和配置模型 |
 | agent | agent, events, transcript-view | agent 循环和 turn 事件 |
 | infra | config-store, session, sandbox, provider, auth, usage, log, herdr | port 的实现：持久化、沙箱、模型接入、日志 |
-| capabilities | approval, tool, file-tools, shell-tool, web-tools, session-tools, mcp, skill, memory, plugin, delivery, schedule, subagent | 模型可调用的能力和它们的审批 |
+| capabilities | approval, tool, file-tools, shell-tool, web-tools, session-tools, model-tools, mcp, skill, memory, plugin, delivery, schedule, subagent | 模型可调用的能力和它们的审批 |
 | application | assembly, controller | 组装和会话控制 |
 | interfaces | http-server, http-client, acp, tui, cli | 对外入口 |
 | （测试） | faults | 只用于测试，不参与分层 |
 
-共 45 个 crate（44 个参与分层）。第 11 项调查若导致新建 `compaction`，它属于 agent 层。
+共 46 个 crate（45 个参与分层）。第 11 项调查若导致新建 `compaction`，它属于 agent 层。
 
 同层内部的依赖（其余依赖都指向更低的层）：
 
@@ -189,7 +190,7 @@
 | 3 | otto-core 拆分：`turn-limits`、`model-catalog`、`transcript`。3a（`model-catalog`、`turn-limits`）已完成，commit 6caf359d、b536ffd4。3b（`transcript`）已完成，commit fd7e9013。步骤 3 全部完成 |
 | 4 | otto-serve-protocol 拆分：`events`、`transcript-view`，sse 和 `McpServer` 移走。已完成，commit 38fca6af（`events`）、c7973891（`transcript-view`）、902a9c97（sse）、c97d2601（`McpServer` 和删除 otto-serve-protocol） |
 | 5 | `auth`。已完成，commit a2d93d1b |
-| 6 | otto-tool 拆分 |
+| 6 | otto-tool 拆分：`file-tools`、`shell-tool`、`web-tools`、`session-tools`、`model-tools`。已完成，commit 92fad5e6（拆分和各 crate 的 README、AGENTS）、文档 commit 紧随其后 |
 | 7 | otto-extension 拆分 |
 | 8 | otto-delivery 拆分 |
 | 9 | otto-application 拆分 |
@@ -293,9 +294,26 @@
 - **未改动**：凭据文件的字节布局和路径、回环端口、token 刷新、错误文本。`otto login` 的测试和 otto-provider 的 ChatGPT 测试验证这一点。`tool_definitions.jsonl` 的 md5 仍为 ed75c052d0fd529c1c2fab80b3639986。
 - **`.gitleaksignore`**：auth 测试的 token 样例没有被 gitleaks 报告，没有新增条目。
 
+### 步骤 6 记录
+
+与方案不同或方案未写明的地方：
+
+- **新增 `model-tools`**：方案把 `models` 放入 `session-tools`。`models` 读取各 provider 的原生模型目录，随 provider 目录 API 变化。`plan`、`goal`、`session_info`、`session_directory` 读写会话记录，随会话记录模型变化。两者变化原因不同，所以 `models` 单独成 crate `otto-model-tools`，依赖 `otto-tool` 和 `otto-provider`。
+- **注册表不依赖具体工具**：测量确认 `registry` 不引用任何具体工具，应用在 `runtime/builder/runner_assembly.rs` 构造 `Registry::new(tools)`。`registry.rs:457` 和 `lib.rs` 的 `SCOPED_WRITE_TOOLS` 只以字符串 `"bash"` 比较工具名，不是代码依赖，保持不变。
+- **端口调用了实现，用 trait 反转**：`otto-tool` 的 `approval::Control` 有字段 `legacy: Option<Arc<bash::BashApprovals>>`，`approval_revoke` 在审批服务找不到请求时调用 `BashApprovals::revoke`。拆分后 `otto-tool` 不能引用 `otto-shell-tool`。决定：在 `otto_tool::approval` 定义 trait `RevocableApprovals { fn revoke(&self, session_id: &str, id: &str) -> Result<(), &'static str> }`，`Control.legacy` 改为 `Option<Arc<dyn RevocableApprovals>>`，`otto-shell-tool` 为 `BashApprovals` 实现它，`runner_assembly.rs` 在构造 `Control` 时转换。签名、错误文本和工具定义不变。这与步骤 2 的 `RecallRedaction`、步骤 3a 的 `HolderControl` 是同一种依赖反转：低层 crate 定义 trait，高层 crate 实现。
+- **`approval` 留在 `otto-tool`**：`approval.rs` 是 `request_approval`、`approval_pending`、`approval_revoke` 三个工具，依赖 `otto-approval` 和 `otto-session`（`TurnOrigin`），不依赖任何实现 crate（加上 trait 之后）。按方案归入端口。
+- **模块路径**：`web` 的 `mod.rs` 成为 `otto-web-tools` 的 `lib.rs`，`models.rs` 成为 `otto-model-tools` 的 `lib.rs`，原路径 `otto_tool::web::X` 对应 `otto_web_tools::X`，`otto_tool::models::X` 对应 `otto_model_tools::X`。其余保持模块名：`otto_file_tools::{read, write, edit}`、`otto_shell_tool::bash`、`otto_session_tools::{plan, goal, session_info, session_directory}`。`bash_output` 是 `otto-shell-tool` 的私有模块。
+- **`otto-tool` 公开项**：`result` 中原为 `pub(crate)` 的 `RETRIEVAL_BYTES`、`valid_utf8_prefix`、`CappedByteCollector::new`、`write`、`write_atomic`、`RedactingCollector::with_collector`、`write`、`into_collector` 改为 `pub`，因为 `otto-file-tools` 和 `otto-shell-tool` 现在在另一个 crate 使用它们。`testutil` 保留在 `otto-tool`，实现 crate 的测试通过 `otto-tool/test-support` 使用。`BashTool::new` 的 `test-support` feature 随 `bash` 移入 `otto-shell-tool`，`otto-application` 的 `test-support` 和 `otto-subagent` 的 dev-dependency 启用它。
+- **`otto-tool` 测试**：`project_guard` 的一个测试原来用 `session_info::SessionInfo` 作为只读工具，改为测试内的本地只读工具，行为断言不变。
+- **依赖变化**：`otto-tool` 删除 `otto-fs`、`otto-random`、`otto-transcript`、`otto-http-transport`、`otto-provider`，外部依赖 `base64`、`encoding_rs`、`hex`、`htmd`、`nix`、`regex`、`reqwest`、`sha2`、`url`、`thiserror`，dev-dependency `otto-auth`、`otto-faults`、`libc`。`otto-tool` 没有 tree-sitter 依赖（bash 不使用 tree-sitter），所以没有可移动的 tree-sitter 依赖。`otto-mcp`、`otto-delivery` 只依赖 `otto-tool`。`otto-extension` 依赖 `otto-tool` 和 `otto-file-tools`（`skill` 工具使用 `MAX_READ_FILE_BYTES`）。`otto-subagent` 依赖 `otto-tool` 和 `otto-session-tools`（`session_info` 和 scratch 目录），`otto-file-tools` 与 `otto-shell-tool` 只在测试中使用。`otto-application` 依赖全部五个新 crate。`otto-cli` 依赖 `otto-shell-tool`（`parse_approval_request`），`otto-web-tools` 只在测试中使用。`otto-http-server` 只在测试中使用 `otto-shell-tool` 和 `otto-session-tools`。
+- **层号**：`otto-tool` 仍为 6。五个新 crate 都只依赖 `otto-tool` 和更低的 crate，层号 7。`otto-extension` 依赖 `otto-file-tools`（层 7），仍为 8。其他 crate 的层号不变。新编号：7 为 `otto-delivery`、`otto-file-tools`、`otto-mcp`、`otto-model-tools`、`otto-session-tools`、`otto-shell-tool`、`otto-web-tools`，其余与步骤 5 相同。
+- **源码扫描测试**：`tool_argument_contract.rs` 和 `retry_safety.rs` 的扫描目录由 `../tool/src` 改为 `../tool/src` 加五个新 crate 的 `src`。`tool_argument_contract` 只扫描目录下的顶层 `.rs` 文件，所以 `otto-web-tools/src` 的顶层文件现在被扫描，而原来的 `tool/src/web/` 没有。扫描没有报告问题。`.gitleaksignore` 中所有涉及移动文件的条目都带 commit hash，没有修改。
+- **未改动**：工具名、描述、输入 schema 和行为。`tool_definitions.jsonl` 的 md5 仍为 ed75c052d0fd529c1c2fab80b3639986，`definition_parity` 和 `tool_argument_contract` 通过。
+- **commit 数量**：五个新 crate 共享 `Cargo.toml` 成员、`RevocableApprovals` 的改动和扫描测试的路径，分开提交会产生不能构建的中间状态，所以拆分是一个 commit，文档是第二个 commit。
+
 ## 风险
 
 - 每次移动或新建 crate 都要同步 `Cargo.toml` members、`scripts/release.mjs`、`scripts/check-changed.mjs`、`LAYERS`、`version.rs` 和各 README。阶段 6 的改名修改了 393 个文件。步骤 0 先完成全部路径变化，之后的步骤只新增 crate。
 - otto-core 是 foundation 示例的公开依赖。`transcript`、`redact` 等从 otto-core 移出后，依赖这些模块的外部代码需要改为依赖新 crate。当前 foundation 示例只使用 `otto_session::workspace_key`、`otto_storage::Connection`、`otto_fs::clean_go_path`，步骤 1 改动其中一处。
-- 步骤 6 的注册表若当前直接构造具体工具，需要先把默认工具集的注册移到组装层，再拆 crate。
+- （已测量，见步骤 6 记录）步骤 6 的注册表若当前直接构造具体工具，需要先把默认工具集的注册移到组装层，再拆 crate。
 - 拆分 `app/` 与 `runtime/` 之后，`controller` 仍是大约 7.4k 行的单一类型。它是否违反接口隔离（每个前端依赖整个 `Controller`）不在本次范围，作为后续检查项。

@@ -32,7 +32,7 @@ absent or cannot run, as in a nested sandbox. Before merging a sandbox change,
 run `make sandbox-acceptance` on macOS 26+ outside any sandbox. It sets
 `OTTO_REQUIRE_SEATBELT=1`, which makes every such skip a panic carrying the
 skip reason, and runs only the sandbox tests (all of `otto-sandbox`, and in `otto-application`
-`runtime::sandbox_`, and in `otto-tool` `bash::`, and the `otto-cli` Seatbelt
+`runtime::sandbox_`, and in `otto-shell-tool` `bash::`, and the `otto-cli` Seatbelt
 workspace-load test).
 
 Canonical targets (see root `Makefile`):

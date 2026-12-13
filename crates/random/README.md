@@ -5,7 +5,7 @@
 ## Scope and entry points
 
 - [`src/lib.rs`](src/lib.rs): `random_bytes::<N>()` (`N` raw bytes), `random_hex::<N>()` (`N` bytes as `2 * N` lowercase hex characters) and `random_id()` (`random_hex::<16>()`, 32 characters). All three return `io::Result`. A `getrandom` failure becomes `io::Error::other("getrandom: ...")`.
-- Callers: `otto-auth` (OAuth state, PKCE, credential file names), `otto-tool` (temporary file names), `otto-session` (lease and staging file names, journal ids), `otto-subagent` (report and scratch ids), `otto-config-store`, `otto-log`, `otto-application` and `otto-cli`.
+- Callers: `otto-auth` (OAuth state, PKCE, credential file names), `otto-file-tools` (temporary file names), `otto-session` (lease and staging file names, journal ids), `otto-subagent` (report and scratch ids), `otto-config-store`, `otto-log`, `otto-application` and `otto-cli`.
 
 ## Boundaries
 

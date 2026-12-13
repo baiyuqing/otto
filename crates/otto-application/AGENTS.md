@@ -27,7 +27,7 @@ and [package contracts](../../docs/development/architecture.md#package-boundarie
   `otto_faults::...`; only `faults/mcp.rs` and `faults/sandbox.rs` stay here. The
   `otto serve` client, the HTTP server, the ACP frontends, the terminal UI
   and the `otto` binary live in [otto-http-client](../http/otto-http-client/AGENTS.md),
-  [otto-http-server](../http/otto-http-server/AGENTS.md), [otto-acp](../otto-acp/AGENTS.md)
+  [otto-http-server](../http/otto-http-server/AGENTS.md), [otto-acp](../frontend/otto-acp/AGENTS.md)
   and [otto-app](../otto-app/AGENTS.md); dependencies run one way and none of
   them is imported by `otto-application`. The agent loop, the configuration schema
   and the `otto serve` wire format live in [otto-agent](../core/otto-agent/AGENTS.md),

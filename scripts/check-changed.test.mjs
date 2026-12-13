@@ -68,7 +68,7 @@ test('top-level integration test files map to --test', () => {
 });
 
 test('modules of the frontend crates map to --lib filters by module name', () => {
-  const { steps } = plan(['crates/http/otto-http-server/src/turn_routes.rs', 'crates/otto-acp/src/stdio/x.rs', 'crates/otto-app/src/run/attach.rs']);
+  const { steps } = plan(['crates/http/otto-http-server/src/turn_routes.rs', 'crates/frontend/otto-acp/src/stdio/x.rs', 'crates/otto-app/src/run/attach.rs']);
   assert.deepEqual(steps, [FMT, CLIPPY, 'cargo test --workspace --lib -- run:: stdio:: turn_routes::']);
 });
 
@@ -116,7 +116,7 @@ test('test support directories and crate entry files select full tests', () => {
     'crates/otto-application/build.rs',
     'crates/otto-application/Cargo.toml',
     'crates/http/otto-http-server/src/lib.rs',
-    'crates/otto-acp/Cargo.toml',
+    'crates/frontend/otto-acp/Cargo.toml',
     'crates/otto-app/src/main.rs',
     'testdata/x.json',
     'crates/other/src/a.rs',

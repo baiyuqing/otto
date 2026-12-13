@@ -433,10 +433,7 @@ fn fixtures_prove_forbidden_edges_are_detected() {
             == 1
     );
     assert!(!core_reexport_violations("pub use otto_core::approval::*;").is_empty());
-    assert!(
-        !core_reexport_violations("pub(crate) use otto_transcript::turn::MAX_AUTOMATIC_RESUMES;")
-            .is_empty()
-    );
+    assert!(!core_reexport_violations("pub(crate) use otto_core::model::Message;").is_empty());
     assert!(core_reexport_violations("use otto_core::approval::ApprovalMode;").is_empty());
     assert!(core_reexport_violations("//! pub use otto_core::x;").is_empty());
 }

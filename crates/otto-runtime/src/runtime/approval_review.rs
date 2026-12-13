@@ -1,5 +1,5 @@
 //! Review provider that runs an isolated, tool-less agent over a session snapshot.
-//! The contracts it implements live in `approval::reviewer`.
+//! The contracts it implements live in `otto_approval::reviewer`.
 
 use std::time::Duration;
 

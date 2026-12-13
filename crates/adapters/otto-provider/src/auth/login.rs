@@ -120,7 +120,7 @@ pub(crate) async fn login_with(
 /// applies the callback checks in order: `error` parameter, then `state`
 /// equality, then a non-empty `code`.
 ///
-/// `pub(crate)`: `mcp::oauth`'s login flow reuses this listener rather than
+/// `pub(crate)`: `otto_mcp::oauth`'s login flow reuses this listener rather than
 /// duplicating the callback HTTP handling.
 pub async fn serve_callback(
     listener: &tokio::net::TcpListener,

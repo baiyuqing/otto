@@ -136,7 +136,7 @@ crates/
     otto-mcp/             MCP 客户端和 MCP 工具
     otto-extension/       plugin、skill、memory source
   services/
-    otto-approval/        审批服务和持久化
+    otto-approval/        审批服务和持久化（阶段 4b 移出，原计划在阶段 5）
     otto-delivery/        跨 workspace 投递和定时投递（原 delivery、schedule）
     otto-subagent/        subagent 定义、启动和记录
   frontend/
@@ -144,14 +144,15 @@ crates/
     otto-acp/             ACP 服务端和 attach relay
   otto-application/       按配置组装 agent（原 runtime/runtime）、前端共用的会话控制器
                           （原 runtime/app）、usage 统计
-  otto-config/            配置 schema 和解析（原 otto-core/src/config）、
-                          文件和环境变量加载（原 otto-runtime/src/config）
+  otto-config/            配置 schema 和解析（原 otto-core/src/config）
+  otto-config-store/      配置文件和环境变量加载、信任、写入（原 otto-runtime/src/config，
+                          阶段 4b 新增，原计划并入 otto-config，见阶段 4b 的偏差）
   otto-log/               进程日志和诊断输出
   otto-herdr/             herdr 集成
   otto-faults/            测试用故障注入，只在测试中依赖
 ```
 
-共 23 个 crate，现在是 10 个。
+目标共 26 个 crate（含 otto-config-store 和 otto-faults），阶段 4b 结束时是 24 个。
 
 ### 目录规则
 
@@ -175,21 +176,26 @@ crates/
 
 依赖只能从上层指向下层。初定的层次如下，阶段中按编译结果修正，修正写回本文档。
 
-| 层 | 现有 crate（阶段 4a 结束时的实际层号） |
+| 层 | 现有 crate（阶段 4b 结束时的实际层号） |
 |---|---|
 | 0 | otto-core |
 | 1 | otto-agent、otto-config、otto-fs、otto-process、otto-storage、otto-http-transport |
 | 2 | otto-herdr、otto-log、otto-provider、otto-serve-protocol |
 | 3 | otto-session |
 | 4 | otto-sandbox |
-| 5 | otto-runtime |
-| 6 | otto-http-server、otto-http-client |
-| 7 | otto-acp |
-| 8 | otto-app |
+| 5 | otto-config-store |
+| 6 | otto-approval |
+| 7 | otto-tool |
+| 8 | otto-mcp |
+| 9 | otto-extension |
+| 10 | otto-runtime |
+| 11 | otto-http-server、otto-http-client |
+| 12 | otto-acp |
+| 13 | otto-app |
 
-尚未建立的 crate（otto-tool、otto-mcp、otto-extension、otto-approval、otto-delivery、otto-subagent、otto-application、otto-cli）的层号在各自阶段按实际依赖确定。`otto-sandbox` 含 `Workspace`，而 `Workspace` 读取 `otto-session`，所以 `otto-sandbox` 在层 4，位于 `otto-session` 之上。原初定表（阶段 2 前）把 otto-herdr 放在层 1、otto-session 和 otto-serve-protocol 放在层 2，已被实际依赖取代。
+尚未建立的 crate（otto-delivery、otto-subagent、otto-application、otto-cli）的层号在各自阶段按实际依赖确定。`otto-sandbox` 含 `Workspace`，而 `Workspace` 读取 `otto-session`，所以 `otto-sandbox` 在层 4，位于 `otto-session` 之上。原初定表（阶段 2 前）把 otto-herdr 放在层 1、otto-session 和 otto-serve-protocol 放在层 2，已被实际依赖取代。
 
-阶段 3 和阶段 4a 的偏差见"分阶段计划"一节中的"阶段 3 已完成"和"阶段 4a 已完成"。
+阶段 3、阶段 4a 和阶段 4b 的偏差见"分阶段计划"一节中的"阶段 3 已完成"、"阶段 4a 已完成"和"阶段 4b 已完成"。
 
 阶段 2 按实际依赖修正了两处：
 
@@ -213,8 +219,8 @@ crates/
 | 2 | 拆完 otto-platform：`os/otto-fs`（含 runtime/workspace）、`os/otto-process`、`http/otto-http-transport`、`otto-log`、`otto-herdr`，删除 otto-platform。`otto-storage`、`otto-session` 移入 `storage/`，`otto-http-server`、`otto-http-client` 移入 `http/` | 1 |
 | 3 | 拆 otto-core：切断 core 内指向 agent 的引用，移出 `core/otto-agent`、`otto-config`、`http/otto-serve-protocol`。provider 编解码暂留 otto-core，阶段 4 再移 | 2 |
 | 4a | 拆 adapter 的前半（owner 把阶段 4 拆为 4a 和 4b）：`os/otto-sandbox`（含 `Workspace`，见阶段 3 的决定）、`adapters/otto-provider`（含 otto-core 的编解码、auth、retry），failover 并入 otto-session。先切断 sandbox → app、failover → tool | 3 |
-| 4b | 拆 adapter 的后半：`adapters/otto-mcp`、`adapters/otto-tool`、`adapters/otto-extension`。先切断 tool → app、tool → runtime、mcp ↔ tool | 4a |
-| 5 | 拆 service：`services/otto-approval`、`services/otto-delivery`、`services/otto-subagent`。subagent 对组装层的引用（`Runner`、`wiring::child_mailbox`）改为依赖一个由 `otto-application` 实现的接口 | 4 |
+| 4b | 拆 adapter 的后半：`otto-config-store`、`services/otto-approval`、`adapters/otto-tool`、`adapters/otto-mcp`、`adapters/otto-extension`，按这个顺序，每个 crate 一个 commit。先切断 tool → app、tool → runtime、mcp ↔ tool | 4a |
+| 5 | 拆 service：`services/otto-delivery`、`services/otto-subagent`（`otto-approval` 已在阶段 4b 移出）。subagent 对组装层的引用（`Runner`、`wiring::child_mailbox`）改为依赖一个由 `otto-application` 实现的接口 | 4 |
 | 6 | otto-runtime 剩余部分改名为 `otto-application`，`otto-app` 改名为 `otto-cli`，`otto-cli`、`otto-acp` 移入 `frontend/`。删除 `layer_boundary.rs` | 5 |
 
 阶段 2 已完成（2026-12-13）。拆出的 crate 是 `os/otto-fs`、`os/otto-process`、`http/otto-http-transport`、`otto-log`、`otto-herdr`，otto-platform 已删除，`otto-storage`、`otto-session` 移入 `storage/`，`otto-http-server`、`otto-http-client` 移入 `http/`。与本计划的偏差：
@@ -249,6 +255,21 @@ owner 决定（2026-12-13）：`Workspace`（`otto-runtime/src/workspace`）在�
 - `CallGuard` 的签名只用 `otto_core::model::RetrySafety`，所以直接移入 `otto_core::tool`。`failover` 中的 `CommitGuard` 实现它，工具 `Registry` 从 `otto-core` 引用它。`failover/mod.rs` 中两个构造 `Registry` 的测试移到 `otto-runtime/src/tool/registry/commit_guard_tests.rs`。`failover/ownership.rs` 的两个测试用 `runtime::builder::MemoryHandle`，移到 `otto-runtime/src/runtime/builder/writer_registry_tests.rs`，`WriterRegistry` 改为 `pub` 并新增测试用的 `registered_for_test`。
 - `otto-sandbox` 和 `otto-provider` 各有一个 `test-support` feature，由 `otto-runtime` 的 `test-support` 启用。`make sandbox-acceptance` 的第一行改为 `cargo test -p otto-sandbox --lib`。`scripts/check-changed.mjs` 的 `LIB_CRATES` 加入 `otto-sandbox` 和 `otto-provider`。
 - 层表：`otto-provider` 依赖 `otto-config`、`otto-core`、`otto-http-transport`，是层 2。`otto-sandbox` 依赖 `otto-session`，是层 4，`otto-runtime` 及以上各加 1。`layer_boundary.rs` 中 `auth`、`provider`、`sandbox`、`workspace`、`failover` 已删除。
+
+阶段 4b 已完成（2026-12-13）。拆出的 crate 按顺序是 `otto-config-store`、`services/otto-approval`、`adapters/otto-tool`、`adapters/otto-mcp`、`adapters/otto-extension`，每个 crate 一个 commit。与本计划的偏差：
+
+- 新增 `otto-config-store`（层 5）。阶段 3 留下的问题"`otto-runtime/src/config` 何时移走"在阶段 4b 第 1 步解决：`Workspace` 已在 `otto-sandbox`，配置文件加载依赖 `otto-sandbox`，不能并入只依赖 `otto-core` 的 `otto-config`，所以单独成 crate。它含 `layered`、`sandbox_edit`、`model_change`、`model_listing` 和 `config` 根模块的文件读写。
+- `otto-approval` 从阶段 5 提前到阶段 4b 第 2 步，位置是 `services/otto-approval`（层 6）。原因是 `tool/approval.rs`、`bash` 和 `registry` 引用 `approval` 的类型，`otto-tool` 必须在 `otto-approval` 之上，否则 tool → approval 的边要靠移动更多代码才能切断。阶段 5 只剩 `otto-delivery` 和 `otto-subagent`。`tree-sitter` 和 `tree-sitter-bash` 随 `approval/shell.rs` 移入 `otto-approval`。
+- `tool/otto.rs`（审批控制工具 `Approvals`、`Queue`）没有移入 `otto-tool`。它引用 `app::Controller`，而 `app` 属于 `otto-runtime`。它移到 `otto-runtime/src/runtime/otto_tool.rs`，由 `app/approval_control.rs` 和 `runtime/retry_safety.rs` 使用。`otto-runtime/src/tool/` 目录已不存在。
+- `Guard::watch_mcp` 引用 `mcp::Servers`，会形成 tool → mcp 的边。它改为 `otto_mcp::watch_project_trust(&Guard, &Arc<Servers>)`，`Guard` 留在 `otto_tool::project_guard`。MCP 工具名前缀常量 `NAME_PREFIX` 移到 `otto_tool::registry::MCP_NAME_PREFIX`，`otto-mcp` 引用它，`otto-tool` 不引用 `otto-mcp`。
+- `tool/skill.rs` 和 `tool/memory_service.rs` 引用 `skill` 和 `memory`。没有把 `skill`、`memory` 移到 `otto-tool` 之下，而是让这两个工具随 `skill`、`memory` 移入 `otto-extension`（`otto_extension::tool::{skill, memory_service}`），与 `otto-mcp` 持有 MCP 工具适配器的做法相同。`otto-tool` 不引用 `skill`、`memory`。
+- `otto-extension` 依赖 `otto-mcp`（plugin 运行 MCP 服务器），所以它在 `otto-mcp` 之上（层 9），与计划中的"依赖 otto-tool 和 otto-config-store"相比多一条边。
+- MCP 客户端上报给服务器的 `clientInfo.version` 原来取 `otto_runtime::VERSION`。`otto-mcp` 不能引用它，改为 `otto_mcp::set_client_version`，由 `otto-runtime` 在连接服务器前以同一个值调用。未调用时使用 `otto-mcp` 的包版本。发出的内容不变。
+- 测试：`FakeSandbox` 从 `otto-runtime` 的 `fixtures` 移入 `otto_sandbox::control`（`test-support`）。需要 `faults::sandbox::FaultyDriver` 的 bash 测试 `a_driver_launch_failure_is_not_started_and_runs_nothing` 移到 `otto-runtime/tests/fault_sandbox.rs`。两个需要 `Builder` 的 plugin 测试移到 `otto-runtime/src/runtime/wiring/plugin_runtime_tests.rs`。`plugin_package::Fixture` 随 `plugin` 移入 `otto-extension`，由 `test-support` feature 编译。`otto-tool`、`otto-mcp`、`otto-extension`、`otto-config-store` 各有 `test-support` feature，由 `otto-runtime` 的 `test-support` 启用。
+- `random` 不是共享 crate。`otto-config-store` 和 `otto-tool` 各有一份私有的 `random.rs`，做法与 `otto-provider` 相同。
+- `layer_boundary.rs` 的 `capability` 层已空，整层删除。`config`、`approval`、`tool`、`mcp`、`skill`、`memory`、`plugin` 从表中删除。`storage_boundary.rs` 按 crate 目录扫描 `approval`、`memory`、`skill`。`GENERIC_NAME_EXCEPTIONS`（`scripts/code-limits.mjs`）已空，不再有 `config/mod.rs` 的例外。
+- 工具定义不变：`crates/otto-runtime/tests/testdata/tool_definitions.jsonl` 的 md5 在阶段 4b 前后都是 `ed75c052d0fd529c1c2fab80b3639986`，`definition_parity` 测试通过。
+- 实际层号（`LAYERS`）：otto-core 0。otto-agent、otto-config、otto-fs、otto-process、otto-http-transport、otto-storage 1。otto-herdr、otto-log、otto-provider、otto-serve-protocol 2。otto-session 3。otto-sandbox 4。otto-config-store 5。otto-approval 6。otto-tool 7。otto-mcp 8。otto-extension 9。otto-runtime 10。otto-http-client、otto-http-server 11。otto-acp 12。otto-app 13。
 
 每个阶段同时更新：`docs/code-organization.md`、`docs/development/architecture.md`、受影响 crate 的 `README.md` 和 `AGENTS.md`。新 crate 按根 `AGENTS.md` 要求带 `README.md`。
 

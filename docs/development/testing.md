@@ -48,7 +48,7 @@ idle bounds instead of socket-read behavior.
 
 The `otto-faults` crate provides deterministic seams (fault vocabulary, file,
 publish, SQL and crash doubles, scripted HTTP server); `otto_runtime::faults` adds the
-doubles that need `otto-runtime` modules (`mcp`, `sandbox`). Both are test support:
+doubles that need `otto-runtime` modules (`mcp`, `sandbox`: the decorators over `otto_mcp::Transport` and the sandbox driver). Both are test support:
 `otto_runtime::faults` is compiled only for tests or the `fault-injection` feature,
 which also links `otto-faults`; `otto-runtime` and the frontend crates also list
 `otto-faults` as a dev-dependency where their tests use it. The crate's self dev-dependency enables it, together

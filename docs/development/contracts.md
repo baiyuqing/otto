@@ -50,7 +50,7 @@ workspace requests cannot borrow them.
   Allow requires a fully static list/pipeline with every segment matching;
   deny/ask may match any segment. Do not authorize a compound command using
   only its first executable, or confuse sandbox exclusion with effect approval.
-- `approval/reviewer.rs` owns the `ReviewProvider` contract and immutable `ReviewContext`; `runtime/approval_review.rs` implements it with an isolated agent.
+- `otto-approval/src/reviewer.rs` owns the `ReviewProvider` contract and immutable `ReviewContext`; `runtime/approval_review.rs` implements it with an isolated agent.
   It assesses the exact operation against root user evidence and accepted
   instruction versions; generated child prompts/rationalizations are not
   authorization. It never executes operations or mutates approval storage.
@@ -88,7 +88,7 @@ creation order. Esc leaves a request pending and `/approve` reopens it.
 
 ### Agent self-help and approval conversations
 
-`tool::otto` serves the embedded canonical manual and actual runner definitions.
+`runtime/otto_tool.rs` in `otto-runtime` serves the embedded canonical manual and actual runner definitions.
 `app::approval_control` uses an isolated transcript with only help/query/
 withdraw/queue tools while the original request waits. It cannot grant or run
 task tools. The original runner alone writes dialogue from its inbox. Bind the
@@ -118,7 +118,7 @@ denylist model in `otto-sandbox/src/read_denylist.rs` changes.
 
 Core `config::plugins` owns schemas and `agent::hooks` owns the optional async
 port/session lifecycle. Hooks run before dispatch so rewritten arguments pass
-child write policy, validation and exact-argument authorization. Native `plugin`
+child write policy, validation and exact-argument authorization. `otto-extension`'s `plugin`
 owns pinned discovery, immutable resource digests, sandboxed commands and offline
 JSON Schema validation; parent and child agents use the same composed runtime.
 

@@ -243,7 +243,7 @@ impl Credentials {
 /// 0700, recursively), writes to a mode-0600 temp file in that directory,
 /// then renames it onto `path`. Extracted from `Credentials::save`, which
 /// this crate's ChatGPT credential file and the MCP OAuth token files
-/// (`mcp::oauth`) both use, so the two credential stores share one
+/// (`otto_mcp::oauth`) both use, so the two credential stores share one
 /// atomic-write implementation.
 pub fn write_secret_file(path: &Path, data: &[u8]) -> Result<(), AuthError> {
     if data.len() > MAX_CREDENTIAL_FILE_BYTES {

@@ -96,7 +96,7 @@ cargo build -p otto-app
 # Run one crate, integration target, or module
 cargo test -p otto-session
 cargo test -p otto-app --test version
-cargo test -p otto-runtime --lib approval
+cargo test -p otto-approval
 
 # Format Rust after edits
 cargo fmt --all

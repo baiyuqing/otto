@@ -81,13 +81,18 @@ func TestUse(t *testing.T) {
 		{"unknown prefix", "cccc", `No listed session starts with "cccc".`, "", 0},
 		{"short prefix", "aaa", "A session id prefix needs at least 4 characters.", "", 0},
 		{"missing argument", "", "Usage: /use <session id>", "", 0},
-		{"unknown full id", sid("dddd4444"), "Error: could not load session " + sid("dddd4444") + ": ", "", 1},
+		{"listed id that the agent refuses to load", a, "Error: could not load session " + a + ": ", "", 1},
+		{"unlisted full id", sid("dddd4444"), `No listed session has the id "` + sid("dddd4444") + `".`, "", 0},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 			dir := t.TempDir()
 			seedSessions(t, dir, seedLine(a, "alpha"), seedLine(b1, "beta"), seedLine(b2, "gamma"))
-			h := newHarness(t, setup{dir: dir})
+			var env []string
+			if strings.HasPrefix(tc.name, "listed id that") {
+				env = []string{"FAKE_LOAD_FAIL=" + a}
+			}
+			h := newHarness(t, setup{dir: dir, env: env})
 			h.say(strings.TrimSpace("/use " + tc.arg))
 			got := h.waitSent(1)[0]
 			if !strings.HasPrefix(got, tc.want) {

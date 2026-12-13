@@ -43,7 +43,8 @@
 // loading an unknown id fails. A line is "<id>" or
 // "<id>\t<updatedAt>\t<title>"; session/list returns the lines newest
 // (last) first. FAKE_REPLAY=<n> makes session/load replay n
-// updates, FAKE_NO_EXIT=1 makes the process ignore end of stdin.
+// updates, FAKE_LOAD_FAIL=<id> makes session/load of that id fail even when it
+// is listed, FAKE_NO_EXIT=1 makes the process ignore end of stdin.
 package fake
 
 import (
@@ -230,7 +231,7 @@ func (a *agent) NewSession(_ context.Context, p acp.NewSessionRequest) (acp.NewS
 func (a *agent) LoadSession(ctx context.Context, p acp.LoadSessionRequest) (acp.LoadSessionResponse, error) {
 	id := string(p.SessionId)
 	a.log("load:%s", id)
-	if !a.known(id) {
+	if !a.known(id) || os.Getenv("FAKE_LOAD_FAIL") == id {
 		return acp.LoadSessionResponse{}, errors.New("unknown session")
 	}
 	n, _ := strconv.Atoi(os.Getenv("FAKE_REPLAY"))

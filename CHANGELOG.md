@@ -60,6 +60,10 @@ See the [user manual](docs/user-manual.md) for current behavior and the
     cancels all of them, and a request that Otto withdraws while waiting never
     gets a card. See the
     [chat connector](docs/manual/chat-connector.md#permission-requests).
+  - `/use <id>` now accepts only a session that `session/list` returns. A full
+    32-character id that is not listed used to be loaded when the workspace had
+    it. Otto lists the newest 20 sessions of the workspace, so an older session
+    cannot be bound to a chat by id.
   - The lines that `otto acp` writes to stderr are logged at debug level, not
     info, so they are not in the connector log by default. They can hold paths
     and prompt fragments. The last 20 lines are still logged at warn level when

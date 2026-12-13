@@ -274,10 +274,12 @@ func TestChatSwitchOwnsSuccessAndFailureReplies(t *testing.T) {
 			id := sid("aaaa1111")
 			seedSessions(t, dir, seedLine(id, "alpha"))
 			arg, prefix := id, "Using session "
+			var env []string
 			if !succeed {
-				arg, prefix = sid("bbbb2222"), "Error: could not load session "
+				// The session is listed, and the agent refuses to load it.
+				prefix, env = "Error: could not load session ", []string{"FAKE_LOAD_FAIL=" + id}
 			}
-			h, gate := activityGateSetup(t, setup{dir: dir}, func(text string) bool { return strings.HasPrefix(text, prefix) })
+			h, gate := activityGateSetup(t, setup{dir: dir, env: env}, func(text string) bool { return strings.HasPrefix(text, prefix) })
 			h.say("/use " + arg)
 			waitActivityGate(t, gate)
 			c := h.b.chat(gate, "c1")

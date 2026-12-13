@@ -293,7 +293,7 @@ Any other text, including other words starting with `/`, is a prompt.
 | `/allow` | Answers the pending permission request with its allow option. The option is `allow_once` when the request offers one. When the request offers only `allow_always` (Otto's sandbox read access request), `/allow` selects it and the approval is permanent. In a group or supergroup, a bare `/allow` decides nothing: use the button or `/allow <id>`. See [Permission requests](#permission-requests). |
 | `/deny` | Answers the pending permission request with Deny. |
 | `/sessions` | Lists the 10 newest sessions of the workspace, one per line: `*` for the chat's session or a space, the first 8 characters of the id, the last change as `YYYY-MM-DD HH:MM` (`-` when unknown), and the title (`(untitled)` when empty). With none: "No sessions." |
-| `/use <id>` | Binds the chat to a session and loads it. `<id>` is a full session id, or a prefix of at least 4 characters of a session that `session/list` returns (the newest 20). Reply: "Using session `<id>`: `<title>`". |
+| `/use <id>` | Binds the chat to a session and loads it. `<id>` is a full session id (32 hex characters) or a prefix of at least 4 characters, of a session that `session/list` returns, which for Otto are the newest 20 sessions of the workspace. An id that is not listed is refused, also a full one. Reply: "Using session `<id>`: `<title>`". |
 
 At startup `otto-connect` sets the Telegram bot's command menu to these
 commands, including `/compact`, `/context`, `/model`, `/skill`, `/steer`, and `/queue`, and to `/models` and `/config` (see
@@ -314,6 +314,7 @@ for those private chats. A failed call is logged and the connector continues.
 | Prefix shorter than 4 characters | "A session id prefix needs at least 4 characters." |
 | Prefix matches several listed sessions | "\"`<prefix>`\" matches `<n>` sessions; use more characters." |
 | Prefix matches no listed session | "No listed session starts with \"`<prefix>`\"." |
+| A full id that no listed session has | "No listed session has the id \"`<id>`\". /use accepts only sessions that /sessions lists." |
 | A message of the chat is running or queued | "A message is running or queued; /use is refused. Send /stop first." |
 | The agent refuses the load | "Error: could not load session `<id>`: `<error>`" |
 

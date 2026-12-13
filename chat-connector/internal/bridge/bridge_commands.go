@@ -369,8 +369,9 @@ func updated(s acp.SessionInfo) string {
 	return t.Format("2006-01-02 15:04")
 }
 
-// cmdUse binds the chat to a session: it resolves id (full or a unique prefix
-// of a listed session), sends session/load and stores the binding.
+// cmdUse binds the chat to a session: it resolves id (the full id or a unique
+// prefix of a session that session/list returns), sends session/load and
+// stores the binding. An id that session/list does not return is refused.
 func (c *chat) cmdUse(m Message, arg string) {
 	c.mu.Lock()
 	if !c.beginSwitchLocked() {
@@ -408,7 +409,7 @@ func (c *chat) cmdUse(m Message, arg string) {
 				found = append(found, s)
 			}
 		}
-		id := arg
+		var id string
 		switch {
 		case len(found) > 1:
 			reply(fmt.Sprintf("%q matches %d sessions; use more characters.", arg, len(found)))
@@ -417,6 +418,12 @@ func (c *chat) cmdUse(m Message, arg string) {
 			id = string(found[0].SessionId)
 		case len(arg) < fullIDLength:
 			reply(fmt.Sprintf("No listed session starts with %q.", arg))
+			return
+		default:
+			// Otto lists only the newest 20 sessions of the workspace, so an
+			// id that is not listed may be an older session of the workspace.
+			// It is refused anyway: a chat binds only to sessions /sessions shows.
+			reply(fmt.Sprintf("No listed session has the id %q. /use accepts only sessions that /sessions lists.", arg))
 			return
 		}
 		if err := c.b.load(ctx, id); err != nil {
@@ -429,11 +436,7 @@ func (c *chat) cmdUse(m Message, arg string) {
 		}
 		c.cancelReboundApprovalDialogueLocked()
 		c.mu.Unlock()
-		t := "(untitled)"
-		if len(found) == 1 {
-			t = title(found[0])
-		}
-		reply("Using session " + id + ": " + t)
+		reply("Using session " + id + ": " + title(found[0]))
 	}()
 }
 

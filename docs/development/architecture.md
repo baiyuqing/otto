@@ -53,7 +53,8 @@ linking the CLI or starting a server. Use a Cargo `path` dependency on a
 checkout, or a `git` dependency pinned to a revision. These packages are not
 configured for registry publication. The
 [downstream example](../../examples/foundation-consumer/Cargo.toml) has its
-own workspace and exercises `otto-fs`, `otto-storage` and `otto-workspace`.
+own workspace and exercises `otto-core`, `otto-fs`, `otto-storage` and
+`otto-workspace`.
 Run `make test-foundation-consumer` from the repository root. This checks
 source-level reuse at this revision, not API stability across revisions.
 

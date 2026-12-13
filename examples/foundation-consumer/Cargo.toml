@@ -8,6 +8,7 @@ publish = false
 [workspace]
 
 [dependencies]
+otto-core = { path = "../../crates/core" }
 otto-fs = { path = "../../crates/fs" }
 otto-storage = { path = "../../crates/storage" }
 otto-workspace = { path = "../../crates/workspace" }

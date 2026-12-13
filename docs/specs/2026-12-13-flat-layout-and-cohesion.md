@@ -1,0 +1,205 @@
+# Crate 平铺布局与按职责拆分
+
+日期：2026-12-13
+状态：待批准
+取代：[`2026-12-13-crate-architecture.md`](2026-12-13-crate-architecture.md) 中的分类目录（`core/`、`os/`、`storage/`、`http/`、`adapters/`、`services/`、`frontend/`）和 15 级 `LAYERS` 表。该文档中的 ports and adapters 方向和依赖方向测试继续有效。
+
+## 结论
+
+1. `crates/` 改为平铺，每个 crate 一个目录 `crates/<名字>`，目录名不带 `otto-` 前缀。包名和 lib 名保留前缀（`otto-core`、`otto_core`）。
+2. 层级关系写在一份从下往上讲的架构文档 `docs/development/architecture.md` 中。依赖方向测试保留，15 个编号层改为 7 个命名层。
+3. 每个 crate 只有一个职责。按 SOLID 原则逐个检查现有 29 个 crate，其中 10 个承担多个职责，2 个需要进一步测量，拆分后共 45 个 crate。crate 数量不设上限，不接受一个 crate 承担多个职责。
+
+## 问题
+
+当前布局有四个问题，前三个由 owner 在 2026-12-13 提出，第四个由本次检查发现。
+
+1. 目录同时用三套分类标准：按技术类别（`os/`、`storage/`、`http/`）、按六边形角色（`core/`、`adapters/`、`services/`）、按交付形态（`frontend/`）。`otto-session` 放在 `storage/`，但它也是 `Session` port 的 adapter。读者不能从职责推出目录。顶层还有 7 个不属于任何分类的 crate。
+2. 从目录和 `LAYERS` 表看不出 Otto 如何构建。15 个层号是现有依赖的拓扑排序结果，例如 config-store 5、approval 6、tool 7、mcp 8、extension 9、subagent 10，不对应任何架构概念。
+3. 每个目录名都带 `otto-` 前缀，浏览目录树时这 5 个字符不提供信息。
+4. 10 个 crate 承担多个职责，见"现状检查"。
+
+## 已确认的决策
+
+### 平铺，目录名不带前缀
+
+对照的项目都不按层级建目录：
+
+| 项目 | `crates/` 组织 |
+|---|---|
+| rust-analyzer | 37 个平铺，目录名不带前缀，层级由名字族体现（`hir-def`、`hir-ty`、`hir`、`ide-db`、`ide`） |
+| uv | 92 个平铺，目录名带 `uv-` |
+| zed | 239 个平铺，目录名不带前缀 |
+| wasmtime | 38 个平铺，目录名不带前缀 |
+| Codex | 175 个，大部分平铺，另有 `utils/` 和 `ext/` 两个目录，目录名不带前缀，包名带 `codex-` |
+
+包名保留前缀的原因：
+
+- lib 名 `core` 与 Rust 内置的 `core` crate 冲突。serde、thiserror 的 derive 宏展开为 `::core::fmt` 等路径，依赖一个名为 `core` 的 crate 会使这些路径解析失败。
+- `Cargo.lock` 中已有外部 crate `log`，workspace 中再有一个 `log` 包会要求同时使用两者的 crate 重命名其中一个。
+- `examples/foundation-consumer/Cargo.toml` 按包名依赖 `otto-core`、`otto-fs`、`otto-session`、`otto-storage`，外部 git 依赖方式相同。
+
+### 层级写在架构文档里
+
+`docs/development/architecture.md` 改写为从下往上的结构：每层一节，列出该层的 crate、每个 crate 的一句话职责、同层内部的依赖。新读者先读这份文档。`docs/code-organization.md` 保留"任务到负责 crate"的路由表，不重复层级说明。
+
+依赖方向测试 `crate_dependencies.rs` 的 `LAYERS` 改为 7 个命名层，每层列出它的 crate。规则不变：生产依赖只能指向更低的层或同一层，同层内部无环（Cargo 拒绝环）。测试另外检查架构文档列出的层和 crate 与 `LAYERS` 一致，文档与测试不会不同步。
+
+## 内聚判定标准
+
+在 crate 粒度上应用 SOLID：
+
+- **单一职责（SRP）**：crate 的 README 用一句话说明职责，这句话不能用"和"连接两件可以独立变化的事。判定方法：列出 crate 每个顶层模块的变更原因，存在两个互不相关的变更原因就拆分。
+- **开闭（OCP）**：新增 provider、工具、扩展或前端时，新增一个实现 crate，在组装层注册。不修改 `otto-agent` 和 port 所在的 crate。
+- **里氏替换（LSP）**：同一 port 的实现可以互换。已有 `Session`、`Mailbox` 的 conformance 测试，新增 port 时同时提供它的 conformance 测试。
+- **接口隔离（ISP）**：一个 crate 只依赖它实际调用的接口。只需要 `Tool` trait 的 crate 不应依赖包含 bash、web 实现的 crate。
+- **依赖倒置（DIP）**：`otto-agent` 只依赖 port。存储格式、操作系统沙箱和网络客户端等具体实现不放在 port 所在的 crate。
+
+## 现状检查
+
+行数为非测试代码。数据取自 2026-12-13 的 `main`（`otto-random` 合并后）。
+
+| crate | 行数 | 结论 | 证据 |
+|---|---|---|---|
+| otto-core | 19,857 | 多职责 | 同时包含 port 和领域类型、Pi v3 JSONL 存储格式（`session/pi.rs`、`session/codec.rs`、`session/context.rs`，约 4.9k 行）、turn 限额策略（`budget` 899、`progress` 725）、秘密和 PII 处理（`redactor` 2,137、`safetext` 282）、模型 context window 目录（`model_limits` 496） |
+| otto-sandbox | 9,812 | 多职责 | 操作系统沙箱（`seatbelt` 4,419、`process`、`environment`）之外，还有 workspace 文件访问边界（`workspace` 834）和 URL 凭据检测（`urlprivacy` 774、`gourl` 480） |
+| otto-session | 13,687 | 多职责 | transcript 持久化之外，还有 workspace 归属标记（`workspace` 611）和 workspace 路径规范化（`workspace_path`）。`otto-sandbox` 依赖 `otto-session` 只为了 `workspace::{MARKER, READ_ONLY_PATHS, initialize}` |
+| otto-serve-protocol | 1,495 | 多职责，名称不符 | turn 事件 JSON（`events`，`otto-session` 把它写入事件日志）、前端 transcript 渲染（`transcript`，由 otto-acp、otto-cli、otto-subagent 使用）、SSE 帧格式（`sse`，只有 otto-http-server 使用）、MCP 状态行（`mcp`）。内容不限于 HTTP 协议 |
+| otto-provider | 10,720 | 多职责 | provider 编解码和客户端之外，还有 ChatGPT 登录和凭据（`auth` 2,630），后者被 otto-application、otto-cli、otto-mcp、otto-subagent、otto-tool 使用 |
+| otto-tool | 9,595 | 多职责，违反 ISP | `Tool` trait 和注册表与 bash、web、edit 等实现在同一 crate。otto-delivery 只用 `result`，otto-mcp 只用 `project_guard`、`registry`、`result`，却依赖了 tree-sitter、htmd 等实现依赖 |
+| otto-extension | 6,182 | 多职责 | plugin、skill、memory 三种扩展在一个 crate。内部依赖为 plugin → skill（8 处）、plugin → memory（1 处），skill 与 memory 互不依赖 |
+| otto-delivery | 4,552 | 多职责 | 跨 workspace 投递（`lib`、`receipt`、`tool`）与定时任务（`schedule` 3,079，含存储、worker、时间解析）是两个变更原因 |
+| otto-application | 21,015 | 多职责 | `runtime/`（12,284，从配置组装一个可运行的 agent）和 `app/`（7,390，各前端共用的会话控制器 `Controller`）。两者之间唯一的反向引用是 `runtime/otto_tool.rs` 调用 `app::controller_with_approvals` 4 次 |
+| otto-cli | 31,018 | 多职责 | 命令行解析和子命令之外，`terminal/`（23,709）是完整的 TUI 和 REPL |
+| otto-agent | 11,220 | 待测量 | 循环之外有约 3.7k 行 compaction 和 summary（`compaction`、`compaction_select`、`summary*`、`context_estimate`）。需要测量 compaction 是否可以通过 trait 与循环分开 |
+| otto-http-server | 12,136 | 待测量 | `turn_runner.rs` 写着"Turn lifecycle on the server: wake loop, queued turns, approvals and turn start"，而 `otto-application/src/app/mod.rs` 写着 REPL、`otto serve` 和 TUI 都使用同一个 `Controller`。需要确认是否存在两份 turn 生命周期实现 |
+| otto-config、otto-config-store | 7,349、2,208 | 内聚，有同名模块 | 一个是配置模型，一个是配置文件读写，职责不同。两者都有 `layered` 模块，执行时按职责改名 |
+| 其余 15 个 | | 内聚 | otto-fs、otto-process、otto-random、otto-storage、otto-http-transport、otto-deadline、otto-herdr、otto-log、otto-usage、otto-approval、otto-mcp、otto-subagent、otto-http-client、otto-acp、otto-faults，各自只有一个变更原因 |
+
+## 拆分方案
+
+每项给出新 crate、来源、依赖变化。"执行前测量"的项在对应步骤开始时先按符号测量，测量结果与本文不符时停下报告。
+
+### 1. 新建 `workspace`
+
+- 来源：`otto-sandbox/src/workspace.rs`（受限的 `Workspace`、`.git` 只读保护）、`otto-session/src/workspace.rs`（workspace 归属标记）、`otto-session/src/workspace_path.rs`（`lock_directory`、`canonical_workspace`）、`otto-session` 的 `workspace_key`。
+- 职责：workspace 目录的身份和文件访问边界。
+- 依赖变化：删除 otto-sandbox → otto-session。otto-config-store 只用 `Workspace`，改为依赖 `workspace`，不再依赖 otto-sandbox。foundation 示例的 `otto_session::workspace_key` 改为 `otto_workspace::workspace_key`。
+
+### 2. 新建 `redact`
+
+- 来源：otto-core 的 `redactor`、`safetext`，otto-sandbox 的 `urlprivacy`、`gourl`。
+- 职责：在进程和 provider 边界检测并移除秘密和 PII。
+- 依赖：`otto-core`（`redactor` 使用 `agent_error`、`model`、`provider`）。
+
+### 3. 拆分 otto-core
+
+- 新建 `turn-limits`：`budget`、`progress`。职责是规定一个 turn 何时必须停止。使用方为 otto-agent、otto-application、otto-approval、otto-config、otto-log、otto-subagent。
+- 新建 `model-catalog`：`model_limits`。职责是模型 context window 数据。使用方为 otto-config、otto-provider。执行时检查 otto-provider 的 `catalog` 是否属于同一职责。
+- 新建 `transcript`：Pi v3 记录类型、编解码和记录树解析（`session/pi.rs`、`session/codec.rs`、`session/context.rs`）。使用方为 otto-agent、otto-application、otto-session、otto-subagent。执行前测量：`Session` trait 的签名是否引用 Pi 类型。目前看到的签名只用 `Message`、`OperationFact` 和 compaction 类型，若有引用则停下报告。
+- otto-core 保留：port（`Provider`、`ToolExecutor`、`Session`、`Mailbox`）、模型和消息类型、approval、memory、goal 契约、`inbox`、conformance 测试。
+
+### 4. 拆分 otto-serve-protocol
+
+- 新建 `events`：turn 事件 JSON（`events.rs`）。它同时是 `otto-session` 事件日志的存储格式和 SSE 传输格式，名称不再限定 HTTP。
+- 新建 `transcript-view`：`transcript.rs` 中把历史和实时事件折叠成显示用 transcript 的 reducer，以及 `format_args_compact`。使用方为 otto-acp、otto-cli、otto-subagent。
+- `sse.rs` 帧格式移入 `http-transport`，与已有的 SSE 解析器放在一起。
+- `McpServer` 移入 `mcp`，它描述 MCP server 的状态，由 otto-mcp 产生。
+- 删除 otto-serve-protocol。
+
+### 5. 新建 `auth`
+
+- 来源：otto-provider 的 `auth`。
+- 职责：ChatGPT 登录流程和凭据读写。
+- otto-provider 改为依赖 `auth`。
+
+### 6. 拆分 otto-tool
+
+- `tool`：`Tool` trait、定义、结果类型、注册表、approval 适配、`project_guard`。这是工具的 port。
+- `file-tools`：`read`、`write`、`edit`。
+- `shell-tool`：`bash`、`bash_output`（含 tree-sitter-bash 依赖）。
+- `web-tools`：`web_fetch`、`web_search`（含 htmd、encoding_rs 依赖）。
+- `session-tools`：`plan`、`goal`、`session_info`、`session_directory`、`models`。
+- 注册表不依赖具体工具。默认工具集由组装层注册，新增工具不修改 `tool`（OCP）。
+- otto-mcp、otto-delivery 和 skill、memory、plugin 只依赖 `tool`（ISP）。otto-subagent 按它实际使用的工具依赖对应 crate。
+- 执行前测量：注册表当前如何构造默认工具集。
+
+### 7. 拆分 otto-extension
+
+- `skill`：skill 加载和 skill 工具（`tool/skill.rs`）。
+- `memory`：memory 客户端和 memory 工具（`tool/memory_service.rs`）。
+- `plugin`：plugin 包、hooks、运行时，依赖 `skill`、`memory`、`mcp`。
+
+### 8. 拆分 otto-delivery
+
+- `delivery`：跨 workspace 投递和回执。
+- `schedule`：定时任务的存储、worker、时间解析和提醒，依赖 `delivery`。
+
+### 9. 拆分 otto-application
+
+- `assembly`：从配置组装一个可运行的 agent（原 `runtime/`，不含 `otto_tool.rs`）。这是组装根（composition root）。
+- `controller`：各前端共用的会话控制器（原 `app/`）和 `otto` 工具（原 `runtime/otto_tool.rs`）。依赖 `assembly`。
+- 名称 `assembly`、`controller` 可以在批准时修改。
+
+### 10. 拆分 otto-cli
+
+- `tui`：终端界面和 REPL（原 `terminal/`）。
+- `cli`：参数解析、子命令和进程入口，依赖 `tui`。可执行文件仍为 `otto`。
+
+### 11. 两项调查
+
+- otto-http-server 的 `turn_runner` 与 `Controller` 是否重复实现 turn 生命周期。若重复，server 改用 `Controller`，单独作为一步。
+- otto-agent 的 compaction 能否通过 trait 与循环分开。若能，新建 `compaction`，循环只依赖 trait。
+
+调查结果写回本文档，经批准再执行。
+
+## 目标布局
+
+| 层 | crate | 说明 |
+|---|---|---|
+| base | fs, process, random, storage, http-transport | 通用基础库，不含 Otto 领域类型，不依赖其他 workspace crate |
+| domain | core, transcript, redact, turn-limits, model-catalog, deadline, workspace, config | port、领域类型、存储格式和配置模型 |
+| agent | agent, events, transcript-view | agent 循环和 turn 事件 |
+| infra | config-store, session, sandbox, provider, auth, usage, log, herdr | port 的实现：持久化、沙箱、模型接入、日志 |
+| capabilities | approval, tool, file-tools, shell-tool, web-tools, session-tools, mcp, skill, memory, plugin, delivery, schedule, subagent | 模型可调用的能力和它们的审批 |
+| application | assembly, controller | 组装和会话控制 |
+| interfaces | http-server, http-client, acp, tui, cli | 对外入口 |
+| （测试） | faults | 只用于测试，不参与分层 |
+
+共 45 个 crate（44 个参与分层）。第 11 项调查若导致新建 `compaction`，它属于 agent 层。
+
+同层内部的依赖（其余依赖都指向更低的层）：
+
+- domain：其余 crate 可依赖 core，config → turn-limits、model-catalog。workspace 只依赖 base 层的 fs。
+- agent：events → agent，transcript-view → events。
+- infra：provider → auth。session 与 sandbox 不再相互依赖，两者都依赖 domain 层的 workspace。
+- capabilities：approval 在最下面。tool → approval。各工具 crate、mcp、skill、memory、delivery → tool。plugin → skill、memory、mcp。schedule → delivery。subagent → tool、它使用的工具 crate 和扩展 crate。
+- application：controller → assembly。
+- interfaces：cli → tui、acp、http-server、http-client，acp → http-server、http-client。
+
+## 执行步骤
+
+每步一个本地分支，完成后合并到本地 `main`，然后执行 `cargo clean`。每步保持构建通过、工具定义（`tool_definitions.jsonl`）md5 不变、wire 和会话格式不变。
+
+| 步骤 | 内容 |
+|---|---|
+| 0 | 平铺：`crates/<分类>/otto-x` 移到 `crates/x`，只改路径，不改代码 |
+| 1 | `workspace` |
+| 2 | `redact` |
+| 3 | otto-core 拆分：`turn-limits`、`model-catalog`、`transcript` |
+| 4 | otto-serve-protocol 拆分：`events`、`transcript-view`，sse 和 `McpServer` 移走 |
+| 5 | `auth` |
+| 6 | otto-tool 拆分 |
+| 7 | otto-extension 拆分 |
+| 8 | otto-delivery 拆分 |
+| 9 | otto-application 拆分 |
+| 10 | otto-cli 拆分 |
+| 11 | 两项调查，结果写回本文档 |
+| 12 | `LAYERS` 改为命名层，改写 `docs/development/architecture.md`，测试检查文档与 `LAYERS` 一致，更新各 README 和 `docs/code-organization.md` |
+
+## 风险
+
+- 每次移动或新建 crate 都要同步 `Cargo.toml` members、`scripts/release.mjs`、`scripts/check-changed.mjs`、`LAYERS`、`version.rs` 和各 README。阶段 6 的改名修改了 393 个文件。步骤 0 先完成全部路径变化，之后的步骤只新增 crate。
+- otto-core 是 foundation 示例的公开依赖。`transcript`、`redact` 等从 otto-core 移出后，依赖这些模块的外部代码需要改为依赖新 crate。当前 foundation 示例只使用 `otto_session::workspace_key`、`otto_storage::Connection`、`otto_fs::clean_go_path`，步骤 1 改动其中一处。
+- 步骤 6 的注册表若当前直接构造具体工具，需要先把默认工具集的注册移到组装层，再拆 crate。
+- 拆分 `app/` 与 `runtime/` 之后，`controller` 仍是大约 7.4k 行的单一类型。它是否违反接口隔离（每个前端依赖整个 `Controller`）不在本次范围，作为后续检查项。

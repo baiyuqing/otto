@@ -178,32 +178,24 @@
 - `chat-connector/` is an independent Go ACP client; it links no Otto runtime
   code.
 
-### Layers inside `otto-application`
+### Modules inside `otto-application`
 
-Each top-level module of `crates/otto-application/src` belongs to one layer. A module
-imports only modules in its own layer or in a lower layer, and the imports
-between modules of one layer contain no cycle. `otto-core`, `otto-agent`, `otto-config`, `otto-serve-protocol`, `otto-fs`, `otto-process`,
-`otto-http-transport`, `otto-log`, `otto-herdr`, `otto-storage`, `otto-usage`, `otto-deadline`, `otto-session`, `otto-sandbox`, `otto-config-store`, `otto-approval`, `otto-tool`, `otto-mcp`, `otto-delivery`, `otto-extension`, `otto-subagent`, `otto-provider` and `otto-faults` are below every layer and are not part of this table; `otto-application`
-modules import them as `otto_fs::...`, `otto_storage::...`, `otto_usage::...`, `otto_deadline::...`, `otto_session::...`, `otto_sandbox::...`, `otto_config_store::...`, `otto_approval::...`, `otto_tool::...`, `otto_mcp::...`, `otto_delivery::...`, `otto_extension::...`, `otto_subagent::...` and `otto_provider::...`. The frontend crates (`otto-http-client`,
-`otto-http-server`, `otto-acp`, `otto-app`) are above it and are
-not part of this table.
+`crates/otto-application/src` has four top-level modules and a private `random`:
 
-| Layer | Modules | Owns |
-| --- | --- | --- |
-| persistence | `random` | Random identifiers |
-| assembly | `runtime` | Building one runnable agent from resolved configuration |
-| application | `app` | Session lifecycle shared by every frontend |
-| test support | `fixtures`, `faults` | Compiled only for tests or the `fault-injection` feature; production code never imports them. `faults` holds the doubles that need `otto-application` modules (`mcp`, `sandbox`: the fault decorators over `otto_mcp::Transport` and the sandbox driver); the rest is the `otto-faults` crate |
+| Module | Owns |
+| --- | --- |
+| `runtime` | Building one runnable agent from resolved configuration, wiring and startup |
+| `app` | Session lifecycle shared by every frontend |
+| `fixtures`, `faults` | Compiled only for tests or the `fault-injection` feature; production code never imports them. `faults` holds the doubles that need `otto-application` modules (`mcp`, `sandbox`: the fault decorators over `otto_mcp::Transport` and the sandbox driver); the rest is the `otto-faults` crate |
+| `random` | Random identifiers (private) |
 
-`crates/otto-application/tests/layer_boundary.rs` holds this table and checks the
-non-test source of every module. Rules:
+The modules `runtime` and `app` are paths inside one crate (`otto_application::runtime`, `otto_application::app`), not crates. In non-test code `app` imports `runtime`, and `runtime` does not import `app`. No source test enforces this order. The crate-level direction between crates is enforced by `crates/frontend/otto-cli/tests/crate_dependencies.rs`, and `crates/otto-application/tests/faults_boundary.rs` keeps `fixtures` and `faults` out of production code.
 
-- A new top-level module is added to the table in the same PR; the test fails
-  on a module that has no layer.
-- When a lower module needs an item from a higher one, move the type or
-  contract down to the lowest layer that uses it, or define a trait in the
-  lower layer and pass the implementation in from the higher one. Do not
-  import upward.
+Rules:
+
+- When a lower crate needs an item from a higher one, move the type or contract
+  down to the lowest crate that uses it, or define a trait in the lower crate
+  and pass the implementation in from the higher one. Do not import upward.
 - The `Tool` trait, the `Registry` and the built-in tools are in `otto-tool`.
   A tool that belongs to a feature lives in that feature's crate or module and
   is registered by `runtime`: scheduling and delivery in `otto-delivery`,
@@ -212,9 +204,7 @@ non-test source of every module. Rules:
   adapter (`otto_mcp::tool`) and the skill and memory tools
   (`otto_extension::tool`) implement the trait from above it.
 - A domain's repository implementation (SQLite or file) lives in the domain
-  module. `otto-storage` provides the SQL layer and the SQLite driver.
-- Extracting a layer into its own crate happens only after its imports satisfy
-  these rules; then the extraction moves files and changes no imports.
+  crate. `otto-storage` provides the SQL layer and the SQLite driver.
 
 Use the [ownership map](../code-organization.md) for module entry points rather
 than duplicating their inventory here. Dependencies point toward shared

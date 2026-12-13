@@ -301,12 +301,10 @@ Items that `otto-http-client`, `otto-http-server`, `otto-acp` and `otto-app` cal
 turn_queue, scheduled, notices}`; and the whole of `otto-fs`);
 widening visibility is the mechanism, and new frontend code goes into the frontend crates, not into `otto-application`.
 
-`otto-application` does not depend on the frontend crates. Within `otto-application`, every top-level
-module belongs to a layer (persistence, assembly,
-application) and imports only its own or a lower layer;
-see [layers inside `otto-application`](development/architecture.md#layers-inside-otto-application).
-`crates/otto-application/tests/layer_boundary.rs` fails on an import that breaks the
-layer order. `crates/otto-application/tests/storage_boundary.rs` checks storage
+`otto-application` does not depend on the frontend crates. Inside `otto-application`, `app` imports `runtime` and `runtime` does not import `app`
+in non-test code;
+see [modules inside `otto-application`](development/architecture.md#modules-inside-otto-application).
+`crates/otto-application/tests/storage_boundary.rs` checks storage
 ownership, dependency direction, and that no `otto-application` source re-exports an
 `otto-core` item; `crates/storage/otto-session/tests/storage_boundary.rs` checks the
 same for `otto-session` (no SQL, no storage import, no `otto-core`
@@ -315,7 +313,7 @@ of production code, and scans the `src` of every workspace member except `otto-f
 
 Integration tests that need no frontend stay in `crates/otto-application/tests/`:
 `context_not_in_request`, `definition_parity`, `fault_*`, `faults_boundary`, `herdr_report`,
-`layer_boundary`, `mailbox_boundary`, `mcp_stdio`, `memory_plugin_source`,
+`mailbox_boundary`, `mcp_stdio`, `memory_plugin_source`,
 `memory_record_references`, `memory_retraction_notices`,
 `memory_service_conformance`, `memory_summary_invalidation`, `session_conformance`,
 `smart_approval`, `sqlite_storage`, `storage_boundary`,
@@ -343,9 +341,8 @@ must be `optional = true` and enabled only by a feature listed in
 `FAULTS_FEATURES` (currently `fault-injection` of `otto-application`). Its own
 dependencies must be in layer 1 or lower.
 
-This test does not replace an existing check.
-`crates/otto-application/tests/layer_boundary.rs`, which orders the modules inside
-`otto-application`, stays until phase 6 of the crate architecture plan. The test
+The test replaces the former `layer_boundary.rs`, which ordered the modules inside
+the runtime crate and was deleted in phase 6 of the crate architecture plan. The test
 and `faults_boundary.rs` take crate directories from the workspace members, so
 a crate may sit in a category directory such as `crates/<category>/<crate>`.
 `scripts/code-limits.mjs` and `scripts/check-changed.mjs` match crate paths at

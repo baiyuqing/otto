@@ -54,13 +54,11 @@ and [package contracts](../../docs/development/architecture.md#package-boundarie
 - `runtime/startup.rs` is the startup composition root; `otto_app::run`
   and `otto serve` call its phases. `runtime` assembles agents;
   `app` owns shared lifecycle.
-- Top-level modules belong to the layers in
-  [Layers inside `otto-application`](../../docs/development/architecture.md#layers-inside-otto-application):
-  persistence (`random`), assembly (`runtime`),
-  application (`app`). Import only the same or a lower layer, with
-  no cycle inside a layer; move a needed item down instead of importing up.
-  A new module gets a layer in the same PR. `tests/layer_boundary.rs`
-  enforces this.
+- Modules inside the crate are described in
+  [Modules inside `otto-application`](../../docs/development/architecture.md#modules-inside-otto-application).
+  In non-test code `app` imports `runtime` and `runtime` does not import `app`.
+  No test enforces this order. Crate dependency direction is enforced by
+  `crate_dependencies.rs` in `otto-app`.
 - The public API is what the frontend crates need: widen an item from
   `pub(crate)` to `pub` when one calls it, and put new frontend code into
   the frontend crates, not here.

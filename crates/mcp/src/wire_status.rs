@@ -1,10 +1,24 @@
-//! Conversion between [`ServerStatus`] and the `/v1/sessions/{id}/mcp` wire
-//! record [`McpServer`]. The server converts status to wire; the attached TUI
-//! converts wire back to status.
+//! The `GET /v1/sessions/{id}/mcp` record [`McpServer`] and its conversion
+//! from and to [`ServerStatus`]. `otto-http-server` converts status to wire
+//! and serializes it. The attached TUI deserializes it through
+//! `otto-http-client` and converts wire back to status.
 
-use otto_serve_protocol::mcp::McpServer;
+use serde::{Deserialize, Serialize};
 
 use super::{Era, MODERN_VERSION, ServerState, ServerStatus};
+
+/// One MCP server row. `state` is `connected`, `connecting`, `disabled`,
+/// `needs_login` or `failed`; `tools` is non-zero only when connected and
+/// `error` is set only when failed.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct McpServer {
+    pub name: String,
+    pub transport: String,
+    pub protocol_version: Option<String>,
+    pub state: String,
+    pub tools: u64,
+    pub error: Option<String>,
+}
 
 impl From<ServerStatus> for McpServer {
     fn from(status: ServerStatus) -> Self {

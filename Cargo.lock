@@ -2285,8 +2285,8 @@ dependencies = [
  "otto-delivery",
  "otto-events",
  "otto-http-transport",
+ "otto-mcp",
  "otto-sandbox",
- "otto-serve-protocol",
  "otto-session",
  "otto-subagent",
  "otto-transcript",
@@ -2321,10 +2321,10 @@ dependencies = [
  "otto-fs",
  "otto-http-transport",
  "otto-log",
+ "otto-mcp",
  "otto-process",
  "otto-provider",
  "otto-sandbox",
- "otto-serve-protocol",
  "otto-session",
  "otto-subagent",
  "otto-tool",
@@ -2381,7 +2381,6 @@ dependencies = [
  "otto-process",
  "otto-provider",
  "otto-redact",
- "otto-serve-protocol",
  "otto-tool",
  "reqwest",
  "serde",
@@ -2474,13 +2473,6 @@ dependencies = [
  "thiserror",
  "tokio",
  "tokio-util",
-]
-
-[[package]]
-name = "otto-serve-protocol"
-version = "0.5.0"
-dependencies = [
- "serde",
 ]
 
 [[package]]

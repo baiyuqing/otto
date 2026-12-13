@@ -52,7 +52,7 @@ pub mod jsonrpc;
 pub mod oauth;
 pub mod stdio;
 pub mod tool;
-mod wire_status;
+pub mod wire_status;
 
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, OnceLock};

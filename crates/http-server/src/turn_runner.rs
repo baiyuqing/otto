@@ -27,6 +27,9 @@ pub(super) type SessionScheduler = TurnScheduler<ServeHost>;
 pub(super) struct ServeHost {
     server: Arc<Server>,
     session: std::sync::Weak<OpenSession>,
+    /// The last wake turn ended in an error that `run_turn` already logged as
+    /// `turn_error`. [`TurnHost::wake_failed`] then does not log it again.
+    wake_error_logged: std::sync::atomic::AtomicBool,
 }
 
 /// The input of a user turn, as the events and the run need it.
@@ -137,6 +140,11 @@ impl TurnHost for ServeHost {
             // A wake turn that ran for longer than the idle timeout restarts
             // the clock, so a reader can still replay it from the buffer.
             session.touch();
+            // `run_turn` logged the error with the turn id.
+            self.wake_error_logged.store(
+                matches!(result, RunResult::Error(_)),
+                std::sync::atomic::Ordering::SeqCst,
+            );
             result
         })
     }
@@ -151,7 +159,16 @@ impl TurnHost for ServeHost {
         self.server.bump_status();
     }
 
+    /// Logs a failure that has no turn: a wake check that failed or a wake
+    /// turn that failed before it began. A failure inside a wake turn is
+    /// already logged as `turn_error`.
     fn wake_failed(&self, error: &str) {
+        if self
+            .wake_error_logged
+            .swap(false, std::sync::atomic::Ordering::SeqCst)
+        {
+            return;
+        }
         self.server
             .log
             .error("wake_turn_error", &[("error", error.to_string())]);
@@ -191,6 +208,7 @@ impl Server {
         let host = Arc::new(ServeHost {
             server: Arc::clone(self),
             session: Arc::downgrade(session),
+            wake_error_logged: std::sync::atomic::AtomicBool::new(false),
         });
         let scheduler =
             TurnScheduler::open(Arc::clone(&session.ctrl), host, self.cancel.child_token());

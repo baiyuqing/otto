@@ -359,7 +359,7 @@ none) and implements `TurnHost`:
 | `run_wake(wake, cancel)` | Runs the admitted `WakeOperation` to its end. Dropping the operation without running it releases its claim. |
 | `discarded(handle, reason)` | An item ended without running (`Discard::Cancelled` or `Discard::Closed`). End its turn object or reply. |
 | `changed()` | The scheduler's state changed. Take no lock the frontend holds while it calls the scheduler. |
-| `wake_failed(error)` | Log a wake check or wake turn failure. The text is already redacted. |
+| `wake_failed(error)` | Log a wake check or wake turn failure. The text is already redacted. `otto serve` logs `wake_turn_error` only for a failure with no turn (a check that failed, or a wake that failed before its turn began). A failure inside a wake turn is logged once, as `turn_error`. |
 
 `run_queued` and `run_wake` return boxed futures so the driver task's own future
 stays small. The frontend also maps `ScheduleError` (`Closed`, `Busy`,

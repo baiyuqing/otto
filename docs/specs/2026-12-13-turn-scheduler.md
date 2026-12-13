@@ -142,7 +142,7 @@ pub trait TurnHost: Send + Sync + 'static {
     fn discarded(&self, handle: Self::Handle, reason: Discard);
     /// Scheduler state changed (serve bumps its status version).
     fn changed(&self);
-    /// A wake check or wake turn failed (serve logs `wake_turn_error`).
+    /// A wake check or wake turn failed (serve logs `wake_turn_error` unless the turn already logged `turn_error`).
     fn wake_failed(&self, error: &str);
 }
 

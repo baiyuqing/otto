@@ -160,6 +160,10 @@ async fn a_failed_wake_is_retried_after_five_seconds() {
         1,
         "the first wake failed"
     );
+    assert!(
+        log_lines(&harness, "turn_error").is_empty(),
+        "no turn existed to log"
+    );
 
     tokio::time::advance(Duration::from_secs(4)).await;
     for _ in 0..50 {
@@ -174,6 +178,35 @@ async fn a_failed_wake_is_retried_after_five_seconds() {
     let turn = session.current_turn().expect("retried wake turn");
     harness.wait_turn_done(&id, &turn.id).await;
     assert_eq!(turn.summary().status, turn::TURN_OK);
+}
+
+/// A wake turn that fails inside the turn is logged once, as `turn_error`
+/// with the turn id. `wake_turn_error` is for a failure before any turn exists.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_wake_turn_that_fails_inside_the_turn_is_logged_once() {
+    let (harness, tasks) = wake_harness(Script {
+        error: Some("provider unavailable".to_string()),
+        ..Script::default()
+    });
+    let id = harness.create().await;
+    tasks.notifications().push(notification());
+    wait_for_calls(&harness, 1).await;
+    let session = harness.server.lookup(&id).expect("session");
+    let turn = session.current_turn().expect("wake turn");
+    let done = harness.wait_turn_done(&id, &turn.id).await;
+    assert_eq!(done["status"], turn::TURN_ERROR, "{done}");
+
+    let turn_errors = wait_log_lines(&harness, "turn_error").await;
+    assert_eq!(turn_errors.len(), 1, "{}", harness.logged());
+    assert!(turn_errors[0].contains(&turn.id), "{}", turn_errors[0]);
+    // The scheduler reports the failure to the host right after the turn
+    // ends, well inside this wait. The retry comes 5 s later.
+    tokio::time::sleep(Duration::from_millis(300)).await;
+    assert!(
+        log_lines(&harness, "wake_turn_error").is_empty(),
+        "{}",
+        harness.logged()
+    );
 }
 
 /// D9: a wake turn that cannot resume the interrupted turn any more is

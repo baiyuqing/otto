@@ -53,6 +53,10 @@ See the [user manual](docs/user-manual.md) for current behavior and the
     info, so they are not in the connector log by default. They can hold paths
     and prompt fragments. The last 20 lines are still logged at warn level when
     the agent exits during a turn.
+  - A token that Telegram rejects while the connector runs (HTTP 401 or 404 from
+    `getUpdates`, for example after the token is revoked) now ends `otto-connect`
+    with status 1 and a message that names the condition. It used to retry every
+    30 s without end and never exit.
 - ACP: queued prompts that `session/load` restores now run when the token
   budget withholds the wake turn. They used to wait indefinitely.
 - ACP: `session/load` restores every saved queued prompt. Before, prompts

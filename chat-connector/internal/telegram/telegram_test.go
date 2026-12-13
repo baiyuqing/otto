@@ -335,6 +335,38 @@ func TestRejectedTokenStopsRun(t *testing.T) {
 	}
 }
 
+// A 401 or 404 from getUpdates after a successful getMe, as after the token
+// is revoked, ends Run with an error that names the condition and not the
+// token. Other statuses keep being retried (TestRetriesTransientFailures).
+func TestRejectedTokenWhilePollingStopsRun(t *testing.T) {
+	for _, code := range []int{401, 404} {
+		api := newAPI(t, func(method string, _ map[string]any) resp {
+			if method == "getMe" {
+				return okR(map[string]any{"id": 99, "is_bot": true, "username": "OttoBot"})
+			}
+			return errR(code, "Unauthorized for bot"+testToken, 0)
+		})
+		store, _ := openStore(t)
+		done := make(chan error, 1)
+		go func() { done <- newBot(api, store).Run(context.Background(), func(bridge.Message) {}) }()
+		var err error
+		select {
+		case err = <-done:
+		case <-time.After(10 * time.Second):
+			t.Fatalf("code %d: Run did not return", code)
+		}
+		if err == nil || !strings.Contains(err.Error(), "rejected the bot token while polling") {
+			t.Fatalf("code %d: err = %v", code, err)
+		}
+		if strings.Contains(err.Error(), testToken) {
+			t.Errorf("code %d: error contains token: %v", code, err)
+		}
+		if n := len(api.byMethod("getUpdates")); n != 1 {
+			t.Errorf("code %d: getUpdates called %d times, want 1", code, n)
+		}
+	}
+}
+
 func TestRetriesTransientFailures(t *testing.T) {
 	var mu sync.Mutex
 	meCalls := 0

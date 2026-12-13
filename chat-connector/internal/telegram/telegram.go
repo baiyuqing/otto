@@ -278,7 +278,9 @@ func (b *Bot) syncCommands(ctx context.Context) {
 }
 
 // Run identifies the bot with getMe, then polls getUpdates until ctx ends.
-// It returns an error only when getMe is rejected with 401 or 404.
+// It returns an error only when getMe or getUpdates is rejected with 401 or
+// 404: Telegram answers that for a token it does not accept, which includes
+// a token revoked while the bot runs, and retrying cannot change it.
 func (b *Bot) Run(ctx context.Context, deliver func(bridge.Message)) error {
 	var me user
 	delay := b.backoffMin
@@ -290,8 +292,7 @@ func (b *Bot) Run(ctx context.Context, deliver func(bridge.Message)) error {
 		if ctx.Err() != nil {
 			return nil
 		}
-		var ae *apiError
-		if errors.As(err, &ae) && (ae.Code == 401 || ae.Code == 404) {
+		if tokenRejected(err) {
 			return fmt.Errorf("telegram rejected the bot token: %w", err)
 		}
 		slog.Warn("telegram getMe failed", "err", err)
@@ -320,6 +321,9 @@ func (b *Bot) Run(ctx context.Context, deliver func(bridge.Message)) error {
 		if err != nil {
 			if ctx.Err() != nil {
 				return nil
+			}
+			if tokenRejected(err) {
+				return fmt.Errorf("telegram rejected the bot token while polling for updates (revoked or invalid): %w", err)
 			}
 			var ae *apiError
 			if errors.As(err, &ae) && ae.Code == http.StatusConflict {
@@ -352,6 +356,13 @@ func (b *Bot) Run(ctx context.Context, deliver func(bridge.Message)) error {
 		}
 	}
 	return nil
+}
+
+// tokenRejected reports whether err is a Bot API answer of 401 or 404, which
+// Telegram gives for a token that is revoked or was never valid.
+func tokenRejected(err error) bool {
+	var ae *apiError
+	return errors.As(err, &ae) && (ae.Code == http.StatusUnauthorized || ae.Code == http.StatusNotFound)
 }
 
 // normalize converts a Bot API message to a bridge.Message. ok is false for

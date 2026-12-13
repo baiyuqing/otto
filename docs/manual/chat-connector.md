@@ -274,7 +274,7 @@ Any other text, including other words starting with `/`, is a prompt.
 | `/context` | Sent to Otto as a prompt; `otto acp` replies with the token counts of the next request, part by part. It waits in the chat's queue like any prompt. |
 | `/model` | Answered by `otto-connect`: it posts the models from the local `~/.config/otto/config.toml` (`[providers.<name>.models]`), one line each as `provider/model_id`, plus one button per model. Choosing a button switches the conversation exactly as `/model <provider>/<model_id>` does. On a platform without buttons the same list is posted as text. It makes no model request. The list covers the user configuration only (a workspace's `.otto/config.toml` is not read), and it marks the configured `default_model`, not the session's current one. |
 | `/model <provider>/<model_id>` | Sent to Otto as a prompt; `otto acp` rebuilds this session on the named model, replies "Switched to model …", and leaves the configuration file and every other session unchanged. It works whether the connector runs `otto acp` or `otto acp --attach`, uses no model request, and is therefore the way to move off a model whose quota is exhausted. An unknown selector answers with an error. |
-| `/allow` | Answers the pending permission request with its allow option. The option is `allow_once` when the request offers one. When the request offers only `allow_always` (Otto's sandbox read access request), `/allow` selects it and the approval is permanent. See [Permission requests](#permission-requests). |
+| `/allow` | Answers the pending permission request with its allow option. The option is `allow_once` when the request offers one. When the request offers only `allow_always` (Otto's sandbox read access request), `/allow` selects it and the approval is permanent. In a group or supergroup, a bare `/allow` decides nothing: use the button or `/allow <id>`. See [Permission requests](#permission-requests). |
 | `/deny` | Answers the pending permission request with Deny. |
 | `/sessions` | Lists the 10 newest sessions of the workspace, one per line: `*` for the chat's session or a space, the first 8 characters of the id, the last change as `YYYY-MM-DD HH:MM` (`-` when unknown), and the title (`(untitled)` when empty). With none: "No sessions." |
 | `/use <id>` | Binds the chat to a session and loads it. `<id>` is a full session id, or a prefix of at least 4 characters of a session that `session/list` returns (the newest 20). Reply: "Using session `<id>`: `<title>`". |
@@ -357,6 +357,13 @@ keyboard). The first button click or `/allow` or
 `/deny` from an admitted sender in that chat answers it once. Buttons are bound
 to that request; old cards cannot answer a newer request. After a decision,
 cancellation, or expiry, the connector replaces the buttons with the final status.
+The card shows the request id on its "Request:" line. In a private chat, a
+bare `/allow` answers the pending request. In a group or supergroup, a bare
+`/allow` gets "In a group, /allow needs a request id" and decides nothing,
+because it would answer whichever request is pending when it is read. Use the
+button or `/allow <id>` with the id from the "Request:" line. `/deny` needs no
+id. Admitted senders are still all allowed to decide.
+
 If the request offers only an `allow_always` option, the card says "This
 approval is permanent." and names that option's title, the allow button is
 labelled **Allow always**, and the final status reads "Approved (always)."

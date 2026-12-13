@@ -145,3 +145,66 @@ func TestAllowCommandOnAlwaysOnlyRequestSaysPermanent(t *testing.T) {
 		t.Fatalf("agent outcomes = %q", got)
 	}
 }
+
+func (h *harness) sayInGroup(text string) {
+	m := h.msg("c1", "u1", text)
+	m.Group = true
+	h.plat.deliver(m)
+}
+
+// In a group a bare /allow decides nothing and names the id to use. /allow
+// with the request id from the card works, and /deny stays bare.
+func TestGroupBareAllowIsRefused(t *testing.T) {
+	t.Parallel()
+	h := newHarness(t, setup{})
+	h.sayInGroup("perm:rm -rf build")
+	card := h.waitSent(1)[0]
+	id := h.plat.approvalID()
+	if !strings.Contains(card, "Request: "+id) || !strings.Contains(card, "/allow "+id) {
+		t.Fatalf("card does not show the id for /allow <id>: %q", card)
+	}
+	h.sayInGroup("/allow")
+	got := h.waitSent(2)
+	if !strings.Contains(got[1], "In a group") || !strings.Contains(got[1], "/allow <id>") || !strings.Contains(got[1], `"Request:" line`) {
+		t.Fatalf("refusal = %q", got[1])
+	}
+	settle()
+	if calls := h.calls("perm:"); len(calls) != 0 {
+		t.Fatalf("bare /allow in a group reached the agent: %q", calls)
+	}
+	h.sayInGroup("/allow wrong-id")
+	settle()
+	if calls := h.calls("perm:"); len(calls) != 0 {
+		t.Fatalf("/allow with a wrong id answered the request: %q", calls)
+	}
+	h.sayInGroup("/allow " + id)
+	h.waitCall("perm:")
+	if calls := h.calls("perm:"); len(calls) != 1 || calls[0] != "perm:allow_once" {
+		t.Fatalf("agent outcomes = %q", calls)
+	}
+}
+
+func TestGroupBareDenyStillWorks(t *testing.T) {
+	t.Parallel()
+	h := newHarness(t, setup{})
+	h.sayInGroup("perm:ls")
+	h.waitSent(1)
+	h.sayInGroup("/deny")
+	h.waitCall("perm:")
+	if calls := h.calls("perm:"); len(calls) != 1 || calls[0] != "perm:reject_once" {
+		t.Fatalf("agent outcomes = %q", calls)
+	}
+}
+
+// A private chat keeps bare /allow.
+func TestPrivateBareAllowWorks(t *testing.T) {
+	t.Parallel()
+	h := newHarness(t, setup{})
+	h.say("perm:ls")
+	h.waitSent(1)
+	h.say("/allow")
+	h.waitCall("perm:")
+	if calls := h.calls("perm:"); len(calls) != 1 || calls[0] != "perm:allow_once" {
+		t.Fatalf("agent outcomes = %q", calls)
+	}
+}

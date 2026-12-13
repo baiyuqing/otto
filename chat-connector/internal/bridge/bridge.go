@@ -337,6 +337,13 @@ func (b *Bridge) deliver(m Message) {
 		return
 	}
 	text := strings.TrimSpace(m.Text)
+	if m.Group && text == "/allow" {
+		// A bare /allow typed earlier, or by another member, would answer
+		// whichever request is pending now. In a group the sender names it.
+		c.notify(m.MessageID, "In a group, /allow needs a request id, so it cannot approve a different request than the one you saw. "+
+			"Use the approval message's button, or send /allow <id>. The id is on the \"Request:\" line of the approval message.")
+		return
+	}
 	if arg, ok := commandArg(text, "auto"); ok {
 		c.cmdAuto(m, arg)
 		return
@@ -357,6 +364,11 @@ func (b *Bridge) deliver(m Message) {
 				return
 			}
 		}
+	}
+	if cmd, id, ok := strings.Cut(text, " "); ok && (cmd == "/allow" || cmd == "/deny") && c.pendingPermission(strings.TrimSpace(id)) {
+		m.ApprovalID = strings.TrimSpace(id)
+		c.cmdDecide(m, cmd == "/allow")
+		return
 	}
 	switch text {
 	case "/new":

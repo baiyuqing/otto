@@ -97,6 +97,14 @@ func (c *chat) cmdQueue(m Message, prompt string) {
 	}
 }
 
+// pendingPermission reports whether id is the id of the chat's pending
+// permission request.
+func (c *chat) pendingPermission(id string) bool {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return c.perm != nil && c.perm.id == id
+}
+
 func (c *chat) cmdDecide(m Message, ok bool) {
 	c.mu.Lock()
 	perm := c.perm
@@ -167,13 +175,13 @@ func (c *chat) askPermission(ctx context.Context, req acp.RequestPermissionReque
 	if req.ToolCall.Title != nil {
 		title = *req.ToolCall.Title
 	}
-	text := title
+	text := title + "\n\nRequest: " + perm.id
 	approveLabel, approvedStatus := "Approve", "Approved."
 	if always {
 		approveLabel, approvedStatus = "Allow always", "Approved (always)."
 		text += fmt.Sprintf("\n\nThis approval is permanent. Allow always selects the option %q.", allowOpt.Name)
 	}
-	text += "\n\nReply /allow or /deny"
+	text += "\n\nReply /allow or /deny. In a group, reply /allow " + perm.id + "."
 	status := "Denied / expired."
 	if p, ok := c.p.(ApprovalPlatform); ok {
 		finish, err := p.SendApproval(ctx, c.id, perm.id, text, approveLabel)

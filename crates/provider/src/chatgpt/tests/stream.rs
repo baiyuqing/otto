@@ -357,7 +357,7 @@ async fn test_read_timeout_preserves_endpoint_rejection() {
 async fn an_unusable_token_source_reports_a_fixed_authorization_error() {
     // A refresh that cannot reach its endpoint, and a token source that
     // holds no access token, are the two ways the token source fails.
-    let unreachable = crate::auth::oauth::Endpoint {
+    let unreachable = otto_auth::oauth::Endpoint {
         authorize_url: "http://127.0.0.1:1/authorize".to_owned(),
         token_url: "http://127.0.0.1:1/token".to_owned(),
     };
@@ -366,7 +366,7 @@ async fn an_unusable_token_source_reports_a_fixed_authorization_error() {
         Credentials {
             access_token: "access-secret".to_owned(),
             refresh_token: "refresh-secret".to_owned(),
-            expiry: crate::auth::expiry("2000-01-01T00:00:00Z"),
+            expiry: otto_auth::expiry("2000-01-01T00:00:00Z"),
             ..Credentials::default()
         },
         std::path::PathBuf::from("/nonexistent/chatgpt.json"),

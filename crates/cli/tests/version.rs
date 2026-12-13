@@ -118,6 +118,7 @@ fn release_version_is_consistent_across_files() {
         "otto-events",
         "otto-transcript-view",
         "otto-sandbox",
+        "otto-auth",
         "otto-provider",
         "otto-http-transport",
         "otto-log",

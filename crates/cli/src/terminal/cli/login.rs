@@ -15,8 +15,8 @@ use std::sync::Mutex;
 
 use tokio_util::sync::CancellationToken;
 
-use otto_provider::auth::service::Service;
-use otto_provider::auth::{self, AuthError};
+use otto_auth::service::Service;
+use otto_auth::{self as auth, AuthError};
 
 use super::controller::Controller;
 use super::repl::Error as ReplError;
@@ -37,7 +37,7 @@ const NOT_SIGNED_IN: &str = "Not signed in to ChatGPT.";
 const REPL_SIGNED_IN: &str = "Signed in to ChatGPT. Restart Otto to use the new credentials.";
 const LOGIN_USAGE: &str = "usage: /login [status]";
 
-pub use otto_provider::auth::capture_auth_credentials;
+pub use otto_auth::capture_auth_credentials;
 
 /// Records what the browser launcher was asked to open. A compile-time seam is
 /// used so no test can reach `/usr/bin/open`.
@@ -284,8 +284,8 @@ pub(crate) async fn repl_logout(
 mod tests {
     use super::*;
     use otto_application::fixtures;
-    use otto_provider::auth::Credentials;
-    use otto_provider::auth::login::{LoginError, Opener};
+    use otto_auth::Credentials;
+    use otto_auth::login::{LoginError, Opener};
     use otto_redact::safetext::MAX_DYNAMIC_VALUE_BYTES;
     use std::sync::{Arc, Mutex as StdMutex};
 

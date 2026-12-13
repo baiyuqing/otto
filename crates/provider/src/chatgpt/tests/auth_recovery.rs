@@ -7,7 +7,7 @@ async fn rejected_token_source(
     credentials_path: std::path::PathBuf,
 ) -> TokenSource {
     TokenSource::with_endpoint(
-        crate::auth::oauth::Endpoint {
+        otto_auth::oauth::Endpoint {
             authorize_url: format!("{}/authorize", endpoint.url),
             token_url: format!("{}/token", endpoint.url),
         },
@@ -156,7 +156,7 @@ async fn endpoint_rejection_prevents_refresh_network_and_credential_writes() {
     let directory = tempfile::tempdir().unwrap();
     let path = directory.path().join("credentials.json");
     let tokens = TokenSource::with_endpoint(
-        crate::auth::oauth::Endpoint {
+        otto_auth::oauth::Endpoint {
             authorize_url: format!("{}/authorize", server.url),
             token_url: format!("{}/token", server.url),
         },

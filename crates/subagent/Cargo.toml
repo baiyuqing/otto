@@ -52,6 +52,7 @@ futures-util.workspace = true
 otto-session = { workspace = true, features = ["test-support"] }
 otto-usage = { workspace = true, features = ["test-support"] }
 otto-faults.workspace = true
+otto-auth.workspace = true
 otto-provider.workspace = true
 url.workspace = true
 otto-tool = { workspace = true, features = ["test-support"] }

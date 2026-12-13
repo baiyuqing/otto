@@ -34,10 +34,10 @@ use std::collections::HashMap;
 use std::path::PathBuf;
 use std::time::Duration;
 
-use crate::auth::token::TokenSource;
 use crate::codec::openairesponses::protocol::{build_request_with, serialized_request_size_with};
 use crate::codec::openairesponses::stream::{StreamAssembler, StreamError};
 use futures_util::TryStreamExt;
+use otto_auth::token::TokenSource;
 use otto_core::model::{EffectCertainty, Message, OperationStopReason};
 use otto_core::operation::OperationControl;
 use otto_core::provider::{
@@ -260,7 +260,7 @@ impl Client {
         }
         super::catalog::controlled(cancel, async {
             let credentials = self.tokens.token(cancel).await.map_err(|error| {
-                if matches!(error, crate::auth::AuthError::Cancelled) {
+                if matches!(error, otto_auth::AuthError::Cancelled) {
                     ProviderError::Cancelled
                 } else {
                     super::catalog::failure(AUTHORIZATION_FAILED)

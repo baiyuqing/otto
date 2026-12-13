@@ -39,10 +39,21 @@ pub struct TokenSource {
 
 impl TokenSource {
     pub fn new(credentials: Credentials, path: PathBuf, base: CancellationToken) -> Self {
-        Self::with_endpoint(Endpoint::production(), credentials, path, base)
+        Self::from_endpoint(Endpoint::production(), credentials, path, base)
     }
 
-    pub(crate) fn with_endpoint(
+    /// A source that refreshes against `endpoint`; tests point it at a local server.
+    #[cfg(any(test, feature = "test-support"))]
+    pub fn with_endpoint(
+        endpoint: Endpoint,
+        credentials: Credentials,
+        path: PathBuf,
+        base: CancellationToken,
+    ) -> Self {
+        Self::from_endpoint(endpoint, credentials, path, base)
+    }
+
+    fn from_endpoint(
         endpoint: Endpoint,
         credentials: Credentials,
         path: PathBuf,
@@ -72,7 +83,7 @@ impl TokenSource {
     ///
     /// A concurrent caller that already rotated the token wins and its current
     /// credentials are returned without another refresh.
-    pub(crate) async fn refresh_rejected(
+    pub async fn refresh_rejected(
         &self,
         rejected_access_token: &str,
         cancel: &CancellationToken,
@@ -193,7 +204,7 @@ mod tests {
     use std::time::Duration;
 
     use super::*;
-    use crate::auth::{MAX_CREDENTIAL_FILE_BYTES, expiry, go_time, load};
+    use crate::{MAX_CREDENTIAL_FILE_BYTES, expiry, go_time, load};
     use otto_faults::http::{
         self as testserver, json_response, redirect_response, status_response,
     };
@@ -649,7 +660,7 @@ mod tests {
         let logging_out = {
             let path = path.clone();
             tokio::spawn(async move {
-                crate::auth::service::Service::new(path)
+                crate::service::Service::new(path)
                     .logout(&CancellationToken::new())
                     .await
             })
@@ -676,7 +687,7 @@ mod tests {
             || Ok(rotated_token("access-new")),
         );
         assert!(
-            crate::auth::service::Service::new(path.clone())
+            crate::service::Service::new(path.clone())
                 .logout(&CancellationToken::new())
                 .await
                 .unwrap()

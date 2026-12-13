@@ -219,10 +219,10 @@ async fn a_chatgpt_runtime_registers_catalog_discovery_without_manual_models() {
         .join("chatgpt.json")
         .to_string_lossy()
         .into_owned();
-    shared.auth_credentials = otto_provider::auth::Credentials {
+    shared.auth_credentials = otto_auth::Credentials {
         account_id: "acct".into(),
         access_token: "tok".into(),
-        ..otto_provider::auth::Credentials::default()
+        ..otto_auth::Credentials::default()
     };
     let mut runtime = runtime();
     runtime.provider_type = otto_config::PROVIDER_CHATGPT.to_string();

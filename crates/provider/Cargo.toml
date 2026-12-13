@@ -15,18 +15,17 @@ workspace = true
 test-support = []
 
 [dependencies]
+otto-auth.workspace = true
 otto-config.workspace = true
 otto-core.workspace = true
 otto-model-catalog.workspace = true
 otto-redact.workspace = true
 otto-http-transport.workspace = true
-otto-random.workspace = true
 async-trait.workspace = true
 base64.workspace = true
 chrono = { workspace = true, features = ["clock", "std"] }
 futures-util.workspace = true
 hex.workspace = true
-nix.workspace = true
 regex.workspace = true
 reqwest.workspace = true
 serde.workspace = true
@@ -37,6 +36,8 @@ tokio = { workspace = true, features = ["rt-multi-thread", "macros", "io-util", 
 tokio-util.workspace = true
 
 [dev-dependencies]
+# `TokenSource::with_endpoint` and `expiry` for the ChatGPT client tests.
+otto-auth = { workspace = true, features = ["test-support"] }
 otto-transcript.workspace = true
 # Loopback origin servers for the client tests.
 otto-faults.workspace = true

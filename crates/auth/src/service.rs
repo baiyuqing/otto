@@ -111,7 +111,7 @@ impl Service {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::auth::load;
+    use crate::load;
 
     #[tokio::test]
     async fn a_flow_failure_is_reported_as_a_bare_login_failure() {

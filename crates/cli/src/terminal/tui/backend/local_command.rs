@@ -234,7 +234,7 @@ pub(super) async fn local_command(c: Arc<Controller>, command: Command) -> Resul
             if auth_path.is_empty() {
                 return Err("sign-out is unavailable".into());
             }
-            let removed = otto_provider::auth::service::Service::new(auth_path.into())
+            let removed = otto_auth::service::Service::new(auth_path.into())
                 .logout(&CancellationToken::new())
                 .await
                 .map_err(|error| error.to_string())?;

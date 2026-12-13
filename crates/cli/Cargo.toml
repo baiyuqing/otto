@@ -41,7 +41,7 @@ otto-fs.workspace = true
 otto-process.workspace = true
 otto-random.workspace = true
 hex.workspace = true
-otto-provider.workspace = true
+otto-auth.workspace = true
 otto-sandbox.workspace = true
 otto-workspace.workspace = true
 otto-session.workspace = true
@@ -97,6 +97,8 @@ objc2-foundation = { version = "=0.3.2", default-features = false, features = ["
 image = { version = "=0.25.10", default-features = false, features = ["tiff"] }
 
 [dev-dependencies]
+# `Service::with_flow` stubs the sign-in flow in the login tests.
+otto-auth = { workspace = true, features = ["test-support"] }
 # The scripted HTTP origin server for the binary tests.
 otto-faults.workspace = true
 otto-http-transport.workspace = true

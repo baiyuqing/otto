@@ -45,6 +45,7 @@ serde_json.workspace = true
 thiserror.workspace = true
 
 [dev-dependencies]
+otto-auth.workspace = true
 otto-session = { workspace = true, features = ["test-support"] }
 otto-config-store = { workspace = true, features = ["test-support"] }
 otto-faults.workspace = true

@@ -62,7 +62,7 @@ pub fn store(path: &Path, identity: String, catalog: &ModelCatalog) {
     };
     if let Ok(bytes) = serde_json::to_vec(&entry) {
         // The shared auth writer supplies atomic replacement and mode 0600.
-        let _ = crate::auth::write_secret_file(path, &bytes);
+        let _ = otto_auth::write_secret_file(path, &bytes);
     }
 }
 

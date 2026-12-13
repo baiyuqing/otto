@@ -316,7 +316,7 @@ pub struct Shared {
     /// The captured `~/.otto/auth/chatgpt.json`.
     pub auth_path: String,
     /// The captured credentials, valid only when loaded is true.
-    pub auth_credentials: otto_provider::auth::Credentials,
+    pub auth_credentials: otto_auth::Credentials,
     pub auth_credentials_loaded: bool,
     /// Process-wide append-only token usage storage. `None` keeps usage
     /// collection from affecting an otherwise usable runtime.
@@ -610,20 +610,20 @@ pub fn validate_session_workspace(session_workspace: &str, workspace: &str) -> R
 /// The ChatGPT provider client for the signed-in credentials at `path`.
 fn chatgpt_client(
     path: &str,
-    credentials: &otto_provider::auth::Credentials,
+    credentials: &otto_auth::Credentials,
     loaded: bool,
 ) -> Result<otto_provider::chatgpt::Client, String> {
     if !loaded {
-        return Err(otto_provider::auth::AuthError::NoCredentials.to_string());
+        return Err(otto_auth::AuthError::NoCredentials.to_string());
     }
     let path = path.trim();
     if path.is_empty() {
-        return Err(otto_provider::auth::AuthError::CredentialsUnavailable.to_string());
+        return Err(otto_auth::AuthError::CredentialsUnavailable.to_string());
     }
     // `build_runner` has no token to pass, so the source gets a fresh
     // never-cancelled base and every request still aborts on the per-call token
     // the agent hands `Provider::complete`.
-    let tokens = otto_provider::auth::token::TokenSource::new(
+    let tokens = otto_auth::token::TokenSource::new(
         credentials.clone(),
         std::path::PathBuf::from(path),
         tokio_util::sync::CancellationToken::new(),

@@ -1984,6 +1984,7 @@ dependencies = [
  "otto-agent",
  "otto-application",
  "otto-approval",
+ "otto-auth",
  "otto-config",
  "otto-config-store",
  "otto-core",
@@ -2047,6 +2048,28 @@ dependencies = [
 ]
 
 [[package]]
+name = "otto-auth"
+version = "0.5.0"
+dependencies = [
+ "base64",
+ "chrono",
+ "nix",
+ "otto-faults",
+ "otto-http-transport",
+ "otto-random",
+ "otto-redact",
+ "reqwest",
+ "serde",
+ "serde_json",
+ "sha2",
+ "tempfile",
+ "thiserror",
+ "tokio",
+ "tokio-util",
+ "url",
+]
+
+[[package]]
 name = "otto-cli"
 version = "0.5.0"
 dependencies = [
@@ -2065,6 +2088,7 @@ dependencies = [
  "otto-agent",
  "otto-application",
  "otto-approval",
+ "otto-auth",
  "otto-config",
  "otto-config-store",
  "otto-core",
@@ -2080,7 +2104,6 @@ dependencies = [
  "otto-log",
  "otto-mcp",
  "otto-process",
- "otto-provider",
  "otto-random",
  "otto-redact",
  "otto-sandbox",
@@ -2375,11 +2398,11 @@ dependencies = [
  "futures-util",
  "nix",
  "otto-approval",
+ "otto-auth",
  "otto-core",
  "otto-faults",
  "otto-http-transport",
  "otto-process",
- "otto-provider",
  "otto-redact",
  "otto-tool",
  "reqwest",
@@ -2413,14 +2436,13 @@ dependencies = [
  "chrono",
  "futures-util",
  "hex",
- "nix",
  "otto-agent",
+ "otto-auth",
  "otto-config",
  "otto-core",
  "otto-faults",
  "otto-http-transport",
  "otto-model-catalog",
- "otto-random",
  "otto-redact",
  "otto-transcript",
  "regex",
@@ -2527,6 +2549,7 @@ dependencies = [
  "nix",
  "otto-agent",
  "otto-approval",
+ "otto-auth",
  "otto-config",
  "otto-core",
  "otto-deadline",
@@ -2569,6 +2592,7 @@ dependencies = [
  "libc",
  "nix",
  "otto-approval",
+ "otto-auth",
  "otto-config",
  "otto-config-store",
  "otto-core",

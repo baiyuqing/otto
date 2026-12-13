@@ -342,8 +342,8 @@ pub fn status_line(path: &Path) -> (String, bool) {
     }
 }
 
-#[cfg(test)]
-pub(crate) fn expiry(text: &str) -> DateTime<FixedOffset> {
+#[cfg(any(test, feature = "test-support"))]
+pub fn expiry(text: &str) -> DateTime<FixedOffset> {
     DateTime::parse_from_rfc3339(text).expect("valid RFC 3339 timestamp")
 }
 

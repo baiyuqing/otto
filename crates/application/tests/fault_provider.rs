@@ -12,13 +12,13 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::Duration;
 
+use otto_auth::Credentials;
+use otto_auth::token::TokenSource;
 use otto_core::model::{EffectCertainty, OperationDisposition, OperationStopReason};
 use otto_core::operation::OperationControl;
 use otto_core::provider::{Provider, ProviderError, ProviderSettlement, Request, StreamEvent};
 use otto_deadline::{Control, Deadline};
 use otto_faults::http::{self, Script, Server, Step};
-use otto_provider::auth::Credentials;
-use otto_provider::auth::token::TokenSource;
 use otto_provider::{chatgpt, openaicompat};
 use tokio_util::sync::CancellationToken;
 

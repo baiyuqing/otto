@@ -36,6 +36,7 @@ const LAYERS: &[(&str, u8)] = &[
     ("otto-turn-limits", 1),
     ("otto-workspace", 1),
     ("otto-agent", 2),
+    ("otto-auth", 2),
     ("otto-config", 2),
     ("otto-log", 2),
     ("otto-sandbox", 2),

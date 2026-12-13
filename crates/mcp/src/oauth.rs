@@ -2,7 +2,7 @@
 //! registration, the PKCE authorization code flow, and the on-disk token
 //! store.
 //!
-//! Reuses `otto_provider::auth`'s PKCE primitives, loopback callback listener, and
+//! Reuses `otto_auth`'s PKCE primitives, loopback callback listener, and
 //! atomic secret-file writer rather than duplicating them; the pieces that
 //! differ from the ChatGPT sign-in flow are discovery (RFC 9728 protected
 //! resource metadata, RFC 8414 authorization server metadata, RFC 7591
@@ -26,7 +26,7 @@ use chrono::{DateTime, FixedOffset, Utc};
 use serde::{Deserialize, Serialize};
 use tokio_util::sync::CancellationToken;
 
-use otto_provider::auth;
+use otto_auth as auth;
 
 use super::{BearerSource, CallError};
 

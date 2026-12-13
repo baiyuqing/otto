@@ -227,7 +227,7 @@ async fn write_browser_message(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::auth::claims::fake_id_token;
+    use crate::claims::fake_id_token;
     use otto_faults::http::{self as testserver, json_response, redirect_response};
     use serde_json::json;
 

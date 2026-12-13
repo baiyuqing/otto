@@ -221,7 +221,7 @@ mod tests {
 
     #[tokio::test]
     async fn chatgpt_tool_lists_subscription_catalog_metadata() {
-        use otto_provider::auth::{Credentials, token::TokenSource};
+        use otto_auth::{Credentials, token::TokenSource};
         let base_url = serve(200, r#"{"models":[{"slug":"fixture-codex","input_modalities":["text"],"display_name":"Fixture model","supported_in_api":false}]}"#).await;
         let tokens = TokenSource::new(
             Credentials {

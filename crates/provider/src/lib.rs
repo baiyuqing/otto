@@ -3,10 +3,9 @@
 //! The neutral contract ([`otto_core::provider::Provider`]) lives in
 //! `otto-core`. This crate owns what talks to a model provider: the wire
 //! codecs (`codec`), the HTTP transport (connection settings, the retry
-//! policy, credential redaction), the model catalog, and the ChatGPT login
-//! and credential storage (`auth`).
+//! policy, credential redaction) and the model catalog. The ChatGPT sign-in
+//! flow and its credential storage are in `otto-auth`.
 
-pub mod auth;
 pub mod catalog;
 mod catalog_cache;
 pub mod chatgpt;

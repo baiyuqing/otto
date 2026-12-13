@@ -15,6 +15,7 @@ members = [
     "crates/random",
     "crates/workspace",
     "crates/sandbox",
+    "crates/auth",
     "crates/provider",
     "crates/tool",
     "crates/mcp",
@@ -80,7 +81,7 @@ getrandom = { version = "=0.3.4", default-features = false }
 hex = { version = "=0.4.3", default-features = false, features = ["alloc"] }
 zeroize = { version = "=1.9.1", default-features = false, features = ["alloc"] }
 # base64url for the OAuth PKCE challenge, the state parameter and the JWT
-# payload in `otto_provider::auth`. Already in the lock file as a transitive dependency.
+# payload in `otto_auth`. Already in the lock file as a transitive dependency.
 base64 = { version = "=0.23.1", default-features = false, features = ["std"] }
 # Native-only. nix gives the openat/readlinkat walk the workspace boundary needs
 # and the setpgid/killpg process-group control the sandbox drivers need.
@@ -137,6 +138,7 @@ otto-process = { path = "crates/process" }
 otto-random = { path = "crates/random" }
 otto-workspace = { path = "crates/workspace" }
 otto-sandbox = { path = "crates/sandbox" }
+otto-auth = { path = "crates/auth" }
 otto-provider = { path = "crates/provider" }
 otto-tool = { path = "crates/tool" }
 otto-mcp = { path = "crates/mcp" }

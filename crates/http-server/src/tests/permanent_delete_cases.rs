@@ -179,11 +179,16 @@ async fn permanent_delete_rejects_native_admission_pin_and_compaction_without_cl
     assert_eq!(erase(&harness, &id).await, StatusCode::CONFLICT);
     harness.server.unpin_session(&id);
     let compaction = session
-        .lock()
-        .begin_compaction(CancellationToken::new())
+        .scheduler()
+        .claim(otto_controller::turn_scheduler::ClaimRequest {
+            kind: otto_controller::turn_scheduler::ClaimKind::Compaction,
+            key: None,
+            input_id: None,
+            handle: None,
+        })
         .expect("idle session admits compaction");
     assert_eq!(erase(&harness, &id).await, StatusCode::CONFLICT);
-    assert!(session.lock().finish_compaction(compaction));
+    drop(compaction);
     assert!(session.ctrl.begin_operation().is_ok());
     assert!(PathBuf::from(session.ctrl.info().session_path).exists());
     assert_eq!(erase(&harness, &id).await, StatusCode::NO_CONTENT);
@@ -244,7 +249,7 @@ async fn permanent_delete_refuses_running_and_queued_turn_without_cancelling() {
     assert_eq!(erase(&harness, &id).await, StatusCode::CONFLICT);
     let session = harness.server.lookup(&id).expect("still open");
     assert!(!session.closed.is_cancelled());
-    assert!(session.lock().turn_running());
+    assert!(session.is_working());
     gate.cancel();
 }
 

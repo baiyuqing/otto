@@ -415,12 +415,17 @@ async fn a_session_that_became_busy_after_selection_is_not_removed() {
     let session = harness.server.lookup(&id).expect("session");
 
     let compaction = session
-        .lock()
-        .begin_compaction(CancellationToken::new())
+        .scheduler()
+        .claim(otto_controller::turn_scheduler::ClaimRequest {
+            kind: otto_controller::turn_scheduler::ClaimKind::Compaction,
+            key: None,
+            input_id: None,
+            handle: None,
+        })
         .expect("idle session admits compaction");
     assert!(!harness.server.remove_if_idle(&id, &session));
     assert!(harness.server.lookup(&id).is_some(), "busy session removed");
-    assert!(session.lock().finish_compaction(compaction));
+    drop(compaction);
 
     assert!(harness.server.pin_session(&id));
     assert!(!harness.server.remove_if_idle(&id, &session));
@@ -433,12 +438,19 @@ async fn a_session_that_became_busy_after_selection_is_not_removed() {
     assert!(harness.server.remove_if_idle(&id, &session));
     assert!(harness.server.lookup(&id).is_none());
     assert!(session.lock().is_closing());
-    assert!(
+    // The close that follows the removal closes the scheduler.
+    session.cancel_work();
+    assert!(matches!(
         session
-            .lock()
-            .begin_compaction(CancellationToken::new())
-            .is_none()
-    );
+            .scheduler()
+            .claim(otto_controller::turn_scheduler::ClaimRequest {
+                kind: otto_controller::turn_scheduler::ClaimKind::Compaction,
+                key: None,
+                input_id: None,
+                handle: None,
+            }),
+        Err(otto_controller::turn_scheduler::ScheduleError::Closed)
+    ));
     for queue in [false, true] {
         assert!(
             harness

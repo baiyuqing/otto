@@ -84,7 +84,7 @@ async fn retire(server: &Arc<Server>, id: &str, retirement: Retirement) -> Respo
     };
     // A turn that just ended can still be writing its last events; wait for
     // that, but not for a session that is working.
-    let working = session.lock().busy();
+    let working = session.is_working();
     if !working {
         session.events.settled(EVENT_LOG_SETTLE_TIMEOUT).await;
     }

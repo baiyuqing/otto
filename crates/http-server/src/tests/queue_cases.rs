@@ -137,7 +137,7 @@ async fn a_busy_session_refuses_a_turn_without_queue_and_the_seventeenth_with_it
     assert_eq!(refused.json()["error"]["code"], "turn_active");
 
     let mut held = vec![first];
-    for index in 0..MAX_QUEUED_TURNS {
+    for index in 0..otto_controller::turn_scheduler::MAX_QUEUED {
         let queued = post_turn(&harness, &id, &format!("q{index}"), true).await;
         assert_eq!(queued.status(), StatusCode::OK, "queued turn {index}");
         held.push(queued);
@@ -185,37 +185,41 @@ async fn cancelling_a_queued_turn_removes_it_and_ends_its_events() {
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn a_task_turn_does_not_start_while_a_turn_is_queued() {
+    use otto_controller::turn_scheduler::{ClaimKind, ClaimRequest};
     let (harness, tasks) = wake_harness(Script {
         deltas: vec!["ok".to_string()],
         ..Script::default()
     });
     let id = harness.create().await;
     let session = harness.server.lookup(&id).expect("session");
-    session.lock().queue.push_back(QueuedTurn {
-        input_provenance: None,
-        turn: Arc::new(Turn::new(
-            "q1".to_string(),
-            turn::TRIGGER_USER,
-            CancellationToken::new(),
-        )),
-        text: "x".to_string(),
-        image: None,
-        channel: None,
-        origin: None,
-        input_id: None,
-    });
-
+    // A compaction holds the session while a turn queues and a notification
+    // arrives.
+    let compaction = session
+        .scheduler()
+        .claim(ClaimRequest {
+            kind: ClaimKind::Compaction,
+            key: None,
+            input_id: None,
+            handle: None,
+        })
+        .expect("idle");
+    let queued = post_turn(&harness, &id, "queued", true).await;
+    assert_eq!(queued.status(), StatusCode::OK);
     tasks.notifications().push(notification());
-    harness.server.wake_turn(&session).await;
     tokio::time::sleep(Duration::from_millis(100)).await;
-
     assert!(harness.provider.roles().is_empty());
     assert!(session.current_turn().is_none());
 
-    // With the queue empty the same notification starts a wake turn.
-    session.lock().queue.clear();
-    harness.server.wake_turn(&session).await;
-    assert_eq!(harness.provider.roles(), vec![Role::Context]);
+    // The queued turn runs first. It delivers the notification itself, so no
+    // wake turn is needed.
+    drop(compaction);
+    let (_, last, status) = ends_of(SseReader::new(queued)).await;
+    assert_eq!((last.as_str(), status.as_str()), ("turn_end", "ok"));
+    assert_eq!(
+        session.current_turn().expect("turn").trigger,
+        turn::TRIGGER_USER
+    );
+    assert_eq!(harness.provider.texts(), ["queued"]);
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
@@ -250,25 +254,27 @@ async fn compact_answers_409_while_a_turn_is_running_with_a_queue() {
     assert_eq!(reply.json()["error"]["code"], "turn_active");
 }
 
-#[test]
-fn a_session_with_only_a_queued_turn_is_busy() {
-    let mut state = SessionState::default();
-    assert!(!state.busy());
-    let turn = Arc::new(Turn::new(
-        "t1".to_string(),
-        turn::TRIGGER_USER,
-        CancellationToken::new(),
-    ));
-    state.queue.push_back(QueuedTurn {
-        input_provenance: None,
-        turn,
-        text: "x".to_string(),
-        image: None,
-        channel: None,
-        origin: None,
-        input_id: None,
-    });
-    assert!(state.busy());
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_session_with_a_queued_turn_is_working_until_it_ends() {
+    use otto_controller::turn_scheduler::{ClaimKind, ClaimRequest};
+    let harness = Harness::new();
+    let id = harness.create().await;
+    let session = harness.server.lookup(&id).expect("session");
+    assert!(!session.is_working());
+    let compaction = session
+        .scheduler()
+        .claim(ClaimRequest {
+            kind: ClaimKind::Compaction,
+            key: None,
+            input_id: None,
+            handle: None,
+        })
+        .expect("idle");
+    let queued = post_turn(&harness, &id, "queued", true).await;
+    assert!(session.is_working());
+    drop(compaction);
+    assert!(session.is_working(), "the queued turn still waits or runs");
+    ends_of(SseReader::new(queued)).await;
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]

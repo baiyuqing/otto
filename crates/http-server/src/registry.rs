@@ -164,14 +164,15 @@ impl Server {
     pub(super) fn register(self: &Arc<Self>, ctrl: Controller) -> Arc<OpenSession> {
         let id = ctrl.info().session_id;
         let session = OpenSession::new(ctrl, self.event_settings.clone());
+        // The scheduler restores the saved queued turns and checks for pending
+        // notifications.
+        self.open_scheduler(&session);
         self.sessions
             .lock()
             .unwrap_or_else(|poison| poison.into_inner())
             .insert(id.clone(), Arc::clone(&session));
         self.forget_evicted(&id);
         self.status_changed.send_modify(|version| *version += 1);
-        self.restore_queued_turns(&session);
-        self.start_wake_loop(&session);
         session
     }
 
@@ -201,6 +202,11 @@ impl Server {
     /// marker and the journal itself.
     pub(super) async fn close_session(&self, session: &Arc<OpenSession>) -> Result<(), String> {
         session.cancel_work();
+        if let Some(scheduler) = session.scheduler.get() {
+            // The scheduler ends the turn it ran before the events are
+            // settled.
+            let _ = tokio::time::timeout(EVENT_LOG_SETTLE_TIMEOUT, scheduler.stopped()).await;
+        }
         session.events.settled(EVENT_LOG_SETTLE_TIMEOUT).await;
         session.ctrl.close_session().await
     }
@@ -296,7 +302,7 @@ impl Server {
     /// durable.
     pub(super) fn idle_session(&self, session: &OpenSession, state: &super::SessionState) -> bool {
         if state.is_closing()
-            || state.busy()
+            || session.is_working()
             || state.waiting.is_some()
             || session.pinned()
             || session.events.logging()

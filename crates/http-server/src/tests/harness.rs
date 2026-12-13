@@ -62,6 +62,9 @@ pub(super) struct HarnessOptions {
     pub(super) schedule: Option<Arc<dyn otto_schedule::ScheduleStore>>,
     /// Backs every session with a real session file instead of memory.
     pub(super) persistent: bool,
+    /// Gives every session this in-memory turn queue journal. The test seeds
+    /// it with saved prompts and sets its persist hook.
+    pub(super) queue_journal: Option<Arc<otto_core::mailbox::InMemoryMailbox>>,
     /// `[server].session_idle_timeout` for the harness's server, as the
     /// resolved runtime holds it. `None` (the default) never closes a
     /// session for being idle.
@@ -192,6 +195,7 @@ impl Harness {
             sandbox_control: options.sandbox_control,
             diff_runner: options.diff_runner,
             persistent: options.persistent,
+            queue_journal: options.queue_journal,
             create_calls: AtomicUsize::new(0),
             open_calls: AtomicUsize::new(0),
         });

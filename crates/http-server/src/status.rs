@@ -21,22 +21,28 @@ impl Server {
                 let (turn, turn_id, queued, approvals) = {
                     let state = session.lock();
                     let summary = state.last_turn().map(|turn| turn.summary());
+                    let scheduler = session.scheduler_snapshot();
                     // The running turn; else the newest, which is a queued
                     // one while a compaction holds the session.
                     let turn_id = match &summary {
                         Some(summary) if summary.status == turn::TURN_RUNNING => {
                             Some(summary.id.clone())
                         }
-                        _ => state
-                            .queue
-                            .back()
-                            .map(|queued| queued.turn.id.clone())
+                        _ => scheduler
+                            .as_ref()
+                            .and_then(|snapshot| snapshot.waiting.last())
+                            .map(|queued| queued.id.clone())
                             .or_else(|| summary.as_ref().map(|summary| summary.id.clone())),
                     };
+                    // Turns that wait, including those restored after a
+                    // restart and not yet released.
+                    let queued = scheduler
+                        .as_ref()
+                        .map_or(0, |snapshot| snapshot.waiting.len() + snapshot.held.len());
                     (
                         summary.map(|summary| summary.status),
                         turn_id,
-                        state.queue.len(),
+                        queued,
                         usize::from(state.waiting.is_some()),
                     )
                 };

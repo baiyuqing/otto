@@ -105,6 +105,10 @@ pub(super) async fn start_turn(
     {
         return bad_request(INVALID_INPUT_ID);
     }
+    if !parsed.queue {
+        // A turn that just ended may not be released yet.
+        session.await_finished_run().await;
+    }
     let turn = match server.start_turn_with_provenance(
         &session,
         parsed.text,
@@ -288,54 +292,20 @@ pub(super) async fn cancel_turn(
 ) -> Response {
     match resolve_turn(&server, &id, &turn_id) {
         Ok(turn) => {
-            // A queued turn never ran: remove it and end it `canceled`. The
-            // queue and the end happen under one lock so `start_next` cannot
-            // pick it up in between.
-            let removed = if let Some(session) = server.lookup(&id) {
-                let mut state = session.lock();
-                let location = state
-                    .queue
-                    .iter()
-                    .position(|queued| queued.turn.id == turn.id)
-                    .map(|position| (false, position))
-                    .or_else(|| {
-                        state
-                            .restored
-                            .iter()
-                            .position(|queued| queued.turn.id == turn.id)
-                            .map(|position| (true, position))
-                    });
-                if let Some((restored, position)) = location {
-                    let input_id = if restored {
-                        state.restored[position].input_id.clone()
-                    } else {
-                        state.queue[position].input_id.clone()
-                    };
-                    // Persist cancellation before removing the in-memory turn,
-                    // otherwise a restart could run a turn already reported canceled.
-                    if let (Some(input_id), Some(journal)) =
-                        (input_id.as_deref(), session.ctrl.turn_queue())
-                        && let Err(error) = journal.forget(input_id)
-                    {
-                        return queue_cancellation_error(&error);
-                    }
-                    if restored {
-                        state.restored.remove(position);
-                    } else {
-                        state.queue.remove(position);
-                    }
-                    turn.finish(TurnOutcome::Canceled);
-                    true
-                } else {
-                    false
-                }
-            } else {
-                false
+            // A queued or restored turn never ran: the scheduler removes it
+            // and ends it `canceled`. It saves the cancellation first, so a
+            // restart cannot run a turn already reported canceled. A turn the
+            // scheduler runs is cancelled through its token, and any other
+            // turn through its own.
+            let session = server.lookup(&id);
+            let cancelled = match (session, turn.queue_key()) {
+                (Some(session), Some(key)) => session.scheduler().cancel_item(key),
+                _ => Ok(None),
             };
-            if removed {
-                server.bump_status();
-            } else {
-                turn.cancel();
+            match cancelled {
+                Err(error) => return queue_cancellation_error(&error),
+                Ok(Some(_)) => {}
+                Ok(None) => turn.cancel(),
             }
             Response::builder()
                 .status(StatusCode::ACCEPTED)
@@ -346,9 +316,9 @@ pub(super) async fn cancel_turn(
     }
 }
 
-fn queue_cancellation_error(error: &otto_core::mailbox::MailboxError) -> Response {
+fn queue_cancellation_error(error: &otto_controller::JournalError) -> Response {
     queue_persist_error(
-        error,
+        error.commit_unknown(),
         "the queued turn cancellation could not be saved; the turn remains queued",
         "the queued turn cancellation save status is unknown; the turn remains queued",
     )

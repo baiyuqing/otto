@@ -1,6 +1,9 @@
-//! Session execution authority is separate from retained turn replay evidence.
+//! Session execution authority is the session's scheduler, separate from
+//! retained turn replay evidence.
 
 use super::*;
+use crate::turn_runner::ServeHost;
+use otto_controller::turn_scheduler::{Claim, ClaimKind, ClaimRequest, RunningKind, ScheduleError};
 
 fn activity_turn(id: &str) -> Arc<Turn> {
     let turn = Arc::new(Turn::new(
@@ -12,163 +15,140 @@ fn activity_turn(id: &str) -> Arc<Turn> {
     turn
 }
 
-fn queued_activity_turn(id: &str) -> QueuedTurn {
-    QueuedTurn {
-        input_provenance: None,
-        turn: Arc::new(Turn::new(
-            id.to_string(),
-            turn::TRIGGER_USER,
-            CancellationToken::new(),
-        )),
-        text: id.to_string(),
-        image: None,
-        channel: None,
-        origin: None,
+fn claim_for(
+    session: &OpenSession,
+    kind: ClaimKind,
+    turn: Option<&Arc<Turn>>,
+) -> Result<Claim<ServeHost>, ScheduleError<Arc<Turn>>> {
+    session.scheduler().claim(ClaimRequest {
+        kind,
+        key: None,
         input_id: None,
-    }
+        handle: turn.cloned(),
+    })
 }
 
-#[test]
-fn a_turn_holds_activity_until_settlement_even_after_cancellation() {
-    let mut state = SessionState::default();
+fn is_busy<T>(result: &Result<T, ScheduleError<Arc<Turn>>>) -> bool {
+    matches!(result, Err(ScheduleError::Busy))
+}
+
+#[tokio::test]
+async fn a_turn_holds_activity_until_its_claim_ends_even_after_cancellation() {
+    let harness = Harness::new();
+    let id = harness.create().await;
+    let session = harness.server.lookup(&id).expect("session");
     let first = activity_turn("first");
-    assert!(state.begin_turn(Arc::clone(&first)));
+    let claim = claim_for(&session, ClaimKind::Turn, Some(&first)).expect("idle session");
     first.cancel();
     assert!(first.cancel_token().is_cancelled());
-    assert!(state.turn_running());
-    assert!(!state.begin_turn(activity_turn("second")));
-    assert!(state.begin_compaction(CancellationToken::new()).is_none());
+    assert!(is_busy(&claim_for(&session, ClaimKind::Turn, None)));
+    assert!(is_busy(&claim_for(&session, ClaimKind::Compaction, None)));
 
     // A completed replay record alone does not release execution authority.
     first.finish(turn::TurnOutcome::Ok);
-    assert!(state.busy());
-    assert!(state.begin_compaction(CancellationToken::new()).is_none());
-    assert!(state.finish_turn(&first));
-    assert!(!state.busy());
-    assert!(Arc::ptr_eq(
-        state.last_turn().expect("retained turn"),
-        &first
-    ));
-    let compaction = state
-        .begin_compaction(CancellationToken::new())
-        .expect("settled turn releases activity");
-    assert!(state.is_compacting());
-    assert!(!state.begin_turn(activity_turn("second")));
-    assert!(state.begin_compaction(CancellationToken::new()).is_none());
-    assert!(state.finish_compaction(compaction));
+    assert!(session.is_working());
+    assert!(is_busy(&claim_for(&session, ClaimKind::Compaction, None)));
+    drop(claim);
+    assert!(!session.is_working());
+    let compaction = claim_for(&session, ClaimKind::Compaction, None).expect("released");
+    assert_eq!(
+        session
+            .scheduler_snapshot()
+            .expect("scheduler")
+            .running
+            .map(|running| running.kind),
+        Some(RunningKind::Compaction)
+    );
+    assert!(is_busy(&claim_for(&session, ClaimKind::Turn, None)));
+    drop(compaction);
 }
 
-#[test]
-fn stale_turn_completion_cannot_release_a_new_turn_or_compaction() {
-    let mut state = SessionState::default();
-    let first = activity_turn("same-id");
-    assert!(state.begin_turn(Arc::clone(&first)));
-    // Identity, rather than a caller-supplied ID, decides ownership.
-    assert!(!state.finish_turn(&activity_turn("same-id")));
-    assert!(state.turn_running());
-    first.finish(turn::TurnOutcome::Ok);
-    assert!(state.finish_turn(&first));
-    let second = activity_turn("second");
-    assert!(state.begin_turn(Arc::clone(&second)));
-    assert!(!state.finish_turn(&first));
-    assert!(state.turn_running());
-    assert!(Arc::ptr_eq(state.last_turn().expect("latest"), &second));
-    second.finish(turn::TurnOutcome::Ok);
-    assert!(state.finish_turn(&second));
-    let compaction = state
-        .begin_compaction(CancellationToken::new())
-        .expect("idle");
-    assert!(!state.finish_turn(&second));
-    assert!(state.is_compacting());
-    assert!(state.finish_compaction(compaction));
+#[tokio::test]
+async fn a_released_claim_cannot_end_the_claim_that_follows_it() {
+    let harness = Harness::new();
+    let id = harness.create().await;
+    let session = harness.server.lookup(&id).expect("session");
+    let first = claim_for(&session, ClaimKind::Compaction, None).expect("idle");
+    drop(first);
+    let second = claim_for(&session, ClaimKind::Compaction, None).expect("released");
+    assert!(
+        session.is_working(),
+        "the second compaction holds the session"
+    );
+    assert!(!second.cancel_token().is_cancelled());
+    assert!(is_busy(&claim_for(&session, ClaimKind::Turn, None)));
+    drop(second);
+    assert!(!session.is_working());
 }
 
-#[test]
-fn stale_compaction_completion_cannot_release_new_activity() {
-    let mut state = SessionState::default();
-    let first = state
-        .begin_compaction(CancellationToken::new())
-        .expect("first compaction");
-    assert!(state.finish_compaction(first));
-    let second = state
-        .begin_compaction(CancellationToken::new())
-        .expect("second compaction");
-    assert_ne!(first, second);
-    assert!(!state.finish_compaction(first));
-    assert!(state.is_compacting());
-    assert!(!state.begin_turn(activity_turn("blocked")));
-    assert!(state.finish_compaction(second));
-    let turn = activity_turn("next");
-    assert!(state.begin_turn(Arc::clone(&turn)));
-    assert!(!state.finish_compaction(second));
-    assert!(state.turn_running());
-    turn.finish(turn::TurnOutcome::Ok);
-    assert!(state.finish_turn(&turn));
-}
-
-#[test]
-fn closing_during_a_turn_never_reopens_admission() {
-    let mut state = SessionState::default();
+#[tokio::test]
+async fn closing_during_a_turn_never_reopens_admission() {
+    let harness = Harness::new();
+    let id = harness.create().await;
+    let session = harness.server.lookup(&id).expect("session");
     let turn = activity_turn("active");
-    assert!(state.begin_turn(Arc::clone(&turn)));
-    state.begin_close();
-    assert!(state.is_closing());
-    assert!(state.turn_running(), "closing retains active ownership");
-    assert!(!state.begin_turn(activity_turn("blocked")));
-    assert!(state.begin_compaction(CancellationToken::new()).is_none());
-    turn.finish(turn::TurnOutcome::Canceled);
-    assert!(state.finish_turn(&turn));
-    state.begin_close();
-    assert!(state.is_closing());
-    assert!(!state.begin_turn(activity_turn("still-blocked")));
-    assert!(state.begin_compaction(CancellationToken::new()).is_none());
-    assert!(Arc::ptr_eq(state.last_turn().expect("replay"), &turn));
-}
-
-#[test]
-fn closing_during_compaction_never_reopens_admission() {
-    let mut state = SessionState::default();
-    let compaction = state
-        .begin_compaction(CancellationToken::new())
-        .expect("idle");
-    state.begin_close();
-    assert!(state.is_closing());
-    assert!(state.is_compacting(), "closing retains active ownership");
-    assert!(!state.begin_turn(activity_turn("blocked")));
-    assert!(state.finish_compaction(compaction));
-    assert!(state.is_closing());
-    assert!(state.begin_compaction(CancellationToken::new()).is_none());
-    assert!(!state.begin_turn(activity_turn("still-blocked")));
-}
-
-#[test]
-fn compaction_cannot_overtake_queue_or_restored_inputs_but_recovery_can() {
-    let mut state = SessionState::default();
-    state.queue.push_back(queued_activity_turn("queued"));
-    assert!(state.busy_for_wake());
-    assert!(state.begin_compaction(CancellationToken::new()).is_none());
-    let queued = state.queue.pop_front().expect("queued");
-    state.restored.push_back(queued);
-    assert!(state.busy());
+    let claim = claim_for(&session, ClaimKind::Turn, Some(&turn)).expect("idle");
+    session.cancel_work();
+    assert!(session.lock().is_closing());
     assert!(
-        !state.busy_for_wake(),
-        "recovery must precede restored inputs"
+        claim.cancel_token().is_cancelled(),
+        "closing cancels the running turn"
     );
-    assert!(state.begin_compaction(CancellationToken::new()).is_none());
-    let recovery = Arc::new(Turn::new(
-        "recovery".to_string(),
-        turn::TRIGGER_RECOVERY,
-        CancellationToken::new(),
+    assert!(session.is_working(), "closing retains active ownership");
+    assert!(matches!(
+        claim_for(&session, ClaimKind::Turn, None),
+        Err(ScheduleError::Closed)
     ));
-    recovery.start_running(0);
-    assert!(state.begin_turn(Arc::clone(&recovery)));
-    recovery.finish(turn::TurnOutcome::Ok);
-    assert!(state.finish_turn(&recovery));
+    turn.finish(turn::TurnOutcome::Canceled);
+    drop(claim);
+    assert!(session.lock().is_closing());
+    assert!(matches!(
+        claim_for(&session, ClaimKind::Turn, None),
+        Err(ScheduleError::Closed)
+    ));
+    assert!(matches!(
+        claim_for(&session, ClaimKind::Compaction, None),
+        Err(ScheduleError::Closed)
+    ));
+}
+
+#[tokio::test]
+async fn closing_during_compaction_never_reopens_admission() {
+    let harness = Harness::new();
+    let id = harness.create().await;
+    let session = harness.server.lookup(&id).expect("session");
+    let claim = claim_for(&session, ClaimKind::Compaction, None).expect("idle");
+    session.cancel_work();
+    assert!(session.lock().is_closing());
     assert!(
-        state.busy(),
-        "restored work still blocks ordinary admission"
+        claim.cancel_token().is_cancelled(),
+        "closing cancels the compaction"
     );
-    assert!(state.begin_compaction(CancellationToken::new()).is_none());
+    assert!(session.is_working(), "closing retains active ownership");
+    assert!(matches!(
+        claim_for(&session, ClaimKind::Turn, None),
+        Err(ScheduleError::Closed)
+    ));
+    drop(claim);
+    assert!(session.lock().is_closing());
+    assert!(matches!(
+        claim_for(&session, ClaimKind::Compaction, None),
+        Err(ScheduleError::Closed)
+    ));
+}
+
+#[tokio::test]
+async fn compaction_cannot_overtake_a_queued_turn() {
+    let harness = Harness::new();
+    let id = harness.create().await;
+    let session = harness.server.lookup(&id).expect("session");
+    let running = claim_for(&session, ClaimKind::Turn, None).expect("idle");
+    let queued = post_turn(&harness, &id, "queued", true).await;
+    assert_eq!(queued.status(), StatusCode::OK);
+    drop(running);
+    assert!(is_busy(&claim_for(&session, ClaimKind::Compaction, None)));
+    // The queued turn, not a compaction, takes the session when the claim ends.
+    assert_eq!(ends_of(SseReader::new(queued)).await.2, turn::TURN_OK);
 }
 
 #[tokio::test]
@@ -211,12 +191,10 @@ async fn close_cancels_active_work_and_seals_a_stale_session_handle() {
                 .is_err()
         );
     }
-    assert!(
-        session
-            .lock()
-            .begin_compaction(CancellationToken::new())
-            .is_none()
-    );
+    assert!(matches!(
+        claim_for(&session, ClaimKind::Compaction, None),
+        Err(ScheduleError::Closed | ScheduleError::Busy)
+    ));
     assert_eq!(harness.provider.texts(), ["active"]);
     gate.cancel();
 }
@@ -255,7 +233,13 @@ async fn compaction_retains_completed_status_and_replay_while_blocking_new_activ
     })
     .await
     .expect("compaction provider started");
-    assert!(session.lock().is_compacting());
+    assert_eq!(
+        session
+            .scheduler_snapshot()
+            .and_then(|snapshot| snapshot.running)
+            .map(|running| running.kind),
+        Some(RunningKind::Compaction)
+    );
     let summary = harness
         .send(
             "GET",
@@ -313,7 +297,6 @@ async fn compaction_retains_completed_status_and_replay_while_blocking_new_activ
         .await
         .expect("compaction ends");
     assert_eq!(result.status, StatusCode::OK, "{}", result.body);
-    assert!(!session.lock().is_compacting());
     assert_eq!(ends_of(SseReader::new(queued)).await.2, turn::TURN_OK);
     assert_eq!(
         harness.provider.texts().last().map(String::as_str),
@@ -339,32 +322,26 @@ async fn cancel_work_keeps_compaction_owned_and_seals_its_stale_handle() {
     let harness = Harness::new();
     let id = harness.create().await;
     let session = harness.server.lookup(&id).expect("session");
-    let cancel = CancellationToken::new();
-    let compaction = session
-        .lock()
-        .begin_compaction(cancel.clone())
-        .expect("idle");
+    let claim = claim_for(&session, ClaimKind::Compaction, None).expect("idle");
     session.cancel_work();
     assert!(
-        cancel.is_cancelled(),
+        claim.cancel_token().is_cancelled(),
         "close signals compaction cancellation"
     );
     assert!(
-        session.lock().is_compacting(),
+        session.is_working(),
         "cancellation retains ownership until settlement"
     );
     assert!(session.lock().is_closing());
-    assert!(session.lock().finish_compaction(compaction));
+    drop(claim);
     assert!(
         session.lock().is_closing(),
         "compaction settlement must preserve Closing"
     );
-    assert!(
-        session
-            .lock()
-            .begin_compaction(CancellationToken::new())
-            .is_none()
-    );
+    assert!(matches!(
+        claim_for(&session, ClaimKind::Compaction, None),
+        Err(ScheduleError::Closed)
+    ));
     assert!(
         harness
             .server

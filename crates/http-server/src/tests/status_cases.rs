@@ -191,12 +191,12 @@ async fn a_dropped_compact_request_still_releases_the_session() {
 
     let session = harness.server.lookup(&id).expect("session");
     tokio::time::timeout(Duration::from_secs(5), async {
-        while session.lock().is_compacting() {
+        while session.is_working() {
             tokio::time::sleep(Duration::from_millis(10)).await;
         }
     })
     .await
-    .expect("compacting stayed set after the request was dropped");
+    .expect("the compaction claim stayed set after the request was dropped");
     let reply = harness
         .send(
             "POST",

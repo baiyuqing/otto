@@ -1,8 +1,9 @@
 //! `POST /v1/sessions/{id}/compact`.
 //!
 //! Refused with 409 `turn_active` while a turn or another compaction runs on
-//! the same session; `super::Server::start_turn` refuses turns for the same
-//! window.
+//! the same session, or while turns wait; the session's scheduler refuses
+//! turns for the same window. A compaction is a scheduler claim, so
+//! notifications that arrive during it are handled when it ends.
 
 use std::sync::Arc;
 
@@ -10,6 +11,7 @@ use axum::body::Bytes;
 use axum::extract::{Path, State};
 use axum::http::StatusCode;
 use axum::response::Response;
+use otto_controller::turn_scheduler::{ClaimKind, ClaimRequest};
 use otto_core::agent_error::AgentError;
 use otto_events::to_wire_compaction;
 use serde::Deserialize;
@@ -39,33 +41,39 @@ pub async fn handle(
         }
     };
 
-    let cancel = server.cancel_token().child_token();
-    let generation = {
-        let mut state = session.lock();
-        let Some(generation) = state.begin_compaction(cancel.clone()) else {
+    // A turn that just ended may not be released yet.
+    session.await_finished_run().await;
+    let claim = {
+        let state = session.lock();
+        if state.is_closing() {
             return turn_active("a turn is already active for this session");
-        };
-        generation
+        }
+        match session.scheduler().claim(ClaimRequest {
+            kind: ClaimKind::Compaction,
+            key: None,
+            input_id: None,
+            handle: None,
+        }) {
+            Ok(claim) => claim,
+            Err(_) => return turn_active("a turn is already active for this session"),
+        }
     };
 
     // Runs in its own task so a dropped handler future (the client closed the
-    // connection) still releases compaction ownership and starts the next queued turn.
-    // axum gives a handler no disconnect signal, so the compaction itself is
-    // cancelled only by shutdown.
+    // connection) still releases the claim. axum gives a handler no
+    // disconnect signal, so the compaction itself is cancelled only by
+    // shutdown or by the session closing.
     let result = {
-        let (server, session) = (Arc::clone(&server), Arc::clone(&session));
+        let session = Arc::clone(&session);
         tokio::spawn(async move {
-            let result = {
-                let mut emit = |_event| {};
-                session
-                    .ctrl
-                    .compact(&parsed.focus, &mut emit, &cancel)
-                    .await
-            };
-            cancel.cancel();
-            session.lock().finish_compaction(generation);
-            server.start_next(&session);
-            result
+            let cancel = claim.cancel_token().clone();
+            let mut emit = |_event| {};
+            // The claim ends with the compaction, and the scheduler then checks
+            // for notifications that arrived meanwhile.
+            session
+                .ctrl
+                .compact(&parsed.focus, &mut emit, &cancel)
+                .await
         })
         .await
     };

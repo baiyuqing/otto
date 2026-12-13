@@ -6,8 +6,13 @@
 //! logging.
 //!
 //! Concurrency: `sessions` is a plain `Mutex<HashMap>` held only for map
-//! operations. Each [`OpenSession`] has its own `Mutex` for admission,
-//! exclusive activity and queued work.
+//! operations. Each [`OpenSession`] has its own `Mutex` for admission and
+//! turn bookkeeping. The session's [`otto_controller::TurnScheduler`] owns the
+//! exclusive activity (turn, compaction, wake turn) and the queued inputs, and
+//! has its own lock. Code that holds a session lock may call a scheduler
+//! method only if the method cannot call back into `turn_runner::ServeHost`
+//! in a way that takes the session lock: the host's `changed` only bumps the
+//! status version.
 
 pub mod agents;
 pub mod approvals;
@@ -94,6 +99,7 @@ use otto_sandbox::info::{SandboxMode, SandboxNetwork, SandboxReason};
 use turn::{
     EventPage, LoggedTurn, TRIGGER_RECOVERY, TRIGGER_TASK, TRIGGER_USER, Turn, TurnOutcome,
 };
+use turn_runner::SessionScheduler;
 
 /// A [`Factory::open`] that answers with exactly this text produces 404
 /// `not_found` instead of 500.
@@ -163,14 +169,12 @@ pub struct Options {
 pub struct OpenSession {
     ctrl: Arc<Controller>,
     state: Mutex<SessionState>,
-    /// Signaled after every turn on this session finishes. The wake loop is the
-    /// only waiter. `Notify::notify_one` stores exactly one permit, so an
-    /// end-of-turn signal raised while the loop is busy is not lost.
-    turn_finished: tokio::sync::Notify,
+    /// The session's queue, wake turns and exclusive activity. Set once by
+    /// [`Server::register`]; only a session opened for a permanent delete or
+    /// an archive never has one, and it never runs anything.
+    scheduler: std::sync::OnceLock<Arc<SessionScheduler>>,
     /// Cancelled by [`OpenSession::cancel_work`], which every close path calls
-    /// before closing the controller. The registry's `watch` sender is owned by
-    /// the registry and outlives the controller, so the loop needs its own stop
-    /// signal.
+    /// before closing the controller.
     closed: CancellationToken,
     /// Milliseconds after [`activity_now`]'s origin of the last route lookup,
     /// turn start and turn end. [`Server::sweep_idle_sessions`] reads it.
@@ -190,28 +194,14 @@ fn activity_now() -> u64 {
     ORIGIN.get_or_init(Instant::now).elapsed().as_millis() as u64
 }
 
-/// A session queues at most this many turns behind the running one.
-const MAX_QUEUED_TURNS: usize = 16;
 /// A waiting approval with no decision after this long is decided `timeout`.
 const APPROVAL_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(600);
+/// The longest [`OpenSession::await_finished_run`] waits for the scheduler to
+/// release a turn that already finished.
+const FINISHED_RUN_GRACE: Duration = Duration::from_millis(250);
 /// How many decided approval ids a session remembers, so a late decision is
 /// answered `approval_decided` rather than `approval_failed`.
 const REMEMBERED_DECISIONS: usize = 32;
-
-/// A user turn accepted with `"queue": true` behind another turn.
-struct QueuedTurn {
-    turn: Arc<Turn>,
-    text: String,
-    image: Option<Block>,
-    channel: Option<Channel>,
-    origin: Option<otto_session::origin::Origin>,
-    input_id: Option<String>,
-    input_provenance: Option<otto_core::model::InputProvenance>,
-}
-
-/// How many recent `input_id`s each session remembers for answering a client
-/// retry with the turn it already started.
-const MAX_REMEMBERED_INPUTS: usize = 256;
 
 /// The elevated command the running turn waits on. At most one per session,
 /// because the turn waits.
@@ -228,7 +218,7 @@ impl OpenSession {
             events: Arc::new(SessionEventLog::new(&ctrl, events)),
             ctrl,
             state: Mutex::new(SessionState::default()),
-            turn_finished: tokio::sync::Notify::new(),
+            scheduler: std::sync::OnceLock::new(),
             closed: CancellationToken::new(),
             last_active: AtomicU64::new(activity_now()),
             pins: AtomicUsize::new(0),
@@ -259,26 +249,86 @@ impl OpenSession {
         self.lock().last_turn().cloned()
     }
 
+    /// The session's scheduler. Every session a route can name has one.
+    fn scheduler(&self) -> &Arc<SessionScheduler> {
+        self.scheduler
+            .get()
+            .expect("a registered session has a scheduler")
+    }
+
+    /// What the scheduler runs and holds now. A session without a scheduler
+    /// runs nothing.
+    fn scheduler_snapshot(&self) -> Option<otto_controller::Snapshot<Arc<Turn>>> {
+        self.scheduler.get().map(|scheduler| scheduler.snapshot())
+    }
+
+    /// Whether a turn, compaction or wake turn runs, or an input waits or
+    /// is restored and not yet released.
+    fn is_working(&self) -> bool {
+        self.scheduler_snapshot().is_some_and(|snapshot| {
+            snapshot.running.is_some() || !snapshot.waiting.is_empty() || !snapshot.held.is_empty()
+        })
+    }
+
     /// The running, last finished or queued turn named `id`.
     fn find_turn(&self, id: &str) -> Option<Arc<Turn>> {
-        let state = self.lock();
-        state
-            .last_turn()
+        let last = self.lock().last_turn().cloned();
+        if let Some(turn) = last.filter(|turn| turn.id == id) {
+            return Some(turn);
+        }
+        let snapshot = self.scheduler_snapshot()?;
+        snapshot
+            .running
+            .and_then(|running| running.handle)
             .into_iter()
-            .chain(state.queue.iter().map(|queued| &queued.turn))
-            .chain(state.restored.iter().map(|queued| &queued.turn))
+            .chain(snapshot.waiting)
+            .chain(snapshot.held)
             .find(|turn| turn.id == id)
-            .cloned()
     }
 
     /// Cancels the running turn or compaction so a following close does not
-    /// wait on a provider call, ends the queued turns, and stops the wake
-    /// loop.
+    /// wait on a provider call, ends the queued turns, and stops the
+    /// scheduler. The journal keeps its inputs for the next open.
     fn cancel_work(&self) {
-        let mut state = self.lock();
-        state.begin_close();
+        self.lock().begin_close();
         self.closed.cancel();
-        state.cancel_queue();
+        if let Some(scheduler) = self.scheduler.get() {
+            scheduler.close();
+        }
+    }
+
+    /// Waits, for a short time at most, while the turn that holds the
+    /// scheduler has already finished and the scheduler has not released it.
+    /// A client that saw a turn end and starts another one at once is not
+    /// refused for this gap.
+    async fn await_finished_run(&self) {
+        let Some(scheduler) = self.scheduler.get() else {
+            return;
+        };
+        let mut changes = scheduler.changes();
+        let deadline = tokio::time::Instant::now() + FINISHED_RUN_GRACE;
+        while self.holds_finished_turn() {
+            match tokio::time::timeout_at(deadline, changes.changed()).await {
+                Ok(Ok(())) => {}
+                // The grace is over, or the scheduler is gone.
+                _ => return,
+            }
+        }
+    }
+
+    fn holds_finished_turn(&self) -> bool {
+        let Some(snapshot) = self.scheduler_snapshot() else {
+            return false;
+        };
+        let holds_turn = snapshot.running.is_some_and(|running| {
+            matches!(
+                running.kind,
+                otto_controller::RunningKind::Turn
+                    | otto_controller::RunningKind::Queued
+                    | otto_controller::RunningKind::Wake
+            )
+        });
+        holds_turn && self.current_turn().is_some_and(|turn| turn.is_done())
     }
 }
 
@@ -304,8 +354,6 @@ pub struct Server {
     open_gate: tokio::sync::Mutex<()>,
     /// IDs being permanently deleted, or already deleted in this process.
     permanent_deletions: Mutex<std::collections::HashSet<String>>,
-    /// One handle per running wake loop, awaited by [`Server::close`].
-    wake_loops: Mutex<Vec<tokio::task::JoinHandle<()>>>,
     /// Ids the sweeper evicted, oldest first. A request that names one
     /// re-opens it from disk ([`Server::session_for_route`]), which is what
     /// makes eviction invisible to a client; an id the client closed itself
@@ -327,6 +375,10 @@ pub struct Server {
     /// opened or closed, a turn started or finished, a task registry update,
     /// or a granted Bash approval. See [`Server::status_snapshot`].
     status_changed: watch::Sender<u64>,
+    /// How many of the next wake turns fail to draw their turn id, so a test
+    /// can make a wake fail before it starts.
+    #[cfg(test)]
+    wake_id_failures: AtomicUsize,
 }
 
 impl Server {
@@ -360,7 +412,6 @@ impl Server {
             sessions: Mutex::new(HashMap::new()),
             open_gate: tokio::sync::Mutex::new(()),
             permanent_deletions: Mutex::new(std::collections::HashSet::new()),
-            wake_loops: Mutex::new(Vec::new()),
             evicted: Mutex::new(VecDeque::new()),
             session_idle_timeout: options.session_idle_timeout,
             max_open_sessions: options.max_open_sessions,
@@ -368,6 +419,8 @@ impl Server {
             cancel: CancellationToken::new(),
             schedule: options.schedule,
             status_changed: watch::channel(0).0,
+            #[cfg(test)]
+            wake_id_failures: AtomicUsize::new(0),
         })
     }
 
@@ -399,6 +452,14 @@ impl Server {
         // events of the canceled turns are made durable before it closes.
         // One bound covers every session.
         let deadline = tokio::time::Instant::now() + EVENT_LOG_SETTLE_TIMEOUT;
+        // `cancel_work` closed every scheduler. Wait until each one has ended
+        // the turn it ran, so the events below are final.
+        for session in &sessions {
+            if let Some(scheduler) = session.scheduler.get() {
+                let remaining = deadline.saturating_duration_since(tokio::time::Instant::now());
+                let _ = tokio::time::timeout(remaining, scheduler.stopped()).await;
+            }
+        }
         for session in &sessions {
             let remaining = deadline.saturating_duration_since(tokio::time::Instant::now());
             session.events.settled(remaining).await;
@@ -408,17 +469,6 @@ impl Server {
             if let Err(error) = session.ctrl.close_session().await {
                 errors.push(error);
             }
-        }
-        // Every loop was told to stop by `cancel_work` above, so this only
-        // waits out an in-flight wake turn.
-        let loops: Vec<_> = std::mem::take(
-            &mut *self
-                .wake_loops
-                .lock()
-                .unwrap_or_else(|poison| poison.into_inner()),
-        );
-        for handle in loops {
-            let _ = handle.await;
         }
         if errors.is_empty() {
             Ok(())

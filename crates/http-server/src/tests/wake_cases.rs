@@ -56,11 +56,12 @@ async fn a_pending_notification_starts_a_wake_turn_while_idle() {
 /// transcript remembers the id, it answers `409 duplicate_input`.
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn a_repeated_input_id_starts_one_turn() {
-    let harness = Harness::with(HarnessOptions {
+    let mut harness = Harness::with(HarnessOptions {
         script: Script {
             deltas: vec!["ok".to_string()],
             ..Script::default()
         },
+        persistent: true,
         ..HarnessOptions::default()
     });
     let id = harness.create().await;
@@ -79,7 +80,15 @@ async fn a_repeated_input_id_starts_one_turn() {
         "the user message carries it"
     );
     // A restart forgets the turns the server started.
-    session.lock().inputs.clear();
+    harness.restart().await;
+    let reopened = harness
+        .send(
+            "POST",
+            "/v1/sessions",
+            Some(&serde_json::json!({ "resume": id }).to_string()),
+        )
+        .await;
+    assert_eq!(reopened.status, StatusCode::OK, "{}", reopened.body);
     let after_restart = harness.send("POST", &path, Some(&body)).await;
     assert_eq!(after_restart.status, StatusCode::CONFLICT);
     assert_eq!(after_restart.json()["error"]["code"], "duplicate_input");
@@ -274,7 +283,7 @@ async fn a_wake_withheld_by_the_token_budget_waits_for_the_next_user_turn() {
                 ..Usage::default()
             }),
             // Lands during the turn's only provider call, so it is pending
-            // when the turn ends and the wake loop checks.
+            // when the turn ends and the scheduler checks.
             on_call: Some(Box::new(move |call| {
                 if call == 1 {
                     pusher.notifications().push(notification());
@@ -343,17 +352,17 @@ async fn a_wake_withheld_by_the_token_budget_waits_for_the_next_user_turn() {
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
-async fn closing_the_server_ends_the_wake_loop() {
+async fn closing_the_server_ends_the_session_scheduler() {
     let (harness, _tasks) = wake_harness(Script::default());
     harness.create().await;
 
     tokio::time::timeout(Duration::from_secs(2), harness.server.close())
         .await
-        .expect("close did not return; the wake loop leaked")
+        .expect("close did not return; the session scheduler kept running")
         .expect("close");
 }
 
-/// The wake loop opened with the session keeps waking after a model switch
+/// The scheduler opened with the session keeps waking after a model switch
 /// builds a new runner, because the inbox and registry belong to the session.
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn a_pending_notification_starts_a_wake_turn_after_a_model_switch() {

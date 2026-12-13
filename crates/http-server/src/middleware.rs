@@ -8,11 +8,11 @@ pub(super) const PROMPT_COMMIT_UNKNOWN: &str = otto_controller::turn_queue::PROM
 pub(super) const QUEUE_FULL: &str = "turn queue full";
 
 pub(super) fn queue_persist_error(
-    error: &otto_core::mailbox::MailboxError,
+    commit_unknown: bool,
     definite: &'static str,
     unknown: &'static str,
 ) -> Response {
-    let (code, message) = if error.commit_unknown() {
+    let (code, message) = if commit_unknown {
         ("queue_commit_unknown", unknown)
     } else {
         ("queue_not_persisted", definite)
@@ -20,11 +20,13 @@ pub(super) fn queue_persist_error(
     error_response(StatusCode::SERVICE_UNAVAILABLE, code, message)
 }
 
+/// Clears the session's turn queue journal and cancels every turn that runs,
+/// waits or is restored. When the journal cannot be cleared, the queue stays
+/// and the response is the error to answer with.
 pub(super) fn clear_session_turn_queue(open: &OpenSession) -> Option<Response> {
-    let _state = open.lock();
-    let error = open.ctrl.turn_queue()?.clear().err()?;
+    let error = open.scheduler().cancel_all().err()?;
     Some(queue_persist_error(
-        &error,
+        error.commit_unknown(),
         "queued-turn cancellation could not be saved; the session remains open",
         "queued-turn cancellation save status is unknown; the session remains open",
     ))

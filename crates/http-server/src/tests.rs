@@ -48,6 +48,7 @@ mod skills_cases;
 mod status_cases;
 mod steer_interrupt_cases;
 mod stream_fixtures;
+mod turn_scheduler_cases;
 mod turn_stream_cases;
 mod turns_cases;
 mod wake_cases;

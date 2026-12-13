@@ -1,241 +1,308 @@
-//! Turn lifecycle on the server: wake loop, queued turns, approvals and turn start.
+//! Turn lifecycle on the server: the scheduler host, turn start and approvals.
+//!
+//! Which turn runs next, the queue, the journal and the wake checks belong to
+//! [`otto_controller::TurnScheduler`]. This module is the part that is
+//! specific to HTTP: it builds the [`Turn`] objects clients read, records their
+//! events and decides how approvals are waited for.
+
+use otto_controller::WakeOperation;
+use otto_controller::turn_queue::QueuedPrompt;
+use otto_controller::turn_scheduler::{
+    BoxFuture, Claim, ClaimKind, ClaimRequest, Discard, QueueRequest, RunResult, ScheduleError,
+    TurnHost, TurnScheduler,
+};
 
 use super::*;
 
-impl Server {
-    /// Drains `session`'s pending sub-agent notifications for as long as it is
-    /// open.
-    ///
-    /// It is the sole caller of [`Server::wake_turn`]: both a registry update
-    /// signal and the end of any turn on `session` route through this one task,
-    /// so every "is a notification pending and no turn active" check happens
-    /// one at a time and no two wake turns can start for the same notification.
-    /// On every task update signal it also bumps the status version.
-    ///
-    /// The turn is awaited here rather than started as its own task. A
-    /// notification pushed while it runs bumps the registry's `watch` version,
-    /// so the next `changed()` returns at once and the re-check happens anyway,
-    /// with one fewer moving part.
-    pub(super) fn start_wake_loop(self: &Arc<Self>, session: &Arc<OpenSession>) {
-        let Some(mailbox) = session.ctrl.notification_mailbox() else {
-            return;
+/// The scheduler of one open session.
+pub(super) type SessionScheduler = TurnScheduler<ServeHost>;
+
+/// What `otto serve` gives the scheduler: the turn objects, their events and
+/// logs, and the status version.
+///
+/// The host holds the session weakly, because the session holds the
+/// scheduler that holds the host. No method takes the session lock when the
+/// scheduler may be called with it held: `changed` only bumps the status
+/// version.
+pub(super) struct ServeHost {
+    server: Arc<Server>,
+    session: std::sync::Weak<OpenSession>,
+}
+
+/// The input of a user turn, as the events and the run need it.
+struct UserInput {
+    text: String,
+    image: Option<Block>,
+    channel: Option<Channel>,
+    origin: Option<otto_session::origin::Origin>,
+    /// The id the user message event and the transcript carry.
+    input_id: Option<String>,
+    provenance: Option<otto_core::model::InputProvenance>,
+}
+
+impl TurnHost for ServeHost {
+    type Handle = Arc<Turn>;
+
+    fn restored(&self, prompt: &QueuedPrompt) -> Arc<Turn> {
+        let id = if prompt.turn_id.is_empty() {
+            new_id().unwrap_or_else(|_| fallback_turn_id(&prompt.input_id))
+        } else {
+            prompt.turn_id.clone()
         };
-        let mut updates = otto_assembly::mailbox_updates::updates(mailbox.as_ref());
-        let tasks = session.ctrl.subagent_tasks();
-        let server = Arc::clone(self);
-        let session = Arc::clone(session);
-        let handle = tokio::spawn(async move {
-            let mut task_updates = tasks.as_ref().map(|tasks| tasks.updates());
-            // Recheck pre-existing queued inputs on open.
-            server.wake_turn(&session).await;
-            loop {
-                tokio::select! {
-                    _ = async {
-                        match task_updates.as_mut() {
-                            Some(receiver) => {
-                                if receiver.changed().await.is_err() {
-                                    std::future::pending::<()>().await;
-                                }
-                            },
-                            None => std::future::pending::<()>().await,
-                        }
-                    } => {
-                        server.status_changed.send_modify(|version| *version += 1);
-                    }
-                    changed = updates.changed() => {
-                        if changed.is_err() {
-                            return;
-                        }
-                        server.status_changed.send_modify(|version| *version += 1);
-                    }
-                    () = session.turn_finished.notified() => {}
-                    () = session.closed.cancelled() => return,
-                    () = server.cancel.cancelled() => return,
-                }
-                server.wake_turn(&session).await;
+        let key = Some(prompt.input_id.clone());
+        match self.session.upgrade() {
+            Some(session) => self.server.build_turn(&session, id, TRIGGER_USER, "", key),
+            None => Arc::new(
+                Turn::new(id, TRIGGER_USER, self.server.cancel.child_token())
+                    .with_queue_key(prompt.input_id.clone()),
+            ),
+        }
+    }
+
+    fn run_queued(
+        &self,
+        item: QueueRequest<Arc<Turn>>,
+        cancel: CancellationToken,
+    ) -> BoxFuture<'_, RunResult> {
+        Box::pin(async move {
+            let turn = item.handle;
+            let Some(session) = self.session.upgrade() else {
+                turn.finish(TurnOutcome::Canceled);
+                return RunResult::Cancelled;
+            };
+            self.server.begin_turn(&session, &turn);
+            let input = UserInput {
+                text: item.text,
+                image: item.image,
+                channel: item.channel,
+                origin: item.origin,
+                input_id: Some(item.key),
+                provenance: item.input_provenance,
+            };
+            self.server.announce_user_turn(&turn, &input);
+            let result = self
+                .server
+                .run_user_turn(&session, &turn, input, &cancel)
+                .await;
+            // A turn that ran for longer than the idle timeout restarts the
+            // clock, so a reader can still replay it from the buffer.
+            session.touch();
+            result
+        })
+    }
+
+    fn run_wake<'a>(
+        &'a self,
+        wake: WakeOperation<'a>,
+        cancel: CancellationToken,
+    ) -> BoxFuture<'a, RunResult> {
+        Box::pin(async move {
+            let Some(session) = self.session.upgrade() else {
+                return RunResult::Cancelled;
+            };
+            let trigger = if wake.resumes_interrupted_turn() {
+                TRIGGER_RECOVERY
+            } else {
+                TRIGGER_TASK
+            };
+            let id = match self.server.wake_turn_id() {
+                Ok(id) => id,
+                Err(error) => return RunResult::Error(error),
+            };
+            let turn = self.server.build_turn(&session, id, trigger, "", None);
+            self.server.begin_turn(&session, &turn);
+            let mut fields = turn.log_ids();
+            fields.push(("trigger", trigger.to_string()));
+            if let Some(kind) = session.ctrl.subagent_tasks().and_then(|tasks| {
+                tasks
+                    .notifications()
+                    .snapshot()
+                    .into_iter()
+                    .find_map(|item| item.kind)
+            }) {
+                fields.push(("inbox_kind", kind.as_str().to_string()));
             }
+            self.server.log.info("turn_started", &fields);
+            let result = self
+                .server
+                .run_turn_until(
+                    &session,
+                    &turn,
+                    Step::Wake(wake),
+                    trigger,
+                    (None, None),
+                    &cancel,
+                )
+                .await;
+            // A wake turn that ran for longer than the idle timeout restarts
+            // the clock, so a reader can still replay it from the buffer.
+            session.touch();
+            result
+        })
+    }
+
+    fn discarded(&self, handle: Arc<Turn>, _reason: Discard) {
+        // None of these turns ran. A turn the session closed keeps its saved
+        // copy in the journal, so a later open restores it.
+        handle.finish(TurnOutcome::Canceled);
+    }
+
+    fn changed(&self) {
+        self.server.bump_status();
+    }
+
+    fn wake_failed(&self, error: &str) {
+        self.server
+            .log
+            .error("wake_turn_error", &[("error", error.to_string())]);
+    }
+}
+
+/// A turn id for a restored input whose saved copy has none and whose random
+/// id could not be drawn: the leading 16 bytes of the input id's SHA-256, in
+/// the same form as [`new_id`].
+fn fallback_turn_id(input_id: &str) -> String {
+    Sha256::digest(input_id.as_bytes())[..16]
+        .iter()
+        .map(|byte| format!("{byte:02x}"))
+        .collect()
+}
+
+/// The result of an admission the scheduler refused, as the turn routes
+/// answer it. A duplicate that is still tracked is the same turn again.
+fn admission_error(error: ScheduleError<Arc<Turn>>) -> Result<Arc<Turn>, String> {
+    match error {
+        ScheduleError::Tracked(turn) => Ok(turn),
+        ScheduleError::Delivered => Err(DUPLICATE_INPUT.to_string()),
+        ScheduleError::QueueFull => Err(QUEUE_FULL.to_string()),
+        ScheduleError::NotPersisted => Err(PROMPT_NOT_PERSISTED.to_string()),
+        // The input stays queued and runs; the client still hears the error.
+        ScheduleError::CommitUnknown(_) => Err(PROMPT_COMMIT_UNKNOWN.to_string()),
+        ScheduleError::Busy | ScheduleError::Closed | ScheduleError::Cancelled => {
+            Err(TURN_ACTIVE.to_string())
+        }
+    }
+}
+
+impl Server {
+    /// Creates the session's scheduler and starts it. It restores the inputs
+    /// saved in the journal and checks for pending notifications.
+    pub(super) fn open_scheduler(self: &Arc<Self>, session: &Arc<OpenSession>) {
+        let host = Arc::new(ServeHost {
+            server: Arc::clone(self),
+            session: Arc::downgrade(session),
         });
-        let mut loops = self
-            .wake_loops
-            .lock()
-            .unwrap_or_else(|poison| poison.into_inner());
-        // A deleted session's loop has already returned; this list does not
-        // shrink on its own.
-        loops.retain(|running| !running.is_finished());
-        loops.push(handle);
+        let scheduler =
+            TurnScheduler::open(Arc::clone(&session.ctrl), host, self.cancel.child_token());
+        let _ = session.scheduler.set(scheduler);
+    }
+
+    /// The id of a wake turn. A failure ends the wake before it starts, and
+    /// dropping the claim leaves the notifications pending.
+    fn wake_turn_id(&self) -> Result<String, String> {
+        #[cfg(test)]
+        if self
+            .wake_id_failures
+            .try_update(Ordering::SeqCst, Ordering::SeqCst, |left| {
+                left.checked_sub(1)
+            })
+            .is_ok()
+        {
+            return Err("no turn id".to_string());
+        }
+        new_id()
     }
 
     pub(super) fn bump_status(&self) {
         self.status_changed.send_modify(|version| *version += 1);
     }
 
-    /// Runs one task-triggered turn on `session` when a notification is pending
-    /// and nothing else holds the session.
-    ///
-    /// The wake is prepared before the turn is published, so a no-op or busy
-    /// admission cannot leave a phantom turn visible on `GET /v1/sessions`. A
-    /// busy session, including one with queued turns, is left to the turn that
-    /// holds it.
-    pub(super) async fn wake_turn(self: &Arc<Self>, session: &Arc<OpenSession>) {
-        let prepared = {
-            let mut state = session.lock();
-            if state.is_closing() || state.busy_for_wake() {
-                None
-            } else {
-                let trigger = if session.ctrl.resumes_interrupted_turn() {
-                    TRIGGER_RECOVERY
-                } else {
-                    TRIGGER_TASK
-                };
-                match session.ctrl.prepare_wake() {
-                    Ok(None) => None,
-                    Ok(Some(wake)) => match new_id() {
-                        Ok(id) => {
-                            let turn = Arc::new(
-                                Turn::new(id, trigger, self.cancel.child_token())
-                                    .with_log(
-                                        Arc::clone(&self.log),
-                                        &session.ctrl.info().session_id,
-                                        "",
-                                    )
-                                    .with_event_log(Arc::clone(&session.events)),
-                            );
-                            turn.start_running(session.ctrl.history().len());
-                            assert!(state.begin_turn(Arc::clone(&turn)));
-                            Some(Ok((turn, wake, trigger)))
-                        }
-                        Err(error) => Some(Err(error)),
-                    },
-                    // A prompt or a close raced us; both are expected and
-                    // ignored here.
-                    Err(message)
-                        if message == otto_controller::PROMPT_ACTIVE
-                            || message == otto_controller::CLOSED =>
-                    {
-                        None
-                    }
-                    Err(message) => Some(Err(message)),
-                }
-            }
-        };
-        let (turn, wake, trigger) = match prepared {
-            // No wake turn to wait for: restored turns may run now.
-            None => {
-                self.release_restored(session);
-                return;
-            }
-            Some(Err(message)) => {
-                self.log.error("wake_turn_error", &[("error", message)]);
-                return;
-            }
-            Some(Ok(prepared)) => prepared,
-        };
-        self.bump_status();
-
-        let mut fields = turn.log_ids();
-        fields.push(("trigger", trigger.to_string()));
-        if let Some(kind) = session.ctrl.subagent_tasks().and_then(|tasks| {
-            tasks
-                .notifications()
-                .snapshot()
-                .into_iter()
-                .find_map(|item| item.kind)
-        }) {
-            fields.push(("inbox_kind", kind.as_str().to_string()));
+    /// A turn that has not started, wired to the session's logs.
+    fn build_turn(
+        &self,
+        session: &OpenSession,
+        id: String,
+        trigger: &'static str,
+        request_id: &str,
+        queue_key: Option<String>,
+    ) -> Arc<Turn> {
+        let mut turn = Turn::new(id, trigger, self.cancel.child_token())
+            .with_log(
+                Arc::clone(&self.log),
+                &session.ctrl.info().session_id,
+                request_id,
+            )
+            .with_event_log(Arc::clone(&session.events));
+        if let Some(key) = queue_key {
+            turn = turn.with_queue_key(key);
         }
-        self.log.info("turn_started", &fields);
-        self.run_turn(session, &turn, Step::Wake(wake), trigger, None, None)
-            .await;
-        // A wake turn that ran for longer than the idle timeout restarts the
-        // clock, so a reader can still replay it from the buffer.
+        Arc::new(turn)
+    }
+
+    /// Starts `turn` and makes it the session's latest.
+    fn begin_turn(&self, session: &OpenSession, turn: &Arc<Turn>) {
+        turn.start_running(session.ctrl.history().len());
+        session.lock().set_last_turn(Arc::clone(turn));
         session.touch();
-        // Restored turns, then queued turns that arrived during the wake
-        // turn, start now.
-        self.release_restored(session);
-        self.start_next(session);
-    }
-
-    /// Rebuilds the turns saved in the session's turn queue before Otto
-    /// stopped, keeping their turn ids. They wait in `restored` for the
-    /// recovery wake turn the session's pending notice starts; with nothing
-    /// pending they are released at once.
-    pub(super) fn restore_queued_turns(self: &Arc<Self>, session: &Arc<OpenSession>) {
-        let prompts = session.ctrl.restorable_prompts();
-        if prompts.is_empty() {
-            return;
-        }
-        let session_id = session.ctrl.info().session_id;
-        {
-            let mut state = session.lock();
-            for prompt in prompts {
-                let id = if prompt.turn_id.is_empty() {
-                    match new_id() {
-                        Ok(id) => id,
-                        Err(_) => continue,
-                    }
-                } else {
-                    prompt.turn_id.clone()
-                };
-                let turn = Arc::new(
-                    Turn::new(id, TRIGGER_USER, self.cancel.child_token())
-                        .with_log(Arc::clone(&self.log), &session_id, "")
-                        .with_event_log(Arc::clone(&session.events)),
-                );
-                if state.inputs.len() >= MAX_REMEMBERED_INPUTS {
-                    state.inputs.pop_front();
-                }
-                state
-                    .inputs
-                    .push_back((prompt.input_id.clone(), Arc::clone(&turn)));
-                state.restored.push_back(QueuedTurn {
-                    turn,
-                    text: prompt.text,
-                    image: None,
-                    channel: prompt.channel,
-                    origin: prompt.origin,
-                    input_id: Some(prompt.input_id),
-                    input_provenance: prompt.input_provenance,
-                });
-            }
-        }
         self.bump_status();
-        let pending_wake = session
-            .ctrl
-            .notification_mailbox()
-            .is_some_and(|mailbox| !mailbox.is_empty());
-        if !pending_wake {
-            self.release_restored(session);
-        }
     }
 
-    /// Moves the restored turns to the front of the queue, queues the notice
-    /// the first of them delivers, and starts it when the session is free.
-    pub(super) fn release_restored(self: &Arc<Self>, session: &Arc<OpenSession>) {
-        let released = {
-            let mut state = session.lock();
-            if state.restored.is_empty() {
-                return;
-            }
-            let restored: Vec<QueuedTurn> = state.restored.drain(..).collect();
-            let prompts: Vec<otto_controller::turn_queue::QueuedPrompt> = restored
-                .iter()
-                .map(|queued| otto_controller::turn_queue::QueuedPrompt {
-                    input_id: queued.input_id.clone().unwrap_or_default(),
-                    turn_id: queued.turn.id.clone(),
-                    text: queued.text.clone(),
-                    channel: queued.channel,
-                    origin: queued.origin.clone(),
-                    image_dropped: false,
-                    input_provenance: queued.input_provenance,
-                })
-                .collect();
-            for queued in restored.into_iter().rev() {
-                state.queue.push_front(queued);
-            }
-            prompts
+    /// Records the user message and the start of a user turn.
+    fn announce_user_turn(&self, turn: &Turn, input: &UserInput) {
+        let mut user_event = WireEvent::user_message(&input.text, input.image.is_some());
+        user_event.input_id = input.input_id.clone().unwrap_or_default();
+        user_event.input_provenance = input.provenance;
+        turn.push_event(user_event);
+        let mut fields = turn.log_ids();
+        fields.push(("trigger", TRIGGER_USER.to_string()));
+        self.log.info("turn_started", &fields);
+    }
+
+    /// Runs the user turn `input` as `turn`. The scheduler or the caller has
+    /// set the next input id and provenance.
+    async fn run_user_turn(
+        self: &Arc<Self>,
+        session: &Arc<OpenSession>,
+        turn: &Arc<Turn>,
+        input: UserInput,
+        cancel: &CancellationToken,
+    ) -> RunResult {
+        let first = match input.image {
+            Some(image) => Step::Image(&input.text, image),
+            None => Step::Text(&input.text),
         };
-        session.ctrl.announce_restored_prompts(&released);
-        self.start_next(session);
+        self.run_turn_until(
+            session,
+            turn,
+            first,
+            TRIGGER_USER,
+            (input.channel, input.origin),
+            cancel,
+        )
+        .await
+    }
+
+    /// [`Self::run_turn`], and the turn is cancelled when `cancel`, the
+    /// scheduler's token for it, is.
+    fn run_turn_until<'a>(
+        self: &'a Arc<Self>,
+        session: &'a Arc<OpenSession>,
+        turn: &'a Arc<Turn>,
+        first: Step<'a>,
+        trigger: &'static str,
+        (channel, origin): (Option<Channel>, Option<otto_session::origin::Origin>),
+        cancel: &'a CancellationToken,
+    ) -> BoxFuture<'a, RunResult> {
+        Box::pin(async move {
+            let mut run = self.run_turn(session, turn, first, trigger, channel, origin);
+            tokio::select! {
+                result = &mut run => result,
+                () = cancel.cancelled() => {
+                    turn.cancel();
+                    run.await
+                }
+            }
+        })
     }
 
     /// Runs `first` and its approval retries as `turn`, then finishes it. The
@@ -249,9 +316,9 @@ impl Server {
         trigger: &'static str,
         channel: Option<Channel>,
         origin: Option<otto_session::origin::Origin>,
-    ) -> std::pin::Pin<Box<dyn std::future::Future<Output = ()> + Send + 'a>> {
-        // Keep the full agent/review future out of the idle wake loop and
-        // request-admission futures that only decide whether a turn can run.
+    ) -> BoxFuture<'a, RunResult> {
+        // Keep the full agent/review future out of the futures that only
+        // decide whether a turn can run.
         Box::pin(async move {
             let cancel = turn.cancel_token();
             let result = {
@@ -287,14 +354,15 @@ impl Server {
                 TurnOutcome::Error(message) => Some(message.clone()),
                 TurnOutcome::Ok | TurnOutcome::Canceled => None,
             };
-            // Clear native per-turn input before releasing HTTP admission.
-            session.ctrl.set_next_input_id(None);
-            let elapsed = {
-                let mut state = session.lock();
-                let elapsed = turn.finish(outcome);
-                state.finish_turn(turn);
-                elapsed
+            let run_result = match &outcome {
+                TurnOutcome::Ok => RunResult::Completed,
+                TurnOutcome::Canceled => RunResult::Cancelled,
+                TurnOutcome::Error(message) => RunResult::Error(message.clone()),
             };
+            // Clear native per-turn input before the scheduler releases the
+            // session to the next turn.
+            session.ctrl.set_next_input_id(None);
+            let elapsed = turn.finish(outcome);
             self.bump_status();
             if let Some(message) = error {
                 let mut fields = turn.log_ids();
@@ -309,6 +377,7 @@ impl Server {
             ]);
             fields.extend(turn.log_totals());
             self.log.info("turn_finished", &fields);
+            run_result
         })
     }
 
@@ -404,9 +473,8 @@ impl Server {
     }
 
     /// Starts a user turn on `session`, or queues it when `queue` is set and
-    /// the session is busy. The `trigger == triggerTask` branch lives in
-    /// [`Server::wake_turn`], because a wake turn needs no HTTP reply and is
-    /// awaited by the wake loop that admitted it.
+    /// the session is busy. A wake turn needs no HTTP reply, so the scheduler
+    /// runs it through [`ServeHost::run_wake`].
     /// Starts or queues a user turn. A turn whose `input_id` this session
     /// started recently is returned again instead of starting a second one;
     /// one whose `input_id` the transcript already holds fails with
@@ -445,183 +513,103 @@ impl Server {
         queue: bool,
         request_id: &str,
         input_id: Option<String>,
-        mut input_provenance: Option<otto_core::model::InputProvenance>,
+        input_provenance: Option<otto_core::model::InputProvenance>,
     ) -> Result<Arc<Turn>, String> {
-        let (turn, running) = {
-            let mut state = session.lock();
-            if state.is_closing() {
-                return Err(TURN_ACTIVE.to_string());
-            }
-            if let Some(input_id) = &input_id {
-                if let Some((_, turn)) = state.inputs.iter().find(|(id, _)| id == input_id) {
-                    return Ok(Arc::clone(turn));
-                }
-                if session.ctrl.has_input(input_id) {
-                    return Err(DUPLICATE_INPUT.to_string());
-                }
-            }
-            let busy = state.busy();
-            if busy && !queue {
-                return Err(TURN_ACTIVE.to_string());
-            }
-            if busy && state.queue.len() >= MAX_QUEUED_TURNS {
-                return Err(QUEUE_FULL.to_string());
-            }
-            let id = new_id()?;
-            let cancel = self.cancel.child_token();
-            let session_id = session.ctrl.info().session_id;
-            let log = Arc::clone(&self.log);
-            if busy && let Some(origin) = &mut input_provenance {
-                origin.delivery = otto_core::model::InputDelivery::Queued;
-            }
-            let (turn, running) = if busy {
-                // The saved copy needs an input id so a restore can tell
-                // whether the turn already started.
-                let queued_input_id = input_id.clone().unwrap_or_else(|| format!("queued:{id}"));
-                if let Some(journal) = session.ctrl.turn_queue() {
-                    journal.save(&otto_controller::turn_queue::QueuedPrompt {
-                        input_id: queued_input_id.clone(),
-                        input_provenance,
-                        turn_id: id.clone(),
-                        text: text.clone(),
-                        channel,
-                        origin: origin.clone(),
-                        image_dropped: image.is_some(),
-                    })?;
-                }
-                let turn = Arc::new(
-                    Turn::new(id, TRIGGER_USER, cancel)
-                        .with_log(log, &session_id, request_id)
-                        .with_event_log(Arc::clone(&session.events)),
-                );
-                state.queue.push_back(QueuedTurn {
-                    turn: Arc::clone(&turn),
-                    text,
-                    image,
-                    channel,
-                    origin,
-                    input_id: Some(queued_input_id),
-                    input_provenance,
-                });
-                (turn, None)
-            } else {
-                let turn = Arc::new(
-                    Turn::new(id, TRIGGER_USER, cancel)
-                        .with_log(log, &session_id, request_id)
-                        .with_event_log(Arc::clone(&session.events)),
-                );
-                turn.start_running(session.ctrl.history().len());
-                assert!(state.begin_turn(Arc::clone(&turn)));
-                (
-                    turn,
-                    Some((
-                        text,
-                        image,
-                        channel,
-                        origin,
-                        input_id.clone(),
-                        input_provenance,
-                    )),
-                )
+        let id = new_id()?;
+        let turn = if queue {
+            // The saved copy needs an input id so a restore can tell whether
+            // the turn already started.
+            let key = input_id.clone().unwrap_or_else(|| format!("queued:{id}"));
+            let turn = self.build_turn(
+                session,
+                id.clone(),
+                TRIGGER_USER,
+                request_id,
+                Some(key.clone()),
+            );
+            let request = QueueRequest {
+                key,
+                input_id,
+                turn_id: Some(id),
+                text,
+                image,
+                channel,
+                origin,
+                input_provenance,
+                handle: Arc::clone(&turn),
             };
-            if let Some(input_id) = input_id {
-                if state.inputs.len() >= MAX_REMEMBERED_INPUTS {
-                    state.inputs.pop_front();
+            let admitted = {
+                let state = session.lock();
+                if state.is_closing() {
+                    return Err(TURN_ACTIVE.to_string());
                 }
-                state.inputs.push_back((input_id, Arc::clone(&turn)));
+                // `enqueue` calls the host only for `changed`, which does not
+                // take the session lock.
+                session.scheduler().enqueue(request)
+            };
+            if let Err(error) = admitted {
+                return admission_error(error);
             }
-            (turn, running)
+            turn
+        } else {
+            let turn = self.build_turn(session, id, TRIGGER_USER, request_id, None);
+            let claim = {
+                let mut state = session.lock();
+                if state.is_closing() {
+                    return Err(TURN_ACTIVE.to_string());
+                }
+                let claimed = session.scheduler().claim(ClaimRequest {
+                    kind: ClaimKind::Turn,
+                    key: None,
+                    input_id: input_id.clone(),
+                    handle: Some(Arc::clone(&turn)),
+                });
+                match claimed {
+                    Ok(claim) => {
+                        turn.start_running(session.ctrl.history().len());
+                        state.set_last_turn(Arc::clone(&turn));
+                        claim
+                    }
+                    Err(error) => return admission_error(error),
+                }
+            };
+            let input = UserInput {
+                text,
+                image,
+                channel,
+                origin,
+                input_id,
+                provenance: input_provenance,
+            };
+            self.announce_user_turn(&turn, &input);
+            self.spawn_claimed_turn(session, &turn, claim, input);
+            turn
         };
         session.touch();
         self.bump_status();
-        if let Some((text, image, channel, origin, input_id, input_provenance)) = running {
-            self.spawn_user_turn(
-                session,
-                QueuedTurn {
-                    turn: Arc::clone(&turn),
-                    text,
-                    image,
-                    channel,
-                    origin,
-                    input_id,
-                    input_provenance,
-                },
-            );
-        }
         Ok(turn)
     }
 
-    /// Starts the oldest queued turn when nothing holds the session. While the
-    /// server or the session is closing, ends every queued turn `canceled`
-    /// instead. Called whenever a turn or a compaction ends.
-    pub(super) fn start_next(self: &Arc<Self>, session: &Arc<OpenSession>) {
-        let next = {
-            let mut state = session.lock();
-            if state.turn_running() || state.is_compacting() {
-                return;
-            }
-            if state.is_closing() || self.cancel.is_cancelled() || session.closed.is_cancelled() {
-                state.cancel_queue();
-                None
-            } else if let Some(next) = state.queue.pop_front() {
-                next.turn.start_running(session.ctrl.history().len());
-                assert!(state.begin_turn(Arc::clone(&next.turn)));
-                Some(next)
-            } else {
-                None
-            }
-        };
-        self.bump_status();
-        if let Some(next) = next {
-            session.touch();
-            self.spawn_user_turn(session, next);
-        }
-    }
-
-    /// Spawns the task that runs `turn`, which already owns the session activity.
-    pub(super) fn spawn_user_turn(
+    /// Runs `turn` in its own task, holding `claim` until it ends.
+    fn spawn_claimed_turn(
         self: &Arc<Self>,
         session: &Arc<OpenSession>,
-        QueuedTurn {
-            turn,
-            text,
-            image,
-            channel,
-            origin,
-            input_id,
-            input_provenance,
-        }: QueuedTurn,
+        turn: &Arc<Turn>,
+        claim: Claim<ServeHost>,
+        input: UserInput,
     ) {
-        let mut user_event = WireEvent::user_message(&text, image.is_some());
-        user_event.input_id = input_id.clone().unwrap_or_default();
-        user_event.input_provenance = input_provenance;
-        turn.push_event(user_event);
-        let mut fields = turn.log_ids();
-        fields.push(("trigger", TRIGGER_USER.to_string()));
-        self.log.info("turn_started", &fields);
-        let server = Arc::clone(self);
-        let session = Arc::clone(session);
+        let (server, session, turn) = (Arc::clone(self), Arc::clone(session), Arc::clone(turn));
         tokio::spawn(async move {
-            let first = match image {
-                Some(image) => Step::Image(&text, image),
-                None => Step::Text(&text),
-            };
-            session.ctrl.set_next_input_id(input_id.clone());
-            session.ctrl.set_next_input_provenance(input_provenance);
-            server
-                .run_turn(&session, &turn, first, TRIGGER_USER, channel, origin)
-                .await;
-            // The turn ran: a saved copy of it is no longer waiting.
-            if let (Some(input_id), Some(journal)) = (&input_id, session.ctrl.turn_queue()) {
-                let _ = journal.forget(input_id);
-            }
+            session.ctrl.set_next_input_id(input.input_id.clone());
+            session.ctrl.set_next_input_provenance(input.provenance);
+            let cancel = claim.cancel_token().clone();
+            server.run_user_turn(&session, &turn, input, &cancel).await;
             // A turn that ran for longer than the idle timeout restarts the
             // clock, so a reader can still replay it from the buffer.
             session.touch();
-            server.start_next(&session);
-            // A notification that landed too late for this turn's own drain is
-            // caught by the wake loop's end-of-turn check.
-            session.turn_finished.notify_one();
+            // Releasing the claim makes the scheduler start what waits and
+            // check for notifications that came too late for this turn.
+            drop(claim);
         });
     }
 }

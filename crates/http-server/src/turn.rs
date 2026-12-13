@@ -103,6 +103,9 @@ pub struct Turn {
     hub: Arc<EventHub>,
     /// The session's event log. `None` keeps the events in memory.
     events: Option<Arc<SessionEventLog>>,
+    /// The key of this turn's entry in the session's turn queue journal, for
+    /// a turn accepted with `"queue": true` or restored from the journal.
+    queue_key: Option<String>,
 }
 
 impl Turn {
@@ -131,7 +134,21 @@ impl Turn {
             }),
             hub: Arc::new(EventHub::new()),
             events: None,
+            queue_key: None,
         }
+    }
+
+    /// Names the key the turn has in the session's turn queue journal, which
+    /// the scheduler cancels it by. Call before the turn is shared.
+    pub(crate) fn with_queue_key(mut self, key: String) -> Self {
+        self.queue_key = Some(key);
+        self
+    }
+
+    /// The scheduler's key for this turn; `None` for a turn that was never
+    /// queued.
+    pub(crate) fn queue_key(&self) -> Option<&str> {
+        self.queue_key.as_deref()
     }
 
     /// Names the session, the caller's request ID, and the log the turn's

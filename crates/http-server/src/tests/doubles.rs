@@ -14,6 +14,8 @@ pub(super) struct Script {
     pub(super) usage: Option<Usage>,
     /// Fails the call with this message instead of answering.
     pub(super) error: Option<String>,
+    /// When non-zero, only the first this many calls fail with `error`.
+    pub(super) error_first_calls: usize,
     /// Streams back the last user message instead of `deltas`.
     pub(super) echo: bool,
     /// Held after the deltas until cancelled, so the turn stays running.
@@ -177,7 +179,11 @@ impl Provider for ScriptedProvider {
                 },
             }
         }
-        if let Some(message) = &self.script.error {
+        if let Some(message) =
+            self.script.error.as_ref().filter(|_| {
+                self.script.error_first_calls == 0 || call <= self.script.error_first_calls
+            })
+        {
             return otto_core::provider::ProviderSettlement::failed(
                 ProviderError::Other(message.clone()),
                 0,
@@ -353,6 +359,9 @@ pub(super) struct TestFactory {
     /// /v1/workspaces/diff` answers 501).
     pub(super) diff_runner: Option<(Arc<dyn otto_sandbox::CommandExecutor>, Vec<String>)>,
     pub(super) persistent: bool,
+    /// The turn queue journal of every session, instead of a file. The test
+    /// seeds it and sets its persist hook.
+    pub(super) queue_journal: Option<Arc<otto_core::mailbox::InMemoryMailbox>>,
     pub(super) create_calls: AtomicUsize,
     pub(super) open_calls: AtomicUsize,
 }
@@ -419,11 +428,15 @@ impl TestFactory {
                 .expect("skill catalogs");
             runner.install_skill_catalogs(catalogs.skills, catalogs.discovered_skills);
         }
-        if self.persistent
-            && let Some(journal) =
+        let journal: Option<Arc<dyn otto_core::mailbox::Mailbox>> = match &self.queue_journal {
+            Some(journal) => Some(Arc::clone(journal) as Arc<dyn otto_core::mailbox::Mailbox>),
+            None if self.persistent => {
                 self.builder
                     .session_journal(&session, "turns.json", &mut std::io::sink())
-        {
+            }
+            None => None,
+        };
+        if let Some(journal) = journal {
             runner.task_control().set_turn_queue_journal(journal);
         }
         let controller = Controller::with_builder(

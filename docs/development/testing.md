@@ -48,19 +48,21 @@ idle bounds instead of socket-read behavior.
 ## Fault injection
 
 The `otto-faults` crate provides deterministic seams (fault vocabulary, file,
-publish, SQL and crash doubles, scripted HTTP server); `otto_application::faults` adds the
-doubles that need `otto-application` modules (`mcp`, `sandbox`: the decorators over `otto_mcp::Transport` and the sandbox driver). Both are test support:
-`otto_application::faults` is compiled only for tests or the `fault-injection` feature,
-which also links `otto-faults`; `otto-application` and the frontend crates also list
+publish, SQL and crash doubles, scripted HTTP server); `otto_assembly::faults` adds the
+doubles that need `otto-assembly` modules (`mcp`, `sandbox`: the decorators over `otto_mcp::Transport` and the sandbox driver). Both are test support:
+`otto_assembly::faults` is compiled only for tests or the `fault-injection` feature,
+which also links `otto-faults`; `otto-assembly`, `otto-controller` and the frontend crates also list
 `otto-faults` as a dev-dependency where their tests use it. The crate's self dev-dependency enables it, together
-with `test-support` (`otto_application::fixtures`: offline configuration, controllers on
-temporary directories and the scripted provider server), for the integration
-tests. `otto-http-client`, `otto-http-server`, `otto-acp`, `otto-tui` and `otto-cli` enable both features through
-a dev-dependency on `otto-application`. The `test-support` feature of `otto-application` also enables the
-`test-support` feature of `otto-session` (`Lease::for_test`, `Store::hold_state_for_test`), of `otto-sandbox` (`skip_seatbelt_test`) and of `otto-provider` (`with_model_idle_timeout`, `with_test_read_timeout`). `crates/application/tests/faults_boundary.rs` guards
-production references in every crate (`otto_application::faults` and `otto_faults`) and
-forbids `otto_application::faults` from depending on frontend/runtime/provider/tool
-modules; Cargo enforces the same for `otto-faults`, which cannot import `otto-application`.
+with `test-support` (`otto_assembly::fixtures`: offline configuration, `Builder` and `Shared` on
+temporary directories and the scripted provider server, and `otto_controller::fixtures`: controllers on
+temporary directories and `runtime_session`), for the integration
+tests. `otto-controller` enables both features through its self dev-dependency and a dev-dependency on `otto-assembly`.
+`otto-http-server`, `otto-acp` and `otto-tui` enable them through dev-dependencies on `otto-assembly` and `otto-controller`, and `otto-cli` through a dev-dependency on `otto-assembly`.
+`otto-http-client` has no such dev-dependency. The `test-support` feature of `otto-assembly` also enables the
+`test-support` feature of `otto-session` (`Lease::for_test`, `Store::hold_state_for_test`), of `otto-sandbox` (`skip_seatbelt_test`) and of `otto-provider` (`with_model_idle_timeout`, `with_test_read_timeout`). `crates/controller/tests/faults_boundary.rs` guards
+production references in every crate (`otto_assembly::faults` and `otto_faults`) and
+forbids `otto_assembly::faults` from depending on frontend/runtime/provider/tool
+modules; Cargo enforces the same for `otto-faults`, which cannot import `otto-assembly`.
 
 A `FaultPlan<Op>` holds rules with operation, subject filter (`Any`, `NameSuffix`,
 `NameContains`, `SqlPrefix`), trigger (`Always`, `Nth`, `FromNth`, counted from 1)

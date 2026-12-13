@@ -6,13 +6,13 @@ schema or description follow
 
 - Scope: the memory service wire contracts, `Client`, the content guards, the
   workspace scope rule and the memory tools. Binding a service to a session and
-  building the per-session tool set stay in `otto-application`.
+  building the per-session tool set stay in `otto-assembly`.
 - Dependencies: `otto-tool` and the lower crates. Never depend on `otto-plugin`,
-  `otto-skill`, `otto-mcp`, `otto-application` or a frontend crate.
+  `otto-skill`, `otto-mcp`, `otto-assembly` or a frontend crate.
 - Callers import `otto_memory::<item>` and `otto_memory::tool::<item>`. Neither
   this crate nor its callers re-export it.
 - The wire format is a contract with external services. A change to
-  `contracts.rs` updates `otto-application/tests/memory_service_conformance.rs`
+  `contracts.rs` updates `otto-controller/tests/memory_service_conformance.rs`
   in the same change.
 - Memory service output is untrusted. Keep the guard in front of every
   outgoing request.

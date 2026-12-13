@@ -26,7 +26,7 @@ live in the linked development contracts.
 
    ```bash
    rg -n 'TypeName|function_name' crates docs
-   rg -n '#\[test\]|#\[tokio::test\]' crates/application
+   rg -n '#\[test\]|#\[tokio::test\]' crates/assembly crates/controller
    rg -n 'error text or user-visible phrase' crates docs
    ```
 
@@ -58,7 +58,7 @@ change crosses boundaries. The shortest routing rules are:
   with the domain owner.
 - Session files and leases belong in `otto-session`. Workspace identity and the confined `Workspace` belong in `otto-workspace`.
 - Native services, tools, persistence adapters, sandboxing and runtime assembly
-  belong in `otto-application`.
+  belong in `otto-assembly`. The session lifecycle shared by the frontends belongs in `otto-controller`.
 - Terminal, HTTP, ACP and executable composition belong in their frontend crates:
   `otto-tui` (the TUI and the line REPL), `otto-http-server`, `otto-acp` and
   `otto-cli` (argument parsing, subcommands and process entry).

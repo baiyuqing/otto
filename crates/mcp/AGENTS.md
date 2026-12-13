@@ -7,10 +7,10 @@ the tools it presents follow
 
 - Scope: JSON-RPC codec, stdio and HTTP transports, OAuth 2.1 and token
   storage, era negotiation, `Servers` and the `McpTool` adapter. Building
-  transports from configuration and connecting them stay in `otto-application`.
+  transports from configuration and connecting them stay in `otto-assembly`.
 - Dependencies: `otto-core`, `otto-tool`, `otto-approval`, `otto-auth`,
   `otto-process`, `otto-http-transport`, `otto-redact` and external
-  crates. Never depend on `otto-application` or a frontend crate. `otto-tool` must
+  crates. Never depend on `otto-assembly` or a frontend crate. `otto-tool` must
   not depend on this crate: the registry knows the tool name prefix as
   `otto_tool::registry::MCP_NAME_PREFIX`. `wire_status::McpServer` is the
   serialized row of `GET /v1/sessions/{id}/mcp`: keep its field names stable.
@@ -23,6 +23,6 @@ the tools it presents follow
   `stdio.rs`.
 - A test-only item that a dependent crate's tests need is `pub` and gated
   `#[cfg(any(test, feature = "test-support"))]`.
-- Unit tests sit next to the code. `otto-application/tests/mcp_stdio.rs` is the
+- Unit tests sit next to the code. `otto-assembly/tests/mcp_stdio.rs` is the
   stdio integration test. Run them with `cargo test -p otto-mcp` and
-  `cargo test -p otto-application --test mcp_stdio`.
+  `cargo test -p otto-assembly --test mcp_stdio`.

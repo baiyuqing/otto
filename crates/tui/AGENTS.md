@@ -12,11 +12,11 @@ The [repository rules](../../AGENTS.md) apply. Use the
   `tui::run_with_observer_bindings`, `tui::attach::run_with_observer_bindings`,
   `cli::repl::Repl`, `cli::login`.
 - Dependencies are one-way: this crate sits below `otto-cli`. It imports
-  `otto-application`, `otto-http-client`, `otto-core`, `otto-transcript`,
+  `otto-assembly`, `otto-controller`, `otto-http-client`, `otto-core`, `otto-transcript`,
   `otto-agent`, `otto-events`, `otto-transcript-view` and the other crates
   listed in `Cargo.toml`. It never imports `otto-cli`. Only `otto-cli` imports it.
-- Domain behavior belongs in `otto-application` (`app` is the shared
-  lifecycle) and HTTP in `otto-http-client`. A TUI presenter or REPL command
+- Domain behavior belongs in `otto-assembly` (agent construction) and
+  `otto-controller` (the shared session lifecycle), and HTTP in `otto-http-client`. A TUI presenter or REPL command
   calls them and does not reimplement them. Keep the dependency directions
   inside `tui` that `tests/tui_boundary.rs` checks (interaction kernel,
   feature presenters, rendering). `tui` may import `cli`, and `cli` never
@@ -26,7 +26,7 @@ The [repository rules](../../AGENTS.md) apply. Use the
   `tui_observer_pty`, `tui_queued_input_pty`, `tui_tool_rows`,
   `program_resume_pty`) stay in `crates/cli/tests/`; `make test-tui` runs the
   first two.
-- Scaffolding comes from `otto_application::fixtures` through the `test-support`
+- Scaffolding comes from `otto_assembly::fixtures` and `otto_controller::fixtures` through the `test-support`
   dev-dependency.
 - Code files stay at 800 lines and 200 characters per line, and a new module
   is not named `utils`, `helpers`, `common`, `misc`, `types` or `config`.

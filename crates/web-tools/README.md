@@ -11,8 +11,8 @@
 ## Boundaries
 
 - Dependencies: `otto-tool`, `otto-core`, `otto-http-transport` and external crates (`reqwest`, `htmd`, `encoding_rs`, `url`, `regex`, `base64`). Tests also use `otto-faults`.
-- Dependents: `otto-application` and, in tests, `otto-cli`.
-- Tool names, input schemas and descriptions are the contract with the model, pinned by `otto-application/tests/definition_parity.rs` against `testdata/tool_definitions.jsonl`.
+- Dependents: `otto-assembly`, `otto-controller` and, in tests, `otto-cli`.
+- Tool names, input schemas and descriptions are the contract with the model, pinned by `otto-controller/tests/definition_parity.rs` against `testdata/tool_definitions.jsonl`.
 
 ## Trace a change
 
@@ -20,4 +20,4 @@ For what a fetch may reach, start at `src/policy.rs` and `src/client.rs`. For th
 
 ## Verification
 
-Run `cargo test -p otto-web-tools`, then `cargo test -p otto-application --test definition_parity --test tool_argument_contract`. Follow [local verification](../../docs/development/workflow.md#local-verification) for the wider checks.
+Run `cargo test -p otto-web-tools`, then `cargo test -p otto-controller --test definition_parity --test tool_argument_contract`. Follow [local verification](../../docs/development/workflow.md#local-verification) for the wider checks.

@@ -2,7 +2,7 @@
 
 The [repository rules](../../AGENTS.md) apply. This crate holds I/O-free
 contracts. The agent loop is in [otto-agent](../agent/AGENTS.md),
-the turn event schema in [otto-events](../events/AGENTS.md). `crates/application` holds their implementations; the
+the turn event schema in [otto-events](../events/AGENTS.md). `crates/assembly` composes their implementations; the
 [layer map](../../docs/code-organization.md#rust-layers) pairs each contract
 with its implementation.
 
@@ -12,7 +12,7 @@ with its implementation.
   [otto-config](../config/AGENTS.md). A type that a
   core contract needs, such as `AgentError` or the `Exceeded` and `Stall`
   outcomes it carries, lives here, so core never imports `otto-agent`. A domain service that implements a contract stays
-  in `crates/application` even where a part of it performs no I/O, for example
+  in the implementing crate, for example `crates/assembly`, even where a part of it performs no I/O, for example
   approval policy and memory validation.
 - The policies that decide when a turn must stop (budget accounting, the
   no-progress guard) are in [otto-turn-limits](../turn-limits/AGENTS.md), which
@@ -25,14 +25,14 @@ with its implementation.
   `remote_compaction::RemoteCompaction` and `redaction::RecallRedaction`.
 - Redaction of secrets and personal data is in [otto-redact](../redact/AGENTS.md), which depends on this crate. Core names it only through the `RecallRedaction` trait.
 - Filesystem, process, environment, network, stdio and clock access,
-  credentials and SQLite stay in `crates/application`, sandbox integration in
+  credentials and SQLite stay in the crates that use them (`crates/assembly`), sandbox integration in
   [otto-sandbox](../sandbox/AGENTS.md), provider transports in otto-provider.
   `tests/io_boundary.rs` fails on `std::fs`, `std::process`, `std::net`,
   `std::env`, stdio and `now()` calls outside `#[cfg(test)]`.
-- `crates/application` imports these items as `otto_core::...` and does not
+- `crates/assembly` and `crates/controller` import these items as `otto_core::...` and does not
   re-export them, so each item has one path;
-  `crates/application/tests/storage_boundary.rs` enforces it.
-- A contract change updates its `crates/application` implementations in the same
+  `crates/controller/tests/storage_boundary.rs` enforces it.
+- A contract change updates its implementations in the same
   change.
 
 See [package boundaries](../../docs/development/architecture.md#package-boundaries)

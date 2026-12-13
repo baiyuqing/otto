@@ -18,14 +18,14 @@ The [repository rules](../../AGENTS.md) apply. Use the
   rules); the on-disk layout and the lease files are read by other Otto
   processes. File access goes through `otto_fs`.
 - Dependencies: `otto-core`, `otto-transcript`, `otto-fs`, `otto-process`, `otto-random`, `otto-redact`, `otto-events` and `otto-workspace` only. Code that needs a
-  provider, a tool, the runtime, SQL or any `otto-application` module does not belong here;
-  `otto-application` imports this crate as `otto_session::...` and does not re-export it.
+  provider, a tool, the runtime, SQL or any `otto-assembly` module does not belong here;
+  `otto-assembly` imports this crate as `otto_session::...` and does not re-export it.
   `otto-faults` is a dev-dependency for unit and integration tests; production
   source must not name `otto_faults`.
 - The `test-support` feature adds test accessors (`lease::Lease::for_test`,
   `lease::without_acquire_wait`, `Store::hold_state_for_test`,
   `Store::read_header`, `Lease::mark_lost_for_test`). It is off in a shipped build; the `test-support`
-  feature of `otto-application` turns it on.
+  feature of `otto-assembly` turns it on.
 - Tests: unit tests sit beside the code (`src/tests/`,
   `src/event_log/tests/`, `src/lease/*tests.rs`); `tests/fault_session.rs` runs the store on
   fault doubles; `tests/storage_boundary.rs` guards against SQL, storage

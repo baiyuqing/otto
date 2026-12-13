@@ -11,8 +11,8 @@
 ## Boundaries
 
 - Dependencies: `otto-tool`, `otto-core`, `otto-transcript` (plan and goal records), `otto-redact`, `otto-fs` and external crates (`nix`).
-- Dependents: `otto-application`, `otto-subagent` and, in tests, `otto-http-server`.
-- Tool names, input schemas and descriptions are the contract with the model, pinned by `otto-application/tests/definition_parity.rs` against `testdata/tool_definitions.jsonl`.
+- Dependents: `otto-assembly`, `otto-controller`, `otto-subagent` and, in tests, `otto-http-server`.
+- Tool names, input schemas and descriptions are the contract with the model, pinned by `otto-controller/tests/definition_parity.rs` against `testdata/tool_definitions.jsonl`.
 
 ## Trace a change
 
@@ -20,4 +20,4 @@ For the plan or goal a model sets, start at the tool's definition and follow the
 
 ## Verification
 
-Run `cargo test -p otto-session-tools`, then `cargo test -p otto-application --test definition_parity --test tool_argument_contract`. Follow [local verification](../../docs/development/workflow.md#local-verification) for the wider checks.
+Run `cargo test -p otto-session-tools`, then `cargo test -p otto-controller --test definition_parity --test tool_argument_contract`. Follow [local verification](../../docs/development/workflow.md#local-verification) for the wider checks.

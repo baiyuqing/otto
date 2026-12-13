@@ -9,8 +9,8 @@
 ## Boundaries
 
 - Dependencies: `otto-tool`, `otto-core`, `otto-provider` and external crates (`serde`, `serde_json`, `tokio-util`). Tests also use `otto-auth`, `otto-config`, `otto-faults` and `url`.
-- Dependents: `otto-application`.
-- Tool names, input schemas and descriptions are the contract with the model, pinned by `otto-application/tests/definition_parity.rs` against `testdata/tool_definitions.jsonl`.
+- Dependents: `otto-assembly`, `otto-controller`.
+- Tool names, input schemas and descriptions are the contract with the model, pinned by `otto-controller/tests/definition_parity.rs` against `testdata/tool_definitions.jsonl`.
 
 ## Trace a change
 
@@ -18,4 +18,4 @@ For a catalog problem, start at the client constructor in `otto-provider` and fo
 
 ## Verification
 
-Run `cargo test -p otto-model-tools`, then `cargo test -p otto-application --test definition_parity --test tool_argument_contract`. Follow [local verification](../../docs/development/workflow.md#local-verification) for the wider checks.
+Run `cargo test -p otto-model-tools`, then `cargo test -p otto-controller --test definition_parity --test tool_argument_contract`. Follow [local verification](../../docs/development/workflow.md#local-verification) for the wider checks.

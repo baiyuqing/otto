@@ -10,9 +10,9 @@
 
 ## Boundaries
 
-- Dependencies: `otto-tool` (the `Tool` trait), `otto-sandbox`, `otto-workspace`, `otto-storage`, `otto-core`, `otto-process` and external crates. It never imports `otto-application` or a frontend crate.
-- Dependents: `otto-application` (builds the tool set), `otto-cli` (the `otto serve` delivery manager and broker).
-- A test-only item that a dependent crate needs (`ReceiptStore::set_owner_for_test`) is `pub` and gated `#[cfg(any(test, feature = "test-support"))]`. `otto-application`'s `test-support` feature enables the crate's `test-support` feature.
+- Dependencies: `otto-tool` (the `Tool` trait), `otto-sandbox`, `otto-workspace`, `otto-storage`, `otto-core`, `otto-process` and external crates. It never imports `otto-assembly` or a frontend crate.
+- Dependents: `otto-assembly`, `otto-controller` (builds the tool set), `otto-cli` (the `otto serve` delivery manager and broker).
+- A test-only item that a dependent crate needs (`ReceiptStore::set_owner_for_test`) is `pub` and gated `#[cfg(any(test, feature = "test-support"))]`. `otto-assembly`'s `test-support` feature enables the crate's `test-support` feature.
 
 ## Verification
 

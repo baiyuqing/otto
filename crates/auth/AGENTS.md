@@ -8,7 +8,7 @@ The [repository rules](../../AGENTS.md) apply. Use the
   (`token`), the login service (`service`) and the credential file (`lib.rs`).
   The same file writer and loopback listener serve MCP OAuth in `otto-mcp`.
 - Dependencies: `otto-http-transport`, `otto-random` and `otto-redact`. Never
-  depend on `otto-provider`, `otto-application` or a crate above them.
+  depend on `otto-provider`, `otto-assembly` or a crate above them.
 - Callers import `otto_auth::<module>::<item>`. Neither this crate nor its
   callers re-export it.
 - Credentials are never logged or placed in error text. Errors are fieldless

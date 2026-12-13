@@ -8,7 +8,7 @@ The [repository rules](../../AGENTS.md) apply. Use the
   provider-step and active-time budget (`budget`) and the no-progress guard
   (`progress`). No I/O. The caller supplies the clock (`SharedClock`).
 - Dependencies: `otto-core` and external crates. Never import `otto-agent`,
-  `otto-application` or a crate above them. `otto-core` never imports this
+  `otto-assembly` or a crate above them. `otto-core` never imports this
   crate: the outcomes (`Exceeded`, `BudgetKind`, `Stall`, `StallKind`) and the
   pause handle (`HolderHandle`, `UserPause`, `HolderControl`) are core
   contracts in `otto_core::budget` and `otto_core::progress`. Add an item here

@@ -11,10 +11,10 @@
 
 ## Boundaries
 
-- Dependencies: `otto-tool` (the `Tool` trait and `result` helpers), `otto-file-tools` (`MAX_READ_FILE_BYTES`), `otto-core`, `otto-fs`, `otto-workspace` and external crates (`nix`, `serde`, `serde_json`, `tokio-util`, `async-trait`). It never imports `otto-plugin`, `otto-mcp` or `otto-application`.
-- Dependents: `otto-plugin` (adds package skills to a `Catalog`), `otto-subagent` (skill-defined subagents and prompt helpers), `otto-application` (builds the catalog and the tool), `otto-cli` and `otto-http-server` (list skills).
+- Dependencies: `otto-tool` (the `Tool` trait and `result` helpers), `otto-file-tools` (`MAX_READ_FILE_BYTES`), `otto-core`, `otto-fs`, `otto-workspace` and external crates (`nix`, `serde`, `serde_json`, `tokio-util`, `async-trait`). It never imports `otto-plugin`, `otto-mcp` or `otto-assembly`.
+- Dependents: `otto-plugin` (adds package skills to a `Catalog`), `otto-subagent` (skill-defined subagents and prompt helpers), `otto-assembly`, `otto-controller` (builds the catalog and the tool), `otto-cli` and `otto-http-server` (list skills).
 - Skill files are untrusted text. `allowed-tools` is parsed but never turned into an enforcement decision.
-- The tool name, input schema and description are the contract with the model, pinned by `otto-application/tests/definition_parity.rs` against `testdata/tool_definitions.jsonl`.
+- The tool name, input schema and description are the contract with the model, pinned by `otto-controller/tests/definition_parity.rs` against `testdata/tool_definitions.jsonl`.
 
 ## Trace a change
 
@@ -22,4 +22,4 @@ For how a skill is found and read, start at `Catalog::discover` and `load` in `s
 
 ## Verification
 
-Run `cargo test -p otto-skill`, then `cargo test -p otto-application --test definition_parity --test tool_argument_contract`. Follow [local verification](../../docs/development/workflow.md#local-verification) for the wider checks.
+Run `cargo test -p otto-skill`, then `cargo test -p otto-controller --test definition_parity --test tool_argument_contract`. Follow [local verification](../../docs/development/workflow.md#local-verification) for the wider checks.

@@ -7,10 +7,10 @@ The [repository rules](../../AGENTS.md) apply. This crate holds the
 - Scope: cross-workspace delivery (`lib.rs`, `receipt.rs`, `tool.rs`).
   Scheduled delivery is in [otto-schedule](../schedule/AGENTS.md).
 - Dependencies: `otto-tool`, `otto-sandbox` and the lower crates. Never depend
-  on `otto-application` or a frontend crate.
+  on `otto-assembly` or a frontend crate.
 - Callers import `otto_delivery::<item>`. Neither this crate nor its callers
   re-export it.
-- A test that needs the runtime composition belongs in `otto-application`, not here.
+- A test that needs the runtime composition belongs in `otto-assembly`, not here.
   A test-only item that a dependent crate needs is `pub` and gated
   `#[cfg(any(test, feature = "test-support"))]`.
 - Unit tests sit next to the code. Run them with `cargo test -p otto-delivery`.

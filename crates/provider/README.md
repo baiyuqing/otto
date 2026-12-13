@@ -12,8 +12,8 @@
 
 ## Boundaries
 
-- Dependencies: `otto-auth` (`TokenSource`, `AuthError` and the credential file writer of the catalog cache), `otto-core`, `otto-config` (`TrustedEndpoint`, endpoint rules), `otto-http-transport` (TLS provider, SSE parser), `otto-model-catalog` (the Claude output budget), `otto-redact` (the exact-value `Redactor` of the ChatGPT client and credential capture) and external crates (`reqwest`, `tokio`, `serde_json`, `sha2`, `base64`, `regex`, `chrono`, `hex`). Dependents: `otto-application`, `otto-http-server`, `otto-model-tools`. `otto-subagent` and `otto-agent` use it in tests only (dev-dependency).
-- It does not know sessions, tools, approval or usage accounting. A test that needs the usage store sits in `otto-application` (`tests/claude_cache_usage.rs`).
+- Dependencies: `otto-auth` (`TokenSource`, `AuthError` and the credential file writer of the catalog cache), `otto-core`, `otto-config` (`TrustedEndpoint`, endpoint rules), `otto-http-transport` (TLS provider, SSE parser), `otto-model-catalog` (the Claude output budget), `otto-redact` (the exact-value `Redactor` of the ChatGPT client and credential capture) and external crates (`reqwest`, `tokio`, `serde_json`, `sha2`, `base64`, `regex`, `chrono`, `hex`). Dependents: `otto-assembly`, `otto-http-server`, `otto-model-tools`. `otto-subagent` and `otto-agent` use it in tests only (dev-dependency).
+- It does not know sessions, tools, approval or usage accounting. A test that needs the usage store sits in `otto-assembly` (`tests/claude_cache_usage.rs`).
 - Credentials are never logged or placed in error text. Keep that property when adding an error path.
 - The `test-support` feature exposes `Client` test constructors (`with_model_idle_timeout`, `with_test_read_timeout`) to dependent crates' tests. It is off in shipped builds.
 
@@ -23,4 +23,4 @@ For a request-shape change, start at the `codec` module of the provider and its 
 
 ## Verification
 
-Run `cargo test -p otto-provider`. The cache usage test and the provider fault tests run in `otto-application` (`cargo test -p otto-application --test claude_cache_usage --test fault_provider`). Follow [local verification](../../docs/development/workflow.md#local-verification) for the wider checks.
+Run `cargo test -p otto-provider`. The cache usage test and the provider fault tests run in `otto-assembly` (`cargo test -p otto-assembly --test claude_cache_usage --test fault_provider`). Follow [local verification](../../docs/development/workflow.md#local-verification) for the wider checks.

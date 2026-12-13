@@ -5,7 +5,7 @@ uses no filesystem, network, process, environment or wall-clock API: the caller
 supplies the clock, the identifier generator, the provider transport, the tool
 executor and the session store (the `Session` port is in [`otto-transcript`](../transcript/README.md)). The implementations of these contracts for
 native use (HTTP providers, file-backed sessions, built-in tools, sandbox) live
-in [`crates/application`](../application) and the crates above it.
+in [`crates/assembly`](../assembly), [`crates/controller`](../controller) and the crates above them.
 
 ## Use as a git dependency
 
@@ -58,7 +58,7 @@ out.
 
 ## Reading and changing a flow
 
-For a port change, start at `src/provider.rs`, `src/tool.rs` or `src/mailbox.rs` (for the `Session` port, `crates/transcript/src/lib.rs`), check how the loop in [`../agent/`](../agent/README.md) calls it, and then check the native implementations in [`../application/README.md`](../application/README.md). For configuration behavior, see [`../config/README.md`](../config/README.md). A contract change must update its implementation in `otto-application` in the same change. Update this README in the same PR whenever a change alters the responsibilities, paths, dependency guidance, or workflows described here.
+For a port change, start at `src/provider.rs`, `src/tool.rs` or `src/mailbox.rs` (for the `Session` port, `crates/transcript/src/lib.rs`), check how the loop in [`../agent/`](../agent/README.md) calls it, and then check the native implementations in [`../assembly/README.md`](../assembly/README.md). For configuration behavior, see [`../config/README.md`](../config/README.md). A contract change must update its implementation in `otto-assembly` in the same change. Update this README in the same PR whenever a change alters the responsibilities, paths, dependency guidance, or workflows described here.
 
 ## Focused verification
 

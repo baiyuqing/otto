@@ -13,7 +13,7 @@ description follow
   controls) stay with their features.
 - Dependencies: `otto-core`, `otto-config`, `otto-config-store`, `otto-approval`,
   `otto-sandbox`, `otto-session`, `otto-workspace`, `otto-redact` and external
-  crates. Never depend on a tool implementation crate, `otto-application`,
+  crates. Never depend on a tool implementation crate, `otto-assembly`,
   `otto-mcp`, `otto-skill`, `otto-memory`, `otto-plugin` or a frontend crate. When the port needs
   something from an implementation, define a trait here and implement it in the
   implementation crate (for example `approval::RevocableApprovals`). When a
@@ -25,9 +25,9 @@ description follow
 - Callers import `otto_tool::<item>`. Neither this crate nor its callers
   re-export it.
 - Every `impl Tool` declares `retry_safety` explicitly. The scan in
-  `otto-application/src/runtime/retry_safety.rs` checks this for all native tools.
+  `otto-controller/src/retry_safety.rs` checks this for all native tools.
 - An optional list argument deserializes with `empty_as_none`;
-  `otto-application/tests/tool_argument_contract.rs` checks it.
+  `otto-controller/tests/tool_argument_contract.rs` checks it.
 - A test-only item that a dependent crate's tests need is `pub` and gated
   `#[cfg(any(test, feature = "test-support"))]`.
 - Unit tests sit next to the code. Run them with `cargo test -p otto-tool`.

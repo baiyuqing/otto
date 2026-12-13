@@ -2,7 +2,7 @@
 
 `otto-agent` is Otto's agent loop: one user message, then provider calls alternating with tool calls until the model stops asking for tools. It wraps the loop in proactive and overflow-triggered compaction, memory recall, inbox notifications, the secret redactor and the tool-result overlay. It uses no filesystem, network, process, environment or wall-clock API. The caller supplies the clock, the identifier generator, the provider transport, the tool executor and the session store through the `Provider`, `ToolExecutor` and `Session` ports of [`otto-core`](../core/README.md).
 
-The crate depends on `otto-core`, `otto-redact` (the `Redactor` and the tool-argument placeholder check), `otto-transcript` (the `Session` port and the `otto.*` records), `otto-turn-limits` (the budget and the progress guard), `otto-compaction` (history selection, summary request and validation) and `otto-context-estimate` (token estimates). The native implementations of the ports live in [`crates/application`](../application/README.md) and the crates above it.
+The crate depends on `otto-core`, `otto-redact` (the `Redactor` and the tool-argument placeholder check), `otto-transcript` (the `Session` port and the `otto.*` records), `otto-turn-limits` (the budget and the progress guard), `otto-compaction` (history selection, summary request and validation) and `otto-context-estimate` (token estimates). The native implementations of the ports live in [`crates/assembly`](../assembly/README.md) and the crates above it.
 
 ## Modules
 
@@ -28,7 +28,7 @@ cargo run -p otto-agent --example scripted_agent
 
 ## Reading and changing a flow
 
-Start at `src/lib.rs`, then follow `turn_run.rs` into `provider_step.rs` and `tool_dispatch.rs`. A change to a port contract belongs in `otto-core` and updates its implementations in `otto-application` in the same change. Update this README in the same PR whenever a change alters the responsibilities, paths or dependencies described here.
+Start at `src/lib.rs`, then follow `turn_run.rs` into `provider_step.rs` and `tool_dispatch.rs`. A change to a port contract belongs in `otto-core` and updates its implementations in `otto-assembly` in the same change. Update this README in the same PR whenever a change alters the responsibilities, paths or dependencies described here.
 
 ## Verification
 

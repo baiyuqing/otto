@@ -2,7 +2,7 @@
 
 `otto-http-server` implements the HTTP/JSON/SSE application surface behind `otto serve`. It maps requests to shared Otto application behavior and streams turn, session and status events to clients. `otto_http_server::Server` is its public entry point.
 
-**Non-goals:** process startup, command-line flags and lifecycle belong to `otto-cli`; shared behavior used by multiple frontends belongs in `otto_application::app`, not in routes. This crate does not own the typed client (`otto-http-client`) or ACP protocol (`otto-acp`). HTTP/SSE-specific DTOs stay here; wire types shared across frontends belong in `otto-core`.
+**Non-goals:** process startup, command-line flags and lifecycle belong to `otto-cli`; shared behavior used by multiple frontends belongs in `otto_controller`, not in routes. This crate does not own the typed client (`otto-http-client`) or ACP protocol (`otto-acp`). HTTP/SSE-specific DTOs stay here; wire types shared across frontends belong in `otto-core`.
 
 ## Modules
 
@@ -19,11 +19,11 @@
 ## Read and trace the flow
 
 1. Check [`Cargo.toml`](Cargo.toml) and [`src/lib.rs`](src/lib.rs) for dependencies, public server API and shared-state/concurrency boundaries. Session-map locking is short-lived; individual session state coordinates admission/activity/queued work.
-2. Trace router composition from `lib.rs`, through middleware/auth/authorization, into the relevant route module. A route should translate HTTP input/output and delegate shared agent-domain behavior to `otto-application`.
+2. Trace router composition from `lib.rs`, through middleware/auth/authorization, into the relevant route module. A route should translate HTTP input/output and delegate shared agent-domain behavior to `otto-controller`.
 3. For a turn, follow `turn_routes.rs` into `turn_runner.rs` and `turn.rs`: controller events are recorded independently of the agent's synchronous emit callback, then session-stream code replays/follows them as SSE.
 4. For a new route consumed by another frontend, identify the corresponding call in [`../http-client/README.md`](../http-client/README.md) and update the client method and wire-contract tests in the same change.
 5. For listener/process behavior, follow `listen.rs`/`tls.rs` and then the `otto-cli` `serve_listen` process scenarios; flags and process startup remain in the CLI crate.
 
 ## Verification and upkeep
 
-Run `cargo test -p otto-http-server` for the crate suite. Tests use shared `otto_application::fixtures` and `otto_application::faults` through `test-support`; keep doubles centralized. Process-level `otto serve` cases are in `crates/cli/tests/serve_listen`. Keep this guide's route ownership, module map, request-to-stream flow and verification advice updated in the same PR whenever the server surface or responsibilities change.
+Run `cargo test -p otto-http-server` for the crate suite. Tests use shared `otto_assembly::fixtures`, `otto_assembly::faults` and `otto_controller::fixtures` through `test-support`; keep doubles centralized. Process-level `otto serve` cases are in `crates/cli/tests/serve_listen`. Keep this guide's route ownership, module map, request-to-stream flow and verification advice updated in the same PR whenever the server surface or responsibilities change.

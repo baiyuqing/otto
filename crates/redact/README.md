@@ -13,7 +13,7 @@
 
 - Dependencies: `otto-core` (messages, provider requests, `AgentError`, `RecallRedaction`) and external crates (`regex`, `memchr`, `url`, `base64`, `sha2`, `chrono`, `serde_json`). It never imports `otto-sandbox`, `otto-session` or a crate above them.
 - `otto-core` does not import this crate. The `Session` port takes `&dyn RecallRedaction`.
-- Dependents: `otto-agent`, `otto-auth`, `otto-log`, `otto-sandbox`, `otto-session`, `otto-tool`, `otto-shell-tool`, `otto-session-tools`, `otto-mcp`, `otto-memory`, `otto-plugin`, `otto-subagent`, `otto-application`, `otto-cli`.
+- Dependents: `otto-agent`, `otto-auth`, `otto-log`, `otto-sandbox`, `otto-session`, `otto-tool`, `otto-shell-tool`, `otto-session-tools`, `otto-mcp`, `otto-memory`, `otto-plugin`, `otto-subagent`, `otto-assembly`, `otto-controller`, `otto-cli`.
 
 ## Trace a change
 

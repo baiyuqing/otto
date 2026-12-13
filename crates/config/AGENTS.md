@@ -8,7 +8,7 @@ filesystem and environment layer is [`crates/config-store`](../config-store/AGEN
   `std::process`, `std::net`, `std::env`, stdio and `now()` calls outside
   `#[cfg(test)]`.
 - Dependencies: `otto-core`, `otto-turn-limits`, `otto-model-catalog` and
-  external crates only. Never depend on `otto-agent`, `otto-application` or a
+  external crates only. Never depend on `otto-agent`, `otto-assembly` or a
   crate above them. A type that both this crate and core need lives in
   `otto-core`.
 - `layered.rs` owns raw presence-preserving merge, source authority,

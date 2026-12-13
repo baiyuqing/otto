@@ -1,10 +1,10 @@
 # `otto-tui`
 
-`otto-tui` is the terminal user interface (full-screen TUI and line REPL) for an Otto session. The full-screen TUI runs a local session or attaches to `otto serve`. The line REPL, its slash commands and the login flows share the same session controller from `otto-application`. It presents and routes user interaction, while shared runtime and domain behavior stays in `otto-application`. Process startup, flag parsing and subcommand dispatch stay in `otto-cli`, which depends on this crate.
+`otto-tui` is the terminal user interface (full-screen TUI and line REPL) for an Otto session. The full-screen TUI runs a local session or attaches to `otto serve`. The line REPL, its slash commands and the login flows share the same session controller from `otto-controller`. It presents and routes user interaction, while shared runtime and domain behavior stays in `otto-assembly` and `otto-controller`. Process startup, flag parsing and subcommand dispatch stay in `otto-cli`, which depends on this crate.
 
 ## Boundaries
 
-- Dependencies: `otto-application` (the session controller, runtime and fixtures), `otto-http-client` (`--attach`), `otto-core`, `otto-transcript`, `otto-agent`, `otto-events`, `otto-transcript-view`, `otto-config`, `otto-config-store`, `otto-session`, `otto-sandbox`, `otto-subagent`, `otto-approval`, `otto-auth`, `otto-mcp`, `otto-schedule`, `otto-shell-tool`, `otto-fs`, `otto-log` and the terminal libraries `ratatui`, `crossterm`, `unicode-width`, `pulldown-cmark` and `image`. Never depend on `otto-cli`. No other crate imports it except `otto-cli`.
+- Dependencies: `otto-controller` (the session controller and fixtures), `otto-assembly` (runtime and fixtures), `otto-http-client` (`--attach`), `otto-core`, `otto-transcript`, `otto-agent`, `otto-events`, `otto-transcript-view`, `otto-config`, `otto-config-store`, `otto-session`, `otto-sandbox`, `otto-subagent`, `otto-approval`, `otto-auth`, `otto-mcp`, `otto-schedule`, `otto-shell-tool`, `otto-fs`, `otto-log` and the terminal libraries `ratatui`, `crossterm`, `unicode-width`, `pulldown-cmark` and `image`. Never depend on `otto-cli`. No other crate imports it except `otto-cli`.
 - Keep the internal TUI dependencies flowing through the interaction kernel, the feature presenters and rendering, as [`tests/tui_boundary.rs`](tests/tui_boundary.rs) checks.
 - Attach mode (`--attach`) goes through `otto-http-client`. The wire protocol, key bindings, REPL commands and terminal escape output are contracts that snapshot and rendering tests pin.
 
@@ -17,7 +17,7 @@
 
 The entry points `otto-cli` calls are `otto_tui::tui::run_with_observer_bindings`, `otto_tui::tui::attach::run_with_observer_bindings`, `otto_tui::cli::repl::Repl`, `otto_tui::cli::login::run_auth_command` and `browser_opener`, `otto_tui::program_resume` and `otto_tui::osc7577`, and `otto_tui::tui::reset_terminal_input_modes_after_panic`.
 
-For a user action in the terminal, trace terminal input, interaction and app state, backend or `otto-application` controller, events and state, then presenter and rendering. For attach mode, follow the backend into the attach transport and then back into the same UI interaction and render path.
+For a user action in the terminal, trace terminal input, interaction and app state, backend or `otto-controller` controller, events and state, then presenter and rendering. For attach mode, follow the backend into the attach transport and then back into the same UI interaction and render path.
 
 ## Session Inspector
 

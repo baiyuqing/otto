@@ -12,10 +12,10 @@
 
 ## Boundaries
 
-- Dependencies: `otto-tool` (the `Tool` trait and `result` helpers), `otto-core`, `otto-redact`, `otto-workspace` and external crates (`serde`, `serde_json`, `sha2`, `regex`, `tokio`, `tokio-util`, `async-trait`). It never imports `otto-plugin`, `otto-skill` or `otto-application`.
-- Dependents: `otto-application` (binds the service to a session and builds the tools) and `otto-cli` (the neutral client). `otto-plugin` uses it only in tests.
+- Dependencies: `otto-tool` (the `Tool` trait and `result` helpers), `otto-core`, `otto-redact`, `otto-workspace` and external crates (`serde`, `serde_json`, `sha2`, `regex`, `tokio`, `tokio-util`, `async-trait`). It never imports `otto-plugin`, `otto-skill` or `otto-assembly`.
+- Dependents: `otto-assembly`, `otto-controller` (binds the service to a session and builds the tools) and `otto-cli` (the neutral client). `otto-plugin` uses it only in tests.
 - Memory service output is untrusted. Outgoing content passes the guard before it is sent.
-- The tool names, input schemas and descriptions are the contract with the model, pinned by `otto-application/tests/definition_parity.rs`. The wire format is pinned by `otto-application/tests/memory_service_conformance.rs`.
+- The tool names, input schemas and descriptions are the contract with the model, pinned by `otto-controller/tests/definition_parity.rs`. The wire format is pinned by `otto-controller/tests/memory_service_conformance.rs`.
 
 ## Trace a change
 
@@ -23,4 +23,4 @@ For a request on the wire, start at `Client` in `src/client.rs` and the types in
 
 ## Verification
 
-Run `cargo test -p otto-memory`, then `cargo test -p otto-application --test memory_service_conformance --test definition_parity --test tool_argument_contract`. Follow [local verification](../../docs/development/workflow.md#local-verification) for the wider checks.
+Run `cargo test -p otto-memory`, then `cargo test -p otto-controller --test memory_service_conformance --test definition_parity --test tool_argument_contract`. Follow [local verification](../../docs/development/workflow.md#local-verification) for the wider checks.

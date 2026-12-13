@@ -11,7 +11,7 @@ The [repository rules](../../AGENTS.md) apply. Use the
   outside `#[cfg(test)]`.
 - Dependencies: `otto-core`, `otto-events`, `serde` and `serde_json`. Never
   depend on `otto-session`, `otto-http-server`, `otto-http-client`,
-  `otto-application` or a crate above them. Do not define event types here:
+  `otto-assembly` or a crate above them. Do not define event types here:
   they belong in `otto-events`.
 - Callers import `otto_transcript_view::<item>`. Neither this crate nor its
   callers re-export it.

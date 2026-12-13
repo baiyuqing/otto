@@ -23,4 +23,4 @@
 
 ## Verification and upkeep
 
-Run `cargo test -p otto-http-client`; tests exercise an in-process Axum router and use shared fixtures via `otto_application::fixtures`. When changing a method's wire contract, update the matching server route and tests in the same PR. Keep module ownership, transport semantics, and the focused verification command current in this README in the same PR as relevant implementation changes.
+Run `cargo test -p otto-http-client`; tests exercise an in-process Axum router. When changing a method's wire contract, update the matching server route and tests in the same PR. Keep module ownership, transport semantics, and the focused verification command current in this README in the same PR as relevant implementation changes.

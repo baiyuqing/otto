@@ -11,8 +11,8 @@
 ## Boundaries
 
 - Dependencies: `otto-tool` (the `Tool` trait and `result` helpers), `otto-core`, `otto-workspace`, `otto-fs`, `otto-random` and external crates (`nix`, `tokio`, `serde`). Tests also use `otto-faults`.
-- Dependents: `otto-application` (builds the tools), `otto-skill` (`MAX_READ_FILE_BYTES` for the `skill` tool) and, in tests, `otto-subagent`.
-- Tool names, input schemas and descriptions are the contract with the model, pinned by `otto-application/tests/definition_parity.rs` against `testdata/tool_definitions.jsonl`.
+- Dependents: `otto-assembly`, `otto-controller` (builds the tools), `otto-skill` (`MAX_READ_FILE_BYTES` for the `skill` tool) and, in tests, `otto-subagent`.
+- Tool names, input schemas and descriptions are the contract with the model, pinned by `otto-controller/tests/definition_parity.rs` against `testdata/tool_definitions.jsonl`.
 
 ## Trace a change
 
@@ -20,4 +20,4 @@ For what a file tool may touch, start at the tool's `*_definition` function and 
 
 ## Verification
 
-Run `cargo test -p otto-file-tools`, then `cargo test -p otto-application --test definition_parity --test tool_argument_contract`. Follow [local verification](../../docs/development/workflow.md#local-verification) for the wider checks.
+Run `cargo test -p otto-file-tools`, then `cargo test -p otto-controller --test definition_parity --test tool_argument_contract`. Follow [local verification](../../docs/development/workflow.md#local-verification) for the wider checks.

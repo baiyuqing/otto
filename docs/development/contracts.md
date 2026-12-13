@@ -50,7 +50,7 @@ workspace requests cannot borrow them.
   Allow requires a fully static list/pipeline with every segment matching;
   deny/ask may match any segment. Do not authorize a compound command using
   only its first executable, or confuse sandbox exclusion with effect approval.
-- `otto-approval/src/reviewer.rs` owns the `ReviewProvider` contract and immutable `ReviewContext`; `runtime/approval_review.rs` implements it with an isolated agent.
+- `otto-approval/src/reviewer.rs` owns the `ReviewProvider` contract and immutable `ReviewContext`; `otto-assembly/src/approval_review.rs` implements it with an isolated agent.
   It assesses the exact operation against root user evidence and accepted
   instruction versions; generated child prompts/rationalizations are not
   authorization. It never executes operations or mutates approval storage.
@@ -88,8 +88,8 @@ creation order. Esc leaves a request pending and `/approve` reopens it.
 
 ### Agent self-help and approval conversations
 
-`runtime/otto_tool.rs` in `otto-application` serves the embedded canonical manual and actual runner definitions.
-`app::approval_control` uses an isolated transcript with only help/query/
+`otto-controller/src/otto_tool.rs` serves the embedded canonical manual and actual runner definitions.
+`otto_controller::approval_control` uses an isolated transcript with only help/query/
 withdraw/queue tools while the original request waits. It cannot grant or run
 task tools. The original runner alone writes dialogue from its inbox. Bind the
 dialogue to the exact session/request; withdrawal cannot affect a newer one.
@@ -170,7 +170,7 @@ tool's usage, arguments and results in its definition, which sits in the
 crate that implements the tool (`otto-file-tools`, `otto-shell-tool`,
 `otto-web-tools`, `otto-session-tools`, `otto-model-tools` or a feature crate;
 `otto-tool` holds only the `Tool` trait and the registry). Use conditional guidance
-in `runtime/prompt.rs` for rules spanning tools. `capability_update` notices also use
+in `otto-assembly/src/prompt.rs` for rules spanning tools. `capability_update` notices also use
 the registry. Child exclusions are defined in `otto-subagent/src/runner.rs`, and the
 user manual documents current behavior.
 

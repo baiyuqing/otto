@@ -12,9 +12,9 @@
 
 ## Boundaries
 
-- Dependencies: `otto-skill` (package skills), `otto-mcp` (plugin MCP servers), `otto-tool`, `otto-config-store`, `otto-config`, `otto-core`, `otto-agent`, `otto-fs`, `otto-log`, `otto-redact`, `otto-sandbox`, `otto-session`, `otto-workspace` and external crates. `otto-memory` is a dev-dependency only. It never imports `otto-application`.
-- Dependents: `otto-application`, `otto-subagent` and `otto-cli`.
-- The runtime composition that connects plugin MCP servers (`Builder::connect_mcp`), binds the memory service to a session and builds the tool set per session is in `otto-application` (`runtime::wiring`, `runtime::builder`). Tests that need that composition are there, for example `runtime/wiring/plugin_runtime_tests.rs`.
+- Dependencies: `otto-skill` (package skills), `otto-mcp` (plugin MCP servers), `otto-tool`, `otto-config-store`, `otto-config`, `otto-core`, `otto-agent`, `otto-fs`, `otto-log`, `otto-redact`, `otto-sandbox`, `otto-session`, `otto-workspace` and external crates. `otto-memory` is a dev-dependency only. It never imports `otto-assembly`.
+- Dependents: `otto-assembly`, `otto-subagent` and `otto-cli`.
+- The runtime composition that connects plugin MCP servers (`Builder::connect_mcp`), binds the memory service to a session and builds the tool set per session is in `otto-assembly` (`otto_assembly::wiring`, `otto_assembly::builder`). Tests that need that composition are there, for example `otto-assembly/src/wiring/plugin_runtime_tests.rs`.
 - Package content is untrusted input. Package paths are read through the pinned filesystem operations of `otto-fs`. Installation never executes package code.
 
 ## Verification

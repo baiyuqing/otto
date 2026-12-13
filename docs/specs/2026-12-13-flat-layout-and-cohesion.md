@@ -193,7 +193,7 @@
 | 6 | otto-tool 拆分：`file-tools`、`shell-tool`、`web-tools`、`session-tools`、`model-tools`。已完成，commit 92fad5e6（拆分和各 crate 的 README、AGENTS）、文档 commit 紧随其后 |
 | 7 | otto-extension 拆分：`skill`、`memory`、`plugin`。已完成，commit 7ef235a7（拆分和各 crate 的 README、AGENTS）、文档 commit 紧随其后 |
 | 8 | otto-delivery 拆分。已完成，commit 95537bc8（拆分和 `otto-schedule` 的 README、AGENTS）、文档 commit 紧随其后 |
-| 9 | otto-application 拆分 |
+| 9 | otto-application 拆分。已完成，commit 09c915a0（拆分和 `otto-assembly`、`otto-controller` 的 README、AGENTS）、文档 commit 紧随其后 |
 | 10 | otto-cli 拆分。已完成，commit aa41317e（拆分和 `otto-tui` 的 README、AGENTS）、文档 commit 紧随其后 |
 | 11 | 两项调查，结果写回本文档。调查 A 结论为 http-server 内聚。调查 B 的部分拆分（`context-estimate`、`compaction`）已完成，commit 1a43fe7c |
 | 12 | `LAYERS` 改为命名层，改写 `docs/development/architecture.md`，测试检查文档与 `LAYERS` 一致，更新各 README 和 `docs/code-organization.md` |
@@ -336,6 +336,28 @@
 - **源码扫描测试**：`tool_argument_contract.rs` 的 `FEATURE_TOOLS` 和 `storage_boundary.rs` 的 `schedule` 域目录指向 `../schedule/src`，`retry_safety.rs` 的扫描目录增加 `../schedule/src`。`storage_boundary.rs` 的 `is_domain_mod` 把 `otto-schedule/src/lib.rs` 视为域的根文件（原来是 `schedule/mod.rs`，按文件名匹配），否则 `lib.rs` 中的 `pub use crate::sqlite::SqliteScheduleStore as Store` 被判为具体存储导入。`.gitleaksignore` 没有涉及移动文件的无 commit hash 条目。
 - **层号**：`otto-schedule` 依赖 `otto-tool`（层 6）和 `otto-approval`（层 5），层号 7。`otto-delivery` 依赖 `otto-tool`，仍为 7。其他 crate 的层号不变。新编号：7 增加 `otto-schedule`，其余与步骤 6 相同。
 - **未改动**：工具名、描述、输入 schema、SQLite schema、持久化的定时数据和故障注入点名称。`tool_definitions.jsonl` 的 md5 仍为 ed75c052d0fd529c1c2fab80b3639986，`definition_parity` 和 `tool_argument_contract` 通过。
+
+### 步骤 9 记录
+
+与方案不同或方案未写明的地方：
+
+- **测量结果**：`runtime/` 的生产代码没有引用 `app/`，两者之间只有测试互相引用，与方案一致。唯一例外是 `runtime/retry_safety.rs`，见下一条。
+- **`retry_safety` 移入 `otto-controller`**：它的 `BASE_SAFETY` 表引用 `otto_tool::APPROVAL_QUEUE_RETRY`，而 `otto_tool.rs` 按方案移入 controller。留在 assembly 会形成 assembly 依赖 controller 的环。`replacement.rs` 和 `otto-cli` 改为调用 `otto_controller::retry_safety::is_replayable`。assembly 中 `builder/tests/tool_sets.rs` 的一个测试原来断言 `ls`、`find`、`grep` 不可重放，该断言移到 controller 的 `retry_safety` 测试，原测试改名为 `retired_file_tools_are_not_dispatched_through_bash`。
+- **模块路径**：`runtime/mod.rs` 成为 `otto_assembly` 的 `lib.rs`，`app/mod.rs` 成为 `otto_controller` 的 `lib.rs`，子模块名不变。`runtime/otto_tool.rs` 成为 `otto_controller::otto_tool`。`otto-tui` 的 `cli/mod.rs` 把 `otto_controller` 重新导出为 `controller`。
+- **`VERSION` 和 `build.rs`**：留在 `otto-assembly`，因为 `build.rs` 读取的 `OTTO_BUILD_METADATA` 只在 assembly 的 `VERSION` 中使用，`otto-cli`、ACP 和 HTTP 前端改为引用 `otto_assembly::VERSION`。`otto --version` 的格式 `otto X.Y.Z+<12 位提交>[.dirty]` 不变。
+- **fixtures 和 faults 的划分**：`faults/`（`mcp.rs`、`sandbox.rs`）和 `fixtures.rs` 的其余部分留在 assembly。需要 `Controller` 的 `controller`、`controller_with_memory_service` 和 `runtime_session` 移到 `otto_controller::fixtures`。feature 名 `test-support` 和 `fault-injection` 不变。`otto-controller` 只有 `test-support`，它启用 `otto-assembly/test-support`。
+- **测试划分**：使用 assembly API 的集成测试留在 `crates/assembly/tests/`（`claude_cache_usage`、`context_not_in_request`、`fault_*`、`herdr_report`、`mcp_stdio`、`memory_record_references`、`memory_retraction_notices`、`memory_summary_invalidation`、`session_conformance`、`smart_approval`、`sqlite_storage`）。同时使用两个 crate 的测试和扫描两个 crate 源码的测试移到 `crates/controller/tests/`（`definition_parity`、`memory_plugin_source`、`memory_service_conformance`、`faults_boundary`、`mailbox_boundary`、`storage_boundary`、`tool_argument_contract`）。`memory_service_conformance` 移到 controller，因为它的 `injected_service.rs` 使用 controller 的 fixtures。`tool_definitions.jsonl` 新路径为 `crates/controller/tests/testdata/tool_definitions.jsonl`，md5 仍为 ed75c052d0fd529c1c2fab80b3639986。
+- **源码扫描测试的改动**：`faults_boundary` 的 `TEST_ONLY` 改为按 crate 列出（`otto-assembly`：`faults`、`fixtures`，`otto-controller`：`fixtures`），`UPWARD` 加入 assembly 的模块名，扫描根目录改为 `../assembly/src/faults`。`storage_boundary` 扫描两个 crate 的 `src`，分层检查改为拒绝 `otto_assembly::` 和 `otto_controller::`。`mailbox_boundary` 扫描两个 crate，允许 assembly 中除 `faults` 和 `fixtures` 之外的文件，并删除已不存在的 subagent 允许项。`tool_argument_contract` 的文件列表改为 `src/otto_tool.rs` 和 `../assembly/src/task_control/tools.rs`。
+- **可见性变化**：controller 现在在另一个 crate 中调用的 assembly 项，约 60 个由 `pub(crate)` 或私有改为 `pub`，包括 `Builder`、`Runner`、`SharedSession` 的方法和字段，`task_control` 的类型和方法，`task_control::tools` 模块，`MemoryWiring::user_scope_override`。`Run::requeue` 改为 `#[cfg(any(test, feature = "test-support"))] pub fn`。`management_dispatch.rs` 中的 `pub(in crate::app)` 改为 `pub(crate)`。
+- **依赖变化**：`otto-herdr` 和 `url` 在 assembly 中只被测试使用，移到 dev-dependencies。`otto-compaction` 从 assembly 的依赖中删除。`otto-http-client` 只依赖 `otto-controller`，不再依赖 assembly，并删除了没有被使用的 dev-dependency。`otto-cli` 只有对 `otto-assembly` 的 dev-dependency。`otto-http-server`、`otto-acp`、`otto-tui` 同时依赖两个 crate。
+- **层号**：重新按最长依赖路径计算，`otto-assembly` 为 13，`otto-controller` 为 14，`otto-http-client` 和 `otto-http-server` 为 15，`otto-acp` 和 `otto-tui` 为 16，`otto-cli` 为 17。其他 crate 的层号不变。
+- **测试数**：`otto-application`（`--all-features`）拆分前 475 个测试通过，1 个忽略，另有 `mcp_stdio` 自定义 harness 的 8 项。拆分后 `otto-assembly` 297 个通过、1 个忽略，`otto-controller` 178 个通过，合计 475，`mcp_stdio` 仍为 8 项。
+- **文档中的两处过时表述**：`app/mod.rs` 第 3 行的"a later TUI"已按 `otto-tui` 已存在的事实改写。`docs/code-organization.md` 中"http-server 只依赖 otto-application 和 otto-core"改为按 `cargo metadata` 生成的依赖表。
+- **`.gitleaksignore`**：其中两条 `crates/application/src/memory/service/...` 没有 commit hash，指向的文件在步骤之前已删除，没有被移动，所以没有改动。
+- **脚本和 Makefile**：`scripts/check-changed.mjs` 的 `LIB_CRATES` 加入 `assembly`、`controller`，`FIXTURES` 匹配两个 crate 的 `src/fixtures`。`scripts/release.mjs` 的锁文件列表、`crates/cli/tests/version.rs` 和 `Makefile` 的 `sandbox-acceptance` 目标改为新包名。
+- **clippy 基线**：6 个警告点不变，没有新增。
+- **未改动**：session、事件和 wire 格式，工具定义，`otto --version` 的输出格式。
+- **commit**：09c915a0（拆分和两个 crate 的 README、AGENTS），文档 commit 紧随其后。
 
 ### 步骤 10 记录
 

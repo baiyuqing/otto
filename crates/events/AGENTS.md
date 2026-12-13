@@ -10,7 +10,7 @@ The [repository rules](../../AGENTS.md) apply. Use the
   `std::env`, stdio and `now()` calls outside `#[cfg(test)]`.
 - Dependencies: `otto-agent`, `otto-core`, `otto-transcript`, `serde` and
   `serde_json`. Never depend on `otto-session`, `otto-http-server`,
-  `otto-http-client`, `otto-application` or a crate above them.
+  `otto-http-client`, `otto-assembly` or a crate above them.
 - Callers import `otto_events::<item>`. Neither this crate nor its callers
   re-export it.
 - Serialized names and field order are a compatibility contract with session

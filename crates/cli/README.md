@@ -4,7 +4,7 @@
 
 ## Boundaries
 
-This crate is the last workspace dependency layer. It composes `otto-application`, `otto-core`, `otto-transcript`, `otto-config`, `otto-config-store`, `otto-fs`, `otto-process`, `otto-log`, `otto-herdr`, `otto-session`, `otto-storage`, `otto-tui`, `otto-http-server` and `otto-acp` (the full list is in `Cargo.toml`). Keep domain behavior in `otto-application`, HTTP routes in `otto-http-server`, the HTTP client in `otto-http-client`, ACP in `otto-acp` and the terminal interface in `otto-tui`. Command modules call those owners rather than duplicate their behavior. `otto-tui` must not depend on this crate.
+This crate is the last workspace dependency layer. It composes `otto-assembly`, `otto-controller`, `otto-core`, `otto-transcript`, `otto-config`, `otto-config-store`, `otto-fs`, `otto-process`, `otto-log`, `otto-herdr`, `otto-session`, `otto-storage`, `otto-tui`, `otto-http-server` and `otto-acp` (the full list is in `Cargo.toml`). Keep domain behavior in `otto-assembly` and `otto-controller`, HTTP routes in `otto-http-server`, the HTTP client in `otto-http-client`, ACP in `otto-acp` and the terminal interface in `otto-tui`. Command modules call those owners rather than duplicate their behavior. `otto-tui` must not depend on this crate.
 
 ## Source map and reading path
 

@@ -14,7 +14,7 @@
 
 - Dependencies: `otto-core` (models, tool results, `Exceeded`, `Stall`, `HolderControl`) and `serde_json`. It never imports `otto-agent` or a crate above it.
 - `otto-core` does not import this crate. The outcome types that core contracts carry (`Exceeded`, `BudgetKind`, `Stall`, `StallKind`) and the pause handle (`HolderHandle`, `UserPause`) stay in `otto_core::budget` and `otto_core::progress`.
-- Dependents: `otto-agent`, `otto-application`, `otto-approval`, `otto-config`, `otto-subagent`.
+- Dependents: `otto-agent`, `otto-assembly`, `otto-controller`, `otto-approval`, `otto-config`, `otto-subagent`.
 
 ## Trace a change
 

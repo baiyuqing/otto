@@ -5,7 +5,8 @@
 ## Scope and entry points
 
 - [`src/lib.rs`](src/lib.rs): the delivery primitives. `Target`, `WorktreePlan`, `branch`, `delivery_id`, `plan`, `handoff` and `render_handoff_prompt` validate the immutable facts of a delivery, `WorktreeExecutor` creates the worktree, and `Service`, `Preflight`, `SandboxPreflight`, `AdmissionPolicy` and `SandboxTargetInspector` admit a request.
-- [`src/receipt.rs`](src/receipt.rs): `Receipt`, `ReceiptStore` and the receipt state machine, with the owner process identity that detects a dead owner.
+- [`src/receipt.rs`](src/receipt.rs): the receipt and task types (`ReceiptBinding`, `StoredReceipt`, `ReceiptState`, `StoredTask`, `TaskState`).
+- [`src/sqlite.rs`](src/sqlite.rs): `ReceiptStore`, the SQLite repository for receipts and tasks, with the receipt state machine transitions and the owner process identity that detects a dead owner. It is the only file that holds SQL; `ReceiptStore::open_with_driver` takes the `SqlDriver`.
 - [`src/tool.rs`](src/tool.rs): the `start_delivery_task` tool (`StartDeliveryTask`; the name constant `TOOL_NAME` is in `lib.rs`).
 
 ## Boundaries
@@ -16,4 +17,4 @@
 
 ## Verification
 
-Run `cargo test -p otto-delivery`. Follow [local verification](../../docs/development/workflow.md#local-verification) for the wider checks.
+Run `cargo test -p otto-delivery`, then `cargo test -p otto-controller --test storage_boundary`, which checks that only `src/sqlite.rs` holds SQL. Follow [local verification](../../docs/development/workflow.md#local-verification) for the wider checks.

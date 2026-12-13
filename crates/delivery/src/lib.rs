@@ -9,7 +9,6 @@
 
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
-use std::time::Duration;
 
 use async_trait::async_trait;
 use otto_core::model::ToolDefinition;
@@ -20,10 +19,8 @@ use sha2::{Digest, Sha256};
 use tokio_util::sync::CancellationToken;
 
 use otto_sandbox::{CommandExecutor, Request as SandboxRequest, Streams};
-use otto_storage::{Connection, OptionalExtension, params};
 use otto_tool::result::decode_strict_json;
 use otto_tool::{ApprovalSpec, Tool, definition, error_result, text_result};
-use std::sync::Mutex;
 
 pub const TOOL_NAME: &str = "start_delivery_task";
 const MAX_OBJECTIVE_BYTES: usize = 16 * 1024;
@@ -590,9 +587,11 @@ impl Preflight for SandboxPreflight {
 }
 
 mod receipt;
+mod sqlite;
 mod tool;
 
 pub use receipt::*;
+pub use sqlite::ReceiptStore;
 pub use tool::*;
 
 #[cfg(test)]

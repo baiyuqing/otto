@@ -11,7 +11,7 @@ The [repository rules](../../AGENTS.md) apply. Use the
   `schema_objects.rs` compares schema objects; `drivers/sqlite*` is the
   `rusqlite` driver.
 - Out of scope: domain schemas, SQL text and repositories. They stay in each
-  domain module (in `otto-approval`, `otto-usage`, `otto-schedule`, `otto-subagent` or `otto-assembly`) as `sqlite.rs` or `sqlite/` files, and
+  domain module (in `otto-approval`, `otto-usage`, `otto-schedule`, `otto-subagent`, `otto-delivery` or `otto-assembly`) as `sqlite.rs` or `sqlite/` files, and
   `crates/controller/tests/storage_boundary.rs` checks that only those files hold SQL
   or import the driver. The fault-injecting driver `otto_faults::sql` lives in
   `otto-faults`.

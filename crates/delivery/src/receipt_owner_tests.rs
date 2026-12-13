@@ -2,6 +2,7 @@
 
 use super::tests::binding;
 use super::*;
+use otto_storage::Connection;
 
 const WORKTREE: &str = "/target/.otto/delivery-worktrees/delivery-1";
 

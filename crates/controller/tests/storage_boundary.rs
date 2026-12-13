@@ -19,12 +19,12 @@ use std::path::{Path, PathBuf};
 use source_scan::{non_test, sources};
 
 const DOMAIN_MODULES: &[&str] = &[
-    "approval", "memory", "schedule", "skill", "usage", "subagent",
+    "approval", "memory", "schedule", "skill", "usage", "subagent", "delivery",
 ];
 
 /// The directory of a domain module: `src/<module>` in this crate, or the
 /// `src` directory of the crate that holds the domain (`otto-approval`,
-/// `otto-usage`, `otto-schedule`, `otto-subagent`,
+/// `otto-usage`, `otto-schedule`, `otto-subagent`, `otto-delivery`,
 /// `otto-memory` and `otto-skill`).
 fn domain_dir(module: &str) -> PathBuf {
     let manifest = Path::new(env!("CARGO_MANIFEST_DIR"));
@@ -35,6 +35,7 @@ fn domain_dir(module: &str) -> PathBuf {
         "subagent" => manifest.join("../subagent/src"),
         "memory" => manifest.join("../memory/src"),
         "skill" => manifest.join("../skill/src"),
+        "delivery" => manifest.join("../delivery/src"),
         _ => manifest.join("src").join(module),
     }
 }
@@ -409,6 +410,11 @@ fn fixtures_prove_forbidden_edges_are_detected() {
         assert!(domain_violations(&schedule.join(repository), usage_sql).is_empty());
     }
     let subagent = domain_dir("subagent");
+    let delivery = domain_dir("delivery");
+    assert!(is_domain_repository(&delivery.join("sqlite.rs")));
+    assert!(domain_violations(&delivery.join("sqlite.rs"), usage_sql).is_empty());
+    assert!(!is_domain_repository(&delivery.join("receipt.rs")));
+    assert!(!domain_violations(&delivery.join("receipt.rs"), usage_sql).is_empty());
     assert!(is_domain_repository(&subagent.join("sqlite.rs")));
     assert!(domain_violations(&subagent.join("sqlite.rs"), usage_sql).is_empty());
     assert!(is_domain_repository(

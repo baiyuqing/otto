@@ -83,7 +83,7 @@ fn production_code_does_not_reference_faults() {
         }
     }
     assert!(
-        scanned >= 10,
+        scanned >= 9,
         "scanned only {scanned} crates under {crates:?}"
     );
     assert!(

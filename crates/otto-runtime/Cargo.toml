@@ -27,7 +27,7 @@ test-support = ["fault-injection", "otto-session/test-support"]
 tree-sitter = "=0.27.1"
 tree-sitter-bash = "=0.25.1"
 otto-core.workspace = true
-otto-platform.workspace = true
+otto-herdr.workspace = true
 otto-log.workspace = true
 otto-fs.workspace = true
 otto-process.workspace = true

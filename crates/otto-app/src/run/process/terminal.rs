@@ -45,8 +45,9 @@ pub(super) async fn run(
     // serve`, `--acp`, `--attach` and headless runs are not it. Reporting is
     // inert unless Herdr started this process.
     let herdr = match frontend {
-        Frontend::Tui | Frontend::Repl => otto_platform::herdr::Config::from_environment(lookup)
-            .map(otto_platform::herdr::Reporter::start),
+        Frontend::Tui | Frontend::Repl => {
+            otto_herdr::Config::from_environment(lookup).map(otto_herdr::Reporter::start)
+        }
         _ => None,
     };
     if let Some(reporter) = &herdr {

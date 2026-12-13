@@ -2,7 +2,7 @@
 //! pane claim, after a model switch and after an approval mode change.
 
 use super::*;
-use otto_platform::herdr::{Config, Reporter};
+use otto_herdr::{Config, Reporter};
 use serde_json::Value;
 use tokio::io::{AsyncBufReadExt, BufReader};
 use tokio::net::UnixListener;

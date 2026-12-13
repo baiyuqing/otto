@@ -1966,11 +1966,11 @@ dependencies = [
  "otto-core",
  "otto-faults",
  "otto-fs",
+ "otto-herdr",
  "otto-http-client",
  "otto-http-server",
  "otto-http-transport",
  "otto-log",
- "otto-platform",
  "otto-process",
  "otto-runtime",
  "otto-session",
@@ -2032,6 +2032,15 @@ dependencies = [
  "libc",
  "nix",
  "tempfile",
+]
+
+[[package]]
+name = "otto-herdr"
+version = "0.5.0"
+dependencies = [
+ "otto-core",
+ "serde_json",
+ "tokio",
 ]
 
 [[package]]
@@ -2141,9 +2150,9 @@ dependencies = [
  "otto-core",
  "otto-faults",
  "otto-fs",
+ "otto-herdr",
  "otto-http-transport",
  "otto-log",
- "otto-platform",
  "otto-process",
  "otto-runtime",
  "otto-session",

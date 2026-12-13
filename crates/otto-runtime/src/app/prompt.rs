@@ -177,7 +177,7 @@ impl Controller {
         }
         let session = match &reporter {
             Some(_) => self.herdr_session(),
-            None => otto_platform::herdr::SessionRef {
+            None => otto_herdr::SessionRef {
                 id: String::new(),
                 path: String::new(),
             },
@@ -188,7 +188,7 @@ impl Controller {
                 Vec::new(),
                 system_context,
                 BudgetScope::Shared(budget.clone()),
-                &mut otto_platform::herdr::observing(emit, reporter.as_deref(), &session),
+                &mut otto_herdr::observing(emit, reporter.as_deref(), &session),
                 cancel,
                 recall,
             )

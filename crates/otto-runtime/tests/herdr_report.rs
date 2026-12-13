@@ -15,7 +15,7 @@ use otto_core::approval::ApprovalMode;
 use otto_core::approval::{
     ApplicationState, Authority, Choice, Kind, Request, Scope, State as ApprovalState, Subject,
 };
-use otto_platform::herdr::{Config, Metadata, Reporter, SessionRef};
+use otto_herdr::{Config, Metadata, Reporter, SessionRef};
 use serde_json::{Value, json};
 use tokio::io::{AsyncBufReadExt, BufReader};
 use tokio::net::UnixListener;

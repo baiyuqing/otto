@@ -1,7 +1,7 @@
 # Crate 架构重组：按 ports and adapters 划分
 
 日期：2026-12-13
-状态：设计待批准。批准前不改代码。
+状态：已批准，阶段 0 到阶段 6 均已完成（2026-12-13）。
 分支：`crate-architecture-design`（只含本文档）
 
 ## 结论
@@ -154,7 +154,7 @@ crates/
   otto-faults/            测试用故障注入，只在测试中依赖
 ```
 
-目标共 28 个 crate（含 otto-config-store、otto-faults、otto-usage 和 otto-deadline），阶段 4b 结束时是 24 个，阶段 5 结束时是 28 个（含 otto-runtime 和 otto-app，它们在阶段 6 改名）。
+目标共 28 个 crate（含 otto-config-store、otto-faults、otto-usage 和 otto-deadline），阶段 4b 结束时是 24 个，阶段 5 结束时是 28 个（含 otto-runtime 和 otto-app，它们在阶段 6 改名）。阶段 6 结束时仍是 28 个，最终目录见"最终结果"。
 
 ### 目录规则
 
@@ -197,6 +197,28 @@ crates/
 
 阶段 5 结束时的实际层号见表后的"阶段 5 已完成"一节：otto-deadline 1，otto-usage 2，otto-delivery 8，otto-subagent 10，otto-runtime 11，otto-http-server 和 otto-http-client 12，otto-acp 13，otto-app 14。
 
+阶段 6 结束时的最终层表（`LAYERS`，层号不变，只改名）：
+
+| 层 | crate |
+|---|---|
+| 0 | otto-core |
+| 1 | otto-agent、otto-config、otto-deadline、otto-fs、otto-http-transport、otto-process、otto-storage |
+| 2 | otto-herdr、otto-log、otto-provider、otto-serve-protocol、otto-usage |
+| 3 | otto-session |
+| 4 | otto-sandbox |
+| 5 | otto-config-store |
+| 6 | otto-approval |
+| 7 | otto-tool |
+| 8 | otto-delivery、otto-mcp |
+| 9 | otto-extension |
+| 10 | otto-subagent |
+| 11 | otto-application |
+| 12 | otto-http-client、otto-http-server |
+| 13 | otto-acp |
+| 14 | otto-cli |
+
+`otto-faults` 是测试支持，不在层表中。
+
 尚未建立的 crate（otto-delivery、otto-subagent、otto-application、otto-cli）的层号在各自阶段按实际依赖确定。`otto-sandbox` 含 `Workspace`，而 `Workspace` 读取 `otto-session`，所以 `otto-sandbox` 在层 4，位于 `otto-session` 之上。原初定表（阶段 2 前）把 otto-herdr 放在层 1、otto-session 和 otto-serve-protocol 放在层 2，已被实际依赖取代。
 
 阶段 3、阶段 4a 和阶段 4b 的偏差见"分阶段计划"一节中的"阶段 3 已完成"、"阶段 4a 已完成"和"阶段 4b 已完成"。
@@ -210,7 +232,7 @@ crates/
 
 `otto-faults` 只出现在 `[dev-dependencies]` 或 test-support feature 中。
 
-检查方式：新增测试读取 `cargo metadata`，按上表检查每个 crate 的正式依赖只指向更低的层。这个测试替代 `crates/otto-runtime/tests/layer_boundary.rs`，后者只检查 `otto-runtime` 内部模块的层次，`otto-runtime` 拆分后不再适用。
+检查方式：新增测试读取 `cargo metadata`，按上表检查每个 crate 的正式依赖只指向更低的层。这个测试替代 `layer_boundary.rs`（原 `crates/otto-runtime/tests/layer_boundary.rs`，阶段 6 已删除），后者只检查 `otto-runtime` 内部模块的层次，`otto-runtime` 拆分后不再适用。
 
 ## 分阶段计划
 
@@ -225,7 +247,7 @@ crates/
 | 4a | 拆 adapter 的前半（owner 把阶段 4 拆为 4a 和 4b）：`os/otto-sandbox`（含 `Workspace`，见阶段 3 的决定）、`adapters/otto-provider`（含 otto-core 的编解码、auth、retry），failover 并入 otto-session。先切断 sandbox → app、failover → tool | 3 |
 | 4b | 拆 adapter 的后半：`otto-config-store`、`services/otto-approval`、`adapters/otto-tool`、`adapters/otto-mcp`、`adapters/otto-extension`，按这个顺序，每个 crate 一个 commit。先切断 tool → app、tool → runtime、mcp ↔ tool | 4a |
 | 5 | 拆 service：`storage/otto-usage`、`otto-deadline`、`services/otto-delivery`、`services/otto-subagent`（`otto-approval` 已在阶段 4b 移出）。subagent 和 schedule 对 runtime 的引用经测量只在测试和注释中，不需要新接口，见"阶段 5 已完成" | 4 |
-| 6 | otto-runtime 剩余部分改名为 `otto-application`，`otto-app` 改名为 `otto-cli`，`otto-cli`、`otto-acp` 移入 `frontend/`。删除 `layer_boundary.rs` | 5 |
+| 6 | otto-runtime 剩余部分改名为 `otto-application`，`otto-app` 改名为 `otto-cli`，`otto-cli`、`otto-acp` 移入 `frontend/`。删除 `layer_boundary.rs`。已完成，见"阶段 6 已完成" | 5 |
 
 阶段 2 已完成（2026-12-13）。拆出的 crate 是 `os/otto-fs`、`os/otto-process`、`http/otto-http-transport`、`otto-log`、`otto-herdr`，otto-platform 已删除，`otto-storage`、`otto-session` 移入 `storage/`，`otto-http-server`、`otto-http-client` 移入 `http/`。与本计划的偏差：
 
@@ -288,6 +310,30 @@ owner 决定（2026-12-13）：`Workspace`（`otto-runtime/src/workspace`）在�
 - 工具定义不变：`crates/otto-runtime/tests/testdata/tool_definitions.jsonl` 的 md5 在阶段 5 前后都是 `ed75c052d0fd529c1c2fab80b3639986`，`definition_parity` 和 `tool_argument_contract` 通过。
 - 依赖（生产依赖，见 `docs/code-organization.md`）：`otto-usage` 依赖 `otto-agent`、`otto-core`、`otto-storage`。`otto-deadline` 依赖 `otto-core`。`otto-delivery` 依赖 `otto-approval`、`otto-core`、`otto-fs`、`otto-log`、`otto-process`、`otto-sandbox`、`otto-session`、`otto-storage`、`otto-tool`。`otto-subagent` 依赖 `otto-agent`、`otto-approval`、`otto-core`、`otto-deadline`、`otto-extension`、`otto-fs`、`otto-process`、`otto-sandbox`、`otto-serve-protocol`、`otto-session`、`otto-storage`、`otto-tool`、`otto-usage`。
 - 实际层号（`LAYERS`）：otto-core 0。otto-agent、otto-config、otto-deadline、otto-fs、otto-process、otto-http-transport、otto-storage 1。otto-herdr、otto-log、otto-provider、otto-serve-protocol、otto-usage 2。otto-session 3。otto-sandbox 4。otto-config-store 5。otto-approval 6。otto-tool 7。otto-mcp、otto-delivery 8。otto-extension 9。otto-subagent 10。otto-runtime 11。otto-http-client、otto-http-server 12。otto-acp 13。otto-app 14。
+
+阶段 6 已完成（2026-12-13）。每步一个 commit，顺序是：`otto-runtime` 改名为 `otto-application`（目录 `crates/otto-application`），删除 `layer_boundary.rs`，`otto-acp` 移入 `crates/frontend/otto-acp`，`otto-app` 改名为 `otto-cli` 并移入 `crates/frontend/otto-cli`，最后是文档。与本计划的偏差：
+
+- 包名、库名（`otto_application`、`otto_cli`）、依赖键、`features = [...]` 引用、`[workspace.dependencies]`、`Makefile`、`Dockerfile`、`scripts/check-changed.mjs`、`scripts/release.mjs`（`make bump` 的 `Cargo.lock` 包名列表）、`crates/frontend/otto-cli/tests/version.rs` 都按新名字更新。可执行文件仍是 `otto`，Cargo feature 名称不变（`env-encrypted-transcripts` 等）。
+- `crates/otto-application` 与原 `crates/otto-runtime` 在同一层级，相对路径（`include_str!`、`../services/...` 等）不变。`otto-acp` 和 `otto-cli` 下移一级，只有各自的 `AGENTS.md` 中的 `../../` 链接改为 `../../../`。
+- `layer_boundary.rs` 共 5 个测试（`modules_respect_the_layer_order` 扫描真实源码，其余 4 个是扫描器本身的单元测试），全部删除。它检查的内部顺序是 `random` < `runtime` < `app` < 测试支持。保留的约束只有两条：生产代码不引用 `fixtures` 和 `faults`（`faults_boundary.rs` 已检查），以及 `runtime` 的非测试代码不引用 `app`（目前无测试检查，已在 `docs/development/architecture.md` 说明）。没有重建测试。
+- `otto_application::runtime` 和 `otto_application::app` 两个内部模块名保留。路径 `otto_application::runtime` 中的 runtime 指组装一个可运行 agent，这个含义与 crate 名 `otto-application` 并存时需要读文档才能区分。改模块名要改所有 `otto_application::runtime::` 和 `otto_application::app::` 的引用，不在本阶段范围内。可选方案：`runtime` 改为 `assembly`，`app` 改为 `session_controller`，各自单独一个 PR。
+- 安装方式（`make install`）不变。CHANGELOG 在 Unreleased 下加了一条开发类条目，说明包改名和 `-p otto-cli`。
+- 工具定义不变：`crates/otto-application/tests/testdata/tool_definitions.jsonl` 的 md5 仍是 `ed75c052d0fd529c1c2fab80b3639986`。
+
+## 最终结果
+
+共 28 个 crate，其中 27 个有层号，`otto-faults` 是测试支持。
+
+| 目录 | crate |
+|---|---|
+| `crates/core/` | `otto-core`、`otto-agent` |
+| `crates/os/` | `otto-fs`、`otto-process`、`otto-sandbox` |
+| `crates/storage/` | `otto-storage`、`otto-session`、`otto-usage` |
+| `crates/http/` | `otto-http-transport`、`otto-serve-protocol`、`otto-http-server`、`otto-http-client` |
+| `crates/adapters/` | `otto-provider`、`otto-tool`、`otto-mcp`、`otto-extension` |
+| `crates/services/` | `otto-approval`、`otto-delivery`、`otto-subagent` |
+| `crates/frontend/` | `otto-cli`、`otto-acp` |
+| `crates/`（顶层） | `otto-application`、`otto-deadline`、`otto-config`、`otto-config-store`、`otto-log`、`otto-herdr`、`otto-faults` |
 
 每个阶段同时更新：`docs/code-organization.md`、`docs/development/architecture.md`、受影响 crate 的 `README.md` 和 `AGENTS.md`。新 crate 按根 `AGENTS.md` 要求带 `README.md`。
 

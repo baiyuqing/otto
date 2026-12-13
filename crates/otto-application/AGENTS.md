@@ -1,7 +1,7 @@
-# Native runtime
+# Application layer
 
 The [repository rules](../../AGENTS.md) apply. Start with the
-[ownership map](../../docs/code-organization.md#cratesotto-application-native-runtime-library)
+[ownership map](../../docs/code-organization.md#repository-map)
 and [package contracts](../../docs/development/architecture.md#package-boundaries).
 
 - This crate is a library. It keeps the runtime assembly, the application

@@ -4,7 +4,7 @@ The [repository rules](../../../AGENTS.md) apply. Use the
 [ownership map](../../../docs/code-organization.md#repository-map) and
 [package contracts](../../../docs/development/architecture.md#package-boundaries).
 
-- Scope: the application assembly layer. The `otto` binary (`[[bin]]
+- Scope: the command-line frontend and composition root. The `otto` binary (`[[bin]]
   name = "otto"`, `src/main.rs`) and the composition root `otto_cli::run` in
   `src/run.rs`. It owns command parsing, flags, subcommands (`serve`, `acp`,
   `config`, `setup`, `plugin`, `storage`, ...), process

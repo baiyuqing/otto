@@ -132,9 +132,11 @@
   through its `fault-injection` feature and as a dev-dependency, the frontend
   crates as dev-dependencies, so no shipped build contains it. `otto-application` does not
   re-export it.
-- `otto-application` is a library. It owns the runtime assembly of agents and the
-  composition that connects `otto-delivery`, `otto-subagent` and `otto-usage` to a
-  session. `app` owns shared use cases; frontends adapt presentation and transport rather than
+- `otto-application` is the application layer, a library. Its `runtime` module
+  assembles one runnable agent from resolved configuration and connects
+  `otto-delivery`, `otto-subagent` and `otto-usage` to a session. Its `app` module
+  is the session lifecycle controller and owns the use cases shared by the
+  frontends. Frontends adapt presentation and transport rather than
   reimplementing domain behavior.
 - `otto-http-client` (the HTTP client of `otto serve`), `otto-http-server` (HTTP
   serve frontend), `otto-acp` (ACP stdio and attach frontends) and `otto-cli`

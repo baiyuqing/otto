@@ -1,5 +1,7 @@
-//! Native side of Otto: everything that needs the filesystem, processes, the
-//! clock, or the network. The portable half lives in `otto-core`.
+//! Application layer of Otto. `runtime` assembles one runnable agent from
+//! resolved configuration, and `app` is the session lifecycle controller and
+//! the capability contracts shared by the frontends. The ports live in
+//! `otto-core`, and their implementations in the crates below this one.
 
 /// Build version: `X.Y.Z+<12 hex>[.dirty]` from the git commit the binary was
 /// built from, `X.Y.Z+<OTTO_GIT_HASH>` when git is unavailable and that

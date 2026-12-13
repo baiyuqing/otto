@@ -1,7 +1,7 @@
 # Crate 平铺布局与按职责拆分
 
 日期：2026-12-13
-状态：待批准
+状态：已批准（2026-12-13），执行中
 取代：[`2026-12-13-crate-architecture.md`](2026-12-13-crate-architecture.md) 中的分类目录（`core/`、`os/`、`storage/`、`http/`、`adapters/`、`services/`、`frontend/`）和 15 级 `LAYERS` 表。该文档中的 ports and adapters 方向和依赖方向测试继续有效。
 
 ## 结论

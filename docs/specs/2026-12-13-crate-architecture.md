@@ -2,6 +2,7 @@
 
 日期：2026-12-13
 状态：已批准，阶段 0 到阶段 6 均已完成（2026-12-13）。
+后续：目录布局和 `LAYERS` 表由 [`2026-12-13-flat-layout-and-cohesion.md`](2026-12-13-flat-layout-and-cohesion.md) 取代。
 分支：`crate-architecture-design`（只含本文档）
 
 ## 结论

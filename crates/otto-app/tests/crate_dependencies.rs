@@ -25,14 +25,15 @@ use std::path::{Path, PathBuf};
 const LAYERS: &[(&str, u8)] = &[
     ("otto-core", 0),
     ("otto-fs", 1),
+    ("otto-process", 1),
     ("otto-storage", 1),
     ("otto-platform", 2),
-    ("otto-session", 3),
-    ("otto-runtime", 4),
-    ("otto-http-client", 5),
-    ("otto-http-server", 5),
-    ("otto-acp", 6),
-    ("otto-app", 7),
+    ("otto-session", 2),
+    ("otto-runtime", 3),
+    ("otto-http-client", 4),
+    ("otto-http-server", 4),
+    ("otto-acp", 5),
+    ("otto-app", 6),
 ];
 
 /// The test-support crate. It is outside the layer table.

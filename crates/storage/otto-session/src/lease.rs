@@ -48,7 +48,7 @@ use std::time::{Duration, Instant};
 use crate::fsops;
 
 #[cfg(any(test, feature = "test-support"))]
-use otto_platform::child_fence::Children;
+use otto_process::child_fence::Children;
 
 mod acquire;
 mod retention;
@@ -619,7 +619,7 @@ impl Lease {
             host: "test-host".into(),
             pid: std::process::id(),
             machine: local_machine_id(),
-            started: otto_platform::process_identity::current_process().1,
+            started: otto_process::process_identity::current_process().1,
             duration_secs,
             dir,
             write_lock: Mutex::new(()),

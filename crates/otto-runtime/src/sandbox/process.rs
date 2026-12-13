@@ -96,7 +96,7 @@ struct Entry {
     /// Keeps this process group registered with `child_fence::Children`
     /// for the entry's lifetime, so a lease watchdog's fence action can kill
     /// it independently of this manager's own lifecycle.
-    _fence_registration: otto_platform::child_fence::Registration,
+    _fence_registration: otto_process::child_fence::Registration,
 }
 
 impl Entry {
@@ -328,8 +328,8 @@ impl Manager {
                 cancellation_grace,
                 termination: Mutex::new(Termination::default()),
                 cleanup_changed: tokio::sync::Notify::new(),
-                _fence_registration: otto_platform::child_fence::Children::register(
-                    otto_platform::child_fence::Children::global(),
+                _fence_registration: otto_process::child_fence::Children::register(
+                    otto_process::child_fence::Children::global(),
                     pid as i32,
                     true,
                 ),

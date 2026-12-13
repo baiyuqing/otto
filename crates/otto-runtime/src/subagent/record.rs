@@ -119,7 +119,7 @@ pub(crate) fn interrupted(pid: i64, process_started_at: &str) -> bool {
     let Ok(recorded) = DateTime::parse_from_rfc3339(process_started_at) else {
         return true;
     };
-    match otto_platform::process_identity::os_process_start_time(pid) {
+    match otto_process::process_identity::os_process_start_time(pid) {
         Some(actual) => actual != recorded.with_timezone(&Utc),
         None => true,
     }
@@ -131,7 +131,7 @@ pub use crate::subagent::sqlite::Store;
 mod tests {
     use super::*;
     use crate::subagent::tasks::TaskStatus;
-    use otto_platform::process_identity::current_process;
+    use otto_process::process_identity::current_process;
     use otto_storage::Connection;
 
     fn context() -> TaskContext {

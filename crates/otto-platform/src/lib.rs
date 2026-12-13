@@ -3,9 +3,7 @@
 //! child-process tracking and process identity.
 //! They sit between `otto-core` and `otto-runtime`.
 
-pub mod child_fence;
 pub mod herdr;
 pub mod log;
-pub mod process_identity;
 pub mod sse;
 pub mod tls_provider;

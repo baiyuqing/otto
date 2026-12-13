@@ -269,12 +269,11 @@ impl Service {
         let Some(claim) = self.store.claim(id)? else {
             return Ok(Recovery::Active);
         };
-        if otto_platform::process_identity::process_matches(claim.pid, &claim.started)
-            != Some(false)
+        if otto_process::process_identity::process_matches(claim.pid, &claim.started) != Some(false)
         {
             return Ok(Recovery::Active);
         }
-        let (pid, started) = otto_platform::process_identity::current_process();
+        let (pid, started) = otto_process::process_identity::current_process();
         let next = Claim {
             owner: self.owner.clone(),
             pid,

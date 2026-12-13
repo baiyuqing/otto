@@ -25,6 +25,7 @@ otto-runtime.workspace = true
 otto-core.workspace = true
 otto-platform.workspace = true
 otto-fs.workspace = true
+otto-process.workspace = true
 hex.workspace = true
 getrandom.workspace = true
 otto-session.workspace = true

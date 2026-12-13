@@ -1968,6 +1968,7 @@ dependencies = [
  "otto-http-client",
  "otto-http-server",
  "otto-platform",
+ "otto-process",
  "otto-runtime",
  "otto-session",
  "otto-storage",
@@ -2061,6 +2062,7 @@ dependencies = [
  "otto-core",
  "otto-fs",
  "otto-platform",
+ "otto-process",
  "otto-runtime",
  "otto-session",
  "rcgen",
@@ -2094,6 +2096,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "otto-process"
+version = "0.5.0"
+dependencies = [
+ "chrono",
+ "libc",
+ "nix",
+]
+
+[[package]]
 name = "otto-runtime"
 version = "0.5.0"
 dependencies = [
@@ -2112,6 +2123,7 @@ dependencies = [
  "otto-faults",
  "otto-fs",
  "otto-platform",
+ "otto-process",
  "otto-runtime",
  "otto-session",
  "otto-storage",
@@ -2145,7 +2157,7 @@ dependencies = [
  "otto-core",
  "otto-faults",
  "otto-fs",
- "otto-platform",
+ "otto-process",
  "serde",
  "serde_json",
  "sha2",

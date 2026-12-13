@@ -13,6 +13,7 @@ otto-runtime.workspace = true
 otto-core.workspace = true
 otto-platform.workspace = true
 otto-fs.workspace = true
+otto-process.workspace = true
 otto-session.workspace = true
 async-trait.workspace = true
 axum.workspace = true

@@ -11,7 +11,7 @@ pub(super) struct LocalHost {
     pub(super) machine: String,
     /// `Some(true)`: the process with this pid and start time is running;
     /// `Some(false)`: it is not; `None`: unknown. See
-    /// [`otto_platform::process_identity::process_matches`].
+    /// [`otto_process::process_identity::process_matches`].
     pub(super) process_matches: fn(i64, &str) -> Option<bool>,
 }
 
@@ -20,7 +20,7 @@ impl LocalHost {
         LocalHost {
             hostname: local_hostname(),
             machine: local_machine_id(),
-            process_matches: otto_platform::process_identity::process_matches,
+            process_matches: otto_process::process_identity::process_matches,
         }
     }
 }
@@ -430,7 +430,7 @@ pub(super) fn finish_acquire(
         host: local_hostname(),
         pid: std::process::id(),
         machine: local_machine_id(),
-        started: otto_platform::process_identity::current_process().1,
+        started: otto_process::process_identity::current_process().1,
         duration_secs: lease_seconds,
         dir,
         write_lock: Mutex::new(()),

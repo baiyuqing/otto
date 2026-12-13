@@ -654,13 +654,30 @@ impl<H: TurnHost> TurnScheduler<H> {
     /// restored item with [`Discard::Cancelled`]. Returns how many it
     /// discarded. When the journal cannot be cleared only what runs is
     /// cancelled, the queue stays and the error is returned.
+    ///
+    /// This is the operation of a protocol that cannot say which item to
+    /// cancel (ACP `session/cancel`). A caller that must leave everything as
+    /// it was when the journal fails uses [`Self::cancel_all_or_nothing`].
     pub fn cancel_all(&self) -> Result<usize, JournalError> {
+        self.cancel_all_inner(true)
+    }
+
+    /// Like [`Self::cancel_all`], except that the journal is cleared first
+    /// and a failure changes nothing: what runs is not cancelled, the queue
+    /// stays and the error is returned. A caller that answers the failure
+    /// with an error (`DELETE /v1/sessions/{id}`) uses this, so the failed
+    /// request has no side effect.
+    pub fn cancel_all_or_nothing(&self) -> Result<usize, JournalError> {
+        self.cancel_all_inner(false)
+    }
+
+    fn cancel_all_inner(&self, cancel_running_on_error: bool) -> Result<usize, JournalError> {
         let inner = &self.inner;
         let mut state = inner.lock();
         if let Some(journal) = inner.controller.turn_queue()
             && let Err(error) = journal.clear()
         {
-            if let Some(running) = &state.running {
+            if cancel_running_on_error && let Some(running) = &state.running {
                 running.token.cancel();
             }
             return Err(inner.journal_error(&error));

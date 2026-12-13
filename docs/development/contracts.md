@@ -294,6 +294,12 @@ frontends together.
   journal cannot be cleared, the running work is still cancelled, the queue
   stays and the `JournalError` is returned. `JournalError::commit_unknown()` says
   whether the outcome is unknown.
+- `cancel_all_or_nothing` clears the journal first and, when that fails, changes
+  nothing: the running turn is not cancelled, the queue stays and the
+  `JournalError` is returned. Otherwise it does what `cancel_all` does. `otto
+  serve` uses it for `DELETE /v1/sessions/{id}`, so a request answered `503`
+  has no side effect. `cancel_all` keeps the running-work cancellation on a
+  journal failure because ACP `session/cancel` must stop the active prompt.
 - `close` refuses new inputs, cancels what runs, discards waiting and restored
   items with `Discard::Closed`, and ends the driver. It leaves the journal as it
   is, so the next open restores the saved inputs. `stopped()` resolves when the

@@ -21,10 +21,11 @@ pub(super) fn queue_persist_error(
 }
 
 /// Clears the session's turn queue journal and cancels every turn that runs,
-/// waits or is restored. When the journal cannot be cleared, the queue stays
-/// and the response is the error to answer with.
+/// waits or is restored. When the journal cannot be cleared nothing changes:
+/// the running turn keeps running, the queue stays, and the response is the
+/// error to answer with.
 pub(super) fn clear_session_turn_queue(open: &OpenSession) -> Option<Response> {
-    let error = open.scheduler().cancel_all().err()?;
+    let error = open.scheduler().cancel_all_or_nothing().err()?;
     Some(queue_persist_error(
         error.commit_unknown(),
         "queued-turn cancellation could not be saved; the session remains open",

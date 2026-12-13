@@ -58,8 +58,8 @@
 
 | # | 规则 | serve 现状 | ACP 现状 | 类别 | 决定 |
 |---|---|---|---|---|---|
-| 7 | 取消 | 按轮次取消（`DELETE .../turns/{id}`），先删日志项再删内存项，日志失败时返回 503、轮次保留（`turn_routes.rs:285-347`）。取消运行中的轮次后，下一个排队项照常开始 | `session/cancel` 取消运行中的轮次并清空整个队列，先清日志，日志失败时只取消运行中的轮次、队列保留（`prompt_slot.rs:160-175`） | 协议 | 调度器提供 `cancel_item` 和 `cancel_all` 两个操作，都先改日志再改内存，日志失败时内存不变（`cancel_all` 仍取消运行中的轮次）。serve 用前者，ACP 用后者。ACP 的 `session/cancel` 只带 session id，不能指定单个排队项，所以清空整个队列是协议决定的例外 |
-| 8 | 关闭会话 | 拒绝新输入，取消运行中的轮次，等待项以 `canceled` 结束，日志不动（`lib.rs:277-282`） | 连接结束时取消所有令牌，内存队列清空，日志不动（`prompt_slot.rs:232-238`） | 一致 | 合并为 `TurnScheduler::close`。日志保留，下次打开时恢复。serve 的 `DELETE /v1/sessions/{id}` 先调用 `cancel_all` 清除日志，成功后再 `close`，与现在的顺序相同 |
+| 7 | 取消 | 按轮次取消（`DELETE .../turns/{id}`），先删日志项再删内存项，日志失败时返回 503、轮次保留（`turn_routes.rs:285-347`）。取消运行中的轮次后，下一个排队项照常开始 | `session/cancel` 取消运行中的轮次并清空整个队列，先清日志，日志失败时只取消运行中的轮次、队列保留（`prompt_slot.rs:160-175`） | 协议 | 调度器提供 `cancel_item` 和 `cancel_all` 两个操作，都先改日志再改内存，日志失败时内存不变（`cancel_all` 仍取消运行中的轮次）。serve 用前者，ACP 用后者。serve 的 `DELETE /v1/sessions/{id}` 需要日志失败时不取消运行中的轮次，用 `cancel_all_or_nothing`。ACP 的 `session/cancel` 只带 session id，不能指定单个排队项，所以清空整个队列是协议决定的例外 |
+| 8 | 关闭会话 | 拒绝新输入，取消运行中的轮次，等待项以 `canceled` 结束，日志不动（`lib.rs:277-282`） | 连接结束时取消所有令牌，内存队列清空，日志不动（`prompt_slot.rs:232-238`） | 一致 | 合并为 `TurnScheduler::close`。日志保留，下次打开时恢复。serve 的 `DELETE /v1/sessions/{id}` 先调用 `cancel_all_or_nothing` 清除日志，成功后再 `close`，与现在的顺序相同 |
 
 ### 唤醒轮次
 
@@ -162,6 +162,8 @@ impl<H: TurnHost> TurnScheduler<H> {
         -> Result<Claim<H>, ScheduleError<H::Handle>>;
     pub fn cancel_item(&self, key: &str) -> Result<Option<H::Handle>, JournalError>;
     pub fn cancel_all(&self) -> Result<usize, JournalError>;
+    /// Like `cancel_all`, but a journal failure cancels nothing (serve DELETE).
+    pub fn cancel_all_or_nothing(&self) -> Result<usize, JournalError>;
     pub fn close(&self);
     pub fn snapshot(&self) -> Snapshot<H::Handle>;
     pub fn changes(&self) -> watch::Receiver<u64>;

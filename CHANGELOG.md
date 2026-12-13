@@ -114,6 +114,12 @@ See the [user manual](docs/user-manual.md) for current behavior and the
   The request still fails with `503 input_commit_unknown` as before. Before,
   the input ran only after a restart, or never.
 
+- `otto serve`: when `DELETE /v1/sessions/{id}` cannot clear the queued turns
+  from the journal, it answers `503 queue_not_persisted` or
+  `503 queue_commit_unknown` and changes nothing. The running turn is not
+  cancelled, the queued turns stay queued and run in order, and the session
+  stays open.
+
 - The sandbox now withholds more environment variables that are likely to hold
   a secret. A sandboxed command no longer receives a variable whose name ends
   in `PASSWORD`, `PASSWD`, `PWD`, `_KEY` or `_DSN` (for example `PGPASSWORD`,

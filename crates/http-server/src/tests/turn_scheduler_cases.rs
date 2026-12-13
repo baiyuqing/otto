@@ -300,6 +300,60 @@ async fn a_failed_save_answers_503_and_queues_nothing() {
     gate.cancel();
 }
 
+/// A `DELETE /v1/sessions/{id}` whose journal clear fails changes nothing: the
+/// running turn is not cancelled and finishes, the queued turn stays queued
+/// and runs after it, and the session stays open.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_failed_session_delete_leaves_the_running_and_queued_turns_alone() {
+    let (journal, mode) = journal_with();
+    let (gate, mut options) = gated();
+    options.queue_journal = Some(journal);
+    let harness = Harness::with(options);
+    let id = harness.create().await;
+    let first = post_turn(&harness, &id, "one", false).await;
+    harness.provider.wait_started(1).await;
+    let queued = post_turn(&harness, &id, "two", true).await;
+    assert_eq!(queued.status(), StatusCode::OK);
+    let queued_id = turn_header(&queued);
+
+    mode.store(PERSIST_FAILS, Ordering::SeqCst);
+    let failed = harness
+        .send("DELETE", &format!("/v1/sessions/{id}"), None)
+        .await;
+    assert_eq!(failed.status, StatusCode::SERVICE_UNAVAILABLE);
+    assert_eq!(failed.json()["error"]["code"], "queue_not_persisted");
+    mode.store(PERSIST_UNKNOWN, Ordering::SeqCst);
+    let unknown = harness
+        .send("DELETE", &format!("/v1/sessions/{id}"), None)
+        .await;
+    assert_eq!(unknown.status, StatusCode::SERVICE_UNAVAILABLE);
+    assert_eq!(unknown.json()["error"]["code"], "queue_commit_unknown");
+    mode.store(PERSIST_OK, Ordering::SeqCst);
+
+    // A cancelled first turn would end now and start the queued one.
+    tokio::time::sleep(Duration::from_millis(200)).await;
+    assert_eq!(
+        harness.provider.texts(),
+        ["one"],
+        "the queued turn did not start"
+    );
+    let session = harness.server.lookup(&id).expect("the session stays open");
+    let snapshot = session.scheduler().snapshot();
+    assert!(snapshot.running.is_some(), "the first turn still runs");
+    assert_eq!(snapshot.waiting.len(), 1);
+    assert_eq!(snapshot.waiting[0].id, queued_id);
+    assert_eq!(
+        session.ctrl.turn_queue().expect("journal").pending().len(),
+        1
+    );
+
+    gate.cancel();
+    assert_eq!(ends_of(SseReader::new(first)).await.2, "ok");
+    let done = harness.wait_turn_done(&id, &queued_id).await;
+    assert_eq!(done["status"], turn::TURN_OK, "{done}");
+    assert_eq!(harness.provider.texts(), ["one", "two"]);
+}
+
 /// D2: the status `queued` count and the queue limit include restored turns
 /// that wait for the first wake check.
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]

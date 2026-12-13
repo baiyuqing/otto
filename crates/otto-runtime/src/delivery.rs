@@ -319,7 +319,7 @@ fn canonical_line(output: &str, message: &str) -> Result<PathBuf, String> {
 fn hash(value: &str) -> String {
     let mut digest = Sha256::new();
     digest.update(value.as_bytes());
-    hex::encode(&digest.finalize())
+    hex::encode(digest.finalize())
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]

@@ -163,7 +163,7 @@ pub(crate) fn amend_sandbox_config_checked(
     let original = original.unwrap_or_default();
     if let Some(expected) = expected {
         use sha2::Digest;
-        if hex::encode(&sha2::Sha256::digest(&original)) != expected {
+        if hex::encode(sha2::Sha256::digest(&original)) != expected {
             return Err("configuration changed after approval; request approval again".into());
         }
     }

@@ -24,7 +24,7 @@ pub fn identity(base_url: &str, account_id: &str, client_version: &str) -> Strin
         digest.update((value.len() as u64).to_le_bytes());
         digest.update(value.as_bytes());
     }
-    hex::encode(&digest.finalize())
+    hex::encode(digest.finalize())
 }
 
 fn now() -> Option<u64> {

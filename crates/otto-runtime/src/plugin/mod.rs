@@ -482,7 +482,7 @@ pub(crate) fn digest(path: &Path) -> Result<String, String> {
         Ok(())
     }
     walk(&root, Path::new("."), &mut hash, &mut count, &mut total, 0)?;
-    Ok(hex::encode(&hash.finalize()))
+    Ok(hex::encode(hash.finalize()))
 }
 fn permissions_tree(path: &Path, writable: bool) -> Result<(), String> {
     fs::set_permissions(

@@ -623,7 +623,7 @@ impl Service {
     }
 }
 pub fn digest(value: &str) -> String {
-    hex::encode(&Sha256::digest(value.as_bytes()))
+    hex::encode(Sha256::digest(value.as_bytes()))
 }
 
 mod transitions;

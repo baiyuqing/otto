@@ -36,7 +36,7 @@ pub fn valid_opaque_id(id: &str, max_bytes: usize) -> bool {
 
 /// Default workspace ID for a canonical path: `<name>-<12 hex of SHA-256(path)>`.
 pub fn workspace_id(physical: &str) -> String {
-    named_workspace_id(physical, &hex::encode(&Sha256::digest(physical.as_bytes())))
+    named_workspace_id(physical, &hex::encode(Sha256::digest(physical.as_bytes())))
 }
 
 /// `<sanitized last component of path>-<first 12 chars of hex>`. The name keeps

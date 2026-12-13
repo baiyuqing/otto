@@ -486,7 +486,7 @@ fn digest(
         hash.update([0]);
         digest_tree(&path, &pinned, &mut hash, &mut sources, &mut total_bytes, 0)?;
     }
-    Ok((root, hex::encode(&hash.finalize()), sources))
+    Ok((root, hex::encode(hash.finalize()), sources))
 }
 
 fn digest_tree(

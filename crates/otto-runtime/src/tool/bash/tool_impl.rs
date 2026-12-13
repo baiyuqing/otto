@@ -88,7 +88,7 @@ impl Tool for BashTool {
                 Err(error) if error.kind() == std::io::ErrorKind::NotFound => vec![],
                 Err(_) => return Err(self.argument_error("configuration is unavailable")),
             };
-            hex::encode(&sha2::Sha256::digest(&bytes))
+            hex::encode(sha2::Sha256::digest(&bytes))
         } else {
             String::new()
         };

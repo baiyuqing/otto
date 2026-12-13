@@ -78,7 +78,9 @@ use tokio::sync::watch;
 use tokio_util::sync::CancellationToken;
 
 use otto_assembly::task_control::DUPLICATE_INPUT;
-use otto_controller::{ApprovalDecision, ApprovalRequest, Channel, Controller, Step, Stop};
+use otto_controller::{
+    ApprovalDecision, ApprovalRequest, Channel, Controller, SharedApproval, Step, Stop,
+};
 use otto_controller::{
     ForkFailure, ForkedFrom, MODEL_SWITCH_UNAVAILABLE, NOTHING_TO_FORK, PROMPT_ACTIVE,
     validate_thinking_arg,

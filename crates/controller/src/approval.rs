@@ -19,6 +19,9 @@ use tokio_util::sync::CancellationToken;
 
 use super::{Controller, WakeOperation};
 
+mod shared;
+pub use shared::SharedApproval;
+
 /// The first step of a turn.
 #[allow(clippy::large_enum_variant)] // one short-lived value per turn
 pub enum Step<'a> {

@@ -381,49 +381,36 @@ impl Connection {
                 },
                 cancel,
                 |request| async move {
-                    let scope = session.controller.approval_scope();
-                    if let Ok(shared) = session.controller.approval_service().get(
-                        &request.approval_id,
-                        &scope.workspace,
-                        Some(&scope.session_id),
-                    ) {
-                        let shared = match session
-                            .controller
-                            .approval_service()
-                            .wait_actionable(&shared.id, &shared.scope, cancel)
-                            .await
-                        {
-                            Ok(shared) => shared,
-                            Err(_) => return ApprovalDecision::Deny,
-                        };
-                        if !shared.is_human_pending() {
-                            return match shared.state {
-                                otto_core::approval::State::Approved => ApprovalDecision::Allow,
-                                _ if cancel.is_cancelled() => ApprovalDecision::Cancelled,
-                                _ => ApprovalDecision::Deny,
-                            };
+                    match session
+                        .controller
+                        .resolve_shared_approval(&request, cancel)
+                        .await
+                    {
+                        SharedApproval::Absent => {}
+                        SharedApproval::Decided(decision) => return decision,
+                        SharedApproval::AwaitingHuman(shared) => {
+                            if shared.kind == otto_core::approval::Kind::Confirmation
+                                || self
+                                    .client_capabilities
+                                    .lock()
+                                    .expect("ACP capabilities")
+                                    .pointer("/_meta/otto/approvals/version")
+                                    .and_then(serde_json::Value::as_u64)
+                                    == Some(1)
+                            {
+                                return self
+                                    .confirmation(&session.controller, &shared, cancel)
+                                    .await;
+                            }
+                            return approval::shared_request_permission(
+                                self,
+                                &session.controller,
+                                &shared,
+                                &request,
+                                cancel,
+                            )
+                            .await;
                         }
-                        if shared.kind == otto_core::approval::Kind::Confirmation
-                            || self
-                                .client_capabilities
-                                .lock()
-                                .expect("ACP capabilities")
-                                .pointer("/_meta/otto/approvals/version")
-                                .and_then(serde_json::Value::as_u64)
-                                == Some(1)
-                        {
-                            return self
-                                .confirmation(&session.controller, &shared, cancel)
-                                .await;
-                        }
-                        return approval::shared_request_permission(
-                            self,
-                            &session.controller,
-                            &shared,
-                            &request,
-                            cancel,
-                        )
-                        .await;
                     }
                     request_permission(
                         self,

@@ -363,6 +363,7 @@ async fn scheduled_run(script: Vec<(&'static str, bool)>) -> otto_schedule::RunO
 
 mod captured_requests;
 mod scheduled_delivery;
+mod shared_approval;
 mod turn_budget;
 mod turn_duration;
 mod wake_replies;

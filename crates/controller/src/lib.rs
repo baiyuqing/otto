@@ -132,7 +132,7 @@ use otto_sandbox::info::SandboxInfo;
 use otto_schedule::remind::Reminders;
 use otto_session::{ArchiveResult, MAX_LIST_SESSIONS};
 
-pub use approval::{ApprovalDecision, ApprovalRequest, Step, Stop};
+pub use approval::{ApprovalDecision, ApprovalRequest, SharedApproval, Step, Stop};
 use otto_core::approval::ApprovalMode;
 use otto_sandbox::control::SandboxControl;
 pub use steering::WithheldWake;

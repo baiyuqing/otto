@@ -324,30 +324,11 @@ impl Server {
         request: ApprovalRequest,
     ) -> ApprovalDecision {
         loop {
-            let scope = session.ctrl.approval_scope();
             let mut actionable = None;
-            if let Ok(shared) = session.ctrl.approval_service().get(
-                &request.approval_id,
-                &scope.workspace,
-                Some(&scope.session_id),
-            ) {
-                let shared = match session
-                    .ctrl
-                    .approval_service()
-                    .wait_actionable(&shared.id, &shared.scope, cancel)
-                    .await
-                {
-                    Ok(shared) => shared,
-                    Err(_) => return ApprovalDecision::Deny,
-                };
-                if !shared.is_human_pending() {
-                    return match shared.state {
-                        otto_core::approval::State::Approved => ApprovalDecision::Allow,
-                        _ if cancel.is_cancelled() => ApprovalDecision::Cancelled,
-                        _ => ApprovalDecision::Deny,
-                    };
-                }
-                actionable = Some(shared);
+            match session.ctrl.resolve_shared_approval(&request, cancel).await {
+                SharedApproval::Absent => {}
+                SharedApproval::Decided(decision) => return decision,
+                SharedApproval::AwaitingHuman(shared) => actionable = Some(shared),
             }
             let (decide, decided) = tokio::sync::oneshot::channel();
             let mut event = WireEvent::approval_requested(

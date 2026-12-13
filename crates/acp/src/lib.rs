@@ -57,7 +57,8 @@ use tokio_util::sync::CancellationToken;
 
 use otto_assembly::builder::Builder;
 use otto_controller::{
-    ActiveInputAdmission, ApprovalDecision, CLOSED, Channel, Controller, PROMPT_ACTIVE, Step, Stop,
+    ActiveInputAdmission, ApprovalDecision, CLOSED, Channel, Controller, PROMPT_ACTIVE,
+    SharedApproval, Step, Stop,
 };
 use otto_sandbox::control::SandboxControl;
 use otto_session::origin::Origin;

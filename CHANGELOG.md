@@ -35,6 +35,14 @@ See the [user manual](docs/user-manual.md) for current behavior and the
     [chat connector](docs/manual/chat-connector.md#messages-and-replies).
   - Building the chat connector now requires Go 1.27.5. `make connect-check`
     and `make connect-build` accept `GO=<path to go>` to select the toolchain.
+  - The connector's ACP client library (`acp-go-sdk`) is updated from v0.13.5
+    to v0.14.0. Client-side fixes in it: an inbound request now waits for
+    notifications that arrived earlier on the same connection, so a permission
+    request is no longer handled before the updates sent before it.
+    Notification handlers can make requests without deadlocking, and the
+    deadlocks after a lost cancel and with nested requests are closed. The data
+    race on the connection logger is fixed. Decoding of unknown values follows
+    the schema's default-on-error hints.
 - ACP: queued prompts that `session/load` restores now run when the token
   budget withholds the wake turn. They used to wait indefinitely.
 - ACP: `session/load` restores every saved queued prompt. Before, prompts

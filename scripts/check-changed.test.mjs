@@ -210,10 +210,14 @@ test('mixed change keeps the documented order and acceptance follows only its in
 });
 
 test('every tests/*.rs file of the lib crates maps to --test <name>', () => {
-  const crates = new URL('../crates/', import.meta.url);
+  const root = fileURLToPath(new URL('..', import.meta.url));
+  // Crate directories come from the workspace members, so a crate in a category directory is found.
+  const members = [...readFileSync(join(root, 'Cargo.toml'), 'utf8').match(/members\s*=\s*\[([^\]]*)\]/)[1].matchAll(/"([^"]+)"/g)].map((m) => m[1]);
   let seen = 0;
   for (const crate of ['otto-runtime', 'otto-platform', 'otto-storage', 'otto-faults', 'otto-session', 'otto-http-server', 'otto-acp', 'otto-app']) {
-    const dir = join(fileURLToPath(crates), crate, 'tests');
+    const member = members.find((m) => m.split('/').at(-1) === crate);
+    if (!member) continue;
+    const dir = join(root, member, 'tests');
     let names;
     try {
       names = readdirSync(dir).filter((f) => f.endsWith('.rs'));
@@ -222,7 +226,7 @@ test('every tests/*.rs file of the lib crates maps to --test <name>', () => {
     }
     for (const f of names) {
       seen += 1;
-      const { steps } = plan([`crates/${crate}/tests/${f}`]);
+      const { steps } = plan([`${member}/tests/${f}`]);
       assert.ok(steps.includes(`cargo test --workspace --test ${f.slice(0, -3)}`), `${crate}/${f}`);
     }
   }

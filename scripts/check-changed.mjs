@@ -8,16 +8,21 @@ import { fileURLToPath } from 'node:url';
 
 const ROOT_RUST = ['Cargo.toml', 'Cargo.lock', 'rust-toolchain.toml'];
 // Crate manifests, build scripts and crate roots affect every test target of the crate.
-const CRATE_ENTRY = /^crates\/[^/]+\/(?:Cargo\.toml|build\.rs|src\/lib\.rs|src\/main\.rs)$/;
-const FIXTURES = /^crates\/otto-runtime\/src\/fixtures(?:\/|\.rs$)/;
+// Crates may sit in category directories below crates/ (`crates/<category>/<crate>`), so
+// `CRATE_DIRS` matches one or more directory levels.
+const CRATE_DIRS = String.raw`(?:[^/]+/)+`;
+const CRATE_ENTRY = new RegExp(String.raw`^crates/${CRATE_DIRS}(?:Cargo\.toml|build\.rs|src/lib\.rs|src/main\.rs)$`);
+const FIXTURES = /^crates\/(?:[^/]+\/)*otto-runtime\/src\/fixtures(?:\/|\.rs$)/;
+const CORE_CRATE = /^crates\/(?:[^/]+\/)*otto-core\//;
+const SESSION_CRATE = /^crates\/(?:[^/]+\/)*otto-session\//;
 // Lib crates whose `src/<module>` paths map to a `--lib -- <module>::` filter;
 // their lib tests share one `cargo test --workspace --lib` invocation.
 // `otto-http-client` is not listed: its tests sit in one `tests` module, so a module
 // filter would miss them, and any change there selects the full test run.
 const LIB_CRATES = ['otto-runtime', 'otto-platform', 'otto-storage', 'otto-faults', 'otto-session', 'otto-http-server', 'otto-acp', 'otto-app'];
-const MODULE_PATH = new RegExp(`^crates/(?:${LIB_CRATES.join('|')})/src/([^/.]+)(?:/|\\.rs$)`);
-const TEST_PATH = new RegExp(`^crates/(?:${LIB_CRATES.join('|')})/tests/([^/]+)\\.rs$`);
-const LICENSE_INPUTS = /^(Cargo\.toml|Cargo\.lock|crates\/[^/]+\/Cargo\.toml|scripts\/license-check\.mjs)$/;
+const MODULE_PATH = new RegExp(`^crates/(?:[^/]+/)*(?:${LIB_CRATES.join('|')})/src/([^/.]+)(?:/|\\.rs$)`);
+const TEST_PATH = new RegExp(`^crates/(?:[^/]+/)*(?:${LIB_CRATES.join('|')})/tests/([^/]+)\\.rs$`);
+const LICENSE_INPUTS = /^(Cargo\.toml|Cargo\.lock|crates\/(?:[^/]+\/)+Cargo\.toml|scripts\/license-check\.mjs)$/;
 const KEYCHAIN_ACCEPTANCE = /^(?:native\/macos\/keychain-acceptance\/|scripts\/keychain-acceptance\/)/;
 const SELECTOR_INPUTS = new Set(['Makefile', 'scripts/check-changed.mjs', 'scripts/check-changed.test.mjs']);
 
@@ -35,7 +40,7 @@ export function plan(paths) {
       inRust || ROOT_RUST.includes(p) || /^(connect|scripts|docs)\//.test(p) || KEYCHAIN_ACCEPTANCE.test(p) ||
       SELECTOR_INPUTS.has(p) || p === 'LICENSE' || p.endsWith('.md');
     if (!known) unchecked.push(p);
-    if (ROOT_RUST.includes(p) || p.startsWith('testdata/') || p.startsWith('crates/otto-core/') || CRATE_ENTRY.test(p)) full = true;
+    if (ROOT_RUST.includes(p) || p.startsWith('testdata/') || CORE_CRATE.test(p) || CRATE_ENTRY.test(p)) full = true;
     else if (FIXTURES.test(p)) full = true; // `otto_runtime::fixtures` backs tests in every crate
     else if (inRust) {
       const mod = p.match(MODULE_PATH);
@@ -48,7 +53,7 @@ export function plan(paths) {
   const under = (d) => has((p) => p.startsWith(d));
   const rustPath = has((p) => p.startsWith('crates/') || p.startsWith('testdata/') || ROOT_RUST.includes(p));
   const selectorInput = has((p) => SELECTOR_INPUTS.has(p));
-  const encryptedSessions = full || selectorInput || under('crates/otto-session/');
+  const encryptedSessions = full || selectorInput || has((p) => SESSION_CRATE.test(p));
   const keychainAcceptance = selectorInput || has((p) => KEYCHAIN_ACCEPTANCE.test(p));
   const steps = [];
   if (has((p) => p.endsWith('.rs'))) steps.push('cargo fmt --all -- --check');

@@ -99,7 +99,7 @@ the lower and frontend crates run per crate: `cargo test -p otto-platform`, `car
 `cargo test -p otto-http-client`,
 `cargo test -p otto-http-server`,
 `cargo test -p otto-acp`, and `cargo test -p otto-app --test <name>` for a file
-in `crates/otto-app/tests/`. The first `cargo test -p <crate>` after a
+in `crates/otto-app/tests/`. `cargo test -p otto-app --test crate_dependencies` checks the crate dependency direction (see [code organization](../code-organization.md#crate-dependency-direction-test)). The first `cargo test -p <crate>` after a
 `--workspace` build compiles a second set of dependency artifacts, because
 `-p` unifies Cargo features over fewer packages; both sets stay cached in
 `target/`. `make check-fast` therefore selects tests with `--workspace --lib
@@ -123,7 +123,7 @@ counts under its directory name and a Go `_test` suffix is ignored.
 `otto_core::config` and `otto_runtime::config`. No baseline exempts a file from the
 size limits.
 
-A Rust file under `crates/*/src` is test-only when its `mod name;`
+A Rust file under `crates/**/src` (a crate may sit in a category directory) is test-only when its `mod name;`
 declaration, or an ancestor module's, carries a `cfg` that requires `test`,
 such as `#[cfg(test)]` or `#[cfg(all(test, unix))]` but not
 `#[cfg(any(test, feature = "..."))]`. The check walks the module tree from

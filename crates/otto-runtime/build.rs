@@ -54,7 +54,11 @@ fn build_metadata() -> String {
 fn main() {
     // The `.dirty` marker depends on the working tree, so rerun after any
     // source edit.
-    println!("cargo:rerun-if-changed=../../crates");
+    // `--show-cdup` is the relative path to the repository root, so this does
+    // not depend on how deep the crate sits below `crates/`.
+    if let Some(cdup) = git(&["rev-parse", "--show-cdup"]) {
+        println!("cargo:rerun-if-changed={cdup}crates");
+    }
     println!("cargo:rerun-if-env-changed=OTTO_GIT_HASH");
 
     // `--git-path` resolves HEAD, the index and refs for linked worktrees,

@@ -2,7 +2,7 @@
 //!
 //! `otto_runtime::faults` exists only under `cfg(test)` or the `fault-injection`
 //! feature, and the `otto-faults` crate is linked only through that feature
-//! and dev-dependencies. Production code of every crate under `crates/` must
+//! and dev-dependencies. Production code of every workspace member must
 //! reference neither, and `otto_runtime::faults` must not depend on frontends or the
 //! application layer. `fixtures` (`cfg(test)` or the `test-support` feature,
 //! which implies `fault-injection`) is the other test-only module of `otto-runtime`
@@ -11,7 +11,7 @@
 
 mod source_scan;
 
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use source_scan::{non_test, sources};
 
@@ -21,6 +21,34 @@ const TEST_ONLY: &[&str] = &["faults", "fixtures"];
 const UPWARD: &[&str] = &[
     "cli", "tui", "acp", "server", "client", "app", "runtime", "provider", "tool",
 ];
+
+/// The workspace root: the nearest ancestor of this crate whose `Cargo.toml`
+/// has a `[workspace]` table. It does not assume that crates sit directly
+/// under `crates/`.
+fn workspace_root() -> PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR"))
+        .ancestors()
+        .find(|dir| {
+            std::fs::read_to_string(dir.join("Cargo.toml")).is_ok_and(|text| {
+                text.parse::<toml::Table>()
+                    .is_ok_and(|t| t.contains_key("workspace"))
+            })
+        })
+        .expect("workspace root above the crate")
+        .to_path_buf()
+}
+
+/// Member directories from `[workspace] members` of the root `Cargo.toml`.
+fn workspace_members(root: &Path) -> Vec<PathBuf> {
+    let manifest = std::fs::read_to_string(root.join("Cargo.toml")).expect("read root Cargo.toml");
+    let manifest: toml::Table = manifest.parse().expect("parse root Cargo.toml");
+    manifest["workspace"]["members"]
+        .as_array()
+        .expect("workspace.members is an array")
+        .iter()
+        .map(|member| root.join(member.as_str().expect("member is a string")))
+        .collect()
+}
 
 fn code(source: &str) -> String {
     non_test(source)
@@ -62,17 +90,21 @@ fn faults_violations(source: &str) -> Vec<String> {
 
 #[test]
 fn production_code_does_not_reference_faults() {
-    let crates = Path::new(env!("CARGO_MANIFEST_DIR")).join("..");
+    let root = workspace_root();
+    let members = workspace_members(&root);
     let mut offenders = Vec::new();
     let mut scanned = 0;
-    for entry in std::fs::read_dir(&crates).expect("read crates directory") {
-        let root = entry.expect("read crates entry").path();
-        let name = root.file_name().unwrap().to_string_lossy().into_owned();
-        let src = root.join("src");
+    for member in &members {
+        let name = member.file_name().unwrap().to_string_lossy().into_owned();
         // `otto-faults` is the test-support crate itself.
-        if name == "otto-faults" || !src.is_dir() {
+        if name == "otto-faults" {
             continue;
         }
+        let src = member.join("src");
+        assert!(
+            src.is_dir(),
+            "workspace member {member:?} has no src directory"
+        );
         scanned += 1;
         for path in sources(&src) {
             let relative = path.strip_prefix(&src).unwrap();
@@ -82,9 +114,12 @@ fn production_code_does_not_reference_faults() {
             }
         }
     }
-    assert!(
-        scanned >= 9,
-        "scanned only {scanned} crates under {crates:?}"
+    // Every member except `otto-faults` is scanned; none is skipped silently.
+    assert_eq!(
+        scanned,
+        members.len() - 1,
+        "scanned {scanned} of {} workspace members except otto-faults",
+        members.len()
     );
     assert!(
         offenders.is_empty(),

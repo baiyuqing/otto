@@ -29,7 +29,9 @@ test('generic file and module names are rejected, domain names are not', () => {
   for (const p of ['src/utils.rs', 'src/types/mod.rs', 'internal/config/config_test.go', 'scripts/helpers.mjs', 'tests/common/mod.rs']) {
     assert.equal(violations(p, '').length, 1, p);
   }
-  for (const p of ['src/memory_types.rs', 'src/server/tests.rs', 'src/config/sandbox.rs', 'crates/otto-runtime/src/config/mod.rs', 'crates/otto-core/src/config/mod.rs']) {
+  const allowed = ['src/memory_types.rs', 'src/server/tests.rs', 'src/config/sandbox.rs'];
+  allowed.push('crates/otto-runtime/src/config/mod.rs', 'crates/otto-core/src/config/mod.rs', 'crates/core/otto-core/src/config/mod.rs');
+  for (const p of allowed) {
     assert.deepEqual(violations(p, ''), [], p);
   }
   assert.equal(moduleName('a/b/mod.rs'), 'b');
@@ -64,6 +66,15 @@ test('a crate source file is named as a test module exactly when it is compiled 
     `${src}/doubles.rs: compiled only under cfg(test); name the file or a parent directory \`tests\` or \`<domain>_tests\``,
     `${src}/shared/probe_tests.rs: named as a test module but not compiled only under cfg(test)`,
   ]);
+});
+
+test('a crate in a category directory is checked like a top-level crate', () => {
+  const src = 'crates/os/x/src';
+  const sources = new Map([[`${src}/lib.rs`, '#[cfg(test)]\nmod doubles;\n'], [`${src}/doubles.rs`, '']]);
+  assert.deepEqual(testModuleViolations(sources), [
+    `${src}/doubles.rs: compiled only under cfg(test); name the file or a parent directory \`tests\` or \`<domain>_tests\``,
+  ]);
+  assert.equal(violations('crates/os/x/src/utils.rs', '').length, 1);
 });
 
 test('--staged checks staged content only', () => {

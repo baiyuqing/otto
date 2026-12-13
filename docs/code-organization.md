@@ -205,7 +205,7 @@ ownership, dependency direction, and that no `otto-runtime` source re-exports an
 `otto-core` item; `crates/otto-session/tests/storage_boundary.rs` checks the
 same for `otto-session` (no SQL, no storage import, no `otto-core`
 re-export, a constructor-only `legacy.rs`). `crates/otto-runtime/tests/faults_boundary.rs` keeps `faults` out
-of production code, and scans the `src` of every crate for `otto_faults`. See [package boundaries](development/architecture.md#package-boundaries).
+of production code, and scans the `src` of every workspace member except `otto-faults` for `otto_faults`. See [package boundaries](development/architecture.md#package-boundaries).
 
 Integration tests that need no frontend stay in `crates/otto-runtime/tests/`:
 `context_not_in_request`, `definition_parity`, `fault_*`, `faults_boundary`, `herdr_report`,
@@ -214,6 +214,33 @@ Integration tests that need no frontend stay in `crates/otto-runtime/tests/`:
 `memory_service_conformance`, `memory_summary_invalidation`, `session_conformance`,
 `smart_approval`, `sqlite_storage`, `storage_boundary`,
 `tool_argument_contract`, and `testdata/`.
+
+### Crate dependency direction test
+
+`crates/otto-app/tests/crate_dependencies.rs` reads `[workspace] members` from
+the root `Cargo.toml`, parses each member's `Cargo.toml`, and checks every
+production dependency (`[dependencies]`, `[build-dependencies]` and their
+`[target.*]` forms, not `[dev-dependencies]`) between workspace crates against
+a layer table. The table is the `LAYERS` constant in that file: `otto-core` 0,
+`otto-platform` and `otto-storage` 1, `otto-session` 2, `otto-runtime` 3,
+`otto-http-client` and `otto-http-server` 4, `otto-acp` 5, `otto-app` 6. A
+dependency must point to a strictly lower layer. The test fails when a member is
+missing from the table, when a table entry is not a member, or when an edge
+does not point down, and the message names the crate, the dependency and both
+layers.
+
+`otto-faults` is test support and has no layer. A production dependency on it
+must be `optional = true` and enabled only by a feature listed in
+`FAULTS_FEATURES` (currently `fault-injection` of `otto-runtime`). Its own
+dependencies must be in layer 1 or lower.
+
+This test does not replace an existing check.
+`crates/otto-runtime/tests/layer_boundary.rs`, which orders the modules inside
+`otto-runtime`, stays until phase 6 of the crate architecture plan. The test
+and `faults_boundary.rs` take crate directories from the workspace members, so
+a crate may sit in a category directory such as `crates/<category>/<crate>`.
+`scripts/code-limits.mjs` and `scripts/check-changed.mjs` match crate paths at
+any depth below `crates/`.
 
 ### `crates/otto-http-client`: client of `otto serve`
 

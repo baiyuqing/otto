@@ -3,7 +3,7 @@
 // the pre-commit hook. A code file has at most MAX_LINES lines, a line at most
 // MAX_LINE_CHARS characters (Unicode code points), and no file or Rust module
 // is named after a generic container (GENERIC_NAMES). A Rust file under
-// crates/*/src is compiled only under cfg(test) exactly when its path has a
+// crates/**/src (a crate may sit in a category directory) is compiled only under cfg(test) exactly when its path has a
 // component named `tests` or `<domain>_tests`. Rules: AGENTS.md.
 //
 // `--staged` checks the staged content of staged code files (the hook); without
@@ -19,7 +19,13 @@ export const CODE_EXTENSIONS = new Set(['.rs', '.go', '.js', '.mjs', '.py', '.sh
 export const GENERIC_NAMES = new Set(['common', 'config', 'helper', 'helpers', 'misc', 'types', 'util', 'utils']);
 // The configuration domain modules of otto-core and otto-runtime: the module is the
 // domain itself and its files are named per configuration area.
-export const GENERIC_NAME_EXCEPTIONS = new Set(['crates/otto-core/src/config/mod.rs', 'crates/otto-runtime/src/config/mod.rs']);
+// The paths are relative to `crates/`, so an exception holds when the crate sits in a category directory.
+export const GENERIC_NAME_EXCEPTIONS = new Set(['otto-core/src/config/mod.rs', 'otto-runtime/src/config/mod.rs']);
+
+// isGenericNameException reports whether path is `crates/[<category>/]<exception>`.
+function isGenericNameException(path) {
+  return [...GENERIC_NAME_EXCEPTIONS].some((e) => new RegExp(`^crates/(?:[^/]+/)*${e.replaceAll('.', '\\.')}$`).test(path));
+}
 
 // moduleName is the name a search starts from: the file stem without Go's
 // `_test` suffix; a Rust `mod.rs` takes its directory's name.
@@ -42,14 +48,15 @@ export function violations(path, text) {
     if (chars > MAX_LINE_CHARS) found.push(`${path}:${i + 1}: ${chars} characters (limit ${MAX_LINE_CHARS})`);
   });
   const name = moduleName(path);
-  if (GENERIC_NAMES.has(name) && !GENERIC_NAME_EXCEPTIONS.has(path)) {
+  if (GENERIC_NAMES.has(name) && !isGenericNameException(path)) {
     found.push(`${path}: generic name "${name}"; name the file after its domain`);
   }
   return found;
 }
 
-export const CRATE_SOURCE = /^crates\/[^/]+\/src\/.+\.rs$/;
-const CRATE_ROOT = /^crates\/[^/]+\/src\/(?:lib|main)\.rs$/;
+// A crate directory is `crates/<crate>` or `crates/<category>/<crate>` (any depth).
+export const CRATE_SOURCE = /^crates\/(?:[^/]+\/)+src\/.+\.rs$/;
+const CRATE_ROOT = /^crates\/(?:[^/]+\/)+src\/(?:lib|main)\.rs$/;
 const TEST_MODULE_NAME = /^(?:tests|\w+_tests)$/;
 // An out-of-line `mod name;` at the start of a line with the attribute and
 // comment lines directly above it.
@@ -58,7 +65,7 @@ const MOD_DECLARATION = /^((?:[ \t]*(?:#\[[^\]\n]*\][ \t]*|\/\/[^\n]*)\n)*)[ \t]
 // hasTestModuleName reports whether a path below crates/*/src has a directory
 // or file stem named `tests` or ending in `_tests`.
 export function hasTestModuleName(path) {
-  const components = path.replace(/^crates\/[^/]+\/src\//, '').replace(/\.rs$/, '').split('/');
+  const components = path.replace(/^crates\/(?:[^/]+\/)+?src\//, '').replace(/\.rs$/, '').split('/');
   return components.some((component) => TEST_MODULE_NAME.test(component));
 }
 

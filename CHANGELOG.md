@@ -59,6 +59,33 @@ See the [user manual](docs/user-manual.md) for current behavior and the
     `learn`).
   - `otto --help` no longer lists `otto eval memory-retraction`.
 
+- `otto serve` now runs queued turns, wake turns and the restore of queued
+  turns through one scheduler per session, shared with ACP. Visible changes:
+  - `GET /v1/status` counts the queued turns restored after a restart and not
+    yet run in `queued`. While such turns wait, the limit of 16 queued turns
+    also counts them, so a new queued turn is refused with `409 queue_full`
+    sooner.
+  - A wake turn that fails is retried 5 s, 30 s and 120 s after the failure.
+    Before, a failed wake turn was retried only when the next notification
+    arrived or a user turn ended. After the third retry fails, the next
+    notification or the end of a turn starts it again.
+  - A sub-agent notification that arrives during a compaction is handled when
+    the compaction ends. Before, it waited for the next turn to end.
+  - Queued turns restored after a restart no longer keep waiting when the wake
+    turn that precedes them fails before it starts. They run after that
+    failure.
+  - A wake turn gets `trigger` `recovery` only when it actually resumes an
+    interrupted turn. When the interrupted turn has used its automatic resume,
+    the wake turn has `trigger` `task`.
+  - A wake check that finds the session occupied by a model switch or a fork is
+    repeated after 1 s. Before, a notification that arrived during such an
+    operation waited for the next trigger.
+
+- `otto serve` and ACP: when saving a queued input leaves the journal in an
+  unknown state, the input stays queued in memory and runs in this process.
+  The request still fails with `503 input_commit_unknown` as before. Before,
+  the input ran only after a restart, or never.
+
 - The sandbox now withholds more environment variables that are likely to hold
   a secret. A sandboxed command no longer receives a variable whose name ends
   in `PASSWORD`, `PASSWD`, `PWD`, `_KEY` or `_DSN` (for example `PGPASSWORD`,

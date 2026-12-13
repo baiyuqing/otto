@@ -501,14 +501,24 @@ waiting and follow-up tokens, but only the active owner's completion releases
 the slot. Queue draining and ordered follow-up admission remain separate from
 activity; saved inputs retain their deduplication and recovery ordering.
 
-`otto-http-server/src/session_activity.rs` owns HTTP session arbitration. Activity is
-`Idle`, `Turn(handle)` or `Compacting(token)`; admission is `Open` or `Closing`.
-Closing retains active cancellation ownership until completion, and completion
-never reopens admission. The latest turn is retained separately for status and
-SSE replay; it does not authorize new execution. Start, completion and close
-transitions run under the session mutex. Pending/restored queues, approval waits
-and input receipts keep their own ordering and identity contracts; recovery
-wakes still run before restored prompts.
+`otto-http-server/src/session_activity.rs` owns HTTP session admission: `Open` or
+`Closing`, the latest turn, which status and SSE replay read but which does not
+authorize new execution, the waiting approval and the decided approval ids.
+Closing is permanent: a close seals admission and cancels what runs, and no
+completion reopens it. Which turn, compaction or wake turn runs, and which
+inputs wait, belongs to the session's `otto_controller::turn_scheduler::TurnScheduler`,
+one per open session, created in `Server::register`. A direct turn
+(`queue: false`) and a compaction hold a `Claim` for as long as they run, and
+`queue: true` calls `enqueue`. The scheduler runs queued turns and wake turns
+on its own task, restores the saved queued turns when the session opens,
+retries failed wake turns and checks for notifications after every turn and
+compaction. `otto-http-server/src/turn_runner.rs` implements its `TurnHost` as
+`ServeHost`, whose handle is the `Arc<Turn>` the routes read. The session
+mutex and the scheduler's mutex are separate. Code holding the session mutex
+may call `claim`, `enqueue`, `snapshot` and `changes`, because the only host
+method they call is `changed`, which bumps the status version and takes no
+lock. `cancel_item`, `cancel_all` and `close` call `discarded`, so they run
+without the session mutex.
 
 `otto-tui/src/tui/app/queued_input.rs` owns the TUI input queued while a
 turn or a write is running. The value is `None`, `Command(text)` for a slash

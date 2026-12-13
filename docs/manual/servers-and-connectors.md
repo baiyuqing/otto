@@ -281,27 +281,36 @@ tool; ordinary sub-agents never receive it.
 ### Turn queue
 
 `POST /v1/sessions/{id}/turns` with `"queue": true` starts the turn at once
-when the session has no running or queued turn and no compaction, and
+when the session has no running, queued or restored turn and no compaction, and
 otherwise appends it to the session's queue with status `queued`. Queued
 turns start one at a time in arrival order, each after the previous turn
-ends. A session queues at most 16 turns; the 17th request returns
-`409 queue_full`. Without `"queue": true` the request returns
+ends. A session queues at most 16 turns, and the turns restored after a
+restart that have not run yet count toward the 16; the request that would
+exceed it returns `409 queue_full`. `queued` in `GET /v1/status` counts the
+same turns. Without `"queue": true` the request returns
 `409 turn_active` while a turn runs or is queued.
 
 A queued turn has an id and can be read, followed and cancelled through the
 turn routes. Its event stream sends nothing until it starts. Cancelling it
 removes it from the queue and ends it `canceled`. A server-started wake turn
 (`trigger` `task` or `recovery`) starts only when no turn is running or queued.
+A wake turn that fails is tried again 5 s, 30 s and 120 s after the failure.
+After the third retry fails, the next notification or the end of a turn starts
+it again. A wake turn is labelled `recovery` only when it resumes an
+interrupted turn, and `task` otherwise. A notification that arrives during a
+compaction is handled when the compaction ends.
 `POST .../compact` returns `409 turn_active` while a turn runs or is queued.
 Queued turns are saved with the session before they are accepted (see
 [Sessions](sessions.md#sessions)); `503 input_not_persisted` means the turn definitely
-was not saved or queued. `503 input_commit_unknown` means it may be queued;
-retry only with the same `input_id`. On shutdown, queued turns end `canceled` for the
-clients connected then, but stay saved: when the session is next opened they
-run in order, after the interrupted turn's automatic resume, with their
-original turn ids, so `GET .../turns/{turn_id}` and an `input_id` retry find
-them again. Cancelling a queued turn or deleting its session removes it for
-good.
+was not saved or queued. `503 input_commit_unknown` means the save may or may
+not be durable: the turn stays queued and runs in this process, so a retry with
+the same `input_id` returns it, and the retry must use only that `input_id`. On shutdown, queued turns end `canceled` for the
+clients connected then, but stay saved. When the session is next opened, the
+first wake check runs, with a wake turn when a notification is pending, and
+then the saved turns run in order, with their original turn ids, so
+`GET .../turns/{turn_id}` and an `input_id` retry find them again. They do not
+wait for a later wake check when the wake turn fails or cannot start. Cancelling
+a queued turn or deleting its session removes it for good.
 
 Each `POST .../turns` response carries the header `Otto-Turn-Id` with the
 turn's id. In the event stream of a turn started by a client, the first frame

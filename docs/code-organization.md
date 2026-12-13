@@ -12,7 +12,7 @@ use this map for the owning crate, entry point and dependency direction.
 | Change | Owner and starting point |
 | --- | --- |
 | I/O-free contracts, formats, agent loop | [`otto-core`](../crates/otto-core/AGENTS.md) |
-| Process-wide primitives: file driver, log, retry, URL parsing | [`otto-platform`](../crates/otto-platform/AGENTS.md), `src/lib.rs` |
+| Process-wide primitives: file driver, log, deadline, SSE parser | [`otto-platform`](../crates/otto-platform/AGENTS.md), `src/lib.rs` |
 | SQL layer and SQLite driver | [`otto-storage`](../crates/otto-storage/AGENTS.md), `src/lib.rs` |
 | Fault-injection doubles for tests | [`otto-faults`](../crates/otto-faults/AGENTS.md), `src/lib.rs` |
 | Session files, writer lease, workspace identity | [`otto-session`](../crates/otto-session/AGENTS.md), `src/lib.rs` |
@@ -62,7 +62,7 @@ and `otto-storage` have no workspace dependencies.
 | Path | Owns | Start here |
 | --- | --- | --- |
 | [`crates/otto-core/`](../crates/otto-core/README.md) | I/O-free shared domain logic and protocol codecs | `src/lib.rs` |
-| [`crates/otto-platform/`](../crates/otto-platform/README.md) | Process-wide primitives with no domain knowledge: `hex`, `deadline`, `retry`, `fsops`, `log`, `tls_provider`, `gourl`, `urlprivacy`, `sse`, `program_status`, `program_resume`, `herdr`, `random`, `child_fence`, `process_identity` | `src/lib.rs` |
+| [`crates/otto-platform/`](../crates/otto-platform/README.md) | Process-wide primitives with no domain knowledge: `hex`, `deadline`, `fsops`, `log`, `tls_provider`, `sse`, `herdr`, `random`, `child_fence`, `process_identity` | `src/lib.rs` |
 | [`crates/otto-storage/`](../crates/otto-storage/README.md) | The SQL layer over SQLite: connection, statement and transaction types, the `SqlDriver` trait and the SQLite driver (`drivers/sqlite`); no domain schema | `src/lib.rs` |
 | [`crates/otto-faults/`](../crates/otto-faults/README.md) | Test support: the fault vocabulary, file, publish, SQL and crash doubles and the scripted loopback HTTP server; never linked by a shipped build | `src/lib.rs` |
 | [`crates/otto-session/`](../crates/otto-session/README.md) | Session files and workspace identity: the JSONL session store, its writer lease, the turn event log (`event_log`), prepared sessions, listing, fork, delete and archive, the POSIX `SessionRepository`, the `origin` of a turn, and the workspace identity marker, move history and admission (`workspace`); depends on `otto-core` and `otto-platform` | `src/lib.rs`, `src/workspace.rs` |
@@ -313,8 +313,14 @@ The other modules group native responsibilities:
   exposes test-only constructors the dependent crates use (`Runner::scripted`,
   `Controller::push_notice`, `tool::testutil`, and in-memory SQLite store constructors). Such items are public and gated
   `#[cfg(any(test, feature = "test-support"))]`, not `#[cfg(test)]`.
-- **Cross-cutting native helpers** (all in `crates/otto-platform/src/`): `deadline.rs`, `retry.rs`, `sse.rs`, `gourl.rs`,
-  `urlprivacy.rs`, `tls_provider.rs` (installs `ring` as the process-wide
+- **Single-caller helpers in `otto-runtime`:** `runtime/clock.rs` (the
+  process monotonic clock), `provider/retry.rs` (retry budget and backoff
+  arithmetic for the provider adapters), and `sandbox/urlprivacy.rs` with its
+  private parser `sandbox/gourl.rs` (URL userinfo extraction for redaction and
+  environment filtering).
+- **Terminal protocol encoders in `otto-app`:** `terminal/osc7501.rs` (program
+  status reports) and `terminal/osc7577.rs` (program resume reports).
+- **Cross-cutting native helpers** (all in `crates/otto-platform/src/`): `deadline.rs`, `sse.rs`, `tls_provider.rs` (installs `ring` as the process-wide
   rustls crypto provider; every reqwest client is built through its
   `http_client_builder()` or `http_client()`, and `otto-http-server/src/tls.rs` takes its
   provider from `install()`), and `log.rs` (the process logger: one instance

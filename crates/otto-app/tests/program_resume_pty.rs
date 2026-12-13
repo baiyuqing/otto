@@ -14,9 +14,7 @@ use std::process::{Child, Command};
 use std::time::Duration;
 
 use base64::Engine as _;
-use otto_platform::program_resume::{
-    Command as Resume, Moment, Token, encode_clear, encode_report,
-};
+use otto_app::terminal::osc7577::{Command as Resume, Moment, Token, encode_clear, encode_report};
 use otto_runtime::fixtures::scripted_provider::{Script, serve, text_reply, tool_call_reply};
 
 mod binary_harness;

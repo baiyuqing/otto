@@ -13,7 +13,7 @@ use std::io::Write;
 use std::os::unix::fs::PermissionsExt as _;
 use std::path::{Path, PathBuf};
 
-use otto_platform::program_resume::{Command, Reporter, Token};
+use crate::terminal::osc7577::{Command, Reporter, Token};
 
 /// The program name reported when the executable path cannot be reported.
 const FALLBACK_PROGRAM: &str = "otto";

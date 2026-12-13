@@ -1,7 +1,7 @@
 //! Parse vectors from Go's `url.Parse`; see the header of `tests.rs`.
 
 use super::show;
-use crate::gourl::{Url, parse};
+use crate::sandbox::gourl::{Url, parse};
 
 struct User {
     username: &'static [u8],

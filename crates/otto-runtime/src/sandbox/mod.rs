@@ -30,6 +30,7 @@ pub mod control;
 pub mod direct;
 pub mod environment;
 pub mod git;
+mod gourl;
 pub mod info;
 pub mod process;
 pub mod read_denylist;
@@ -38,6 +39,7 @@ pub mod read_denylist;
 /// targets is what lets the rest of the crate build for them.
 #[cfg(target_os = "macos")]
 pub mod seatbelt;
+pub(crate) mod urlprivacy;
 pub mod worktrees;
 pub mod write_scope;
 

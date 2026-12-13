@@ -578,7 +578,7 @@ impl Builder {
             },
             memory_recall_limit: self.memory.recall_limit,
             memory_telemetry: Some(otto_core::agent::memory::MemoryTelemetry {
-                clock: otto_platform::clock::process_clock(),
+                clock: crate::runtime::clock::process_clock(),
                 observe: memory_timing_observer(self.logger.clone()),
             }),
             memory_recall_token_budget: self.memory.recall_token_budget,

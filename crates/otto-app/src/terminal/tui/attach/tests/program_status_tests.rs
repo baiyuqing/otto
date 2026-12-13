@@ -44,7 +44,7 @@ async fn attached_completion_survives_later_disconnect() {
     ui.app.start_turn();
     status(&mut ui);
     ui.app
-        .finish_turn(otto_platform::program_status::Completion::Succeeded);
+        .finish_turn(crate::terminal::osc7501::Completion::Succeeded);
     assert_eq!(status(&mut ui), record("done"));
     ui.disconnect();
     assert!(status(&mut ui).is_empty());
@@ -97,7 +97,7 @@ async fn attached_task_snapshots_report_outstanding_subagent_tasks() {
 
 #[test]
 fn an_interrupted_turn_is_reported_as_failed() {
-    use otto_platform::program_status::Completion;
+    use crate::terminal::osc7501::Completion;
     assert_eq!(frames::turn_completion("interrupted"), Completion::Failed);
     assert_eq!(frames::turn_completion("error"), Completion::Failed);
     assert_eq!(frames::turn_completion("canceled"), Completion::Canceled);

@@ -348,9 +348,9 @@ pub(super) async fn run_turn<B: Backend>(
     let parent_cancelled = cancel.is_cancelled();
     let turn_cancelled = result.as_ref().err().is_some_and(AgentError::is_cancelled);
     let completion = if parent_cancelled || turn_cancelled {
-        otto_platform::program_status::Completion::Canceled
+        crate::terminal::osc7501::Completion::Canceled
     } else {
-        otto_platform::program_status::Completion::from_result(&result)
+        crate::terminal::osc7501::Completion::from_result(&result)
     };
     app.finish_turn(completion);
     if !error_rendered && let Err(error) = &result {

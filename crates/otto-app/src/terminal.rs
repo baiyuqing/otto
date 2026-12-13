@@ -3,5 +3,7 @@
 //! for the runtime and on `otto_http_client` for the `--attach` mode.
 
 pub mod cli;
+pub mod osc7501;
+pub mod osc7577;
 pub mod program_resume;
 pub mod tui;

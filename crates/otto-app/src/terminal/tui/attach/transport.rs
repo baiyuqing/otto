@@ -174,7 +174,7 @@ impl<'a> Ui<'a> {
                 }
                 if self.followed.is_none() && self.compacting.is_none() && self.app.busy() {
                     self.app
-                        .finish_turn(otto_platform::program_status::Completion::Failed);
+                        .finish_turn(crate::terminal::osc7501::Completion::Failed);
                 }
                 self.report("serve", error);
                 return;
@@ -229,7 +229,7 @@ impl<'a> Ui<'a> {
                     }
                 } else if self.followed.is_none() && self.compacting.is_none() {
                     self.app
-                        .finish_turn(otto_platform::program_status::Completion::Canceled);
+                        .finish_turn(crate::terminal::osc7501::Completion::Canceled);
                 }
                 if cancel_after_send
                     && let Some(turn) = self

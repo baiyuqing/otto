@@ -339,7 +339,7 @@ pub fn test_config(
         workspace: None,
         child_mailbox: None,
         budget: Arc::new(otto_core::agent::budget::SessionBudgetCell::new(
-            otto_platform::clock::process_clock(),
+            crate::runtime::clock::process_clock(),
         )),
     }
 }

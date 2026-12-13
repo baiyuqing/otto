@@ -129,7 +129,7 @@ pub struct Repl<'a> {
     pub(super) controller: &'a Controller,
     pub(super) stdout: Box<dyn Write + Send + 'a>,
     pub(super) stderr: Box<dyn Write + Send + 'a>,
-    program_status: Option<otto_platform::program_status::Reporter>,
+    program_status: Option<crate::terminal::osc7501::Reporter>,
     program_resume: crate::terminal::program_resume::ProgramResume,
     delete_confirmation: Option<String>,
     input_source: otto_core::model::InputSource,
@@ -159,8 +159,8 @@ impl<'a> Repl<'a> {
         mut stdout: Box<dyn Write + Send + 'a>,
         stderr: Box<dyn Write + Send + 'a>,
     ) -> Self {
-        let reporter = otto_platform::program_status::Reporter::default();
-        reporter.report(&mut *stdout, otto_platform::program_status::State::Idle);
+        let reporter = crate::terminal::osc7501::Reporter::default();
+        reporter.report(&mut *stdout, crate::terminal::osc7501::State::Idle);
         Self {
             controller,
             stdout,

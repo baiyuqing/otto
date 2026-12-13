@@ -10,8 +10,7 @@
   `openaicompat` and `openairesponses`, behind the neutral provider contract.
 - `otto-platform` holds the process-wide primitives with no domain knowledge:
   the pinned POSIX file driver (`fsops`, with its `FileDriver` contract), the
-  process log, retry and deadline helpers, TLS provider selection, URL parsing
-  and redaction (`gourl`, `urlprivacy`), the registry of child processes to
+  process log and deadline helpers, TLS provider selection, the registry of child processes to
   kill when a session lease is lost (`child_fence`) and the process id with
   its start time (`process_identity`). It imports `otto-core` only. `otto-runtime` and the
   frontend crates import it as `otto_platform::...`; `otto-runtime` does not re-export
@@ -230,7 +229,7 @@ those contracts update codecs, compatibility tests and consumers together.
 
 ## Provider retry boundary
 
-`retry.rs` owns budget/backoff arithmetic; provider adapters own transient-error
+`otto-runtime/src/provider/retry.rs` owns budget/backoff arithmetic; provider adapters own transient-error
 classification and retry safety. The current native adapters deliberately retry
 some dispatched requests even when provider work or billing may repeat. This
 is not an exactly-once guarantee and does not authorize replay of Otto tools.

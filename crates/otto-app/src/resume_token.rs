@@ -13,7 +13,7 @@
 
 use std::sync::OnceLock;
 
-use otto_platform::program_resume::{TOKEN_VARIABLE, Token};
+use crate::terminal::osc7577::{TOKEN_VARIABLE, Token};
 
 static TOKEN: OnceLock<Option<Token>> = OnceLock::new();
 

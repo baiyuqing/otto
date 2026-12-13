@@ -72,7 +72,7 @@ impl Builder {
                 tasks,
                 reminders,
                 budget: Arc::new(otto_core::agent::budget::SessionBudgetCell::new(
-                    otto_platform::clock::process_clock(),
+                    crate::runtime::clock::process_clock(),
                 )),
                 mcp: tokio::sync::OnceCell::new(),
                 closed: AtomicBool::new(false),

@@ -503,7 +503,7 @@ impl Runner {
             tools,
             budget_policy,
             diagnostics,
-            otto_platform::clock::process_clock(),
+            crate::runtime::clock::process_clock(),
         )
     }
 

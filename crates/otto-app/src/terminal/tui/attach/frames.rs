@@ -1,7 +1,7 @@
 //! Input, frame, status and action handling on the attached UI.
 
+use crate::terminal::osc7501::Completion;
 use otto_core::wire::events::TURN_END_INTERRUPTED;
-use otto_platform::program_status::Completion;
 
 use super::*;
 
@@ -120,9 +120,9 @@ impl<'a> Ui<'a> {
     pub(super) fn on_compact(&mut self, result: Result<Option<WireCompaction>, Error>) {
         self.compacting = None;
         let completion = match &result {
-            Ok(Some(_)) => otto_platform::program_status::Completion::Succeeded,
-            Ok(None) => otto_platform::program_status::Completion::Canceled,
-            Err(_) => otto_platform::program_status::Completion::Failed,
+            Ok(Some(_)) => crate::terminal::osc7501::Completion::Succeeded,
+            Ok(None) => crate::terminal::osc7501::Completion::Canceled,
+            Err(_) => crate::terminal::osc7501::Completion::Failed,
         };
         self.app.finish_turn(completion);
         self.transcript = self.transcript.wrapping_add(1);

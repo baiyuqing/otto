@@ -115,7 +115,7 @@ impl BashTool {
             .split_whitespace()
             .filter(|token| token.contains("://"))
         {
-            let (values, incomplete) = otto_platform::urlprivacy::userinfo_forms(token.as_bytes());
+            let (values, incomplete) = crate::sandbox::urlprivacy::userinfo_forms(token.as_bytes());
             if incomplete {
                 return None;
             }

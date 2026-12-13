@@ -10,3 +10,4 @@ pub mod chatgpt;
 pub mod claude;
 mod endpoint_dns;
 pub mod openaicompat;
+mod retry;

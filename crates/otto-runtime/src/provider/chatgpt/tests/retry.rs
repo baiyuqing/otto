@@ -19,7 +19,7 @@ fn transient_http_statuses_and_retry_after_are_classified_without_a_body() {
     }
     let retry = transient_http_retry(503, &headers).expect("retryable status");
     assert_eq!(
-        otto_platform::retry::next_delay(
+        crate::provider::retry::next_delay(
             RETRY_POLICY,
             1,
             retry.retry_after,

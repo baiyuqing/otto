@@ -17,7 +17,7 @@
 
 use std::collections::HashSet;
 
-use crate::gourl;
+use super::gourl;
 use otto_core::safetext;
 
 /// Values longer than this are reported as ambiguous without being scanned, so

@@ -20,7 +20,7 @@ impl<'a> Repl<'a> {
         } = self;
         *delete_confirmation = None;
         if let Some(reporter) = program_status {
-            reporter.report(&mut **stdout, otto_platform::program_status::State::Working);
+            reporter.report(&mut **stdout, crate::terminal::osc7501::State::Working);
         }
         let turn = cancel.child_token();
         let mut rendered_ids: Vec<String> = Vec::new();
@@ -54,9 +54,9 @@ impl<'a> Repl<'a> {
             let canceled = cancel.is_cancelled()
                 || result.as_ref().err().is_some_and(AgentError::is_cancelled);
             let completion = if canceled {
-                otto_platform::program_status::Completion::Canceled
+                crate::terminal::osc7501::Completion::Canceled
             } else {
-                otto_platform::program_status::Completion::from_result(&result)
+                crate::terminal::osc7501::Completion::from_result(&result)
             };
             reporter.report(&mut **stdout, completion.into());
         }

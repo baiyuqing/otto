@@ -133,10 +133,10 @@ impl App {
     }
     pub fn start_turn(&mut self) {
         self.invalidate_local_status();
-        self.report_program_status(otto_platform::program_status::State::Working);
+        self.report_program_status(crate::terminal::osc7501::State::Working);
         self.start_operation("waiting for model");
     }
-    pub(crate) fn report_program_status(&mut self, state: otto_platform::program_status::State) {
+    pub(crate) fn report_program_status(&mut self, state: crate::terminal::osc7501::State) {
         self.program_status.set(state);
     }
     pub(crate) fn start_operation(&mut self, phase: &str) {
@@ -151,7 +151,7 @@ impl App {
         self.busy_since = None;
         self.finish_steering();
     }
-    pub(crate) fn finish_turn(&mut self, completion: otto_platform::program_status::Completion) {
+    pub(crate) fn finish_turn(&mut self, completion: crate::terminal::osc7501::Completion) {
         self.end_turn();
         self.program_status.finish(completion);
     }
@@ -217,7 +217,7 @@ impl App {
         let same_session = old == (info.workspace.clone(), info.session_id.clone());
         if !same_session {
             self.program_status
-                .set(otto_platform::program_status::State::Idle);
+                .set(crate::terminal::osc7501::State::Idle);
         }
         if same_session
             && self.scroll.is_some()

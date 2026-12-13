@@ -521,7 +521,7 @@ pub async fn controller_with_approvals(
     sessions: &std::path::Path,
 ) -> (
     Controller,
-    Arc<crate::tool::bash::BashApprovals>,
+    Arc<otto_tool::bash::BashApprovals>,
     Arc<Mutex<usize>>,
 ) {
     controller_with_approvals_and_schedule(workspace, sessions, None).await
@@ -535,10 +535,11 @@ pub(crate) async fn controller_with_approvals_and_schedule(
     schedule: Option<Arc<dyn crate::schedule::ScheduleStore>>,
 ) -> (
     Controller,
-    Arc<crate::tool::bash::BashApprovals>,
+    Arc<otto_tool::bash::BashApprovals>,
     Arc<Mutex<usize>>,
 ) {
-    use crate::fixtures::{FakeSandbox, builder, initial_runtime, seatbelt_info};
+    use crate::fixtures::{builder, initial_runtime, seatbelt_info};
+    use otto_sandbox::control::FakeSandbox;
     use otto_sandbox::direct::DirectDriver;
     use otto_sandbox::info::SandboxNetwork;
     use otto_sandbox::{Executor, FilesystemMode, NetworkMode, Policy};
@@ -552,7 +553,7 @@ pub(crate) async fn controller_with_approvals_and_schedule(
         workspace,
     )
     .expect("elevated executor");
-    let approvals = Arc::new(crate::tool::bash::BashApprovals::new(
+    let approvals = Arc::new(otto_tool::bash::BashApprovals::new(
         Arc::new(executor),
         Vec::new(),
     ));

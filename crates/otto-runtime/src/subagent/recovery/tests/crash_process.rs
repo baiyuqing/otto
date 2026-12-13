@@ -8,9 +8,9 @@ use crate::fixtures::subagent_doubles::{
     FakeProvider, assistant_text, assistant_tool_call, test_config,
 };
 use crate::subagent::runner::{Runner, StartRequest};
-use crate::tool::Tool;
 use otto_core::model::{ToolDefinition, Usage};
 use otto_core::tool::ToolResult;
+use otto_tool::Tool;
 use serde_json::value::RawValue;
 use std::io::Write;
 use std::path::PathBuf;
@@ -26,7 +26,7 @@ struct EffectTool {
 #[async_trait::async_trait]
 impl Tool for EffectTool {
     fn definition(&self) -> ToolDefinition {
-        crate::tool::definition(
+        otto_tool::definition(
             "effect",
             "controlled offline effect",
             serde_json::json!({

@@ -40,7 +40,7 @@ impl Tool for SlowTool {
 
     async fn execute(&self, _: &RawValue, _: &CancellationToken) -> ToolResult {
         self.clock.advance(Duration::from_secs(self.seconds));
-        crate::tool::text_result("ok")
+        otto_tool::text_result("ok")
     }
 }
 

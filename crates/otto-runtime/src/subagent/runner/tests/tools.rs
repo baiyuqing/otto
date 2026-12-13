@@ -16,7 +16,7 @@ fn child_tools_preserve_retry_safety_only_for_allowed_registry_tools() {
 
     let registry = Arc::new(
         Registry::new(vec![
-            Box::new(crate::tool::session_info::SessionInfo {
+            Box::new(otto_tool::session_info::SessionInfo {
                 session_id: String::new(),
             }),
             stub("read"),

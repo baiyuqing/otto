@@ -287,7 +287,7 @@ async fn delivery_tool_factory_is_fresh_and_unadmitted_preflight_has_no_source_b
     );
 
     let outside = tempfile::tempdir().expect("outside");
-    let arguments = otto_runtime::tool::testutil::raw(&format!(
+    let arguments = otto_tool::testutil::raw(&format!(
         r#"{{"target":"{}","objective":"ship"}}"#,
         outside.path().to_string_lossy()
     ));
@@ -412,7 +412,7 @@ async fn delivery_factory_complete_controlled_flow_persists_status_notifies_and_
         .expect("tool")
         .pop()
         .expect("delivery tool");
-    let arguments = otto_runtime::tool::testutil::raw(&format!(
+    let arguments = otto_tool::testutil::raw(&format!(
         r#"{{"target":"{}","objective":"ship frozen","source_refs":["design"]}}"#,
         target_path.to_string_lossy()
     ));

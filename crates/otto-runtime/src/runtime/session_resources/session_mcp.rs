@@ -33,13 +33,13 @@ impl Builder {
                 let (connected, servers) = self
                     .connect_mcp_with_plugins(max_output, cancellation_grace, warnings, plugins)
                     .await;
-                if let Some(guard) = crate::tool::project_guard::Guard::for_config(
+                if let Some(guard) = otto_tool::project_guard::Guard::for_config(
                     &self.config,
                     &self.home,
                     &self.workspace_path,
                 ) && guard.check_trust
                 {
-                    guard.watch_mcp(&servers);
+                    crate::mcp::watch_project_trust(&guard, &servers);
                 }
                 SessionMcp { servers, connected }
             })

@@ -1,7 +1,7 @@
 //! Approval-only conversations share the session provider, never its transcript
 //! writer or task tools. Frontends queue unrelated input using their normal queue.
 use super::{Channel, Controller};
-use crate::tool::otto::Queue;
+use crate::runtime::otto_tool::Queue;
 use serde::{Deserialize, Serialize};
 use std::sync::{
     Arc,
@@ -117,15 +117,15 @@ impl Controller {
         let runtime = self.current_runtime()?;
         // Questions do not amend the active task; queued text is admitted later as its own user turn.
         let queued = Arc::new(AtomicBool::new(false));
-        let mut tools: Vec<Box<dyn crate::tool::Tool + Send + Sync>> = [false, true]
+        let mut tools: Vec<Box<dyn otto_tool::Tool + Send + Sync>> = [false, true]
             .into_iter()
             .map(|revoke| {
-                Box::new(crate::tool::otto::Approvals {
+                Box::new(crate::runtime::otto_tool::Approvals {
                     session: info.session_id.clone(),
                     approvals: Arc::clone(approvals),
                     revoke,
                     expected_id: Some(id.clone()),
-                }) as Box<dyn crate::tool::Tool + Send + Sync>
+                }) as Box<dyn otto_tool::Tool + Send + Sync>
             })
             .collect();
         tools.push(Box::new(Queue(Arc::clone(&queued))));
@@ -244,16 +244,16 @@ impl Controller {
         let runtime = self.current_runtime()?;
         let queued = Arc::new(AtomicBool::new(false));
         // Decisions/revocation use exact approval bindings; this dialogue supplies no new task authority.
-        let mut tools: Vec<Box<dyn crate::tool::Tool + Send + Sync>> = [false, true]
+        let mut tools: Vec<Box<dyn otto_tool::Tool + Send + Sync>> = [false, true]
             .into_iter()
             .map(|revoke| {
-                Box::new(crate::tool::approval::Control {
+                Box::new(otto_tool::approval::Control {
                     service: self.approval_service().clone(),
                     scope: request.scope.clone(),
                     revoke,
                     expected_id: Some(request.id.clone()),
                     legacy: None,
-                }) as Box<dyn crate::tool::Tool + Send + Sync>
+                }) as Box<dyn otto_tool::Tool + Send + Sync>
             })
             .collect();
         tools.push(Box::new(Queue(queued.clone())));

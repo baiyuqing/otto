@@ -10,15 +10,15 @@ use std::collections::BTreeMap;
 use otto_core::memory::Operation;
 use otto_core::model::ToolDefinition;
 use otto_runtime::subagent::tools::tool_definitions as agent_tool_definitions;
-use otto_runtime::tool::Tool;
-use otto_runtime::tool::bash::bash_definition;
-use otto_runtime::tool::edit::edit_definition;
 use otto_runtime::tool::memory_service::service_definition;
-use otto_runtime::tool::models::list_models_definition;
-use otto_runtime::tool::read::read_definition;
 use otto_runtime::tool::skill::skill_definition;
-use otto_runtime::tool::web::{fetch_definition, search_definition};
-use otto_runtime::tool::write::write_definition;
+use otto_tool::Tool;
+use otto_tool::bash::bash_definition;
+use otto_tool::edit::edit_definition;
+use otto_tool::models::list_models_definition;
+use otto_tool::read::read_definition;
+use otto_tool::web::{fetch_definition, search_definition};
+use otto_tool::write::write_definition;
 
 const RECORDED_DEFINITIONS: &str = include_str!("testdata/tool_definitions.jsonl");
 
@@ -48,11 +48,11 @@ fn rust_definition(definition: &ToolDefinition) -> serde_json::Value {
 fn every_tool_schema_matches_the_recorded_schema() {
     let recorded = recorded_definitions();
     let mut rust = vec![
-        otto_runtime::tool::otto::approval_definition(false),
-        otto_runtime::tool::otto::approval_definition(true),
-        otto_runtime::tool::otto::Queue(std::sync::Arc::new(std::sync::atomic::AtomicBool::new(
-            false,
-        )))
+        otto_runtime::runtime::otto_tool::approval_definition(false),
+        otto_runtime::runtime::otto_tool::approval_definition(true),
+        otto_runtime::runtime::otto_tool::Queue(std::sync::Arc::new(
+            std::sync::atomic::AtomicBool::new(false),
+        ))
         .definition(),
         read_definition(),
         write_definition(),

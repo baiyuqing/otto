@@ -13,6 +13,8 @@
 
 use crate::info::SandboxInfo;
 use crate::read_denylist::ReadDenylist;
+#[cfg(any(test, feature = "test-support"))]
+use std::sync::{Arc, Mutex};
 
 /// Reads the live sandbox state and replaces it.
 ///
@@ -33,5 +35,73 @@ pub trait SandboxControl: Send + Sync {
     /// The read denylist in effect, `None` when no Seatbelt sandbox runs.
     fn read_denylist(&self) -> Option<ReadDenylist> {
         None
+    }
+}
+
+/// The sandbox-reload capability without a sandbox: it counts the reloads and
+/// answers with whatever the test asked for.
+#[cfg(any(test, feature = "test-support"))]
+pub struct FakeSandbox {
+    pub info: SandboxInfo,
+    pub reloaded: SandboxInfo,
+    pub failure: Option<String>,
+    pub calls: Arc<Mutex<usize>>,
+    /// Returned by `read_denylist`; `None` models a sandbox without one.
+    pub read_denylist: Option<ReadDenylist>,
+}
+
+#[cfg(any(test, feature = "test-support"))]
+impl FakeSandbox {
+    /// A control that reports `info` and returns `reloaded`, or `failure`.
+    pub fn new(
+        info: SandboxInfo,
+        reloaded: SandboxInfo,
+        failure: Option<&str>,
+    ) -> (Arc<Self>, Arc<Mutex<usize>>) {
+        let calls = Arc::new(Mutex::new(0));
+        let control = Arc::new(Self {
+            info,
+            reloaded,
+            failure: failure.map(str::to_string),
+            calls: Arc::clone(&calls),
+            read_denylist: None,
+        });
+        (control, calls)
+    }
+
+    /// Like [`FakeSandbox::new`] with a read denylist that grants are checked against.
+    pub fn with_read_denylist(
+        info: SandboxInfo,
+        read_denylist: ReadDenylist,
+    ) -> (Arc<Self>, Arc<Mutex<usize>>) {
+        let calls = Arc::new(Mutex::new(0));
+        let control = Arc::new(Self {
+            reloaded: info.clone(),
+            info,
+            failure: None,
+            calls: Arc::clone(&calls),
+            read_denylist: Some(read_denylist),
+        });
+        (control, calls)
+    }
+}
+
+#[cfg(any(test, feature = "test-support"))]
+#[async_trait::async_trait]
+impl SandboxControl for FakeSandbox {
+    fn info(&self) -> SandboxInfo {
+        self.info.clone()
+    }
+
+    async fn reload(&self) -> Result<SandboxInfo, String> {
+        *self.calls.lock().expect("calls") += 1;
+        match &self.failure {
+            Some(message) => Err(message.clone()),
+            None => Ok(self.reloaded.clone()),
+        }
+    }
+
+    fn read_denylist(&self) -> Option<ReadDenylist> {
+        self.read_denylist.clone()
     }
 }

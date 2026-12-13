@@ -15,6 +15,7 @@ pub(crate) mod clock;
 pub mod mailbox_updates;
 #[cfg(test)]
 pub(crate) mod mcp_server_fixture_tests;
+pub mod otto_tool;
 pub mod prompt;
 pub mod retry_safety;
 pub mod sandbox_runtime;

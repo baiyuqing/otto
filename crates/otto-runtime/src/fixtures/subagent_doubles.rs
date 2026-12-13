@@ -27,7 +27,7 @@ use tokio_util::sync::CancellationToken;
 
 use crate::subagent::runner::{Config, OptionsTemplate, Transcript};
 use crate::subagent::tasks::{Task, TaskStatus, Tasks};
-use crate::tool::{Tool, definition};
+use otto_tool::{Tool, definition};
 
 /// One scripted response for a matched route.
 #[derive(Clone)]

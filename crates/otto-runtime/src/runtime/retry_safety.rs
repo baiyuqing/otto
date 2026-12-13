@@ -12,24 +12,24 @@ use otto_core::model::RetrySafety;
 
 /// Recovery directory assembled from tool-owned metadata; no safety policy lives here.
 const BASE_SAFETY: &[(&str, RetrySafety)] = &[
-    crate::tool::read::READ_RETRY,
-    crate::tool::write::WRITE_RETRY,
-    crate::tool::edit::EDIT_RETRY,
-    crate::tool::bash::BASH_RETRY,
+    otto_tool::read::READ_RETRY,
+    otto_tool::write::WRITE_RETRY,
+    otto_tool::edit::EDIT_RETRY,
+    otto_tool::bash::BASH_RETRY,
     crate::tool::skill::SKILL_RETRY,
     crate::tool::memory_service::MEMORY_SEARCH_RETRY,
     crate::tool::memory_service::REMEMBER_RETRY,
     crate::tool::memory_service::FORGET_RETRY,
-    crate::tool::otto::APPROVAL_QUEUE_RETRY,
-    crate::tool::approval::REQUEST_APPROVAL_RETRY,
-    crate::tool::models::LIST_MODELS_RETRY,
-    crate::tool::plan::UPDATE_PLAN_RETRY,
-    crate::tool::goal::MANAGE_GOAL_RETRY,
+    crate::runtime::otto_tool::APPROVAL_QUEUE_RETRY,
+    otto_tool::approval::REQUEST_APPROVAL_RETRY,
+    otto_tool::models::LIST_MODELS_RETRY,
+    otto_tool::plan::UPDATE_PLAN_RETRY,
+    otto_tool::goal::MANAGE_GOAL_RETRY,
     crate::schedule::remind::REMIND_RETRY,
     crate::schedule::remind::REMIND_STATUS_RETRY,
     crate::schedule::remind::REMIND_CANCEL_RETRY,
-    crate::tool::web::WEB_FETCH_RETRY,
-    crate::tool::web::WEB_SEARCH_RETRY,
+    otto_tool::web::WEB_FETCH_RETRY,
+    otto_tool::web::WEB_SEARCH_RETRY,
     crate::runtime::task_control::tools::TASK_QUEUE_RETRY,
     crate::runtime::task_control::tools::TASK_REPLY_RETRY,
     crate::runtime::task_control::tools::TASK_STEER_RETRY,
@@ -45,8 +45,8 @@ const BASE_SAFETY: &[(&str, RetrySafety)] = &[
     crate::delivery::START_DELIVERY_TASK_RETRY,
     crate::tool::mcp::MCP_SEARCH_TOOLS_RETRY,
     crate::tool::mcp::MCP_CALL_TOOL_RETRY,
-    crate::tool::approval::APPROVAL_PENDING_RETRY,
-    crate::tool::approval::APPROVAL_REVOKE_RETRY,
+    otto_tool::approval::APPROVAL_PENDING_RETRY,
+    otto_tool::approval::APPROVAL_REVOKE_RETRY,
 ];
 
 /// The declared base safety of the built-in tool `name`, or `None` when the
@@ -89,7 +89,7 @@ mod tests {
                     let source = std::fs::read_to_string(&path).expect("Rust source");
                     // Test doubles intentionally exercise the conservative default.
                     let production = source.split("\n#[cfg(test)]\nmod tests").next().unwrap();
-                    for marker in ["impl Tool for ", "impl crate::tool::Tool for "] {
+                    for marker in ["impl Tool for ", "impl otto_tool::Tool for "] {
                         for implementation in production.split(marker).skip(1) {
                             let body = implementation.split("\nimpl ").next().unwrap();
                             assert!(
@@ -105,10 +105,13 @@ mod tests {
             }
         }
         let mut count = 0;
-        check(
-            &std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src"),
-            &mut count,
-        );
+        let manifest = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
+        for dir in [
+            manifest.join("src"),
+            manifest.join("../adapters/otto-tool/src"),
+        ] {
+            check(&dir, &mut count);
+        }
         assert!(
             count >= 35,
             "tool implementation scan must not be empty: {count}"

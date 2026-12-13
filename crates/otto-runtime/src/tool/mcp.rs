@@ -27,12 +27,11 @@ use serde_json::Value;
 use serde_json::value::RawValue;
 use tokio_util::sync::CancellationToken;
 
-use super::result::{capped_text_result, redact_exact_text};
-use super::{CONTEXT_CANCELED, Tool, definition, error_result, text_result};
 use crate::mcp::{BearerSource, CallError, CallOutcome, ContentBlock, ToolInfo, ToolServer};
+use otto_tool::registry::MCP_NAME_PREFIX;
+use otto_tool::result::{capped_text_result, redact_exact_text};
+use otto_tool::{CONTEXT_CANCELED, Tool, definition, error_result, text_result};
 
-/// Every registered MCP tool name starts with this.
-pub(crate) const NAME_PREFIX: &str = "mcp__";
 /// `otto_core::tool::safe_prompt_tool_name` rejects anything longer.
 pub(crate) const MAX_TOOL_NAME_BYTES: usize = 64;
 /// The advertised description is cut to this many bytes, on a char boundary.
@@ -56,7 +55,7 @@ pub(crate) fn prefixed_name(server: &str, tool: &str) -> Option<String> {
             }
         })
         .collect();
-    let name = format!("{NAME_PREFIX}{server}__{sanitized}");
+    let name = format!("{MCP_NAME_PREFIX}{server}__{sanitized}");
     if name.len() > MAX_TOOL_NAME_BYTES {
         None
     } else {
@@ -320,12 +319,12 @@ impl Tool for McpTool {
     fn approval_spec(
         &self,
         arguments: &RawValue,
-    ) -> Result<Option<super::ApprovalSpec>, ToolResult> {
+    ) -> Result<Option<otto_tool::ApprovalSpec>, ToolResult> {
         let details=serde_json::json!({"tool":self.name,"arguments":serde_json::from_str::<serde_json::Value>(arguments.get()).map_err(|_|error_result("invalid MCP arguments"))?}).to_string();
         if self.redact(&details) != details {
             return Err(error_result("MCP approval would expose credentials").not_started());
         }
-        Ok(Some(super::ApprovalSpec {
+        Ok(Some(otto_tool::ApprovalSpec {
             version: otto_approval::digest(arguments.get()),
             source: "mcp".into(),
             authority: otto_core::approval::Authority::Boundary,
@@ -535,7 +534,7 @@ impl Tool for McpCallTool {
     fn approval_spec(
         &self,
         arguments: &RawValue,
-    ) -> Result<Option<super::ApprovalSpec>, ToolResult> {
+    ) -> Result<Option<otto_tool::ApprovalSpec>, ToolResult> {
         let (tool, raw) = self.resolve(arguments)?;
         tool.approval_spec(&raw)
     }

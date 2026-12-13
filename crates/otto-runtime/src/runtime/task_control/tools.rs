@@ -3,10 +3,10 @@
 use std::sync::Arc;
 
 use super::{ControlRoute, MAX_FOLLOWUPS, MAX_TEXT_BYTES, TaskControl, checked_text};
-use crate::tool::{Tool, definition, error_result, text_result};
 use otto_core::model::ToolDefinition;
 use otto_core::redactor::Redactor;
 use otto_core::tool::ToolResult;
+use otto_tool::{Tool, definition, error_result, text_result};
 use serde::Deserialize;
 use serde_json::json;
 use serde_json::value::RawValue;
@@ -95,7 +95,7 @@ impl Tool for TaskQueue {
 
     async fn execute(&self, arguments: &RawValue, cancel: &CancellationToken) -> ToolResult {
         if cancel.is_cancelled() {
-            return error_result(crate::tool::CONTEXT_CANCELED);
+            return error_result(otto_tool::CONTEXT_CANCELED);
         }
         if let Some(route) = &self.route {
             if serde_json::from_str::<EmptyArgs>(arguments.get()).is_err() {
@@ -176,7 +176,7 @@ impl Tool for TaskReply {
 
     async fn execute(&self, arguments: &RawValue, cancel: &CancellationToken) -> ToolResult {
         if cancel.is_cancelled() {
-            return error_result(crate::tool::CONTEXT_CANCELED);
+            return error_result(otto_tool::CONTEXT_CANCELED);
         }
         if serde_json::from_str::<EmptyArgs>(arguments.get()).is_err() {
             return error_result("task_reply accepts no arguments in control dialogue mode");
@@ -232,7 +232,7 @@ impl Tool for TaskSteer {
 
     async fn execute(&self, arguments: &RawValue, cancel: &CancellationToken) -> ToolResult {
         if cancel.is_cancelled() {
-            return error_result(crate::tool::CONTEXT_CANCELED);
+            return error_result(otto_tool::CONTEXT_CANCELED);
         }
         if serde_json::from_str::<EmptyArgs>(arguments.get()).is_err() {
             return error_result("task_steer accepts no arguments in control dialogue mode");
@@ -257,7 +257,7 @@ impl Tool for TaskSteer {
 mod tests {
     use super::*;
     use crate::runtime::task_control::Route;
-    use crate::tool::testutil::raw;
+    use otto_tool::testutil::raw;
 
     #[tokio::test]
     async fn model_followup_is_redacted_and_bound_to_an_active_logical_task() {

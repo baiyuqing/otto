@@ -28,7 +28,7 @@ impl Builder {
                 environment: self.sandbox_environment.clone().unwrap_or_default(),
                 package_environment,
                 workspace: self.workspace.root().into(),
-                guard: crate::tool::project_guard::Guard::for_config(
+                guard: otto_tool::project_guard::Guard::for_config(
                     &self.config,
                     &self.home,
                     &self.workspace_path,
@@ -55,7 +55,7 @@ impl Builder {
         secrets: &[String],
         runtime: Option<&Runtime>,
     ) -> Vec<Box<dyn Tool + Send + Sync>> {
-        crate::tool::web::tools(
+        otto_tool::web::tools(
             &self.web,
             max_output,
             self.web_network_denied(),
@@ -76,6 +76,6 @@ impl Builder {
     pub(crate) fn hosted_search(&self, runtime: Option<&Runtime>) -> bool {
         runtime.is_some_and(|runtime| runtime.provider_type == otto_config::PROVIDER_CHATGPT)
             && !self.web_network_denied()
-            && crate::tool::web::search_is_keyless(&|name| self.environment.get(name).cloned())
+            && otto_tool::web::search_is_keyless(&|name| self.environment.get(name).cloned())
     }
 }

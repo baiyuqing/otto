@@ -19,12 +19,12 @@ use tokio_util::sync::CancellationToken;
 use super::store::{CreateError, Item, NewItem};
 use super::time::{format_duration, format_local, next_occurrence, resolve_at};
 use super::{Kind, Repeat, ScheduleStore, State};
-use crate::tool::result::decode_strict_json;
-use crate::tool::{
-    ApprovalSpec, CONTEXT_CANCELED, Tool, definition, error_result, preflight_error, text_result,
-};
 use otto_session::origin::Origin;
 use otto_session::origin::TurnOrigin;
+use otto_tool::result::decode_strict_json;
+use otto_tool::{
+    ApprovalSpec, CONTEXT_CANCELED, Tool, definition, error_result, preflight_error, text_result,
+};
 
 #[cfg(test)]
 pub(crate) const NAMES: [&str; 3] = ["schedule", "schedule_list", "schedule_cancel"];

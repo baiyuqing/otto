@@ -697,7 +697,7 @@ impl otto_runtime::runtime::builder::ParentToolFactory for DeliveryToolFactory {
     fn tools(
         &self,
         context: &otto_runtime::runtime::builder::ParentToolContext,
-    ) -> Result<Vec<Box<dyn otto_runtime::tool::Tool + Send + Sync>>, String> {
+    ) -> Result<Vec<Box<dyn otto_tool::Tool + Send + Sync>>, String> {
         let service = self.manager.service_for(context.source_session.clone());
         Ok(vec![Box::new(
             otto_runtime::delivery::StartDeliveryTask::new(

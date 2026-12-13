@@ -1,9 +1,9 @@
 //! A child's private workspace-local research directory. Its pinned handles
 //! survive path swaps; drop removes only this generated tree, never siblings.
-use crate::tool::session_directory::{create_session_directory, session_directory_name};
 use nix::fcntl::OFlag;
 use nix::sys::stat::Mode;
 use otto_fs::root::Root;
+use otto_tool::session_directory::{create_session_directory, session_directory_name};
 use std::io::{self, Write};
 use std::path::Path;
 

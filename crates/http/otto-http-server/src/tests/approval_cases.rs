@@ -95,13 +95,13 @@ async fn model_withdrawal_publishes_denial_and_refuses_the_old_card() {
     let id = harness.create().await;
     let (mut reader, turn_id, approval) = waiting_turn(&harness, &id).await;
     let approvals = harness.factory.builder.bash_approvals.as_ref().unwrap();
-    let tool = otto_runtime::tool::otto::Approvals {
+    let tool = otto_runtime::runtime::otto_tool::Approvals {
         session: id.clone(),
         approvals: Arc::clone(approvals),
         revoke: true,
         expected_id: Some(approval.clone()),
     };
-    let result = otto_runtime::tool::Tool::execute(
+    let result = otto_tool::Tool::execute(
         &tool,
         &serde_json::value::RawValue::from_string(serde_json::json!({"id":approval}).to_string())
             .unwrap(),
@@ -678,7 +678,7 @@ async fn approval_mode_api_is_session_scoped_and_events_capture_auto_decisions()
 
 fn always_harness(command: &str) -> Harness {
     let info = fixtures::seatbelt_info(SandboxNetwork::Denied);
-    let (control, _calls) = fixtures::FakeSandbox::new(info.clone(), info, None);
+    let (control, _calls) = otto_sandbox::control::FakeSandbox::new(info.clone(), info, None);
     Harness::with(HarnessOptions {
         script: Script {
             tool_command: Some(command.to_string()),

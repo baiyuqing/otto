@@ -250,7 +250,7 @@ impl Runner {
     pub(crate) async fn approval_dialogue(
         &self,
         text: &str,
-        tools: Vec<Box<dyn crate::tool::Tool + Send + Sync>>,
+        tools: Vec<Box<dyn otto_tool::Tool + Send + Sync>>,
         runtime: &Runtime,
         system_prompt: String,
         redaction_values: &[String],
@@ -473,7 +473,7 @@ impl Runner {
         session: SharedSession,
         provider: Arc<dyn Provider + Send + Sync>,
         tasks: Arc<crate::subagent::tasks::Tasks>,
-        tools: Vec<Box<dyn crate::tool::Tool + Send + Sync>>,
+        tools: Vec<Box<dyn otto_tool::Tool + Send + Sync>>,
     ) -> Self {
         Self::scripted_with_budget(
             session,
@@ -492,7 +492,7 @@ impl Runner {
         session: SharedSession,
         provider: Arc<dyn Provider + Send + Sync>,
         tasks: Arc<crate::subagent::tasks::Tasks>,
-        tools: Vec<Box<dyn crate::tool::Tool + Send + Sync>>,
+        tools: Vec<Box<dyn otto_tool::Tool + Send + Sync>>,
         budget_policy: otto_core::budget::BudgetPolicy,
         diagnostics: Option<Arc<dyn otto_core::diagnostics::Diagnostics>>,
     ) -> Self {
@@ -514,7 +514,7 @@ impl Runner {
         session: SharedSession,
         provider: Arc<dyn Provider + Send + Sync>,
         tasks: Arc<crate::subagent::tasks::Tasks>,
-        tools: Vec<Box<dyn crate::tool::Tool + Send + Sync>>,
+        tools: Vec<Box<dyn otto_tool::Tool + Send + Sync>>,
         budget_policy: otto_core::budget::BudgetPolicy,
         diagnostics: Option<Arc<dyn otto_core::diagnostics::Diagnostics>>,
         clock: otto_core::budget::SharedClock,

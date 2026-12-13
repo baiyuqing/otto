@@ -150,7 +150,7 @@ impl Harness {
                 &canonical_workspace,
             )
             .expect("executor");
-            builder.bash_approvals = Some(Arc::new(otto_runtime::tool::bash::BashApprovals::new(
+            builder.bash_approvals = Some(Arc::new(otto_tool::bash::BashApprovals::new(
                 Arc::new(executor),
                 Vec::new(),
             )));

@@ -1,14 +1,14 @@
 //! Model facade for neutral memory services. Authority is supplied by the host.
-use super::{
-    Tool, empty_as_none, error_result,
-    result::{capped_text_result, decode_strict_json},
-    text_result,
-};
 use crate::memory::client::Client;
 use otto_core::{
     memory::*,
     model::ToolDefinition,
     tool::{PersistedOverride, ToolResult},
+};
+use otto_tool::{
+    Tool, empty_as_none, error_result,
+    result::{capped_text_result, decode_strict_json},
+    text_result,
 };
 use serde::{Deserialize, Deserializer};
 use serde_json::{json, value::RawValue};

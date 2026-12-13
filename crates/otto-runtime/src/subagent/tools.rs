@@ -23,8 +23,8 @@ use super::format::{first_runes, task_label};
 use super::runner::{Runner, StartRequest, agent_label, definition_label, pluralize_tools};
 use super::tasks::{Task, TaskStatus, Tasks};
 use super::{Catalog, runner};
-use crate::tool::result::decode_strict_json;
-use crate::tool::{CONTEXT_CANCELED, Tool, definition, error_result, text_result};
+use otto_tool::result::decode_strict_json;
+use otto_tool::{CONTEXT_CANCELED, Tool, definition, error_result, text_result};
 
 const AGENT_DESCRIPTION: &str = "Start a sub-agent on a self-contained task and return immediately with \
     its task id. The sub-agent runs in parallel with you, has its own \
@@ -564,7 +564,7 @@ impl Tool for AgentStatusTool {
         if args.task_id.is_empty() {
             let mut lines: Vec<String> = all.iter().map(|task| status_line(task, now)).collect();
             lines.extend(diagnostics);
-            return crate::tool::result::capped_text_result(
+            return otto_tool::result::capped_text_result(
                 &lines.join("\n"),
                 self.runner
                     .max_output_bytes()

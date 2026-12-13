@@ -1,11 +1,7 @@
 use super::*;
 
 use crate::{
-    app::PROMPT_ACTIVE,
-    fixtures::initial_runtime,
-    runtime::builder::Runner,
-    subagent::tasks::Tasks,
-    tool::{Tool, definition},
+    app::PROMPT_ACTIVE, fixtures::initial_runtime, runtime::builder::Runner, subagent::tasks::Tasks,
 };
 use otto_core::session::Session as _;
 use otto_core::{
@@ -14,6 +10,7 @@ use otto_core::{
     provider::{Provider, ProviderSettlement, Request, Response, StreamSink},
     tool::ToolResult,
 };
+use otto_tool::{Tool, definition};
 use serde_json::{json, value::RawValue};
 use std::sync::{
     Arc, Mutex,
@@ -113,7 +110,7 @@ async fn scripted_approval_controller(
     workspace: &std::path::Path,
     sessions: &std::path::Path,
     duplicate: bool,
-) -> (Controller, Arc<crate::tool::bash::BashApprovals>, String) {
+) -> (Controller, Arc<otto_tool::bash::BashApprovals>, String) {
     let (controller, approvals, _) =
         crate::app::controller_with_approvals(workspace, sessions).await;
     let session_id = controller.info().session_id;
@@ -204,7 +201,7 @@ impl Tool for EchoTool {
     }
 
     async fn execute(&self, _: &RawValue, _: &CancellationToken) -> ToolResult {
-        crate::tool::text_result("ok")
+        otto_tool::text_result("ok")
     }
 }
 

@@ -84,7 +84,7 @@ async fn delivery_factory_preflight_and_apply_bind_source_before_effect_capabili
         .expect("tool")
         .pop()
         .expect("delivery tool");
-    let arguments = otto_runtime::tool::testutil::raw(&format!(
+    let arguments = otto_tool::testutil::raw(&format!(
         r#"{{"target":"{}","objective":"ship fixture"}}"#,
         target_path.to_string_lossy()
     ));

@@ -119,7 +119,7 @@ impl Builder {
             .map(|tool| tool.definition())
             .collect();
         definitions.extend(self.boundary_memory_definitions(max_output));
-        definitions.push(crate::tool::approval::request_definition());
+        definitions.push(otto_tool::approval::request_definition());
         if self.planned_bash_available() {
             definitions.push(match self.bash_approvals.is_some() {
                 true => bash::bash_definition_with_approvals(),

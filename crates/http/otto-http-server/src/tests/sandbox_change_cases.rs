@@ -8,7 +8,8 @@ fn seatbelt(network: SandboxNetwork) -> SandboxInfo {
 
 fn sandbox_options(failure: Option<&str>) -> HarnessOptions {
     let info = seatbelt(SandboxNetwork::Denied);
-    let (control, _calls) = fixtures::FakeSandbox::new(info.clone(), info.clone(), failure);
+    let (control, _calls) =
+        otto_sandbox::control::FakeSandbox::new(info.clone(), info.clone(), failure);
     HarnessOptions {
         sandbox_reload: Some(Ok(info)),
         sandbox_control: Some(control),
@@ -99,7 +100,7 @@ async fn cleanup_warning_keeps_the_accepted_sandbox_amendment_on_disk() {
     let current = seatbelt(SandboxNetwork::Allowed);
     let mut applied = seatbelt(SandboxNetwork::Denied);
     applied.retired_cleanup_failed = true;
-    let (control, _) = fixtures::FakeSandbox::new(current, applied.clone(), None);
+    let (control, _) = otto_sandbox::control::FakeSandbox::new(current, applied.clone(), None);
     let harness = Harness::with(HarnessOptions {
         sandbox_control: Some(control),
         sandbox_reload: Some(Ok(applied)),

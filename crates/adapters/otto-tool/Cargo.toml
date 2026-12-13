@@ -1,0 +1,50 @@
+[package]
+name = "otto-tool"
+edition.workspace = true
+version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[features]
+# Test-only helpers (`testutil`) for the tests of dependent crates. Off in
+# every shipped build.
+test-support = []
+
+[dependencies]
+otto-approval.workspace = true
+otto-config.workspace = true
+otto-config-store.workspace = true
+otto-core.workspace = true
+otto-fs.workspace = true
+otto-http-transport.workspace = true
+otto-provider.workspace = true
+otto-sandbox.workspace = true
+otto-session.workspace = true
+async-trait.workspace = true
+base64.workspace = true
+chrono = { workspace = true, features = ["clock", "std"] }
+encoding_rs.workspace = true
+getrandom.workspace = true
+hex.workspace = true
+htmd.workspace = true
+nix.workspace = true
+regex.workspace = true
+reqwest.workspace = true
+sha2.workspace = true
+url.workspace = true
+tokio = { workspace = true, features = ["rt-multi-thread", "macros", "process", "io-util", "time", "sync", "fs"] }
+tokio-util.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+
+[dev-dependencies]
+otto-faults.workspace = true
+# `FakeSandbox` for the read-access grant tests.
+otto-sandbox = { workspace = true, features = ["test-support"] }
+libc.workspace = true
+tempfile.workspace = true
+tokio = { workspace = true, features = ["test-util", "net"] }

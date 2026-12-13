@@ -70,10 +70,10 @@ use super::tasks::{REPORT_BUDGET, Task, TaskError, TaskStatus, Tasks};
 use super::{Catalog, Definition, WritePolicy, inherit_snapshot};
 use crate::deadline::round_to_seconds;
 use crate::deadline::{Control, Deadline};
-use crate::tool::registry::Registry;
-use crate::tool::result::{capped_text_result, decode_strict_json};
-use crate::tool::{CONTEXT_CANCELED, Tool, definition, error_result, text_result};
 use otto_session::failover;
+use otto_tool::registry::Registry;
+use otto_tool::result::{capped_text_result, decode_strict_json};
+use otto_tool::{CONTEXT_CANCELED, Tool, definition, error_result, text_result};
 
 /// Body budget for parent-facing child summaries; full transcripts stay local.
 pub(crate) const PARENT_REPORT_BYTES: usize = 4096;
@@ -357,7 +357,7 @@ impl Runner {
             .filter(|tool| !EXCLUDED_CHILD_TOOLS.contains(&tool.definition().name.as_str()))
             .collect();
         if let Some((service, scope)) = &config.approval {
-            child_tools.push(Box::new(crate::tool::approval::RequestApproval {
+            child_tools.push(Box::new(otto_tool::approval::RequestApproval {
                 service: service.clone(),
                 scope: scope.clone(),
                 turn_origin: None,
@@ -508,7 +508,7 @@ impl Runner {
         let mut definitions = self.child_registry.definitions();
         // Discovery needs the schema only; no catalog binds a runner identity.
         definitions.push(
-            crate::tool::session_info::SessionInfo {
+            otto_tool::session_info::SessionInfo {
                 session_id: String::new(),
             }
             .definition(),

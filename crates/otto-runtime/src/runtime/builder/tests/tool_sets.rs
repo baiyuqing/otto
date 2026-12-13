@@ -92,7 +92,7 @@ async fn retired_file_tools_are_neither_replayable_nor_dispatched_through_bash()
         ("grep", r#"{"pattern":"needle"}"#),
     ] {
         assert!(!crate::runtime::retry_safety::is_replayable(name), "{name}");
-        let arguments = crate::tool::testutil::raw(input);
+        let arguments = otto_tool::testutil::raw(input);
         let execution = registry
             .execute(
                 otto_core::tool::ToolCall {
@@ -140,7 +140,7 @@ async fn with_lease_guard_refuses_a_tool_call_once_the_session_lease_is_lost() {
     let registry = with_lease_guard(registry, &session, "/workspace");
 
     let operation_id = otto_core::model::OperationId::new("op_test").unwrap();
-    let arguments = crate::tool::testutil::raw("{}");
+    let arguments = otto_tool::testutil::raw("{}");
     let result = registry
         .execute(
             otto_core::tool::ToolCall {
@@ -398,15 +398,14 @@ async fn child_bash_tools_run_excluded_commands_unconfined() {
         .iter()
         .find(|tool| tool.definition().name == "bash")
         .expect("child bash");
-    let excluded =
-        crate::tool::testutil::run(bash.as_ref(), r#"{"command":"printenv MARK"}"#).await;
+    let excluded = otto_tool::testutil::run(bash.as_ref(), r#"{"command":"printenv MARK"}"#).await;
     assert!(
         excluded.content.contains("excluded"),
         "{}",
         excluded.content
     );
     let compound =
-        crate::tool::testutil::run(bash.as_ref(), r#"{"command":"printenv MARK | cat"}"#).await;
+        otto_tool::testutil::run(bash.as_ref(), r#"{"command":"printenv MARK | cat"}"#).await;
     assert!(
         !compound.content.contains("excluded"),
         "{}",
@@ -438,7 +437,7 @@ async fn child_bash_approvals_are_keyed_by_the_owning_session() {
     let dir = tempfile::tempdir().expect("temp dir");
     let mut builder = builder(dir.path());
     with_bash(&mut builder, dir.path());
-    let approvals = Arc::new(crate::tool::bash::BashApprovals::new(
+    let approvals = Arc::new(otto_tool::bash::BashApprovals::new(
         builder.command_executor.clone().expect("executor"),
         Vec::new(),
     ));

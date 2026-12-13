@@ -360,7 +360,7 @@ impl Builder {
         cancellation_grace: Duration,
         cancel: &CancellationToken,
     ) -> Result<(mcp::client::Client, Option<Arc<dyn mcp::BearerSource>>), mcp::CallError> {
-        if crate::tool::project_guard::Guard::for_config(
+        if otto_tool::project_guard::Guard::for_config(
             &self.config,
             &self.home,
             &self.workspace_path,

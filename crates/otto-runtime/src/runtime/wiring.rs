@@ -42,10 +42,10 @@ use crate::subagent::runner::{
     ChildSession, Config as RunnerConfig, OptionsTemplate, PromptFor, Runner as SubagentRunner,
     Transcript,
 };
-use crate::tool::Tool;
 use crate::tool::mcp::{McpCatalogEntry, McpTool, router_tools, tools_for};
-use crate::tool::result::redact_exact_text;
 use crate::tool::skill::SkillTool;
+use otto_tool::Tool;
+use otto_tool::result::redact_exact_text;
 
 /// The message logged for [`Builder::connect_mcp`]'s redaction-limit guard
 /// (Finding 5b) so the test asserting on it and the production call site

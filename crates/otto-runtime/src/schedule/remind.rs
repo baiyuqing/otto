@@ -39,8 +39,8 @@ use tokio_util::sync::CancellationToken;
 use crate::deadline::round_to_seconds;
 use otto_fs::{PosixPublish, Publish, PublishMode, PublishOps, PublishStep};
 
-use crate::tool::result::decode_strict_json;
-use crate::tool::{CONTEXT_CANCELED, Tool, definition, error_result, preflight_error, text_result};
+use otto_tool::result::decode_strict_json;
+use otto_tool::{CONTEXT_CANCELED, Tool, definition, error_result, preflight_error, text_result};
 
 const MIN_SECONDS: i64 = 1;
 const MAX_SECONDS: i64 = 3600;

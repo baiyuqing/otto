@@ -1,5 +1,4 @@
 use super::*;
-use crate::tool::registry::Registry;
 use otto_agent::Options;
 use otto_core::model::{Block, FinishReason, Message, Role};
 use otto_core::operation::OperationControl;
@@ -7,6 +6,7 @@ use otto_core::provider::{
     Provider, ProviderSettlement, Request as ProviderRequest, Response, StreamSink,
 };
 use otto_core::redactor::Redactor;
+use otto_tool::registry::Registry;
 use std::sync::{Arc, Mutex};
 
 struct Fake {
@@ -101,7 +101,7 @@ async fn shell_request(root: &std::path::Path, command: &str) -> Request {
         )
         .unwrap(),
     );
-    let tool = crate::tool::bash::BashTool::new(
+    let tool = otto_tool::bash::BashTool::new(
         &workspace,
         executor.clone(),
         "/bin/sh",
@@ -113,7 +113,7 @@ async fn shell_request(root: &std::path::Path, command: &str) -> Request {
     .unwrap()
     .with_approvals(
         "root",
-        Arc::new(crate::tool::bash::BashApprovals::new(
+        Arc::new(otto_tool::bash::BashApprovals::new(
             executor.clone(),
             Vec::new(),
         )),
@@ -125,7 +125,7 @@ async fn shell_request(root: &std::path::Path, command: &str) -> Request {
         .to_string(),
     )
     .unwrap();
-    let spec = crate::tool::Tool::approval_spec_async(&tool, &args, &CancellationToken::new())
+    let spec = otto_tool::Tool::approval_spec_async(&tool, &args, &CancellationToken::new())
         .await
         .unwrap()
         .unwrap();

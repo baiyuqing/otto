@@ -305,7 +305,7 @@ impl Builder {
                 .command_executor
                 .clone()
                 .expect("bash_configured implies an executor");
-            let mut tool = crate::tool::bash::BashTool::new_with_grace(
+            let mut tool = otto_tool::bash::BashTool::new_with_grace(
                 &self.workspace,
                 executor,
                 &self.shell,

@@ -19,10 +19,10 @@ use serde_json::{json, value::RawValue};
 use sha2::{Digest, Sha256};
 use tokio_util::sync::CancellationToken;
 
-use crate::tool::result::decode_strict_json;
-use crate::tool::{ApprovalSpec, Tool, definition, error_result, text_result};
 use otto_sandbox::{CommandExecutor, Request as SandboxRequest, Streams};
 use otto_storage::{Connection, OptionalExtension, params};
+use otto_tool::result::decode_strict_json;
+use otto_tool::{ApprovalSpec, Tool, definition, error_result, text_result};
 use std::sync::Mutex;
 
 pub const TOOL_NAME: &str = "start_delivery_task";

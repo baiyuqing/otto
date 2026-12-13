@@ -110,7 +110,7 @@ impl Controller {
             .id)
     }
 
-    pub(super) fn bash_approvals(&self) -> Result<&Arc<crate::tool::bash::BashApprovals>, String> {
+    pub(super) fn bash_approvals(&self) -> Result<&Arc<otto_tool::bash::BashApprovals>, String> {
         self.builder
             .bash_approvals
             .as_ref()

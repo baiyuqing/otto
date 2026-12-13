@@ -5,7 +5,7 @@
 //! present key rejects calls it can otherwise serve, and the model has no way
 //! to retry: it already sent the shape it can produce. The convention is that
 //! an optional list argument reads an empty list as an absent key, which
-//! `otto_runtime::tool::empty_as_none` implements once. Explicit patch operations may
+//! `otto_tool::empty_as_none` implements once. Explicit patch operations may
 //! distinguish omission from clearing and need a documented, tested exemption.
 //!
 //! The scan is a substring match over the tool sources rather than a parse of
@@ -15,10 +15,11 @@
 
 use std::path::Path;
 
-/// Tool sources outside `src/tool`, relative to `src`: the tools of a feature
-/// live in the feature's module.
+/// Tool sources outside the tool directories, relative to `src`: the tools of
+/// a feature live in the feature's module.
 const FEATURE_TOOLS: &[&str] = &[
     "delivery/tool.rs",
+    "runtime/otto_tool.rs",
     "runtime/task_control/tools.rs",
     "schedule/remind.rs",
     "schedule/tools.rs",
@@ -47,19 +48,27 @@ fn attributes_above(lines: &[&str], field: usize) -> Vec<String> {
 
 #[test]
 fn every_optional_list_argument_reads_an_empty_list_as_absent() {
-    let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/tool");
+    let manifest = Path::new(env!("CARGO_MANIFEST_DIR"));
+    let dirs = [
+        manifest.join("src/tool"),
+        manifest.join("../adapters/otto-tool/src"),
+    ];
     let mut scanned = 0usize;
     let mut offenders = Vec::new();
 
-    let mut entries: Vec<_> = std::fs::read_dir(&dir)
-        .expect("the tool module directory is readable")
-        .map(|entry| entry.expect("a readable directory entry").path())
-        .filter(|path| path.extension().is_some_and(|ext| ext == "rs"))
-        .collect();
+    let mut entries: Vec<_> = Vec::new();
+    for dir in &dirs {
+        entries.extend(
+            std::fs::read_dir(dir)
+                .expect("the tool module directory is readable")
+                .map(|entry| entry.expect("a readable directory entry").path())
+                .filter(|path| path.extension().is_some_and(|ext| ext == "rs")),
+        );
+    }
     let src = Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
     entries.extend(FEATURE_TOOLS.iter().map(|path| src.join(path)));
     entries.sort();
-    assert!(!entries.is_empty(), "no tool sources found in {dir:?}");
+    assert!(!entries.is_empty(), "no tool sources found in {dirs:?}");
 
     for path in entries {
         let source = std::fs::read_to_string(&path).expect("a readable tool source");

@@ -171,7 +171,7 @@ async fn run_bash_child(
     let temp = tempfile::tempdir().unwrap();
     let workspace = Arc::new(Workspace::new(temp.path()).unwrap());
     let executor = Arc::new(RecordingExecutor::default());
-    let bash = crate::tool::bash::BashTool::new(
+    let bash = otto_tool::bash::BashTool::new(
         &workspace,
         executor.clone(),
         "/bin/sh",

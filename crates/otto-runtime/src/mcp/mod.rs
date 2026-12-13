@@ -469,3 +469,22 @@ mod tests {
         assert!(closed.load(Ordering::SeqCst), "close was not awaited");
     }
 }
+
+/// Closes `servers` when project executable trust is revoked or changes. The
+/// check runs every 500 ms until the servers are dropped or closed.
+pub(crate) fn watch_project_trust(guard: &otto_tool::project_guard::Guard, servers: &Arc<Servers>) {
+    let weak = Arc::downgrade(servers);
+    let guard = guard.clone();
+    tokio::spawn(async move {
+        loop {
+            tokio::time::sleep(std::time::Duration::from_millis(500)).await;
+            let Some(servers) = weak.upgrade() else {
+                break;
+            };
+            if !guard.valid() {
+                servers.close().await;
+                break;
+            }
+        }
+    });
+}

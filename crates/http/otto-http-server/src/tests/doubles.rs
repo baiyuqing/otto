@@ -246,14 +246,14 @@ impl Provider for ScriptedProvider {
 /// then answers `elevated ok`. The request text matches the real tool's,
 /// so `parse_approval_request` reads it.
 pub(super) struct ElevatedBash {
-    pub(super) approvals: Arc<otto_runtime::tool::bash::BashApprovals>,
+    pub(super) approvals: Arc<otto_tool::bash::BashApprovals>,
     pub(super) session_id: String,
 }
 
 #[async_trait::async_trait]
-impl otto_runtime::tool::Tool for ElevatedBash {
+impl otto_tool::Tool for ElevatedBash {
     fn definition(&self) -> otto_core::model::ToolDefinition {
-        otto_runtime::tool::definition("bash", "test double", serde_json::json!({"type": "object"}))
+        otto_tool::definition("bash", "test double", serde_json::json!({"type": "object"}))
     }
 
     async fn execute(
@@ -390,7 +390,7 @@ impl TestFactory {
         } else {
             SharedSession::memory(header)
         };
-        let mut tools: Vec<Box<dyn otto_runtime::tool::Tool + Send + Sync>> =
+        let mut tools: Vec<Box<dyn otto_tool::Tool + Send + Sync>> =
             match &self.builder.bash_approvals {
                 Some(approvals) => vec![Box::new(ElevatedBash {
                     approvals: Arc::clone(approvals),
@@ -399,7 +399,7 @@ impl TestFactory {
                 None => Vec::new(),
             };
         if self.provider.script.plan_call.is_some() {
-            tools.push(Box::new(otto_runtime::tool::plan::UpdatePlan::new(
+            tools.push(Box::new(otto_tool::plan::UpdatePlan::new(
                 Arc::new(session.clone()),
                 &[],
             )));

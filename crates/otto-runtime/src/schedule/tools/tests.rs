@@ -2,7 +2,7 @@ use otto_core::model::EffectCertainty;
 
 use super::*;
 use crate::schedule::Store;
-use crate::tool::testutil::{run, run_cancelled};
+use otto_tool::testutil::{run, run_cancelled};
 
 fn context(origin: Option<Origin>) -> Context {
     let turn = TurnOrigin::default();
@@ -82,7 +82,7 @@ async fn schedule_reports_the_resolved_time_target_and_now() {
 fn spec(arguments: &str) -> Option<ApprovalSpec> {
     let context = context(Some(telegram()));
     by_name(&context, "schedule")
-        .approval_spec(&crate::tool::testutil::raw(arguments))
+        .approval_spec(&otto_tool::testutil::raw(arguments))
         .unwrap()
 }
 

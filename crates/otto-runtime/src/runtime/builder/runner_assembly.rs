@@ -128,7 +128,7 @@ impl Builder {
         let schedule_origin = Arc::new(otto_session::origin::TurnOrigin::default());
         let presentation_origin = Arc::new(otto_session::origin::TurnOrigin::default());
         let mut tools = self.builtin_file_tools(max_output);
-        tools.push(Box::new(crate::tool::session_info::SessionInfo {
+        tools.push(Box::new(otto_tool::session_info::SessionInfo {
             session_id: session.header().id,
         }));
         tools.extend(self.web_tools(max_output, &redaction_values, Some(runtime)));
@@ -209,13 +209,13 @@ impl Builder {
                 // A build that does not connect shows the configured servers as
                 // connecting until a later build connects them.
                 let servers = self.connecting_mcp_servers();
-                if let Some(guard) = crate::tool::project_guard::Guard::for_config(
+                if let Some(guard) = otto_tool::project_guard::Guard::for_config(
                     &self.config,
                     &self.home,
                     &self.workspace_path,
                 ) && guard.check_trust
                 {
-                    guard.watch_mcp(&servers);
+                    crate::mcp::watch_project_trust(&guard, &servers);
                 }
                 (&[][..], Some(servers))
             };
@@ -263,7 +263,7 @@ impl Builder {
         if dynamic {
             child_tools.extend(extensions.tools());
         }
-        if let Some(guard) = crate::tool::project_guard::Guard::for_config(
+        if let Some(guard) = otto_tool::project_guard::Guard::for_config(
             &self.config,
             &self.home,
             &self.workspace_path,
@@ -313,13 +313,13 @@ impl Builder {
             task_control.set_turn_queue_journal(journal);
         }
         if dynamic {
-            tools.push(Box::new(crate::tool::approval::RequestApproval {
+            tools.push(Box::new(otto_tool::approval::RequestApproval {
                 service: self.approvals.clone(),
                 scope: self.approval_scope(session),
                 turn_origin: Some(Arc::clone(&presentation_origin)),
             }));
             for revoke in [false, true] {
-                tools.push(Box::new(crate::tool::approval::Control {
+                tools.push(Box::new(otto_tool::approval::Control {
                     service: self.approvals.clone(),
                     scope: self.approval_scope(session),
                     revoke,
@@ -343,11 +343,11 @@ impl Builder {
                 ),
             ));
             // Parent-only: a child's plan would be shown nowhere.
-            tools.push(Box::new(crate::tool::plan::UpdatePlan::new(
+            tools.push(Box::new(otto_tool::plan::UpdatePlan::new(
                 Arc::new(session.clone()),
                 &redaction_values,
             )));
-            tools.push(Box::new(crate::tool::goal::ManageGoal::new(
+            tools.push(Box::new(otto_tool::goal::ManageGoal::new(
                 Arc::new(session.clone()),
                 &redaction_values,
             )));
@@ -360,7 +360,7 @@ impl Builder {
             }
         }
 
-        if let Some(guard) = crate::tool::project_guard::Guard::for_config(
+        if let Some(guard) = otto_tool::project_guard::Guard::for_config(
             &self.config,
             &self.home,
             &self.workspace_path,

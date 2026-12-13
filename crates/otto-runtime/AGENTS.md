@@ -4,7 +4,7 @@ The [repository rules](../../AGENTS.md) apply. Start with the
 [ownership map](../../docs/code-organization.md#cratesotto-runtime-native-runtime-library)
 and [package contracts](../../docs/development/architecture.md#package-boundaries).
 
-- This crate is a library. It keeps the runtime, tools and `fixtures`. The
+- This crate is a library. It keeps the runtime, feature tools and `fixtures`. The
   sandbox and the confined `Workspace` live in
   [otto-sandbox](../os/otto-sandbox/AGENTS.md), the provider clients, wire codecs and
   ChatGPT login in [otto-provider](../adapters/otto-provider/AGENTS.md), and the
@@ -37,7 +37,11 @@ and [package contracts](../../docs/development/architecture.md#package-boundarie
   `[sandbox]` table edits live in [otto-config-store](../otto-config-store/AGENTS.md),
   imported as `otto_config_store::...` and not re-exported. The approval service
   and its SQLite repository live in [otto-approval](../services/otto-approval/AGENTS.md),
-  imported as `otto_approval::...` and not re-exported.
+  imported as `otto_approval::...` and not re-exported. The `Tool` trait, the registry and
+  the built-in tools live in [otto-tool](../adapters/otto-tool/AGENTS.md), imported as
+  `otto_tool::...` and not re-exported. The MCP tool adapter, the skill tool and the
+  memory tools stay in `src/tool/` until their crates exist, and the session approval
+  control tools are `runtime/otto_tool.rs`.
 - `runtime/startup.rs` is the startup composition root; `otto_app::run`
   and `otto serve` call its phases. `runtime` assembles agents;
   `app` owns shared lifecycle.
@@ -55,7 +59,7 @@ and [package contracts](../../docs/development/architecture.md#package-boundarie
   `#[cfg(any(test, feature = "test-support"))]`, not `#[cfg(test)]`.
   Shared scaffolding lives in `otto_runtime::fixtures`.
 - `otto-config-store` owns source discovery, executable trust and the backed-up
-  compare-and-swap writer. `tool/project_guard.rs` rechecks authorization at
+  compare-and-swap writer. `otto-tool` `project_guard.rs` rechecks authorization at
   effects. Provider identity/credentials and security grants never come from
   project preference sources; each workspace resolves its own overlay.
 - Use `otto_fs` and workspace directory handles for confined/atomic operations;

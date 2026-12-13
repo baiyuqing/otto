@@ -38,11 +38,12 @@ const LAYERS: &[(&str, u8)] = &[
     ("otto-sandbox", 4),
     ("otto-config-store", 5),
     ("otto-approval", 6),
-    ("otto-runtime", 7),
-    ("otto-http-client", 8),
-    ("otto-http-server", 8),
-    ("otto-acp", 9),
-    ("otto-app", 10),
+    ("otto-tool", 7),
+    ("otto-runtime", 8),
+    ("otto-http-client", 9),
+    ("otto-http-server", 9),
+    ("otto-acp", 10),
+    ("otto-app", 11),
 ];
 
 /// The test-support crate. It is outside the layer table.

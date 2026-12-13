@@ -12,8 +12,8 @@ use crate::runtime::task_control::{ControlRoute, Route, checked_text};
 use crate::{
     runtime::builder::Runner,
     runtime::task_control::tools::{TaskQueue, TaskReply, TaskSteer},
-    tool::Tool,
 };
+use otto_tool::Tool;
 
 pub(crate) struct ControlMessage<'a> {
     pub(crate) text: &'a str,

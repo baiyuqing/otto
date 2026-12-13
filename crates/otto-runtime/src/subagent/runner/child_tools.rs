@@ -354,7 +354,7 @@ impl ToolExecutor for ChildTools {
             .collect();
         if self.permits("session_info") {
             definitions.push(
-                crate::tool::session_info::SessionInfo {
+                otto_tool::session_info::SessionInfo {
                     session_id: self.session_id.clone(),
                 }
                 .definition(),
@@ -412,7 +412,7 @@ impl ToolExecutor for ChildTools {
                 return local(error_result(CONTEXT_CANCELED));
             }
             return local(
-                crate::tool::session_info::SessionInfo {
+                otto_tool::session_info::SessionInfo {
                     session_id: self.session_id.clone(),
                 }
                 .execute(call.arguments, control.cancellation_token())
@@ -458,13 +458,13 @@ impl ToolExecutor for ChildTools {
             return local(ToolResult::unknown_tool(call.name));
         }
         if let Err(message) = self.permits_write_tool(call.name, call.arguments) {
-            return local(crate::tool::error_result(message).not_started());
+            return local(otto_tool::error_result(message).not_started());
         }
         if let Some((service, mut scope, _)) = self.registry.approval_binding() {
             scope.task_id = self.task_id.clone();
             if call.name == "request_approval" {
                 return local(
-                    crate::tool::approval::RequestApproval {
+                    otto_tool::approval::RequestApproval {
                         service,
                         scope,
                         turn_origin: None,
@@ -475,7 +475,7 @@ impl ToolExecutor for ChildTools {
             }
             if matches!(call.name, "approval_pending" | "approval_revoke") {
                 return local(
-                    crate::tool::approval::Control {
+                    otto_tool::approval::Control {
                         service,
                         scope,
                         revoke: call.name == "approval_revoke",

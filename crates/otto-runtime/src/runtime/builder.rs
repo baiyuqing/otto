@@ -38,8 +38,6 @@ use tokio_util::sync::CancellationToken;
 
 use crate::deadline::{Control, Deadline};
 use crate::skill::Catalog;
-use crate::tool::registry::Registry;
-use crate::tool::{Tool, bash, edit, models, read, write};
 use otto_provider::openaicompat::Client;
 use otto_sandbox::CommandExecutor;
 use otto_sandbox::workspace::confined::Workspace;
@@ -47,6 +45,8 @@ pub use otto_session::SessionHandle;
 #[cfg(test)]
 use otto_session::Store;
 use otto_session::failover;
+use otto_tool::registry::Registry;
+use otto_tool::{Tool, bash, edit, models, read, write};
 
 use super::boundary::{self, BoundaryInputs, FixedText};
 use super::prompt::{subagent_model_guidance, system_prompt_for, system_prompt_parts_for};
@@ -433,7 +433,7 @@ pub struct Builder {
     passphrase_transcripts: bool,
     /// Host grants and the HTTP client of the `web_fetch` and `web_search`
     /// tools, shared by every runner built for this workspace.
-    pub web: Arc<crate::tool::web::Runtime>,
+    pub web: Arc<otto_tool::web::Runtime>,
     /// The resolved `[mcp]` configuration. `connect_mcp` reads this at
     /// `build_runner` time; the servers themselves are not connected until
     /// then.
@@ -470,7 +470,7 @@ impl Builder {
     ) -> Builder {
         let sandbox_secrets = shared.sandbox_secrets_baseline.clone();
         let sandbox_secrets_complete = shared.sandbox_secrets_baseline_complete;
-        let web = crate::tool::web::Runtime::new();
+        let web = otto_tool::web::Runtime::new();
         Builder {
             shared,
             web,

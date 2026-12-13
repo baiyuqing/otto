@@ -80,7 +80,7 @@ impl App {
                         is_error: result.is_error,
                         ..ToolResult::default()
                     };
-                    otto_runtime::tool::bash::parse_approval_request(&event.tool_name, &parsed)
+                    otto_tool::bash::parse_approval_request(&event.tool_name, &parsed)
                 } else {
                     None
                 };

@@ -195,7 +195,7 @@ pub struct Execution {
     /// Bound `NAME=VALUE` entries per installed package; sent only to that package's commands.
     pub package_environment: std::collections::BTreeMap<String, Vec<(String, String)>>,
     pub workspace: PathBuf,
-    pub guard: Option<crate::tool::project_guard::Guard>,
+    pub guard: Option<otto_tool::project_guard::Guard>,
     pub secrets: Vec<String>,
     pub logger: Arc<otto_log::Logger>,
 }
@@ -299,7 +299,7 @@ impl Runtime {
             .to_owned()
     }
     fn redact(&self, text: &str) -> String {
-        crate::tool::result::redact_exact_text(text, &self.execution.secrets, "[REDACTED]")
+        otto_tool::result::redact_exact_text(text, &self.execution.secrets, "[REDACTED]")
     }
     /// Runs an Otto hook, custom tool or memory command: the JSON `data` on stdin, the
     /// stdout on success. A nonzero exit is `plugin command failed`.
@@ -389,12 +389,12 @@ impl Runtime {
             .timeout
             .min(control.remaining().unwrap_or(Duration::from_secs(300)));
         let token = control.cancellation_token().child_token();
-        let mut stdout = crate::tool::result::RedactingCollector::new(
+        let mut stdout = otto_tool::result::RedactingCollector::new(
             MAX_OUTPUT,
             &self.execution.secrets,
             "[REDACTED]",
         );
-        let mut stderr = crate::tool::result::RedactingCollector::new(
+        let mut stderr = otto_tool::result::RedactingCollector::new(
             MAX_OUTPUT,
             &self.execution.secrets,
             "[REDACTED]",
@@ -471,7 +471,7 @@ impl Runtime {
             stdout: String::from_utf8_lossy(stdout.collector().bytes()).into_owned(),
         })
     }
-    pub fn tools(self: &Arc<Self>) -> Vec<Box<dyn crate::tool::Tool + Send + Sync>> {
+    pub fn tools(self: &Arc<Self>) -> Vec<Box<dyn otto_tool::Tool + Send + Sync>> {
         self.packages
             .iter()
             .flat_map(|p| {
@@ -480,7 +480,7 @@ impl Runtime {
                         runtime: self.clone(),
                         package: p.clone(),
                         spec: t.clone(),
-                    }) as Box<dyn crate::tool::Tool + Send + Sync>
+                    }) as Box<dyn otto_tool::Tool + Send + Sync>
                 })
             })
             .collect()
@@ -554,12 +554,12 @@ struct CommandTool {
     spec: otto_config::plugins::Tool,
 }
 #[async_trait::async_trait]
-impl crate::tool::Tool for CommandTool {
+impl otto_tool::Tool for CommandTool {
     fn retry_safety(&self) -> otto_core::model::RetrySafety {
         otto_core::model::RetrySafety::NonIdempotent
     }
     fn definition(&self) -> otto_core::model::ToolDefinition {
-        crate::tool::definition(
+        otto_tool::definition(
             &format!(
                 "plugin__{}__{}",
                 self.package.installed.name.replace('.', "_"),
@@ -572,7 +572,7 @@ impl crate::tool::Tool for CommandTool {
     fn approval_spec(
         &self,
         arguments: &serde_json::value::RawValue,
-    ) -> Result<Option<crate::tool::ApprovalSpec>, otto_core::tool::ToolResult> {
+    ) -> Result<Option<otto_tool::ApprovalSpec>, otto_core::tool::ToolResult> {
         if !self.runtime.valid(Some(&self.package)) {
             return Err(otto_core::tool::ToolResult::error(
                 "Plugin authorization revoked or content changed",
@@ -584,7 +584,7 @@ impl crate::tool::Tool for CommandTool {
         })?;
         schema(&self.spec.input_schema, Some(&value))
             .map_err(|e| otto_core::tool::ToolResult::error(e).not_started())?;
-        Ok(Some(crate::tool::ApprovalSpec {
+        Ok(Some(otto_tool::ApprovalSpec {
             source: "plugin".into(),
             authority: otto_core::approval::Authority::Bounded,
             version: self.package.installed.digest.clone(),
@@ -639,7 +639,7 @@ impl CommandTool {
         cancel: &CancellationToken,
         metadata: Value,
     ) -> otto_core::tool::ToolResult {
-        if let Err(result) = <Self as crate::tool::Tool>::approval_spec(self, arguments) {
+        if let Err(result) = <Self as otto_tool::Tool>::approval_spec(self, arguments) {
             return result;
         }
         let value: Value = serde_json::from_str(arguments.get()).expect("validated JSON");
@@ -655,7 +655,7 @@ impl CommandTool {
                     "version":1,
                     "event":"tool",
                     "workspace":self.runtime.execution.workspace,
-                    "tool":<Self as crate::tool::Tool>::definition(self).name,
+                    "tool":<Self as otto_tool::Tool>::definition(self).name,
                     "arguments":value,
                     "metadata":metadata
                 }),

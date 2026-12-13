@@ -335,10 +335,7 @@ fn dummy_host(workspace_root: &Path, session_root: &Path) -> Arc<WorkspaceHost> 
     })
 }
 
-fn approval_for_delivery(
-    id: &str,
-    spec: &otto_runtime::tool::ApprovalSpec,
-) -> otto_core::approval::Request {
+fn approval_for_delivery(id: &str, spec: &otto_tool::ApprovalSpec) -> otto_core::approval::Request {
     otto_core::approval::Request {
         options: Vec::new(),
         schema_version: 1,

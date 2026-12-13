@@ -26,7 +26,7 @@ async fn reloading_controller(
     sessions: &Path,
     failure: Option<&str>,
 ) -> (Controller, Arc<Mutex<usize>>) {
-    let (control, calls) = fixtures::FakeSandbox::new(
+    let (control, calls) = otto_sandbox::control::FakeSandbox::new(
         fixtures::seatbelt_info(SandboxNetwork::Allowed),
         fixtures::seatbelt_info(SandboxNetwork::Denied),
         failure,
@@ -63,7 +63,7 @@ async fn sandbox_lists_inert_read_paths_and_skipped_deny_paths() {
     let mut info = fixtures::seatbelt_info(SandboxNetwork::Allowed);
     info.inert_read_paths = vec!["~/.otto".to_string()];
     info.skipped_deny_paths = vec!["~/.config/gh".to_string()];
-    let (control, _) = fixtures::FakeSandbox::new(info.clone(), info, None);
+    let (control, _) = otto_sandbox::control::FakeSandbox::new(info.clone(), info, None);
     let controller = controller(workspace.path(), sessions.path())
         .await
         .with_sandbox_control(control);
@@ -106,7 +106,7 @@ async fn sandbox_allow_refuses_a_path_the_denylist_does_not_cover() {
         home.path(),
         vec![denied.to_string_lossy().into_owned()],
     );
-    let (control, calls) = fixtures::FakeSandbox::with_read_denylist(
+    let (control, calls) = otto_sandbox::control::FakeSandbox::with_read_denylist(
         fixtures::seatbelt_info(SandboxNetwork::Allowed),
         denylist,
     );

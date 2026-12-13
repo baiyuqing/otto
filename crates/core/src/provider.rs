@@ -23,7 +23,7 @@ use crate::model::{
     ToolDefinition,
 };
 use crate::operation::OperationControl;
-use crate::session::RemoteCompaction;
+use crate::remote_compaction::RemoteCompaction;
 
 /// The remote compaction protocol a provider can execute.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]

@@ -70,7 +70,7 @@ pub struct RunDispatchState {
     pub memory_record_ids: Vec<String>,
     /// The text-free references of the records `memory_context` renders,
     /// persisted once per turn as the `otto.memory_recall` entry.
-    pub memory_records: Vec<otto_core::session::MemoryRecordRef>,
+    pub memory_records: Vec<otto_transcript::MemoryRecordRef>,
     /// The records recall returned this turn, before the per-step lifecycle
     /// filter; the filter re-renders `memory_context` from them.
     pub recalled: Vec<super::memory::Record>,

@@ -5,12 +5,12 @@ use std::sync::Arc;
 
 use super::{Tool, definition, error_result, preflight_error, text_result};
 use otto_core::model::ToolDefinition;
-use otto_core::session::{
+use otto_core::tool::ToolResult;
+use otto_redact::redactor::Redactor;
+use otto_transcript::{
     MAX_PLAN_STEP_CHARS, MAX_PLAN_STEPS, PLAN_CUSTOM_TYPE, PlanStep, Session, encode_plan,
     plan_summary, validate_plan,
 };
-use otto_core::tool::ToolResult;
-use otto_redact::redactor::Redactor;
 use serde::Deserialize;
 use serde_json::json;
 use serde_json::value::RawValue;
@@ -118,7 +118,7 @@ impl Tool for UpdatePlan {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use otto_core::session::{MemorySession, PlanStatus};
+    use otto_transcript::{MemorySession, PlanStatus};
 
     fn tool() -> (UpdatePlan, Arc<MemorySession>) {
         let session = Arc::new(MemorySession::new());

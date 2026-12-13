@@ -20,7 +20,7 @@ const SESSION_CRATE = /^crates\/session\//;
 // filter would miss them, and any change there selects the full test run.
 const LIB_CRATES = [
   'application', 'config-store', 'deadline', 'approval', 'tool', 'mcp', 'extension', 'delivery', 'subagent',
-  'fs', 'process', 'random', 'workspace', 'redact', 'model-catalog', 'turn-limits', 'sandbox', 'provider',
+  'fs', 'process', 'random', 'workspace', 'redact', 'model-catalog', 'turn-limits', 'transcript', 'sandbox', 'provider',
   'http-transport', 'log', 'herdr', 'storage', 'usage', 'faults',
   'session', 'http-server', 'acp', 'cli',
 ];

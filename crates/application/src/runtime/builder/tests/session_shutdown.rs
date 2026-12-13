@@ -48,7 +48,7 @@ struct FixedPathSession {
 
 #[async_trait::async_trait]
 impl Session for FixedPathSession {
-    fn memory_references(&self) -> Vec<otto_core::session::TurnMemoryReferences> {
+    fn memory_references(&self) -> Vec<otto_transcript::TurnMemoryReferences> {
         self.inner.memory_references()
     }
 
@@ -73,20 +73,20 @@ impl Session for FixedPathSession {
 
     async fn append_operation_fact(
         &self,
-        fact: otto_core::session::OperationFact,
+        fact: otto_transcript::OperationFact,
     ) -> Result<(), SessionError> {
         self.inner.append_operation_fact(fact).await
     }
 
-    fn observed_capabilities(&self) -> Option<otto_core::session::Capabilities> {
+    fn observed_capabilities(&self) -> Option<otto_transcript::Capabilities> {
         self.inner.observed_capabilities()
     }
 
-    fn interrupted_turn(&self) -> Option<otto_core::session::InterruptedTurn> {
+    fn interrupted_turn(&self) -> Option<otto_transcript::InterruptedTurn> {
         self.inner.interrupted_turn()
     }
 
-    fn plan(&self) -> Vec<otto_core::session::PlanStep> {
+    fn plan(&self) -> Vec<otto_transcript::PlanStep> {
         self.inner.plan()
     }
 
@@ -94,7 +94,7 @@ impl Session for FixedPathSession {
         &self,
         input_id: &str,
         message: otto_core::model::Message,
-    ) -> Result<otto_core::session::AppendOutcome, SessionError> {
+    ) -> Result<otto_transcript::AppendOutcome, SessionError> {
         self.inner.append_input_if_absent(input_id, message).await
     }
 

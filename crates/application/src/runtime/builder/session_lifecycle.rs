@@ -122,9 +122,9 @@ impl Builder {
         &self,
         reference: &str,
         before: Option<&str>,
-    ) -> Result<otto_session::Forked, otto_core::session::ForkError> {
+    ) -> Result<otto_session::Forked, otto_transcript::ForkError> {
         let failed = |message: String| {
-            otto_core::session::ForkError::Session(otto_core::session::PiError::other(message))
+            otto_transcript::ForkError::Session(otto_transcript::PiError::other(message))
         };
         let id = random_id().map_err(|error| failed(format!("create session id: {error}")))?;
         self.fork_session_file_with_id(reference, before, &id, None)
@@ -136,7 +136,7 @@ impl Builder {
         before: Option<&str>,
         id: &str,
         request_id: Option<&str>,
-    ) -> Result<otto_session::Forked, otto_core::session::ForkError> {
+    ) -> Result<otto_session::Forked, otto_transcript::ForkError> {
         self.storage
             .sessions()
             .fork(reference, before, id, request_id)
@@ -146,7 +146,7 @@ impl Builder {
     pub(crate) fn session_fork_points(
         &self,
         reference: &str,
-    ) -> Result<Vec<otto_core::session::ForkPoint>, String> {
+    ) -> Result<Vec<otto_transcript::ForkPoint>, String> {
         self.storage.sessions().fork_points(reference)
     }
 }

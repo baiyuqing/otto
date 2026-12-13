@@ -2,11 +2,11 @@
 
 use std::collections::{BTreeMap, BTreeSet, HashSet};
 
-use otto_core::session::recall::RecallRedaction;
-use otto_core::session::recall::{
+use otto_core::redaction::RecallRedaction;
+use otto_transcript::recall::{
     CitationSources, Claim, Completeness, HistoryItem, HistoryRole, SourceRef, source_role,
 };
-use otto_core::session::{PROVIDER_CALL_CUSTOM_TYPE, PiEntry};
+use otto_transcript::{PROVIDER_CALL_CUSTOM_TYPE, PiEntry};
 use serde::Serialize;
 
 use crate::{Store, store::StoreState};

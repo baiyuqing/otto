@@ -9,8 +9,8 @@ use std::fs::{File, Metadata};
 use std::path::{Path, PathBuf};
 
 use chrono::{DateTime, Utc};
-use otto_core::session::context::preview_text;
-use otto_core::session::{ListResult, PiError, SessionInfo, Warning, build_context};
+use otto_transcript::context::preview_text;
+use otto_transcript::{ListResult, PiError, SessionInfo, Warning, build_context};
 
 use super::store::{decode_pi_file_read_only, reject_oversized_session_file, validate_pi_header};
 use crate::expiry::admission::admit_read;

@@ -13,7 +13,7 @@
 
 use otto_core::model::{Block, BlockType, Message, Role};
 use otto_core::provider::Request;
-use otto_core::session::CompactionDetails;
+use otto_transcript::CompactionDetails;
 
 use super::Options;
 use super::compaction_select::CompactionSelection;
@@ -145,8 +145,8 @@ pub(super) fn build_cited_summary_request(
     retraction_instructions: &str,
     previous_details: &CompactionDetails,
     citations: Option<(
-        &otto_core::session::recall::CitationSources,
-        &[otto_core::session::recall::Claim],
+        &otto_transcript::recall::CitationSources,
+        &[otto_transcript::recall::Claim],
     )>,
 ) -> Result<SummaryRequest, String> {
     let normalized_focus = normalize_compaction_focus(focus)?;
@@ -237,7 +237,7 @@ fn serialize_cited_input(
     mode: &str,
     messages: &[Message],
     previous_summary: &str,
-    refs: Option<&std::collections::BTreeMap<String, otto_core::session::recall::SourceRef>>,
+    refs: Option<&std::collections::BTreeMap<String, otto_transcript::recall::SourceRef>>,
 ) -> Result<String, String> {
     let mut serialized = String::new();
     serialized.push_str("<summary-mode>");
@@ -322,8 +322,8 @@ fn serialize_cited_input(
 pub(super) fn cited_source<'a>(
     index: usize,
     messages: &[Message],
-    refs: Option<&'a std::collections::BTreeMap<String, otto_core::session::recall::SourceRef>>,
-) -> Option<&'a otto_core::session::recall::SourceRef> {
+    refs: Option<&'a std::collections::BTreeMap<String, otto_transcript::recall::SourceRef>>,
+) -> Option<&'a otto_transcript::recall::SourceRef> {
     (messages.len().saturating_sub(index) <= 48).then_some(())?;
     refs?.get(&messages[index].id)
 }

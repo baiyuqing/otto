@@ -9,9 +9,9 @@ use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 
 use chrono::Utc;
-use otto_core::session::context::format_persisted_timestamp;
-use otto_core::session::pi::{PI_SESSION_VERSION, PiCustom, PiHeader, PiSessionInfo};
-use otto_core::session::{
+use otto_transcript::context::format_persisted_timestamp;
+use otto_transcript::pi::{PI_SESSION_VERSION, PiCustom, PiHeader, PiSessionInfo};
+use otto_transcript::{
     FORK_CUSTOM_TYPE, FORK_SCHEMA_VERSION, ForkError, ForkPoint, ForkRecord, PiEntry, PiError,
     PiRecord, build_context, encode_fork_record, encode_pi_record, fork_point_by_prompt,
     fork_points, plan_fork,
@@ -124,7 +124,7 @@ pub(crate) fn fork_with(
 /// active path up to `before` or the last turn boundary, a renamed session
 /// name when the source has one, and the fork record.
 pub(crate) fn fork_records(
-    decoded: &otto_core::session::PiFile,
+    decoded: &otto_transcript::PiFile,
     source: &Path,
     before: Option<&str>,
     new_id: &str,

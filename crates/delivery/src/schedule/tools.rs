@@ -254,7 +254,7 @@ impl Tool for ScheduleTool {
                 source_session: item.session_id.clone(),
                 context,
             };
-            if otto_core::session::Session::append_custom(
+            if otto_transcript::Session::append_custom(
                 session.as_ref(),
                 &format!("otto.schedule.{}", item.label()),
                 &serde_json::to_string(&authority).expect("typed schedule authority"),

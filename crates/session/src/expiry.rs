@@ -7,7 +7,7 @@ use std::io::{self, BufRead, BufReader, Read};
 use std::path::{Path, PathBuf};
 use std::time::{Duration, SystemTime};
 
-use otto_core::session::decode_pi_header;
+use otto_transcript::decode_pi_header;
 
 use crate::{
     event_log::naming::parse_segment_name, fsops, is_session_id, store::validate_pi_header,

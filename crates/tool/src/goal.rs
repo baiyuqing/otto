@@ -3,9 +3,9 @@ use std::sync::Arc;
 
 use otto_core::goal::{Goal, GoalError, Phase};
 use otto_core::model::{OperationDisposition, Role, ToolDefinition};
-use otto_core::session::Session;
 use otto_core::tool::ToolResult;
 use otto_redact::redactor::Redactor;
+use otto_transcript::Session;
 use serde::Deserialize;
 use serde_json::{json, value::RawValue};
 use tokio_util::sync::CancellationToken;
@@ -227,7 +227,7 @@ impl Tool for ManageGoal {
 mod tests {
     use super::*;
     use otto_core::goal::OpenExecution;
-    use otto_core::session::MemorySession;
+    use otto_transcript::MemorySession;
 
     fn ready_goal(objective: &str, criterion: &str, max_retries: u8) -> Goal {
         Goal::new_draft(1, objective.into(), vec![criterion.into()], max_retries)

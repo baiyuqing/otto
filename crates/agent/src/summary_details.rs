@@ -23,7 +23,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use serde_json::value::RawValue;
 
 use otto_core::model::{BlockType, Message, Role};
-use otto_core::session::{CAPABILITY_UPDATE_CONTEXT_TYPE, CompactionDetails};
+use otto_transcript::{CAPABILITY_UPDATE_CONTEXT_TYPE, CompactionDetails};
 
 use super::summary::SUMMARY_MAXIMUM_BYTES;
 use super::summary_validate::normalize_summary_line_endings;
@@ -54,14 +54,14 @@ pub const CAPABILITY_UPDATE_TRUNCATION_MARKER: &str =
 /// `plan` block for the session plan in force, and the file blocks `details`
 /// describes, and checks the result is nonempty and within bounds.
 ///
-/// The `plan` block is a checklist ([`otto_core::session::plan_checklist`]) built
+/// The `plan` block is a checklist ([`otto_transcript::plan_checklist`]) built
 /// from the current plan each time, never carried from a previous summary:
 /// the session's `otto.plan` records stay the source of truth.
 pub fn append_compaction_blocks(
     summary: &str,
     user_messages: &[String],
     capability_updates: &[String],
-    plan: &[otto_core::session::PlanStep],
+    plan: &[otto_transcript::PlanStep],
     details: &CompactionDetails,
 ) -> Result<String, String> {
     let mut complete = strip_compaction_blocks(summary).to_owned();
@@ -84,7 +84,7 @@ pub fn append_compaction_blocks(
     }
     if !plan.is_empty() {
         complete.push_str("\n\n<plan>\n");
-        complete.push_str(&otto_core::session::plan_checklist(plan));
+        complete.push_str(&otto_transcript::plan_checklist(plan));
         complete.push_str("\n</plan>");
     }
     // Present checked locators as untrusted hints, not as verified facts. Quote

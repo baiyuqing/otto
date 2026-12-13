@@ -8,18 +8,18 @@ use super::*;
 
 pub(super) const FORK_ID: &str = "0123456789abcdef0123456789abcdef";
 
-pub(super) fn write_turn(store: &Store, record: &otto_core::session::TurnRecord) {
+pub(super) fn write_turn(store: &Store, record: &otto_transcript::TurnRecord) {
     store
         .append_custom_entry(
-            otto_core::session::TURN_CUSTOM_TYPE,
-            &otto_core::session::encode_turn_record(record),
+            otto_transcript::TURN_CUSTOM_TYPE,
+            &otto_transcript::encode_turn_record(record),
         )
         .expect("turn record");
 }
 
 /// Appends one completed user turn and returns its prompt's entry id.
 pub(super) fn completed_turn(store: &Store, turn: &str, prompt: &str) -> String {
-    use otto_core::session::{TurnOutcome, TurnRecord, TurnTrigger};
+    use otto_transcript::{TurnOutcome, TurnRecord, TurnTrigger};
     write_turn(
         store,
         &TurnRecord::started(turn, TurnTrigger::User, 1, None),
@@ -51,7 +51,7 @@ pub(super) fn session_files(directory: &Path) -> Vec<String> {
 
 #[test]
 fn a_fork_copies_the_history_before_a_turn_and_leaves_the_source_alone() {
-    use otto_core::session::Session;
+    use otto_transcript::Session;
     let temp = TempDir::new();
     let (store, _) = new_store(&temp);
     completed_turn(&store, "t1", "first");
@@ -91,7 +91,7 @@ fn a_fork_copies_the_history_before_a_turn_and_leaves_the_source_alone() {
 
 #[test]
 fn a_fork_keeps_a_compaction_before_the_cut() {
-    use otto_core::session::Session;
+    use otto_transcript::Session;
     let temp = TempDir::new();
     let (store, _) = new_store(&temp);
     completed_turn(&store, "t1", "one");
@@ -119,7 +119,7 @@ fn a_fork_keeps_a_compaction_before_the_cut() {
 
 #[test]
 fn fork_context_is_what_a_fork_before_the_prompt_opens_with() {
-    use otto_core::session::{build_context, fork_points, plan_fork};
+    use otto_transcript::{build_context, fork_points, plan_fork};
     let temp = TempDir::new();
     let (store, _) = new_store(&temp);
     completed_turn(&store, "t1", "first");
@@ -190,7 +190,7 @@ fn fork_context_ignores_a_compaction_after_the_prompt_and_keeps_one_before() {
 
 #[test]
 fn a_whole_fork_leaves_out_an_interrupted_turn() {
-    use otto_core::session::{Session, TurnRecord, TurnTrigger};
+    use otto_transcript::{Session, TurnRecord, TurnTrigger};
     let temp = TempDir::new();
     let (store, _) = new_store(&temp);
     completed_turn(&store, "t1", "first");
@@ -226,7 +226,7 @@ fn a_whole_fork_leaves_out_an_interrupted_turn() {
 
 #[test]
 fn an_invalid_fork_point_or_a_taken_id_writes_nothing() {
-    use otto_core::session::{ForkError, TurnRecord, TurnTrigger};
+    use otto_transcript::{ForkError, TurnRecord, TurnTrigger};
     let temp = TempDir::new();
     let (store, _) = new_store(&temp);
     completed_turn(&store, "t1", "first");

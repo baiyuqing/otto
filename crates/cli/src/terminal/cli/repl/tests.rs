@@ -15,10 +15,10 @@ use otto_core::provider::{
     Provider, ProviderError, Request as ProviderRequest, Response as ProviderResponse, StreamEvent,
     StreamSink,
 };
-use otto_core::session::Session;
 use otto_core::tool::ToolResult;
 use otto_sandbox::info::SandboxNetwork;
 use otto_subagent::tasks::Tasks;
+use otto_transcript::Session;
 use std::io::{Cursor, Read};
 use std::sync::{Arc, Condvar, Mutex};
 mod rendering;

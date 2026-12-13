@@ -6,7 +6,7 @@
 use std::collections::BTreeSet;
 
 use otto_core::model::{Message, Role};
-use otto_core::session::{
+use otto_transcript::{
     CompactionDetails, MemoryRecordRef, MemoryReferenceCoverage, TurnMemoryReferences,
     normalize_memory_records,
 };
@@ -52,7 +52,7 @@ mod tests;
 impl<
     P: otto_core::provider::Provider,
     T: otto_core::tool::ToolExecutor,
-    S: otto_core::session::Session,
+    S: otto_transcript::Session,
 > super::Agent<P, T, S>
 {
     /// The retired records among `references`, as the notices the summary

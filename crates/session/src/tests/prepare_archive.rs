@@ -444,7 +444,7 @@ fn archive_rejects_invalid_pi_session() {
 
 #[test]
 fn store_implements_the_core_session_trait() {
-    use otto_core::session::Session;
+    use otto_transcript::Session;
     let temp = TempDir::new();
     let (store, _) = new_store(&temp);
     let session: &dyn Session = &store;
@@ -461,7 +461,7 @@ fn store_implements_the_core_session_trait() {
         .expect_err("must reject");
     assert!(matches!(
         error,
-        otto_core::session::SessionError::Persist(_)
+        otto_core::session_error::SessionError::Persist(_)
     ));
     store.close().expect("close");
 }
@@ -643,7 +643,7 @@ fn append_rejects_a_record_above_the_entry_cap_before_writing() {
     let (store, _) = new_store(&temp);
     let before = fs::read(store.path()).expect("read");
     let mut message = user("x");
-    message.blocks[0].text = "x".repeat(otto_core::session::MAX_SESSION_ENTRY_BYTES + 1);
+    message.blocks[0].text = "x".repeat(otto_transcript::MAX_SESSION_ENTRY_BYTES + 1);
 
     let error = store.append_message(&message).expect_err("must reject");
     assert_eq!(error.kind(), PiErrorKind::EntryTooLarge);

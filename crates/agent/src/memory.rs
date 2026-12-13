@@ -3,7 +3,7 @@
 //! The agent asks for records once per turn, renders them into a request-local
 //! message, and never persists that message. It persists the ids and
 //! revisions of the rendered records, without text, as the turn's
-//! `otto.memory_recall` session entry (see [`otto_core::session::memory_recall`]).
+//! `otto.memory_recall` session entry (see [`otto_transcript::memory_recall`]).
 //! Before every provider step it asks the binding for the lifecycle status of
 //! the records the conversation still refers to, drops recalled records that
 //! are no longer active, and renders retraction notices

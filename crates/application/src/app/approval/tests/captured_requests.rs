@@ -126,7 +126,7 @@ async fn stale_callback_allow_or_deny_cannot_decide_reopened_revision() {
 
 #[tokio::test]
 async fn model_followups_wait_for_approval_and_are_discarded_on_denial() {
-    use otto_core::session::Session;
+    use otto_transcript::Session;
 
     for decision in [ApprovalDecision::Allow, ApprovalDecision::Deny] {
         let workspace = tempfile::tempdir().unwrap();

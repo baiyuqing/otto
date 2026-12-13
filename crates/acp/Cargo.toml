@@ -14,6 +14,7 @@ otto-approval.workspace = true
 otto-agent.workspace = true
 otto-config.workspace = true
 otto-core.workspace = true
+otto-transcript.workspace = true
 otto-delivery.workspace = true
 otto-serve-protocol.workspace = true
 otto-log.workspace = true

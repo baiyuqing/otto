@@ -502,7 +502,7 @@ async fn drain_skips_a_queued_prompt_whose_input_id_is_in_the_session() {
     let controller =
         Arc::new(otto_application::fixtures::controller(workspace.path(), sessions.path()).await);
     let (connection, slot, session_id) = local_test_connection(workspace.path(), &controller);
-    otto_core::session::Session::append_input_if_absent(
+    otto_transcript::Session::append_input_if_absent(
         &controller.current_session(),
         "in_done",
         otto_application::fixtures::user("already delivered"),

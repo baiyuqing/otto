@@ -28,7 +28,7 @@ impl Session for SharedTranscript {
         self.0.session_id()
     }
 
-    fn memory_references(&self) -> Vec<otto_core::session::TurnMemoryReferences> {
+    fn memory_references(&self) -> Vec<otto_transcript::TurnMemoryReferences> {
         self.0.memory_references()
     }
 
@@ -40,15 +40,15 @@ impl Session for SharedTranscript {
         self.0.model_messages()
     }
 
-    async fn append(&self, message: Message) -> Result<(), otto_core::session::SessionError> {
+    async fn append(&self, message: Message) -> Result<(), otto_core::session_error::SessionError> {
         self.0.append(message).await
     }
 
-    fn latest_compaction(&self) -> Option<otto_core::session::CompactionMetadata> {
+    fn latest_compaction(&self) -> Option<otto_transcript::CompactionMetadata> {
         self.0.latest_compaction()
     }
 
-    fn remote_compaction(&self) -> Option<otto_core::session::RemoteCompaction> {
+    fn remote_compaction(&self) -> Option<otto_core::remote_compaction::RemoteCompaction> {
         self.0.remote_compaction()
     }
 
@@ -58,38 +58,38 @@ impl Session for SharedTranscript {
 
     async fn append_remote_compaction(
         &self,
-        checkpoint: otto_core::session::RemoteCompaction,
-    ) -> Result<(), otto_core::session::SessionError> {
+        checkpoint: otto_core::remote_compaction::RemoteCompaction,
+    ) -> Result<(), otto_core::session_error::SessionError> {
         self.0.append_remote_compaction(checkpoint).await
     }
 
     async fn append_compaction(
         &self,
-        checkpoint: otto_core::session::CompactionCheckpoint,
-    ) -> Result<otto_core::session::CompactionMetadata, otto_core::session::SessionError> {
+        checkpoint: otto_transcript::CompactionCheckpoint,
+    ) -> Result<otto_transcript::CompactionMetadata, otto_core::session_error::SessionError> {
         self.0.append_compaction(checkpoint).await
     }
 
     async fn append_operation_fact(
         &self,
-        fact: otto_core::session::OperationFact,
-    ) -> Result<(), otto_core::session::SessionError> {
+        fact: otto_transcript::OperationFact,
+    ) -> Result<(), otto_core::session_error::SessionError> {
         self.0.append_operation_fact(fact).await
     }
 
-    fn operation_history(&self) -> Vec<otto_core::session::OperationFact> {
+    fn operation_history(&self) -> Vec<otto_transcript::OperationFact> {
         self.0.operation_history()
     }
 
-    fn operation_ledger(&self) -> otto_core::session::OperationLedger {
+    fn operation_ledger(&self) -> otto_transcript::OperationLedger {
         self.0.operation_ledger()
     }
 
-    fn observed_capabilities(&self) -> Option<otto_core::session::Capabilities> {
+    fn observed_capabilities(&self) -> Option<otto_transcript::Capabilities> {
         self.0.observed_capabilities()
     }
 
-    fn interrupted_turn(&self) -> Option<otto_core::session::InterruptedTurn> {
+    fn interrupted_turn(&self) -> Option<otto_transcript::InterruptedTurn> {
         self.0.interrupted_turn()
     }
 
@@ -101,11 +101,11 @@ impl Session for SharedTranscript {
         &self,
         expected: Option<&otto_core::goal::Goal>,
         goal: &otto_core::goal::Goal,
-    ) -> Result<bool, otto_core::session::SessionError> {
+    ) -> Result<bool, otto_core::session_error::SessionError> {
         self.0.compare_and_set_goal(expected, goal).await
     }
 
-    fn plan(&self) -> Vec<otto_core::session::PlanStep> {
+    fn plan(&self) -> Vec<otto_transcript::PlanStep> {
         self.0.plan()
     }
 
@@ -113,7 +113,7 @@ impl Session for SharedTranscript {
         &self,
         input_id: &str,
         message: otto_core::model::Message,
-    ) -> Result<otto_core::session::AppendOutcome, otto_core::session::SessionError> {
+    ) -> Result<otto_transcript::AppendOutcome, otto_core::session_error::SessionError> {
         self.0.append_input_if_absent(input_id, message).await
     }
 
@@ -125,7 +125,7 @@ impl Session for SharedTranscript {
         &self,
         custom_type: &str,
         data: &str,
-    ) -> Result<(), otto_core::session::SessionError> {
+    ) -> Result<(), otto_core::session_error::SessionError> {
         self.0.append_custom(custom_type, data).await
     }
 }

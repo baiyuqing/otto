@@ -202,7 +202,7 @@ impl StoreState {
         &self,
         mut write: impl FnMut(Vec<u8>) -> Result<i64, PiError>,
     ) -> Result<(i64, Vec<PiEntry>), PiError> {
-        use otto_core::session::pi::{PI_SESSION_VERSION, PiHeader};
+        use otto_transcript::pi::{PI_SESSION_VERSION, PiHeader};
         let timestamp = format_rfc3339_nano(self.header.created_at);
         let header = PiHeader {
             type_name: "session".into(),
@@ -328,7 +328,7 @@ impl StoreState {
             && entry
                 .custom
                 .as_ref()
-                .is_some_and(|custom| custom.custom_type == otto_core::session::TURN_CUSTOM_TYPE)
+                .is_some_and(|custom| custom.custom_type == otto_transcript::TURN_CUSTOM_TYPE)
         {
             self.check_lease()?;
             if let Some(StoreJournal::Passphrase(journal)) = self.file.as_mut() {

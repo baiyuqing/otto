@@ -54,9 +54,9 @@ use otto_core::operation::OperationControl;
 use otto_core::provider::{
     Provider, ProviderError, ProviderSettlement, Request, RequestSizer, StreamSink,
 };
-use otto_core::session::{MemorySession, Session};
 use otto_core::tool::{ToolCall, ToolExecution, ToolExecutor, ToolResult};
 use otto_redact::redactor::Redactor;
+use otto_transcript::{MemorySession, Session};
 use otto_turn_limits::budget::BudgetScope;
 use otto_turn_limits::progress::ProgressPolicy;
 use serde::{Deserialize, Serialize};

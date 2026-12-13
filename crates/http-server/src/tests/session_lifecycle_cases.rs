@@ -68,8 +68,8 @@ async fn creating_a_session_answers_201_and_counts_one_open_session() {
 #[tokio::test]
 async fn resuming_an_unknown_session_is_404_not_found() {
     let harness = Harness::with(HarnessOptions {
-        open_error: Some(otto_core::session::PiError::with_message(
-            otto_core::session::PiErrorKind::NotFound,
+        open_error: Some(otto_transcript::PiError::with_message(
+            otto_transcript::PiErrorKind::NotFound,
             SESSION_NOT_FOUND,
         )),
         ..HarnessOptions::default()

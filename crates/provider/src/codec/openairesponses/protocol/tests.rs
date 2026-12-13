@@ -60,7 +60,7 @@ fn encode(request: &Request) -> String {
 fn compaction_items_wrap_messages_in_the_required_order() {
     let request = Request {
         model: "m".into(),
-        remote_compaction: Some(otto_core::session::RemoteCompaction {
+        remote_compaction: Some(otto_core::remote_compaction::RemoteCompaction {
             provider: "openai-compatible".into(),
             id: "cmp_1".into(),
             encrypted_content: "opaque-persisted".into(),
@@ -100,7 +100,7 @@ fn fresh_compaction_has_a_trigger_but_no_encrypted_checkpoint() {
 #[test]
 fn replaying_a_checkpoint_does_not_request_another_compaction() {
     let request = Request {
-        remote_compaction: Some(otto_core::session::RemoteCompaction {
+        remote_compaction: Some(otto_core::remote_compaction::RemoteCompaction {
             provider: "chatgpt".into(),
             id: "cmp_1".into(),
             encrypted_content: "opaque-persisted".into(),

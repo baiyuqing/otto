@@ -16,7 +16,7 @@ fn new_lazy_store(temp: &TempDir) -> Store {
 
 #[tokio::test]
 async fn goal_custom_record_survives_reopen_and_rejects_invalid_data() {
-    use otto_core::session::Session;
+    use otto_transcript::Session;
     let temp = TempDir::new();
     let (store, _) = new_store(&temp);
     let goal = otto_core::goal::Goal::draft("A meaningful goal".into());
@@ -161,7 +161,7 @@ fn deferred_custom_entry_on_an_existing_file_is_written_immediately() {
 fn deferred_custom_entry_is_rejected_for_side_effect_types_and_malformed_data() {
     let temp = TempDir::new();
     let store = new_lazy_store(&temp);
-    for custom_type in [OPERATION_CUSTOM_TYPE, otto_core::session::PLAN_CUSTOM_TYPE] {
+    for custom_type in [OPERATION_CUSTOM_TYPE, otto_transcript::PLAN_CUSTOM_TYPE] {
         let error = store
             .append_custom_entry_when_created(custom_type, "{}")
             .expect_err("rejected");

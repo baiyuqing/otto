@@ -15,7 +15,7 @@ pub(crate) use inventory::open_validated;
 pub use inventory::{inventory, inventory_with};
 
 use otto_core::model::{Message, Role};
-use otto_core::session::context::pending_tool_calls;
+use otto_transcript::context::pending_tool_calls;
 
 pub(crate) use otto_session::UnansweredCall;
 use otto_session::unanswered_calls_from;
@@ -131,7 +131,7 @@ pub(crate) fn read_transcript(
     path: &Path,
 ) -> Result<
     (
-        Vec<otto_core::session::PiEntry>,
+        Vec<otto_transcript::PiEntry>,
         Vec<otto_core::model::Message>,
     ),
     String,
@@ -144,7 +144,7 @@ pub(crate) fn read_transcript(
 
 fn record_from_entries(
     path: &Path,
-    raw_entries: &[otto_core::session::pi::PiEntry],
+    raw_entries: &[otto_transcript::pi::PiEntry],
     messages: &[Message],
 ) -> Option<ChildRecord> {
     let mut spec: Option<TaskSpecData> = None;

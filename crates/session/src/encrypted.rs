@@ -35,8 +35,8 @@ use framing::{FRAME_BYTES, FilePrefix, FrameKind, aad, frame_prefix, header_plai
 /// Draft limits, not a frozen production wire contract. They equal the
 /// plaintext transcript limits, so an encrypted transcript holds what a
 /// plaintext one can. The record count is bounded only by the container size.
-pub const MAX_RECORD_BYTES: usize = otto_core::session::MAX_SESSION_ENTRY_BYTES;
-pub const MAX_CONTAINER_BYTES: usize = otto_core::session::MAX_SESSION_FILE_BYTES;
+pub const MAX_RECORD_BYTES: usize = otto_transcript::MAX_SESSION_ENTRY_BYTES;
+pub const MAX_CONTAINER_BYTES: usize = otto_transcript::MAX_SESSION_FILE_BYTES;
 pub const MAX_WORKSPACE_BYTES: usize = 256;
 const TAG_BYTES: usize = 16;
 const NONCE_BYTES: usize = 24;

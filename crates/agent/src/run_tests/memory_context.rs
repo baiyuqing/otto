@@ -1,7 +1,7 @@
 //! Run-loop tests: memory recall, per-run system context, and the tool-result overlay.
 
 use super::*;
-use otto_core::session::{MemoryRecordRef, TurnMemoryReferences};
+use otto_transcript::{MemoryRecordRef, TurnMemoryReferences};
 
 // -- memory ----------------------------------------------------------------
 

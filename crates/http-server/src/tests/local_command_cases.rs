@@ -1,6 +1,6 @@
 //! Local command receipts are independent session history, not model turns.
 use super::*;
-use otto_core::session::local_command::LocalCommandStatus;
+use otto_transcript::local_command::LocalCommandStatus;
 
 #[tokio::test(flavor = "multi_thread")]
 async fn local_command_receipts_cover_success_and_errors_without_messages() {
@@ -39,7 +39,7 @@ async fn local_command_receipts_cover_success_and_errors_without_messages() {
         controller.history().is_empty(),
         "local commands must not become model messages"
     );
-    use otto_core::session::Session;
+    use otto_transcript::Session;
     assert!(controller.current_session().model_messages().is_empty());
     assert_eq!(controller.info().local_commands.len(), 2);
     assert_eq!(

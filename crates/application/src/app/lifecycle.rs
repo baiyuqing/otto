@@ -1,7 +1,7 @@
 //! Controller admission, replacement publication and shutdown transitions.
 
 use super::{Admission, CLOSED, Controller, Current, PROMPT_ACTIVE, Runner};
-use otto_core::session::{PiError, PiErrorKind};
+use otto_transcript::{PiError, PiErrorKind};
 
 enum Activity {
     Idle,

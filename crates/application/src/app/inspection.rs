@@ -160,7 +160,7 @@ impl Controller {
             approval_mode: approval_settings.mode(),
             approval_settings,
             forked_from: session.forked_from().map(ForkedFrom::from),
-            plan: otto_core::session::Session::plan(&session),
+            plan: otto_transcript::Session::plan(&session),
         }
     }
 
@@ -168,9 +168,10 @@ impl Controller {
     /// input `input_id` (a client retry of an input already delivered).
     pub fn has_input(&self, input_id: &str) -> bool {
         let state = self.lock();
-        state.current.as_ref().is_some_and(|current| {
-            otto_core::session::Session::has_input(&current.session, input_id)
-        })
+        state
+            .current
+            .as_ref()
+            .is_some_and(|current| otto_transcript::Session::has_input(&current.session, input_id))
     }
 
     /// The session's durable turn queue; `None` under `--no-session`.
@@ -231,11 +232,11 @@ impl Controller {
     }
 
     /// Whether the session's last turn was interrupted by process loss, so
-    /// the next wake turn resumes it (see `otto_core::session::turn`).
+    /// the next wake turn resumes it (see `otto_transcript::turn`).
     pub fn resumes_interrupted_turn(&self) -> bool {
         let state = self.lock();
         state.current.as_ref().is_some_and(|current| {
-            otto_core::session::Session::interrupted_turn(&current.session).is_some()
+            otto_transcript::Session::interrupted_turn(&current.session).is_some()
         })
     }
 

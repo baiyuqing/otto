@@ -311,7 +311,7 @@ mod tests {
     use otto_core::model::{Block, BlockType, FinishReason, Message, Role};
     use otto_core::operation::OperationControl;
     use otto_core::provider::{Provider, ProviderSettlement, Request, Response, StreamSink};
-    use otto_core::session::Session;
+    use otto_transcript::Session;
     use std::sync::atomic::AtomicUsize;
 
     struct Script {

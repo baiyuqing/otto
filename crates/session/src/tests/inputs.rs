@@ -22,7 +22,7 @@ pub(super) fn last_entry_id(path: &str) -> String {
 
 #[test]
 fn capabilities_record_survives_reopen_and_the_latest_applies() {
-    use otto_core::session::Session;
+    use otto_transcript::Session;
     let temp = TempDir::new();
     let (store, _) = new_store(&temp);
     assert_eq!(Session::observed_capabilities(&store), None);
@@ -48,7 +48,7 @@ fn capabilities_record_survives_reopen_and_the_latest_applies() {
 
 #[test]
 fn capabilities_record_with_all_fields_survives_reopen() {
-    use otto_core::session::{Capabilities, Session, encode_capabilities};
+    use otto_transcript::{Capabilities, Session, encode_capabilities};
     let temp = TempDir::new();
     let (store, _) = new_store(&temp);
     let record = Capabilities {
@@ -70,7 +70,7 @@ fn capabilities_record_with_all_fields_survives_reopen() {
 
 #[test]
 fn capabilities_record_on_another_branch_does_not_apply() {
-    use otto_core::session::Session;
+    use otto_transcript::Session;
     let temp = TempDir::new();
     let path = seeded_session(&temp);
     let user_id = last_entry_id(&path);
@@ -94,7 +94,7 @@ fn capabilities_record_on_another_branch_does_not_apply() {
 
 #[test]
 fn malformed_capabilities_record_is_ignored_with_a_warning() {
-    use otto_core::session::Session;
+    use otto_transcript::Session;
     let temp = TempDir::new();
     let path = seeded_session(&temp);
     let user_id = last_entry_id(&path);
@@ -221,7 +221,7 @@ fn an_input_before_a_compaction_checkpoint_stays_delivered() {
 
 #[test]
 fn a_plan_set_before_a_compaction_survives_it_and_a_reopen() {
-    use otto_core::session::{PLAN_CUSTOM_TYPE, PlanStatus, PlanStep, Session, encode_plan};
+    use otto_transcript::{PLAN_CUSTOM_TYPE, PlanStatus, PlanStep, Session, encode_plan};
     let temp = TempDir::new();
     let (store, _) = new_store(&temp);
     let plan = vec![PlanStep {

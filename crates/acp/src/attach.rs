@@ -171,7 +171,7 @@ impl Relay {
         id: &str,
         workspace: &Path,
     ) -> Result<
-        (Vec<Message>, Vec<otto_core::session::PlanStep>),
+        (Vec<Message>, Vec<otto_transcript::PlanStep>),
         agent_client_protocol_schema::v1::Error,
     > {
         let resumed = self

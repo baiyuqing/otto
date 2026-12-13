@@ -32,7 +32,7 @@ pub(super) async fn execute(
             Ok(reply) => {
                 let error = matches!(&reply,
                     otto_application::app::management::Reply::MemoryServiceResult {
-                        status: otto_core::session::local_command::LocalCommandStatus::Error, ..
+                        status: otto_transcript::local_command::LocalCommandStatus::Error, ..
                     });
                 (otto_application::app::management::format_management_reply(&reply), error)
             }

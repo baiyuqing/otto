@@ -23,7 +23,7 @@ async fn permanent_delete_close_keeps_history_then_permanent_removes_closed_sess
 
 #[tokio::test]
 async fn permanent_delete_maps_native_busy_and_io_errors() {
-    use otto_core::session::{PiError, PiErrorKind};
+    use otto_transcript::{PiError, PiErrorKind};
     // The same diagnostic means different things depending on the source.
     for (kind, status) in [
         (PiErrorKind::Busy, StatusCode::CONFLICT),

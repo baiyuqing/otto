@@ -13,9 +13,9 @@ use otto_core::model::{
     project_input_provenance,
 };
 use otto_core::provider::Request;
-use otto_core::session::context::model_message_to_pi_entry;
-use otto_core::session::pi::PiCompaction;
-use otto_core::session::{CompactionDetails, Header, build_context, decode_pi_entry};
+use otto_transcript::context::model_message_to_pi_entry;
+use otto_transcript::pi::PiCompaction;
+use otto_transcript::{CompactionDetails, Header, build_context, decode_pi_entry};
 
 fn user(text: &str) -> Message {
     Message {

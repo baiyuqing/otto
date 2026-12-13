@@ -14,8 +14,8 @@ use otto_core::provider::{
     Provider, ProviderError, Request as ProviderRequest, Response as ProviderResponse, StreamEvent,
     StreamSink,
 };
-use otto_core::session::{CURRENT_VERSION, Header, ListResult, Session, SessionInfo};
 use otto_serve_protocol::sse::{Frame, parse_frames};
+use otto_transcript::{CURRENT_VERSION, Header, ListResult, Session, SessionInfo};
 use serde_json::Value;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::Duration;

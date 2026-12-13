@@ -416,7 +416,7 @@ pub(super) fn take_over_with(
             otto_core::model::OperationId::new(format!("op-{index}")).expect("operation id");
         for attempt in 1..=*count {
             store
-                .append_operation_fact(otto_core::session::operation::OperationFact::attempt(
+                .append_operation_fact(otto_transcript::operation::OperationFact::attempt(
                     operation_id.clone(),
                     attempt,
                     (*call_id).to_string(),

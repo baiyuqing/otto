@@ -383,7 +383,7 @@ fn generic_operation_custom_uses_strict_typed_path_and_malformed_fails_closed() 
     );
 
     let fact = OperationFact::attempt(operation_id("op-1"), 1, "call-1", "read");
-    let encoded = otto_core::session::encode_operation_fact(&fact).expect("encode");
+    let encoded = otto_transcript::encode_operation_fact(&fact).expect("encode");
     store
         .append_custom_entry(OPERATION_CUSTOM_TYPE, &encoded)
         .expect("generic typed append");

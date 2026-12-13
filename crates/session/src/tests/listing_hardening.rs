@@ -38,7 +38,7 @@ fn list_stops_inspecting_after_limit_and_ignores_older_poison_candidates() {
 
     let oversized = root.join(&key).join("oldest-oversize-poison.jsonl");
     let file = fs::File::create(&oversized).expect("create oversized");
-    file.set_len(otto_core::session::MAX_SESSION_FILE_BYTES as u64 + 1)
+    file.set_len(otto_transcript::MAX_SESSION_FILE_BYTES as u64 + 1)
         .expect("grow");
     drop(file);
     set_modified(&oversized, 2);

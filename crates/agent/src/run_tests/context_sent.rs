@@ -4,7 +4,7 @@ use super::*;
 use crate::context_exclusion::{ExcludedItem, ExclusionReason, NotInRequest};
 use crate::context_report::{ContextItem, ContextReport, ContextSection};
 use otto_core::model::InputProvenance;
-use otto_core::session::COMPACTION_CONTEXT_TYPE;
+use otto_transcript::COMPACTION_CONTEXT_TYPE;
 
 fn positions(sections: &[ContextSection]) -> Vec<(String, Option<u32>)> {
     let mut items: Vec<_> = sections

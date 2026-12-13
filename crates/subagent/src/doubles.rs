@@ -396,13 +396,13 @@ pub fn child_store(
 pub fn header(
     id: impl Into<String>,
     workspace: impl AsRef<std::path::Path>,
-) -> otto_core::session::Header {
-    otto_core::session::Header {
+) -> otto_transcript::Header {
+    otto_transcript::Header {
         id: id.into(),
         workspace: workspace.as_ref().to_string_lossy().into_owned(),
         provider: "openai-compatible".into(),
         model: "test-model".into(),
         created_at: chrono::Utc::now(),
-        ..otto_core::session::Header::default()
+        ..otto_transcript::Header::default()
     }
 }

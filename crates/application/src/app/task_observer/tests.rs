@@ -1,6 +1,6 @@
 use super::*;
 use otto_core::model::{Block, FinishReason, Message, Role};
-use otto_core::session::{Header, Session};
+use otto_transcript::{Header, Session};
 
 fn read_history(root: &std::path::Path, row: &TaskRow) -> Option<Vec<ObserverEntry>> {
     history::read(root, row, None).map(|history| history.entries)

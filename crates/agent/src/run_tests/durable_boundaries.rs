@@ -23,7 +23,7 @@ impl FailingSession {
 
 #[async_trait::async_trait]
 impl Session for FailingSession {
-    fn memory_references(&self) -> Vec<otto_core::session::TurnMemoryReferences> {
+    fn memory_references(&self) -> Vec<otto_transcript::TurnMemoryReferences> {
         self.inner.memory_references()
     }
 
@@ -31,42 +31,42 @@ impl Session for FailingSession {
         self.inner.messages()
     }
 
-    async fn append(&self, message: Message) -> Result<(), otto_core::session::SessionError> {
+    async fn append(&self, message: Message) -> Result<(), otto_core::session_error::SessionError> {
         if self.appends.fetch_add(1, Ordering::SeqCst) == self.fail_at {
-            return Err(otto_core::session::SessionError::Persist(
+            return Err(otto_core::session_error::SessionError::Persist(
                 "disk full".into(),
             ));
         }
         self.inner.append(message).await
     }
 
-    fn latest_compaction(&self) -> Option<otto_core::session::CompactionMetadata> {
+    fn latest_compaction(&self) -> Option<otto_transcript::CompactionMetadata> {
         self.inner.latest_compaction()
     }
 
     async fn append_compaction(
         &self,
-        checkpoint: otto_core::session::CompactionCheckpoint,
-    ) -> Result<otto_core::session::CompactionMetadata, otto_core::session::SessionError> {
+        checkpoint: otto_transcript::CompactionCheckpoint,
+    ) -> Result<otto_transcript::CompactionMetadata, otto_core::session_error::SessionError> {
         self.inner.append_compaction(checkpoint).await
     }
 
     async fn append_operation_fact(
         &self,
-        fact: otto_core::session::OperationFact,
-    ) -> Result<(), otto_core::session::SessionError> {
+        fact: otto_transcript::OperationFact,
+    ) -> Result<(), otto_core::session_error::SessionError> {
         self.inner.append_operation_fact(fact).await
     }
 
-    fn observed_capabilities(&self) -> Option<otto_core::session::Capabilities> {
+    fn observed_capabilities(&self) -> Option<otto_transcript::Capabilities> {
         self.inner.observed_capabilities()
     }
 
-    fn interrupted_turn(&self) -> Option<otto_core::session::InterruptedTurn> {
+    fn interrupted_turn(&self) -> Option<otto_transcript::InterruptedTurn> {
         self.inner.interrupted_turn()
     }
 
-    fn plan(&self) -> Vec<otto_core::session::PlanStep> {
+    fn plan(&self) -> Vec<otto_transcript::PlanStep> {
         self.inner.plan()
     }
 
@@ -74,7 +74,7 @@ impl Session for FailingSession {
         &self,
         input_id: &str,
         message: otto_core::model::Message,
-    ) -> Result<otto_core::session::AppendOutcome, otto_core::session::SessionError> {
+    ) -> Result<otto_transcript::AppendOutcome, otto_core::session_error::SessionError> {
         self.inner.append_input_if_absent(input_id, message).await
     }
 
@@ -86,7 +86,7 @@ impl Session for FailingSession {
         &self,
         custom_type: &str,
         data: &str,
-    ) -> Result<(), otto_core::session::SessionError> {
+    ) -> Result<(), otto_core::session_error::SessionError> {
         self.inner.append_custom(custom_type, data).await
     }
 }
@@ -109,7 +109,7 @@ impl OperationFailingSession {
 
 #[async_trait::async_trait]
 impl Session for OperationFailingSession {
-    fn memory_references(&self) -> Vec<otto_core::session::TurnMemoryReferences> {
+    fn memory_references(&self) -> Vec<otto_transcript::TurnMemoryReferences> {
         self.inner.memory_references()
     }
 
@@ -117,50 +117,50 @@ impl Session for OperationFailingSession {
         self.inner.messages()
     }
 
-    async fn append(&self, message: Message) -> Result<(), otto_core::session::SessionError> {
+    async fn append(&self, message: Message) -> Result<(), otto_core::session_error::SessionError> {
         self.inner.append(message).await
     }
 
-    fn latest_compaction(&self) -> Option<otto_core::session::CompactionMetadata> {
+    fn latest_compaction(&self) -> Option<otto_transcript::CompactionMetadata> {
         self.inner.latest_compaction()
     }
 
     async fn append_compaction(
         &self,
-        checkpoint: otto_core::session::CompactionCheckpoint,
-    ) -> Result<otto_core::session::CompactionMetadata, otto_core::session::SessionError> {
+        checkpoint: otto_transcript::CompactionCheckpoint,
+    ) -> Result<otto_transcript::CompactionMetadata, otto_core::session_error::SessionError> {
         self.inner.append_compaction(checkpoint).await
     }
 
     async fn append_operation_fact(
         &self,
-        fact: otto_core::session::OperationFact,
-    ) -> Result<(), otto_core::session::SessionError> {
+        fact: otto_transcript::OperationFact,
+    ) -> Result<(), otto_core::session_error::SessionError> {
         if self.fact_appends.fetch_add(1, Ordering::SeqCst) == self.fail_at {
-            return Err(otto_core::session::SessionError::Persist(
+            return Err(otto_core::session_error::SessionError::Persist(
                 "operation disk full".into(),
             ));
         }
         self.inner.append_operation_fact(fact).await
     }
 
-    fn operation_history(&self) -> Vec<otto_core::session::OperationFact> {
+    fn operation_history(&self) -> Vec<otto_transcript::OperationFact> {
         self.inner.operation_history()
     }
 
-    fn operation_ledger(&self) -> otto_core::session::OperationLedger {
+    fn operation_ledger(&self) -> otto_transcript::OperationLedger {
         self.inner.operation_ledger()
     }
 
-    fn observed_capabilities(&self) -> Option<otto_core::session::Capabilities> {
+    fn observed_capabilities(&self) -> Option<otto_transcript::Capabilities> {
         self.inner.observed_capabilities()
     }
 
-    fn interrupted_turn(&self) -> Option<otto_core::session::InterruptedTurn> {
+    fn interrupted_turn(&self) -> Option<otto_transcript::InterruptedTurn> {
         self.inner.interrupted_turn()
     }
 
-    fn plan(&self) -> Vec<otto_core::session::PlanStep> {
+    fn plan(&self) -> Vec<otto_transcript::PlanStep> {
         self.inner.plan()
     }
 
@@ -168,7 +168,7 @@ impl Session for OperationFailingSession {
         &self,
         input_id: &str,
         message: otto_core::model::Message,
-    ) -> Result<otto_core::session::AppendOutcome, otto_core::session::SessionError> {
+    ) -> Result<otto_transcript::AppendOutcome, otto_core::session_error::SessionError> {
         self.inner.append_input_if_absent(input_id, message).await
     }
 
@@ -180,7 +180,7 @@ impl Session for OperationFailingSession {
         &self,
         custom_type: &str,
         data: &str,
-    ) -> Result<(), otto_core::session::SessionError> {
+    ) -> Result<(), otto_core::session_error::SessionError> {
         self.inner.append_custom(custom_type, data).await
     }
 }
@@ -196,29 +196,29 @@ struct AsyncOrderingSession {
 
 #[async_trait::async_trait]
 impl Session for AsyncOrderingSession {
-    fn memory_references(&self) -> Vec<otto_core::session::TurnMemoryReferences> {
+    fn memory_references(&self) -> Vec<otto_transcript::TurnMemoryReferences> {
         self.inner.memory_references()
     }
 
     fn messages(&self) -> Vec<Message> {
         self.inner.messages()
     }
-    async fn append(&self, message: Message) -> Result<(), otto_core::session::SessionError> {
+    async fn append(&self, message: Message) -> Result<(), otto_core::session_error::SessionError> {
         self.inner.append(message).await
     }
-    fn latest_compaction(&self) -> Option<otto_core::session::CompactionMetadata> {
+    fn latest_compaction(&self) -> Option<otto_transcript::CompactionMetadata> {
         self.inner.latest_compaction()
     }
     async fn append_compaction(
         &self,
-        checkpoint: otto_core::session::CompactionCheckpoint,
-    ) -> Result<otto_core::session::CompactionMetadata, otto_core::session::SessionError> {
+        checkpoint: otto_transcript::CompactionCheckpoint,
+    ) -> Result<otto_transcript::CompactionMetadata, otto_core::session_error::SessionError> {
         self.inner.append_compaction(checkpoint).await
     }
     async fn append_operation_fact(
         &self,
-        fact: otto_core::session::OperationFact,
-    ) -> Result<(), otto_core::session::SessionError> {
+        fact: otto_transcript::OperationFact,
+    ) -> Result<(), otto_core::session_error::SessionError> {
         let mut yielded = false;
         std::future::poll_fn(|cx| {
             if yielded {
@@ -234,21 +234,21 @@ impl Session for AsyncOrderingSession {
         self.attempt_persisted.store(true, Ordering::SeqCst);
         Ok(())
     }
-    fn operation_history(&self) -> Vec<otto_core::session::OperationFact> {
+    fn operation_history(&self) -> Vec<otto_transcript::OperationFact> {
         self.inner.operation_history()
     }
-    fn operation_ledger(&self) -> otto_core::session::OperationLedger {
+    fn operation_ledger(&self) -> otto_transcript::OperationLedger {
         self.inner.operation_ledger()
     }
-    fn observed_capabilities(&self) -> Option<otto_core::session::Capabilities> {
+    fn observed_capabilities(&self) -> Option<otto_transcript::Capabilities> {
         self.inner.observed_capabilities()
     }
 
-    fn interrupted_turn(&self) -> Option<otto_core::session::InterruptedTurn> {
+    fn interrupted_turn(&self) -> Option<otto_transcript::InterruptedTurn> {
         self.inner.interrupted_turn()
     }
 
-    fn plan(&self) -> Vec<otto_core::session::PlanStep> {
+    fn plan(&self) -> Vec<otto_transcript::PlanStep> {
         self.inner.plan()
     }
 
@@ -256,7 +256,7 @@ impl Session for AsyncOrderingSession {
         &self,
         input_id: &str,
         message: otto_core::model::Message,
-    ) -> Result<otto_core::session::AppendOutcome, otto_core::session::SessionError> {
+    ) -> Result<otto_transcript::AppendOutcome, otto_core::session_error::SessionError> {
         self.inner.append_input_if_absent(input_id, message).await
     }
 
@@ -268,7 +268,7 @@ impl Session for AsyncOrderingSession {
         &self,
         custom_type: &str,
         data: &str,
-    ) -> Result<(), otto_core::session::SessionError> {
+    ) -> Result<(), otto_core::session_error::SessionError> {
         self.inner.append_custom(custom_type, data).await
     }
 }

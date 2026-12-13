@@ -66,7 +66,7 @@ impl Client {
         decode(response).await
     }
 
-    pub async fn trace(&self, session_id: &str) -> Result<otto_core::session::trace::Trace, Error> {
+    pub async fn trace(&self, session_id: &str) -> Result<otto_transcript::trace::Trace, Error> {
         let response = self
             .send(
                 self.http
@@ -80,7 +80,7 @@ impl Client {
         &self,
         session_id: &str,
         span_id: &str,
-    ) -> Result<Option<otto_core::session::trace::SpanContent>, Error> {
+    ) -> Result<Option<otto_transcript::trace::SpanContent>, Error> {
         let span_id = percent_encode_segment(span_id);
         let result = self
             .send(

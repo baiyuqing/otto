@@ -25,24 +25,25 @@ use otto_core::model::{
     Block, EffectCertainty, Message, OperationDisposition, OperationOutcome, OperationStopReason,
     Role, ToolResultMetadata, Usage,
 };
-use otto_core::session::InterruptedTurn;
-use otto_core::session::compaction::{
+use otto_core::session_error::SessionError;
+use otto_transcript::InterruptedTurn;
+use otto_transcript::compaction::{
     compaction_details_present, compaction_usage_to_pi, is_real_compaction_context_entry,
     latest_compaction_metadata, project_compaction_metadata, validate_compaction_checkpoint,
 };
-use otto_core::session::context::{
+use otto_transcript::context::{
     add_resolved_usage, format_persisted_timestamp, format_rfc3339_nano, missing_tool_results,
     model_message_to_pi_entry, parse_rfc3339, pending_tool_calls, snapshot_from_state,
 };
-use otto_core::session::operation::replay_allowed;
-use otto_core::session::pi::{
+use otto_transcript::operation::replay_allowed;
+use otto_transcript::pi::{
     PiCompaction, PiCustom, PiEntry, PiFile, PiSessionInfo, PiThinkingLevelChange,
 };
-use otto_core::session::{
+use otto_transcript::{
     CURRENT_VERSION, CompactionCheckpoint, CompactionMetadata, DecodedOperationFact, Header,
     MAX_SESSION_ENTRY_BYTES, MAX_SESSION_FILE_BYTES, OPERATION_CUSTOM_TYPE,
     OTTO_RUNTIME_CUSTOM_TYPE, OperationFact, OperationLedger, PiError, PiErrorKind, PiRecord,
-    RuntimeMetadata, Session, SessionError, Snapshot, Warning, active_context_path, build_context,
+    RuntimeMetadata, Session, Snapshot, Warning, active_context_path, build_context,
     decode_operation_fact, decode_pi_file, encode_operation_fact, encode_pi_record,
     index_context_entries,
 };
@@ -156,7 +157,7 @@ pub(crate) struct StoreState {
     pub(crate) root: PathBuf,
     pub(crate) messages: Vec<Message>,
     /// Input ids delivered on the active path, kept across compaction; see
-    /// [`otto_core::session::context::ResolvedContext::input_ids`].
+    /// [`otto_transcript::context::ResolvedContext::input_ids`].
     pub(crate) input_ids: HashSet<String>,
     pub(crate) operation_ledger: OperationLedger,
     pub(crate) aggregate_usage: Usage,
@@ -166,10 +167,10 @@ pub(crate) struct StoreState {
     pub(crate) session_name: Option<String>,
     /// The `otto.fork` record, read once on open: only a fork's creation
     /// writes one.
-    pub(crate) forked_from: Option<otto_core::session::ForkRecord>,
+    pub(crate) forked_from: Option<otto_transcript::ForkRecord>,
     /// The plan in force: folded on open, then replaced by each appended
     /// valid `otto.plan` record.
-    pub(crate) plan: Vec<otto_core::session::PlanStep>,
+    pub(crate) plan: Vec<otto_transcript::PlanStep>,
     pub(crate) entries: Vec<PiEntry>,
     pub(crate) entry_ids: HashSet<String>,
     pub(crate) leaf_id: Option<String>,
@@ -427,7 +428,7 @@ impl Store {
     /// store was opened from a session left mid-turn or by taking over
     /// another holder's lease epoch. `None` on every call after the first.
     /// The `otto.fork` record naming where this session was forked from.
-    pub fn forked_from(&self) -> Option<otto_core::session::ForkRecord> {
+    pub fn forked_from(&self) -> Option<otto_transcript::ForkRecord> {
         self.lock().ok()?.forked_from.clone()
     }
 
@@ -652,7 +653,7 @@ impl Store {
     /// Appends a `custom` entry with the given `customType` and pre-encoded
     /// JSON `data`, unconditionally (unlike `Store::update_runtime`, which
     /// skips the write when nothing changed). The
-    /// [`Session::append_custom`](otto_core::session::Session::append_custom)
+    /// [`Session::append_custom`](otto_transcript::Session::append_custom)
     /// override for `Store` calls this.
     pub fn append_custom_entry(&self, custom_type: &str, data: &str) -> Result<(), PiError> {
         raw_value(data.to_owned())?;
@@ -677,9 +678,9 @@ impl Store {
                 return Err(PiError::invalid("malformed otto.goal data"));
             }
         }
-        let plan = if custom_type == otto_core::session::PLAN_CUSTOM_TYPE {
+        let plan = if custom_type == otto_transcript::PLAN_CUSTOM_TYPE {
             Some(
-                otto_core::session::decode_plan(data)
+                otto_transcript::decode_plan(data)
                     .ok_or_else(|| PiError::invalid("malformed otto.plan data"))?,
             )
         } else {

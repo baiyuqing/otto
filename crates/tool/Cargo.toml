@@ -18,6 +18,7 @@ otto-approval.workspace = true
 otto-config.workspace = true
 otto-config-store.workspace = true
 otto-core.workspace = true
+otto-transcript.workspace = true
 otto-redact.workspace = true
 otto-fs.workspace = true
 otto-random.workspace = true

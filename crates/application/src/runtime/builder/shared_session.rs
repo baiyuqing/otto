@@ -145,7 +145,7 @@ impl SharedSession {
         self.0.transcript.take_recovery()
     }
 
-    pub fn forked_from(&self) -> Option<otto_core::session::ForkRecord> {
+    pub fn forked_from(&self) -> Option<otto_transcript::ForkRecord> {
         self.0.transcript.forked_from()
     }
 }
@@ -156,7 +156,7 @@ impl Session for SharedSession {
         Some(self.header().id)
     }
 
-    fn memory_references(&self) -> Vec<otto_core::session::TurnMemoryReferences> {
+    fn memory_references(&self) -> Vec<otto_transcript::TurnMemoryReferences> {
         self.0.transcript.memory_references()
     }
 
@@ -176,7 +176,7 @@ impl Session for SharedSession {
         self.0.transcript.latest_compaction()
     }
 
-    fn remote_compaction(&self) -> Option<otto_core::session::RemoteCompaction> {
+    fn remote_compaction(&self) -> Option<otto_core::remote_compaction::RemoteCompaction> {
         self.0.transcript.remote_compaction()
     }
 
@@ -186,7 +186,7 @@ impl Session for SharedSession {
 
     async fn append_remote_compaction(
         &self,
-        checkpoint: otto_core::session::RemoteCompaction,
+        checkpoint: otto_core::remote_compaction::RemoteCompaction,
     ) -> Result<(), SessionError> {
         self.0.transcript.append_remote_compaction(checkpoint).await
     }
@@ -205,9 +205,9 @@ impl Session for SharedSession {
     fn citation_sources(
         &self,
         ids: &[String],
-        refs: &[otto_core::session::recall::SourceRef],
-        redactor: &dyn otto_core::session::recall::RecallRedaction,
-    ) -> Option<otto_core::session::recall::CitationSources> {
+        refs: &[otto_transcript::recall::SourceRef],
+        redactor: &dyn otto_core::redaction::RecallRedaction,
+    ) -> Option<otto_transcript::recall::CitationSources> {
         self.0.transcript.citation_sources(ids, refs, redactor)
     }
 
@@ -224,24 +224,24 @@ impl Session for SharedSession {
 
     async fn append_operation_fact(
         &self,
-        fact: otto_core::session::OperationFact,
+        fact: otto_transcript::OperationFact,
     ) -> Result<(), SessionError> {
         self.0.transcript.append_operation_fact(fact).await
     }
 
-    fn operation_history(&self) -> Vec<otto_core::session::OperationFact> {
+    fn operation_history(&self) -> Vec<otto_transcript::OperationFact> {
         self.0.transcript.operation_history()
     }
 
-    fn operation_ledger(&self) -> otto_core::session::OperationLedger {
+    fn operation_ledger(&self) -> otto_transcript::OperationLedger {
         self.0.transcript.operation_ledger()
     }
 
-    fn observed_capabilities(&self) -> Option<otto_core::session::Capabilities> {
+    fn observed_capabilities(&self) -> Option<otto_transcript::Capabilities> {
         self.0.transcript.observed_capabilities()
     }
 
-    fn interrupted_turn(&self) -> Option<otto_core::session::InterruptedTurn> {
+    fn interrupted_turn(&self) -> Option<otto_transcript::InterruptedTurn> {
         self.0.transcript.interrupted_turn()
     }
 
@@ -257,7 +257,7 @@ impl Session for SharedSession {
         self.0.transcript.compare_and_set_goal(expected, goal).await
     }
 
-    fn plan(&self) -> Vec<otto_core::session::PlanStep> {
+    fn plan(&self) -> Vec<otto_transcript::PlanStep> {
         self.0.transcript.plan()
     }
 
@@ -265,7 +265,7 @@ impl Session for SharedSession {
         &self,
         input_id: &str,
         message: otto_core::model::Message,
-    ) -> Result<otto_core::session::AppendOutcome, SessionError> {
+    ) -> Result<otto_transcript::AppendOutcome, SessionError> {
         self.0
             .transcript
             .append_input_if_absent(input_id, message)

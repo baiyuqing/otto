@@ -11,7 +11,7 @@
 use std::collections::BTreeMap;
 
 use super::memory::{RecordLifecycle, RecordStatus, quote};
-use otto_core::session::MemoryRecordRef;
+use otto_transcript::MemoryRecordRef;
 
 /// The header of the notice block. The block follows the recalled records in
 /// the same request-local message.
@@ -192,7 +192,7 @@ pub struct SummaryNotice {
 /// one unknown-coverage line when the checkpoint has unknown coverage, or a
 /// remote compaction is in force, and at least one record notice exists.
 pub fn select_summary_notices(
-    latest: Option<&otto_core::session::CompactionMetadata>,
+    latest: Option<&otto_transcript::CompactionMetadata>,
     remote_in_force: bool,
     lifecycle: &[RecordLifecycle],
     record_notices: &[RetractionNotice],
@@ -304,7 +304,7 @@ pub fn render_summary_instructions(notices: &[RetractionNotice]) -> String {
 /// The retired references a compaction applied: the previous checkpoint's
 /// `memory_retracted` plus the references of `notices`, sorted and unique.
 pub fn retracted_union(
-    previous: Option<&otto_core::session::CompactionDetails>,
+    previous: Option<&otto_transcript::CompactionDetails>,
     notices: &[RetractionNotice],
 ) -> Vec<MemoryRecordRef> {
     let mut references: Vec<MemoryRecordRef> =
@@ -313,5 +313,5 @@ pub fn retracted_union(
         id: notice.id.clone(),
         revision: notice.revision.clone(),
     }));
-    otto_core::session::normalize_memory_records(&references)
+    otto_transcript::normalize_memory_records(&references)
 }

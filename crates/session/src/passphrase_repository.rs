@@ -12,7 +12,7 @@
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-use otto_core::session::{
+use otto_transcript::{
     ForkError, ForkPoint, Header, ListResult, PiError, SessionInfo, Warning, build_context,
 };
 use zeroize::Zeroizing;
@@ -118,9 +118,9 @@ impl PassphraseSessionRepository {
     fn custom_data_at(&self, directory: &Path, id: &str, custom_type: &str) -> Option<String> {
         let entries =
             read_passphrase_entries(directory, id, &self.workspace_id, &self.keys).ok()?;
-        let (index, _) = otto_core::session::context::index_context_entries(&entries).ok()?;
+        let (index, _) = otto_transcript::context::index_context_entries(&entries).ok()?;
         let leaf = entries.last().map_or("", |entry| entry.id.as_str());
-        let path = otto_core::session::context::active_context_path(&entries, leaf, &index).ok()?;
+        let path = otto_transcript::context::active_context_path(&entries, leaf, &index).ok()?;
         path.iter().rev().find_map(|entry| {
             let custom = entry.custom.as_ref()?;
             (custom.custom_type == custom_type)
@@ -130,7 +130,7 @@ impl PassphraseSessionRepository {
     }
 
     /// The entries of the session transcript `reference`, read without a lock.
-    fn entries(&self, reference: &str) -> Result<Vec<otto_core::session::PiEntry>, PiError> {
+    fn entries(&self, reference: &str) -> Result<Vec<otto_transcript::PiEntry>, PiError> {
         let (directory, id) = locate(reference)?;
         read_passphrase_entries(&directory, &id, &self.workspace_id, &self.keys)
     }
@@ -379,7 +379,7 @@ impl SessionRepository for PassphraseSessionRepository {
     fn fork_points(&self, reference: &str) -> Result<Vec<ForkPoint>, String> {
         let entries = self.entries(reference).map_err(|error| error.to_string())?;
         let leaf = entries.last().map_or("", |entry| entry.id.as_str());
-        otto_core::session::fork_points(&entries, leaf).map_err(|error| error.to_string())
+        otto_transcript::fork_points(&entries, leaf).map_err(|error| error.to_string())
     }
 
     fn fork_context(
@@ -396,7 +396,7 @@ impl SessionRepository for PassphraseSessionRepository {
         path: &Path,
     ) -> Result<
         (
-            Vec<otto_core::session::PiEntry>,
+            Vec<otto_transcript::PiEntry>,
             Vec<otto_core::model::Message>,
         ),
         String,

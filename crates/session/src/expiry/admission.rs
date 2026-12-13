@@ -5,7 +5,7 @@ use std::io;
 use std::path::Path;
 use std::time::SystemTime;
 
-use otto_core::session::{PiError, PiErrorKind};
+use otto_transcript::{PiError, PiErrorKind};
 
 use super::{claimed, family_expired, family_expired_for_write, family_expired_locked};
 

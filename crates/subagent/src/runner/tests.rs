@@ -101,7 +101,7 @@ struct OrderCheckingTranscript {
 
 #[async_trait::async_trait]
 impl Session for OrderCheckingTranscript {
-    fn memory_references(&self) -> Vec<otto_core::session::TurnMemoryReferences> {
+    fn memory_references(&self) -> Vec<otto_transcript::TurnMemoryReferences> {
         self.inner.memory_references()
     }
 
@@ -109,37 +109,37 @@ impl Session for OrderCheckingTranscript {
         self.inner.messages()
     }
 
-    async fn append(&self, message: Message) -> Result<(), otto_core::session::SessionError> {
+    async fn append(&self, message: Message) -> Result<(), otto_core::session_error::SessionError> {
         self.inner.append(message).await
     }
 
-    fn latest_compaction(&self) -> Option<otto_core::session::CompactionMetadata> {
+    fn latest_compaction(&self) -> Option<otto_transcript::CompactionMetadata> {
         self.inner.latest_compaction()
     }
 
     async fn append_compaction(
         &self,
-        checkpoint: otto_core::session::CompactionCheckpoint,
-    ) -> Result<otto_core::session::CompactionMetadata, otto_core::session::SessionError> {
+        checkpoint: otto_transcript::CompactionCheckpoint,
+    ) -> Result<otto_transcript::CompactionMetadata, otto_core::session_error::SessionError> {
         self.inner.append_compaction(checkpoint).await
     }
 
     async fn append_operation_fact(
         &self,
-        fact: otto_core::session::OperationFact,
-    ) -> Result<(), otto_core::session::SessionError> {
+        fact: otto_transcript::OperationFact,
+    ) -> Result<(), otto_core::session_error::SessionError> {
         self.inner.append_operation_fact(fact).await
     }
 
-    fn observed_capabilities(&self) -> Option<otto_core::session::Capabilities> {
+    fn observed_capabilities(&self) -> Option<otto_transcript::Capabilities> {
         self.inner.observed_capabilities()
     }
 
-    fn interrupted_turn(&self) -> Option<otto_core::session::InterruptedTurn> {
+    fn interrupted_turn(&self) -> Option<otto_transcript::InterruptedTurn> {
         self.inner.interrupted_turn()
     }
 
-    fn plan(&self) -> Vec<otto_core::session::PlanStep> {
+    fn plan(&self) -> Vec<otto_transcript::PlanStep> {
         self.inner.plan()
     }
 
@@ -147,7 +147,7 @@ impl Session for OrderCheckingTranscript {
         &self,
         input_id: &str,
         message: otto_core::model::Message,
-    ) -> Result<otto_core::session::AppendOutcome, otto_core::session::SessionError> {
+    ) -> Result<otto_transcript::AppendOutcome, otto_core::session_error::SessionError> {
         self.inner.append_input_if_absent(input_id, message).await
     }
 
@@ -159,7 +159,7 @@ impl Session for OrderCheckingTranscript {
         &self,
         custom_type: &str,
         data: &str,
-    ) -> Result<(), otto_core::session::SessionError> {
+    ) -> Result<(), otto_core::session_error::SessionError> {
         if custom_type == TASK_RESULT_CUSTOM_TYPE {
             let pushed = self
                 .tasks
@@ -338,8 +338,8 @@ fn interrupted_fixture_with_capabilities(
     if let Some(names) = capabilities {
         store
             .append_custom_entry(
-                otto_core::session::CAPABILITIES_CUSTOM_TYPE,
-                &otto_core::session::encode_capabilities(&otto_core::session::Capabilities {
+                otto_transcript::CAPABILITIES_CUSTOM_TYPE,
+                &otto_transcript::encode_capabilities(&otto_transcript::Capabilities {
                     tools: names.to_vec(),
                     ..Default::default()
                 }),

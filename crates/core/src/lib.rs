@@ -19,5 +19,7 @@ pub mod model;
 pub mod operation;
 pub mod progress;
 pub mod provider;
-pub mod session;
+pub mod redaction;
+pub mod remote_compaction;
+pub mod session_error;
 pub mod tool;

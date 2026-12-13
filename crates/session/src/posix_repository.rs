@@ -9,8 +9,8 @@ use std::sync::Arc;
 
 use super::lease::{Keeper, LeaseWait};
 use crate::{PreparedSession, SessionHandle, SessionRepository};
-use otto_core::session::{Header, ListResult, PiError, SessionInfo, Warning};
 use otto_fs::files::FileDriver;
+use otto_transcript::{Header, ListResult, PiError, SessionInfo, Warning};
 
 impl SessionHandle for Store {
     fn supports_recall(&self) -> bool {
@@ -19,7 +19,7 @@ impl SessionHandle for Store {
     fn recall(
         &self,
         query: crate::recall::Query<'_>,
-        redactor: &dyn otto_core::session::recall::RecallRedaction,
+        redactor: &dyn otto_core::redaction::RecallRedaction,
     ) -> crate::recall::RecallResult {
         Store::recall(self, query, redactor)
     }
@@ -30,9 +30,9 @@ impl SessionHandle for Store {
     }
     fn input_submission_events(&self) -> Result<Vec<String>, String> {
         let state = self.state.lock().map_err(|_| "session lock poisoned")?;
-        let (index, _) = otto_core::session::context::index_context_entries(&state.entries)
+        let (index, _) = otto_transcript::context::index_context_entries(&state.entries)
             .map_err(|error| error.to_string())?;
-        let path = otto_core::session::context::active_context_path(
+        let path = otto_transcript::context::active_context_path(
             &state.entries,
             state.leaf_id.as_deref().unwrap_or(""),
             &index,
@@ -50,21 +50,20 @@ impl SessionHandle for Store {
     }
     fn append_local_command(&self, encoded: &str) -> Result<(), String> {
         self.append_custom_entry(
-            otto_core::session::local_command::LOCAL_COMMAND_CUSTOM_TYPE,
+            otto_transcript::local_command::LOCAL_COMMAND_CUSTOM_TYPE,
             encoded,
         )
         .map_err(|error| error.to_string())
     }
-    fn local_commands(&self) -> Vec<otto_core::session::local_command::LocalCommandReceipt> {
-        use otto_core::session::local_command::{LOCAL_COMMAND_CUSTOM_TYPE, fold_local_commands};
+    fn local_commands(&self) -> Vec<otto_transcript::local_command::LocalCommandReceipt> {
+        use otto_transcript::local_command::{LOCAL_COMMAND_CUSTOM_TYPE, fold_local_commands};
         let Ok(state) = self.state.lock() else {
             return Vec::new();
         };
-        let Ok((index, _)) = otto_core::session::context::index_context_entries(&state.entries)
-        else {
+        let Ok((index, _)) = otto_transcript::context::index_context_entries(&state.entries) else {
             return Vec::new();
         };
-        let Ok(path) = otto_core::session::context::active_context_path(
+        let Ok(path) = otto_transcript::context::active_context_path(
             &state.entries,
             state.leaf_id.as_deref().unwrap_or(""),
             &index,
@@ -82,8 +81,8 @@ impl SessionHandle for Store {
 
     fn custom_data(&self, custom_type: &str) -> Option<String> {
         let state = self.state.lock().ok()?;
-        let (index, _) = otto_core::session::context::index_context_entries(&state.entries).ok()?;
-        let path = otto_core::session::context::active_context_path(
+        let (index, _) = otto_transcript::context::index_context_entries(&state.entries).ok()?;
+        let path = otto_transcript::context::active_context_path(
             &state.entries,
             state.leaf_id.as_deref().unwrap_or(""),
             &index,
@@ -111,7 +110,7 @@ impl SessionHandle for Store {
     fn update_thinking_level(&self, value: &str) -> Result<(), String> {
         Store::update_thinking_level(self, value).map_err(|error| error.to_string())
     }
-    fn update_runtime(&self, runtime: &otto_core::session::RuntimeMetadata) -> Result<(), String> {
+    fn update_runtime(&self, runtime: &otto_transcript::RuntimeMetadata) -> Result<(), String> {
         Store::update_runtime(self, runtime).map_err(|error| error.to_string())
     }
     fn close(&self) -> Result<(), String> {
@@ -124,7 +123,7 @@ impl SessionHandle for Store {
     fn archive(&self, root: &Path, workspace: &str) -> Result<ArchiveResult, String> {
         Store::archive(self, root, workspace).map_err(|error| error.to_string())
     }
-    fn snapshot(&self) -> otto_core::session::Snapshot {
+    fn snapshot(&self) -> otto_transcript::Snapshot {
         Store::snapshot(self)
     }
     fn lease(&self) -> Option<Arc<dyn crate::WriterOwnership>> {
@@ -133,7 +132,7 @@ impl SessionHandle for Store {
     fn take_recovery(&self) -> Option<Recovery> {
         Store::take_recovery(self)
     }
-    fn forked_from(&self) -> Option<otto_core::session::ForkRecord> {
+    fn forked_from(&self) -> Option<otto_transcript::ForkRecord> {
         Store::forked_from(self)
     }
     fn append_custom_when_created<'a>(
@@ -142,14 +141,14 @@ impl SessionHandle for Store {
         data: &'a str,
     ) -> std::pin::Pin<
         Box<
-            dyn std::future::Future<Output = Result<(), otto_core::session::SessionError>>
+            dyn std::future::Future<Output = Result<(), otto_core::session_error::SessionError>>
                 + Send
                 + 'a,
         >,
     > {
         Box::pin(async move {
             Store::append_custom_entry_when_created(self, custom_type, data)
-                .map_err(|error| otto_core::session::SessionError::Persist(error.to_string()))
+                .map_err(|error| otto_core::session_error::SessionError::Persist(error.to_string()))
         })
     }
 }
@@ -221,9 +220,9 @@ impl SessionRepository for PosixSessionRepository {
     }
     fn custom_data(&self, reference: &str, custom_type: &str) -> Option<String> {
         let (entries, _) = Store::read_entries(reference).ok()?;
-        let (index, _) = otto_core::session::context::index_context_entries(&entries).ok()?;
+        let (index, _) = otto_transcript::context::index_context_entries(&entries).ok()?;
         let leaf = entries.last().map_or("", |entry| entry.id.as_str());
-        let path = otto_core::session::context::active_context_path(&entries, leaf, &index).ok()?;
+        let path = otto_transcript::context::active_context_path(&entries, leaf, &index).ok()?;
         path.iter().rev().find_map(|entry| {
             let custom = entry.custom.as_ref()?;
             (custom.custom_type == custom_type)
@@ -237,7 +236,7 @@ impl SessionRepository for PosixSessionRepository {
         before: Option<&str>,
         new_id: &str,
         request_id: Option<&str>,
-    ) -> Result<Forked, otto_core::session::ForkError> {
+    ) -> Result<Forked, otto_transcript::ForkError> {
         fork::fork_with_request(
             self.driver.as_ref(),
             Path::new(reference),
@@ -247,13 +246,13 @@ impl SessionRepository for PosixSessionRepository {
         )
     }
 
-    fn fork_points(&self, reference: &str) -> Result<Vec<otto_core::session::ForkPoint>, String> {
+    fn fork_points(&self, reference: &str) -> Result<Vec<otto_transcript::ForkPoint>, String> {
         let (entries, _) = Store::read_entries(reference).map_err(|error| error.to_string())?;
         let leaf = entries
             .last()
             .map(|entry| entry.id.as_str())
             .unwrap_or_default();
-        otto_core::session::fork_points(&entries, leaf).map_err(|error| error.to_string())
+        otto_transcript::fork_points(&entries, leaf).map_err(|error| error.to_string())
     }
 
     fn fork_context(

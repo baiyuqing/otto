@@ -9,7 +9,7 @@
 
 use otto_core::model::{Block, BlockType, Message, ToolDefinition};
 use otto_core::provider::Request;
-use otto_core::session::CompactionMetadata;
+use otto_transcript::CompactionMetadata;
 
 const REQUEST_FRAMING_TOKENS: i64 = 3;
 const MESSAGE_FRAMING_TOKENS: i64 = 6;

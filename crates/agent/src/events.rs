@@ -248,7 +248,7 @@ pub enum Event {
     /// A tool call changed the session plan; `steps` is the whole new plan,
     /// empty when it was cleared.
     PlanUpdated {
-        steps: Vec<otto_core::session::PlanStep>,
+        steps: Vec<otto_transcript::PlanStep>,
     },
     /// A step interrupt stopped the running provider or tool call; `guidance`
     /// queued user messages are appended next and the same turn continues.

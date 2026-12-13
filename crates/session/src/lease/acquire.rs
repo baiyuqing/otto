@@ -336,7 +336,7 @@ pub(super) fn highest_fenced_path(dir_path: &Path) -> std::io::Result<Option<Pat
 /// directory as `fenced-<epoch>.jsonl`, then writes a copy of it, truncated
 /// to its last complete line, back to `session_path` via a temp file and
 /// rename. Rejects a source over
-/// [`otto_core::session::MAX_SESSION_FILE_BYTES`] without reading it, so an
+/// [`otto_transcript::MAX_SESSION_FILE_BYTES`] without reading it, so an
 /// oversized log is left untouched rather than silently truncated. When
 /// `session_path` is already missing -- because an earlier attempt got as
 /// far as the first rename before being interrupted, possibly at a
@@ -372,7 +372,7 @@ pub(super) fn move_aside_log(
     };
 
     let len = std::fs::metadata(&source_path)?.len();
-    let max = otto_core::session::MAX_SESSION_FILE_BYTES as u64;
+    let max = otto_transcript::MAX_SESSION_FILE_BYTES as u64;
     if len > max {
         return Err(std::io::Error::new(
             std::io::ErrorKind::InvalidData,

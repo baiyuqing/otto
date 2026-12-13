@@ -100,12 +100,12 @@ async fn a_wake_turn_resuming_an_interrupted_turn_reports_trigger_recovery() {
     let id = harness.create().await;
     let session = harness.server.lookup(&id).expect("session");
     let runner = session.ctrl.current_runner().expect("runner");
-    otto_core::session::Session::append_custom(
+    otto_transcript::Session::append_custom(
         runner.session(),
-        otto_core::session::TURN_CUSTOM_TYPE,
-        &otto_core::session::encode_turn_record(&otto_core::session::TurnRecord::started(
+        otto_transcript::TURN_CUSTOM_TYPE,
+        &otto_transcript::encode_turn_record(&otto_transcript::TurnRecord::started(
             "op_lost",
-            otto_core::session::TurnTrigger::User,
+            otto_transcript::TurnTrigger::User,
             1,
             None,
         )),

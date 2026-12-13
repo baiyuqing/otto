@@ -35,7 +35,7 @@ struct Fenced {
 /// attempt stopped after the rename, the fenced segment has a higher number
 /// than anything left in the event log directory; the restore then completes
 /// from that fenced file, whatever epoch it was fenced at. A source over
-/// [`otto_core::session::MAX_SESSION_FILE_BYTES`] is an error. Both
+/// [`otto_transcript::MAX_SESSION_FILE_BYTES`] is an error. Both
 /// directories are synced before the call returns.
 pub(super) fn move_aside_event_segment(
     session_path: &Path,
@@ -106,7 +106,7 @@ fn restore(source: &Path, events_dir: &Path, name: &str, dir_path: &Path) -> std
 }
 
 fn check_size(len: u64) -> std::io::Result<()> {
-    let max = otto_core::session::MAX_SESSION_FILE_BYTES as u64;
+    let max = otto_transcript::MAX_SESSION_FILE_BYTES as u64;
     if len > max {
         return Err(invalid(&format!(
             "an event log segment is {len} bytes, over the {max}-byte limit"

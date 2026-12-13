@@ -11,8 +11,8 @@ use agent_client_protocol_schema::v1::{
 };
 use otto_agent::Event;
 use otto_core::model::{BlockType, Message, OperationDisposition, Role};
-use otto_core::session::{PlanStatus, PlanStep};
 use otto_serve_protocol::events::{WireEvent, to_wire};
+use otto_transcript::{PlanStatus, PlanStep};
 use serde_json::Value;
 
 /// The ACP tool kind of an otto tool name.

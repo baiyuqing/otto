@@ -1,8 +1,6 @@
 use super::*;
 use otto_core::model::{Block, Role};
-use otto_core::session::{
-    TURN_CUSTOM_TYPE, TurnOutcome, TurnRecord, TurnTrigger, encode_turn_record,
-};
+use otto_transcript::{TURN_CUSTOM_TYPE, TurnOutcome, TurnRecord, TurnTrigger, encode_turn_record};
 
 const ID: &str = "0123456789abcdef0123456789abcdef";
 const WORKSPACE: &str = "synthetic-workspace";
@@ -88,7 +86,7 @@ fn turn_reserves_ciphertext_bytes_and_drops_only_the_oversized_diagnostic() {
         .as_ref()
         .unwrap();
     assert_eq!(
-        otto_core::session::decode_turn_record(data.get()),
+        otto_transcript::decode_turn_record(data.get()),
         Some(TurnRecord::ended(TURN, TurnOutcome::Failed))
     );
 }

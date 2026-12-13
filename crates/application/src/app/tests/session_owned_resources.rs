@@ -89,7 +89,7 @@ async fn model_switch_keeps_running_child_and_delivers_its_completion() {
     let mut fixture = blocking_children(workspace.path(), sessions.path(), None).await;
     let controller = &fixture.controller;
     // The transcript file, and so the sidecar path, exists after the first append.
-    otto_core::session::Session::append_custom(&controller.current_session(), "test", "{}")
+    otto_transcript::Session::append_custom(&controller.current_session(), "test", "{}")
         .await
         .expect("append");
     let session_path = std::path::PathBuf::from(controller.info().session_path);

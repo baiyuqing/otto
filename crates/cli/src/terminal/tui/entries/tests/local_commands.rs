@@ -1,5 +1,5 @@
 use super::*;
-use otto_core::session::local_command::{LocalCommandReceipt, LocalCommandStatus};
+use otto_transcript::local_command::{LocalCommandReceipt, LocalCommandStatus};
 
 #[test]
 fn local_command_receipts_are_distinct_foldable_rows_with_collapsed_details() {
@@ -65,11 +65,10 @@ fn local_command_receipts_are_distinct_foldable_rows_with_collapsed_details() {
 
 #[test]
 fn no_session_receipts_remain_in_memory_and_outside_messages() {
-    use otto_core::session::Session;
     use otto_session::SessionHandle;
-    let session = otto_application::runtime::builder::MemoryHandle::new(
-        otto_core::session::Header::default(),
-    );
+    use otto_transcript::Session;
+    let session =
+        otto_application::runtime::builder::MemoryHandle::new(otto_transcript::Header::default());
     let receipt = LocalCommandReceipt {
         id: "memory-only".into(),
         command: "/memory list".into(),

@@ -24,8 +24,8 @@ use tokio_util::sync::CancellationToken;
 use otto_core::model::{Block, BlockType, Message, OperationStopReason, Role, Usage};
 use otto_core::operation::OperationControl;
 use otto_core::provider::{Provider, ProviderError, Request, StreamEvent};
-use otto_core::session::Session;
 use otto_core::tool::ToolExecutor;
+use otto_transcript::Session;
 
 use super::{Agent, AgentError, EventSink};
 

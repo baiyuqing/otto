@@ -10,7 +10,7 @@
 //! delivery record, which [`Session::append_input_if_absent`] consults so an
 //! entry appended before an interruption is not delivered twice.
 //!
-//! [`Session::append_input_if_absent`]: otto_core::session::Session::append_input_if_absent
+//! [`Session::append_input_if_absent`]: otto_transcript::Session::append_input_if_absent
 
 use std::io::Read;
 use std::path::{Path, PathBuf};

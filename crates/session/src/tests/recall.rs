@@ -1,8 +1,8 @@
 use super::*;
 use crate::recall::Query;
-use otto_core::session::Session;
-use otto_core::session::recall::{Claim, ClaimKind, Completeness, SourceRef};
 use otto_redact::redactor::Redactor;
+use otto_transcript::Session;
+use otto_transcript::recall::{Claim, ClaimKind, Completeness, SourceRef};
 
 #[test]
 fn recall_finds_two_compacted_port_changes_after_restart_even_when_summaries_omit_them() {
@@ -112,7 +112,7 @@ fn recall_redacts_before_matching_and_hides_siblings_and_context_edit_originals(
                 "timestamp": "2026-01-01T00:00:00Z",
                 "message": {"role": "user", "content": body, "timestamp": 1},
             });
-            otto_core::session::decode_pi_entry(raw.to_string().as_bytes()).unwrap()
+            otto_transcript::decode_pi_entry(raw.to_string().as_bytes()).unwrap()
         };
         state.entries = vec![
             make("a0000001", None, "withdrawn evidence"),
@@ -122,7 +122,7 @@ fn recall_redacts_before_matching_and_hides_siblings_and_context_edit_originals(
                 Some("a0000001"),
                 "visible evidence fake-boundary-value",
             ),
-            otto_core::session::decode_pi_entry(
+            otto_transcript::decode_pi_entry(
                 br#"{
                     "type": "context_edit",
                     "id": "a0000004",

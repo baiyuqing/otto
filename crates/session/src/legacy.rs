@@ -3,7 +3,7 @@
 use std::path::Path;
 use std::sync::Arc;
 
-use otto_core::session::{Header, PiError, Warning};
+use otto_transcript::{Header, PiError, Warning};
 
 use super::lease::new_keeper;
 use super::{ArchiveResult, Prepared, Store, prepared::archive_with_driver_and_keeper};

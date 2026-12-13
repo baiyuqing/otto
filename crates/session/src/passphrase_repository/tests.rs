@@ -1,6 +1,6 @@
 use super::*;
 use otto_core::model::{Block, Message, Role};
-use otto_core::session::CURRENT_VERSION;
+use otto_transcript::CURRENT_VERSION;
 
 const PASSPHRASE: &[u8] = b"synthetic test passphrase only";
 const PROMPT: &str = "synthetic encrypted repository prompt";
@@ -364,7 +364,7 @@ async fn sub_agent_transcripts_are_keyed_from_the_parent_without_another_derivat
     let jsonl = repository
         .transcript_jsonl(Path::new(&reference), &child_bytes)
         .unwrap();
-    let decoded = otto_core::session::decode_pi_file(&jsonl).unwrap();
+    let decoded = otto_transcript::decode_pi_file(&jsonl).unwrap();
     assert_eq!(decoded.header.id, OTHER_ID);
     assert_eq!(
         decoded.header.parent_session.as_deref(),
@@ -381,7 +381,7 @@ async fn sub_agent_transcripts_are_keyed_from_the_parent_without_another_derivat
         .transcript_jsonl(Path::new(&reference), &child_bytes[..child_bytes.len() - 3])
         .unwrap();
     assert_eq!(
-        otto_core::session::decode_pi_file(&torn)
+        otto_transcript::decode_pi_file(&torn)
             .unwrap()
             .entries
             .len(),
@@ -407,7 +407,7 @@ async fn sub_agent_transcripts_are_keyed_from_the_parent_without_another_derivat
 }
 
 async fn completed_turn(session: &dyn SessionHandle, turn: &str, prompt: &str) {
-    use otto_core::session::{
+    use otto_transcript::{
         TURN_CUSTOM_TYPE, TurnOutcome, TurnRecord, TurnTrigger, encode_turn_record,
     };
     let started = encode_turn_record(&TurnRecord::started(turn, TurnTrigger::User, 1, None));
@@ -527,7 +527,7 @@ fn tool_call(id: &str, name: &str) -> Message {
 
 #[tokio::test]
 async fn an_interrupted_transcript_reopens_and_replays_only_accepted_calls() {
-    use otto_core::session::{
+    use otto_transcript::{
         InterruptedTurn, TURN_CUSTOM_TYPE, TurnOutcome, TurnRecord, TurnTrigger, encode_turn_record,
     };
     let fixture = fixture();

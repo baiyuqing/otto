@@ -9,7 +9,7 @@ use serde::{Deserialize, Serialize};
 
 use otto_core::model::{BlockType, Message, Role};
 use otto_core::provider::Request;
-use otto_core::session::COMPACTION_CONTEXT_TYPE;
+use otto_transcript::COMPACTION_CONTEXT_TYPE;
 
 use super::context_estimate::{
     estimate_bytes, estimate_message, estimate_string, estimate_tool_definition,

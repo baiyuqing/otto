@@ -288,7 +288,7 @@ fn workspace_move_continues_the_same_session_and_executes_in_the_new_directory()
 /// unchanged.
 #[test]
 fn delete_is_dispatched_before_model_startup_in_the_process_working_directory() {
-    use otto_core::session::{CURRENT_VERSION, Header};
+    use otto_transcript::{CURRENT_VERSION, Header};
 
     let home = tempfile::tempdir().expect("home");
     let workspace = tempfile::tempdir().expect("workspace");

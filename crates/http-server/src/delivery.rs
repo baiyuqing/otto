@@ -44,7 +44,7 @@ pub async fn get(
 mod tests {
     use super::*;
     use axum::body::to_bytes;
-    use otto_core::session::ListResult;
+    use otto_transcript::ListResult;
 
     struct Factory;
 
@@ -61,8 +61,8 @@ mod tests {
             &self,
             _id: &str,
             _workspace: Option<&str>,
-        ) -> Result<otto_application::app::Controller, otto_core::session::PiError> {
-            Err(otto_core::session::PiError::other("unused"))
+        ) -> Result<otto_application::app::Controller, otto_transcript::PiError> {
+            Err(otto_transcript::PiError::other("unused"))
         }
 
         async fn list(&self, _workspace: Option<&str>) -> Option<Result<ListResult, String>> {

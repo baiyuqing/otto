@@ -404,10 +404,8 @@ fn fixtures_prove_forbidden_edges_are_detected() {
     assert!(storage_violations(test_only_sql).is_empty());
     assert!(!core_reexport_violations("pub use otto_core::approval::*;").is_empty());
     assert!(
-        !core_reexport_violations(
-            "pub(crate) use otto_core::session::turn::MAX_AUTOMATIC_RESUMES;"
-        )
-        .is_empty()
+        !core_reexport_violations("pub(crate) use otto_transcript::turn::MAX_AUTOMATIC_RESUMES;")
+            .is_empty()
     );
     assert!(core_reexport_violations("use otto_core::approval::ApprovalMode;").is_empty());
     assert!(core_reexport_violations("//! pub use otto_core::x;").is_empty());

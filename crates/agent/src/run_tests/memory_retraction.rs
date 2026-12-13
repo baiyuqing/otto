@@ -1,7 +1,7 @@
 //! Run tests: retraction notices and per-step filtering of recalled records.
 
 use super::*;
-use otto_core::session::{
+use otto_transcript::{
     CompactionCheckpoint, CompactionDetails, MEMORY_RECALL_CUSTOM_TYPE, MemoryRecordRef,
     encode_memory_recall,
 };

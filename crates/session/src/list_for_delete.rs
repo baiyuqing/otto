@@ -4,7 +4,7 @@ use std::fs::Metadata;
 use std::io::Read;
 use std::path::Path;
 
-use otto_core::session::{PiError, build_context, decode_pi_file};
+use otto_transcript::{PiError, build_context, decode_pi_file};
 
 use super::list::{
     open_session_file_read_only_no_follow_at, open_session_root_no_follow,

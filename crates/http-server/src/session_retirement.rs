@@ -2,7 +2,7 @@
 //! archiving. Both close an idle session first, then change its files only
 //! through the native API. The plain `DELETE /v1/sessions/{id}` remains a close.
 use super::*;
-use otto_core::session::{PiError, PiErrorKind};
+use otto_transcript::{PiError, PiErrorKind};
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]

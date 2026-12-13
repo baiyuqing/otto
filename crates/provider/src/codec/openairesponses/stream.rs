@@ -22,7 +22,7 @@ use serde_json::value::RawValue;
 
 use otto_core::model::{Block, BlockType, Message, Role, Usage};
 use otto_core::provider::{Response, StreamEvent};
-use otto_core::session::RemoteCompaction;
+use otto_core::remote_compaction::RemoteCompaction;
 
 use super::protocol::{WireError, WireEvent, finish_reason, valid_arguments};
 

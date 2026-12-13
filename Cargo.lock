@@ -1944,6 +1944,7 @@ dependencies = [
  "otto-serve-protocol",
  "otto-session",
  "otto-subagent",
+ "otto-transcript",
  "serde",
  "serde_json",
  "tempfile",
@@ -1960,6 +1961,7 @@ dependencies = [
  "otto-core",
  "otto-provider",
  "otto-redact",
+ "otto-transcript",
  "otto-turn-limits",
  "serde",
  "serde_json",
@@ -2001,6 +2003,7 @@ dependencies = [
  "otto-storage",
  "otto-subagent",
  "otto-tool",
+ "otto-transcript",
  "otto-turn-limits",
  "otto-usage",
  "otto-workspace",
@@ -2084,6 +2087,7 @@ dependencies = [
  "otto-storage",
  "otto-subagent",
  "otto-tool",
+ "otto-transcript",
  "otto-usage",
  "otto-workspace",
  "pulldown-cmark",
@@ -2147,10 +2151,8 @@ dependencies = [
  "async-trait",
  "base64",
  "chrono",
- "regex",
  "serde",
  "serde_json",
- "sha2",
  "thiserror",
  "tokio",
  "tokio-util",
@@ -2183,6 +2185,7 @@ dependencies = [
  "otto-session",
  "otto-storage",
  "otto-tool",
+ "otto-transcript",
  "otto-workspace",
  "serde",
  "serde_json",
@@ -2272,6 +2275,7 @@ dependencies = [
  "otto-serve-protocol",
  "otto-session",
  "otto-subagent",
+ "otto-transcript",
  "otto-usage",
  "reqwest",
  "serde",
@@ -2309,6 +2313,7 @@ dependencies = [
  "otto-session",
  "otto-subagent",
  "otto-tool",
+ "otto-transcript",
  "otto-usage",
  "rcgen",
  "serde",
@@ -2402,6 +2407,7 @@ dependencies = [
  "otto-model-catalog",
  "otto-random",
  "otto-redact",
+ "otto-transcript",
  "regex",
  "reqwest",
  "serde",
@@ -2460,6 +2466,7 @@ version = "0.5.0"
 dependencies = [
  "otto-agent",
  "otto-core",
+ "otto-transcript",
  "serde",
  "serde_json",
 ]
@@ -2483,6 +2490,7 @@ dependencies = [
  "otto-random",
  "otto-redact",
  "otto-serve-protocol",
+ "otto-transcript",
  "otto-workspace",
  "serde",
  "serde_json",
@@ -2531,6 +2539,7 @@ dependencies = [
  "otto-session",
  "otto-storage",
  "otto-tool",
+ "otto-transcript",
  "otto-turn-limits",
  "otto-usage",
  "otto-workspace",
@@ -2567,6 +2576,7 @@ dependencies = [
  "otto-redact",
  "otto-sandbox",
  "otto-session",
+ "otto-transcript",
  "otto-workspace",
  "regex",
  "reqwest",
@@ -2578,6 +2588,21 @@ dependencies = [
  "tokio",
  "tokio-util",
  "url",
+]
+
+[[package]]
+name = "otto-transcript"
+version = "0.5.0"
+dependencies = [
+ "async-trait",
+ "chrono",
+ "otto-core",
+ "regex",
+ "serde",
+ "serde_json",
+ "sha2",
+ "thiserror",
+ "tokio",
 ]
 
 [[package]]

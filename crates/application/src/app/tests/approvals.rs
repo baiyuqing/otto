@@ -36,7 +36,7 @@ async fn read_approval_persists_reloads_and_denial_invalidates_the_request() {
 
 #[tokio::test]
 async fn direct_terminal_followup_is_discarded_with_a_persisted_notice_when_approval_waits() {
-    use otto_core::session::Session;
+    use otto_transcript::Session;
 
     let workspace = tempfile::tempdir().unwrap();
     let sessions = tempfile::tempdir().unwrap();
@@ -82,7 +82,7 @@ async fn direct_terminal_followup_is_discarded_with_a_persisted_notice_when_appr
 
 #[tokio::test]
 async fn a_followup_whose_step_already_ran_is_not_run_again() {
-    use otto_core::session::Session;
+    use otto_transcript::Session;
 
     let workspace = tempfile::tempdir().unwrap();
     let sessions = tempfile::tempdir().unwrap();

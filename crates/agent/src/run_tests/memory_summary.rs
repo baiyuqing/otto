@@ -3,7 +3,7 @@
 
 use super::*;
 use crate::memory_retraction::{SUMMARY_INSTRUCTIONS_HEADING, SUMMARY_INSTRUCTIONS_RULE};
-use otto_core::session::{
+use otto_transcript::{
     CompactionCheckpoint, CompactionDetails, MEMORY_RECALL_CUSTOM_TYPE, MemoryRecordRef,
     MemoryReferenceCoverage, encode_memory_recall,
 };

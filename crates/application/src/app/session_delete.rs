@@ -1,6 +1,6 @@
 //! Irreversible session removal, separate from append-only archive.
 use super::*;
-use otto_core::session::{PiError, PiErrorKind};
+use otto_transcript::{PiError, PiErrorKind};
 
 impl Controller {
     /// Permanently removes a session listed in this workspace. A current

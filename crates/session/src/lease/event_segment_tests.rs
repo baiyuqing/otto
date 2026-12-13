@@ -212,7 +212,7 @@ fn a_missing_or_empty_event_log_directory_is_not_an_error() {
 fn an_oversized_segment_is_rejected_and_left_in_place() {
     let setup = Setup::new();
     let newest = setup.write_segment(1, 1, b"");
-    let oversized = otto_core::session::MAX_SESSION_FILE_BYTES as u64 + 1;
+    let oversized = otto_transcript::MAX_SESSION_FILE_BYTES as u64 + 1;
     std::fs::OpenOptions::new()
         .write(true)
         .open(&newest)

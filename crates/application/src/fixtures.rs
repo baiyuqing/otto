@@ -101,14 +101,14 @@ pub fn register_provider(
 
 /// A session header for provider `openai-compatible` and model `test-model`
 /// in `workspace`, created now.
-pub fn header(id: impl Into<String>, workspace: impl AsRef<Path>) -> otto_core::session::Header {
-    otto_core::session::Header {
+pub fn header(id: impl Into<String>, workspace: impl AsRef<Path>) -> otto_transcript::Header {
+    otto_transcript::Header {
         id: id.into(),
         workspace: workspace.as_ref().to_string_lossy().into_owned(),
         provider: "openai-compatible".into(),
         model: "test-model".into(),
         created_at: chrono::Utc::now(),
-        ..otto_core::session::Header::default()
+        ..otto_transcript::Header::default()
     }
 }
 

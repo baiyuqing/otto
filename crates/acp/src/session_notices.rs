@@ -94,7 +94,7 @@ impl Connection {
     pub(super) fn local_command_receipts(
         &self,
         session_id: &str,
-        receipts: &[otto_core::session::local_command::LocalCommandReceipt],
+        receipts: &[otto_transcript::local_command::LocalCommandReceipt],
     ) {
         self.send(
             json!({"jsonrpc":"2.0", "method":"_otto/local_commands/update",

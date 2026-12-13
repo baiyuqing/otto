@@ -1,4 +1,4 @@
-//! Runs the `otto_core::conformance` session checks against the POSIX
+//! Runs the `otto_transcript::conformance` session checks against the POSIX
 //! `Store` and the public wrappers built on it. The private wrappers
 //! (`SharedTranscript`, the sidecar mailbox adapter) run them in their own
 //! module tests.
@@ -8,9 +8,9 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
 use otto_application::runtime::builder::{MemoryHandle, SharedSession};
-use otto_core::conformance;
-use otto_core::session::Header;
 use otto_session::Store;
+use otto_transcript::Header;
+use otto_transcript::conformance;
 
 static NEXT: AtomicUsize = AtomicUsize::new(0);
 

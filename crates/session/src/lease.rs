@@ -507,10 +507,10 @@ impl Lease {
     /// renewal without recreating a heartbeat in the removed lease directory.
     pub(crate) fn deleting<T>(
         &self,
-        action: impl FnOnce() -> Result<T, otto_core::session::PiError>,
-    ) -> Result<T, otto_core::session::PiError> {
+        action: impl FnOnce() -> Result<T, otto_transcript::PiError>,
+    ) -> Result<T, otto_transcript::PiError> {
         let _guard = self.write_lock.lock().unwrap();
-        self.check().map_err(otto_core::session::PiError::other)?;
+        self.check().map_err(otto_transcript::PiError::other)?;
         let result = action();
         if result.is_ok() {
             self.mark_released();

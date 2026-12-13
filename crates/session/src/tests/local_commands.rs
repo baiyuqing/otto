@@ -1,8 +1,8 @@
 //! Human receipt replay is independent of all message/context projections.
 use super::*;
 use crate::SessionHandle;
-use otto_core::session::Session;
-use otto_core::session::local_command::{
+use otto_transcript::Session;
+use otto_transcript::local_command::{
     LOCAL_COMMAND_CUSTOM_TYPE, LocalCommandReceipt, LocalCommandStatus,
 };
 

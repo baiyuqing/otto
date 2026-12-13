@@ -165,7 +165,7 @@ impl Local {
         &self,
         id: &str,
         workspace: &Path,
-    ) -> Result<(Vec<Message>, Vec<otto_core::session::PlanStep>), Error> {
+    ) -> Result<(Vec<Message>, Vec<otto_transcript::PlanStep>), Error> {
         let session = match self.session(id) {
             Some(session) => session,
             None => {

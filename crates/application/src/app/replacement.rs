@@ -2,7 +2,7 @@
 
 use super::lifecycle::ReplacementCommit;
 use super::*;
-use otto_core::session::PiError;
+use otto_transcript::PiError;
 
 impl Controller {
     pub(crate) fn current_runtime(&self) -> Result<Runtime, String> {
@@ -104,7 +104,7 @@ impl Controller {
         request_id: &str,
     ) -> Result<Self, String> {
         let session = builder.create_session_with_id(runtime, id)?;
-        otto_core::session::Session::append_custom(
+        otto_transcript::Session::append_custom(
             &session,
             "otto.session_command",
             &serde_json::json!({"schemaVersion":1,"command":"create","requestId":request_id})
@@ -127,7 +127,7 @@ impl Controller {
 
     pub async fn write_session_command_receipt(&self, request_id: &str) -> Result<(), String> {
         let session = self.lock().current.as_ref().ok_or(CLOSED)?.session.clone();
-        otto_core::session::Session::append_custom(
+        otto_transcript::Session::append_custom(
             &session,
             "otto.session_command",
             &serde_json::json!({"schemaVersion":1,"command":"create","requestId":request_id})

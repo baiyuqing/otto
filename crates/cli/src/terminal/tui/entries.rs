@@ -15,7 +15,7 @@ use otto_core::model::{
     Block, BlockType, EffectCertainty, Message, OperationDisposition, OperationStopReason, Role,
     Usage,
 };
-use otto_core::session::COMPACTION_CONTEXT_TYPE;
+use otto_transcript::COMPACTION_CONTEXT_TYPE;
 
 /// What one transcript entry renders as.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -529,7 +529,7 @@ mod tests;
 /// Merge independent human receipts into the display without creating Messages.
 pub(crate) fn project_local_commands(
     entries: &mut Vec<Entry>,
-    receipts: &[otto_core::session::local_command::LocalCommandReceipt],
+    receipts: &[otto_transcript::local_command::LocalCommandReceipt],
 ) {
     entries.retain(|entry| entry.kind != Some(EntryKind::LocalCommand));
     for receipt in receipts {

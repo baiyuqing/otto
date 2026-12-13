@@ -124,7 +124,7 @@ impl<P: Provider, T: ToolExecutor, S: Session> Agent<P, T, S> {
                             let replacement =
                                 RawValue::from_string(value.to_string()).expect("serialized JSON");
                             if replacement.get() != arguments.get()
-                                && block.tool_name != otto_core::session::recall::TOOL_NAME
+                                && block.tool_name != otto_transcript::recall::TOOL_NAME
                             {
                                 let audit = serde_json::json!({
                                     "version": 1,
@@ -201,7 +201,7 @@ impl<P: Provider, T: ToolExecutor, S: Session> Agent<P, T, S> {
                 .await
         };
         if self.options.hooks.is_some()
-            && block.tool_name != otto_core::session::recall::TOOL_NAME
+            && block.tool_name != otto_transcript::recall::TOOL_NAME
             && execution.outcome.effect_certainty != EffectCertainty::NotStarted
         {
             // After hooks have their own bounded cleanup budget, even after cancellation.
@@ -499,7 +499,7 @@ impl<P: Provider, T: ToolExecutor, S: Session> Agent<P, T, S> {
                     .session
                     .append_input_if_absent(&notification.id, recorded.clone())
                     .await
-                    .map(|outcome| outcome == otto_core::session::AppendOutcome::Appended);
+                    .map(|outcome| outcome == otto_transcript::AppendOutcome::Appended);
                 if matches!(outcome, Ok(true)) {
                     self.record_turn_message(recorded);
                 }
@@ -544,9 +544,9 @@ impl<P: Provider, T: ToolExecutor, S: Session> Agent<P, T, S> {
                 .any(|message| message.role == Role::Assistant);
         let notice = capabilities::notice(observed.as_ref(), &current, has_history);
         if !notice.is_empty() {
-            let message = otto_core::session::context::new_context_message(
+            let message = otto_transcript::context::new_context_message(
                 &(self.options.new_id)(),
-                otto_core::session::CAPABILITY_UPDATE_CONTEXT_TYPE,
+                otto_transcript::CAPABILITY_UPDATE_CONTEXT_TYPE,
                 true,
                 notice,
                 (self.options.now)(),
@@ -562,8 +562,8 @@ impl<P: Provider, T: ToolExecutor, S: Session> Agent<P, T, S> {
         if observed.as_ref() != Some(&current) {
             self.session
                 .append_custom(
-                    otto_core::session::CAPABILITIES_CUSTOM_TYPE,
-                    &otto_core::session::encode_capabilities(&current),
+                    otto_transcript::CAPABILITIES_CUSTOM_TYPE,
+                    &otto_transcript::encode_capabilities(&current),
                 )
                 .await
                 .map_err(|source| AgentError::Persist {
@@ -620,7 +620,7 @@ impl<P: Provider, T: ToolExecutor, S: Session> Agent<P, T, S> {
                     .session
                     .append_input_if_absent(&steering.input_id, recorded.clone())
                     .await
-                    .map(|outcome| outcome == otto_core::session::AppendOutcome::Appended);
+                    .map(|outcome| outcome == otto_transcript::AppendOutcome::Appended);
                 if matches!(outcome, Ok(true)) {
                     self.record_turn_message(recorded);
                 }

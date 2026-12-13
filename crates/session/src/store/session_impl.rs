@@ -8,7 +8,7 @@ impl Session for Store {
         Some(self.header().id)
     }
 
-    fn memory_references(&self) -> Vec<otto_core::session::TurnMemoryReferences> {
+    fn memory_references(&self) -> Vec<otto_transcript::TurnMemoryReferences> {
         let state = self.lock().expect("session mutex");
         let leaf = state.leaf_id.as_deref().unwrap_or_default();
         build_context(&state.entries, leaf)
@@ -39,10 +39,10 @@ impl Session for Store {
         &self,
         input_id: &str,
         message: Message,
-    ) -> Result<otto_core::session::AppendOutcome, SessionError> {
+    ) -> Result<otto_transcript::AppendOutcome, SessionError> {
         match Store::append_input_if_absent(self, input_id, &message) {
-            Ok(true) => Ok(otto_core::session::AppendOutcome::Appended),
-            Ok(false) => Ok(otto_core::session::AppendOutcome::AlreadyPresent),
+            Ok(true) => Ok(otto_transcript::AppendOutcome::Appended),
+            Ok(false) => Ok(otto_transcript::AppendOutcome::AlreadyPresent),
             Err(error) => Err(SessionError::Persist(error.to_string())),
         }
     }
@@ -55,7 +55,7 @@ impl Session for Store {
         Store::latest_compaction(self)
     }
 
-    fn remote_compaction(&self) -> Option<otto_core::session::RemoteCompaction> {
+    fn remote_compaction(&self) -> Option<otto_core::remote_compaction::RemoteCompaction> {
         let state = self.lock().expect("session mutex");
         let leaf = state.leaf_id.as_deref().unwrap_or_default();
         build_context(&state.entries, leaf)
@@ -75,13 +75,13 @@ impl Session for Store {
 
     async fn append_remote_compaction(
         &self,
-        checkpoint: otto_core::session::RemoteCompaction,
+        checkpoint: otto_core::remote_compaction::RemoteCompaction,
     ) -> Result<(), SessionError> {
-        let encoded = otto_core::session::encode_remote_compaction(&checkpoint)
+        let encoded = otto_transcript::encode_remote_compaction(&checkpoint)
             .map_err(|error| SessionError::Persist(error.to_string()))?;
         Store::append_custom_entry(
             self,
-            otto_core::session::REMOTE_COMPACTION_CUSTOM_TYPE,
+            otto_transcript::REMOTE_COMPACTION_CUSTOM_TYPE,
             &encoded,
         )
         .map_err(|error| SessionError::Persist(error.to_string()))
@@ -103,9 +103,9 @@ impl Session for Store {
     fn citation_sources(
         &self,
         ids: &[String],
-        inherited: &[otto_core::session::recall::SourceRef],
-        redactor: &dyn otto_core::session::recall::RecallRedaction,
-    ) -> Option<otto_core::session::recall::CitationSources> {
+        inherited: &[otto_transcript::recall::SourceRef],
+        redactor: &dyn otto_core::redaction::RecallRedaction,
+    ) -> Option<otto_transcript::recall::CitationSources> {
         self.recall_citation_sources(ids, inherited, redactor)
     }
 
@@ -127,7 +127,7 @@ impl Session for Store {
         Store::operation_ledger(self)
     }
 
-    fn observed_capabilities(&self) -> Option<otto_core::session::Capabilities> {
+    fn observed_capabilities(&self) -> Option<otto_transcript::Capabilities> {
         let state = self.lock().expect("session mutex");
         let leaf = state.leaf_id.as_deref().unwrap_or_default();
         build_context(&state.entries, leaf)
@@ -136,7 +136,7 @@ impl Session for Store {
             .observed_capabilities
     }
 
-    fn interrupted_turn(&self) -> Option<otto_core::session::InterruptedTurn> {
+    fn interrupted_turn(&self) -> Option<otto_transcript::InterruptedTurn> {
         let state = self.lock().expect("session mutex");
         let leaf = state.leaf_id.as_deref().unwrap_or_default();
         build_context(&state.entries, leaf)
@@ -190,7 +190,7 @@ impl Session for Store {
         Ok(true)
     }
 
-    fn plan(&self) -> Vec<otto_core::session::PlanStep> {
+    fn plan(&self) -> Vec<otto_transcript::PlanStep> {
         self.lock()
             .map(|state| state.plan.clone())
             .unwrap_or_default()

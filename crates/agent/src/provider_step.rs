@@ -265,12 +265,12 @@ impl<P: Provider, T: ToolExecutor, S: Session> Agent<P, T, S> {
 
     /// The capabilities a request sends: sorted, deduplicated tool names,
     /// their definition digests and the version.
-    pub(super) fn current_capabilities(&self) -> otto_core::session::Capabilities {
+    pub(super) fn current_capabilities(&self) -> otto_transcript::Capabilities {
         let definitions = self.tools.definitions();
         let mut tools: Vec<String> = definitions.iter().map(|d| d.name.clone()).collect();
         tools.sort();
         tools.dedup();
-        otto_core::session::Capabilities {
+        otto_transcript::Capabilities {
             tools,
             definitions: Some(
                 definitions

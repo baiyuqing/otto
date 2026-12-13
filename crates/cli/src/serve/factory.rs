@@ -1,7 +1,7 @@
 //! The per-session `Factory` over the workspace registry.
 
 use super::*;
-use otto_core::session::{PiError, PiErrorKind};
+use otto_transcript::{PiError, PiErrorKind};
 
 // ---- the session factory ----
 

@@ -35,7 +35,7 @@ async fn remote_compaction_logs_safe_diagnostic_metadata_without_opaque_content(
     let logger = otto_log::Logger::new(Box::new(log.clone()));
     let session = SharedSession::memory(Header::default());
     session
-        .append_remote_compaction(otto_core::session::RemoteCompaction {
+        .append_remote_compaction(otto_core::remote_compaction::RemoteCompaction {
             provider: "chatgpt".into(),
             id: "compact-1".into(),
             encrypted_content: "opaque-secret-must-not-appear".into(),
@@ -103,7 +103,7 @@ async fn a_noop_compaction_does_not_log_an_unnamed_remote_checkpoint() {
     let logger = otto_log::Logger::new(Box::new(log.clone()));
     let session = SharedSession::memory(Header::default());
     session
-        .append_remote_compaction(otto_core::session::RemoteCompaction {
+        .append_remote_compaction(otto_core::remote_compaction::RemoteCompaction {
             provider: "chatgpt".into(),
             id: String::new(),
             encrypted_content: "opaque".into(),

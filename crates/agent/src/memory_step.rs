@@ -17,8 +17,8 @@ use super::{Agent, AgentError, Event, EventSink};
 use otto_core::model::{Block, Role};
 use otto_core::operation::OperationControl;
 use otto_core::provider::Provider;
-use otto_core::session::{MemoryRecordRef, Session};
 use otto_core::tool::ToolExecutor;
+use otto_transcript::{MemoryRecordRef, Session};
 use otto_turn_limits::budget::BudgetScope;
 
 fn status_of<'a>(lifecycle: &'a [RecordLifecycle], id: &str) -> Option<&'a RecordStatus> {

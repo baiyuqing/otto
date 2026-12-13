@@ -56,10 +56,10 @@ async fn controlled_delivery_run_persists_notifies_and_closes() {
     );
     manager.attach_workspaces(&workspaces);
     let source =
-        otto_application::runtime::builder::SharedSession::memory(otto_core::session::Header {
+        otto_application::runtime::builder::SharedSession::memory(otto_transcript::Header {
             id: "source-session".into(),
             workspace: "/source".into(),
-            ..otto_core::session::Header::default()
+            ..otto_transcript::Header::default()
         });
     manager
         .bind_source_session("approval-1", source.clone())
@@ -182,10 +182,10 @@ async fn delivery_source_notification_is_once_only_and_capability_free() {
     );
     manager.attach_workspaces(&workspaces);
     let source =
-        otto_application::runtime::builder::SharedSession::memory(otto_core::session::Header {
+        otto_application::runtime::builder::SharedSession::memory(otto_transcript::Header {
             id: "source-session".into(),
             workspace: "/source".into(),
-            ..otto_core::session::Header::default()
+            ..otto_transcript::Header::default()
         });
     manager
         .bind_source_session("approval-1", source.clone())
@@ -263,10 +263,10 @@ async fn delivery_tool_factory_is_fresh_and_unadmitted_preflight_has_no_source_b
     manager.attach_workspaces(&workspaces);
     let factory = DeliveryToolFactory::new(Arc::clone(&manager));
     let source =
-        otto_application::runtime::builder::SharedSession::memory(otto_core::session::Header {
+        otto_application::runtime::builder::SharedSession::memory(otto_transcript::Header {
             id: "source-session".into(),
             workspace: "/source".into(),
-            ..otto_core::session::Header::default()
+            ..otto_transcript::Header::default()
         });
     let context = otto_application::runtime::builder::ParentToolContext {
         workspace: "/source".into(),
@@ -391,10 +391,10 @@ async fn delivery_factory_complete_controlled_flow_persists_status_notifies_and_
     manager.attach_workspaces(&workspaces);
     let factory = DeliveryToolFactory::new(Arc::clone(&manager));
     let source =
-        otto_application::runtime::builder::SharedSession::memory(otto_core::session::Header {
+        otto_application::runtime::builder::SharedSession::memory(otto_transcript::Header {
             id: "source-session".into(),
             workspace: "/source".into(),
-            ..otto_core::session::Header::default()
+            ..otto_transcript::Header::default()
         });
     let context = otto_application::runtime::builder::ParentToolContext {
         workspace: "/source".into(),
@@ -518,10 +518,10 @@ async fn delivery_start_error_releases_source_session_and_closes_registered_runt
     )
     .expect("manager");
     let source =
-        otto_application::runtime::builder::SharedSession::memory(otto_core::session::Header {
+        otto_application::runtime::builder::SharedSession::memory(otto_transcript::Header {
             id: "source-session".into(),
             workspace: "/source".into(),
-            ..otto_core::session::Header::default()
+            ..otto_transcript::Header::default()
         });
     manager
         .bind_source_session("approval-1", source)

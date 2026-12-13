@@ -45,7 +45,7 @@ pub(crate) fn open_validated(
     let (store, _) = prepared
         .activate_checked(|file, metadata| {
             let changed = || {
-                otto_core::session::PiError::invalid(
+                otto_transcript::PiError::invalid(
                     "recovery transcript changed before write admission",
                 )
             };

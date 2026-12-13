@@ -13,8 +13,8 @@ use otto_core::operation::OperationControl;
 use otto_core::provider::{
     Provider, ProviderError, ProviderSettlement, Request, Response, StreamEvent, StreamSink,
 };
-use otto_core::session::MemorySession;
 use otto_core::tool::{ToolCall, ToolExecution, ToolExecutor, ToolResult};
+use otto_transcript::MemorySession;
 use serde_json::value::RawValue;
 use tokio_util::sync::CancellationToken;
 

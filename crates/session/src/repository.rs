@@ -4,7 +4,7 @@ use std::path::Path;
 use std::sync::Arc;
 
 use otto_core::model::Message;
-use otto_core::session::{
+use otto_transcript::{
     ForkError, ForkPoint, ForkRecord, Header, ListResult, PiError, RuntimeMetadata, Session,
     SessionInfo, Snapshot, Warning,
 };
@@ -33,7 +33,7 @@ pub trait SessionHandle: Session + Send + Sync {
         Err("local command recording is unavailable for this session repository".into())
     }
     /// Human-only command observations; never part of `Session::messages`.
-    fn local_commands(&self) -> Vec<otto_core::session::local_command::LocalCommandReceipt> {
+    fn local_commands(&self) -> Vec<otto_transcript::local_command::LocalCommandReceipt> {
         Vec::new()
     }
     fn header(&self) -> Header;
@@ -51,7 +51,7 @@ pub trait SessionHandle: Session + Send + Sync {
     fn recall(
         &self,
         _query: crate::recall::Query<'_>,
-        _redactor: &dyn otto_core::session::recall::RecallRedaction,
+        _redactor: &dyn otto_core::redaction::RecallRedaction,
     ) -> crate::recall::RecallResult {
         crate::recall::RecallResult {
             limited: true,
@@ -105,7 +105,7 @@ pub trait SessionHandle: Session + Send + Sync {
         data: &'a str,
     ) -> std::pin::Pin<
         Box<
-            dyn std::future::Future<Output = Result<(), otto_core::session::SessionError>>
+            dyn std::future::Future<Output = Result<(), otto_core::session_error::SessionError>>
                 + Send
                 + 'a,
         >,
@@ -240,7 +240,7 @@ pub trait SessionRepository: Send + Sync {
     fn read_transcript(
         &self,
         path: &Path,
-    ) -> Result<(Vec<otto_core::session::PiEntry>, Vec<Message>), String> {
+    ) -> Result<(Vec<otto_transcript::PiEntry>, Vec<Message>), String> {
         crate::Store::read_entries(path).map_err(|error| error.to_string())
     }
     /// The file-name suffix of the transcripts this repository writes:

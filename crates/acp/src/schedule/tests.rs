@@ -9,8 +9,8 @@ use tokio_util::sync::CancellationToken;
 
 use super::super::Local;
 use super::*;
-use otto_core::session::Session as _;
 use otto_delivery::schedule::{Kind, NewItem, Store};
+use otto_transcript::Session as _;
 
 fn connection(
     schedule: Option<Arc<dyn otto_delivery::schedule::ScheduleStore>>,

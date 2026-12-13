@@ -9,8 +9,8 @@
 use sha2::{Digest, Sha256};
 
 use otto_core::model::ToolDefinition;
-use otto_core::session::Capabilities;
 use otto_core::tool::safe_prompt_tool_name;
+use otto_transcript::Capabilities;
 
 const USE_ONLY: &str = "Use only the tools defined in the current request. Their descriptions and the policy sections of the system prompt state how to use them.";
 

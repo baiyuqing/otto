@@ -190,7 +190,7 @@ async fn remember_command_sends_a_human_remember_to_the_plugin() {
         .map_err(|error| error.to_string());
     assert!(
         matches!(&reply, Ok(Reply::MemoryServiceResult {
-            status: otto_core::session::local_command::LocalCommandStatus::Success,
+            status: otto_transcript::local_command::LocalCommandStatus::Success,
             text,
         }) if text.contains("state=applied")),
         "{:?}",

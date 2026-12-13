@@ -195,7 +195,7 @@ impl Builder {
             tasks,
             catalog: catalogs.agent_catalog.clone(),
             parent_session: Some(Arc::new(move || {
-                otto_core::session::Session::messages(&session)
+                otto_transcript::Session::messages(&session)
             })),
             parent_fork: (!self.no_session).then(|| {
                 let storage = Arc::clone(&self.storage);

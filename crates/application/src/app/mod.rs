@@ -22,7 +22,7 @@
 /// Add read-only identity to pending transcript calls from durable facts.
 fn project_invocation_identity(
     messages: &mut [Message],
-    ledger: &otto_core::session::OperationLedger,
+    ledger: &otto_transcript::OperationLedger,
 ) {
     // Only unmatched calls need the ledger: completed calls carry
     // their precise identity in result metadata, even when provider
@@ -110,7 +110,7 @@ use otto_config::resolve::Runtime;
 use otto_core::agent_error::AgentError;
 use otto_core::inbox::NotificationKind;
 use otto_core::model::{Block, Message, Usage};
-use otto_core::session::{ListResult, RuntimeMetadata, Session};
+use otto_transcript::{ListResult, RuntimeMetadata, Session};
 use otto_turn_limits::budget::{BudgetScope, TurnBudget, WakeGate};
 use tokio_util::sync::CancellationToken;
 
@@ -171,7 +171,7 @@ pub struct ModelSummary {
 /// What a frontend may display.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Info {
-    pub local_commands: Vec<otto_core::session::local_command::LocalCommandReceipt>,
+    pub local_commands: Vec<otto_transcript::local_command::LocalCommandReceipt>,
     pub session_id: String,
     pub session_name: String,
     pub session_path: String,
@@ -197,7 +197,7 @@ pub struct Info {
     /// Where this session was forked from, when it is a fork.
     pub forked_from: Option<ForkedFrom>,
     /// The session plan in force; empty when there is none.
-    pub plan: Vec<otto_core::session::PlanStep>,
+    pub plan: Vec<otto_transcript::PlanStep>,
 }
 
 /// The session and prompt a fork was taken from.
@@ -209,8 +209,8 @@ pub struct ForkedFrom {
     pub entry_id: Option<String>,
 }
 
-impl From<otto_core::session::ForkRecord> for ForkedFrom {
-    fn from(record: otto_core::session::ForkRecord) -> Self {
+impl From<otto_transcript::ForkRecord> for ForkedFrom {
+    fn from(record: otto_transcript::ForkRecord) -> Self {
         Self {
             session_id: record.source_session_id,
             entry_id: record.source_entry_id,

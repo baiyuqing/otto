@@ -16,7 +16,7 @@
 use std::collections::HashMap;
 
 use otto_core::model::{BlockType, Message, Role};
-use otto_core::session::CompactionMetadata;
+use otto_transcript::CompactionMetadata;
 
 use super::AgentError;
 use super::context_estimate::{estimate_message, saturating_add};

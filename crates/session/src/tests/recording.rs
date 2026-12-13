@@ -121,7 +121,7 @@ fn recording_does_not_replay_masked_read_only_arguments() {
     assert!(recovery.replayable.is_empty());
     assert_eq!(recovery.repaired.len(), 1);
     assert!(
-        otto_core::session::context::pending_tool_calls(&reopened.messages())
+        otto_transcript::context::pending_tool_calls(&reopened.messages())
             .unwrap()
             .is_empty()
     );

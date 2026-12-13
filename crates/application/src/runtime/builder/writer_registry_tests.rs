@@ -3,10 +3,10 @@
 //! tests sit in `otto-application`.
 
 use super::MemoryHandle;
-use otto_core::session::Header;
 use otto_session::SessionHandle;
 use otto_session::WriterOwnership;
 use otto_session::failover::ownership::WriterRegistry;
+use otto_transcript::Header;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 

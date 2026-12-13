@@ -461,7 +461,7 @@ async fn a_retry_after_a_tool_result_does_not_execute_the_tool_again() {
     let agent = otto_agent::Agent::new(
         trusted_test_client(&server.url, static_tokens("token"), "acct-1"),
         CountingTool(calls.clone()),
-        otto_core::session::MemorySession::new(),
+        otto_transcript::MemorySession::new(),
         otto_agent::Options {
             model: "test-model".into(),
             ..Default::default()

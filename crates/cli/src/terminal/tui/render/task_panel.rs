@@ -30,8 +30,8 @@ pub(super) fn panel_row_count(visible_count: usize) -> u16 {
 
 /// The one-line plan summary above the sub-agent panel, `Plan 2/5 · <step in
 /// progress>`, or `None` with no plan.
-pub(crate) fn plan_line(steps: &[otto_core::session::PlanStep]) -> Option<String> {
-    use otto_core::session::PlanStatus;
+pub(crate) fn plan_line(steps: &[otto_transcript::PlanStep]) -> Option<String> {
+    use otto_transcript::PlanStatus;
     if steps.is_empty() {
         return None;
     }

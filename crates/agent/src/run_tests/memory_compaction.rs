@@ -2,8 +2,8 @@
 //! turns it summarizes.
 
 use super::*;
-use otto_core::session::encode_memory_recall;
-use otto_core::session::{MEMORY_RECALL_CUSTOM_TYPE, MemoryRecordRef, MemoryReferenceCoverage};
+use otto_transcript::encode_memory_recall;
+use otto_transcript::{MEMORY_RECALL_CUSTOM_TYPE, MemoryRecordRef, MemoryReferenceCoverage};
 
 fn record(id: &str, revision: &str) -> MemoryRecordRef {
     MemoryRecordRef {

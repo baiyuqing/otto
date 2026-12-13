@@ -185,7 +185,7 @@ fn the_memory_management_commands_are_removed() {
 
 #[tokio::test(flavor = "multi_thread")]
 async fn plugin_receipts_preserve_failed_unknown_and_incomplete_outcomes() {
-    use otto_core::session::local_command::LocalCommandStatus;
+    use otto_transcript::local_command::LocalCommandStatus;
     let service = Arc::new(Recorder::default());
     let controller = controller_with_service(service.clone()).await;
     for (completion, state, expected) in [
@@ -251,7 +251,7 @@ async fn failed_pending_receipt_append_prevents_plugin_execution() {
 
 #[tokio::test(flavor = "multi_thread")]
 async fn failed_terminal_receipt_append_reports_unresolved_plugin_execution() {
-    use otto_core::session::local_command::LocalCommandStatus;
+    use otto_transcript::local_command::LocalCommandStatus;
     let service = Arc::new(Recorder::default());
     let controller = controller_with_service(service.clone()).await;
     *service.close_on_remember.lock().unwrap() =
@@ -269,7 +269,7 @@ async fn failed_terminal_receipt_append_reports_unresolved_plugin_execution() {
 
 #[tokio::test(flavor = "multi_thread")]
 async fn local_commands_do_not_trigger_turn_observation_or_inherited_context() {
-    use otto_core::session::Session;
+    use otto_transcript::Session;
     let service = Arc::new(Recorder::default());
     let controller = controller_with_service(service.clone()).await;
     let controller = Arc::new(controller);

@@ -32,6 +32,7 @@ const LAYERS: &[(&str, u8)] = &[
     ("otto-storage", 0),
     ("otto-deadline", 1),
     ("otto-redact", 1),
+    ("otto-transcript", 1),
     ("otto-turn-limits", 1),
     ("otto-workspace", 1),
     ("otto-agent", 2),

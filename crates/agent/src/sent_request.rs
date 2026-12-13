@@ -4,8 +4,8 @@ use super::context_report::{SentRequest, sent_sections};
 use super::memory_message_evidence::MemoryMessageEvidence;
 use super::{Agent, Arc};
 use otto_core::provider::{Provider, Request};
-use otto_core::session::Session;
 use otto_core::tool::ToolExecutor;
+use otto_transcript::Session;
 
 impl<P: Provider, T: ToolExecutor, S: Session> Agent<P, T, S> {
     /// Publish the guarded request as the last sent request.

@@ -63,8 +63,8 @@ pub(super) struct SessionWire {
     #[serde(skip_serializing_if = "Option::is_none")]
     forked_from: Option<app::ForkedFrom>,
     #[serde(skip_serializing_if = "Vec::is_empty")]
-    plan: Vec<otto_core::session::PlanStep>,
-    local_commands: Vec<otto_core::session::local_command::LocalCommandReceipt>,
+    plan: Vec<otto_transcript::PlanStep>,
+    local_commands: Vec<otto_transcript::local_command::LocalCommandReceipt>,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -209,7 +209,7 @@ pub(super) async fn create_session(State(server): State<Arc<Server>>, body: Byte
                 && session.ctrl.history().is_empty()
                 && session
                     .ctrl
-                    .session_custom_data(otto_core::session::FORK_CUSTOM_TYPE)
+                    .session_custom_data(otto_transcript::FORK_CUSTOM_TYPE)
                     .is_none()
             {
                 // A crash after the header write but before the receipt can
@@ -540,8 +540,8 @@ pub(super) async fn fork_session(
         if let Some(open) = existing {
             let record = open
                 .ctrl
-                .session_custom_data(otto_core::session::FORK_CUSTOM_TYPE)
-                .and_then(|raw| otto_core::session::decode_fork_record(&raw));
+                .session_custom_data(otto_transcript::FORK_CUSTOM_TYPE)
+                .and_then(|raw| otto_transcript::decode_fork_record(&raw));
             return match record {
                 Some(record)
                     if record.request_id.as_deref() == Some(request_id)

@@ -25,8 +25,7 @@ impl Store {
         custom_type: &str,
         data: &str,
     ) -> Result<(), PiError> {
-        if custom_type == OPERATION_CUSTOM_TYPE
-            || custom_type == otto_core::session::PLAN_CUSTOM_TYPE
+        if custom_type == OPERATION_CUSTOM_TYPE || custom_type == otto_transcript::PLAN_CUSTOM_TYPE
         {
             return Err(PiError::invalid(format!(
                 "custom type {custom_type} cannot be deferred until the session file is created"

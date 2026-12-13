@@ -26,12 +26,13 @@ use otto_core::operation::OperationControl;
 use otto_core::provider::{
     Provider, ProviderError, ProviderSettlement, Request, RequestSizer, StreamSink,
 };
-use otto_core::session::{
-    CURRENT_VERSION, CompactionCheckpoint, CompactionMetadata, Header, MemorySession,
-    RuntimeMetadata, Session, SessionError, Snapshot,
-};
+use otto_core::session_error::SessionError;
 use otto_core::tool::ToolExecutor;
 use otto_redact::redactor::Redactor;
+use otto_transcript::{
+    CURRENT_VERSION, CompactionCheckpoint, CompactionMetadata, Header, MemorySession,
+    RuntimeMetadata, Session, Snapshot,
+};
 use otto_turn_limits::budget::BudgetScope;
 use otto_turn_limits::progress::ProgressPolicy;
 use tokio_util::sync::CancellationToken;
@@ -116,7 +117,7 @@ pub struct RuntimeInfo {
 }
 
 /// A transcript that is never written to disk. It is what `--no-session`
-/// selects; `otto_core::session::MemorySession` carries the transcript and this
+/// selects; `otto_transcript::MemorySession` carries the transcript and this
 /// wrapper carries the header and the name.
 pub struct MemoryHandle {
     inner: MemorySession,
@@ -129,7 +130,7 @@ struct MemoryState {
     name: String,
     custom_data: HashMap<String, String>,
     input_submission_events: Vec<String>,
-    local_commands: Vec<otto_core::session::local_command::LocalCommandReceipt>,
+    local_commands: Vec<otto_transcript::local_command::LocalCommandReceipt>,
 }
 
 /// A session shared by the agent and the frontend: a cloneable handle to one

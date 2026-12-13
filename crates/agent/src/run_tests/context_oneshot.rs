@@ -119,7 +119,7 @@ async fn prompt_parts_that_do_not_match_the_prompt_fall_back_to_one_part() {
 
 #[test]
 fn a_compaction_summary_and_mcp_tools_get_their_own_sections() {
-    use otto_core::session::COMPACTION_CONTEXT_TYPE;
+    use otto_transcript::COMPACTION_CONTEXT_TYPE;
     let request = Request {
         cache_key: String::new(),
         cache_boundaries: Vec::new(),

@@ -477,7 +477,7 @@ fn encode_object(members: Vec<(String, String)>) -> String {
     encoded
 }
 
-impl otto_core::session::recall::RecallRedaction for Redactor {
+impl otto_core::redaction::RecallRedaction for Redactor {
     fn allows_dynamic_content(&self) -> bool {
         Redactor::allows_dynamic_content(self)
     }

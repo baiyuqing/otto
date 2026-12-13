@@ -705,9 +705,9 @@ async fn append_task_custom(
     transcript: &Transcript,
     custom_type: &str,
     data: &impl Serialize,
-) -> Result<(), otto_core::session::SessionError> {
+) -> Result<(), otto_core::session_error::SessionError> {
     let json = serde_json::to_string(data)
-        .map_err(|error| otto_core::session::SessionError::Persist(error.to_string()))?;
+        .map_err(|error| otto_core::session_error::SessionError::Persist(error.to_string()))?;
     transcript.append_custom(custom_type, &json).await
 }
 

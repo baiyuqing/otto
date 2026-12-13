@@ -210,7 +210,7 @@ impl Controller {
                     .await?;
                 return Ok(());
             }
-            if otto_core::session::Session::has_input(runner.session(), &followup.input_id) {
+            if otto_transcript::Session::has_input(runner.session(), &followup.input_id) {
                 // Its step ran before an interruption kept it journaled.
                 task_run.followup_done(&followup);
                 continue;
@@ -305,7 +305,7 @@ impl Controller {
     pub(crate) fn resumable_interrupted_turn(&self) -> bool {
         let state = self.lock();
         state.current.as_ref().is_some_and(|current| {
-            otto_core::session::Session::interrupted_turn(&current.session)
+            otto_transcript::Session::interrupted_turn(&current.session)
                 .is_some_and(|turn| !turn.resume_exhausted())
         })
     }

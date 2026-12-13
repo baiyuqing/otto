@@ -4,7 +4,7 @@ use super::memory::live::{LiveRecall, RecallOutcome, RecallSink};
 use super::step_control::StepControl;
 use super::*;
 use otto_core::budget::HolderHandle;
-use otto_core::session::{MEMORY_RECALL_CUSTOM_TYPE, encode_memory_recall};
+use otto_transcript::{MEMORY_RECALL_CUSTOM_TYPE, encode_memory_recall};
 
 impl<P: Provider, T: ToolExecutor, S: Session> Agent<P, T, S> {
     /// Runs one turn: appends `user_text`, then alternates provider calls and

@@ -5,8 +5,8 @@ use otto_core::model::Block;
 #[test]
 fn checkpoint_hints_only_replace_same_scope_and_rebuild_from_validated_sources() {
     use super::super::summary_details::strip_compaction_blocks;
-    use otto_core::session::recall::{Claim, ClaimKind, SourceRef};
     use otto_redact::redactor::Redactor;
+    use otto_transcript::recall::{Claim, ClaimKind, SourceRef};
     let old = SourceRef::for_entry("fixture", "old");
     let fresh = SourceRef::for_entry("fixture", "new");
     let make = |scope: &str, text: &str, src: &SourceRef| Claim {

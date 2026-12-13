@@ -140,11 +140,11 @@ async fn remote_compaction_accepts_a_streamed_reasoning_summary() {
 async fn a_remote_tail_usage_anchors_the_estimate_after_an_older_local_checkpoint() {
     let session = seeded_session_with_echo_capabilities().await;
     session
-        .append_compaction(otto_core::session::CompactionCheckpoint {
+        .append_compaction(otto_transcript::CompactionCheckpoint {
             summary: "local summary".into(),
             first_kept_entry_id: "u2".into(),
             created_at: clock(),
-            ..otto_core::session::CompactionCheckpoint::default()
+            ..otto_transcript::CompactionCheckpoint::default()
         })
         .await
         .expect("local checkpoint");

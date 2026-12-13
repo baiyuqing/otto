@@ -24,10 +24,10 @@ use std::collections::{HashMap, HashSet};
 use serde::{Deserialize, Serialize};
 
 use otto_core::model::{Message, Role};
-use otto_core::session::compaction::compaction_aware_path;
-use otto_core::session::context::pi_entry_to_context_messages;
-use otto_core::session::pi::PiEntry;
-use otto_core::session::{PiError, active_context_path, index_context_entries};
+use otto_transcript::compaction::compaction_aware_path;
+use otto_transcript::context::pi_entry_to_context_messages;
+use otto_transcript::pi::PiEntry;
+use otto_transcript::{PiError, active_context_path, index_context_entries};
 
 use super::context_estimate::estimate_message;
 use super::context_report::{ContextSection, SectionKind, message_label, message_text};

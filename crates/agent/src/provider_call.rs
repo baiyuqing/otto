@@ -6,7 +6,7 @@ use chrono::{DateTime, Utc};
 
 use otto_core::model::{OperationId, Role};
 use otto_core::provider::{ProviderSettlement, Request, StreamEvent};
-use otto_core::session::{
+use otto_transcript::{
     PROVIDER_CALL_CUSTOM_TYPE, PROVIDER_CALL_SCHEMA_VERSION, ProviderCallKind, ProviderCallRecord,
     ProviderRetryRecord, RequestEstimate, Session,
 };

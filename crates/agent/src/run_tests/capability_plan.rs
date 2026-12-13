@@ -14,7 +14,7 @@ async fn session_with_record(tools: &str) -> MemorySession {
     let session = MemorySession::new();
     session
         .append_custom(
-            otto_core::session::CAPABILITIES_CUSTOM_TYPE,
+            otto_transcript::CAPABILITIES_CUSTOM_TYPE,
             &format!(r#"{{"tools":{tools}}}"#),
         )
         .await
@@ -25,9 +25,7 @@ async fn session_with_record(tools: &str) -> MemorySession {
 fn notices(messages: &[Message]) -> Vec<&Message> {
     messages
         .iter()
-        .filter(|message| {
-            message.context_type == otto_core::session::CAPABILITY_UPDATE_CONTEXT_TYPE
-        })
+        .filter(|message| message.context_type == otto_transcript::CAPABILITY_UPDATE_CONTEXT_TYPE)
         .collect()
 }
 
@@ -178,9 +176,9 @@ async fn a_summarized_notice_is_carried_in_the_capability_updates_block() {
     // A matching record, so the run between the compactions adds no notice.
     let session = session_with_record(r#"["echo"]"#).await;
     session
-        .append(otto_core::session::context::new_context_message(
+        .append(otto_transcript::context::new_context_message(
             "n0",
-            otto_core::session::CAPABILITY_UPDATE_CONTEXT_TYPE,
+            otto_transcript::CAPABILITY_UPDATE_CONTEXT_TYPE,
             true,
             "<runtime_capability_update>\nAdded: agent\n</runtime_capability_update>".into(),
             clock(),
@@ -242,51 +240,51 @@ struct SharedMemory(Arc<MemorySession>);
 
 #[async_trait::async_trait]
 impl Session for SharedMemory {
-    fn memory_references(&self) -> Vec<otto_core::session::TurnMemoryReferences> {
+    fn memory_references(&self) -> Vec<otto_transcript::TurnMemoryReferences> {
         self.0.memory_references()
     }
 
     fn messages(&self) -> Vec<Message> {
         self.0.messages()
     }
-    async fn append(&self, message: Message) -> Result<(), otto_core::session::SessionError> {
+    async fn append(&self, message: Message) -> Result<(), otto_core::session_error::SessionError> {
         self.0.append(message).await
     }
-    fn latest_compaction(&self) -> Option<otto_core::session::CompactionMetadata> {
+    fn latest_compaction(&self) -> Option<otto_transcript::CompactionMetadata> {
         self.0.latest_compaction()
     }
     async fn append_compaction(
         &self,
-        checkpoint: otto_core::session::CompactionCheckpoint,
-    ) -> Result<otto_core::session::CompactionMetadata, otto_core::session::SessionError> {
+        checkpoint: otto_transcript::CompactionCheckpoint,
+    ) -> Result<otto_transcript::CompactionMetadata, otto_core::session_error::SessionError> {
         self.0.append_compaction(checkpoint).await
     }
     async fn append_operation_fact(
         &self,
-        fact: otto_core::session::OperationFact,
-    ) -> Result<(), otto_core::session::SessionError> {
+        fact: otto_transcript::OperationFact,
+    ) -> Result<(), otto_core::session_error::SessionError> {
         self.0.append_operation_fact(fact).await
     }
-    fn operation_history(&self) -> Vec<otto_core::session::OperationFact> {
+    fn operation_history(&self) -> Vec<otto_transcript::OperationFact> {
         self.0.operation_history()
     }
-    fn operation_ledger(&self) -> otto_core::session::OperationLedger {
+    fn operation_ledger(&self) -> otto_transcript::OperationLedger {
         self.0.operation_ledger()
     }
-    fn observed_capabilities(&self) -> Option<otto_core::session::Capabilities> {
+    fn observed_capabilities(&self) -> Option<otto_transcript::Capabilities> {
         self.0.observed_capabilities()
     }
-    fn interrupted_turn(&self) -> Option<otto_core::session::InterruptedTurn> {
+    fn interrupted_turn(&self) -> Option<otto_transcript::InterruptedTurn> {
         self.0.interrupted_turn()
     }
-    fn plan(&self) -> Vec<otto_core::session::PlanStep> {
+    fn plan(&self) -> Vec<otto_transcript::PlanStep> {
         self.0.plan()
     }
     async fn append_input_if_absent(
         &self,
         input_id: &str,
         message: Message,
-    ) -> Result<otto_core::session::AppendOutcome, otto_core::session::SessionError> {
+    ) -> Result<otto_transcript::AppendOutcome, otto_core::session_error::SessionError> {
         self.0.append_input_if_absent(input_id, message).await
     }
     fn has_input(&self, input_id: &str) -> bool {
@@ -296,7 +294,7 @@ impl Session for SharedMemory {
         &self,
         custom_type: &str,
         data: &str,
-    ) -> Result<(), otto_core::session::SessionError> {
+    ) -> Result<(), otto_core::session_error::SessionError> {
         self.0.append_custom(custom_type, data).await
     }
 }
@@ -317,15 +315,15 @@ impl ToolExecutor for PlanWriter {
     ) -> otto_core::tool::ToolExecution {
         #[derive(serde::Deserialize)]
         struct Args {
-            steps: Vec<otto_core::session::PlanStep>,
+            steps: Vec<otto_transcript::PlanStep>,
         }
         let steps = serde_json::from_str::<Args>(call.arguments.get())
             .expect("steps")
             .steps;
         self.0
             .append_custom(
-                otto_core::session::PLAN_CUSTOM_TYPE,
-                &otto_core::session::encode_plan(&steps),
+                otto_transcript::PLAN_CUSTOM_TYPE,
+                &otto_transcript::encode_plan(&steps),
             )
             .await
             .expect("plan");

@@ -10,12 +10,12 @@ use otto_agent::{Agent, Options};
 use otto_application::fixtures::scripted_provider::{NoTools, Script, serve_trusted, text_reply};
 use otto_application::runtime::builder::{SessionHandle, SharedSession};
 use otto_core::model::{Block, FinishReason, Message, Role};
-use otto_core::session::{
+use otto_provider::openaicompat;
+use otto_session::Store;
+use otto_transcript::{
     CompactionCheckpoint, CompactionDetails, MemoryRecordRef, MemoryReferenceCoverage, Session,
     encode_memory_recall,
 };
-use otto_provider::openaicompat;
-use otto_session::Store;
 use tokio_util::sync::CancellationToken;
 
 const RECORD_TEXT_MARKER: &str = "MARKER-7f3a-record-text";

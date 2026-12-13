@@ -37,6 +37,7 @@ tokio = { workspace = true, features = ["rt-multi-thread", "macros", "io-util", 
 tokio-util.workspace = true
 
 [dev-dependencies]
+otto-transcript.workspace = true
 # Loopback origin servers for the client tests.
 otto-faults.workspace = true
 # `Agent` over the ChatGPT client in the retry tests.

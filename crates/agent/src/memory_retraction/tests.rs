@@ -301,11 +301,11 @@ fn notices_are_ordered_by_id() {
 fn latest_checkpoint(
     records: Vec<MemoryRecordRef>,
     retracted: Vec<MemoryRecordRef>,
-    coverage: otto_core::session::MemoryReferenceCoverage,
-) -> otto_core::session::CompactionMetadata {
-    otto_core::session::CompactionMetadata {
+    coverage: otto_transcript::MemoryReferenceCoverage,
+) -> otto_transcript::CompactionMetadata {
+    otto_transcript::CompactionMetadata {
         id: "compaction-1".into(),
-        details: otto_core::session::CompactionDetails {
+        details: otto_transcript::CompactionDetails {
             memory_records: records,
             memory_retracted: retracted,
             memory_coverage: coverage,
@@ -334,7 +334,7 @@ fn a_summary_notice_is_selected_per_retired_record_of_the_checkpoint() {
             reference("rec-d", Some("1")),
         ],
         Vec::new(),
-        otto_core::session::MemoryReferenceCoverage::Complete,
+        otto_transcript::MemoryReferenceCoverage::Complete,
     );
     let notices = select_summary_notices(
         Some(&latest),
@@ -363,7 +363,7 @@ fn records_in_memory_retracted_are_skipped() {
     let latest = latest_checkpoint(
         vec![reference("rec-a", Some("3")), reference("rec-b", Some("1"))],
         vec![reference("rec-a", Some("3"))],
-        otto_core::session::MemoryReferenceCoverage::Complete,
+        otto_transcript::MemoryReferenceCoverage::Complete,
     );
     let notices = select_summary_notices(
         Some(&latest),
@@ -391,7 +391,7 @@ fn unknown_coverage_gives_a_line_only_with_a_record_notice() {
     let latest = latest_checkpoint(
         Vec::new(),
         Vec::new(),
-        otto_core::session::MemoryReferenceCoverage::Unknown,
+        otto_transcript::MemoryReferenceCoverage::Unknown,
     );
     assert_eq!(select_summary_notices(Some(&latest), false, &[], &[]), []);
     assert_eq!(
@@ -507,7 +507,7 @@ fn summary_instructions_render_heading_lines_and_rule() {
 // duplicate or leaves the result unsorted.
 #[test]
 fn retracted_union_merges_sorts_and_deduplicates() {
-    let previous = otto_core::session::CompactionDetails {
+    let previous = otto_transcript::CompactionDetails {
         memory_retracted: vec![reference("rec-b", Some("1")), reference("rec-a", Some("3"))],
         ..Default::default()
     };

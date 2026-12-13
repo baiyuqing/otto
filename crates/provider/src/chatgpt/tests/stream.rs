@@ -114,7 +114,7 @@ async fn returns_the_requested_remote_compaction() {
 
     assert_eq!(
         settlement.result.unwrap().remote_compaction,
-        Some(otto_core::session::RemoteCompaction {
+        Some(otto_core::remote_compaction::RemoteCompaction {
             provider: "chatgpt".into(),
             id: "cmp_1".into(),
             encrypted_content: "opaque".into(),

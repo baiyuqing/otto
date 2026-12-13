@@ -1,7 +1,7 @@
 //! Session rename, replacement, listing, resume, fork and archive.
 
 use super::*;
-use otto_core::session::{PiError, PiErrorKind};
+use otto_transcript::{PiError, PiErrorKind};
 
 impl Controller {
     pub fn rename_session(&self, name: &str) -> Result<(), String> {
@@ -161,7 +161,7 @@ impl Controller {
 
     /// The places the current session can be forked, oldest first. A session
     /// with no file yet has none.
-    pub fn fork_points(&self) -> Result<Vec<otto_core::session::ForkPoint>, String> {
+    pub fn fork_points(&self) -> Result<Vec<otto_transcript::ForkPoint>, String> {
         let path = {
             let state = self.lock();
             if state.is_closed() {
@@ -221,10 +221,10 @@ impl Controller {
             self.builder.fork_session_file(&path, before)
         })
         .map_err(|error| match error {
-            otto_core::session::ForkError::InvalidPoint(_) => {
+            otto_transcript::ForkError::InvalidPoint(_) => {
                 ForkFailure::InvalidPoint(error.to_string())
             }
-            otto_core::session::ForkError::Session(error) => {
+            otto_transcript::ForkError::Session(error) => {
                 ForkFailure::Failed(self.builder.redact_error(&error.to_string(), None))
             }
         })

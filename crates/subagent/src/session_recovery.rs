@@ -332,8 +332,8 @@ mod tests {
     use super::*;
     use otto_core::inbox::Inbox;
     use otto_core::model::{Block, FinishReason};
-    use otto_core::session::turn::MAX_AUTOMATIC_RESUMES;
     use otto_session::lease;
+    use otto_transcript::turn::MAX_AUTOMATIC_RESUMES;
 
     fn takeover(repaired: Vec<UnansweredCall>) -> Recovery {
         Recovery {
@@ -353,7 +353,7 @@ mod tests {
             cause: RecoveryCause::ProcessLost,
             repaired: Vec::new(),
             replayable: Vec::new(),
-            interrupted_turn: attempt.map(|attempt| otto_core::session::InterruptedTurn {
+            interrupted_turn: attempt.map(|attempt| otto_transcript::InterruptedTurn {
                 turn_id: "op_turn".to_string(),
                 attempt,
             }),

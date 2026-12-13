@@ -15,8 +15,9 @@ use otto_core::provider::{
     ContextOverflowError, Provider, ProviderCapabilities, ProviderError, ProviderSettlement,
     RemoteCompactionSupport, Request, RequestSizer, Response, StreamEvent, StreamSink,
 };
-use otto_core::session::{MemorySession, RemoteCompaction, Session};
+use otto_core::remote_compaction::RemoteCompaction;
 use otto_core::tool::{ToolExecutor, ToolResult};
+use otto_transcript::{MemorySession, Session};
 
 use super::context_report::SectionKind;
 use super::memory::{

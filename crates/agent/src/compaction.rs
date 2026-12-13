@@ -24,8 +24,8 @@ use otto_core::model::combine_compaction_usage;
 use otto_core::model::{BlockType, Message, Role, ToolDefinition, Usage};
 use otto_core::operation::OperationControl;
 use otto_core::provider::{Provider, RemoteCompactionSupport, Request};
-use otto_core::session::{CompactionCheckpoint, CompactionDetails, CompactionMetadata, Session};
 use otto_core::tool::ToolExecutor;
+use otto_transcript::{CompactionCheckpoint, CompactionDetails, CompactionMetadata, Session};
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 
 use tokio_util::sync::CancellationToken;
@@ -171,7 +171,7 @@ impl<P: Provider, T: ToolExecutor, S: Session> Agent<P, T, S> {
         }
         for block in messages.iter_mut().flat_map(|message| &mut message.blocks) {
             if block.block_type == BlockType::ToolResult
-                && block.tool_name == otto_core::session::recall::TOOL_NAME
+                && block.tool_name == otto_transcript::recall::TOOL_NAME
             {
                 block.text = "Historical session recall output omitted.".into();
             }

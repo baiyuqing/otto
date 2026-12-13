@@ -6,7 +6,7 @@
 //! rewrites it.
 
 use crate::provider::ProviderError;
-use crate::session::SessionError;
+use crate::session_error::SessionError;
 
 /// Why a turn stopped early.
 ///

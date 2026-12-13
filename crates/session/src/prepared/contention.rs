@@ -1,6 +1,6 @@
 //! Preserve native ownership failures across the session repository boundary.
 use crate::lease::AcquireError;
-use otto_core::session::{PiError, PiErrorKind};
+use otto_transcript::{PiError, PiErrorKind};
 
 pub(super) fn lock_error(error: std::io::Error) -> PiError {
     let kind = if error.kind() == std::io::ErrorKind::WouldBlock {

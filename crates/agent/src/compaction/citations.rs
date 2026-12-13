@@ -1,7 +1,7 @@
 //! Optional local evidence annotations. Ordinary summaries remain valid.
 
 use super::*;
-use otto_core::session::recall::{CitationSources, Claim, MAX_CLAIMS, SourceRef};
+use otto_transcript::recall::{CitationSources, Claim, MAX_CLAIMS, SourceRef};
 use std::collections::BTreeSet;
 
 /// A dedicated final one-line JSON trailer preserves the existing free-text

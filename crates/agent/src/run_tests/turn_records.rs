@@ -8,60 +8,60 @@ use super::*;
 #[derive(Default)]
 pub(super) struct TurnRecordingSession {
     pub(super) inner: MemorySession,
-    pub(super) turns: Mutex<Vec<otto_core::session::TurnRecord>>,
-    pub(super) calls: Mutex<Vec<otto_core::session::ProviderCallRecord>>,
+    pub(super) turns: Mutex<Vec<otto_transcript::TurnRecord>>,
+    pub(super) calls: Mutex<Vec<otto_transcript::ProviderCallRecord>>,
     /// Every custom record as `(customType, data)`, in append order.
     pub(super) customs: Mutex<Vec<(String, String)>>,
 }
 
 impl TurnRecordingSession {
-    fn turns(&self) -> Vec<otto_core::session::TurnRecord> {
+    fn turns(&self) -> Vec<otto_transcript::TurnRecord> {
         self.turns.lock().expect("turns").clone()
     }
 
-    pub(super) fn calls(&self) -> Vec<otto_core::session::ProviderCallRecord> {
+    pub(super) fn calls(&self) -> Vec<otto_transcript::ProviderCallRecord> {
         self.calls.lock().expect("calls").clone()
     }
 }
 
 #[async_trait::async_trait]
 impl Session for TurnRecordingSession {
-    fn memory_references(&self) -> Vec<otto_core::session::TurnMemoryReferences> {
+    fn memory_references(&self) -> Vec<otto_transcript::TurnMemoryReferences> {
         self.inner.memory_references()
     }
 
     fn messages(&self) -> Vec<Message> {
         self.inner.messages()
     }
-    async fn append(&self, message: Message) -> Result<(), otto_core::session::SessionError> {
+    async fn append(&self, message: Message) -> Result<(), otto_core::session_error::SessionError> {
         self.inner.append(message).await
     }
-    fn latest_compaction(&self) -> Option<otto_core::session::CompactionMetadata> {
+    fn latest_compaction(&self) -> Option<otto_transcript::CompactionMetadata> {
         self.inner.latest_compaction()
     }
     async fn append_compaction(
         &self,
-        checkpoint: otto_core::session::CompactionCheckpoint,
-    ) -> Result<otto_core::session::CompactionMetadata, otto_core::session::SessionError> {
+        checkpoint: otto_transcript::CompactionCheckpoint,
+    ) -> Result<otto_transcript::CompactionMetadata, otto_core::session_error::SessionError> {
         self.inner.append_compaction(checkpoint).await
     }
     async fn append_operation_fact(
         &self,
-        fact: otto_core::session::OperationFact,
-    ) -> Result<(), otto_core::session::SessionError> {
+        fact: otto_transcript::OperationFact,
+    ) -> Result<(), otto_core::session_error::SessionError> {
         self.inner.append_operation_fact(fact).await
     }
-    fn operation_ledger(&self) -> otto_core::session::OperationLedger {
+    fn operation_ledger(&self) -> otto_transcript::OperationLedger {
         self.inner.operation_ledger()
     }
-    fn observed_capabilities(&self) -> Option<otto_core::session::Capabilities> {
+    fn observed_capabilities(&self) -> Option<otto_transcript::Capabilities> {
         self.inner.observed_capabilities()
     }
-    fn interrupted_turn(&self) -> Option<otto_core::session::InterruptedTurn> {
+    fn interrupted_turn(&self) -> Option<otto_transcript::InterruptedTurn> {
         self.inner.interrupted_turn()
     }
 
-    fn plan(&self) -> Vec<otto_core::session::PlanStep> {
+    fn plan(&self) -> Vec<otto_transcript::PlanStep> {
         self.inner.plan()
     }
 
@@ -69,7 +69,7 @@ impl Session for TurnRecordingSession {
         &self,
         input_id: &str,
         message: otto_core::model::Message,
-    ) -> Result<otto_core::session::AppendOutcome, otto_core::session::SessionError> {
+    ) -> Result<otto_transcript::AppendOutcome, otto_core::session_error::SessionError> {
         self.inner.append_input_if_absent(input_id, message).await
     }
 
@@ -80,20 +80,20 @@ impl Session for TurnRecordingSession {
         &self,
         custom_type: &str,
         data: &str,
-    ) -> Result<(), otto_core::session::SessionError> {
+    ) -> Result<(), otto_core::session_error::SessionError> {
         self.customs
             .lock()
             .expect("customs")
             .push((custom_type.to_owned(), data.to_owned()));
-        if custom_type == otto_core::session::TURN_CUSTOM_TYPE {
+        if custom_type == otto_transcript::TURN_CUSTOM_TYPE {
             self.turns
                 .lock()
                 .expect("turns")
-                .push(otto_core::session::decode_turn_record(data).expect("valid turn record"));
+                .push(otto_transcript::decode_turn_record(data).expect("valid turn record"));
         }
-        if custom_type == otto_core::session::PROVIDER_CALL_CUSTOM_TYPE {
+        if custom_type == otto_transcript::PROVIDER_CALL_CUSTOM_TYPE {
             self.calls.lock().expect("calls").push(
-                otto_core::session::decode_provider_call(data).expect("valid provider call record"),
+                otto_transcript::decode_provider_call(data).expect("valid provider call record"),
             );
         }
         self.inner.append_custom(custom_type, data).await
@@ -101,10 +101,10 @@ impl Session for TurnRecordingSession {
 }
 
 fn started_trigger(
-    record: &otto_core::session::TurnRecord,
-) -> (otto_core::session::TurnTrigger, u32, Option<String>) {
+    record: &otto_transcript::TurnRecord,
+) -> (otto_transcript::TurnTrigger, u32, Option<String>) {
     match record {
-        otto_core::session::TurnRecord::Started {
+        otto_transcript::TurnRecord::Started {
             trigger,
             attempt,
             resumes,
@@ -114,16 +114,16 @@ fn started_trigger(
     }
 }
 
-fn ended_outcome(record: &otto_core::session::TurnRecord) -> otto_core::session::TurnOutcome {
+fn ended_outcome(record: &otto_transcript::TurnRecord) -> otto_transcript::TurnOutcome {
     match record {
-        otto_core::session::TurnRecord::Ended { outcome, .. } => *outcome,
+        otto_transcript::TurnRecord::Ended { outcome, .. } => *outcome,
         other => panic!("expected an end record, got {other:?}"),
     }
 }
 
 #[tokio::test]
 async fn every_turn_writes_a_start_and_a_matching_end() {
-    use otto_core::session::{TurnOutcome, TurnTrigger};
+    use otto_transcript::{TurnOutcome, TurnTrigger};
     let provider = FakeProvider::new(vec![
         Turn::text("ok"),
         Turn {
@@ -168,8 +168,8 @@ async fn every_turn_writes_a_start_and_a_matching_end() {
         );
         assert_eq!(ended_outcome(&turns[index * 2 + 1]), outcome);
     }
-    let ended_error = |record: &otto_core::session::TurnRecord| match record {
-        otto_core::session::TurnRecord::Ended { error, .. } => error.clone(),
+    let ended_error = |record: &otto_transcript::TurnRecord| match record {
+        otto_transcript::TurnRecord::Ended { error, .. } => error.clone(),
         other => panic!("expected an end record, got {other:?}"),
     };
     assert_eq!(ended_error(&turns[1]), None);
@@ -189,10 +189,10 @@ async fn interrupted_session() -> TurnRecordingSession {
     session
         .inner
         .append_custom(
-            otto_core::session::TURN_CUSTOM_TYPE,
-            &otto_core::session::encode_turn_record(&otto_core::session::TurnRecord::started(
+            otto_transcript::TURN_CUSTOM_TYPE,
+            &otto_transcript::encode_turn_record(&otto_transcript::TurnRecord::started(
                 "op_old",
-                otto_core::session::TurnTrigger::User,
+                otto_transcript::TurnTrigger::User,
                 1,
                 None,
             )),
@@ -204,7 +204,7 @@ async fn interrupted_session() -> TurnRecordingSession {
 
 #[tokio::test]
 async fn a_wake_turn_after_an_interrupted_turn_is_its_recovery() {
-    use otto_core::session::TurnTrigger;
+    use otto_transcript::TurnTrigger;
     let inbox = Arc::new(Inbox::default());
     inbox.push(Notification {
         kind: Some(NotificationKind::Message),
@@ -234,7 +234,7 @@ async fn a_wake_turn_after_an_interrupted_turn_is_its_recovery() {
 
 #[tokio::test]
 async fn a_prompt_after_an_interrupted_turn_starts_a_new_chain() {
-    use otto_core::session::TurnTrigger;
+    use otto_transcript::TurnTrigger;
     let agent = Agent::new(
         FakeProvider::new(vec![Turn::text("ok")]),
         EchoExecutor::default(),

@@ -69,10 +69,10 @@ async fn delivery_factory_preflight_and_apply_bind_source_before_effect_capabili
     manager.attach_workspaces(&workspaces);
     let factory = DeliveryToolFactory::new(Arc::clone(&manager));
     let source =
-        otto_application::runtime::builder::SharedSession::memory(otto_core::session::Header {
+        otto_application::runtime::builder::SharedSession::memory(otto_transcript::Header {
             id: "source-session".into(),
             workspace: "/source".into(),
-            ..otto_core::session::Header::default()
+            ..otto_transcript::Header::default()
         });
     let context = otto_application::runtime::builder::ParentToolContext {
         workspace: "/source".into(),
@@ -140,10 +140,10 @@ async fn delivery_manager_owns_private_receipts_status_and_shutdown() {
     .expect("manager");
     manager.attach_workspaces(&workspaces);
     let source =
-        otto_application::runtime::builder::SharedSession::memory(otto_core::session::Header {
+        otto_application::runtime::builder::SharedSession::memory(otto_transcript::Header {
             id: "source-session".into(),
             workspace: "/source".into(),
-            ..otto_core::session::Header::default()
+            ..otto_transcript::Header::default()
         });
     manager
         .bind_source_session("approval-1", source)

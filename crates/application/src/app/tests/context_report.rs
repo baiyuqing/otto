@@ -3,7 +3,7 @@
 
 use otto_agent::context_exclusion::ExclusionReason;
 use otto_core::model::{Block, FinishReason, Message, Role};
-use otto_core::session::{CompactionCheckpoint, CompactionDetails, Session};
+use otto_transcript::{CompactionCheckpoint, CompactionDetails, Session};
 
 use super::*;
 use crate::runtime::builder::SharedSession;
@@ -100,7 +100,7 @@ async fn a_session_without_a_file_has_no_comparison() {
     let sessions = tempfile::tempdir().expect("sessions");
     let builder = builder(workspace.path(), sessions.path());
     let runtime = initial_runtime(&builder);
-    let session = SharedSession::memory(otto_core::session::Header::default());
+    let session = SharedSession::memory(otto_transcript::Header::default());
     let runner = builder
         .build_runner(&session, &runtime)
         .await

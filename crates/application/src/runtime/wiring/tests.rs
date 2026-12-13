@@ -5,7 +5,7 @@ use otto_extension::memory::NAMESPACE_WORKSPACE;
 #[test]
 fn children_of_an_in_memory_parent_stay_in_memory() {
     let build = child_sessions(
-        SharedSession::memory(otto_core::session::Header::default()),
+        SharedSession::memory(otto_transcript::Header::default()),
         Arc::new(Default::default()),
     );
     assert!(build("t1", "fresh-child-id").expect("build").is_none());
@@ -408,10 +408,10 @@ fn a_plain_reopen_after_process_loss_notifies_and_marks_children_interrupted() {
             .expect("create parent");
     parent
         .append_custom_entry(
-            otto_core::session::TURN_CUSTOM_TYPE,
-            &otto_core::session::encode_turn_record(&otto_core::session::TurnRecord::started(
+            otto_transcript::TURN_CUSTOM_TYPE,
+            &otto_transcript::encode_turn_record(&otto_transcript::TurnRecord::started(
                 "op_lost",
-                otto_core::session::TurnTrigger::User,
+                otto_transcript::TurnTrigger::User,
                 1,
                 None,
             )),

@@ -64,7 +64,7 @@ pub(crate) use scan::complete_end;
 use state::{Directory, LogState, WriterSlot};
 
 /// The most bytes a segment holds: the limit of a session file.
-pub const MAX_SEGMENT_BYTES: u64 = otto_core::session::MAX_SESSION_FILE_BYTES as u64;
+pub const MAX_SEGMENT_BYTES: u64 = otto_transcript::MAX_SESSION_FILE_BYTES as u64;
 
 /// The most bytes in one record, without its `\n`. The server holds at most
 /// this many bytes of pending events per turn, so a larger record is a

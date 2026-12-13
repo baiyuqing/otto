@@ -349,9 +349,9 @@ struct SessionWire {
     #[serde(default)]
     forked_from: Option<otto_application::app::ForkedFrom>,
     #[serde(default)]
-    plan: Vec<otto_core::session::PlanStep>,
+    plan: Vec<otto_transcript::PlanStep>,
     #[serde(default)]
-    local_commands: Vec<otto_core::session::local_command::LocalCommandReceipt>,
+    local_commands: Vec<otto_transcript::local_command::LocalCommandReceipt>,
 }
 
 #[derive(Default, Deserialize)]

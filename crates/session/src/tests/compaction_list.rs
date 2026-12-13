@@ -194,7 +194,7 @@ fn store_repeated_checkpoints_reopen_exactly() {
 fn store_snapshot_tracks_context_input_across_compaction() {
     let temp = TempDir::new();
     let (store, _) = new_store(&temp);
-    assert_eq!(store.snapshot(), otto_core::session::Snapshot::default());
+    assert_eq!(store.snapshot(), otto_transcript::Snapshot::default());
 
     store.append_message(&user("one")).expect("append");
     store

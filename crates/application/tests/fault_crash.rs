@@ -8,12 +8,12 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use otto_core::model::{Block, BlockType, FinishReason, Message, Role as MessageRole};
-use otto_core::session::Header;
-use otto_core::session::context::MAY_HAVE_RUN_TOOL_RESULT_TEXT;
 use otto_faults::crash::{self, CRASH_EXIT, Role};
 use otto_faults::files::{FaultyFileDriver, FileOp};
 use otto_faults::{Fault, FaultPlan, Filter, Rule, Trigger};
 use otto_session::Store;
+use otto_transcript::Header;
+use otto_transcript::context::MAY_HAVE_RUN_TOOL_RESULT_TEXT;
 
 fn header(workspace: &Path) -> Header {
     Header {

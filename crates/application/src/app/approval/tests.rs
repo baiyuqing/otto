@@ -1,7 +1,6 @@
 use super::*;
 
 use crate::{app::PROMPT_ACTIVE, fixtures::initial_runtime, runtime::builder::Runner};
-use otto_core::session::Session as _;
 use otto_core::{
     model::{Block, BlockType, FinishReason, Message, Role},
     operation::OperationControl,
@@ -10,6 +9,7 @@ use otto_core::{
 };
 use otto_subagent::tasks::Tasks;
 use otto_tool::{Tool, definition};
+use otto_transcript::Session as _;
 use serde_json::{json, value::RawValue};
 use std::sync::{
     Arc, Mutex,

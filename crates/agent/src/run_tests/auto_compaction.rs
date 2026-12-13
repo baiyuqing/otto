@@ -45,7 +45,7 @@ pub(super) async fn seeded_session() -> MemorySession {
 
 async fn record_echo_capabilities(session: &MemorySession) {
     let definitions = EchoExecutor::default().definitions();
-    let capabilities = otto_core::session::Capabilities {
+    let capabilities = otto_transcript::Capabilities {
         tools: definitions
             .iter()
             .map(|definition| definition.name.clone())
@@ -65,8 +65,8 @@ async fn record_echo_capabilities(session: &MemorySession) {
     };
     session
         .append_custom(
-            otto_core::session::CAPABILITIES_CUSTOM_TYPE,
-            &otto_core::session::encode_capabilities(&capabilities),
+            otto_transcript::CAPABILITIES_CUSTOM_TYPE,
+            &otto_transcript::encode_capabilities(&capabilities),
         )
         .await
         .expect("record capabilities");

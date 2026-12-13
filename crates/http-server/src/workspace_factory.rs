@@ -49,7 +49,7 @@ pub trait Factory: Send + Sync {
         &self,
         id: &str,
         workspace: Option<&str>,
-    ) -> Result<Controller, otto_core::session::PiError>;
+    ) -> Result<Controller, otto_transcript::PiError>;
     /// The sessions on disk for `workspace` (`None`: every loaded workspace,
     /// merged newest-first and capped at `MAX_LIST_SESSIONS`). `None` at the
     /// outer `Option` disables the disk half of `GET /v1/sessions`.

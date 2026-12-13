@@ -2,8 +2,8 @@
 
 #![allow(unsafe_code)]
 
-use otto_core::session::PiError;
 pub(crate) use otto_fs::*;
+use otto_transcript::PiError;
 use std::io;
 
 /// Four random bytes, hex encoded, avoiding any id in `seen`. A fresh Pi entry

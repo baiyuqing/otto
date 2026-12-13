@@ -5,11 +5,11 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use otto_core::model::{Block, Message, Role};
-use otto_core::session::{Header, PiErrorKind};
 use otto_faults::files::{FaultyFileDriver, FileOp};
 use otto_faults::{Fault, FaultError, FaultPlan, Filter, Rule, Trigger};
 use otto_fs::PosixDriver;
 use otto_session::{Prepared, Store};
+use otto_transcript::{Header, PiErrorKind};
 
 const EIO: FaultError = FaultError::Os(libc::EIO);
 

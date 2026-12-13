@@ -4,11 +4,11 @@ use super::open::OpenedJournal;
 use super::*;
 use crate::encrypted::journal::{Journal, JournalError, OpenCheck, Opened, PASSPHRASE_SUFFIX};
 use crate::encrypted::{CodecError, MAX_CONTAINER_BYTES, MAX_RECORD_BYTES, PassphraseKeys};
-use otto_core::session::{
+use otto_fs::PosixDriver;
+use otto_transcript::{
     ListResult, SessionInfo, TURN_CUSTOM_TYPE, TurnOutcome, TurnRecord, decode_turn_record,
     encode_turn_record,
 };
-use otto_fs::PosixDriver;
 use zeroize::Zeroizing;
 
 #[cfg(test)]
@@ -373,7 +373,7 @@ impl Store {
         &self,
         replayable: fn(&str) -> bool,
     ) -> Result<Vec<Warning>, PiError> {
-        let interrupted_turn = otto_core::session::Session::interrupted_turn(self);
+        let interrupted_turn = otto_transcript::Session::interrupted_turn(self);
         self.recover(interrupted_turn, None, replayable)
     }
 }
@@ -457,7 +457,7 @@ pub(crate) fn read_passphrase_file(
     stem: &str,
     workspace_id: &str,
     keys: &PassphraseKeys,
-) -> Result<otto_core::session::PiFile, PiError> {
+) -> Result<otto_transcript::PiFile, PiError> {
     let root = PosixDriver.open_root(directory).map_err(storage_error)?;
     let records =
         Journal::read_with_keys(root.as_ref(), stem, workspace_id, keys).map_err(storage_error)?;
@@ -518,8 +518,8 @@ fn records_jsonl(
 
 fn decode_records(
     records: &[crate::encrypted::PlaintextRecord],
-) -> Result<otto_core::session::PiFile, PiError> {
-    otto_core::session::decode_pi_file(&records_jsonl(records)?)
+) -> Result<otto_transcript::PiFile, PiError> {
+    otto_transcript::decode_pi_file(&records_jsonl(records)?)
 }
 
 /// Upper bound on the directory entries [`list_passphrase_transcripts`] reads.

@@ -326,7 +326,7 @@ pub(super) struct TestFactory {
     /// Gives every controller this id; otherwise each gets a random one.
     pub(super) fixed_id: Option<String>,
     pub(super) create_error: Option<String>,
-    pub(super) open_error: Option<otto_core::session::PiError>,
+    pub(super) open_error: Option<otto_transcript::PiError>,
     /// Held before `open` returns, so a test can pile up concurrent
     /// resumes of one id.
     pub(super) open_gate: Option<CancellationToken>,
@@ -481,7 +481,7 @@ impl Factory for TestFactory {
         &self,
         id: &str,
         workspace: Option<&str>,
-    ) -> Result<Controller, otto_core::session::PiError> {
+    ) -> Result<Controller, otto_transcript::PiError> {
         self.open_calls.fetch_add(1, Ordering::SeqCst);
         if let Some(gate) = &self.open_gate {
             gate.cancelled().await;
@@ -494,11 +494,11 @@ impl Factory for TestFactory {
                 std::path::Path::new(&self.builder.session_root),
                 workspace.unwrap_or(&self.builder.workspace_path),
             )
-            .map_err(otto_core::session::PiError::other)?
+            .map_err(otto_transcript::PiError::other)?
             .join(format!("{id}.jsonl"));
             if !path.is_file() {
-                return Err(otto_core::session::PiError::with_message(
-                    otto_core::session::PiErrorKind::NotFound,
+                return Err(otto_transcript::PiError::with_message(
+                    otto_transcript::PiErrorKind::NotFound,
                     SESSION_NOT_FOUND,
                 ));
             }

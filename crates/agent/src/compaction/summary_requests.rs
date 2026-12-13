@@ -95,8 +95,8 @@ impl<P: Provider, T: ToolExecutor, S: Session> Agent<P, T, S> {
         retraction_instructions: &str,
         previous_details: &CompactionDetails,
         citations: Option<(
-            &otto_core::session::recall::CitationSources,
-            &[otto_core::session::recall::Claim],
+            &otto_transcript::recall::CitationSources,
+            &[otto_transcript::recall::Claim],
         )>,
     ) -> Result<(SummaryRequest, Option<SummaryRequest>), String> {
         let turn_prefix_only = CompactionSelection {

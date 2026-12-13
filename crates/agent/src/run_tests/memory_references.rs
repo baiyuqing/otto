@@ -2,7 +2,7 @@
 
 use super::memory_context::one_record;
 use super::*;
-use otto_core::session::{MemoryRecordRef, TurnMemoryReferences};
+use otto_transcript::{MemoryRecordRef, TurnMemoryReferences};
 
 fn user_message_ids(session: &MemorySession) -> Vec<String> {
     session

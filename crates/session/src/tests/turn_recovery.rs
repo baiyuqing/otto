@@ -2,8 +2,8 @@
 
 use super::*;
 
-pub(super) fn turn_record(record: &otto_core::session::TurnRecord) -> String {
-    otto_core::session::encode_turn_record(record)
+pub(super) fn turn_record(record: &otto_transcript::TurnRecord) -> String {
+    otto_transcript::encode_turn_record(record)
 }
 
 /// Reopens `path` without a lease, as the next process would after a crash.
@@ -20,10 +20,10 @@ fn a_plain_reopen_replays_read_only_calls_and_records_process_loss() {
     let (store, _root) = new_store(&temp);
     store
         .append_custom_entry(
-            otto_core::session::TURN_CUSTOM_TYPE,
-            &turn_record(&otto_core::session::TurnRecord::started(
+            otto_transcript::TURN_CUSTOM_TYPE,
+            &turn_record(&otto_transcript::TurnRecord::started(
                 "op_turn",
-                otto_core::session::TurnTrigger::User,
+                otto_transcript::TurnTrigger::User,
                 1,
                 None,
             )),
@@ -42,7 +42,7 @@ fn a_plain_reopen_replays_read_only_calls_and_records_process_loss() {
     assert_eq!(recovery.replayable.len(), 1);
     assert_eq!(
         recovery.interrupted_turn,
-        Some(otto_core::session::InterruptedTurn {
+        Some(otto_transcript::InterruptedTurn {
             turn_id: "op_turn".into(),
             attempt: 1
         })
@@ -58,10 +58,10 @@ fn a_plain_reopen_of_a_turn_interrupted_mid_stream_records_it() {
     let (store, _root) = new_store(&temp);
     store
         .append_custom_entry(
-            otto_core::session::TURN_CUSTOM_TYPE,
-            &turn_record(&otto_core::session::TurnRecord::started(
+            otto_transcript::TURN_CUSTOM_TYPE,
+            &turn_record(&otto_transcript::TurnRecord::started(
                 "op_turn",
-                otto_core::session::TurnTrigger::User,
+                otto_transcript::TurnTrigger::User,
                 1,
                 None,
             )),
@@ -78,7 +78,7 @@ fn a_plain_reopen_of_a_turn_interrupted_mid_stream_records_it() {
     assert_eq!(recovery.cause, crate::RecoveryCause::ProcessLost);
     assert!(recovery.repaired.is_empty() && recovery.replayable.is_empty());
     assert_eq!(
-        otto_core::session::Session::interrupted_turn(&reopened).map(|turn| turn.turn_id),
+        otto_transcript::Session::interrupted_turn(&reopened).map(|turn| turn.turn_id),
         Some("op_turn".to_string())
     );
     reopened.close().expect("close");
@@ -89,16 +89,16 @@ fn a_plain_reopen_after_an_ended_turn_records_no_recovery() {
     let temp = TempDir::new();
     let (store, _root) = new_store(&temp);
     for record in [
-        otto_core::session::TurnRecord::started(
+        otto_transcript::TurnRecord::started(
             "op_turn",
-            otto_core::session::TurnTrigger::User,
+            otto_transcript::TurnTrigger::User,
             1,
             None,
         ),
-        otto_core::session::TurnRecord::ended("op_turn", otto_core::session::TurnOutcome::Failed),
+        otto_transcript::TurnRecord::ended("op_turn", otto_transcript::TurnOutcome::Failed),
     ] {
         store
-            .append_custom_entry(otto_core::session::TURN_CUSTOM_TYPE, &turn_record(&record))
+            .append_custom_entry(otto_transcript::TURN_CUSTOM_TYPE, &turn_record(&record))
             .expect("turn record");
     }
     store
@@ -118,10 +118,10 @@ fn a_resumed_turn_interrupted_again_is_repaired_and_not_resumed() {
     let (store, _root) = new_store(&temp);
     store
         .append_custom_entry(
-            otto_core::session::TURN_CUSTOM_TYPE,
-            &turn_record(&otto_core::session::TurnRecord::started(
+            otto_transcript::TURN_CUSTOM_TYPE,
+            &turn_record(&otto_transcript::TurnRecord::started(
                 "op_second",
-                otto_core::session::TurnTrigger::Recovery,
+                otto_transcript::TurnTrigger::Recovery,
                 2,
                 Some("op_first".into()),
             )),
@@ -151,7 +151,7 @@ fn a_call_attempted_under_another_safety_is_not_replayed() {
         .expect("append dangling call");
     store
         .append_operation_fact(
-            otto_core::session::operation::OperationFact::attempt(
+            otto_transcript::operation::OperationFact::attempt(
                 otto_core::model::OperationId::new("op-1").expect("operation id"),
                 1,
                 "call-1".to_string(),

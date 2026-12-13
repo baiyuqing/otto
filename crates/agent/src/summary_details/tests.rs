@@ -237,7 +237,7 @@ fn a_long_user_message_is_truncated_once() {
 
 #[test]
 fn the_plan_block_carries_the_current_plan_and_is_replaced_not_repeated() {
-    use otto_core::session::{PlanStatus, PlanStep};
+    use otto_transcript::{PlanStatus, PlanStep};
     let plan = vec![
         PlanStep {
             text: "read".into(),

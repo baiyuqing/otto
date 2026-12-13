@@ -84,13 +84,13 @@ use otto_core::provider::{
     Provider, ProviderError, ProviderSettlement, RemoteCompactionSupport, Request, RequestSizer,
     Response, StreamEvent,
 };
-use otto_core::session::Session;
-use otto_core::session::context::pending_tool_calls;
-use otto_core::session::operation::{OperationFact, replay_allowed};
-use otto_core::session::turn::{
+use otto_core::tool::{ToolCall, ToolExecution, ToolExecutor, ToolResult};
+use otto_transcript::Session;
+use otto_transcript::context::pending_tool_calls;
+use otto_transcript::operation::{OperationFact, replay_allowed};
+use otto_transcript::turn::{
     TURN_CUSTOM_TYPE, TurnOutcome, TurnRecord, TurnTrigger, encode_turn_record,
 };
-use otto_core::tool::{ToolCall, ToolExecution, ToolExecutor, ToolResult};
 
 use memory::{DEFAULT_RECALL_LIMIT, DEFAULT_RECALL_TOKEN_BUDGET, MemoryRecall};
 use otto_core::mailbox::{InMemoryMailbox, Mailbox};
@@ -337,7 +337,7 @@ impl<P: Provider, T: ToolExecutor, S: Session> Agent<P, T, S> {
             Some((working, _)) if settings.auto => working,
             _ => 0,
         };
-        let snapshot = otto_core::session::context::snapshot_from_state(
+        let snapshot = otto_transcript::context::snapshot_from_state(
             otto_core::model::Usage::default(),
             false,
             &request.messages,

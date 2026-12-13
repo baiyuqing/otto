@@ -143,7 +143,7 @@ pub struct WireEvent {
     /// `plan_updated`: the whole session plan, empty when it was cleared.
     /// Named `steps` because `plan` is the compaction plan.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub steps: Option<Vec<otto_core::session::PlanStep>>,
+    pub steps: Option<Vec<otto_transcript::PlanStep>>,
     #[serde(default, skip_serializing_if = "is_empty")]
     pub error: String,
     /// `user_message`: an image was attached. The image data is not repeated.

@@ -94,7 +94,7 @@ fn move_aside_log_rejects_an_oversized_source_without_truncating_it() {
     let session_path = tmp.path().join("s.jsonl");
     create_lease_dir(&session_path, 6).unwrap();
     let dir_path = lease_dir(&session_path);
-    let oversized = otto_core::session::MAX_SESSION_FILE_BYTES as u64 + 1;
+    let oversized = otto_transcript::MAX_SESSION_FILE_BYTES as u64 + 1;
     std::fs::File::create(&session_path)
         .unwrap()
         .set_len(oversized)
@@ -106,7 +106,7 @@ fn move_aside_log_rejects_an_oversized_source_without_truncating_it() {
     let msg = err.to_string();
     assert!(msg.contains(&oversized.to_string()), "{msg}");
     assert!(
-        msg.contains(&otto_core::session::MAX_SESSION_FILE_BYTES.to_string()),
+        msg.contains(&otto_transcript::MAX_SESSION_FILE_BYTES.to_string()),
         "{msg}"
     );
 

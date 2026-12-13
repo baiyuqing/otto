@@ -5,8 +5,8 @@ use crate::steering::Steering;
 use otto_core::model::{
     EffectCertainty, OperationDisposition, OperationOutcome, OperationStopReason,
 };
-use otto_core::session::{TurnOutcome, TurnRecord};
 use otto_core::tool::ToolExecution;
+use otto_transcript::{TurnOutcome, TurnRecord};
 
 /// Serves `echo`. In blocking mode it waits for its control token and then
 /// returns a cancelled execution, as a killed `bash` call does.

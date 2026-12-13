@@ -39,7 +39,7 @@ impl Session for MemoryHandle {
         Some(self.header().id)
     }
 
-    fn memory_references(&self) -> Vec<otto_core::session::TurnMemoryReferences> {
+    fn memory_references(&self) -> Vec<otto_transcript::TurnMemoryReferences> {
         self.inner.memory_references()
     }
 
@@ -55,7 +55,7 @@ impl Session for MemoryHandle {
         self.inner.latest_compaction()
     }
 
-    fn remote_compaction(&self) -> Option<otto_core::session::RemoteCompaction> {
+    fn remote_compaction(&self) -> Option<otto_core::remote_compaction::RemoteCompaction> {
         self.inner.remote_compaction()
     }
 
@@ -65,7 +65,7 @@ impl Session for MemoryHandle {
 
     async fn append_remote_compaction(
         &self,
-        checkpoint: otto_core::session::RemoteCompaction,
+        checkpoint: otto_core::remote_compaction::RemoteCompaction,
     ) -> Result<(), SessionError> {
         self.inner.append_remote_compaction(checkpoint).await
     }
@@ -79,24 +79,24 @@ impl Session for MemoryHandle {
 
     async fn append_operation_fact(
         &self,
-        fact: otto_core::session::OperationFact,
+        fact: otto_transcript::OperationFact,
     ) -> Result<(), SessionError> {
         self.inner.append_operation_fact(fact).await
     }
 
-    fn operation_history(&self) -> Vec<otto_core::session::OperationFact> {
+    fn operation_history(&self) -> Vec<otto_transcript::OperationFact> {
         self.inner.operation_history()
     }
 
-    fn operation_ledger(&self) -> otto_core::session::OperationLedger {
+    fn operation_ledger(&self) -> otto_transcript::OperationLedger {
         self.inner.operation_ledger()
     }
 
-    fn observed_capabilities(&self) -> Option<otto_core::session::Capabilities> {
+    fn observed_capabilities(&self) -> Option<otto_transcript::Capabilities> {
         self.inner.observed_capabilities()
     }
 
-    fn interrupted_turn(&self) -> Option<otto_core::session::InterruptedTurn> {
+    fn interrupted_turn(&self) -> Option<otto_transcript::InterruptedTurn> {
         self.inner.interrupted_turn()
     }
 
@@ -112,7 +112,7 @@ impl Session for MemoryHandle {
         self.inner.compare_and_set_goal(expected, goal).await
     }
 
-    fn plan(&self) -> Vec<otto_core::session::PlanStep> {
+    fn plan(&self) -> Vec<otto_transcript::PlanStep> {
         self.inner.plan()
     }
 
@@ -120,7 +120,7 @@ impl Session for MemoryHandle {
         &self,
         input_id: &str,
         message: otto_core::model::Message,
-    ) -> Result<otto_core::session::AppendOutcome, SessionError> {
+    ) -> Result<otto_transcript::AppendOutcome, SessionError> {
         self.inner.append_input_if_absent(input_id, message).await
     }
 
@@ -130,7 +130,7 @@ impl Session for MemoryHandle {
 
     async fn append_custom(&self, custom_type: &str, data: &str) -> Result<(), SessionError> {
         self.inner.append_custom(custom_type, data).await?;
-        if custom_type == otto_core::session::local_command::LOCAL_COMMAND_CUSTOM_TYPE {
+        if custom_type == otto_transcript::local_command::LOCAL_COMMAND_CUSTOM_TYPE {
             let receipt = serde_json::from_str(data)
                 .map_err(|error| SessionError::Persist(error.to_string()))?;
             self.state().local_commands.push(receipt);
@@ -155,8 +155,8 @@ impl SessionHandle for MemoryHandle {
         self.state().local_commands.push(receipt);
         Ok(())
     }
-    fn local_commands(&self) -> Vec<otto_core::session::local_command::LocalCommandReceipt> {
-        otto_core::session::local_command::fold_local_commands(self.state().local_commands.clone())
+    fn local_commands(&self) -> Vec<otto_transcript::local_command::LocalCommandReceipt> {
+        otto_transcript::local_command::fold_local_commands(self.state().local_commands.clone())
     }
     fn custom_data(&self, custom_type: &str) -> Option<String> {
         self.state().custom_data.get(custom_type).cloned()

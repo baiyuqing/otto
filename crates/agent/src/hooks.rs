@@ -90,7 +90,7 @@ impl State {
 impl<
     P: otto_core::provider::Provider,
     T: otto_core::tool::ToolExecutor,
-    S: otto_core::session::Session,
+    S: otto_transcript::Session,
 > super::Agent<P, T, S>
 {
     pub async fn start_hooks(&self, control: &dyn OperationControl) -> Result<Response, String> {
@@ -112,11 +112,11 @@ impl<
     pub(super) async fn append_message(
         &self,
         message: Message,
-    ) -> Result<(), otto_core::session::SessionError> {
+    ) -> Result<(), otto_core::session_error::SessionError> {
         let mut message = self.redactor.redact_record_message(&message);
         for block in &mut message.blocks {
             if block.block_type == otto_core::model::BlockType::ToolCall
-                && block.tool_name == otto_core::session::recall::TOOL_NAME
+                && block.tool_name == otto_transcript::recall::TOOL_NAME
             {
                 // Recall queries are transient, not a second durable history index.
                 block.arguments = serde_json::value::RawValue::from_string("{}".into()).ok();

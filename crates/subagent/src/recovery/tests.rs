@@ -8,8 +8,8 @@ mod write_admission;
 use super::*;
 use otto_core::inbox::Inbox;
 use otto_core::model::{Block, Message, Role};
-use otto_core::session::Header;
 use otto_session::Store;
+use otto_transcript::Header;
 use std::sync::Arc;
 use tokio_util::sync::CancellationToken;
 

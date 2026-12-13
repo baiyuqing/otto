@@ -1,6 +1,6 @@
 use super::*;
 use crate::SessionHandle;
-use otto_core::session::Session;
+use otto_transcript::Session;
 
 #[test]
 fn local_input_events_survive_reopen_without_becoming_model_messages() {

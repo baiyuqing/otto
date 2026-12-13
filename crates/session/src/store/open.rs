@@ -55,7 +55,7 @@ impl Store {
     /// reopening a potentially replaced path. Recovery uses the same store
     /// state validation as ordinary read-only transcript access.
     pub fn decode_recovery_bytes(data: &[u8]) -> Result<(PiFile, Vec<Message>), PiError> {
-        let decoded = match otto_core::session::decode_pi_file(data) {
+        let decoded = match otto_transcript::decode_pi_file(data) {
             Ok(decoded) => decoded,
             Err(error) => {
                 // Match read-only Store access: only an incomplete final JSON
@@ -72,7 +72,7 @@ impl Store {
                 if start == 0 || start == data.len() || !incomplete {
                     return Err(error);
                 }
-                otto_core::session::decode_pi_file(&data[..start])?
+                otto_transcript::decode_pi_file(&data[..start])?
             }
         };
         let messages = resolve_pi_store_state(&decoded)?.messages;
@@ -218,7 +218,7 @@ impl Store {
                 latest_compaction: state.latest_compaction,
                 thinking_level: state.thinking_level,
                 session_name: state.session_name,
-                forked_from: otto_core::session::fork_origin(&entries),
+                forked_from: otto_transcript::fork_origin(&entries),
                 plan: state.plan,
                 entries,
                 entry_ids: state.entry_ids,

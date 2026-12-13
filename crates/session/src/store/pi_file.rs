@@ -54,8 +54,8 @@ pub(crate) struct ResolvedStoreState {
     pub(crate) entry_ids: HashSet<String>,
     pub(crate) leaf_id: Option<String>,
     pub(crate) operation_ledger: OperationLedger,
-    pub(crate) interrupted_turn: Option<otto_core::session::InterruptedTurn>,
-    pub(crate) plan: Vec<otto_core::session::PlanStep>,
+    pub(crate) interrupted_turn: Option<otto_transcript::InterruptedTurn>,
+    pub(crate) plan: Vec<otto_transcript::PlanStep>,
     pub(crate) warnings: Vec<Warning>,
 }
 
@@ -102,7 +102,7 @@ pub(crate) fn resolve_pi_store_state(decoded: &PiFile) -> Result<ResolvedStoreSt
 }
 
 pub(crate) fn validate_pi_header(
-    header: &otto_core::session::pi::PiHeader,
+    header: &otto_transcript::pi::PiHeader,
 ) -> Result<DateTime<Utc>, PiError> {
     if header.id.trim().is_empty() {
         return Err(PiError::invalid("session header id is required"));

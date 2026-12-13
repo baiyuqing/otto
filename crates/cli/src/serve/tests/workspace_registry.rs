@@ -405,7 +405,7 @@ async fn opening_by_id_finds_a_session_outside_the_newest_listing_window() {
     let sessions = tempfile::tempdir().expect("sessions");
     let (factory, host) = factory_over(&workspace_path, sessions.path());
 
-    use otto_core::session::Session;
+    use otto_transcript::Session;
     let runtime = otto_application::fixtures::initial_runtime(&host.builder);
     let mut oldest = String::new();
     for index in 0..=MAX_LIST_SESSIONS {

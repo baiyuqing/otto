@@ -3,7 +3,7 @@ use super::{
     list::{open_session_root_no_follow, open_workspace_session_directory_no_follow},
     prepared::validate_listed_candidate_path,
 };
-use otto_core::session::PiError;
+use otto_transcript::PiError;
 use std::{fs::Metadata, path::Path};
 
 /// Deletes a transcript whose caller holds its exclusive lock, with its

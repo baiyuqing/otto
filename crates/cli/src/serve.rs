@@ -18,7 +18,7 @@ use chrono::Utc;
 use otto_config::ServerRuntime;
 use otto_config::resolve::Runtime;
 use otto_core::model::{Block, Message, Role};
-use otto_core::session::{ListResult, Session};
+use otto_transcript::{ListResult, Session};
 use tokio_util::sync::CancellationToken;
 
 use otto_application::app::Controller;

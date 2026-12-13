@@ -18,8 +18,8 @@ use otto_core::model::{
     Block, BlockType, EffectCertainty, FinishReason, Message, OperationDisposition, OperationId,
     OperationOutcome, OperationStopReason, Role, ToolResultMetadata, Usage,
 };
-use otto_core::session::context::{MAY_HAVE_RUN_TOOL_RESULT_TEXT, NOT_EXECUTED_TOOL_RESULT_TEXT};
-use otto_core::session::{
+use otto_transcript::context::{MAY_HAVE_RUN_TOOL_RESULT_TEXT, NOT_EXECUTED_TOOL_RESULT_TEXT};
+use otto_transcript::{
     CURRENT_VERSION, CompactionCheckpoint, CompactionDetails, Header, OPERATION_CUSTOM_TYPE,
     OperationFact, PiErrorKind, RuntimeMetadata,
 };

@@ -252,7 +252,7 @@ impl Controller {
                 task_run.clear_followups();
                 return Ok(stop);
             }
-            if otto_core::session::Session::has_input(runner.session(), &followup.input_id) {
+            if otto_transcript::Session::has_input(runner.session(), &followup.input_id) {
                 // Its step ran before an interruption kept it journaled.
                 task_run.followup_done(&followup);
                 continue;

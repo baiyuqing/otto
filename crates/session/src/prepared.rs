@@ -16,7 +16,7 @@ use std::fs::Metadata;
 use std::path::Path;
 use std::sync::{Arc, Mutex};
 
-use otto_core::session::{PiError, SessionInfo, Warning};
+use otto_transcript::{PiError, SessionInfo, Warning};
 
 use crate::expiry::admission::{admission_error, admit_locked, admit_writer};
 use crate::lease::{self, Keeper};

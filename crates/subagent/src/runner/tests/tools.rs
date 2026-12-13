@@ -4,8 +4,8 @@ use super::*;
 
 #[tokio::test]
 async fn a_shared_transcript_keeps_the_session_contract() {
-    let fresh = || SharedTranscript(Arc::new(otto_core::session::MemorySession::new()));
-    otto_core::conformance::session(&fresh, None)
+    let fresh = || SharedTranscript(Arc::new(otto_transcript::MemorySession::new()));
+    otto_transcript::conformance::session(&fresh, None)
         .await
         .unwrap_or_else(|failure| panic!("{failure}"));
 }

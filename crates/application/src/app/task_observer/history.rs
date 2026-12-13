@@ -133,9 +133,9 @@ pub(super) fn read_with(
         &bytes,
     )
     .ok()?;
-    let decoded = otto_core::session::decode_pi_file(&jsonl).ok()?;
+    let decoded = otto_transcript::decode_pi_file(&jsonl).ok()?;
     let leaf = decoded.entries.last().map_or("", |entry| entry.id.as_str());
-    let (context, _) = otto_core::session::build_context(&decoded.entries, leaf).ok()?;
+    let (context, _) = otto_transcript::build_context(&decoded.entries, leaf).ok()?;
     Some(CachedHistory {
         path: row.session_path.clone(),
         fingerprint,

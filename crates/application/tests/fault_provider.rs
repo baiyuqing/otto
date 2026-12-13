@@ -403,8 +403,8 @@ mod agent {
     use super::*;
     use otto_agent::{Agent, Event, Options};
     use otto_core::model::ToolDefinition;
-    use otto_core::session::MemorySession;
     use otto_core::tool::{ToolCall, ToolExecution, ToolExecutor, ToolResult};
+    use otto_transcript::MemorySession;
 
     struct CountingTool(Arc<AtomicUsize>);
 

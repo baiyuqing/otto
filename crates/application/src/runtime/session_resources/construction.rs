@@ -164,7 +164,7 @@ impl Builder {
             Path::new(&session.path()),
             Some(self.storage.sessions()),
             max_output_bytes,
-            &otto_core::session::Session::messages(session),
+            &otto_transcript::Session::messages(session),
         );
         for warning in &recovery_warnings {
             let _ = writeln!(warnings, "warning: {warning}");

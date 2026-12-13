@@ -64,7 +64,7 @@ pub enum Reply {
     Task(crate::app::Task),
     TaskCancelled(String),
     MemoryServiceResult {
-        status: otto_core::session::local_command::LocalCommandStatus,
+        status: otto_transcript::local_command::LocalCommandStatus,
         text: String,
     },
     Notice(String),
@@ -272,7 +272,7 @@ impl Controller {
         if pending {
             line.push_str(" pending");
         }
-        use otto_core::session::local_command::LocalCommandStatus;
+        use otto_transcript::local_command::LocalCommandStatus;
         let status = if pending {
             LocalCommandStatus::Pending
         } else if receipt.completion == Completion::Failed

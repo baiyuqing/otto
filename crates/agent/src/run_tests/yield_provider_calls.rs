@@ -308,7 +308,7 @@ fn ticking_options() -> Options {
 
 #[tokio::test]
 async fn a_retried_request_appends_one_provider_call_record() {
-    use otto_core::session::ProviderCallKind;
+    use otto_transcript::ProviderCallKind;
     let mut turn = Turn::text("final").with_events(vec![
         StreamEvent::ReasoningDelta {
             text: "abandoned".into(),
@@ -405,7 +405,7 @@ async fn provider_call_record_lists_the_recalled_memory_records() {
 
 #[tokio::test]
 async fn a_compaction_appends_a_provider_call_record_of_its_kind() {
-    use otto_core::session::ProviderCallKind;
+    use otto_transcript::ProviderCallKind;
     let mut turn = Turn::summary(&structured_summary());
     turn.events.push(StreamEvent::Retry {
         attempt: 2,

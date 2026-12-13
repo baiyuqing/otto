@@ -11,8 +11,8 @@ use otto_core::operation::OperationControl;
 use otto_core::provider::{
     Provider, ProviderError, ProviderSettlement, Request, Response, StreamEvent, StreamSink,
 };
-use otto_core::session::{MemorySession, Session};
 use otto_core::tool::{ToolExecutor, ToolResult};
+use otto_transcript::{MemorySession, Session};
 
 struct StoppedControl {
     token: CancellationToken,

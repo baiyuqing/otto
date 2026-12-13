@@ -499,7 +499,7 @@ fn the_steer_slash_command_is_unknown() {
 
 #[test]
 fn plan_line_shows_the_session_plan_and_events_update_it() {
-    use otto_core::session::{PlanStatus, PlanStep};
+    use otto_transcript::{PlanStatus, PlanStep};
     let catalog = Catalog::default();
     assert!(catalog.open("/plan", &Info::default(), false).is_err());
     assert_eq!(plan_line(&[]), None);

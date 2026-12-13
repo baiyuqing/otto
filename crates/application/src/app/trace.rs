@@ -1,5 +1,5 @@
 //! The trace of the current session and its sub-agents, read from session
-//! files. See `otto_core::session::trace` for how the spans are built.
+//! files. See `otto_transcript::trace` for how the spans are built.
 
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
@@ -7,8 +7,8 @@ use std::sync::{Arc, Mutex};
 use std::time::SystemTime;
 
 use otto_core::model::Message;
-use otto_core::session::pi::PiEntry;
-use otto_core::session::trace::{self, SpanContent, Trace, TraceSource};
+use otto_transcript::pi::PiEntry;
+use otto_transcript::trace::{self, SpanContent, Trace, TraceSource};
 
 use super::Controller;
 

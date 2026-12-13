@@ -53,9 +53,11 @@ impl PassphraseSessionRepository {
     pub fn new(workspace: &str, passphrase: Zeroizing<Vec<u8>>) -> Result<Self, PiError> {
         let keys = PassphraseKeys::new(passphrase)
             .map_err(|_| PiError::invalid("transcript passphrase must contain 1 to 1024 bytes"))?;
-        let identity = crate::workspace::read(Path::new(workspace))?.ok_or_else(|| {
-            PiError::other("cannot resolve encrypted transcript workspace identity")
-        })?;
+        let identity = otto_workspace::identity::read(Path::new(workspace))
+            .map_err(crate::fsops::workspace_error)?
+            .ok_or_else(|| {
+                PiError::other("cannot resolve encrypted transcript workspace identity")
+            })?;
         Ok(Self {
             workspace: workspace.to_owned(),
             workspace_id: identity.id,
@@ -84,7 +86,7 @@ impl PassphraseSessionRepository {
             &|_, _| true,
         )
         .map_err(|_| PiError::other(OPEN_FAILED))?;
-        match crate::workspace::owns_session(&self.workspace, &store.header().workspace) {
+        match otto_workspace::identity::owns_session(&self.workspace, &store.header().workspace) {
             Ok(true) => Ok((store, warnings)),
             _ => {
                 let _ = store.close();
@@ -135,7 +137,7 @@ impl PassphraseSessionRepository {
 
     fn listing_preview(&self, directory: &Path, id: &str) -> Option<(String, String)> {
         let decoded = read_passphrase_file(directory, id, &self.workspace_id, &self.keys).ok()?;
-        if !crate::workspace::owns_session(&self.workspace, &decoded.header.cwd).ok()? {
+        if !otto_workspace::identity::owns_session(&self.workspace, &decoded.header.cwd).ok()? {
             return None;
         }
         let leaf = decoded.entries.last().map_or("", |entry| entry.id.as_str());

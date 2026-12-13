@@ -8,10 +8,10 @@ fn workspace_scope_survives_a_move_and_is_separate_after_fork() {
     let original = std::fs::canonicalize(original).unwrap();
     let config = MemoryRuntime::default();
     let scope = workspace_memory_scope(&config, original.to_str().unwrap()).unwrap();
-    otto_session::workspace::initialize(&original, "").unwrap();
+    otto_workspace::identity::initialize(&original, "").unwrap();
     let moved = dir.path().join("moved");
     std::fs::rename(&original, &moved).unwrap();
-    otto_session::workspace::initialize(&moved, "").unwrap();
+    otto_workspace::identity::initialize(&moved, "").unwrap();
     let moved_scope = workspace_memory_scope(&config, moved.to_str().unwrap()).unwrap();
     assert_eq!(moved_scope, scope);
     crate::runtime::builder::validate_session_workspace(
@@ -19,7 +19,7 @@ fn workspace_scope_survives_a_move_and_is_separate_after_fork() {
         moved.to_str().unwrap(),
     )
     .unwrap();
-    otto_session::workspace::fork(&moved).unwrap();
+    otto_workspace::identity::fork(&moved).unwrap();
     let fork_scope = workspace_memory_scope(&config, moved.to_str().unwrap()).unwrap();
     assert_ne!(fork_scope, scope);
     assert!(

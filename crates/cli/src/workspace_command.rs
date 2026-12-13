@@ -18,9 +18,9 @@ pub fn run(args: &[String], stdout: &mut dyn Write, stderr: &mut dyn Write) -> i
         "status" => std::fs::canonicalize(cwd)
             .map_err(|error| error.to_string())
             .and_then(|path| {
-                otto_session::workspace::read(&path).map_err(|error| error.to_string())
+                otto_workspace::identity::read(&path).map_err(|error| error.to_string())
             }),
-        "fork" => otto_session::workspace::fork(Path::new(cwd))
+        "fork" => otto_workspace::identity::fork(Path::new(cwd))
             .map(Some)
             .map_err(|error| error.to_string()),
         _ => {
@@ -71,10 +71,10 @@ mod tests {
             0
         );
         assert!(!dir.path().join(".otto").exists());
-        let previous = otto_session::workspace::initialize(dir.path(), "").unwrap();
+        let previous = otto_workspace::identity::initialize(dir.path(), "").unwrap();
         let state = dir.path().join(".otto/retained-state");
         std::fs::write(&state, b"synthetic workspace state").unwrap();
-        let marker = dir.path().join(otto_session::workspace::MARKER);
+        let marker = dir.path().join(otto_workspace::identity::MARKER);
         let previous_bytes = std::fs::read(&marker).unwrap();
         output.clear();
         assert_eq!(
@@ -102,7 +102,7 @@ mod tests {
             ),
             0
         );
-        let forked = otto_session::workspace::read(dir.path()).unwrap().unwrap();
+        let forked = otto_workspace::identity::read(dir.path()).unwrap().unwrap();
         assert_ne!(forked.id, previous.id);
         assert_ne!(forked.session_key, previous.session_key);
         assert_ne!(forked.memory_scope, previous.memory_scope);

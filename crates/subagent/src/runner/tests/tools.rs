@@ -343,7 +343,7 @@ async fn plugin_argument_rewrites_obey_child_owned_path_policy() {
     // A workspace in which the original path would resolve inside the owned
     // pattern, so only the rewrite can make the policy refuse the call.
     config.workspace = Some(Arc::new(
-        otto_sandbox::workspace::confined::Workspace::new(temp.path()).unwrap(),
+        otto_workspace::confined::Workspace::new(temp.path()).unwrap(),
     ));
     config.catalog = catalog(vec![Definition {
         name: "writer".into(),

@@ -2,6 +2,21 @@
 
 use super::*;
 
+/// Canonical directories trusted through `otto trust`. Bad or missing config
+/// resolves to no extra admission, never to a broader grant.
+pub(super) fn trusted_projects(config_path: &Path) -> Vec<PathBuf> {
+    let Ok(text) = std::fs::read_to_string(config_path) else {
+        return Vec::new();
+    };
+    let Ok(file) = otto_config::parse(&text) else {
+        return Vec::new();
+    };
+    file.projects
+        .keys()
+        .filter_map(|path| canonical_directory(Path::new(path)).ok())
+        .collect()
+}
+
 // ---- the workspace registry ----
 
 /// One loaded workspace: its composition root and its own `/sandbox reload`
@@ -246,7 +261,7 @@ pub(super) fn write_workspace_list(home: &str, workspaces: Vec<String>) -> std::
 }
 
 /// Reads the list, applies `change` and writes it back while holding an
-/// exclusive lock on `~/.otto`, the lock `otto_session::workspace` takes for
+/// exclusive lock on `~/.otto`, the lock `otto_workspace::identity` takes for
 /// `workspace.json`. The lock is across processes, so two `otto serve`
 /// processes cannot overwrite each other's change. A currently unparsable
 /// file is treated as an empty list rather than preserved, matching the
@@ -256,7 +271,7 @@ fn update_workspace_list(home: &str, change: impl FnOnce(&mut Vec<String>)) -> s
     let directory = Path::new(home).join(".otto");
     std::fs::create_dir_all(&directory)?;
     let handle = otto_fs::open_dir_no_follow(&directory)?;
-    let _lock = otto_session::workspace_path::lock_directory(&handle)
+    let _lock = otto_workspace::path::lock_directory(&handle)
         .map_err(|error| std::io::Error::other(error.to_string()))?;
     let mut workspaces = read_workspace_list(home).unwrap_or_default();
     change(&mut workspaces);

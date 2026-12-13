@@ -352,7 +352,7 @@ fn list_rejects_symlinked_root_and_workspace_directory() {
         list::list(&root_link, &workspace.to_string_lossy(), "", 10).expect_err("must reject");
     assert_eq!(error.kind(), PiErrorKind::Invalid);
 
-    let key = fsops::workspace_key(&workspace).expect("key");
+    let key = otto_workspace::workspace_key(&workspace).expect("key");
     let real = root.join(&key);
     let moved = temp.join("moved-directory");
     fs::rename(&real, &moved).expect("rename");
@@ -365,7 +365,7 @@ fn list_rejects_symlinked_root_and_workspace_directory() {
 fn list_skips_other_workspaces_and_unreadable_candidates() {
     let temp = TempDir::new();
     let (root, workspace, _) = seeded_workspace(&temp, 1);
-    let key = fsops::workspace_key(&workspace).expect("key");
+    let key = otto_workspace::workspace_key(&workspace).expect("key");
     fs::write(root.join(&key).join("garbage.jsonl"), b"not json\n").expect("write garbage");
     fs::write(root.join(&key).join("ignored.txt"), b"ignored").expect("write other");
 
@@ -378,7 +378,7 @@ fn list_skips_other_workspaces_and_unreadable_candidates() {
 fn list_collapses_two_files_that_share_a_session_id() {
     let temp = TempDir::new();
     let (root, workspace, paths) = seeded_workspace(&temp, 1);
-    let key = fsops::workspace_key(&workspace).expect("key");
+    let key = otto_workspace::workspace_key(&workspace).expect("key");
     let original = &paths[0];
     let duplicate = root.join(&key).join("session-0000-copy.jsonl");
     fs::copy(original, &duplicate).expect("copy duplicate session file");

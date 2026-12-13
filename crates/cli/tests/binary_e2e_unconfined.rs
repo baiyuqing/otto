@@ -215,7 +215,7 @@ fn workspace_move_continues_the_same_session_and_executes_in_the_new_directory()
         Arc::new(AtomicUsize::new(0)),
     );
     assert!(ok, "{stderr}");
-    let identity = otto_session::workspace::read(&original).unwrap().unwrap();
+    let identity = otto_workspace::identity::read(&original).unwrap().unwrap();
     let root = home.path().join(".otto/sessions");
     let first = otto_session::list(&root, original.to_str().unwrap(), "", 20).unwrap();
     let session_id = first.sessions[0].id.clone();
@@ -265,7 +265,7 @@ fn workspace_move_continues_the_same_session_and_executes_in_the_new_directory()
         "new directory"
     );
     assert_eq!(
-        otto_session::workspace::read(&moved).unwrap().unwrap().id,
+        otto_workspace::identity::read(&moved).unwrap().unwrap().id,
         identity.id
     );
     let listed = otto_session::list(&root, moved.to_str().unwrap(), "", 20).unwrap();

@@ -36,9 +36,7 @@ use otto_application::runtime::sandbox_switch::{SandboxReloader, SandboxSwitch};
 use otto_application::runtime::startup::load_workspace;
 use otto_fs::canonical_directory;
 use otto_sandbox::info::SandboxInfo;
-use otto_session::workspace::admission::{
-    Admission, admit_workspace, canonicalize_workspace_roots, trusted_projects,
-};
+use otto_workspace::admission::{Admission, admit_workspace, canonicalize_workspace_roots};
 
 mod delivery;
 mod factory;

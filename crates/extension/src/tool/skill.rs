@@ -20,11 +20,11 @@ use serde_json::value::RawValue;
 use tokio_util::sync::CancellationToken;
 
 use crate::skill::{Catalog, Skill, list_files, load, too_large};
-use otto_sandbox::workspace::confined::Workspace;
 use otto_tool::read::MAX_READ_FILE_BYTES;
 use otto_tool::result::capped_text_result;
 use otto_tool::result::decode_strict_json;
 use otto_tool::{CONTEXT_CANCELED, Tool, definition, error_result};
+use otto_workspace::confined::Workspace;
 
 /// The number of skill files named in a loaded skill's header.
 const MAX_SKILL_FILE_LISTING: usize = 50;

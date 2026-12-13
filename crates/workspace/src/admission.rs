@@ -54,21 +54,6 @@ pub fn canonicalize_workspace_roots(raw_roots: &[String]) -> Result<Vec<PathBuf>
         .collect()
 }
 
-/// Canonical directories trusted through `otto trust`. Bad or missing config
-/// resolves to no extra admission, never to a broader grant.
-pub fn trusted_projects(config_path: &Path) -> Vec<PathBuf> {
-    let Ok(text) = std::fs::read_to_string(config_path) else {
-        return Vec::new();
-    };
-    let Ok(file) = otto_config::parse(&text) else {
-        return Vec::new();
-    };
-    file.projects
-        .keys()
-        .filter_map(|path| canonical_directory(Path::new(path)).ok())
-        .collect()
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;

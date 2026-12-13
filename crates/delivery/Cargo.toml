@@ -20,6 +20,7 @@ otto-fs.workspace = true
 otto-log.workspace = true
 otto-process.workspace = true
 otto-sandbox.workspace = true
+otto-workspace.workspace = true
 otto-session.workspace = true
 otto-storage.workspace = true
 otto-tool.workspace = true

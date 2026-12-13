@@ -26,7 +26,7 @@ impl Fixture {
             .unwrap()
             .to_owned();
         let root = fs::canonicalize(temp.path()).unwrap().join("sessions");
-        let directory = root.join(crate::workspace::session_key(&workspace).unwrap());
+        let directory = root.join(otto_workspace::identity::session_key(&workspace).unwrap());
         fs::create_dir_all(&directory).unwrap();
         let journal = directory.join(format!("{ID}.jsonl"));
         write_header(&journal, &workspace, ID, None);

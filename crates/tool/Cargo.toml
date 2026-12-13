@@ -23,6 +23,7 @@ otto-random.workspace = true
 otto-http-transport.workspace = true
 otto-provider.workspace = true
 otto-sandbox.workspace = true
+otto-workspace.workspace = true
 otto-session.workspace = true
 async-trait.workspace = true
 base64.workspace = true

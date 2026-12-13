@@ -2,7 +2,7 @@
 //! `list_models`. Feature tools (`remind`, `schedule`, sub-agents,
 //! delivery, task control, MCP, skills, memory) live in their feature modules.
 //!
-//! Every filesystem tool resolves paths through [`otto_sandbox::workspace::confined::Workspace`], which
+//! Every filesystem tool resolves paths through [`otto_workspace::confined::Workspace`], which
 //! rejects escapes from the selected workspace after canonical-path and symlink
 //! validation, and every tool caps its output and reports failures in band as
 //! an error `ToolResult` rather than as a `Result`, because the text is fed
@@ -218,9 +218,9 @@ pub mod testutil {
         tool.execute(&raw(arguments), &cancel).await
     }
 
-    pub fn workspace(root: &Path) -> std::sync::Arc<otto_sandbox::workspace::confined::Workspace> {
+    pub fn workspace(root: &Path) -> std::sync::Arc<otto_workspace::confined::Workspace> {
         std::sync::Arc::new(
-            otto_sandbox::workspace::confined::Workspace::new(root).expect("workspace should open"),
+            otto_workspace::confined::Workspace::new(root).expect("workspace should open"),
         )
     }
 }

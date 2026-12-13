@@ -17,12 +17,12 @@ test-support = []
 draft-encrypted-sessions = ["dep:argon2", "dep:chacha20poly1305", "dep:hkdf", "dep:zeroize"]
 
 [dependencies]
-otto-config.workspace = true
 otto-core.workspace = true
 otto-serve-protocol.workspace = true
 otto-fs.workspace = true
 otto-process.workspace = true
 otto-random.workspace = true
+otto-workspace.workspace = true
 hex.workspace = true
 async-trait.workspace = true
 argon2 = { workspace = true, optional = true }

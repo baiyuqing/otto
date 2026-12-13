@@ -14,8 +14,8 @@ struct Fixture {
 fn fixture() -> Fixture {
     let root = tempfile::tempdir().unwrap();
     let workspace = tempfile::tempdir().unwrap();
-    crate::workspace::initialize(workspace.path(), "").unwrap();
-    let canonical = crate::workspace_path::canonical_workspace(workspace.path()).unwrap();
+    otto_workspace::identity::initialize(workspace.path(), "").unwrap();
+    let canonical = otto_workspace::path::canonical_workspace(workspace.path()).unwrap();
     Fixture {
         root: root.path().to_path_buf(),
         workspace: canonical,

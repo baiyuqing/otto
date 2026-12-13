@@ -2,8 +2,8 @@
 use otto_agent::hooks::{Decision, Hooks, Response};
 use otto_config::plugins::{Components, Hook};
 use otto_core::operation::OperationControl;
-use otto_sandbox::workspace::confined::Workspace;
 use otto_sandbox::{CommandExecutor, Request, Streams};
+use otto_workspace::confined::Workspace;
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
 use std::{

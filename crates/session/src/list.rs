@@ -23,7 +23,8 @@ pub const MAX_LIST_SESSIONS: usize = 20;
 /// The directory a workspace's sessions live in: the root plus the workspace
 /// key. The directory need not exist.
 pub fn session_directory(root: &Path, workspace: &str) -> Result<PathBuf, PiError> {
-    Ok(root.join(fsops::workspace_key(Path::new(workspace))?))
+    Ok(root
+        .join(otto_workspace::workspace_key(Path::new(workspace)).map_err(fsops::workspace_error)?))
 }
 
 /// Reads one session file's listing row without opening a store.
@@ -52,7 +53,8 @@ pub fn list(
             "list limit must be between 1 and {MAX_LIST_SESSIONS}"
         )));
     }
-    let workspace_canonical = crate::workspace_path::canonical_workspace(Path::new(workspace))?;
+    let workspace_canonical = otto_workspace::path::canonical_workspace(Path::new(workspace))
+        .map_err(fsops::workspace_error)?;
     let root_dir = open_session_root_no_follow(root)?;
     let Some((session_dir, directory)) =
         open_workspace_session_directory_no_follow(&root_dir, root, &workspace_canonical)?
@@ -80,8 +82,9 @@ pub fn list(
     });
 
     let current_canonical = (!current_path.is_empty())
-        .then(|| crate::workspace_path::canonical_workspace(Path::new(current_path)))
-        .transpose()?;
+        .then(|| otto_workspace::path::canonical_workspace(Path::new(current_path)))
+        .transpose()
+        .map_err(fsops::workspace_error)?;
     let current_metadata = std::fs::metadata(current_path).ok();
 
     let mut sessions = Vec::new();
@@ -107,7 +110,7 @@ pub fn list(
             continue;
         };
         if !matches!(
-            crate::workspace::owns_session(&workspace_canonical, &info.cwd),
+            otto_workspace::identity::owns_session(&workspace_canonical, &info.cwd),
             Ok(true)
         ) {
             result.skipped = increment_skipped(result.skipped);
@@ -120,7 +123,7 @@ pub fn list(
         if let Some(current_canonical) = current_canonical.as_deref() {
             info.current = match current_metadata.as_ref() {
                 Some(current) => fsops::file_identity(&metadata) == fsops::file_identity(current),
-                None => match crate::workspace_path::canonical_workspace(Path::new(&path)) {
+                None => match otto_workspace::path::canonical_workspace(Path::new(&path)) {
                     Ok(candidate) => candidate == current_canonical,
                     Err(_) => {
                         result.skipped = increment_skipped(result.skipped);
@@ -173,7 +176,8 @@ pub(crate) fn open_workspace_session_directory_no_follow(
     root: &Path,
     workspace_canonical: &str,
 ) -> Result<Option<(Dir, String)>, PiError> {
-    let key = crate::workspace::session_key(workspace_canonical)?;
+    let key = otto_workspace::identity::session_key(workspace_canonical)
+        .map_err(fsops::workspace_error)?;
     let path = root.join(&key).to_string_lossy().into_owned();
     match fsops::open_dir_at_no_follow(root_dir, &key) {
         Ok(dir) => Ok(Some((dir, path))),

@@ -42,6 +42,7 @@ otto-fs.workspace = true
 otto-process.workspace = true
 otto-random.workspace = true
 otto-sandbox.workspace = true
+otto-workspace.workspace = true
 otto-provider.workspace = true
 otto-session.workspace = true
 otto-subagent.workspace = true

@@ -248,7 +248,7 @@ impl Prepared {
             driver,
             keeper,
         )?;
-        match crate::workspace::owns_session(&workspace_canonical, &prepared.info.cwd) {
+        match otto_workspace::identity::owns_session(&workspace_canonical, &prepared.info.cwd) {
             Ok(true) => Ok(prepared),
             _ => {
                 prepared.close()?;
@@ -492,7 +492,9 @@ impl Prepared {
             driver,
             keeper,
         )?;
-        if !crate::workspace::owns_session(&workspace, &prepared.info.cwd)? {
+        if !otto_workspace::identity::owns_session(&workspace, &prepared.info.cwd)
+            .map_err(fsops::workspace_error)?
+        {
             prepared.close()?;
             return Err(PiError::invalid(
                 "listed session workspace does not match expected workspace",
@@ -596,7 +598,9 @@ pub(crate) fn archive_open_file(
         .to_string_lossy()
         .into_owned();
     let (id, cwd) = identity(&candidate_path)?;
-    match crate::workspace::owns_session(&workspace_canonical, &cwd)? {
+    match otto_workspace::identity::owns_session(&workspace_canonical, &cwd)
+        .map_err(fsops::workspace_error)?
+    {
         true => {}
         false => {
             return Err(PiError::invalid(
@@ -723,8 +727,10 @@ pub(super) fn validate_listed_candidate_path(
     suffix: &str,
 ) -> Result<(String, String, String, String), PiError> {
     let root_path = fsops::clean_go_path(&absolute(root)?);
-    let workspace_canonical = crate::workspace_path::canonical_workspace(Path::new(workspace))?;
-    let key = crate::workspace::session_key(&workspace_canonical)?;
+    let workspace_canonical = otto_workspace::path::canonical_workspace(Path::new(workspace))
+        .map_err(fsops::workspace_error)?;
+    let key = otto_workspace::identity::session_key(&workspace_canonical)
+        .map_err(fsops::workspace_error)?;
     let candidate_path = fsops::clean_go_path(&absolute(path)?);
     let basename = candidate_path
         .rsplit('/')

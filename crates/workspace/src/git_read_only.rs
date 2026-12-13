@@ -8,7 +8,7 @@
 //! Refused, after case folding and removal of `.` components:
 //!
 //! - the root paths in `GIT_READ_ONLY` and
-//!   `otto_session::workspace::READ_ONLY_PATHS`;
+//!   `identity::READ_ONLY_PATHS`;
 //! - at any depth, a path whose last component is `.git`, which is the git
 //!   directory or the gitfile of a nested repository or submodule checkout;
 //! - at any depth, a path below a `.git` component whose last component is in
@@ -54,7 +54,7 @@ pub fn refuse_git_read_only<'a>(
         .filter(|part| *part != ".")
         .map(|part| part.to_string_lossy().to_uppercase().to_lowercase())
         .collect();
-    if otto_session::workspace::READ_ONLY_PATHS
+    if crate::identity::READ_ONLY_PATHS
         .iter()
         .any(|(name, _)| parts.iter().map(String::as_str).eq(name.split('/')))
     {
@@ -81,7 +81,7 @@ pub fn refuse_git_read_only<'a>(
 /// Workspace paths that stay read-only because git runs hooks and the
 /// configuration's program settings outside the sandbox: `(suffix, subpath)`,
 /// where `subpath` also covers everything below the path. The Seatbelt profile
-/// (through `crate::workspace::git_read_only::GIT_READ_ONLY`) and the `write`/`edit` tools both
+/// (through `otto_workspace::git_read_only::GIT_READ_ONLY`) and the `write`/`edit` tools both
 /// enforce this one list.
 pub const GIT_READ_ONLY: [(&str, bool); 5] = [
     (".git", false),

@@ -7,12 +7,10 @@
 //! directory lock and atomically published through pinned, no-follow handles.
 //! Recorded paths identify historical transcripts, never execution authority.
 
-pub mod admission;
-
 use std::io::Read;
 use std::path::Path;
 
-use otto_core::session::PiError;
+use crate::Error;
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 
@@ -78,15 +76,15 @@ pub struct Identity {
     pub paths: Vec<String>,
 }
 
-fn invalid() -> PiError {
-    PiError::invalid("workspace identity is invalid or conflicts with memory.workspace_ids")
+fn invalid() -> Error {
+    Error::InvalidIdentity
 }
 
-fn io_error(error: std::io::Error) -> PiError {
-    PiError::other(format!("workspace identity: {error}"))
+fn io_error(error: std::io::Error) -> Error {
+    Error::other(format!("workspace identity: {error}"))
 }
 
-fn validate(identity: &Identity) -> Result<(), PiError> {
+fn validate(identity: &Identity) -> Result<(), Error> {
     let uuid = identity.id.as_bytes();
     if identity.version != 1
         || uuid.len() != 36
@@ -114,7 +112,7 @@ fn validate(identity: &Identity) -> Result<(), PiError> {
     Ok(())
 }
 
-fn read_at(dir: &otto_fs::Dir) -> Result<Option<Identity>, PiError> {
+fn read_at(dir: &otto_fs::Dir) -> Result<Option<Identity>, Error> {
     let file = match otto_fs::open_at_no_follow(dir, NAME, libc::O_RDONLY | libc::O_NONBLOCK) {
         Ok(file) => file,
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(None),
@@ -137,7 +135,7 @@ fn read_at(dir: &otto_fs::Dir) -> Result<Option<Identity>, PiError> {
 }
 
 /// Read-only lookup; `None` when the workspace has no marker.
-pub fn read(workspace: &Path) -> Result<Option<Identity>, PiError> {
+pub fn read(workspace: &Path) -> Result<Option<Identity>, Error> {
     let root = match otto_fs::open_dir_no_follow(workspace) {
         Ok(root) => root,
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(None),
@@ -151,7 +149,7 @@ pub fn read(workspace: &Path) -> Result<Option<Identity>, PiError> {
     read_at(&dir)
 }
 
-fn uuid() -> Result<String, PiError> {
+fn uuid() -> Result<String, Error> {
     let mut bytes = otto_random::random_bytes::<16>().map_err(io_error)?;
     bytes[6] = (bytes[6] & 0x0f) | 0x40;
     bytes[8] = (bytes[8] & 0x3f) | 0x80;
@@ -170,7 +168,7 @@ fn publish(
     dir: &otto_fs::Dir,
     identity: &Identity,
     publish_ops: &dyn otto_fs::PublishOps,
-) -> Result<(), PiError> {
+) -> Result<(), Error> {
     validate(identity)?;
     let bytes = serde_json::to_vec_pretty(identity).map_err(|_| invalid())?;
     if bytes.len() as u64 > MAX_BYTES {
@@ -197,17 +195,17 @@ fn publish(
 /// Initialize on startup: keep the existing identity and its move history, or
 /// create a new one when the marker is absent. A configured memory override is
 /// adopted once; later conflicts fail closed.
-pub fn initialize(workspace: &Path, memory_override: &str) -> Result<Identity, PiError> {
+pub fn initialize(workspace: &Path, memory_override: &str) -> Result<Identity, Error> {
     update(workspace, memory_override, false)
 }
 
 /// Explicitly make a copied workspace independent; old state remains untouched.
 /// Stop processes using this workspace before calling this operation.
-pub fn fork(workspace: &Path) -> Result<Identity, PiError> {
+pub fn fork(workspace: &Path) -> Result<Identity, Error> {
     update(workspace, "", true)
 }
 
-fn update(workspace: &Path, memory_override: &str, fork: bool) -> Result<Identity, PiError> {
+fn update(workspace: &Path, memory_override: &str, fork: bool) -> Result<Identity, Error> {
     let canonical = std::fs::canonicalize(workspace).map_err(io_error)?;
     let path = canonical.to_str().ok_or_else(invalid)?.to_owned();
     let root = otto_fs::open_dir_no_follow(&canonical).map_err(io_error)?;
@@ -219,7 +217,7 @@ fn update(workspace: &Path, memory_override: &str, fork: bool) -> Result<Identit
         Err(error) => return Err(io_error(error)),
     }
     let dir = otto_fs::open_dir_at_no_follow(&root, ".otto").map_err(io_error)?;
-    let _lock = crate::workspace_path::lock_directory(&dir)?;
+    let _lock = crate::path::lock_directory(&dir)?;
     let previous = read_at(&dir)?;
     let mut identity = if !fork && let Some(identity) = previous.as_ref() {
         if !memory_override.is_empty() && memory_override != identity.memory_scope {
@@ -255,7 +253,7 @@ fn update(workspace: &Path, memory_override: &str, fork: bool) -> Result<Identit
 
 /// Stable session directory key of a canonical workspace path. A workspace
 /// without a marker gets one, with a new identity.
-pub(crate) fn session_key(canonical: &str) -> Result<String, PiError> {
+pub fn session_key(canonical: &str) -> Result<String, Error> {
     match read(Path::new(canonical))? {
         Some(identity) => Ok(identity.session_key),
         None => Ok(initialize(Path::new(canonical), "")?.session_key),
@@ -265,7 +263,7 @@ pub(crate) fn session_key(canonical: &str) -> Result<String, PiError> {
 // Resolve surviving ancestors when an old directory no longer exists. This
 // preserves aliases such as macOS /var -> /private/var without following a
 // replacement workspace's marker or treating path history as access authority.
-fn historical_path(recorded: &str) -> Result<String, PiError> {
+fn historical_path(recorded: &str) -> Result<String, Error> {
     let absolute = std::path::absolute(recorded).map_err(io_error)?;
     let mut ancestor = absolute.as_path();
     let mut missing = Vec::new();
@@ -287,8 +285,8 @@ fn historical_path(recorded: &str) -> Result<String, PiError> {
 }
 
 /// Historical path membership is checked only for session ownership.
-pub fn owns_session(workspace: &str, recorded: &str) -> Result<bool, PiError> {
-    let canonical = crate::workspace_path::canonical_workspace(Path::new(workspace))?;
+pub fn owns_session(workspace: &str, recorded: &str) -> Result<bool, Error> {
+    let canonical = crate::path::canonical_workspace(Path::new(workspace))?;
     let recorded = historical_path(recorded)?;
     if canonical == recorded {
         return Ok(true);
@@ -321,7 +319,7 @@ mod tests {
     /// the previous marker bytes and the changed identity.
     fn publish_failing_at(
         step: PublishStep,
-    ) -> (tempfile::TempDir, Result<(), PiError>, Vec<u8>, Identity) {
+    ) -> (tempfile::TempDir, Result<(), Error>, Vec<u8>, Identity) {
         let dir = tempfile::tempdir().unwrap();
         let mut identity = initialize(dir.path(), "").unwrap();
         let marker = dir.path().join(MARKER);

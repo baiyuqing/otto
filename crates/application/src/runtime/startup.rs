@@ -25,7 +25,7 @@ use otto_sandbox::direct::DirectDriver;
 use otto_sandbox::environment::{EnvironmentOptions, EnvironmentSnapshot, resolve_environment};
 use otto_sandbox::{Executor, FilesystemMode, NetworkMode, Policy};
 
-use otto_sandbox::workspace::confined::Workspace;
+use otto_workspace::confined::Workspace;
 
 use super::boundary::{self, BoundaryInputs};
 use super::builder::{Builder, Shared, resolve_initial_runtime};

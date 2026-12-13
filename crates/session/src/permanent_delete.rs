@@ -33,7 +33,9 @@ pub(crate) fn delete_open_file(
         (directory, basename)
     };
     let (_, cwd) = identity(&path.to_string_lossy())?;
-    if !crate::workspace::owns_session(&workspace, &cwd)? {
+    if !otto_workspace::identity::owns_session(&workspace, &cwd)
+        .map_err(crate::fsops::workspace_error)?
+    {
         return Err(PiError::invalid(
             "session workspace does not match expected workspace",
         ));

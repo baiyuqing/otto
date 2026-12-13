@@ -94,8 +94,8 @@ test('modules of otto-faults map to --lib filters by module name', () => {
 });
 
 test('otto-session modules run focused feature checks without native acceptance', () => {
-  const { steps, unchecked } = plan(['crates/session/src/lease/keeper.rs', 'crates/session/src/workspace.rs']);
-  assert.deepEqual(steps, [FMT, CLIPPY, ENCRYPTED_LINT, 'cargo test --workspace --lib -- lease:: workspace::',
+  const { steps, unchecked } = plan(['crates/session/src/lease/keeper.rs', 'crates/session/src/list.rs']);
+  assert.deepEqual(steps, [FMT, CLIPPY, ENCRYPTED_LINT, 'cargo test --workspace --lib -- lease:: list::',
     ENCRYPTED_TEST]);
   assert.deepEqual(unchecked, []);
 });
@@ -216,7 +216,7 @@ test('every tests/*.rs file of the lib crates maps to --test <name>', () => {
   let seen = 0;
   for (const crate of [
     'application', 'config-store', 'deadline', 'approval', 'tool', 'mcp', 'extension', 'delivery', 'subagent',
-    'fs', 'process', 'random', 'sandbox', 'provider',
+    'fs', 'process', 'random', 'workspace', 'sandbox', 'provider',
     'http-transport', 'log', 'herdr', 'storage', 'usage', 'faults',
     'session', 'http-server', 'acp', 'cli',
   ]) {

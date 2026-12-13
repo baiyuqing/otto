@@ -20,7 +20,8 @@ pub(super) fn open_listed_prepared_session_file(
             "session root is not a directory",
         )
     })?;
-    let key = crate::workspace::session_key(workspace)?;
+    let key =
+        otto_workspace::identity::session_key(workspace).map_err(crate::fsops::workspace_error)?;
     let workspace_dir = root_dir.open_directory(&key).map_err(|error| {
         if error.kind() == std::io::ErrorKind::NotFound {
             PiError::invalid("listed session directory no longer exists")

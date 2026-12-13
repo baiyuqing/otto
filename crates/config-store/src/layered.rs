@@ -3,7 +3,7 @@ use otto_config::{
     File,
     layered::{Layer, ManagedPolicy, Merged},
 };
-use otto_sandbox::workspace::confined::Workspace;
+use otto_workspace::confined::Workspace;
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use std::collections::{BTreeMap, BTreeSet};

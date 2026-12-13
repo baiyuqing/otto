@@ -1,8 +1,8 @@
 //! The child transcript handle and the tool view a child receives.
 
 use super::*;
-use otto_sandbox::workspace::confined::Workspace;
 use otto_sandbox::{WritePattern, WriteScope};
+use otto_workspace::confined::Workspace;
 use std::path::Path;
 
 /// Shares one child transcript between the child's agent and the runner, which

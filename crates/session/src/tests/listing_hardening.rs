@@ -13,7 +13,7 @@ pub(super) fn plant_records(
     name: &str,
     records: &[&str],
 ) -> PathBuf {
-    let key = fsops::workspace_key(workspace).expect("key");
+    let key = otto_workspace::workspace_key(workspace).expect("key");
     let directory = root.join(&key);
     fs::create_dir_all(&directory).expect("create workspace directory");
     let path = directory.join(format!("{name}.jsonl"));
@@ -30,7 +30,7 @@ pub(super) fn plant_records(
 fn list_stops_inspecting_after_limit_and_ignores_older_poison_candidates() {
     let temp = TempDir::new();
     let (root, workspace, _) = seeded_workspace(&temp, MAX_LIST_SESSIONS);
-    let key = fsops::workspace_key(&workspace).expect("key");
+    let key = otto_workspace::workspace_key(&workspace).expect("key");
 
     let corrupt = root.join(&key).join("older-corrupt-poison.jsonl");
     fs::write(&corrupt, b"not json\n").expect("write corrupt");
@@ -91,7 +91,7 @@ fn list_matches_canonical_workspace_and_current_path() {
 fn list_rejects_symlinks_and_other_workspaces() {
     let temp = TempDir::new();
     let (root, workspace, paths) = seeded_workspace(&temp, 1);
-    let key = fsops::workspace_key(&workspace).expect("key");
+    let key = otto_workspace::workspace_key(&workspace).expect("key");
     std::os::unix::fs::symlink(&paths[0], root.join(&key).join("linked.jsonl")).expect("symlink");
 
     let other = temp.join("other-workspace");
@@ -192,7 +192,7 @@ fn prepared_activate_rejects_metadata_identity_mismatch_without_mutation() {
 fn prepare_listed_rejects_workspace_directory_symlink_replacement() {
     let temp = TempDir::new();
     let (root, workspace, paths) = seeded_workspace(&temp, 1);
-    let key = fsops::workspace_key(&workspace).expect("key");
+    let key = otto_workspace::workspace_key(&workspace).expect("key");
     let directory = root.join(&key);
 
     let outside_root = temp.join("outside-root");
@@ -241,7 +241,7 @@ fn archive_rejects_session_from_another_workspace() {
 fn archive_rejects_non_regular_source() {
     let temp = TempDir::new();
     let (root, workspace, _) = seeded_workspace(&temp, 1);
-    let key = fsops::workspace_key(&workspace).expect("key");
+    let key = otto_workspace::workspace_key(&workspace).expect("key");
     let directory = root.join(&key).join("dir.jsonl");
     fs::create_dir_all(&directory).expect("create directory");
     let error = archive(&root, &workspace.to_string_lossy(), &directory).expect_err("must reject");
@@ -252,7 +252,7 @@ fn archive_rejects_non_regular_source() {
 fn archive_rejects_symlinked_archive_directory() {
     let temp = TempDir::new();
     let (root, workspace, paths) = seeded_workspace(&temp, 1);
-    let key = fsops::workspace_key(&workspace).expect("key");
+    let key = otto_workspace::workspace_key(&workspace).expect("key");
     let elsewhere = temp.join("elsewhere");
     fs::create_dir_all(&elsewhere).expect("create elsewhere");
     std::os::unix::fs::symlink(&elsewhere, root.join(&key).join("archive")).expect("symlink");

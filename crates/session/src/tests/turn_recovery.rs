@@ -403,7 +403,7 @@ fn workspace_identity_preserves_listing_resume_and_archive_after_moves() {
     let session_path = store.path();
     store.close().unwrap();
     let before = fs::read(&session_path).unwrap();
-    let identity = crate::workspace::initialize(&workspace, "").unwrap();
+    let identity = otto_workspace::identity::initialize(&workspace, "").unwrap();
     assert_eq!(
         list::list(&root, workspace.to_str().unwrap(), "", 20)
             .unwrap()
@@ -414,7 +414,7 @@ fn workspace_identity_preserves_listing_resume_and_archive_after_moves() {
 
     let moved = temp.path().join("moved");
     fs::rename(&workspace, &moved).unwrap();
-    crate::workspace::initialize(&moved, "").unwrap();
+    otto_workspace::identity::initialize(&moved, "").unwrap();
     let listed = list::list(&root, moved.to_str().unwrap(), "", 20).unwrap();
     assert_eq!(listed.sessions[0].path, session_path);
     let prepared = Prepared::prepare_listed(
@@ -440,7 +440,7 @@ fn workspace_identity_preserves_listing_resume_and_archive_after_moves() {
     );
     let twice = temp.path().join("twice");
     fs::rename(&moved, &twice).unwrap();
-    crate::workspace::initialize(&twice, "").unwrap();
+    otto_workspace::identity::initialize(&twice, "").unwrap();
     assert_eq!(
         list::list(&root, twice.to_str().unwrap(), "", 20)
             .unwrap()
@@ -451,7 +451,7 @@ fn workspace_identity_preserves_listing_resume_and_archive_after_moves() {
     let archived = archive(&root, twice.to_str().unwrap(), Path::new(&session_path)).unwrap();
     assert_eq!(fs::read(archived.path).unwrap(), before);
 
-    crate::workspace::fork(&twice).unwrap();
+    otto_workspace::identity::fork(&twice).unwrap();
     assert!(
         list::list(&root, twice.to_str().unwrap(), "", 20)
             .unwrap()

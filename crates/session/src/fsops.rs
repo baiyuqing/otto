@@ -5,7 +5,6 @@
 use otto_core::session::PiError;
 pub(crate) use otto_fs::*;
 use std::io;
-use std::path::Path;
 
 /// Four random bytes, hex encoded, avoiding any id in `seen`. A fresh Pi entry
 /// id, including the 1024-attempt ceiling.
@@ -30,8 +29,12 @@ pub(crate) fn new_pi_entry_id(seen: &std::collections::HashSet<String>) -> Resul
     ))
 }
 
-/// The marker's stable session key, or the legacy digest when no marker exists.
-pub fn workspace_key(workspace: &Path) -> Result<String, PiError> {
-    let canonical = crate::workspace_path::canonical_workspace(workspace)?;
-    crate::workspace::session_key(&canonical)
+/// The session error for a workspace identity failure, with the same text
+/// and kind the session store reported before the identity moved to
+/// `otto_workspace`.
+pub(crate) fn workspace_error(error: otto_workspace::Error) -> PiError {
+    match error {
+        otto_workspace::Error::InvalidIdentity => PiError::invalid(error),
+        otto_workspace::Error::Other(message) => PiError::other(message),
+    }
 }

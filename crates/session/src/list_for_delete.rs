@@ -18,7 +18,8 @@ pub(super) fn list_for_delete(
     root: &Path,
     workspace: &str,
 ) -> Result<Vec<DeleteCandidate>, PiError> {
-    let workspace = crate::workspace_path::canonical_workspace(Path::new(workspace))?;
+    let workspace = otto_workspace::path::canonical_workspace(Path::new(workspace))
+        .map_err(crate::fsops::workspace_error)?;
     let root_dir = open_session_root_no_follow(root)?;
     let Some((directory, directory_path)) =
         open_workspace_session_directory_no_follow(&root_dir, root, &workspace)?
@@ -126,7 +127,9 @@ fn scan_directory(
                 "session metadata has warnings during deletion discovery",
             ));
         }
-        if !crate::workspace::owns_session(workspace, &decoded.header.cwd)? {
+        if !otto_workspace::identity::owns_session(workspace, &decoded.header.cwd)
+            .map_err(crate::fsops::workspace_error)?
+        {
             return Err(PiError::invalid(
                 "session workspace does not match deletion workspace",
             ));

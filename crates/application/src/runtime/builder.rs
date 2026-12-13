@@ -40,13 +40,13 @@ use otto_deadline::{Control, Deadline};
 use otto_extension::skill::Catalog;
 use otto_provider::openaicompat::Client;
 use otto_sandbox::CommandExecutor;
-use otto_sandbox::workspace::confined::Workspace;
 pub use otto_session::SessionHandle;
 #[cfg(test)]
 use otto_session::Store;
 use otto_session::failover;
 use otto_tool::registry::Registry;
 use otto_tool::{Tool, bash, edit, models, read, write};
+use otto_workspace::confined::Workspace;
 
 use super::boundary::{self, BoundaryInputs, FixedText};
 use super::prompt::{subagent_model_guidance, system_prompt_for, system_prompt_parts_for};
@@ -587,10 +587,10 @@ pub fn resolve_initial_runtime(
 
 /// A session may be resumed in its original directory or a recorded workspace move.
 pub fn validate_session_workspace(session_workspace: &str, workspace: &str) -> Result<(), String> {
-    if otto_session::workspace::read(Path::new(workspace))
+    if otto_workspace::identity::read(Path::new(workspace))
         .map_err(|error| error.to_string())?
         .is_some()
-        && otto_session::workspace::owns_session(workspace, session_workspace)
+        && otto_workspace::identity::owns_session(workspace, session_workspace)
             .map_err(|error| error.to_string())?
     {
         return Ok(());

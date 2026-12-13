@@ -14,7 +14,7 @@ use tokio_util::sync::CancellationToken;
 
 use otto_sandbox::CommandExecutor;
 use otto_sandbox::git::run_git;
-use otto_sandbox::workspace::confined::Workspace;
+use otto_workspace::confined::Workspace;
 
 /// How much of the workspace instruction file is embedded.
 const MAX_WORKSPACE_CONTEXT_FILE_BYTES: usize = 8 << 10;

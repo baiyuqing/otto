@@ -141,7 +141,7 @@ fn the_workspace_scope_is_derived_from_the_path_without_an_override() {
     let canonical = std::fs::canonicalize(directory.path()).expect("canonical");
     assert_eq!(
         scope.id,
-        otto_session::workspace::workspace_id(canonical.to_str().expect("utf-8"))
+        otto_workspace::identity::workspace_id(canonical.to_str().expect("utf-8"))
     );
 }
 

@@ -248,7 +248,7 @@ pub struct Config {
     pub workspace_path: PathBuf,
     /// The confined workspace `owned_paths` children resolve `write` and
     /// `edit` paths against. `None` denies every `owned_paths` write.
-    pub workspace: Option<Arc<otto_sandbox::workspace::confined::Workspace>>,
+    pub workspace: Option<Arc<otto_workspace::confined::Workspace>>,
     /// Makes a file-backed child's mailbox durable beside its transcript, so
     /// `agent_send` messages it has not read survive a restart and reach it
     /// when it is resumed. `None` keeps child mailboxes in memory.

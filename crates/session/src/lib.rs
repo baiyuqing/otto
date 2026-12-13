@@ -1,7 +1,7 @@
 //! Native session store: the `SessionRepository` contracts, the JSONL
 //! journal [`Store`] with its listing, fork, archive and delete operations,
-//! the writer lease in [`lease`], the per-turn event log in [`event_log`] and
-//! the workspace identity in [`workspace`].
+//! the writer lease in [`lease`] and the per-turn event log in [`event_log`].
+//! Workspace identity is in `otto_workspace::identity`.
 //! The journal files are read and written through the `fsops::files`
 //! contract.
 
@@ -28,14 +28,11 @@ pub(crate) mod prepared;
 pub mod recall;
 mod repository;
 pub(crate) mod store;
-pub mod workspace;
-pub mod workspace_path;
 
 #[cfg(test)]
 mod tests;
 
 pub use fork::Forked;
-pub use fsops::workspace_key;
 pub use legacy::archive;
 pub use list::{MAX_LIST_SESSIONS, inspect, list, session_directory};
 #[cfg(feature = "draft-encrypted-sessions")]

@@ -39,7 +39,6 @@ pub mod read_denylist;
 #[cfg(target_os = "macos")]
 pub mod seatbelt;
 pub mod urlprivacy;
-pub mod workspace;
 pub mod worktrees;
 pub mod write_scope;
 

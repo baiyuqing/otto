@@ -9,6 +9,7 @@ members = [
     "crates/fs",
     "crates/process",
     "crates/random",
+    "crates/workspace",
     "crates/sandbox",
     "crates/provider",
     "crates/tool",
@@ -123,6 +124,7 @@ otto-deadline = { path = "crates/deadline" }
 otto-fs = { path = "crates/fs" }
 otto-process = { path = "crates/process" }
 otto-random = { path = "crates/random" }
+otto-workspace = { path = "crates/workspace" }
 otto-sandbox = { path = "crates/sandbox" }
 otto-provider = { path = "crates/provider" }
 otto-tool = { path = "crates/tool" }

@@ -29,7 +29,7 @@ use super::result::decode_strict_json;
 use super::write::write_file_atomic;
 use super::{Tool, definition, empty_as_none, preflight_error, text_result};
 use otto_fs::{PosixPublish, PublishOps};
-use otto_sandbox::workspace::confined::Workspace;
+use otto_workspace::confined::Workspace;
 
 mod diff;
 mod line_endings;

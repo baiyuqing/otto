@@ -24,7 +24,7 @@ use super::{Tool, definition, error_result, preflight_error, text_result};
 use otto_fs::gopath::{bytes, dir, path_from};
 use otto_fs::root::is_dir;
 use otto_fs::{PosixPublish, Publish, PublishMode, PublishOps, publish_file};
-use otto_sandbox::workspace::confined::Workspace;
+use otto_workspace::confined::Workspace;
 
 #[derive(Debug, Default, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -243,7 +243,7 @@ pub(crate) fn write_file_atomic(
     }
 
     let refuse_git = |resolved: &[std::ffi::OsString]| {
-        otto_sandbox::workspace::git_read_only::refuse_git_read_only(
+        otto_workspace::git_read_only::refuse_git_read_only(
             resolved.iter().map(|part| part.as_os_str()),
             path,
         )

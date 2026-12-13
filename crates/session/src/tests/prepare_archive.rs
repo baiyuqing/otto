@@ -329,7 +329,7 @@ fn archive_removes_session_from_list_but_keeps_it_resumable() {
 fn archive_refuses_existing_destination() {
     let temp = TempDir::new();
     let (root, workspace, paths) = seeded_workspace(&temp, 1);
-    let key = fsops::workspace_key(&workspace).expect("key");
+    let key = otto_workspace::workspace_key(&workspace).expect("key");
     let archive_dir = root.join(&key).join("archive");
     fs::create_dir_all(&archive_dir).expect("create archive");
     let basename = Path::new(&paths[0]).file_name().expect("basename");
@@ -353,7 +353,7 @@ fn archive_reuses_existing_archive_directory() {
     let (root, workspace, paths) = seeded_workspace(&temp, 2);
     archive(&root, &workspace.to_string_lossy(), Path::new(&paths[0])).expect("archive");
     archive(&root, &workspace.to_string_lossy(), Path::new(&paths[1])).expect("archive");
-    let key = fsops::workspace_key(&workspace).expect("key");
+    let key = otto_workspace::workspace_key(&workspace).expect("key");
     let entries = fs::read_dir(root.join(&key).join("archive"))
         .expect("read archive")
         .count();
@@ -381,7 +381,7 @@ fn archive_rejects_already_archived_path() {
 fn archive_rejects_symlinked_source() {
     let temp = TempDir::new();
     let (root, workspace, paths) = seeded_workspace(&temp, 1);
-    let key = fsops::workspace_key(&workspace).expect("key");
+    let key = otto_workspace::workspace_key(&workspace).expect("key");
     let real = temp.join("moved.jsonl");
     fs::rename(&paths[0], &real).expect("rename");
     std::os::unix::fs::symlink(&real, &paths[0]).expect("symlink");
@@ -404,7 +404,7 @@ fn archive_rejects_recorded_workspace_mismatch() {
     fs::create_dir_all(&other).expect("create other workspace");
 
     // A session recorded for `other` but stored under `workspace`'s key.
-    let key = fsops::workspace_key(&workspace).expect("key");
+    let key = otto_workspace::workspace_key(&workspace).expect("key");
     let mut header = test_header(&other);
     header.id = "foreign".into();
     let staging = temp.join("staging");
@@ -430,7 +430,7 @@ fn archive_rejects_recorded_workspace_mismatch() {
 fn archive_rejects_invalid_pi_session() {
     let temp = TempDir::new();
     let (root, workspace, _) = seeded_workspace(&temp, 1);
-    let key = fsops::workspace_key(&workspace).expect("key");
+    let key = otto_workspace::workspace_key(&workspace).expect("key");
     let broken = root.join(&key).join("broken.jsonl");
     fs::write(&broken, b"not json\n").expect("write");
     let error = archive(&root, &workspace.to_string_lossy(), &broken).expect_err("must reject");

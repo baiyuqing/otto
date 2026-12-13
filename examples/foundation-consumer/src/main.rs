@@ -1,4 +1,4 @@
-use otto_session::workspace_key;
+use otto_workspace::workspace_key;
 use otto_storage::Connection;
 use std::path::Path;
 

@@ -110,6 +110,7 @@ fn release_version_is_consistent_across_files() {
         "otto-fs",
         "otto-process",
         "otto-random",
+        "otto-workspace",
         "otto-sandbox",
         "otto-provider",
         "otto-http-transport",

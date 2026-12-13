@@ -262,7 +262,7 @@ pub fn workspace_memory_scope(
         .get(canonical_path)
         .map(String::as_str)
         .unwrap_or_default();
-    let identity = otto_session::workspace::read(Path::new(canonical_path))
+    let identity = otto_workspace::identity::read(Path::new(canonical_path))
         .map_err(|error| error.to_string())?;
     if let Some(identity) = identity {
         if !stable.is_empty() && stable != identity.memory_scope {

@@ -37,7 +37,7 @@ use std::sync::{Arc, Mutex};
 use nix::fcntl::OFlag;
 use nix::sys::stat::Mode;
 
-use super::git_read_only::refuse_git_read_only;
+use crate::git_read_only::refuse_git_read_only;
 use otto_fs::gopath::{
     base, bytes, clean, dir, has_parent_traversal, is_abs, join, path_from, rel,
 };
@@ -225,7 +225,7 @@ impl Workspace {
     ///
     /// Refuses the paths protected by [`refuse_git_read_only`]. This check
     /// runs before any directory is created;
-    /// [`super::write::write_file_atomic`] repeats it on the components it
+    /// `write_file_atomic` in `otto-tool` repeats it on the components it
     /// renames into.
     pub fn write_relative(&self, path: &Path) -> io::Result<PathBuf> {
         let relative = self.resolve_write_relative(path)?;
@@ -678,7 +678,7 @@ mod identity_tests {
     #[test]
     fn workspace_identity_and_parent_are_read_only_including_symlink_aliases() {
         let dir = tempfile::tempdir().unwrap();
-        otto_session::workspace::initialize(dir.path(), "").unwrap();
+        crate::identity::initialize(dir.path(), "").unwrap();
         std::os::unix::fs::symlink(".otto/workspace.json", dir.path().join("identity-alias"))
             .unwrap();
         let workspace = Workspace::new(dir.path()).unwrap();

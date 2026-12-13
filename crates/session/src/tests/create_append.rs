@@ -38,7 +38,7 @@ fn create_uses_expected_permissions_and_path() {
     let store = Store::create(&root, header.clone()).expect("create store");
 
     let resolved = fs::canonicalize(&canonical).expect("canonicalize");
-    let key = fsops::workspace_key(&resolved).expect("workspace key");
+    let key = otto_workspace::workspace_key(&resolved).expect("workspace key");
     let want = root.join(key).join(format!("{}.jsonl", header.id));
     assert_eq!(store.path(), want.to_string_lossy());
     assert_eq!(mode(want.parent().expect("parent")), 0o700);

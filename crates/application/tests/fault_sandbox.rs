@@ -8,11 +8,11 @@ use std::time::Duration;
 use otto_application::faults::sandbox::{FaultyDriver, SandboxOp};
 use otto_core::model::EffectCertainty;
 use otto_faults::{Fault, FaultError, FaultPlan, Rule, Trigger};
-use otto_sandbox::workspace::confined::Workspace;
 use otto_sandbox::{Executor, FilesystemMode, NetworkMode, Policy};
 use otto_tool::Tool;
 use otto_tool::bash::BashTool;
 use otto_tool::testutil::run;
+use otto_workspace::confined::Workspace;
 
 #[tokio::test]
 async fn a_driver_launch_failure_is_not_started_and_runs_nothing() {

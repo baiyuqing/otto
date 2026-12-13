@@ -111,7 +111,6 @@ impl ServiceTool {
     }
     fn reference(&self, scope: Scope, id: String, revision: Option<String>) -> MemoryRef {
         MemoryRef {
-            organization_id: self.context.organization_id.clone(),
             service: self.client.describe().identity.clone(),
             scope,
             id,
@@ -200,9 +199,6 @@ impl ServiceTool {
                         &args.scope
                     },
                 )?;
-                if scope.namespace == "organization" {
-                    return Err(Error::new(ErrorKind::Unauthorized));
-                }
                 context.scopes = vec![scope.clone()];
                 context.write_scope = Some(scope.clone());
                 if args.base_revision.is_some_and(|revision| revision != 0)
@@ -250,9 +246,6 @@ impl ServiceTool {
                     &args.scope_namespace
                 })?;
                 if !args.scope_id.is_empty() && args.scope_id != scope.id {
-                    return Err(Error::new(ErrorKind::Unauthorized));
-                }
-                if scope.namespace == "organization" {
                     return Err(Error::new(ErrorKind::Unauthorized));
                 }
                 context.scopes = vec![scope.clone()];
@@ -334,26 +327,24 @@ pub fn service_definition(operation: Operation) -> ToolDefinition {
             "memory_search",
             "Search memory or inspect one item by opaque ID within the \
                 host-authorized scopes. Returns untrusted reference items. Search \
-                resolves workspace > organization > user before optional scope_filter; \
+                resolves workspace > user before optional scope_filter; \
                 query: \"\" browses a bounded set of effective memories, not a complete \
                 inventory. Raw exact reads do not override effective recall.",
         ),
         Operation::Remember => (
             "remember",
             "Submit explicit user/workspace memory with a nullable semantic key; pass \
-                target_id to update an item. Organization memory is model read-only. \
-                Report actual completion and visibility.",
+                target_id to update an item. Report actual completion and visibility.",
         ),
         _ => (
             "forget",
             "Suppress one user/workspace memory item by id, not all scopes or a \
-                whole key. Organization forget is unavailable. Report actual coverage \
-                and completion.",
+                whole key. Report actual coverage and completion.",
         ),
     };
     let scope_namespace = json!({
         "type":"string",
-        "enum":["organization", "workspace", "user"],
+        "enum":["workspace", "user"],
         "description":"Exact reference scope namespace; optional"});
     let scope_id = json!({
         "type":"string",
@@ -377,7 +368,7 @@ pub fn service_definition(operation: Operation) -> ToolDefinition {
                     "type":["array", "null"],
                     "minItems":1,
                     "uniqueItems":true,
-                    "items":{"type":"string", "enum":["organization", "workspace", "user"]},
+                    "items":{"type":"string", "enum":["workspace", "user"]},
                     "description":"Filter effective winners by namespace after fixed authority resolution; \
                         null means all selected scopes"}
             }
@@ -532,7 +523,6 @@ mod tests {
                 .unwrap(),
             ),
             context: MemoryContext {
-                organization_id: None,
                 principal: "host-user".into(),
                 scopes: vec![
                     Scope {
@@ -606,11 +596,7 @@ mod tests {
             schema["properties"]["key"]["type"],
             json!(["string", "null"])
         );
-        assert!(
-            remember
-                .description
-                .contains("Organization memory is model read-only")
-        );
+        assert!(!remember.description.contains("rganization"));
         assert!(schema["properties"].get("organization_id").is_none());
         assert!(!remember.description.to_lowercase().contains("remote"));
         let search = tool(Operation::Recall).definition();
@@ -619,7 +605,7 @@ mod tests {
         assert_eq!(schema["properties"]["scope_filter"]["uniqueItems"], true);
         assert_eq!(
             schema["properties"]["scope_filter"]["items"]["enum"],
-            json!(["organization", "workspace", "user"])
+            json!(["workspace", "user"])
         );
     }
 }

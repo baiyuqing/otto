@@ -75,8 +75,6 @@ pub enum Origin {
 /// metadata or model arguments. A scope names authority; it does not prove it.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct MemoryContext {
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub organization_id: Option<String>,
     pub principal: String,
     pub scopes: Vec<Scope>,
     /// Explicit destination for operations that form new memory.
@@ -89,8 +87,6 @@ pub struct MemoryContext {
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct MemoryRef {
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub organization_id: Option<String>,
     pub service: String,
     pub scope: Scope,
     pub id: String,
@@ -101,22 +97,19 @@ pub struct MemoryRef {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum ScopeNamespace {
-    Organization,
     Workspace,
     User,
 }
 impl ScopeNamespace {
     pub fn as_str(self) -> &'static str {
         match self {
-            Self::Organization => "organization",
             Self::Workspace => "workspace",
             Self::User => "user",
         }
     }
     pub fn priority(self) -> u8 {
         match self {
-            Self::Workspace => 3,
-            Self::Organization => 2,
+            Self::Workspace => 2,
             Self::User => 1,
         }
     }
@@ -193,13 +186,12 @@ pub enum Operation {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Effect {
-    StoreEvidence,
     ChangeMemory,
     BackgroundEvolution,
 }
 
 /// Guarantees are independent declarations. Missing declarations guarantee
-/// nothing. The host separately admits each requested effect and mode.
+/// nothing. The host separately admits each requested effect.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Capability {
     pub operation: Operation,
@@ -263,19 +255,11 @@ pub struct Observation {
     pub source: SourceRef,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
-pub enum ObserveMode {
-    ArchiveOnly,
-    Learn,
-}
-
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ObserveRequest {
     pub context: MemoryContext,
     pub request_id: String,
     pub observations: Vec<Observation>,
-    pub mode: ObserveMode,
 }
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct RememberRequest {

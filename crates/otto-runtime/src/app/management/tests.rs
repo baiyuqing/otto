@@ -59,7 +59,6 @@ impl port::MemoryService for Recorder {
             visibility: port::Visibility::Unknown,
             items: vec![port::ItemOutcome {
                 reference: Some(port::MemoryRef {
-                    organization_id: request.context.organization_id.clone(),
                     service: "recorder".into(),
                     scope: request.context.write_scope.clone().unwrap(),
                     id: "item-1".into(),
@@ -89,8 +88,7 @@ async fn controller_with_service(service: Arc<Recorder>) -> crate::app::Controll
                 namespace: "user".into(),
                 id: "u1".into(),
             },
-        )
-        .with_organization("acme"),
+        ),
     );
     let runtime = crate::fixtures::initial_runtime(&builder);
     let session = builder.create_session(&runtime).unwrap();
@@ -116,24 +114,13 @@ async fn remember_reaches_the_memory_service() {
         run("plain text")(),
         Ok(Reply::MemoryServiceResult { .. })
     ));
-    assert!(matches!(
-        run("--scope organization --key baseline use tabs")(),
-        Ok(Reply::MemoryServiceResult { .. })
-    ));
     assert!(matches!(run("--scope team x")(), Ok(Reply::Usage(_))));
+    assert!(matches!(
+        run("--scope organization use tabs")(),
+        Ok(Reply::Usage(_))
+    ));
     let requests = service.requests.lock().unwrap();
-    assert_eq!(requests.len(), 3);
-    let organization = &requests[2];
-    assert_eq!(organization.key.as_deref(), Some("baseline"));
-    assert_eq!(
-        organization.context.organization_id.as_deref(),
-        Some("acme")
-    );
-    assert_eq!(organization.context.origin, port::Origin::Human);
-    assert_eq!(
-        organization.context.write_scope.as_ref().unwrap().namespace,
-        "organization"
-    );
+    assert_eq!(requests.len(), 2);
     let user = &requests[0];
     assert_eq!(user.context.origin, port::Origin::Human);
     assert_eq!(
@@ -141,7 +128,7 @@ async fn remember_reaches_the_memory_service() {
         Some(user.context.scopes[0].clone())
     );
     assert_eq!(user.metadata["kind"], "fact");
-    assert!(!user.metadata.contains_key("key"));
+    assert_eq!(user.metadata["key"], "name");
     assert_eq!(user.key.as_deref(), Some("name"));
     assert!(matches!(&user.content, port::Content::Text(text) if text == "hello"));
     // The client narrows the context to the scope it writes.

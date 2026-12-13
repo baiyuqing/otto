@@ -3,8 +3,8 @@
 //! "plugin:<package>"`. This module is compiled under `cfg(test)` or the
 //! `test-support` feature, never in a shipped build.
 //!
-//! An injected service gets the grant a plugin source gets: the user,
-//! workspace and (when set) organization scopes of the memory context, the
+//! An injected service gets the grant a plugin source gets: the user and
+//! workspace scopes of the memory context, the
 //! input classes `message`, `tool_result` and `explicit_memory`, and
 //! background evolution. The client is built once, with the workspace scope
 //! of the builder it was injected into, and is shared by every workspace of
@@ -27,7 +27,6 @@ use crate::runtime::wiring::{MemoryWiring, workspace_memory_scope};
 pub struct MemoryInjection {
     service: Arc<dyn MemoryService>,
     user_scope: Scope,
-    organization_id: Option<String>,
 }
 
 impl MemoryInjection {
@@ -37,7 +36,6 @@ impl MemoryInjection {
         Self {
             service,
             user_scope,
-            organization_id: None,
         }
     }
 
@@ -52,24 +50,10 @@ impl MemoryInjection {
         )
     }
 
-    /// Adds the organization scope `id` to the memory context.
-    pub fn with_organization(mut self, id: &str) -> Self {
-        self.organization_id = Some(id.to_owned());
-        self
-    }
-
     fn validate(&self) -> Result<(), String> {
         self.user_scope
             .validate()
-            .map_err(|error| error.to_string())?;
-        if self
-            .organization_id
-            .as_deref()
-            .is_some_and(|id| !otto_core::memory::valid_opaque_id(id, 128))
-        {
-            return Err("invalid organization id".into());
-        }
-        Ok(())
+            .map_err(|error| error.to_string())
     }
 }
 
@@ -79,7 +63,6 @@ fn client(builder: &mut Builder, injection: &MemoryInjection) -> Result<Client, 
     injection.validate()?;
     let shared = builder.shared_mut();
     shared.memory.user_scope_override = Some(injection.user_scope.clone());
-    shared.memory.organization_id = injection.organization_id.clone();
     let grant = LearningGrant {
         scopes: builder.memory_context(Origin::Human, None).scopes,
         input_classes: ["message", "tool_result", "explicit_memory"]
@@ -87,9 +70,7 @@ fn client(builder: &mut Builder, injection: &MemoryInjection) -> Result<Client, 
             .to_vec(),
         background: true,
     };
-    let client =
-        Client::new(injection.service.clone(), grant).map_err(|error| error.to_string())?;
-    Ok(client.with_provider_shutdown(true))
+    Client::new(injection.service.clone(), grant).map_err(|error| error.to_string())
 }
 
 /// Gives `builder` an injected memory service, with the workspace scope

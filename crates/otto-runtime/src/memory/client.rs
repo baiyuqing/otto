@@ -20,7 +20,6 @@ pub struct Client {
     description: ServiceDescription,
     grant: LearningGrant,
     guard: Arc<dyn ContentGuard>,
-    provider_shutdown: bool,
     closed: AtomicBool,
     close_result: tokio::sync::OnceCell<Result<()>>,
 }
@@ -31,7 +30,6 @@ impl Client {
         let description = service.describe();
         description.validate().map_err(safe)?;
         let context = MemoryContext {
-            organization_id: None,
             principal: "host-grant-validation".into(),
             scopes: grant.scopes.clone(),
             write_scope: None,
@@ -54,7 +52,6 @@ impl Client {
             description,
             grant,
             guard: Arc::new(DefaultGuard),
-            provider_shutdown: false,
             closed: AtomicBool::new(false),
             close_result: tokio::sync::OnceCell::new(),
         };
@@ -66,12 +63,6 @@ impl Client {
         self.guard = guard;
         self.guarded(&self.description)?;
         Ok(self)
-    }
-    /// Transfer provider shutdown responsibility to this client explicitly.
-    /// The host must assign a single owner for a shared provider instance.
-    pub fn with_provider_shutdown(mut self, owned: bool) -> Self {
-        self.provider_shutdown = owned;
-        self
     }
     pub fn describe(&self) -> &ServiceDescription {
         &self.description
@@ -292,39 +283,6 @@ impl Client {
         )
     }
 
-    /// Explicit human management entry point. Never exposed as a model capability.
-    /// The host selects the tenant; the service remains responsible for administrator ACLs.
-    pub(crate) async fn remember_organization_human(
-        &self,
-        request: &RememberRequest,
-        control: &dyn OperationControl,
-    ) -> Result<Receipt> {
-        request.validate(&self.description.identity).map_err(safe)?;
-        self.admit(Operation::Remember, control)?;
-        let scope = request
-            .target
-            .as_ref()
-            .map(|target| &target.scope)
-            .or(request.context.write_scope.as_ref())
-            .ok_or_else(|| err(ErrorKind::InvalidInput))?;
-        if request.context.origin != Origin::Human
-            || request.context.organization_id.is_none()
-            || scope.namespace != "organization"
-            || request.context.organization_id.as_deref() != Some(scope.id.as_str())
-        {
-            return Err(err(ErrorKind::Unauthorized));
-        }
-        self.guarded(request)?;
-        self.checked_receipt(
-            &request.context,
-            &request.request_id,
-            self.service
-                .remember(request, control)
-                .await
-                .map_err(safe)?,
-        )
-    }
-
     pub async fn forget(
         &self,
         request: &ForgetRequest,
@@ -365,22 +323,12 @@ impl Client {
         effective.context =
             self.effective_context(&request.context, vec![Self::write_scope(&request.context)?])?;
         let request = &effective;
-        match request.mode {
-            ObserveMode::ArchiveOnly => {
-                self.evidence_scope(&request.context)?;
-                if capability.effects != [Effect::StoreEvidence] {
-                    return Err(err(ErrorKind::Unsupported));
-                }
-            }
-            ObserveMode::Learn => {
-                let classes: Vec<_> = request
-                    .observations
-                    .iter()
-                    .map(|observation| input_class(&observation.source))
-                    .collect::<Result<_>>()?;
-                self.grant(&request.context, &classes, capability)?;
-            }
-        }
+        let classes: Vec<_> = request
+            .observations
+            .iter()
+            .map(|observation| input_class(&observation.source))
+            .collect::<Result<_>>()?;
+        self.grant(&request.context, &classes, capability)?;
         self.guarded(request)?;
         self.checked_receipt(
             &request.context,
@@ -401,11 +349,7 @@ impl Client {
                 {
                     return Err(err(ErrorKind::Canceled));
                 }
-                if self.provider_shutdown {
-                    self.service.close(control).await.map_err(safe)
-                } else {
-                    Ok(())
-                }
+                self.service.close(control).await.map_err(safe)
             })
             .await
             .clone()

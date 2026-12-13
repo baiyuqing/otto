@@ -92,7 +92,6 @@ impl MemoryService for External {
         Ok(RecallResult {
             items: vec![RecallItem {
                 reference: Some(MemoryRef {
-                    organization_id: None,
                     service: self.description.identity.clone(),
                     scope,
                     id: "external-item".into(),
@@ -148,7 +147,6 @@ fn context() -> MemoryContext {
         id: "alice".into(),
     };
     MemoryContext {
-        organization_id: None,
         principal: "alice".into(),
         scopes: vec![scope.clone()],
         write_scope: Some(scope),
@@ -160,7 +158,6 @@ fn context() -> MemoryContext {
 }
 fn reference(context: &MemoryContext) -> MemoryRef {
     MemoryRef {
-        organization_id: None,
         service: "independent-service".into(),
         scope: context.scopes[0].clone(),
         id: "external-item".into(),
@@ -263,7 +260,6 @@ async fn direct_learning_requires_matching_host_grant_and_keeps_partial_receipts
         context: context(),
         request_id: "observe-1".into(),
         observations: vec![observation()],
-        mode: ObserveMode::Learn,
     };
     let no_background = Client::new(service.clone(), grant(false)).unwrap();
     assert_eq!(
@@ -301,13 +297,6 @@ async fn direct_learning_requires_matching_host_grant_and_keeps_partial_receipts
     for op in [Operation::Remember, Operation::Observe] {
         assert_eq!(service.count(op), 1);
     }
-    let mut archive = observe;
-    archive.mode = ObserveMode::ArchiveOnly;
-    assert_eq!(
-        client.observe(&archive, &control).await.unwrap_err().kind,
-        ErrorKind::Unsupported
-    );
-    assert_eq!(service.count(Operation::Observe), 1);
 }
 
 #[tokio::test]
@@ -347,9 +336,7 @@ async fn forget_target_and_coverage_are_admitted_before_external_effects() {
 #[tokio::test]
 async fn host_close_is_once_and_rejects_new_requests_without_forgetting() {
     let service = Arc::new(External::new(&[Operation::Forget]));
-    let client = Client::new(service.clone(), grant(false))
-        .unwrap()
-        .with_provider_shutdown(true);
+    let client = Client::new(service.clone(), grant(false)).unwrap();
     let control = CancellationToken::new();
     client.close(&control).await.unwrap();
     client.close(&control).await.unwrap();

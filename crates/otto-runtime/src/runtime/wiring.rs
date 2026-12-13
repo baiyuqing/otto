@@ -76,9 +76,6 @@ pub struct MemoryWiring {
     /// Set only by `fixtures` when a test injects a memory service: the user
     /// scope that replaces the default one. No production path sets it.
     pub(crate) user_scope_override: Option<otto_core::memory::Scope>,
-    /// Set only by `fixtures`: the organization of an injected memory
-    /// service. A plugin source has no organization.
-    pub(crate) organization_id: Option<String>,
 }
 
 impl MemoryWiring {
@@ -237,7 +234,6 @@ impl otto_core::agent::memory::MemoryRecall for ServiceBinding {
                 request_id: crate::memory::new_id()
                     .map_err(|error| agent::MemoryError::failure(error.to_string()))?,
                 observations: batch,
-                mode: port::ObserveMode::Learn,
             };
             self.client
                 .observe(&request, cancel)

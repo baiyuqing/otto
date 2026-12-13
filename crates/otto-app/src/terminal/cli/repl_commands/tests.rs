@@ -155,7 +155,6 @@ impl otto_core::memory::MemoryService for AcceptingMemory {
             visibility: port::Visibility::Unknown,
             items: vec![port::ItemOutcome {
                 reference: Some(port::MemoryRef {
-                    organization_id: request.context.organization_id.clone(),
                     service: "accepting".into(),
                     scope: request.context.write_scope.clone().unwrap(),
                     id: "item-1".into(),

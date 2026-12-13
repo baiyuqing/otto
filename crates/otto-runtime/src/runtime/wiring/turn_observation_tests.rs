@@ -81,7 +81,6 @@ fn selected_context() -> port::MemoryContext {
         id: "host-workspace".into(),
     };
     port::MemoryContext {
-        organization_id: None,
         principal: "host-user".into(),
         scopes: vec![workspace.clone()],
         write_scope: Some(workspace),
@@ -128,7 +127,6 @@ async fn a_turn_becomes_one_observation_per_block() {
         .unwrap();
     let requests = sent(&service);
     assert_eq!(requests.len(), 1);
-    assert_eq!(requests[0].mode, port::ObserveMode::Learn);
     let seen: Vec<_> = requests[0]
         .observations
         .iter()

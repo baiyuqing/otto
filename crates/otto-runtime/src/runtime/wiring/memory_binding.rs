@@ -10,16 +10,8 @@ impl Builder {
     ) -> otto_core::memory::MemoryContext {
         let user = self.memory.user_scope();
         let workspace = neutral_scope(&self.workspace_scope);
-        let organization_id = self.memory.organization_id.clone();
-        let mut scopes = vec![user.clone(), workspace.clone()];
-        if let Some(id) = &organization_id {
-            scopes.push(otto_core::memory::Scope {
-                namespace: "organization".into(),
-                id: id.clone(),
-            });
-        }
+        let scopes = vec![user.clone(), workspace.clone()];
         otto_core::memory::MemoryContext {
-            organization_id,
             principal: user.id.clone(),
             scopes,
             write_scope: Some(workspace.clone()),

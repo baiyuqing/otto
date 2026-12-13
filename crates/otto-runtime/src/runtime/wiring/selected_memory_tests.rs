@@ -24,7 +24,6 @@ impl port::MemoryService for RecallOnly {
         Ok(port::RecallResult {
             items: vec![port::RecallItem {
                 reference: Some(port::MemoryRef {
-                    organization_id: None,
                     service: "independent-service".into(),
                     scope: request.context.scopes[0].clone(),
                     id: "opaque-item".into(),
@@ -62,7 +61,6 @@ pub(super) fn context() -> port::MemoryContext {
         id: "host-workspace".into(),
     };
     port::MemoryContext {
-        organization_id: None,
         principal: "host-user".into(),
         scopes: vec![user, workspace.clone()],
         write_scope: Some(workspace),
@@ -97,7 +95,6 @@ impl port::MemoryService for RevisionedRecall {
             metadata: Default::default(),
         };
         let referenced = port::MemoryRef {
-            organization_id: None,
             service: "independent-service".into(),
             scope: request.context.scopes[0].clone(),
             id: "item-with-revision".into(),

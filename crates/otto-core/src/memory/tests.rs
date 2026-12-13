@@ -4,7 +4,6 @@ use tokio_util::sync::CancellationToken;
 
 fn context() -> MemoryContext {
     MemoryContext {
-        organization_id: None,
         principal: "user-1".into(),
         scopes: vec![Scope {
             namespace: "user".into(),
@@ -18,23 +17,6 @@ fn context() -> MemoryContext {
     }
 }
 
-#[test]
-fn organization_scope_accepts_internal_spaces_only() {
-    let mut context = context();
-    context.organization_id = Some("bai's org".into());
-    context.scopes.push(Scope {
-        namespace: "organization".into(),
-        id: "bai's org".into(),
-    });
-    assert!(context.validate().is_ok());
-    context.scopes[1].id = "bad\torg".into();
-    assert!(context.validate().is_err());
-    context.scopes[1].id = "   ".into();
-    assert!(context.validate().is_err());
-    context.scopes[1].namespace = "workspace".into();
-    context.scopes[1].id = "has space".into();
-    assert!(context.validate().is_err());
-}
 fn request() -> RecallRequest {
     RecallRequest {
         scope_filter: None,
@@ -46,7 +28,6 @@ fn request() -> RecallRequest {
 }
 fn reference() -> MemoryRef {
     MemoryRef {
-        organization_id: None,
         service: "test-service".into(),
         scope: context().scopes[0].clone(),
         id: "item-1".into(),
@@ -427,35 +408,15 @@ fn inspection_can_return_current_revision_without_a_requested_revision() {
 }
 
 #[test]
-fn organization_references_are_bound_not_rebound_and_local_json_stays_readable() {
-    let legacy = r#"{"service":"test-service","scope":{"namespace":"user","id":"user-1"},"id":"item-1","revision":null}"#;
-    let local: MemoryRef = serde_json::from_str(legacy).unwrap();
-    assert!(local.validate(&context(), "test-service").is_ok());
+fn removed_organization_id_in_a_service_reference_is_ignored() {
+    let with_field = r#"{"organization_id":"acme","service":"test-service","scope":{"namespace":"user","id":"user-1"},"id":"item-1","revision":null}"#;
+    let reference: MemoryRef = serde_json::from_str(with_field).unwrap();
+    assert!(reference.validate(&context(), "test-service").is_ok());
     assert!(
-        !serde_json::to_string(&local)
+        !serde_json::to_string(&reference)
             .unwrap()
             .contains("organization_id")
     );
-    let mut context = context();
-    context.organization_id = Some("acme".into());
-    let mut reference = reference();
-    assert_eq!(
-        reference
-            .validate(&context, "test-service")
-            .unwrap_err()
-            .kind,
-        ErrorKind::Unauthorized
-    );
-    reference.organization_id = Some("other".into());
-    assert_eq!(
-        reference
-            .validate(&context, "test-service")
-            .unwrap_err()
-            .kind,
-        ErrorKind::Unauthorized
-    );
-    reference.organization_id = Some("acme".into());
-    assert!(reference.validate(&context, "test-service").is_ok());
 }
 #[test]
 fn semantic_key_and_effective_scope_filter_have_closed_contracts() {

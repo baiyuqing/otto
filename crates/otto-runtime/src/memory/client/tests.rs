@@ -130,7 +130,6 @@ fn context(origin: Origin) -> MemoryContext {
         id: "u1".into(),
     };
     MemoryContext {
-        organization_id: None,
         principal: "human".into(),
         scopes: vec![scope.clone()],
         write_scope: Some(scope),
@@ -254,7 +253,6 @@ async fn learning_requires_declared_input_scopes_and_background_permission() {
     let observe = ObserveRequest {
         context: context(Origin::Model),
         request_id: "o1".into(),
-        mode: ObserveMode::Learn,
         observations: vec![Observation {
             event_id: "event-1".into(),
             content: Content::Text("hello".into()),
@@ -295,7 +293,6 @@ async fn validates_returned_scopes_and_rejects_secrets() {
     raw.recall = Some(RecallResult {
         items: vec![RecallItem {
             reference: Some(MemoryRef {
-                organization_id: None,
                 service: "fake-service".into(),
                 scope: Scope {
                     namespace: "user".into(),
@@ -340,9 +337,7 @@ async fn unknown_partial_results_and_failed_close_keep_their_actual_state() {
         raw.completion = completion;
         raw.fail_close = true;
         let fake = Arc::new(raw);
-        let client = Client::new(fake.clone(), grant())
-            .unwrap()
-            .with_provider_shutdown(true);
+        let client = Client::new(fake.clone(), grant()).unwrap();
         let token = CancellationToken::new();
         let receipt = client
             .remember(&remember(Origin::Human), &token)
@@ -448,7 +443,6 @@ async fn workspace_write_cannot_return_user_scope_effect() {
     };
     let mut raw = Fake::new(&[Operation::Remember]);
     raw.remember_reference = Some(MemoryRef {
-        organization_id: None,
         service: "fake-service".into(),
         scope: context(Origin::Human).scopes[0].clone(),
         id: "user-effect".into(),

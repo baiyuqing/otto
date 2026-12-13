@@ -122,7 +122,6 @@ impl MemoryFixture {
 
 fn memory_context() -> MemoryContext {
     MemoryContext {
-        organization_id: None,
         principal: "user/default".into(),
         scopes: vec![Scope {
             namespace: "user".into(),

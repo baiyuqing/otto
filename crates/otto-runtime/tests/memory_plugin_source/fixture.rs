@@ -87,7 +87,6 @@ fn recall_result(referenced: bool) -> RecallResult {
             // The shell command replaces the scope placeholders with the
             // first scope of the request.
             reference: referenced.then(|| MemoryRef {
-                organization_id: None,
                 service: "plugin-fixture".into(),
                 scope: Scope {
                     namespace: "__SCOPE_NS__".into(),

@@ -213,16 +213,9 @@ impl Controller {
                     .find(|scope| scope.namespace == "user")
                     .cloned()
             }
-            "organization" if context.organization_id.is_some() => {
-                context.write_scope = context
-                    .scopes
-                    .iter()
-                    .find(|scope| scope.namespace == "organization")
-                    .cloned()
-            }
             _ => {
                 return Ok(Reply::Usage(format!(
-                    "unknown scope {scope:?}, want user or workspace (organization requires a tenant-aware host)"
+                    "unknown scope {scope:?}, want user or workspace"
                 )));
             }
         }
@@ -232,9 +225,6 @@ impl Controller {
             if !value.is_empty() {
                 metadata.insert(name.to_string(), value);
             }
-        }
-        if context.organization_id.is_some() {
-            metadata.remove("key");
         }
         let request = otto_core::memory::RememberRequest {
             key: authoritative_key,
@@ -250,14 +240,9 @@ impl Controller {
             return Err("memory service requires a multi-thread runtime".into());
         }
         let cancel = tokio_util::sync::CancellationToken::new();
-        let receipt = tokio::task::block_in_place(|| {
-            if scope == "organization" {
-                handle.block_on(client.remember_organization_human(&request, &cancel))
-            } else {
-                handle.block_on(client.remember(&request, &cancel))
-            }
-        })
-        .map_err(|e| e.to_string())?;
+        let receipt =
+            tokio::task::block_in_place(|| handle.block_on(client.remember(&request, &cancel)))
+                .map_err(|e| e.to_string())?;
         let pending = matches!(
             receipt.completion,
             Completion::Pending | Completion::Running

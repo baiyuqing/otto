@@ -520,6 +520,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "otto-serve-protocol"
+version = "0.5.0"
+dependencies = [
+ "otto-core",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "otto-session"
 version = "0.5.0"
 dependencies = [
@@ -531,6 +540,7 @@ dependencies = [
  "otto-core",
  "otto-fs",
  "otto-process",
+ "otto-serve-protocol",
  "serde",
  "serde_json",
  "sha2",

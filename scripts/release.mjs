@@ -68,7 +68,7 @@ export const FILES = [
     'Cargo.lock',
     (t, v) => rewriteLock(t, [
       'otto-runtime', 'otto-core', 'otto-fs', 'otto-process', 'otto-http-transport', 'otto-log', 'otto-herdr',
-      'otto-storage', 'otto-faults', 'otto-session', 'otto-http-client', 'otto-http-server', 'otto-acp', 'otto-app',
+      'otto-storage', 'otto-faults', 'otto-session', 'otto-serve-protocol', 'otto-http-client', 'otto-http-server', 'otto-acp', 'otto-app',
     ], v),
   ],
 ];

@@ -105,6 +105,7 @@ fn release_version_is_consistent_across_files() {
         "otto-storage",
         "otto-faults",
         "otto-session",
+        "otto-serve-protocol",
         "otto-http-client",
         "otto-http-server",
         "otto-acp",

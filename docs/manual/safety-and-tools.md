@@ -347,8 +347,9 @@ transcripts and are not rewritten or replayed through Bash.
 
 `remind` schedules a later wake. It returns immediately and reports the id
 it assigned, such as `scheduled r1 in 10s: check the build`. When the delay
-elapses, Otto delivers a `[timer]` notification and the idle wake loop
-starts a turn, the same way a finished sub-agent does. At most eight timers
+elapses, Otto delivers a `[timer]` notification and the session's wake check
+starts a turn once nothing runs or waits, the same way as for a finished
+sub-agent. At most eight timers
 can be outstanding. Each delay is 1 to 3600 seconds. In a chat through
 `otto-connect`, the text the model writes in that turn is sent to the chat
 (see [Messages and replies](chat-connector.md#messages-and-replies)).

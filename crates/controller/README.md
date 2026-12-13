@@ -13,7 +13,7 @@
 | `task_control`, `task_observer`, `tasks`, `steering`, `wake` | Task view, steering, wake turns and the read-only child observer |
 | `turn_queue`, `notices`, `channel`, `scheduled` | The durable prompt queue, queued frontend notices, chat channel metadata and scheduled prompt runs |
 | `session_ops`, `session_delete`, `replacement`, `lifecycle`, `encrypted_transcripts` | Session rename, resume, fork, archive, deletion, runner replacement and encrypted transcripts |
-| `turn_scheduler` | `TurnScheduler`, the per-session scheduler of queued inputs and wake turns that `otto serve` and ACP will share: admission, limit, duplicate input ids, journal, restore after a restart, wake triggers and retries. A frontend plugs in through `TurnHost`. Source layout: `turn_scheduler.rs` (types, public operations, `Claim`), `turn_scheduler/driver.rs` (the driver task and the wake check) and `turn_scheduler/tests/` (a recording test host) |
+| `turn_scheduler` | `TurnScheduler`, the per-session scheduler of queued inputs and wake turns that `otto serve` and local ACP sessions share: admission, limit, duplicate input ids, journal, restore after a restart, wake triggers and retries. A frontend plugs in through `TurnHost`. Source layout: `turn_scheduler.rs` (types, public operations, `Claim`), `turn_scheduler/driver.rs` (the driver task and the wake check) and `turn_scheduler/tests/` (a recording test host) |
 | `retry_safety` | The base retry safety of the built-in tools (`is_replayable`) |
 | `fixtures` | Test-only controller fixtures and `runtime_session` (feature `test-support`) |
 

@@ -1,7 +1,7 @@
 # serve 与 ACP 共用的轮次调度：排队、唤醒和重启恢复
 
 日期：2026-12-13
-状态：已批准（2026-12-13，D1-D9 全部按本文执行），实现中
+状态：已实现（阶段 1-4 已合并，2026-12-13）
 范围：otto-controller、otto-http-server（`otto serve`）、otto-acp 的本地会话。TUI、REPL 和 ACP attach 模式不在范围内。
 
 ## 结论

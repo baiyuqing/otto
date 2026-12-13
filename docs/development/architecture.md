@@ -493,6 +493,10 @@ Each transition method returns whether it moved the phase, and the keeper stops
 the process only when `Held` or `Superseded` moved to `Fenced`, so a decision
 that raced a release is a no-op. `check` reads the error text from the phase.
 
+The rules of the turn scheduler that `otto serve` and local ACP share (queue limit,
+duplicate input ids, restore, wake retries, cancel, locks) are in the
+[turn scheduling contract](contracts.md#turn-scheduling-contract).
+
 A local ACP session runs its turns through one `otto_controller::TurnScheduler`
 (`otto-acp/src/local_host.rs` implements its `TurnHost`). The scheduler's state
 covers a whole turn, so a prompt claim, a queued prompt and a wake turn exclude

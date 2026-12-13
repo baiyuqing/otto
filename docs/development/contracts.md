@@ -191,3 +191,166 @@ reference; renaming is removal plus addition. Check `git grep -w <name> --
 crates docs`: remaining matches must be historical specs, absence tests,
 compatibility code or unrelated words. The PR lists changed tool names and
 corresponding description updates; missing updates block merge.
+
+## Turn scheduling contract
+
+`otto serve` and local ACP sessions run their queued turns, wake turns, restores
+and claims through one `otto_controller::turn_scheduler::TurnScheduler`
+(`crates/controller/src/turn_scheduler.rs`, driver task in
+`crates/controller/src/turn_scheduler/driver.rs`). A frontend keeps its own
+protocol and implements the `TurnHost` trait: `ServeHost` in
+`crates/http-server/src/turn_runner.rs`, `LocalHost` in
+`crates/acp/src/local_host.rs`. The TUI, the REPL and ACP attach mode do not use
+it; an attached ACP session queues through the scheduler of `otto serve`. The
+approved design and its rationale are in
+[the turn scheduler spec](../specs/2026-12-13-turn-scheduler.md). The rules
+below are the implemented behavior. A change to them updates this section, the
+scheduler tests (`crates/controller/src/turn_scheduler/tests/`) and both
+frontends together.
+
+### Ownership and exclusion
+
+- One scheduler belongs to one open session. `TurnScheduler::open` restores the
+  session's saved queued inputs and starts one driver task. The scheduler closes
+  when `close` is called, when the `stop` token given to `open` is cancelled, or
+  when the last handle is dropped.
+- At most one of these runs at a time: a claimed turn, a claimed compaction, a
+  queued input and a wake turn. A claim (`claim`, `claim_when_idle`) is held by
+  the frontend as a `Claim` guard for the whole turn or compaction, including
+  the wait for an approval. The controller's own `Activity` still admits single
+  steps and is unchanged, so operations that call the controller directly (model
+  switch, fork, steering) are not claims.
+- `claim` fails with `Busy` while anything runs, waits or is restored, or while
+  a wake check is in progress. `claim_when_idle` waits for the scheduler to
+  change state and retries, and returns `Cancelled` when its token fires.
+- Dropping a `Claim` ends it, remembers its `input_id` (when it has an input id
+  and a handle) for duplicate detection and makes a wake check due.
+
+### Queue
+
+- The queue holds at most 16 waiting inputs (`MAX_QUEUED`). Restored inputs
+  count toward the 16. The restore itself has no limit: every saved input is read
+  back, even when that makes the count exceed 16.
+- `enqueue` checks in this order: closed, an `input_id` already tracked, an
+  `input_id` already in the session transcript, the limit of 16, then idle. A
+  duplicate is therefore answered even when the queue is full. A tracked
+  `input_id` is one that waits, runs, or is among the last 256 finished inputs
+  of the scheduler (`MAX_REMEMBERED_INPUTS`); the error `Tracked` carries the
+  existing handle, so the frontend answers with the same turn. An `input_id` the
+  transcript holds gives `Delivered`.
+- An input accepted while nothing runs, waits or is restored starts at once and
+  is not written to the journal. Any other input is saved in
+  `<session-id>.turns.json` (`otto_controller::turn_queue`) before it is
+  accepted, with its provenance marked as queued. The entry is removed after the
+  input ran, or when it is cancelled.
+- Order is first in, first out. Restored inputs run before every input this
+  process accepted, in their journal order.
+- A journal write that definitely failed returns `NotPersisted` and queues
+  nothing. A write whose outcome is unknown (`PROMPT_COMMIT_UNKNOWN`) returns
+  `CommitUnknown` and the input is queued in memory anyway, so it runs in this
+  process. The frontend still reports the error, and a retry with the same
+  `input_id` returns the queued item.
+
+### Restore and wake checks
+
+- Restored inputs are held until the first wake check ends. They are then
+  released to the front of the queue in journal order, whatever the check's
+  outcome: a wake turn that completed, no notification, a withheld wake (token or
+  time budget), `PROMPT_ACTIVE`, or an error. The restore notice
+  (`announce_restored_prompts`) is queued when they are released. When inputs
+  were restored, the scheduler runs this first wake check before it starts any
+  queued input.
+- A wake check runs only when no claim, queued input or wake turn is running and
+  no input waits. A wake check runs `Controller::prepare_wake` only when the
+  notification mailbox is not empty. It runs after: the scheduler is created, a
+  notification mailbox update, a sub-agent task update, every claim end
+  (turn or compaction), every queued input end, every completed wake turn, an
+  enqueue, a cancel, and a retry timer.
+- If `prepare_wake` returns `PROMPT_ACTIVE` (the controller is busy with an
+  operation that does not notify the scheduler), the check repeats after 1 s.
+- A wake check or a wake turn that fails is reported through
+  `TurnHost::wake_failed` and retried after 5 s, 30 s and 120 s: three retries
+  after the first failure. After the third retry fails, no timer remains and the
+  next trigger is an external event. Any external event (a mailbox or task
+  update, a claim end, an item end, an enqueue, a cancel) and any completed wake
+  turn reset the failure count to zero. A cancelled wake turn is not checked
+  again by itself, because its notifications are still pending and would start
+  it again.
+- `TurnHost::run_wake` receives the `WakeOperation`. A serve wake turn has
+  `trigger` `recovery` when `WakeOperation::resumes_interrupted_turn()` is true,
+  and `task` otherwise. That value is fixed when the wake claim is made, so
+  it is false when the session's automatic resumes are used up or a task is
+  already active.
+
+### Cancel and close
+
+- `cancel_item(key)` removes a waiting or restored item: the journal entry is
+  removed first, and when that fails the error is returned and nothing in memory
+  changes. Then the item is removed and the host gets `Discard::Cancelled`. For
+  a running item with that key it cancels the running turn's token. It returns
+  the item's handle, or `None` for an unknown key.
+- `cancel_all` clears the journal, cancels the running turn or compaction and
+  discards every waiting and restored item with `Discard::Cancelled`. When the
+  journal cannot be cleared, the running work is still cancelled, the queue
+  stays and the `JournalError` is returned. `JournalError::commit_unknown()` says
+  whether the outcome is unknown.
+- `close` refuses new inputs, cancels what runs, discards waiting and restored
+  items with `Discard::Closed`, and ends the driver. It leaves the journal as it
+  is, so the next open restores the saved inputs. `stopped()` resolves when the
+  driver task has ended.
+
+### Locks
+
+- The scheduler's state is guarded by one `std::sync::Mutex` that is never held
+  across an `.await`. No `TurnHost` method is called while it is held. The
+  actions are decided under the lock and the host is called after it is
+  released.
+- Journal calls (`save`, `forget`, `clear`) and `Controller::has_input` run under
+  the scheduler lock. They are blocking file I/O, kept there on purpose so the
+  journal and the queue change together.
+- A `TurnHost` method must not take a lock that a frontend holds while it calls
+  the scheduler. `claim`, `enqueue`, `snapshot` and `changes` call only
+  `TurnHost::changed`, so `otto serve` may call them while holding its session
+  mutex, and `ServeHost::changed` only bumps the status version. `cancel_item`,
+  `cancel_all`, `close` and dropping a `Claim` also call `discarded`, so
+  `otto serve` calls `cancel_item`, `cancel_all` and `close` without its session
+  mutex.
+
+### Frontend rules from the ACP protocol
+
+- `session/cancel` carries only a session id, so it calls `cancel_all`: it
+  cancels the running turn and clears the whole queue, journal first. If the
+  journal cannot be cleared the active prompt is still cancelled, the queued
+  prompts stay, and ACP says so in a session message.
+- A wake turn belongs to no `session/prompt` request. `LocalHost::run_wake`
+  denies every approval and drops the turn's events, so a wake turn sends no
+  `session/update`. Its reply reaches the client as one `agent_message_chunk`
+  through the wake reply watcher.
+- `session/prompt` first tries guidance admission
+  (`Controller::admit_active_input_with_provenance`): the text is steered into
+  the running turn, refused while an approval is pending, or found idle. Only an
+  idle result calls `claim_when_idle`, which waits until nothing runs, waits or
+  is restored.
+- `otto serve` answers `409 turn_active` when a direct turn or a compaction
+  cannot get its claim. It waits for an approval for `APPROVAL_TIMEOUT` and then
+  denies it. The scheduler has no such timeout.
+
+### What a new frontend implements
+
+A frontend defines `Handle` (frontend data kept with each item; `()` when it has
+none) and implements `TurnHost`:
+
+| Method | Duty |
+|---|---|
+| `restored(prompt)` | Builds the handle for an input read back from the journal. |
+| `run_queued(item, cancel)` | Runs one queued input to its end on the scheduler's task and returns `RunResult`. The scheduler already set the next input id and provenance on the controller. |
+| `run_wake(wake, cancel)` | Runs the admitted `WakeOperation` to its end. Dropping the operation without running it releases its claim. |
+| `discarded(handle, reason)` | An item ended without running (`Discard::Cancelled` or `Discard::Closed`). End its turn object or reply. |
+| `changed()` | The scheduler's state changed. Take no lock the frontend holds while it calls the scheduler. |
+| `wake_failed(error)` | Log a wake check or wake turn failure. The text is already redacted. |
+
+`run_queued` and `run_wake` return boxed futures so the driver task's own future
+stays small. The frontend also maps `ScheduleError` (`Closed`, `Busy`,
+`QueueFull`, `Tracked`, `Delivered`, `NotPersisted`, `CommitUnknown`,
+`Cancelled`) to its own errors, and runs direct turns and compactions under a
+`Claim`.

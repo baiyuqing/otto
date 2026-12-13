@@ -9,7 +9,7 @@ first, then use the relevant current contract below.
 | [Architecture](development/architecture.md) | Seven named layers and their crates, package boundaries, modules inside `otto-assembly` and `otto-controller`, workspace/storage ownership, and lifecycle |
 | [Workflow](development/workflow.md) | Branches, local checks, secret scanning, changelog and releases |
 | [Testing](development/testing.md) | Test ownership, fault injection and Docker acceptance |
-| [Implementation contracts](development/contracts.md) | Safety, approvals, plugins, agent implementation and capability descriptions |
+| [Implementation contracts](development/contracts.md) | Safety, approvals, plugins, agent implementation, capability descriptions and turn scheduling |
 
 User-facing behavior belongs in the [user manual](user-manual.md), not in design
 history. Git preserves removed documentation; retained design notes explain only

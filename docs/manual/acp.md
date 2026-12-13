@@ -23,8 +23,13 @@ Local `otto acp` serves one workspace: `--cwd`, else the process working
 directory. A request whose `cwd` resolves to another directory is rejected.
 The workspace's sandbox and memory source are set up at startup as for `otto serve`;
 MCP servers start when a session is created or loaded. A process may hold
-several sessions. A second prompt in a session that is already running one
-is rejected.
+several sessions. A second prompt in a session that is already running a turn
+is admitted as guidance for that turn, which delivers it at the next safe
+boundary and answers `end_turn`. While the turn waits for an approval, the
+prompt is not admitted and Otto says so in a session message. When no turn
+accepts guidance but the session is still occupied, for example between two
+queued prompts or during a wake turn, the prompt waits until nothing runs or
+waits and then runs (see [Background results start a wake turn](#background-results-start-a-wake-turn)).
 
 ### Methods
 

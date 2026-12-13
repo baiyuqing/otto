@@ -2,7 +2,7 @@
 
 `otto-storage` provides Otto's low-level SQL API and SQLite driver boundary: connections, statements, rows, transactions and a bounded asynchronous worker adapter. It isolates `rusqlite` behind driver traits so higher-level code does not depend directly on that implementation.
 
-**Non-goals:** domain schemas, SQL text, migrations and repositories belong to their domain modules (`otto-approval`, `otto-usage`, `otto-delivery`, `otto-subagent` and `otto-application`; as `sqlite.rs` or `sqlite/` files). This crate must not depend on `otto-application` or encode domain concepts. Fault-injection SQL drivers belong to `otto-faults`.
+**Non-goals:** domain schemas, SQL text, migrations and repositories belong to their domain modules (`otto-approval`, `otto-usage`, `otto-schedule`, `otto-subagent` and `otto-application`; as `sqlite.rs` or `sqlite/` files). This crate must not depend on `otto-application` or encode domain concepts. Fault-injection SQL drivers belong to `otto-faults`.
 
 ## Modules
 

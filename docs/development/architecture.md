@@ -169,14 +169,17 @@
   dependency and both `otto-application` and `otto-subagent` need it. The Go-style
   spelling of elapsed times, `round_to_seconds`, is `otto_core::duration_text`.
 - `otto-delivery` holds cross-workspace delivery (receipts, worktree plan, the
-  `start_delivery_task` tool) and scheduled delivery (`schedule`: time rules,
-  the SQLite store, the `schedule` and timer tools, the worker). It depends on
-  `otto-tool`, `otto-approval`, `otto-sandbox`, `otto-session`, `otto-workspace`
-  and the lower crates, and never on `otto-application`: the worker takes a `PromptRunner` and a
-  `Sink`, and `Reminders` takes the session mailbox, from the caller. Callers
-  import `otto_delivery::...` and `otto_delivery::schedule::...`. Its
-  `test-support` feature exposes test-only helpers of `Reminders` and the
-  receipt store.
+  `start_delivery_task` tool). It depends on `otto-tool`, `otto-sandbox`,
+  `otto-workspace`, `otto-process` and the lower crates, and never on
+  `otto-application`. Callers import `otto_delivery::...`. Its `test-support`
+  feature exposes a test-only helper of the receipt store.
+- `otto-schedule` holds scheduled delivery (time rules, the SQLite store, the
+  `schedule` and timer tools, the worker). It depends on `otto-tool`,
+  `otto-approval`, `otto-session` and the lower crates, and never on
+  `otto-application`: the worker takes a `PromptRunner` and a `Sink`, and
+  `Reminders` takes the session mailbox, from the caller. Callers import
+  `otto_schedule::...`. Its `test-support` feature exposes a test-only helper of
+  `Reminders`.
 - `otto-subagent` holds sub-agents: definitions and the catalog, the runner, the
   task registry, the `agent` tools, the SQLite task ledger and crash recovery.
   It depends on `otto-tool`, `otto-extension`, `otto-usage`, `otto-deadline` and
@@ -194,7 +197,7 @@
   re-export it.
 - `otto-application` is the application layer, a library. Its `runtime` module
   assembles one runnable agent from resolved configuration and connects
-  `otto-delivery`, `otto-subagent` and `otto-usage` to a session. Its `app` module
+  `otto-delivery`, `otto-schedule`, `otto-subagent` and `otto-usage` to a session. Its `app` module
   is the session lifecycle controller and owns the use cases shared by the
   frontends. Frontends adapt presentation and transport rather than
   reimplementing domain behavior.
@@ -211,7 +214,7 @@
   `otto-fs` and `otto-random` <- `otto-workspace`,
   `otto-events` and `otto-core` and `otto-fs` and `otto-process` and `otto-workspace` <- `otto-session`,
   `otto-core` and `otto-fs` and `otto-process` and `otto-workspace` <- `otto-sandbox`,
-  `otto-config` and `otto-fs` and `otto-workspace` <- `otto-config-store` <- `otto-approval` <- `otto-tool` <- `otto-mcp`, `otto-delivery`, `otto-file-tools`, `otto-shell-tool`, `otto-web-tools`, `otto-session-tools`, `otto-model-tools` <- `otto-extension` <- `otto-subagent` <- `otto-application`,
+  `otto-config` and `otto-fs` and `otto-workspace` <- `otto-config-store` <- `otto-approval` <- `otto-tool` <- `otto-mcp`, `otto-delivery`, `otto-schedule`, `otto-file-tools`, `otto-shell-tool`, `otto-web-tools`, `otto-session-tools`, `otto-model-tools` <- `otto-extension` <- `otto-subagent` <- `otto-application`,
   `otto-agent` and `otto-core` and `otto-storage` <- `otto-usage` <- `otto-subagent`, `otto-application`,
   `otto-core` <- `otto-deadline` <- `otto-subagent`, `otto-application`,
   `otto-core` and `otto-fs` and `otto-random` <- `otto-log` <- `otto-application`,
@@ -269,7 +272,7 @@ Rules:
   in `otto-file-tools`, `otto-shell-tool`, `otto-web-tools`,
   `otto-session-tools` and `otto-model-tools`, and `runtime` registers them. A
   tool that belongs to a feature lives in that feature's crate or module and
-  is registered by `runtime`: scheduling and delivery in `otto-delivery`,
+  is registered by `runtime`: scheduling in `otto-schedule`, delivery in `otto-delivery`,
   sub-agents in `otto-subagent`, task control in `otto-application`.
   `otto-tool` imports no tool crate, neither `otto-mcp` nor `otto-extension`. The MCP tool
   adapter (`otto_mcp::tool`) and the skill and memory tools

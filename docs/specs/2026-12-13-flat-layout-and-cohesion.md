@@ -192,7 +192,7 @@
 | 5 | `auth`。已完成，commit a2d93d1b |
 | 6 | otto-tool 拆分：`file-tools`、`shell-tool`、`web-tools`、`session-tools`、`model-tools`。已完成，commit 92fad5e6（拆分和各 crate 的 README、AGENTS）、文档 commit 紧随其后 |
 | 7 | otto-extension 拆分 |
-| 8 | otto-delivery 拆分 |
+| 8 | otto-delivery 拆分。已完成，commit 95537bc8（拆分和 `otto-schedule` 的 README、AGENTS）、文档 commit 紧随其后 |
 | 9 | otto-application 拆分 |
 | 10 | otto-cli 拆分 |
 | 11 | 两项调查，结果写回本文档 |
@@ -310,6 +310,19 @@
 - **源码扫描测试**：`tool_argument_contract.rs` 和 `retry_safety.rs` 的扫描目录由 `../tool/src` 改为 `../tool/src` 加五个新 crate 的 `src`。`tool_argument_contract` 只扫描目录下的顶层 `.rs` 文件，所以 `otto-web-tools/src` 的顶层文件现在被扫描，而原来的 `tool/src/web/` 没有。扫描没有报告问题。`.gitleaksignore` 中所有涉及移动文件的条目都带 commit hash，没有修改。
 - **未改动**：工具名、描述、输入 schema 和行为。`tool_definitions.jsonl` 的 md5 仍为 ed75c052d0fd529c1c2fab80b3639986，`definition_parity` 和 `tool_argument_contract` 通过。
 - **commit 数量**：五个新 crate 共享 `Cargo.toml` 成员、`RevocableApprovals` 的改动和扫描测试的路径，分开提交会产生不能构建的中间状态，所以拆分是一个 commit，文档是第二个 commit。
+
+### 步骤 8 记录
+
+与方案不同或方案未写明的地方：
+
+- **`schedule` 不依赖 `delivery`**：方案写 `schedule` 依赖 `delivery`。测量确认 `schedule/` 没有 `crate::` 引用 `delivery` 的任何项，`delivery` 也只在 `lib.rs` 用一行 `pub mod schedule;` 声明它。所以 `otto-schedule` 不依赖 `otto-delivery`，两个 crate 互不依赖。
+- **模块路径**：`schedule/mod.rs` 成为 `otto-schedule` 的 `lib.rs`，子模块 `remind`、`sqlite`、`store`、`time`、`tools`、`worker` 保持名称。原路径 `otto_delivery::schedule::X` 对应 `otto_schedule::X`，`otto_delivery::schedule::worker::Worker` 对应 `otto_schedule::worker::Worker`。crate 内部的 `crate::schedule::X` 改为 `crate::X`。
+- **依赖**：`otto-schedule` 依赖 `otto-approval`、`otto-core`、`otto-fs`、`otto-log`、`otto-session`、`otto-storage`、`otto-tool`、`otto-transcript`，外部依赖 `async-trait`、`chrono`、`serde`、`serde_json`、`tokio`、`tokio-util`，dev-dependency `otto-faults`、`libc`、`tempfile`。`otto-faults` 只在 `remind` 的测试中使用，没有可选的生产依赖，`faults_boundary.rs` 不需要改。`otto-delivery` 删除 `otto-approval`、`otto-fs`、`otto-log`、`otto-session`、`otto-transcript`、`chrono`，dev-dependency 删除 `otto-faults`、`libc`，剩余依赖为 `otto-core`、`otto-process`、`otto-sandbox`、`otto-storage`、`otto-tool`、`otto-workspace`。
+- **依赖方**：`otto-acp`、`otto-http-client`、`otto-http-server` 只使用 `schedule`，由 `otto-delivery` 改为 `otto-schedule`。`otto-application` 和 `otto-cli` 同时使用两者，保留 `otto-delivery` 并增加 `otto-schedule`。新增边 13 条（`otto-schedule` 的 8 条依赖，5 个依赖方各 1 条）。删除边 8 条（acp、http-client、http-server 对 `otto-delivery` 各 1 条，`otto-delivery` 对 `otto-approval`、`otto-fs`、`otto-log`、`otto-session`、`otto-transcript` 各 1 条）。
+- **`test-support`**：`Reminders::schedule` 的 `test-support` feature 随 `remind` 移入 `otto-schedule`，`otto-delivery` 保留收据存储的 `test-support`。`otto-application` 的 `test-support` 同时启用两者。
+- **源码扫描测试**：`tool_argument_contract.rs` 的 `FEATURE_TOOLS` 和 `storage_boundary.rs` 的 `schedule` 域目录指向 `../schedule/src`，`retry_safety.rs` 的扫描目录增加 `../schedule/src`。`storage_boundary.rs` 的 `is_domain_mod` 把 `otto-schedule/src/lib.rs` 视为域的根文件（原来是 `schedule/mod.rs`，按文件名匹配），否则 `lib.rs` 中的 `pub use crate::sqlite::SqliteScheduleStore as Store` 被判为具体存储导入。`.gitleaksignore` 没有涉及移动文件的无 commit hash 条目。
+- **层号**：`otto-schedule` 依赖 `otto-tool`（层 6）和 `otto-approval`（层 5），层号 7。`otto-delivery` 依赖 `otto-tool`，仍为 7。其他 crate 的层号不变。新编号：7 增加 `otto-schedule`，其余与步骤 6 相同。
+- **未改动**：工具名、描述、输入 schema、SQLite schema、持久化的定时数据和故障注入点名称。`tool_definitions.jsonl` 的 md5 仍为 ed75c052d0fd529c1c2fab80b3639986，`definition_parity` 和 `tool_argument_contract` 通过。
 
 ## 风险
 

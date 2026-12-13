@@ -50,12 +50,14 @@ and [package contracts](../../docs/development/architecture.md#package-boundarie
   [otto-mcp](../mcp/AGENTS.md), imported as `otto_mcp::...`. Plugins,
   skills, the memory client and the skill and memory tools live in
   [otto-extension](../extension/AGENTS.md), imported as `otto_extension::...`.
-  Cross-workspace delivery and scheduled delivery live in
-  [otto-delivery](../delivery/AGENTS.md), sub-agents in
+  Cross-workspace delivery lives in
+  [otto-delivery](../delivery/AGENTS.md), scheduled delivery in
+  [otto-schedule](../schedule/AGENTS.md), sub-agents in
   [otto-subagent](../subagent/AGENTS.md), usage in
   [otto-usage](../usage/AGENTS.md) and deadlines in
   [otto-deadline](../deadline/AGENTS.md), imported as `otto_delivery::...`,
-  `otto_subagent::...`, `otto_usage::...` and `otto_deadline::...`. The session
+  `otto_schedule::...`, `otto_subagent::...`, `otto_usage::...` and
+  `otto_deadline::...`. The session
   approval control tools are `runtime/otto_tool.rs`.
 - `runtime/startup.rs` is the startup composition root; `otto_cli::run`
   and `otto serve` call its phases. `runtime` assembles agents;

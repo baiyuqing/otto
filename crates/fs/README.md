@@ -20,7 +20,7 @@ The submodule names (`posix`, `files`, `root`, `gopath`, `canonical`) are the fo
 
 ## Trace a change
 
-Start at `posix.rs` for a primitive and at `files.rs` for the driver contract, then follow callers in `otto-session` (session files, leases), `otto-workspace` (workspace identity, confined `Workspace`), `otto-log`, `otto-extension` (`plugin`, `skill`), `otto-delivery` (`schedule`) and `otto-config-store`. Fault doubles for the contracts are in `otto-faults` (`files`, `publish`).
+Start at `posix.rs` for a primitive and at `files.rs` for the driver contract, then follow callers in `otto-session` (session files, leases), `otto-workspace` (workspace identity, confined `Workspace`), `otto-log`, `otto-extension` (`plugin`, `skill`), `otto-schedule` and `otto-config-store`. Fault doubles for the contracts are in `otto-faults` (`files`, `publish`).
 
 ## Verification
 

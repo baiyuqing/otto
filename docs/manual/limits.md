@@ -88,7 +88,7 @@ once. Tasks over the limit are queued.
 ## Scheduled runs
 
 A scheduled run is cancelled after 10 minutes (`RUN_TIMEOUT`,
-`crates/delivery/src/schedule/worker.rs`). The run is recorded with the failure
+`crates/schedule/src/worker.rs`). The run is recorded with the failure
 `the run did not finish within 10 min`. There is no configuration key for it.
 
 ## Stopping a turn that makes no progress

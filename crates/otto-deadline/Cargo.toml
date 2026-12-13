@@ -1,0 +1,18 @@
+[package]
+name = "otto-deadline"
+edition.workspace = true
+version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+otto-core.workspace = true
+# `Instant` and `sleep_until` need the time driver.
+tokio = { workspace = true, features = ["time"] }
+tokio-util.workspace = true
+
+[dev-dependencies]
+tokio = { workspace = true, features = ["macros", "rt", "test-util"] }

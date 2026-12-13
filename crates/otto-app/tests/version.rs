@@ -100,6 +100,7 @@ fn release_version_is_consistent_across_files() {
         "otto-agent",
         "otto-config",
         "otto-config-store",
+        "otto-deadline",
         "otto-approval",
         "otto-tool",
         "otto-mcp",

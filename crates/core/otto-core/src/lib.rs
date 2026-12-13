@@ -10,6 +10,7 @@ pub mod budget;
 #[cfg(feature = "conformance")]
 pub mod conformance;
 pub mod diagnostics;
+pub mod duration_text;
 pub mod goal;
 pub mod inbox;
 pub mod mailbox;

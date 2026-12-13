@@ -8,9 +8,9 @@ use otto_core::approval::{Request, ReviewAssessment, ReviewOutcome, RiskLevel, U
 use otto_core::tool::ToolExecutor;
 use tokio_util::sync::CancellationToken;
 
-use crate::deadline::{Control, Deadline};
 use crate::runtime::builder::{ProviderClient, SharedSession};
 use otto_approval::reviewer::{MAX_INPUT_BYTES, ReviewContext, ReviewProvider};
+use otto_deadline::{Control, Deadline};
 
 const MAX_OUTPUT_BYTES: usize = 2048;
 const REVIEW_TIMEOUT: Duration = Duration::from_secs(30);

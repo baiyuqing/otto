@@ -36,7 +36,7 @@ use otto_core::session::{
 use otto_core::tool::ToolExecutor;
 use tokio_util::sync::CancellationToken;
 
-use crate::deadline::{Control, Deadline};
+use otto_deadline::{Control, Deadline};
 use otto_extension::skill::Catalog;
 use otto_provider::openaicompat::Client;
 use otto_sandbox::CommandExecutor;

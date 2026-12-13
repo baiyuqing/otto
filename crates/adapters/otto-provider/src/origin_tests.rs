@@ -85,7 +85,7 @@ impl OperationControl for StoppedControl {
 
 /// An operation control with an optional absolute deadline and a stop state
 /// the test sets through [`TimedControl::stop`]. It has the semantics of
-/// `otto_runtime::deadline::Control` that the provider retry policy reads: the
+/// `otto_deadline::Control` that the provider retry policy reads: the
 /// first stop reason wins and cancels the token, and an expired deadline
 /// becomes `OperationStopReason::Deadline` at admission.
 pub struct TimedControl {

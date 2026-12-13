@@ -36,7 +36,7 @@ use serde_json::json;
 use serde_json::value::RawValue;
 use tokio_util::sync::CancellationToken;
 
-use crate::deadline::round_to_seconds;
+use otto_core::duration_text::round_to_seconds;
 use otto_fs::{PosixPublish, Publish, PublishMode, PublishOps, PublishStep};
 
 use otto_tool::result::decode_strict_json;

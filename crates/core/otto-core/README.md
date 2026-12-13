@@ -32,6 +32,7 @@ workspace `Cargo.lock` pins only the `otto` binary. The minimum Rust version is
 | `budget` | Turn budget policy, limits and holders |
 | `conformance` | Behavioural checks of the `Session` and `Mailbox` ports (feature `conformance`) |
 | `diagnostics` | Content-free execution observations |
+| `duration_text` | The Go `time.Duration` spelling of an elapsed time (`round_to_seconds`) |
 | `inbox` | The in-memory notification queue and notification types |
 | `mailbox` | The FIFO mailbox contract for agent notifications |
 | `memory` | Service-neutral long-term memory contracts |

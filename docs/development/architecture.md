@@ -4,10 +4,24 @@
 
 ## Package boundaries
 
-- `otto-core` owns portable contracts, formats and the agent loop. It must
+- `otto-core` owns portable contracts and formats: the `Provider`,
+  `ToolExecutor`, `Session` and `Mailbox` ports, the transcript model, the Pi v3
+  session codec, approval and memory contracts, and the types a contract needs
+  from the loop (`AgentError`, `budget`, `progress`, `inbox`, `redactor`). It must
   remain I/O-free: no filesystem, network, process, environment,
   stdio or wall-clock access. Provider-specific wire types stay in
-  `openaicompat` and `openairesponses`, behind the neutral provider contract.
+  `claude`, `openaicompat` and `openairesponses`, behind the neutral provider
+  contract, and move to an adapter crate in a later phase of the
+  [crate architecture plan](../specs/2026-12-13-crate-architecture.md).
+- `otto-agent` owns the agent loop (turns, compaction, memory recall, steering,
+  events). It depends on `otto-core` only and is I/O-free. `otto-config` owns the
+  configuration schema, parsing, layered merge and resolution, and depends on
+  `otto-core` only. `otto-serve-protocol` owns the `otto serve` wire format
+  (`WireEvent`, SSE frames, transcript reducers); `otto-http-server`,
+  `otto-http-client`, `otto-session` (event log), `otto-runtime`, `otto-acp`
+  and `otto-app` import it, and the server and the client do not import each
+  other. Callers import `otto_agent::...`, `otto_config::...` and
+  `otto_serve_protocol::...`; no crate re-exports them.
 - `otto-fs` holds the pinned POSIX file driver (with its `FileDriver`
   contract), the confined directory `Root`, Go-style path helpers and atomic
   publication. `otto-process` holds the registry of child processes to kill
@@ -18,7 +32,7 @@
   parser. It is unrelated to `otto serve`. `otto-log` holds the process log and
   the diagnostics file. `otto-herdr` holds the Herdr pane reporting. They have
   no domain knowledge. `otto-fs`, `otto-process` and `otto-http-transport`
-  depend on no workspace crate, `otto-herdr` on `otto-core`, and `otto-log` on
+  depend on no workspace crate, `otto-herdr` on `otto-agent` and `otto-core`, and `otto-log` on
   `otto-core` and `otto-fs`. `otto-runtime` and the frontend crates import them
   as `otto_fs::...`, `otto_process::...`, `otto_http_transport::...`,
   `otto_log::...` and `otto_herdr::...`; `otto-runtime` does not re-export them.
@@ -34,8 +48,8 @@
   `Store`, its writer lease, prepared sessions, listing, fork, archive and
   delete, the `SessionRepository` contract with the POSIX implementation, the
   `Origin` of a turn, and `workspace` (identity marker, move history and
-  admission). It depends on `otto-core`, `otto-fs` and `otto-process`
-  (tests also on `otto-faults`) and never on `otto-runtime`; its `test-support`
+  admission). It depends on `otto-config`, `otto-core`, `otto-fs`, `otto-process`
+  and `otto-serve-protocol` (tests also on `otto-faults`) and never on `otto-runtime`; its `test-support`
   feature adds test accessors. `otto-runtime` and the crates above it import it as
   `otto_session::...`; `otto-runtime` does not re-export it.
 - `otto-faults` is test support: the fault vocabulary (`FaultPlan`, `Fault`,
@@ -52,9 +66,11 @@
   serve frontend), `otto-acp` (ACP stdio and attach frontends) and `otto-app`
   (the `otto` binary, composition root, and the terminal frontend: the TUI and
   the REPL) are separate packages. Dependencies are one-way:
-  `otto-core` and `otto-fs` and `otto-process` <- `otto-session` <- `otto-runtime`,
+  `otto-core` <- `otto-agent`, `otto-config`,
+  `otto-agent` <- `otto-serve-protocol`,
+  `otto-config` and `otto-serve-protocol` and `otto-core` and `otto-fs` and `otto-process` <- `otto-session` <- `otto-runtime`,
   `otto-core` and `otto-fs` <- `otto-log` <- `otto-runtime`,
-  `otto-core` <- `otto-herdr` <- `otto-runtime`,
+  `otto-agent` and `otto-core` <- `otto-herdr` <- `otto-runtime`,
   `otto-http-transport` and `otto-process` and `otto-storage` <- `otto-runtime`,
   `otto-fs` and `otto-storage` <- `otto-faults` <- `otto-runtime` (feature and tests only), and
   `otto-runtime` <- {`otto-http-client`, `otto-http-server`};
@@ -90,7 +106,7 @@
 
 Each top-level module of `crates/otto-runtime/src` belongs to one layer. A module
 imports only modules in its own layer or in a lower layer, and the imports
-between modules of one layer contain no cycle. `otto-core`, `otto-fs`, `otto-process`,
+between modules of one layer contain no cycle. `otto-core`, `otto-agent`, `otto-config`, `otto-serve-protocol`, `otto-fs`, `otto-process`,
 `otto-http-transport`, `otto-log`, `otto-herdr`, `otto-storage`, `otto-session` and `otto-faults` are below every layer and are not part of this table; `otto-runtime`
 modules import them as `otto_fs::...`, `otto_storage::...` and `otto_session::...`. The frontend crates (`otto-http-client`,
 `otto-http-server`, `otto-acp`, `otto-app`) are above it and are

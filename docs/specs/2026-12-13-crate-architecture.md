@@ -117,10 +117,10 @@ crates/
                           approval 类型、memory 接口、goal、mailbox、operation、safetext、diagnostics
     otto-agent/           agent 循环：turn、预算、压缩、进度、重试判断
   os/
-    otto-fs/              基于目录描述符的文件操作、FileDriver 接口、原子发布、
-                          workspace 访问边界（原 runtime/workspace）
+    otto-fs/              基于目录描述符的文件操作、FileDriver 接口、原子发布
     otto-process/         子进程登记和统一终止、进程身份
-    otto-sandbox/         Seatbelt sandbox、受限进程启动、环境变量过滤
+    otto-sandbox/         Seatbelt sandbox、受限进程启动、环境变量过滤、
+                          workspace 访问边界（原 runtime/workspace，2026-12-13 决定）
   storage/
     otto-storage/         SQLite 驱动边界
     otto-session/         session 文件持久化、workspace 身份、lease，并入 failover
@@ -175,15 +175,20 @@ crates/
 
 依赖只能从上层指向下层。初定的层次如下，阶段中按编译结果修正，修正写回本文档。
 
-| 层 | crate |
+| 层 | 现有 crate（阶段 3 结束时的实际层号） |
 |---|---|
 | 0 | otto-core |
-| 1 | otto-agent、otto-config、otto-fs、otto-process、otto-storage、otto-http-transport、otto-herdr |
-| 2 | otto-session、otto-log、otto-sandbox、otto-provider、otto-serve-protocol |
-| 3 | otto-tool、otto-mcp、otto-extension、otto-approval、otto-delivery |
-| 4 | otto-subagent |
-| 5 | otto-application |
-| 6 | otto-http-server、otto-http-client、otto-acp、otto-cli |
+| 1 | otto-agent、otto-config、otto-fs、otto-process、otto-storage、otto-http-transport |
+| 2 | otto-herdr、otto-log、otto-serve-protocol |
+| 3 | otto-session |
+| 4 | otto-runtime |
+| 5 | otto-http-server、otto-http-client |
+| 6 | otto-acp |
+| 7 | otto-app |
+
+尚未建立的 crate（otto-sandbox、otto-provider、otto-tool、otto-mcp、otto-extension、otto-approval、otto-delivery、otto-subagent、otto-application、otto-cli）的层号在各自阶段按实际依赖确定。`otto-sandbox` 含 `Workspace`，而 `Workspace` 读取 `otto-session`，所以 `otto-sandbox` 至少在层 4。原初定表（阶段 2 前）把 otto-herdr 放在层 1、otto-session 和 otto-serve-protocol 放在层 2，已被实际依赖取代。
+
+阶段 3 的偏差见"分阶段计划"一节中的"阶段 3 已完成"。
 
 阶段 2 按实际依赖修正了两处：
 
@@ -206,7 +211,7 @@ crates/
 | 1 | 基础设施：依赖方向测试（先按现有 10 个 crate 建表）、让 `faults_boundary.rs` 和 `scripts/code-limits.mjs` 支持嵌套目录、删除 `otto-runtime/src` 下的空目录 `workflow/`、`tui/`、`storage/` | 0 |
 | 2 | 拆完 otto-platform：`os/otto-fs`（含 runtime/workspace）、`os/otto-process`、`http/otto-http-transport`、`otto-log`、`otto-herdr`，删除 otto-platform。`otto-storage`、`otto-session` 移入 `storage/`，`otto-http-server`、`otto-http-client` 移入 `http/` | 1 |
 | 3 | 拆 otto-core：切断 core 内指向 agent 的引用，移出 `core/otto-agent`、`otto-config`、`http/otto-serve-protocol`。provider 编解码暂留 otto-core，阶段 4 再移 | 2 |
-| 4 | 拆 adapter：`os/otto-sandbox`、`adapters/otto-provider`（含 otto-core 的编解码、auth、retry）、`adapters/otto-mcp`、`adapters/otto-tool`、`adapters/otto-extension`，failover 并入 otto-session。先切断 tool → app、tool → runtime、sandbox → app、failover → tool、mcp ↔ tool | 3 |
+| 4 | 拆 adapter：`os/otto-sandbox`（含 `Workspace`，见阶段 3 的决定）、`adapters/otto-provider`（含 otto-core 的编解码、auth、retry）、`adapters/otto-mcp`、`adapters/otto-tool`、`adapters/otto-extension`，failover 并入 otto-session。先切断 tool → app、tool → runtime、sandbox → app、failover → tool、mcp ↔ tool | 3 |
 | 5 | 拆 service：`services/otto-approval`、`services/otto-delivery`、`services/otto-subagent`。subagent 对组装层的引用（`Runner`、`wiring::child_mailbox`）改为依赖一个由 `otto-application` 实现的接口 | 4 |
 | 6 | otto-runtime 剩余部分改名为 `otto-application`，`otto-app` 改名为 `otto-cli`，`otto-cli`、`otto-acp` 移入 `frontend/`。删除 `layer_boundary.rs` | 5 |
 
@@ -216,6 +221,22 @@ crates/
 - `otto-fs` 的模块沿用原 `fsops` 的子模块名（`posix`、`files`、`root`、`gopath`、`canonical`，其余项在 crate 根），`otto-process` 保留 `child_fence` 和 `process_identity`，`otto-http-transport` 保留 `tls_provider` 和 `sse`，`otto-log` 和 `otto-herdr` 以原文件作为 `lib.rs`。调用方的路径只改 crate 前缀。
 - `otto-http-server` 调用 `otto-http-transport` 的 `tls_provider::install`，用于取得 TLS 监听器使用的进程级 crypto provider。除此之外 `otto-http-transport` 与 `otto serve` 无关。
 - 层表见"依赖规则"一节，`otto-log` 和 `otto-herdr` 的层号与初定不同。
+
+阶段 3 已完成（2026-12-13）。拆出的 crate 是 `core/otto-agent`、`otto-config`、`http/otto-serve-protocol`，`otto-core` 移到 `core/otto-core`。
+
+阶段 3 的实际层号（`LAYERS`）：otto-core 0。otto-agent、otto-config、otto-fs、otto-process、otto-http-transport、otto-storage 1。otto-herdr、otto-log、otto-serve-protocol 2。otto-session 3。otto-runtime 4。otto-http-client、otto-http-server 5。otto-acp 6。otto-app 7。
+
+owner 决定（2026-12-13）：`Workspace`（`otto-runtime/src/workspace`）在阶段 4 移入 `os/otto-sandbox`，不移入 `otto-fs`。原因：`git_read_only.rs` 读取 `otto_session::workspace::READ_ONLY_PATHS`，而 `otto-session` 依赖 `otto-fs`，移入 `otto-fs` 会形成循环依赖。因此 `otto-fs` 只含目录描述符文件操作、`FileDriver` 和原子发布。
+
+与本计划的偏差：
+
+- 切断 otto-core 对循环的引用时，移入 `otto-core` 的项：`agent::budget`、`agent::progress`、`agent::inbox`、`agent::redactor` 成为顶层模块 `budget`、`progress`、`inbox`、`redactor`。`AgentError` 移入新模块 `agent_error`，因为 `Redactor` 的方法返回并重写它。`combine_compaction_usage` 移入 `model`，与 `Usage` 在一起。`Event` 留在 `otto-agent`，因为只有 wire format 引用它。
+- `agent → claude` 的唯一引用是测试 `run_tests/claude_cache_prefix.rs`，生产代码没有。该测试留在 `otto-agent`，仍通过 `otto_core::claude::protocol::build_request` 编码请求。阶段 4 把 claude 编解码移入 `otto-provider` 后，这是 `otto-agent` 对 `otto-provider` 的 dev-dependency，不影响 `LAYERS`。
+- `otto-core` 的 `claude::output_budget` 读取 `config::ModelLimits`，而 `otto-config` 依赖 `otto-core`。为避免循环，上下文窗口目录 `model_limits` 留在 `otto-core`，`otto-config` 通过 `otto_core::model_limits` 使用。
+- `otto-serve-protocol` 依赖 `otto-agent`（`WireEvent` 从 agent `Event` 转换），所以是层 2，不是层 2 之下。`otto-herdr` 同样依赖 `otto-agent`，从层 1 移到层 2。`otto-session` 的 turn event log 读取 `WireEvent` 和 `TURN_END` 常量，依赖 `otto-serve-protocol`，所以从层 2 移到层 3，其上的 crate 层号各加 1。
+- `otto-runtime/src/config`（文件和环境变量加载，约 2.9k 行）没有移入 `otto-config`。它引用 `workspace::confined::Workspace`，而 `Workspace` 留在 `otto-runtime` 直到阶段 4，它还引用 `random`。待 `Workspace` 移入 `otto-sandbox` 后再决定。
+- `otto-core` 的 `conformance` feature 只检查 `Session` 和 `Mailbox` 接口，不引用循环，没有改动。
+- `otto-agent`、`otto-config`、`otto-serve-protocol` 各带一份 `tests/io_boundary.rs`，`memory_retraction_boundary.rs` 随代码移入 `otto-agent`。
 
 每个阶段同时更新：`docs/code-organization.md`、`docs/development/architecture.md`、受影响 crate 的 `README.md` 和 `AGENTS.md`。新 crate 按根 `AGENTS.md` 要求带 `README.md`。
 
@@ -245,5 +266,5 @@ crates/
 ## 待定问题
 
 1. `otto-application` 是否继续拆分。组装（原 runtime/runtime，11.9k）和会话控制器（原 runtime/app，7.4k）互相引用（app → runtime 20 处，runtime → app 1 处），本方案先放在一起。
-2. `otto-config` 放在第 1 层的前提是它不依赖 agent 循环。现在 config → agent 有 2 处引用（`BudgetPolicy` 等），阶段 3 把这些类型移入 otto-core 后才成立。
+2. `otto-config` 放在第 1 层的前提是它不依赖 agent 循环。阶段 3 已把 `BudgetPolicy` 等类型移入 otto-core，`otto-config` 只依赖 `otto-core`，层 1 成立。
 3. `usage`（1,050 行）放在 `otto-application`。如果阶段 4 发现 adapter 也需要它，改为单独 crate 或移入 `storage/`。

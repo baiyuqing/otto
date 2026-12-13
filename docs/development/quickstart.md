@@ -52,7 +52,7 @@ editing.
 Use the full [repository map](../code-organization.md#repository-map) when a
 change crosses boundaries. The shortest routing rules are:
 
-- I/O-free contracts, formats and the agent loop belong in `otto-core`.
+- I/O-free contracts and formats belong in `otto-core`, the agent loop in `otto-agent`, the configuration schema and resolution in `otto-config`, and the `otto serve` wire format in `otto-serve-protocol`.
 - Pinned file operations belong in `otto-fs`, child process registry and process identity in `otto-process`, outbound HTTP (TLS provider, SSE parser) in `otto-http-transport`, the process log in `otto-log` and Herdr reporting in `otto-herdr`. A module that exactly one crate calls lives in that crate.
 - SQL infrastructure belongs in `otto-storage`; domain schema and mappings stay
   with the domain owner.

@@ -18,7 +18,7 @@
 
 use std::path::Path;
 
-use otto_core::agent::inbox::{Notification, NotificationKind};
+use otto_core::inbox::{Notification, NotificationKind};
 use otto_core::mailbox::Mailbox;
 use otto_core::model::{Message, Role};
 
@@ -330,7 +330,7 @@ fn truncate_bytes(text: &str, max_bytes: usize) -> &str {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use otto_core::agent::inbox::Inbox;
+    use otto_core::inbox::Inbox;
     use otto_core::model::{Block, FinishReason};
     use otto_core::session::turn::MAX_AUTOMATIC_RESUMES;
     use otto_session::lease;

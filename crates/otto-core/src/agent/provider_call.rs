@@ -13,9 +13,9 @@ use crate::session::{
 
 use super::context_estimate::estimate_message;
 use super::context_report::{SectionKind, sections};
-use super::redactor::Redactor;
 use super::{Agent, AgentError, ProviderOperationKind};
 use crate::provider::Provider;
+use crate::redactor::Redactor;
 use crate::tool::ToolExecutor;
 
 /// Timing facts one operation collects from its stream events.

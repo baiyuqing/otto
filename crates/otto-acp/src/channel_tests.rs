@@ -187,12 +187,10 @@ async fn a_wake_withheld_by_the_token_budget_does_not_signal_slot_release() {
         .current_runner()
         .expect("runner")
         .exhaust_root_budget();
-    tasks
-        .notifications()
-        .push(otto_core::agent::inbox::Notification {
-            text: "[task] finished".into(),
-            ..Default::default()
-        });
+    tasks.notifications().push(otto_core::inbox::Notification {
+        text: "[task] finished".into(),
+        ..Default::default()
+    });
     let released = session.prompt.released.subscribe();
     let stop = CancellationToken::new();
 
@@ -254,7 +252,7 @@ async fn a_withheld_wake_reaches_the_acp_client_as_one_message_per_root() {
         .subagent_tasks()
         .expect("task registry")
         .notifications()
-        .push(otto_core::agent::inbox::Notification {
+        .push(otto_core::inbox::Notification {
             text: "[task] secret text".into(),
             ..Default::default()
         });

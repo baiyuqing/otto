@@ -1,11 +1,12 @@
 use super::*;
 use crate::tool::registry::Registry;
-use otto_core::agent::{Options, redactor::Redactor};
+use otto_core::agent::Options;
 use otto_core::model::{Block, FinishReason, Message, Role};
 use otto_core::operation::OperationControl;
 use otto_core::provider::{
     Provider, ProviderSettlement, Request as ProviderRequest, Response, StreamSink,
 };
+use otto_core::redactor::Redactor;
 use std::sync::{Arc, Mutex};
 
 struct Fake {

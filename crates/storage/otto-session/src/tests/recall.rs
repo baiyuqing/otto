@@ -1,6 +1,6 @@
 use super::*;
 use crate::recall::Query;
-use otto_core::agent::redactor::Redactor;
+use otto_core::redactor::Redactor;
 use otto_core::session::Session;
 use otto_core::session::recall::{Claim, ClaimKind, Completeness, SourceRef};
 

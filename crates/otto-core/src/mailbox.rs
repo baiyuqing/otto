@@ -18,7 +18,7 @@
 
 use std::fmt::Debug;
 
-pub use crate::agent::inbox::{
+pub use crate::inbox::{
     Entry, IdSource, Inbox, MailboxError, MailboxSubscription, Notification, NotificationKind,
     PersistError, PersistHook,
 };

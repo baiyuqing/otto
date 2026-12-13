@@ -1,8 +1,8 @@
 use super::*;
 
 mod server_bootstrap;
-use crate::agent::progress::{DEFAULT_CONSECUTIVE_FAILURES, DEFAULT_REPEATED_CALLS};
 use crate::config::{Agent, CompactionConfig as Compaction, ModelEntry, ProviderEntry};
+use crate::progress::{DEFAULT_CONSECUTIVE_FAILURES, DEFAULT_REPEATED_CALLS};
 
 /// One fixture provider with one model.
 struct Fixture {

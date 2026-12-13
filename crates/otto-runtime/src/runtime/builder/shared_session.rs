@@ -206,7 +206,7 @@ impl Session for SharedSession {
         &self,
         ids: &[String],
         refs: &[otto_core::session::recall::SourceRef],
-        redactor: &otto_core::agent::redactor::Redactor,
+        redactor: &otto_core::redactor::Redactor,
     ) -> Option<otto_core::session::recall::CitationSources> {
         self.0.transcript.citation_sources(ids, refs, redactor)
     }

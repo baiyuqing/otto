@@ -19,7 +19,7 @@ use std::sync::Arc;
 use chrono::{DateTime, Utc};
 use serde_json::value::RawValue;
 
-use crate::agent::inbox::{Entry, Notification, NotificationKind};
+use crate::inbox::{Entry, Notification, NotificationKind};
 use crate::mailbox::Mailbox;
 use crate::model::{
     Block, BlockType, EffectCertainty, FinishReason, Message, OperationDisposition, OperationId,

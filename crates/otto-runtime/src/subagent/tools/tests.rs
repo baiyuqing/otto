@@ -5,7 +5,7 @@ use crate::fixtures::subagent_doubles::{
 };
 use crate::subagent::Definition;
 use crate::subagent::runner::{Config, StartRequest};
-use otto_core::agent::inbox::NotificationKind;
+use otto_core::inbox::NotificationKind;
 use otto_core::model::Usage;
 use otto_core::tool::ToolResult;
 use std::sync::Arc;

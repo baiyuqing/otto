@@ -15,10 +15,10 @@ pub(super) fn wake_harness(script: Script) -> (Harness, Arc<otto_runtime::subage
     (harness, tasks)
 }
 
-pub(super) fn notification() -> otto_core::agent::inbox::Notification {
-    otto_core::agent::inbox::Notification {
+pub(super) fn notification() -> otto_core::inbox::Notification {
+    otto_core::inbox::Notification {
         task_id: "t1".to_string(),
-        kind: Some(otto_core::agent::inbox::NotificationKind::TaskFinished),
+        kind: Some(otto_core::inbox::NotificationKind::TaskFinished),
         text: "done".to_string(),
         usage: None,
         ..Default::default()
@@ -172,13 +172,11 @@ async fn a_message_wake_logs_inbox_kind() {
         ..Script::default()
     });
     harness.create().await;
-    tasks
-        .notifications()
-        .push(otto_core::agent::inbox::Notification {
-            kind: Some(otto_core::agent::inbox::NotificationKind::Message),
-            text: "[telegram] hi".to_string(),
-            ..otto_core::agent::inbox::Notification::default()
-        });
+    tasks.notifications().push(otto_core::inbox::Notification {
+        kind: Some(otto_core::inbox::NotificationKind::Message),
+        text: "[telegram] hi".to_string(),
+        ..otto_core::inbox::Notification::default()
+    });
     tokio::time::timeout(Duration::from_secs(2), harness.provider.wait_started(1))
         .await
         .expect("the message did not start a wake turn");
@@ -227,15 +225,13 @@ async fn a_notification_landing_as_a_user_turn_ends_starts_one_wake_turn() {
             // call, so the turn's own drain never sees it.
             on_call: Some(Box::new(move |call| {
                 if call == 1 {
-                    pusher
-                        .notifications()
-                        .push(otto_core::agent::inbox::Notification {
-                            task_id: "t1".to_string(),
-                            kind: Some(otto_core::agent::inbox::NotificationKind::TaskFinished),
-                            text: "done".to_string(),
-                            usage: None,
-                            ..Default::default()
-                        });
+                    pusher.notifications().push(otto_core::inbox::Notification {
+                        task_id: "t1".to_string(),
+                        kind: Some(otto_core::inbox::NotificationKind::TaskFinished),
+                        text: "done".to_string(),
+                        usage: None,
+                        ..Default::default()
+                    });
                 }
             })),
             ..Script::default()

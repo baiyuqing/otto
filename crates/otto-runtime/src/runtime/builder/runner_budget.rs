@@ -1,8 +1,8 @@
 //! The turn budget of one session as its runner sees it: which root a turn
 //! starts, and whether a wake or follow-up turn may continue the current one.
-//! See [`otto_core::agent::budget`].
+//! See [`otto_core::budget`].
 
-use otto_core::agent::budget::{Exceeded, SkipReport, TurnBudget, WakeGate, Withheld};
+use otto_core::budget::{Exceeded, SkipReport, TurnBudget, WakeGate, Withheld};
 
 use super::*;
 
@@ -57,7 +57,7 @@ impl Runner {
     /// frontend test can reach the state that withholds wake turns without a
     /// provider that reports usage.
     pub fn exhaust_root_budget(&self) {
-        use otto_core::agent::budget::{BudgetPolicy, Limit};
+        use otto_core::budget::{BudgetPolicy, Limit};
         let policy = BudgetPolicy {
             max_tokens: Limit::from_count(1),
             max_steps: Limit::Unlimited,

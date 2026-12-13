@@ -18,8 +18,8 @@ use crate::session::CompactionDetails;
 use super::Options;
 use super::compaction_select::CompactionSelection;
 use super::context_estimate::estimate_request;
-use super::redactor::encode_json_string;
 use super::summary_details::derive_compaction_file_details;
+use crate::redactor::encode_json_string;
 
 /// The largest focus string a caller may pass to a compaction.
 pub const COMPACTION_FOCUS_MAXIMUM_BYTES: usize = 8 * 1024;

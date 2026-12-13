@@ -54,7 +54,7 @@ impl Logger {
         &self,
         session: &str,
         task: &str,
-        redactor: otto_core::agent::redactor::Redactor,
+        redactor: otto_core::redactor::Redactor,
     ) -> Option<Arc<dyn otto_core::diagnostics::Diagnostics>> {
         self.diagnostics
             .get()

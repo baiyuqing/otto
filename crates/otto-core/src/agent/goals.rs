@@ -208,8 +208,8 @@ impl<P: Provider, T: ToolExecutor, S: Session> Agent<P, T, S> {
                         && matches!(
                             entry.notification.kind,
                             Some(
-                                inbox::NotificationKind::TaskFinished
-                                    | inbox::NotificationKind::TaskReport
+                                crate::inbox::NotificationKind::TaskFinished
+                                    | crate::inbox::NotificationKind::TaskReport
                             )
                         )
                 })
@@ -233,7 +233,7 @@ impl<P: Provider, T: ToolExecutor, S: Session> Agent<P, T, S> {
         });
         if no_live_children
             || self.options.mailbox.queued().iter().any(|entry| {
-                entry.notification.kind == Some(inbox::NotificationKind::TaskFinished)
+                entry.notification.kind == Some(crate::inbox::NotificationKind::TaskFinished)
                     && waiting.contains(&entry.notification.task_id)
             })
         {

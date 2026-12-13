@@ -33,9 +33,9 @@ fn loading_a_notification_signals_before_any_receiver_subscribes() {
     let tasks = Tasks::new();
     tasks
         .notifications()
-        .load(vec![otto_core::agent::inbox::Entry {
+        .load(vec![otto_core::inbox::Entry {
             seq: 0,
-            notification: otto_core::agent::inbox::Notification {
+            notification: otto_core::inbox::Notification {
                 task_id: "t1".into(),
                 kind: Some(NotificationKind::Message),
                 text: "queued while the session was closed".into(),
@@ -127,15 +127,13 @@ async fn a_task_moves_from_queued_through_running_to_canceled() {
         Err(TaskError::NotFound("missing".into()))
     );
 
-    tasks
-        .notifications()
-        .push(otto_core::agent::inbox::Notification {
-            task_id: "t1".into(),
-            kind: Some(otto_core::agent::inbox::NotificationKind::TaskFinished),
-            text: "x".into(),
-            usage: None,
-            ..Default::default()
-        });
+    tasks.notifications().push(otto_core::inbox::Notification {
+        task_id: "t1".into(),
+        kind: Some(otto_core::inbox::NotificationKind::TaskFinished),
+        text: "x".into(),
+        usage: None,
+        ..Default::default()
+    });
     assert_eq!(tasks.pending(), 1);
 
     let second_cancel = CancellationToken::new();
@@ -651,7 +649,7 @@ fn replacing_a_child_mailbox_keeps_restored_messages_first() {
     let task = tasks.add(Task::default(), None, None).expect("add");
     tasks.send_message(&task.id, "queued early").expect("send");
     let durable = Arc::new(Inbox::default());
-    durable.push(otto_core::agent::inbox::Notification {
+    durable.push(otto_core::inbox::Notification {
         text: "[parent-message] restored".into(),
         ..Default::default()
     });

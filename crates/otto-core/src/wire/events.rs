@@ -316,7 +316,7 @@ pub fn to_wire(event: &Event) -> WireEvent {
             wire.cached_input_tokens_present = (*present).then_some(*cached_input_tokens_present);
         }
         Event::Notification {
-            kind: Some(crate::agent::inbox::NotificationKind::UserMessage),
+            kind: Some(crate::inbox::NotificationKind::UserMessage),
             text,
             input_id,
             input_provenance,
@@ -523,7 +523,7 @@ mod tests {
             json(&Event::Notification {
                 input_id: String::new(),
                 input_provenance: None,
-                kind: Some(crate::agent::inbox::NotificationKind::UserMessage),
+                kind: Some(crate::inbox::NotificationKind::UserMessage),
                 task_id: String::new(),
                 text: "我发的 queued input 又看不到了".into(),
                 usage: Usage::default(),

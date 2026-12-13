@@ -19,16 +19,16 @@ use crate::session::{MemorySession, RemoteCompaction, Session};
 use crate::tool::{ToolExecutor, ToolResult};
 
 use super::context_report::SectionKind;
-use super::inbox::{Inbox, Notification, NotificationKind};
 use super::memory::{
     MemoryError, MemoryRecall, RecallRequest, RecallResult, Record, RecordLifecycle, RecordStatus,
     Scope,
 };
-use super::progress::{ProgressPolicy, StallKind};
-use super::redactor::Redactor;
 use super::summary::SUMMARIZATION_SYSTEM_PROMPT;
 use super::summary_validate::REQUIRED_SUMMARY_HEADINGS;
 use super::{Agent, AgentError, CompactionSettings, Event, Options};
+use crate::inbox::{Inbox, Notification, NotificationKind};
+use crate::progress::{ProgressPolicy, StallKind};
+use crate::redactor::Redactor;
 
 #[derive(Default)]
 struct CapturingDiagnostics {
@@ -51,7 +51,7 @@ impl crate::diagnostics::Diagnostics for CapturingDiagnostics {
         Arc::new(crate::diagnostics::Noop)
     }
 
-    fn turn_budget_exceeded(&self, exceeded: &crate::agent::budget::Exceeded, budget_id: &str) {
+    fn turn_budget_exceeded(&self, exceeded: &crate::budget::Exceeded, budget_id: &str) {
         self.budget_stops.lock().expect("diagnostics").push(format!(
             "{} {} {}",
             exceeded.kind.as_str(),
@@ -64,7 +64,7 @@ impl crate::diagnostics::Diagnostics for CapturingDiagnostics {
             .push(budget_id.to_owned());
     }
 
-    fn turn_stalled(&self, stall: &crate::agent::progress::Stall) {
+    fn turn_stalled(&self, stall: &crate::progress::Stall) {
         self.stalls.lock().expect("diagnostics").push(format!(
             "{} {} {}",
             stall.kind.as_str(),

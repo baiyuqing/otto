@@ -23,7 +23,7 @@ async fn a_runner_exposes_its_task_view_and_has_no_wake_without_pending_input() 
         .runner()
         .expect("runner")
         .mailbox()
-        .push(otto_core::agent::inbox::Notification {
+        .push(otto_core::inbox::Notification {
             kind: Some(NotificationKind::UserMessage),
             text: "change course".to_string(),
             ..Default::default()
@@ -63,9 +63,9 @@ async fn a_pending_notification_claims_a_wake_turn() {
         .tasks()
         .expect("registry")
         .notifications()
-        .push(otto_core::agent::inbox::Notification {
+        .push(otto_core::inbox::Notification {
             text: "[task-notification] task t1 succeeded".to_string(),
-            ..otto_core::agent::inbox::Notification::default()
+            ..otto_core::inbox::Notification::default()
         });
 
     let wake = controller

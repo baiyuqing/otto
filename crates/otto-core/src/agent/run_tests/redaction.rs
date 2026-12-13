@@ -520,7 +520,7 @@ async fn reasoning_is_streamed_redacted_and_persisted() {
             _ => "",
         })
         .collect();
-    let redacted = format!("use {} then", crate::agent::redactor::REDACTION_MARKER);
+    let redacted = format!("use {} then", crate::redactor::REDACTION_MARKER);
     assert_eq!(reasoning_text, redacted);
     assert!(matches!(&streamed[streamed.len() - 2], Event::TextDelta { text } if text == "ok"));
 

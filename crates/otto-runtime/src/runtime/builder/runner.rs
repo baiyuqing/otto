@@ -480,7 +480,7 @@ impl Runner {
             provider,
             tasks,
             tools,
-            otto_core::agent::budget::BudgetPolicy::default(),
+            otto_core::budget::BudgetPolicy::default(),
             None,
         )
     }
@@ -493,7 +493,7 @@ impl Runner {
         provider: Arc<dyn Provider + Send + Sync>,
         tasks: Arc<crate::subagent::tasks::Tasks>,
         tools: Vec<Box<dyn crate::tool::Tool + Send + Sync>>,
-        budget_policy: otto_core::agent::budget::BudgetPolicy,
+        budget_policy: otto_core::budget::BudgetPolicy,
         diagnostics: Option<Arc<dyn otto_core::diagnostics::Diagnostics>>,
     ) -> Self {
         Self::scripted_with_clock(
@@ -515,9 +515,9 @@ impl Runner {
         provider: Arc<dyn Provider + Send + Sync>,
         tasks: Arc<crate::subagent::tasks::Tasks>,
         tools: Vec<Box<dyn crate::tool::Tool + Send + Sync>>,
-        budget_policy: otto_core::agent::budget::BudgetPolicy,
+        budget_policy: otto_core::budget::BudgetPolicy,
         diagnostics: Option<Arc<dyn otto_core::diagnostics::Diagnostics>>,
-        clock: otto_core::agent::budget::SharedClock,
+        clock: otto_core::budget::SharedClock,
     ) -> Self {
         let registry = Registry::new(tools).expect("test tool registry");
         let definitions = registry.definitions();

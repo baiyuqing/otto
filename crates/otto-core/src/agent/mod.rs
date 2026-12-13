@@ -25,7 +25,6 @@ use serde_json::value::RawValue;
 use tokio_util::sync::CancellationToken;
 
 mod attempt_failure;
-pub mod budget;
 mod capabilities;
 pub mod compaction;
 pub mod compaction_select;
@@ -37,24 +36,23 @@ pub mod events;
 mod goals;
 pub mod hooks;
 mod image_input;
-pub mod inbox;
 pub mod memory;
 mod memory_message_evidence;
 pub mod memory_retraction;
 mod memory_step;
 pub mod oneshot;
 pub mod overflow;
-pub mod progress;
 mod provider_call;
 mod provider_hooks;
 mod provider_request;
 mod provider_step;
-pub mod redactor;
 mod sent_request;
 pub mod steering;
 mod step_control;
 pub mod summary;
 pub mod summary_details;
+#[cfg(test)]
+mod summary_provenance_tests;
 pub mod summary_validate;
 mod tool_dispatch;
 mod tool_result_usage;
@@ -71,10 +69,11 @@ pub const INIT_PROMPT: &str = "Create an AGENTS.md contributor guide for this re
 mod run_tests;
 
 pub use events::{
-    AgentError, ApiStatus, CompactionMode, CompactionPlan, CompactionReason, CompactionResult,
+    ApiStatus, CompactionMode, CompactionPlan, CompactionReason, CompactionResult,
     CompactionSettings, Event, EventSink, ProviderOperationKind,
 };
 
+use crate::agent_error::AgentError;
 use crate::model::{
     Block, BlockType, ContextMetadata, EffectCertainty, Message, OperationDisposition, OperationId,
     OperationOutcome, OperationStopReason, Role, ToolDefinition, ToolResultMetadata, Usage,
@@ -93,8 +92,10 @@ use crate::session::turn::{
 };
 use crate::tool::{ToolCall, ToolExecution, ToolExecutor, ToolResult};
 
+use crate::budget::{BudgetPolicy, BudgetScope, TurnBudget};
 use crate::mailbox::{InMemoryMailbox, Mailbox};
-use budget::{BudgetPolicy, BudgetScope, TurnBudget};
+use crate::progress::{ProgressGuard, ProgressPolicy};
+use crate::redactor::Redactor;
 use memory::{DEFAULT_RECALL_LIMIT, DEFAULT_RECALL_TOKEN_BUDGET, MemoryRecall};
 use overflow::{
     AUTOMATIC_COMPACTION_ATTEMPT_USED_MESSAGE, AUTOMATIC_COMPACTION_HARD_FAILURE_MESSAGE,
@@ -104,8 +105,6 @@ use overflow::{
     automatic_compaction_triggers, automatic_dispatch_error, idle_cache_expired,
     is_typed_context_overflow,
 };
-use progress::{ProgressGuard, ProgressPolicy};
-use redactor::Redactor;
 
 /// Snapshot of the child registry as `(task ID, is final)` pairs.
 pub type GoalChildRegistry = Arc<dyn Fn() -> Vec<(String, bool)> + Send + Sync>;

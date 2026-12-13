@@ -15,7 +15,7 @@ fn delivered_queued_input_is_visible_after_steering_read_clears_banner() {
         let event = otto_core::wire::events::to_wire(&otto_core::agent::Event::Notification {
             input_id: String::new(),
             input_provenance: None,
-            kind: Some(otto_core::agent::inbox::NotificationKind::UserMessage),
+            kind: Some(otto_core::inbox::NotificationKind::UserMessage),
             task_id: String::new(),
             text: text.into(),
             usage: Default::default(),

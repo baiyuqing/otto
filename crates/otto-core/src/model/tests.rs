@@ -528,3 +528,43 @@ fn invocation_projection_is_additive_and_roundtrips_without_outcome_metadata() {
     let old: Block = serde_json::from_str(legacy).unwrap();
     assert_ne!(decoded, old);
 }
+
+#[test]
+fn usage_is_combined_only_when_both_sides_reported_it() {
+    let left = Usage {
+        input_tokens: 1,
+        output_tokens: 2,
+        cached_input_tokens: 3,
+        ..Default::default()
+    };
+    let right = Usage {
+        input_tokens: 10,
+        output_tokens: 20,
+        cached_input_tokens: 30,
+        ..Default::default()
+    };
+    assert_eq!(
+        combine_compaction_usage(left, false, right, true),
+        (right, true)
+    );
+    assert_eq!(
+        combine_compaction_usage(left, true, right, false),
+        (left, true)
+    );
+    assert_eq!(
+        combine_compaction_usage(left, true, right, true),
+        (
+            Usage {
+                input_tokens: 11,
+                output_tokens: 22,
+                cached_input_tokens: 33,
+                ..Default::default()
+            },
+            true
+        )
+    );
+    assert_eq!(
+        combine_compaction_usage(left, false, right, false),
+        (right, false)
+    );
+}

@@ -19,7 +19,7 @@ pub(super) fn split(summary: &str) -> (&str, Vec<Claim>) {
 pub(super) fn previous_claims(
     previous: &[Claim],
     sources: &CitationSources,
-    redactor: &crate::agent::redactor::Redactor,
+    redactor: &crate::redactor::Redactor,
 ) -> Vec<Claim> {
     previous
         .iter()
@@ -38,7 +38,7 @@ pub(super) fn previous_claims(
 pub(super) fn collect(
     old: Vec<Claim>,
     candidates: impl IntoIterator<Item = (Claim, BTreeSet<SourceRef>)>,
-    redactor: &crate::agent::redactor::Redactor,
+    redactor: &crate::redactor::Redactor,
 ) -> Vec<Claim> {
     let mut result = old.clone();
     for (claim, allowed) in candidates {
@@ -82,7 +82,7 @@ pub(super) fn collect(
     result
 }
 
-fn safe_claim(mut claim: Claim, redactor: &crate::agent::redactor::Redactor) -> Option<Claim> {
+fn safe_claim(mut claim: Claim, redactor: &crate::redactor::Redactor) -> Option<Claim> {
     if !claim.valid_shape() {
         return None;
     }

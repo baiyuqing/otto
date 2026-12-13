@@ -3,8 +3,8 @@
 use std::io::{BufRead, Write};
 use std::sync::Arc;
 
-use otto_core::agent::redactor::Redactor;
 use otto_core::config::{resolve::Runtime, ui::ObserverBindings};
+use otto_core::redactor::Redactor;
 use otto_runtime::app::Controller;
 use otto_runtime::memory::client::Client;
 use otto_runtime::runtime::sandbox_switch::SandboxSwitch;

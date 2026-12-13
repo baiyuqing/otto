@@ -4,7 +4,7 @@ use super::*;
 use crate::fixtures::subagent_doubles::{
     FakeProvider, assistant_text, assistant_tool_call, match_any,
 };
-use otto_core::agent::budget::{BudgetKind, BudgetPolicy, Limit};
+use otto_core::budget::{BudgetKind, BudgetPolicy, Limit};
 use otto_core::model::Usage;
 
 fn policy(max_tokens: u64, max_steps: u64) -> BudgetPolicy {
@@ -237,12 +237,10 @@ async fn exhausted_controller(
 }
 
 fn notify(tasks: &Tasks, text: &str) {
-    tasks
-        .notifications()
-        .push(otto_core::agent::inbox::Notification {
-            text: text.to_string(),
-            ..otto_core::agent::inbox::Notification::default()
-        });
+    tasks.notifications().push(otto_core::inbox::Notification {
+        text: text.to_string(),
+        ..otto_core::inbox::Notification::default()
+    });
 }
 
 #[tokio::test]
@@ -278,7 +276,7 @@ async fn a_wake_is_withheld_while_the_roots_tokens_are_used_up_and_delivered_wit
     assert_eq!(withheld.pending, 1);
     assert_eq!(
         withheld.exceeded.kind,
-        otto_core::agent::budget::BudgetKind::Tokens
+        otto_core::budget::BudgetKind::Tokens
     );
     // One record for the root, however often the wake was refused.
     let skipped = log.skipped.lock().unwrap().clone();

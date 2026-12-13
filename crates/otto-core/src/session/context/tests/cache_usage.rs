@@ -1,5 +1,5 @@
 use super::*;
-use crate::agent::compaction::combine_compaction_usage;
+use crate::model::combine_compaction_usage;
 
 #[test]
 fn pi_round_trip_preserves_cache_partitions_and_explicit_zero_presence() {

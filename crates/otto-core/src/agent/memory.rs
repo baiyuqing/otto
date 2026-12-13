@@ -129,7 +129,7 @@ pub type MemoryObserver =
 /// Local-only telemetry. No record data or transport errors cross this seam.
 #[derive(Clone)]
 pub struct MemoryTelemetry {
-    pub clock: super::budget::SharedClock,
+    pub clock: crate::budget::SharedClock,
     pub observe: std::sync::Arc<MemoryObserver>,
 }
 

@@ -16,20 +16,19 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 use chrono::Utc;
-use otto_core::agent::budget::BudgetScope;
-use otto_core::agent::inbox::NotificationKind;
-use otto_core::agent::progress::ProgressPolicy;
-use otto_core::agent::redactor::Redactor;
-use otto_core::agent::{
-    Agent, AgentError, CompactionResult, CompactionSettings, Event, EventSink, Options,
-};
+use otto_core::agent::{Agent, CompactionResult, CompactionSettings, Event, EventSink, Options};
+use otto_core::agent_error::AgentError;
+use otto_core::budget::BudgetScope;
 use otto_core::config::resolve::{Overrides, Runtime, SessionDefaults};
 use otto_core::config::{ConfigError, File, McpRuntime};
+use otto_core::inbox::NotificationKind;
 use otto_core::model::{Block, Message, OperationStopReason, ToolDefinition, Usage};
 use otto_core::operation::OperationControl;
+use otto_core::progress::ProgressPolicy;
 use otto_core::provider::{
     Provider, ProviderError, ProviderSettlement, Request, RequestSizer, StreamSink,
 };
+use otto_core::redactor::Redactor;
 use otto_core::session::{
     CURRENT_VERSION, CompactionCheckpoint, CompactionMetadata, Header, MemorySession,
     RuntimeMetadata, Session, SessionError, Snapshot,
@@ -260,9 +259,9 @@ pub struct Runner {
     pub(crate) presentation_origin: Arc<otto_session::origin::TurnOrigin>,
     /// The session's most recent root turn budget, shared with every runner of
     /// the session (see `session_resources`).
-    pub(crate) budget: Arc<otto_core::agent::budget::SessionBudgetCell>,
+    pub(crate) budget: Arc<otto_core::budget::SessionBudgetCell>,
     /// The policy a root turn of this runner starts with.
-    pub(crate) budget_policy: otto_core::agent::budget::BudgetPolicy,
+    pub(crate) budget_policy: otto_core::budget::BudgetPolicy,
 }
 
 /// Everything the composition root builds once per process, independent of

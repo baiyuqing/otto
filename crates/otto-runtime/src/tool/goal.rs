@@ -1,9 +1,9 @@
 //! Parent-owned durable goal transitions.
 use std::sync::Arc;
 
-use otto_core::agent::redactor::Redactor;
 use otto_core::goal::{Goal, GoalError, Phase};
 use otto_core::model::{OperationDisposition, Role, ToolDefinition};
+use otto_core::redactor::Redactor;
 use otto_core::session::Session;
 use otto_core::tool::ToolResult;
 use serde::Deserialize;

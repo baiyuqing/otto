@@ -165,27 +165,23 @@ impl Controller {
                 let message =
                     format!("The approval dialogue did not finish: {failure}\n{request_status}");
                 if !queued {
-                    runner
-                        .mailbox()
-                        .push(otto_core::agent::inbox::Notification {
-                            kind: Some(otto_core::agent::inbox::NotificationKind::UserMessage),
-                            text: self.redact_error(&if provenance.is_some() {
-                                text.to_owned()
-                            } else {
-                                format!("Regarding pending approval {id}:\n{text}")
-                            }),
-                            id: input_id.clone(),
-                            input_provenance: provenance,
-                            ..Default::default()
-                        });
-                    runner
-                        .mailbox()
-                        .push(otto_core::agent::inbox::Notification {
-                            text: self.redact_error(&format!(
-                                "Approval dialogue for {id} ended early: {message}"
-                            )),
-                            ..Default::default()
-                        });
+                    runner.mailbox().push(otto_core::inbox::Notification {
+                        kind: Some(otto_core::inbox::NotificationKind::UserMessage),
+                        text: self.redact_error(&if provenance.is_some() {
+                            text.to_owned()
+                        } else {
+                            format!("Regarding pending approval {id}:\n{text}")
+                        }),
+                        id: input_id.clone(),
+                        input_provenance: provenance,
+                        ..Default::default()
+                    });
+                    runner.mailbox().push(otto_core::inbox::Notification {
+                        text: self.redact_error(&format!(
+                            "Approval dialogue for {id} ended early: {message}"
+                        )),
+                        ..Default::default()
+                    });
                 }
                 return Ok(Some(ControlReply {
                     text: message,
@@ -202,25 +198,21 @@ impl Controller {
         // Only the existing runner appends the dialogue summary at its next
         // checkpoint. Never open a second writer on the original transcript.
         if !reply.queued {
-            runner
-                .mailbox()
-                .push(otto_core::agent::inbox::Notification {
-                    kind: Some(otto_core::agent::inbox::NotificationKind::UserMessage),
-                    text: self.redact_error(&if provenance.is_some() {
-                        text.to_owned()
-                    } else {
-                        format!("Regarding pending approval {id}:\n{text}")
-                    }),
-                    id: input_id.clone(),
-                    input_provenance: provenance,
-                    ..Default::default()
-                });
-            runner
-                .mailbox()
-                .push(otto_core::agent::inbox::Notification {
-                    text: self.redact_error(&format!("Approval dialogue for {id}: {}", reply.text)),
-                    ..Default::default()
-                });
+            runner.mailbox().push(otto_core::inbox::Notification {
+                kind: Some(otto_core::inbox::NotificationKind::UserMessage),
+                text: self.redact_error(&if provenance.is_some() {
+                    text.to_owned()
+                } else {
+                    format!("Regarding pending approval {id}:\n{text}")
+                }),
+                id: input_id.clone(),
+                input_provenance: provenance,
+                ..Default::default()
+            });
+            runner.mailbox().push(otto_core::inbox::Notification {
+                text: self.redact_error(&format!("Approval dialogue for {id}: {}", reply.text)),
+                ..Default::default()
+            });
         }
         Ok(Some(reply))
     }
@@ -291,25 +283,21 @@ impl Controller {
             input_id: Some(input_id.to_owned()),
         };
         if !reply.queued {
-            runner
-                .mailbox()
-                .push(otto_core::agent::inbox::Notification {
-                    kind: Some(otto_core::agent::inbox::NotificationKind::UserMessage),
-                    text: self.redact_error(&if provenance.is_some() {
-                        text.to_owned()
-                    } else {
-                        format!("Regarding approval {}: {text}", request.id)
-                    }),
-                    id: input_id.to_owned(),
-                    input_provenance: provenance,
-                    ..Default::default()
-                });
-            runner
-                .mailbox()
-                .push(otto_core::agent::inbox::Notification {
-                    text: self.redact_error(&format!("Approval dialogue: {}", reply.text)),
-                    ..Default::default()
-                });
+            runner.mailbox().push(otto_core::inbox::Notification {
+                kind: Some(otto_core::inbox::NotificationKind::UserMessage),
+                text: self.redact_error(&if provenance.is_some() {
+                    text.to_owned()
+                } else {
+                    format!("Regarding approval {}: {text}", request.id)
+                }),
+                id: input_id.to_owned(),
+                input_provenance: provenance,
+                ..Default::default()
+            });
+            runner.mailbox().push(otto_core::inbox::Notification {
+                text: self.redact_error(&format!("Approval dialogue: {}", reply.text)),
+                ..Default::default()
+            });
         }
         Ok(reply)
     }
@@ -477,7 +465,7 @@ mod tests {
                     queued
                         .iter()
                         .filter(|entry| entry.notification.kind
-                            != Some(otto_core::agent::inbox::NotificationKind::UserMessage))
+                            != Some(otto_core::inbox::NotificationKind::UserMessage))
                         .all(|entry| entry.notification.input_provenance.is_none())
                 );
             }

@@ -228,12 +228,10 @@ async fn schedule_controller(
         crate::app::controller_with_approvals_and_schedule(workspace, sessions, store).await;
     // The session owns its registry and inbox; the replacement runner uses them.
     let tasks = controller.subagent_tasks().expect("session registry");
-    tasks
-        .notifications()
-        .push(otto_core::agent::inbox::Notification {
-            text: "[timer] ping".to_string(),
-            ..otto_core::agent::inbox::Notification::default()
-        });
+    tasks.notifications().push(otto_core::inbox::Notification {
+        text: "[timer] ping".to_string(),
+        ..otto_core::inbox::Notification::default()
+    });
     let runner = Runner::scripted_with_tools(
         controller.current_session(),
         Arc::new(WakeProvider {
@@ -276,9 +274,9 @@ fn queue_wake(controller: &Controller) {
         .tasks()
         .expect("task registry")
         .notifications()
-        .push(otto_core::agent::inbox::Notification {
+        .push(otto_core::inbox::Notification {
             text: "[timer] ping".to_string(),
-            ..otto_core::agent::inbox::Notification::default()
+            ..otto_core::inbox::Notification::default()
         });
 }
 

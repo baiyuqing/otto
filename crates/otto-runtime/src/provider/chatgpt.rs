@@ -36,7 +36,6 @@ use std::time::Duration;
 
 use crate::auth::token::TokenSource;
 use futures_util::TryStreamExt;
-use otto_core::agent::redactor::{Redactor, StreamRedactor};
 use otto_core::model::{EffectCertainty, Message, OperationStopReason};
 use otto_core::openairesponses::protocol::{build_request_with, serialized_request_size_with};
 use otto_core::openairesponses::stream::{StreamAssembler, StreamError};
@@ -45,6 +44,7 @@ use otto_core::provider::{
     Provider, ProviderCapabilities, ProviderError, ProviderSettlement, RemoteCompactionSupport,
     Request, RequestSizer, Response, StreamEvent, StreamSink,
 };
+use otto_core::redactor::{Redactor, StreamRedactor};
 
 mod attempt;
 mod prompt_prefix;

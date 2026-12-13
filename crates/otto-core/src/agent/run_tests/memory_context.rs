@@ -205,8 +205,8 @@ async fn recall_runs_once_across_the_tool_loop() {
             ..options()
         },
     );
-    use crate::agent::budget::BudgetScope;
     use crate::agent::memory::live::RecallOutcome;
+    use crate::budget::BudgetScope;
 
     let mut views = Vec::new();
     agent

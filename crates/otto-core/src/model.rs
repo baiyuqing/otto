@@ -445,6 +445,22 @@ pub struct Usage {
     pub cache_write_1h_input_tokens: Option<i64>,
 }
 
+/// Adds two usage totals, treating a missing side as absent rather than zero.
+pub fn combine_compaction_usage(
+    left: Usage,
+    left_present: bool,
+    right: Usage,
+    right_present: bool,
+) -> (Usage, bool) {
+    if !left_present {
+        return (right, right_present);
+    }
+    if !right_present {
+        return (left, true);
+    }
+    (left.saturating_add(right), true)
+}
+
 impl Usage {
     /// Rejects negative counts and a cached count larger than the input count.
     pub fn validate(&self) -> Result<(), ValidationError> {

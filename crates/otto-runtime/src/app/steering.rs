@@ -1,6 +1,6 @@
 //! Task view, steering, active-input admission, control messages and wake claims.
 
-use otto_core::agent::budget::BudgetKind;
+use otto_core::budget::BudgetKind;
 
 use super::*;
 
@@ -11,7 +11,7 @@ pub struct WithheldWake {
     /// How many notifications are queued.
     pub pending: usize,
     /// The limit the root reached.
-    pub exceeded: otto_core::agent::budget::Exceeded,
+    pub exceeded: otto_core::budget::Exceeded,
 }
 
 impl WithheldWake {

@@ -105,10 +105,11 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Condvar, Mutex, MutexGuard};
 use std::time::Duration;
 
-use otto_core::agent::budget::{BudgetScope, TurnBudget, WakeGate};
-use otto_core::agent::inbox::NotificationKind;
-use otto_core::agent::{AgentError, CompactionResult, EventSink};
+use otto_core::agent::{CompactionResult, EventSink};
+use otto_core::agent_error::AgentError;
+use otto_core::budget::{BudgetScope, TurnBudget, WakeGate};
 use otto_core::config::resolve::Runtime;
+use otto_core::inbox::NotificationKind;
 use otto_core::model::{Block, Message, Usage};
 use otto_core::session::{ListResult, RuntimeMetadata, Session};
 use tokio_util::sync::CancellationToken;

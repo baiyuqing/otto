@@ -5,7 +5,7 @@ use super::*;
 use crate::fixtures::subagent_doubles::{
     FakeProvider, RouteStep, assistant_text, assistant_tool_call, match_any,
 };
-use otto_core::agent::budget::{BudgetKind, BudgetPolicy, Limit, ManualClock};
+use otto_core::budget::{BudgetKind, BudgetPolicy, Limit, ManualClock};
 use otto_core::model::Usage;
 use std::time::Duration;
 
@@ -99,12 +99,10 @@ async fn fixture(steps: Vec<RouteStep>, slow_seconds: u64) -> Fixture {
 }
 
 fn notify(tasks: &Tasks, text: &str) {
-    tasks
-        .notifications()
-        .push(otto_core::agent::inbox::Notification {
-            text: text.to_string(),
-            ..otto_core::agent::inbox::Notification::default()
-        });
+    tasks.notifications().push(otto_core::inbox::Notification {
+        text: text.to_string(),
+        ..otto_core::inbox::Notification::default()
+    });
 }
 
 async fn run_text(

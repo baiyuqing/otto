@@ -209,10 +209,10 @@ impl Controller {
         };
         let _ = tasks
             .notifications()
-            .enqueue(otto_core::agent::inbox::Notification {
+            .enqueue(otto_core::inbox::Notification {
                 id: format!("restored:{}", first.input_id),
                 text: turn_queue::restored_notice(prompts),
-                ..otto_core::agent::inbox::Notification::default()
+                ..otto_core::inbox::Notification::default()
             });
     }
 

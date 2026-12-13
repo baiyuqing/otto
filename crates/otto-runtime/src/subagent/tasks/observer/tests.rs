@@ -1,8 +1,8 @@
 use super::*;
-use otto_core::agent::redactor::Redactor;
 use otto_core::model::{
     Block, EffectCertainty, OperationDisposition, OperationId, OperationOutcome,
 };
+use otto_core::redactor::Redactor;
 use otto_core::tool::ToolResult;
 
 #[test]

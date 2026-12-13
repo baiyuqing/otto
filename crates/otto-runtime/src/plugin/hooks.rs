@@ -298,7 +298,7 @@ impl Runtime {
         !self.hooks.is_empty()
     }
     fn redact_json(&self, text: &str) -> String {
-        otto_core::agent::redactor::Redactor::new(&self.execution.secrets)
+        otto_core::redactor::Redactor::new(&self.execution.secrets)
             .redact_json_strings(text)
             .get()
             .to_owned()

@@ -1,9 +1,9 @@
 //! `Agent` entry points and the body of one admitted turn.
 
-use super::budget::HolderHandle;
 use super::memory::live::{LiveRecall, RecallOutcome, RecallSink};
 use super::step_control::StepControl;
 use super::*;
+use crate::budget::HolderHandle;
 use crate::session::{MEMORY_RECALL_CUSTOM_TYPE, encode_memory_recall};
 
 impl<P: Provider, T: ToolExecutor, S: Session> Agent<P, T, S> {
@@ -747,7 +747,8 @@ impl<P: Provider, T: ToolExecutor, S: Session> Agent<P, T, S> {
                 }
                 if self.options.mailbox.queued().iter().any(|entry| {
                     state.yield_after_batch
-                        || entry.notification.kind == Some(inbox::NotificationKind::UserMessage)
+                        || entry.notification.kind
+                            == Some(crate::inbox::NotificationKind::UserMessage)
                 }) {
                     if let Err(error) = self.wake_waiting_goal().await {
                         return Err(self.fail(emit, error));

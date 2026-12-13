@@ -1,7 +1,7 @@
 //! Local memory timing as observed from ordinary Agent::run turns.
 use super::*;
-use crate::agent::budget::MonotonicClock;
 use crate::agent::memory::{MemoryErrorKind, MemoryOutcome, MemoryStage, MemoryTelemetry};
+use crate::budget::MonotonicClock;
 use std::time::Duration;
 
 #[derive(Debug, Default)]

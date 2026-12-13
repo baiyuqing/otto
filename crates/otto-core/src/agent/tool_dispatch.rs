@@ -464,7 +464,8 @@ impl<P: Provider, T: ToolExecutor, S: Session> Agent<P, T, S> {
         for entry in self.options.mailbox.queued() {
             let notification = entry.notification;
             let text = self.redactor.redact_string(&notification.text);
-            let user_message = notification.kind == Some(inbox::NotificationKind::UserMessage);
+            let user_message =
+                notification.kind == Some(crate::inbox::NotificationKind::UserMessage);
             let metadata = ContextMetadata {
                 task_id: notification.task_id.clone(),
             };
@@ -636,7 +637,7 @@ impl<P: Provider, T: ToolExecutor, S: Session> Agent<P, T, S> {
             emit(Event::Notification {
                 input_id: steering.input_id,
                 input_provenance: steering.input_provenance,
-                kind: Some(inbox::NotificationKind::UserMessage),
+                kind: Some(crate::inbox::NotificationKind::UserMessage),
                 task_id: String::new(),
                 text,
                 usage: Usage::default(),

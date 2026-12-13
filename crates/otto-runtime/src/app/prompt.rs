@@ -7,9 +7,9 @@ use otto_core::agent::memory::live::RecallSink;
 const APPROVAL_SKIP_NOTICE: &str = "An agent-scheduled follow-up was not run because this terminal turn ended while approval is pending. Retry it after resolving the approval.";
 
 /// Why a follow-up was discarded once a limit the root shares was used up.
-pub(super) fn budget_skip_notice(exceeded: otto_core::agent::budget::Exceeded) -> String {
+pub(super) fn budget_skip_notice(exceeded: otto_core::budget::Exceeded) -> String {
     let budget = match exceeded.kind {
-        otto_core::agent::budget::BudgetKind::Duration => "active-time budget",
+        otto_core::budget::BudgetKind::Duration => "active-time budget",
         _ => "token budget",
     };
     format!(

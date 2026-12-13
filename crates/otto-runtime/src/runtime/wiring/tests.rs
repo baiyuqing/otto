@@ -1,6 +1,6 @@
 use super::*;
 use crate::memory::NAMESPACE_WORKSPACE;
-use otto_core::agent::inbox::Inbox;
+use otto_core::inbox::Inbox;
 
 #[test]
 fn children_of_an_in_memory_parent_stay_in_memory() {
@@ -303,11 +303,11 @@ fn a_takeover_with_a_dangling_call_and_an_interrupted_child_pushes_one_recovery_
     let inbox_path = Path::new(&parent_path).with_extension("inbox.json");
     std::fs::write(
         &inbox_path,
-        serde_json::to_vec_pretty(&[otto_core::agent::inbox::Entry {
+        serde_json::to_vec_pretty(&[otto_core::inbox::Entry {
             seq: 0,
-            notification: otto_core::agent::inbox::Notification {
+            notification: otto_core::inbox::Notification {
                 task_id: "t0".to_string(),
-                kind: Some(otto_core::agent::inbox::NotificationKind::TaskFinished),
+                kind: Some(otto_core::inbox::NotificationKind::TaskFinished),
                 text: "already queued".to_string(),
                 usage: None,
                 ..Default::default()
@@ -378,7 +378,7 @@ fn a_takeover_with_a_dangling_call_and_an_interrupted_child_pushes_one_recovery_
         queued[1].notification.text
     );
 
-    let on_disk: Vec<otto_core::agent::inbox::Entry> =
+    let on_disk: Vec<otto_core::inbox::Entry> =
         serde_json::from_str(&std::fs::read_to_string(&inbox_path).expect("read inbox file"))
             .expect("decode inbox file");
     assert_eq!(on_disk.len(), 3, "{on_disk:?}");

@@ -1,7 +1,7 @@
 //! Resolve tests: the `[agent.budget]` per-turn limits.
 
 use super::*;
-use crate::agent::budget::{BudgetPolicy, Limit};
+use crate::budget::{BudgetPolicy, Limit};
 
 fn resolve_with(file: &File) -> Result<Runtime, ConfigError> {
     resolve(

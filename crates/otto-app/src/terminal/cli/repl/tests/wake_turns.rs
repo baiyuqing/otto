@@ -157,7 +157,7 @@ async fn a_one_shot_run_returns_the_wake_turns_error() {
         // inbox, so the notification is still pending when it returns.
         pushed.notifications().push(Notification {
             task_id: "t1".to_string(),
-            kind: Some(otto_core::agent::inbox::NotificationKind::TaskReport),
+            kind: Some(otto_core::inbox::NotificationKind::TaskReport),
             text: "progress".to_string(),
             ..Notification::default()
         });

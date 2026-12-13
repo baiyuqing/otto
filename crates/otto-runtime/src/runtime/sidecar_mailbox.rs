@@ -15,7 +15,7 @@
 use std::io::Read;
 use std::path::{Path, PathBuf};
 
-use otto_core::agent::inbox::{Entry, Inbox, MAX_MAILBOX_TOTAL_BYTES, PersistError};
+use otto_core::inbox::{Entry, Inbox, MAX_MAILBOX_TOTAL_BYTES, PersistError};
 use sha2::{Digest, Sha256};
 
 use crate::schedule::remind;
@@ -286,7 +286,7 @@ fn write_with(
             PersistError::before(format!("create {}: {error}", parent.display()))
         })?;
     }
-    let redactor = otto_core::agent::redactor::Redactor::new(&[]);
+    let redactor = otto_core::redactor::Redactor::new(&[]);
     let mut recorded = entries.to_vec();
     for entry in &mut recorded {
         entry.notification.text = redactor.redact_record_text(&entry.notification.text);
@@ -298,7 +298,7 @@ fn write_with(
 
 #[cfg(test)]
 mod tests {
-    use otto_core::agent::inbox::Notification;
+    use otto_core::inbox::Notification;
 
     use super::*;
     use otto_faults::publish::FaultyPublishOps;

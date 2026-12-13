@@ -476,7 +476,7 @@ async fn the_idle_loop_wakes_only_when_a_notification_is_pending() {
     use std::time::Duration;
 
     use idle_provider::ScriptedProvider;
-    use otto_core::agent::inbox::Notification;
+    use otto_core::inbox::Notification;
     use otto_core::model::Role;
     use otto_core::provider::Provider;
     use ratatui::backend::TestBackend;
@@ -556,7 +556,7 @@ async fn the_idle_loop_shows_one_notice_for_a_withheld_wake() {
     use std::time::Duration;
 
     use idle_provider::ScriptedProvider;
-    use otto_core::agent::inbox::Notification;
+    use otto_core::inbox::Notification;
     use otto_core::provider::Provider;
     use ratatui::backend::TestBackend;
 

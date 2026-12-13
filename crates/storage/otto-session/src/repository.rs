@@ -51,7 +51,7 @@ pub trait SessionHandle: Session + Send + Sync {
     fn recall(
         &self,
         _query: crate::recall::Query<'_>,
-        _redactor: &otto_core::agent::redactor::Redactor,
+        _redactor: &otto_core::redactor::Redactor,
     ) -> crate::recall::RecallResult {
         crate::recall::RecallResult {
             limited: true,

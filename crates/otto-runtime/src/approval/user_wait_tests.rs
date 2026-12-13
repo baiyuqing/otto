@@ -3,8 +3,8 @@
 use std::sync::Arc;
 use std::time::Duration;
 
-use otto_core::agent::budget::{BudgetPolicy, ManualClock, RootBudget};
 use otto_core::approval::{Authority, Kind, Scope, Subject};
+use otto_core::budget::{BudgetPolicy, ManualClock, RootBudget};
 use tokio_util::sync::CancellationToken;
 
 use super::{Actor, Proposal, Service, user_wait};

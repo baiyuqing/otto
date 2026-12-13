@@ -1,5 +1,5 @@
 use super::*;
-use otto_core::agent::budget::{BudgetKind, Exceeded};
+use otto_core::budget::{BudgetKind, Exceeded};
 use std::num::NonZeroU64;
 
 fn budget_rows(home: &Path) -> Vec<Value> {

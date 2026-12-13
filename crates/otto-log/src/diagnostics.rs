@@ -9,8 +9,8 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, Weak, mpsc};
 use std::time::{Duration, Instant, SystemTime};
 
-use otto_core::agent::redactor::Redactor;
 use otto_core::diagnostics::{Diagnostics, Finish, Kind, Observer, Phase, RetryReason};
+use otto_core::redactor::Redactor;
 use serde_json::{Value, json};
 
 const SEGMENT_BYTES: u64 = 5 * 1024 * 1024;
@@ -346,10 +346,10 @@ impl Diagnostics for Scope {
         }
         span
     }
-    fn turn_stalled(&self, stall: &otto_core::agent::progress::Stall) {
+    fn turn_stalled(&self, stall: &otto_core::progress::Stall) {
         self.record_stall(stall);
     }
-    fn turn_budget_exceeded(&self, exceeded: &otto_core::agent::budget::Exceeded, budget_id: &str) {
+    fn turn_budget_exceeded(&self, exceeded: &otto_core::budget::Exceeded, budget_id: &str) {
         self.record_budget_exceeded(exceeded, budget_id);
     }
     fn turn_budget_wake_skipped(&self, budget_id: &str, pending_notifications: usize) {

@@ -153,7 +153,7 @@ pub struct Runtime {
     pub compaction: CompactionRuntime,
     pub resilience: ResilienceRuntime,
     pub progress: ProgressRuntime,
-    pub budget: crate::agent::budget::BudgetPolicy,
+    pub budget: crate::budget::BudgetPolicy,
 }
 
 fn env_value(env: &HashMap<String, String>, key: &str) -> String {

@@ -2,14 +2,14 @@
 //! against `[agent.budget].max_duration`.
 //!
 //! The tool registry runs every tool call of an agent run inside [`scoped`]
-//! with the run's holder (see [`otto_core::agent::budget::Holder`]).
+//! with the run's holder (see [`otto_core::budget::Holder`]).
 //! [`Service::wait`](super::Service::wait) calls [`pause`] while the request it
 //! waits for needs a human decision. A wait outside a scope (a frontend
 //! waiting for a decision, a test) pauses nothing.
 
 use std::future::Future;
 
-use otto_core::agent::budget::{HolderHandle, UserPause};
+use otto_core::budget::{HolderHandle, UserPause};
 
 tokio::task_local! {
     static HOLDER: HolderHandle;

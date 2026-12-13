@@ -104,7 +104,7 @@ impl Session for Store {
         &self,
         ids: &[String],
         inherited: &[otto_core::session::recall::SourceRef],
-        redactor: &otto_core::agent::redactor::Redactor,
+        redactor: &otto_core::redactor::Redactor,
     ) -> Option<otto_core::session::recall::CitationSources> {
         self.recall_citation_sources(ids, inherited, redactor)
     }

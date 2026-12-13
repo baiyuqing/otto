@@ -32,10 +32,10 @@ pub trait OperationControl: Send + Sync {
     }
 
     /// The holder of the turn budget the operation runs for. A tool that blocks
-    /// on a user decision takes a [`UserPause`](crate::agent::budget::UserPause)
+    /// on a user decision takes a [`UserPause`](crate::budget::UserPause)
     /// from it, so the wait does not count against `max_duration`. `None` for
     /// an operation that is not part of a budgeted run.
-    fn holder(&self) -> Option<&crate::agent::budget::HolderHandle> {
+    fn holder(&self) -> Option<&crate::budget::HolderHandle> {
         None
     }
 }

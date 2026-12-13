@@ -314,9 +314,9 @@ mod tests {
         let registry = Registry::new();
         registry
             .notifications()
-            .push(otto_core::agent::inbox::Notification {
+            .push(otto_core::inbox::Notification {
                 text: "[task-notification] task t1 succeeded".to_string(),
-                ..otto_core::agent::inbox::Notification::default()
+                ..otto_core::inbox::Notification::default()
             });
         let view: &dyn TaskView = &registry;
         assert_eq!(view.pending(), 1);

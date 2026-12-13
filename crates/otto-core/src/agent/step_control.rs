@@ -5,7 +5,7 @@ use std::time::Duration;
 
 use tokio_util::sync::CancellationToken;
 
-use super::budget::HolderHandle;
+use crate::budget::HolderHandle;
 use crate::model::OperationStopReason;
 use crate::operation::OperationControl;
 

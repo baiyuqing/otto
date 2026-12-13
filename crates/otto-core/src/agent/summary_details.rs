@@ -25,9 +25,9 @@ use serde_json::value::RawValue;
 use crate::model::{BlockType, Message, Role};
 use crate::session::{CAPABILITY_UPDATE_CONTEXT_TYPE, CompactionDetails};
 
-use super::redactor::encode_json_string;
 use super::summary::SUMMARY_MAXIMUM_BYTES;
 use super::summary_validate::normalize_summary_line_endings;
+use crate::redactor::encode_json_string;
 
 /// The largest number of paths the two file blocks may name together.
 pub const FILE_DETAILS_MAXIMUM_PATHS: usize = 1_024;

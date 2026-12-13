@@ -7,7 +7,7 @@ use serde_json::{Value, json};
 use super::{Scope, safe};
 
 impl Scope {
-    pub(super) fn record_stall(&self, stall: &otto_core::agent::progress::Stall) {
+    pub(super) fn record_stall(&self, stall: &otto_core::progress::Stall) {
         let fields = json!({"kind":stall.kind.as_str(),
             "tool":safe(&stall.tool, &self.redactor), "count":stall.count});
         self.turn_stop("turn_stalled", fields);
@@ -15,7 +15,7 @@ impl Scope {
 
     pub(super) fn record_budget_exceeded(
         &self,
-        exceeded: &otto_core::agent::budget::Exceeded,
+        exceeded: &otto_core::budget::Exceeded,
         budget_id: &str,
     ) {
         let fields = json!({"limit":exceeded.kind.as_str(),

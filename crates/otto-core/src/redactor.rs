@@ -23,7 +23,7 @@ use crate::model::BlockType;
 use crate::provider::{ProviderError, Request};
 use crate::safetext;
 
-use super::events::AgentError;
+use crate::agent_error::AgentError;
 
 /// The preferred replacement rune.
 pub const REDACTION_MARKER: &str = "\u{E000}";

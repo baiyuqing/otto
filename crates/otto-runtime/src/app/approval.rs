@@ -11,7 +11,9 @@
 use std::future::Future;
 use std::sync::Arc;
 
-use otto_core::agent::{AgentError, Event, EventSink};
+use otto_core::agent::{Event, EventSink};
+
+use otto_core::agent_error::AgentError;
 use otto_core::model::Block;
 use tokio_util::sync::CancellationToken;
 
@@ -297,7 +299,7 @@ impl Controller {
         first: Step<'_>,
         runner: &crate::runtime::builder::Runner,
         system_context: &str,
-        budget: &otto_core::agent::budget::TurnBudget,
+        budget: &otto_core::budget::TurnBudget,
         task_run: &crate::runtime::task_control::Run,
         first_admission: Option<super::Admission<'_>>,
         emit: EventSink<'_>,
@@ -377,7 +379,7 @@ impl Controller {
                                     text,
                                     image,
                                     system_context,
-                                    otto_core::agent::budget::BudgetScope::Shared(budget.clone()),
+                                    otto_core::budget::BudgetScope::Shared(budget.clone()),
                                     &mut send,
                                     cancel,
                                 )
@@ -395,7 +397,7 @@ impl Controller {
                                     text,
                                     images,
                                     system_context,
-                                    otto_core::agent::budget::BudgetScope::Shared(budget.clone()),
+                                    otto_core::budget::BudgetScope::Shared(budget.clone()),
                                     &mut send,
                                     cancel,
                                 )

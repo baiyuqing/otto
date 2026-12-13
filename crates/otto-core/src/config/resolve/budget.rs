@@ -1,6 +1,6 @@
 //! Resolution of the `[agent.budget]` per-turn limits.
 
-use crate::agent::budget::{
+use crate::budget::{
     BudgetPolicy, DEFAULT_MAX_DURATION_SECS, DEFAULT_MAX_STEPS, DEFAULT_MAX_TOKENS, Limit,
 };
 

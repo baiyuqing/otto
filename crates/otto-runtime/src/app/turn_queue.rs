@@ -16,7 +16,7 @@
 
 use std::sync::Arc;
 
-use otto_core::agent::inbox::Notification;
+use otto_core::inbox::Notification;
 use otto_core::mailbox::Mailbox;
 use serde::{Deserialize, Serialize};
 

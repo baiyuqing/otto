@@ -1,5 +1,5 @@
 use super::*;
-use crate::agent::inbox::Inbox;
+use crate::inbox::Inbox;
 use crate::model::{InputDelivery, InputProvenance, InputSource};
 #[test]
 fn journaled_steering_keeps_identity_origin_and_delivery_on_restore() {

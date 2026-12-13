@@ -18,7 +18,7 @@ impl Runner {
         transcript: Option<Transcript>,
         inline_definition: Option<Definition>,
         parent_deadline: Option<Deadline>,
-        budget: otto_core::agent::budget::RootBudget,
+        budget: otto_core::budget::RootBudget,
     ) -> Result<Task, StartError> {
         let now = self.now();
         let description = truncate_with_ellipsis(request.description.trim(), MAX_DESCRIPTION_CHARS);

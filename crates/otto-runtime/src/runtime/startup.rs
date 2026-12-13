@@ -70,7 +70,7 @@ impl StartupBoundary {
         }
     }
 
-    pub fn redactor(&self) -> otto_core::agent::redactor::Redactor {
+    pub fn redactor(&self) -> otto_core::redactor::Redactor {
         boundary::secret_redactor(&self.inputs(), None)
     }
 
@@ -85,7 +85,7 @@ impl StartupBoundary {
 
 /// A closed boundary renders nothing at all, deliberately: an incomplete
 /// redaction set must not let a diagnostic escape.
-pub fn redact_with(redactor: &otto_core::agent::redactor::Redactor, message: &str) -> String {
+pub fn redact_with(redactor: &otto_core::redactor::Redactor, message: &str) -> String {
     if !redactor.allows_dynamic_content() {
         return String::new();
     }

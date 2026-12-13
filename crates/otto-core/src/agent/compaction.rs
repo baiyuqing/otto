@@ -20,6 +20,7 @@
 //! provider input locally. [`AgentError::CompactionBoundary`] covers a failure
 //! the agent does not own.
 
+use crate::model::combine_compaction_usage;
 use crate::model::{BlockType, Message, Role, ToolDefinition, Usage};
 use crate::operation::OperationControl;
 use crate::provider::{Provider, RemoteCompactionSupport, Request};
@@ -29,7 +30,6 @@ use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 
 use tokio_util::sync::CancellationToken;
 
-use super::budget::BudgetScope;
 use super::compaction_select::{
     COMPACTION_SUMMARY_DISPLAY_PREFIX, CompactionSelection, select_compaction,
 };
@@ -48,6 +48,7 @@ use super::{
     Agent, AgentError, CompactionMode, CompactionPlan, CompactionReason, CompactionResult, Event,
     EventSink, Options,
 };
+use crate::budget::BudgetScope;
 use memory_references::summarized_memory_references;
 
 impl<P: Provider, T: ToolExecutor, S: Session> Agent<P, T, S> {
@@ -496,22 +497,6 @@ pub(super) fn validate_provider_response_message(message: &Message) -> Result<()
         return Err("assistant role is required".into());
     }
     message.validate().map_err(|error| error.to_string())
-}
-
-/// Adds two usage totals, treating a missing side as absent rather than zero.
-pub fn combine_compaction_usage(
-    left: Usage,
-    left_present: bool,
-    right: Usage,
-    right_present: bool,
-) -> (Usage, bool) {
-    if !left_present {
-        return (right, right_present);
-    }
-    if !right_present {
-        return (left, true);
-    }
-    (left.saturating_add(right), true)
 }
 
 /// Adds two token counts. A negative operand yields zero and an overflow yields

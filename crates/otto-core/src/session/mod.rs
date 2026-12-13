@@ -273,7 +273,7 @@ pub trait Session: SessionBounds {
         &self,
         _ids: &[String],
         _inherited: &[recall::SourceRef],
-        _redactor: &crate::agent::redactor::Redactor,
+        _redactor: &crate::redactor::Redactor,
     ) -> Option<recall::CitationSources> {
         None
     }

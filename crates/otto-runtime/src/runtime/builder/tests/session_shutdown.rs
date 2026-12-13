@@ -148,7 +148,7 @@ async fn migrate_cancels_running_and_queued_subagent_tasks_and_notifies_the_pare
     use crate::fixtures::subagent_doubles::{FakeProvider, assistant_text, match_any, wait_status};
     use crate::subagent::runner::StartRequest;
     use crate::subagent::tasks::TaskStatus;
-    use otto_core::agent::inbox::NotificationKind;
+    use otto_core::inbox::NotificationKind;
     use otto_core::model::Usage;
 
     let dir = tempfile::tempdir().expect("dir");

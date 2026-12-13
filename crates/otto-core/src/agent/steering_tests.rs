@@ -122,8 +122,8 @@ fn ticket_cannot_target_a_later_run_and_close_is_atomic() {
     assert_eq!(steering.ticket(), None);
 }
 
-fn journaled() -> (Arc<Steering>, Arc<crate::agent::inbox::Inbox>) {
-    let journal = Arc::new(crate::agent::inbox::Inbox::default());
+fn journaled() -> (Arc<Steering>, Arc<crate::inbox::Inbox>) {
+    let journal = Arc::new(crate::inbox::Inbox::default());
     let steering = Arc::new(Steering::default());
     steering.set_journal(journal.clone());
     (steering, journal)
@@ -207,7 +207,7 @@ fn a_turn_that_resumes_nothing_discards_every_other_turns_guidance() {
 
 #[test]
 fn guidance_that_cannot_be_saved_is_not_accepted() {
-    let journal = Arc::new(crate::agent::inbox::Inbox::default());
+    let journal = Arc::new(crate::inbox::Inbox::default());
     journal.set_persist(Box::new(|_| Err("disk full".into())));
     let steering = Arc::new(Steering::default());
     steering.set_journal(journal.clone());
@@ -223,7 +223,7 @@ fn guidance_that_cannot_be_saved_is_not_accepted() {
 
 #[test]
 fn guidance_with_unknown_commit_status_remains_queued_and_is_reported() {
-    let journal = Arc::new(crate::agent::inbox::Inbox::default());
+    let journal = Arc::new(crate::inbox::Inbox::default());
     journal.set_persist(Box::new(|_| {
         Err(crate::mailbox::PersistError::unknown("directory sync"))
     }));
@@ -244,7 +244,7 @@ fn guidance_with_unknown_commit_status_remains_queued_and_is_reported() {
 fn a_withdrawal_persistence_failure_keeps_guidance_queued() {
     let calls = Arc::new(std::sync::atomic::AtomicUsize::new(0));
     let persisted = Arc::clone(&calls);
-    let journal = Arc::new(crate::agent::inbox::Inbox::default());
+    let journal = Arc::new(crate::inbox::Inbox::default());
     journal.set_persist(Box::new(move |_| {
         if persisted.fetch_add(1, std::sync::atomic::Ordering::SeqCst) == 0 {
             Ok(())

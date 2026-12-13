@@ -310,7 +310,8 @@ impl<P: Provider, T: ToolExecutor, S: Session> Agent<P, T, S> {
             .request;
         for entry in self.options.mailbox.queued() {
             let notification = entry.notification;
-            let user_message = notification.kind == Some(inbox::NotificationKind::UserMessage);
+            let user_message =
+                notification.kind == Some(crate::inbox::NotificationKind::UserMessage);
             let context_type = if user_message {
                 String::new()
             } else {
@@ -631,7 +632,7 @@ impl<P: Provider, T: ToolExecutor, S: Session> Agent<P, T, S> {
     pub(super) fn stop_stalled(
         &self,
         emit: EventSink<'_>,
-        stall: super::progress::Stall,
+        stall: crate::progress::Stall,
     ) -> AgentError {
         if let Some(diagnostics) = self.options.diagnostics.as_ref() {
             diagnostics.turn_stalled(&stall);
@@ -644,7 +645,7 @@ impl<P: Provider, T: ToolExecutor, S: Session> Agent<P, T, S> {
     /// stopped holder is reported once and before redaction can replace the
     /// error. The caller ends the turn with [`Self::fail`], directly or by
     /// returning the error to the turn loop.
-    pub(super) fn report_budget(&self, exceeded: super::budget::Exceeded) -> AgentError {
+    pub(super) fn report_budget(&self, exceeded: crate::budget::Exceeded) -> AgentError {
         if let Some(diagnostics) = self.options.diagnostics.as_ref() {
             let budget_id = self.with_budget(|budget| budget.budget_id().to_owned());
             diagnostics.turn_budget_exceeded(&exceeded, &budget_id);
@@ -656,13 +657,13 @@ impl<P: Provider, T: ToolExecutor, S: Session> Agent<P, T, S> {
     pub(super) fn stop_budget(
         &self,
         emit: EventSink<'_>,
-        exceeded: super::budget::Exceeded,
+        exceeded: crate::budget::Exceeded,
     ) -> AgentError {
         let error = self.report_budget(exceeded);
         self.fail(emit, error)
     }
 
-    fn with_budget<R>(&self, f: impl FnOnce(&super::budget::TurnBudget) -> R) -> R {
+    fn with_budget<R>(&self, f: impl FnOnce(&crate::budget::TurnBudget) -> R) -> R {
         f(&self
             .budget
             .lock()
@@ -670,7 +671,7 @@ impl<P: Provider, T: ToolExecutor, S: Session> Agent<P, T, S> {
     }
 
     /// Starts the budget of a run or a manual compaction from its scope.
-    pub(super) fn begin_budget(&self, scope: super::budget::BudgetScope) {
+    pub(super) fn begin_budget(&self, scope: crate::budget::BudgetScope) {
         *self
             .budget
             .lock()
@@ -678,8 +679,8 @@ impl<P: Provider, T: ToolExecutor, S: Session> Agent<P, T, S> {
     }
 
     /// Starts the holder that counts the run in progress on the root's
-    /// active-time clock; see [`super::budget::Holder`].
-    pub(super) fn enter_holder(&self) -> super::budget::Holder {
+    /// active-time clock; see [`crate::budget::Holder`].
+    pub(super) fn enter_holder(&self) -> crate::budget::Holder {
         self.with_budget(|budget| budget.root().enter())
     }
 
@@ -689,7 +690,7 @@ impl<P: Provider, T: ToolExecutor, S: Session> Agent<P, T, S> {
     }
 
     /// Admits the next ordinary provider call and counts it as a step.
-    pub(super) fn admit_step(&self) -> Result<(), super::budget::Exceeded> {
+    pub(super) fn admit_step(&self) -> Result<(), crate::budget::Exceeded> {
         self.with_budget(|budget| budget.admit_step())
     }
 

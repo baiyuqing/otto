@@ -6,7 +6,7 @@ use std::sync::{Arc, Mutex, MutexGuard, OnceLock};
 use serde::{Deserialize, Serialize};
 use tokio_util::sync::CancellationToken;
 
-use crate::agent::inbox::{Notification, NotificationKind};
+use crate::inbox::{Notification, NotificationKind};
 use crate::mailbox::Mailbox;
 
 const MAX_MESSAGES: usize = 16;

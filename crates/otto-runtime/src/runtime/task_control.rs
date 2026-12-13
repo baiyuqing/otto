@@ -10,8 +10,8 @@ pub(crate) mod tools;
 use std::collections::VecDeque;
 use std::sync::{Arc, Mutex, MutexGuard, OnceLock};
 
-use otto_core::agent::inbox::{Notification, NotificationKind};
 use otto_core::agent::steering::{Steering, SubmitError};
+use otto_core::inbox::{Notification, NotificationKind};
 use otto_core::mailbox::Mailbox;
 
 const MAX_FOLLOWUPS: usize = 16;

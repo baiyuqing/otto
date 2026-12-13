@@ -17,8 +17,8 @@ use chrono::{DateTime, TimeDelta, Utc};
 use crate::model::zero_time;
 use crate::provider::ProviderError;
 
-use super::progress::ProgressGuard;
 use super::{AgentError, CompactionSettings};
+use crate::progress::ProgressGuard;
 
 /// Proactive compaction failed, but the request still fits under the hard
 /// input limit, so the turn continues uncompacted.

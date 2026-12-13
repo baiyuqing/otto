@@ -1,7 +1,7 @@
 //! Recoverable local submission intent, separate from proof of execution.
 use super::Controller;
-use otto_core::agent::redactor::Redactor;
 use otto_core::model::{InputDelivery, InputProvenance, InputSource};
+use otto_core::redactor::Redactor;
 use serde::{Deserialize, Serialize};
 
 #[derive(Clone, Debug, Serialize, Deserialize)]

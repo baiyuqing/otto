@@ -5,7 +5,7 @@ use std::path::Path;
 use std::sync::Arc;
 use std::sync::atomic::AtomicBool;
 
-use otto_core::agent::inbox::Inbox;
+use otto_core::inbox::Inbox;
 
 use super::SessionResources;
 use crate::runtime::builder::{Builder, SharedSession};
@@ -71,7 +71,7 @@ impl Builder {
                 notifications,
                 tasks,
                 reminders,
-                budget: Arc::new(otto_core::agent::budget::SessionBudgetCell::new(
+                budget: Arc::new(otto_core::budget::SessionBudgetCell::new(
                     crate::runtime::clock::process_clock(),
                 )),
                 mcp: tokio::sync::OnceCell::new(),

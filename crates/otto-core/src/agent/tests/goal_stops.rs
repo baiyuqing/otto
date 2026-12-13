@@ -110,10 +110,10 @@ async fn paused_goal_records_late_child_result_without_calling_provider() {
     .pause(String::new())
     .unwrap();
     assert!(session.compare_and_set_goal(None, &goal).await.unwrap());
-    let inbox = Arc::new(super::inbox::Inbox::new(None));
-    inbox.push(super::inbox::Notification {
+    let inbox = Arc::new(crate::inbox::Inbox::new(None));
+    inbox.push(crate::inbox::Notification {
         task_id: "t1".into(),
-        kind: Some(super::inbox::NotificationKind::TaskFinished),
+        kind: Some(crate::inbox::NotificationKind::TaskFinished),
         text: "Late result".into(),
         ..Default::default()
     });
@@ -138,9 +138,9 @@ async fn paused_goal_records_late_child_result_without_calling_provider() {
             .iter()
             .any(|message| message.text().contains("Late result"))
     );
-    inbox.push(super::inbox::Notification {
+    inbox.push(crate::inbox::Notification {
         task_id: "unrelated".into(),
-        kind: Some(super::inbox::NotificationKind::TaskFinished),
+        kind: Some(crate::inbox::NotificationKind::TaskFinished),
         ..Default::default()
     });
     agent

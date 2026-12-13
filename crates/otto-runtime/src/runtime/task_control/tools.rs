@@ -4,8 +4,8 @@ use std::sync::Arc;
 
 use super::{ControlRoute, MAX_FOLLOWUPS, MAX_TEXT_BYTES, TaskControl, checked_text};
 use crate::tool::{Tool, definition, error_result, text_result};
-use otto_core::agent::redactor::Redactor;
 use otto_core::model::ToolDefinition;
+use otto_core::redactor::Redactor;
 use otto_core::tool::ToolResult;
 use serde::Deserialize;
 use serde_json::json;

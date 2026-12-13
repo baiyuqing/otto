@@ -22,12 +22,12 @@ use std::sync::{
 use std::time::Duration;
 
 use futures_util::future::join_all;
-use otto_core::agent::progress::ProgressPolicy;
-use otto_core::agent::redactor::Redactor;
 use otto_core::config::agents::AgentsRuntime;
 use otto_core::config::memory::MemoryRuntime;
 use otto_core::config::{McpAuth, McpTransport, Runtime, resolve_agents, resolve_skills};
 use otto_core::model::ToolDefinition;
+use otto_core::progress::ProgressPolicy;
+use otto_core::redactor::Redactor;
 use otto_core::safetext::dynamic_redaction_marker;
 use tokio_util::sync::CancellationToken;
 
@@ -450,8 +450,8 @@ pub(crate) fn child_mailbox() -> crate::subagent::runner::ChildMailbox {
         let warning = super::sidecar_mailbox::load(&mailbox, &sidecar);
         super::sidecar_mailbox::install(&mailbox, ".inbox.json", move || Some(sidecar.clone()));
         if let Some(warning) = warning {
-            mailbox.push(otto_core::agent::inbox::Notification {
-                kind: Some(otto_core::agent::inbox::NotificationKind::Message),
+            mailbox.push(otto_core::inbox::Notification {
+                kind: Some(otto_core::inbox::NotificationKind::Message),
                 text: format!("[parent-message] {warning}"),
                 ..Default::default()
             });

@@ -34,7 +34,7 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, OnceLock};
 
 use chrono::{DateTime, Utc};
-use otto_core::agent::inbox::{Inbox, NotificationKind};
+use otto_core::inbox::{Inbox, NotificationKind};
 use otto_core::mailbox::Mailbox;
 use otto_core::model::{Message, Usage};
 use tokio::sync::{Notify, Semaphore, watch};
@@ -494,7 +494,7 @@ impl Tasks {
                 return Err(TaskError::Finished(reference.to_string()));
             }
             let id = entry.task.id.clone();
-            let result = entry.inbox.enqueue(otto_core::agent::inbox::Notification {
+            let result = entry.inbox.enqueue(otto_core::inbox::Notification {
                 task_id: id.clone(),
                 kind: Some(NotificationKind::Message),
                 text: format!("[parent-message] {message}"),

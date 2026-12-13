@@ -2,7 +2,7 @@
 
 use std::collections::{BTreeMap, BTreeSet, HashSet};
 
-use otto_core::agent::redactor::Redactor;
+use otto_core::redactor::Redactor;
 use otto_core::session::recall::{
     CitationSources, Claim, Completeness, HistoryItem, HistoryRole, SourceRef, source_role,
 };

@@ -1,5 +1,5 @@
 use super::*;
-use otto_core::agent::progress::{Stall, StallKind};
+use otto_core::progress::{Stall, StallKind};
 
 fn stalls(home: &Path) -> Vec<Value> {
     let mut rows = Vec::new();

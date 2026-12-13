@@ -2,7 +2,7 @@
 
 use std::sync::Arc;
 
-use otto_core::agent::AgentError;
+use otto_core::agent_error::AgentError;
 use otto_core::model::Role;
 use otto_core::session::Session;
 use tokio_util::sync::CancellationToken;

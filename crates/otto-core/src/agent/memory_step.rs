@@ -6,7 +6,6 @@
 use super::memory::{MemoryOutcome, MemoryStage};
 use std::collections::BTreeSet;
 
-use super::budget::BudgetScope;
 use super::memory::live::{RecallOutcome, RecallSink};
 use super::memory::{RecallRequest, RecordLifecycle, RecordStatus, render_memory_context};
 use super::memory_retraction::{
@@ -15,6 +14,7 @@ use super::memory_retraction::{
 };
 use super::overflow::RunDispatchState;
 use super::{Agent, AgentError, Event, EventSink};
+use crate::budget::BudgetScope;
 use crate::model::{Block, Role};
 use crate::operation::OperationControl;
 use crate::provider::Provider;

@@ -1,5 +1,5 @@
 use super::*;
-use crate::agent::inbox::Inbox;
+use crate::inbox::Inbox;
 use crate::session::MemorySession;
 
 #[tokio::test]

@@ -9,7 +9,6 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 
 use futures_util::future::BoxFuture;
-use otto_core::agent::redactor::Redactor;
 use otto_core::model::{
     Block, BlockType, FinishReason, Message, OperationStopReason, Role, ToolDefinition, Usage,
 };
@@ -17,6 +16,7 @@ use otto_core::operation::OperationControl;
 use otto_core::provider::{
     Provider, ProviderError, ProviderSettlement, Request, Response, StreamEvent, StreamSink,
 };
+use otto_core::redactor::Redactor;
 use otto_core::tool::ToolResult;
 use otto_faults::FaultPlan;
 use otto_faults::files::{FaultyFileDriver, FileOp};
@@ -338,7 +338,7 @@ pub fn test_config(
         workspace_path: std::path::PathBuf::new(),
         workspace: None,
         child_mailbox: None,
-        budget: Arc::new(otto_core::agent::budget::SessionBudgetCell::new(
+        budget: Arc::new(otto_core::budget::SessionBudgetCell::new(
             crate::runtime::clock::process_clock(),
         )),
     }

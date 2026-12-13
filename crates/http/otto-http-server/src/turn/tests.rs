@@ -111,7 +111,7 @@ async fn delivered_guidance_remains_a_user_message_in_live_and_replayed_frames()
     emit(Event::Notification {
         input_id: String::new(),
         input_provenance: None,
-        kind: Some(otto_core::agent::inbox::NotificationKind::UserMessage),
+        kind: Some(otto_core::inbox::NotificationKind::UserMessage),
         task_id: String::new(),
         text: text.into(),
         usage: Usage::default(),

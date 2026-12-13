@@ -2,7 +2,7 @@
 
 use super::progress_recovery::every_tool_call_has_its_result;
 use super::*;
-use crate::agent::budget::{BudgetKind, BudgetPolicy, BudgetScope, Limit, ManualClock, RootBudget};
+use crate::budget::{BudgetKind, BudgetPolicy, BudgetScope, Limit, ManualClock, RootBudget};
 use std::time::Duration;
 
 fn policy(max_seconds: u64) -> BudgetPolicy {

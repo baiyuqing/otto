@@ -3,7 +3,7 @@
 use std::io::Write;
 use std::path::Path;
 
-use otto_core::agent::inbox::{Notification, NotificationKind};
+use otto_core::inbox::{Notification, NotificationKind};
 use otto_core::mailbox::Mailbox;
 
 use super::interrupted;

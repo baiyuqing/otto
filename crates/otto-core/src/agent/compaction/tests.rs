@@ -4,8 +4,8 @@ use crate::model::Block;
 
 #[test]
 fn checkpoint_hints_only_replace_same_scope_and_rebuild_from_validated_sources() {
-    use super::super::redactor::Redactor;
     use super::super::summary_details::strip_compaction_blocks;
+    use crate::redactor::Redactor;
     use crate::session::recall::{Claim, ClaimKind, SourceRef};
     let old = SourceRef::for_entry("fixture", "old");
     let fresh = SourceRef::for_entry("fixture", "new");
@@ -92,46 +92,6 @@ fn token_addition_saturates_and_floors() {
     assert_eq!(saturating_token_add(-1, 3), 0);
     assert_eq!(saturating_token_add(2, -3), 0);
     assert_eq!(saturating_token_add(i64::MAX, 1), i64::MAX);
-}
-
-#[test]
-fn usage_is_combined_only_when_both_sides_reported_it() {
-    let left = Usage {
-        input_tokens: 1,
-        output_tokens: 2,
-        cached_input_tokens: 3,
-        ..Default::default()
-    };
-    let right = Usage {
-        input_tokens: 10,
-        output_tokens: 20,
-        cached_input_tokens: 30,
-        ..Default::default()
-    };
-    assert_eq!(
-        combine_compaction_usage(left, false, right, true),
-        (right, true)
-    );
-    assert_eq!(
-        combine_compaction_usage(left, true, right, false),
-        (left, true)
-    );
-    assert_eq!(
-        combine_compaction_usage(left, true, right, true),
-        (
-            Usage {
-                input_tokens: 11,
-                output_tokens: 22,
-                cached_input_tokens: 33,
-                ..Default::default()
-            },
-            true
-        )
-    );
-    assert_eq!(
-        combine_compaction_usage(left, false, right, false),
-        (right, false)
-    );
 }
 
 #[test]

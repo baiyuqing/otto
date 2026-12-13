@@ -22,7 +22,7 @@ impl Runner {
         transcript: Option<(Transcript, String)>,
         resume_id: Option<(String, String)>,
         deadline: Deadline,
-        budget: otto_core::agent::budget::RootBudget,
+        budget: otto_core::budget::RootBudget,
     ) -> Result<Task, StartError> {
         let fresh_session_id = match transcript
             .as_ref()

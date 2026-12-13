@@ -22,10 +22,10 @@
 
 use std::collections::HashMap;
 
-use otto_core::agent::redactor::Redactor;
 use otto_core::config::File;
 use otto_core::config::resolve::Runtime;
 use otto_core::model::ToolDefinition;
+use otto_core::redactor::Redactor;
 use otto_core::safetext::SecretCollector;
 
 use crate::sandbox::urlprivacy;
@@ -307,8 +307,8 @@ fn collect_url_secret_values(raw: &str, collect: &mut Collect) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use otto_core::agent::redactor::REDACTION_MARKER;
     use otto_core::config::ProviderEntry;
+    use otto_core::redactor::REDACTION_MARKER;
 
     fn config_with(profiles: &[(&str, &str, &str)]) -> File {
         let mut file = File::default();

@@ -3,12 +3,14 @@
 use super::*;
 
 fn queue_wake(controller: &Controller) {
-    controller.current_runner().expect("runner").mailbox().push(
-        otto_core::agent::inbox::Notification {
+    controller
+        .current_runner()
+        .expect("runner")
+        .mailbox()
+        .push(otto_core::inbox::Notification {
             text: "background work finished".into(),
             ..Default::default()
-        },
-    );
+        });
 }
 
 async fn controller_with_failing_journal_sync(

@@ -74,24 +74,3 @@ fn persistence_replays_per_input_origin_without_requiring_input_id() {
         assert_eq!(recorded.input_provenance, message.input_provenance);
     }
 }
-
-#[test]
-fn compaction_serialization_keeps_origin_adjacent_to_input_not_summary_claims() {
-    let messages = vec![
-        input("a", "first", Some(InputProvenance::local(InputSource::Tui))),
-        input(
-            "b",
-            "second",
-            Some(InputProvenance::remote(
-                InputTransport::Http,
-                Some(InputSource::Connector),
-            )),
-        ),
-    ];
-    let summary = crate::agent::summary::serialize_summary_input("test", &messages, "").unwrap();
-    assert!(summary.find("\"source\":\"tui\"").unwrap() < summary.find("first").unwrap());
-    assert!(summary.find("first").unwrap() < summary.find("\"source\":\"http\"").unwrap());
-    assert!(
-        summary.find("\"client_source\":\"connector\"").unwrap() < summary.find("second").unwrap()
-    );
-}

@@ -59,7 +59,7 @@ use otto_runtime::app::{
     ActiveInputAdmission, ApprovalDecision, CLOSED, Channel, Controller, PROMPT_ACTIVE, Step, Stop,
 };
 use otto_runtime::runtime::builder::Builder;
-use otto_runtime::sandbox::control::SandboxControl;
+use otto_sandbox::control::SandboxControl;
 use otto_session::origin::Origin;
 use otto_session::{MAX_LIST_SESSIONS, is_session_id, session_directory};
 

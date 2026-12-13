@@ -1,5 +1,5 @@
 use super::*;
-use crate::sandbox::{Denial, Error as SandboxError, ExitStatus};
+use otto_sandbox::{Denial, Error as SandboxError, ExitStatus};
 use std::sync::Mutex;
 
 struct RecordingExecutor {

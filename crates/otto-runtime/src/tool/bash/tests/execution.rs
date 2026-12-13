@@ -374,7 +374,7 @@ fn only_macos_starts_the_command_shell_as_a_login_shell() {
 async fn it_runs_a_real_command_through_the_direct_driver() {
     let (_dir, workspace) = temp_workspace();
     let executor = Executor::new(
-        Arc::new(crate::sandbox::direct::DirectDriver::new()),
+        Arc::new(otto_sandbox::direct::DirectDriver::new()),
         Policy {
             filesystem: FilesystemMode::Unconfined,
             network: NetworkMode::Allow,
@@ -430,7 +430,7 @@ async fn a_driver_launch_failure_is_not_started_and_runs_nothing() {
     )]);
     let executor = Executor::new(
         Arc::new(FaultyDriver::new(
-            Arc::new(crate::sandbox::direct::DirectDriver::new()),
+            Arc::new(otto_sandbox::direct::DirectDriver::new()),
             plan.clone(),
         )),
         Policy {
@@ -591,7 +591,7 @@ fn durations_render_the_way_go_prints_them() {
 /// default deadline.
 fn direct_tool(workspace: &Workspace, default_timeout: Duration) -> BashTool {
     let executor = Executor::new(
-        Arc::new(crate::sandbox::direct::DirectDriver::new()),
+        Arc::new(otto_sandbox::direct::DirectDriver::new()),
         Policy {
             filesystem: FilesystemMode::Unconfined,
             network: NetworkMode::Allow,

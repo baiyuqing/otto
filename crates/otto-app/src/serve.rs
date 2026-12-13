@@ -26,7 +26,7 @@ use otto_http_server::tls::{TlsListener, load_acceptor};
 use otto_http_server::{self, Factory, Info, Options, SESSION_NOT_FOUND, Server};
 use otto_log::Logger;
 use otto_runtime::app::Controller;
-use otto_runtime::sandbox::control::SandboxControl;
+use otto_sandbox::control::SandboxControl;
 use otto_session::{self as sessionfs, MAX_LIST_SESSIONS};
 
 use crate::session_retention::SessionRetention;
@@ -35,7 +35,7 @@ use otto_fs::canonical_directory;
 use otto_runtime::runtime::builder::Builder;
 use otto_runtime::runtime::sandbox_switch::{SandboxReloader, SandboxSwitch};
 use otto_runtime::runtime::startup::load_workspace;
-use otto_runtime::sandbox::info::SandboxInfo;
+use otto_sandbox::info::SandboxInfo;
 use otto_session::workspace::admission::{
     Admission, admit_workspace, canonicalize_workspace_roots, trusted_projects,
 };
@@ -71,7 +71,7 @@ pub struct ServeOptions<'a> {
     pub reloader: Option<Arc<SandboxReloader>>,
     /// Elevated target-local executor and its resolved environment, retained
     /// privately by the startup host for constrained delivery worktree setup.
-    pub delivery_setup_executor: Option<Arc<otto_runtime::sandbox::Executor>>,
+    pub delivery_setup_executor: Option<Arc<otto_sandbox::Executor>>,
     pub delivery_setup_environment: Option<Vec<String>>,
     /// Set to "serving" before bind so a SIGTERM with no held lease cancels
     /// serve instead of killing the process; read after the listen loop

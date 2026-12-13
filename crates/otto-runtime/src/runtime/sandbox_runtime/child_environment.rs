@@ -5,8 +5,8 @@
 
 use otto_core::safetext::SecretCollector;
 
-use crate::sandbox::PrivateDirectories;
-use crate::sandbox::environment::{EnvironmentOptions, EnvironmentSnapshot, resolve_environment};
+use otto_sandbox::PrivateDirectories;
+use otto_sandbox::environment::{EnvironmentOptions, EnvironmentSnapshot, resolve_environment};
 
 use super::OpenOptions;
 

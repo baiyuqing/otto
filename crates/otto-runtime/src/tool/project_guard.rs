@@ -127,7 +127,7 @@ impl Tool for Guarded {
     }
     fn with_write_scope(
         &self,
-        scope: &crate::sandbox::WriteScope,
+        scope: &otto_sandbox::WriteScope,
     ) -> Option<Box<dyn Tool + Send + Sync>> {
         let inner = self.inner.with_write_scope(scope)?;
         Some(Box::new(Guarded {

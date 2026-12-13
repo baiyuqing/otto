@@ -66,7 +66,7 @@ async fn it_delegates_the_exact_request_and_keeps_redaction_state_per_call() {
             env: strings(&["FIRST=original", "SECOND=preserved"]),
             report_denials: true,
             stdin: None,
-            write_scope: crate::sandbox::WriteScope::Workspace,
+            write_scope: otto_sandbox::WriteScope::Workspace,
         })
         .collect();
     assert_eq!(executor.requests(), expected);
@@ -191,7 +191,7 @@ fn denied_status(count: usize, omitted: usize, target: &str) -> ExitStatus {
     ExitStatus {
         code: 1,
         denials: (0..count)
-            .map(|i| crate::sandbox::Denial {
+            .map(|i| otto_sandbox::Denial {
                 operation: "file-read-data".to_owned(),
                 target: format!("{target}{i}"),
             })
@@ -237,7 +237,7 @@ async fn a_denied_write_renders_no_read_hint() {
     let (_dir, workspace) = temp_workspace();
     let status = ExitStatus {
         code: 1,
-        denials: vec![crate::sandbox::Denial {
+        denials: vec![otto_sandbox::Denial {
             operation: "file-write-create".to_owned(),
             target: "/x/out".to_owned(),
         }],
@@ -276,7 +276,7 @@ async fn incidental_denial_on_success_does_not_suggest_escalation() {
     let (_dir, workspace) = temp_workspace();
     let status = ExitStatus {
         code: 0,
-        denials: vec![crate::sandbox::Denial {
+        denials: vec![otto_sandbox::Denial {
             operation: "file-read-data".to_owned(),
             target: "/x/probe".to_owned(),
         }],

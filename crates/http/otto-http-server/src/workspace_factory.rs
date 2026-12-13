@@ -149,7 +149,7 @@ pub trait Factory: Send + Sync {
     async fn diff_runner(
         &self,
         _workspace: &str,
-    ) -> Option<(Arc<dyn otto_runtime::sandbox::CommandExecutor>, Vec<String>)> {
+    ) -> Option<(Arc<dyn otto_sandbox::CommandExecutor>, Vec<String>)> {
         None
     }
 }

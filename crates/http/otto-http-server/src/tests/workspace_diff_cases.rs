@@ -9,7 +9,7 @@ use super::*;
 /// `(0, "")` once the list runs out.
 #[derive(Default)]
 pub(super) struct RecordingExecutor {
-    requests: Mutex<Vec<otto_runtime::sandbox::Request>>,
+    requests: Mutex<Vec<otto_sandbox::Request>>,
     outputs: Mutex<Vec<(i32, String)>>,
 }
 
@@ -23,16 +23,13 @@ impl RecordingExecutor {
 }
 
 #[async_trait::async_trait]
-impl otto_runtime::sandbox::CommandExecutor for RecordingExecutor {
+impl otto_sandbox::CommandExecutor for RecordingExecutor {
     async fn execute(
         &self,
-        request: otto_runtime::sandbox::Request,
-        streams: otto_runtime::sandbox::Streams<'_>,
+        request: otto_sandbox::Request,
+        streams: otto_sandbox::Streams<'_>,
         _cancel: &CancellationToken,
-    ) -> (
-        otto_runtime::sandbox::ExitStatus,
-        Result<(), otto_runtime::sandbox::Error>,
-    ) {
+    ) -> (otto_sandbox::ExitStatus, Result<(), otto_sandbox::Error>) {
         self.requests
             .lock()
             .unwrap_or_else(|poison| poison.into_inner())
@@ -50,9 +47,9 @@ impl otto_runtime::sandbox::CommandExecutor for RecordingExecutor {
         };
         let _ = streams.stdout.write_all(text.as_bytes());
         (
-            otto_runtime::sandbox::ExitStatus {
+            otto_sandbox::ExitStatus {
                 code,
-                ..otto_runtime::sandbox::ExitStatus::default()
+                ..otto_sandbox::ExitStatus::default()
             },
             Ok(()),
         )
@@ -65,7 +62,7 @@ pub(super) fn diff_options(
 ) -> HarnessOptions {
     HarnessOptions {
         diff_runner: Some((
-            Arc::clone(executor) as Arc<dyn otto_runtime::sandbox::CommandExecutor>,
+            Arc::clone(executor) as Arc<dyn otto_sandbox::CommandExecutor>,
             environment,
         )),
         ..HarnessOptions::default()
@@ -319,12 +316,12 @@ async fn a_real_git_repository_reports_modified_added_and_untracked_files() {
     run(&["add", "added.txt"]);
     std::fs::write(root.join("untracked.txt"), "untracked\n").expect("write");
 
-    let executor: Arc<dyn otto_runtime::sandbox::CommandExecutor> = Arc::new(
-        otto_runtime::sandbox::Executor::new(
-            Arc::new(otto_runtime::sandbox::direct::DirectDriver::new()),
-            otto_runtime::sandbox::Policy {
-                filesystem: otto_runtime::sandbox::FilesystemMode::Unconfined,
-                network: otto_runtime::sandbox::NetworkMode::Allow,
+    let executor: Arc<dyn otto_sandbox::CommandExecutor> = Arc::new(
+        otto_sandbox::Executor::new(
+            Arc::new(otto_sandbox::direct::DirectDriver::new()),
+            otto_sandbox::Policy {
+                filesystem: otto_sandbox::FilesystemMode::Unconfined,
+                network: otto_sandbox::NetworkMode::Allow,
             },
             &root,
         )

@@ -21,11 +21,11 @@ use source_scan::{non_test, sources};
 
 /// The layers, lowest first, with the top-level modules of each.
 const LAYERS: &[(&str, &[&str])] = &[
-    ("persistence", &["usage", "workspace", "random", "deadline"]),
+    ("persistence", &["usage", "random", "deadline"]),
     (
         "capability",
         &[
-            "auth", "provider", "sandbox", "config", "tool", "mcp", "skill", "memory", "approval",
+            "auth", "provider", "config", "tool", "mcp", "skill", "memory", "approval",
         ],
     ),
     (

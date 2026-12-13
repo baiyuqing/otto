@@ -114,7 +114,7 @@ impl BashTool {
             .split_whitespace()
             .filter(|token| token.contains("://"))
         {
-            let (values, incomplete) = crate::sandbox::urlprivacy::userinfo_forms(token.as_bytes());
+            let (values, incomplete) = otto_sandbox::urlprivacy::userinfo_forms(token.as_bytes());
             if incomplete {
                 return None;
             }
@@ -228,7 +228,7 @@ impl BashTool {
         for name in ["HEAD", "main", "master"] {
             let reference = format!("refs/remotes/{remote}/{name}");
             let commit_ref = format!("{reference}^{{commit}}");
-            let Some(base) = crate::sandbox::git::run_git(
+            let Some(base) = otto_sandbox::git::run_git(
                 &self.executor,
                 &target.to_string_lossy(),
                 &self.environment,
@@ -246,7 +246,7 @@ impl BashTool {
             {
                 continue;
             }
-            let Some(ancestor) = crate::sandbox::git::run_git(
+            let Some(ancestor) = otto_sandbox::git::run_git(
                 &self.executor,
                 &target.to_string_lossy(),
                 &self.environment,
@@ -265,7 +265,7 @@ impl BashTool {
             {
                 continue;
             }
-            let Some(diff) = crate::sandbox::git::run_git(
+            let Some(diff) = otto_sandbox::git::run_git(
                 &self.executor,
                 &target.to_string_lossy(),
                 &self.environment,

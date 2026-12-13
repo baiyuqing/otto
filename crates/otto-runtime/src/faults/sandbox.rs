@@ -14,8 +14,8 @@ use std::time::Duration;
 use async_trait::async_trait;
 use tokio_util::sync::CancellationToken;
 
-use crate::sandbox::{Capabilities, Driver, DriverId, Error, ExitStatus, Request, Streams};
 use otto_faults::{Fault, FaultPlan};
+use otto_sandbox::{Capabilities, Driver, DriverId, Error, ExitStatus, Request, Streams};
 
 /// The sandbox operations a rule can select.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

@@ -1,9 +1,9 @@
 //! Sandboxed lifecycle hooks and custom tools on installed, content-authorized packages.
-use crate::sandbox::{CommandExecutor, Request, Streams};
-use crate::workspace::confined::Workspace;
 use otto_agent::hooks::{Decision, Hooks, Response};
 use otto_config::plugins::{Components, Hook};
 use otto_core::operation::OperationControl;
+use otto_sandbox::workspace::confined::Workspace;
+use otto_sandbox::{CommandExecutor, Request, Streams};
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
 use std::{
@@ -410,7 +410,7 @@ impl Runtime {
                     dir: self.execution.workspace.clone(),
                     env: invocation.environment,
                     report_denials: false,
-                    write_scope: crate::sandbox::WriteScope::Workspace,
+                    write_scope: otto_sandbox::WriteScope::Workspace,
                 },
                 Streams {
                     stdout: &mut stdout,
@@ -437,15 +437,15 @@ impl Runtime {
         };
         if let Err(error) = status.1 {
             return Err(match error {
-                crate::sandbox::Error::Closed
-                | crate::sandbox::Error::InvalidRequest
-                | crate::sandbox::Error::UnsupportedPolicy
-                | crate::sandbox::Error::Unavailable(_)
-                | crate::sandbox::Error::EnvironmentUnsafe
-                | crate::sandbox::Error::ChildLaunch => {
+                otto_sandbox::Error::Closed
+                | otto_sandbox::Error::InvalidRequest
+                | otto_sandbox::Error::UnsupportedPolicy
+                | otto_sandbox::Error::Unavailable(_)
+                | otto_sandbox::Error::EnvironmentUnsafe
+                | otto_sandbox::Error::ChildLaunch => {
                     CommandError::from("plugin command unavailable")
                 }
-                crate::sandbox::Error::Cancelled => {
+                otto_sandbox::Error::Cancelled => {
                     CommandError::stopped(CommandStop::Cancelled, "plugin command cancelled")
                 }
                 _ => CommandError::started("plugin command failed"),

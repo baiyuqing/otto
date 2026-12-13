@@ -114,7 +114,7 @@ check-tests: rust-test test-encrypted-sessions connect-check scripts-test test-k
 	@git diff --check || { echo "git diff --check failed"; exit 1; }
 
 sandbox-acceptance: ## macOS 26+ outside any sandbox: sandbox tests, failing instead of skipping when Seatbelt cannot run
-	OTTO_REQUIRE_SEATBELT=1 cargo test -p otto-runtime --lib sandbox::
+	OTTO_REQUIRE_SEATBELT=1 cargo test -p otto-sandbox --lib
 	OTTO_REQUIRE_SEATBELT=1 cargo test -p otto-runtime --lib runtime::sandbox_
 	OTTO_REQUIRE_SEATBELT=1 cargo test -p otto-runtime --lib tool::bash
 	OTTO_REQUIRE_SEATBELT=1 cargo test -p otto-app --lib load_workspace_seatbelt

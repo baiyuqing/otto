@@ -1,10 +1,10 @@
 use super::runner::{log_runtime_event, turn_limit};
 use super::*;
-use crate::sandbox::direct::DirectDriver;
-use crate::sandbox::{Executor, FilesystemMode, NetworkMode, Policy};
 use otto_core::model::{EffectCertainty, OperationDisposition};
 use otto_core::operation::OperationControl;
 use otto_core::provider::ProviderSettlement;
+use otto_sandbox::direct::DirectDriver;
+use otto_sandbox::{Executor, FilesystemMode, NetworkMode, Policy};
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::time::Duration;
 

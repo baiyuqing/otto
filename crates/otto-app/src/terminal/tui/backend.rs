@@ -11,7 +11,7 @@ use tokio_util::sync::CancellationToken;
 
 use super::attach::Remote;
 use otto_runtime::app::{Controller, Info, ModelSummary};
-use otto_runtime::sandbox::config_edit::SandboxChange;
+use otto_runtime::config::sandbox_edit::SandboxChange;
 use otto_runtime::subagent::record::{ListQuery, ListResult, TaskRow};
 
 mod local;

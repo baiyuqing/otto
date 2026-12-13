@@ -526,7 +526,7 @@ pub async fn run_process(
     // state rather than the value captured when it was built.
     let controller = match &reloader {
         Some(reloader) => controller.with_sandbox_control(
-            Arc::clone(reloader) as Arc<dyn otto_runtime::sandbox::control::SandboxControl>
+            Arc::clone(reloader) as Arc<dyn otto_sandbox::control::SandboxControl>
         ),
         None => controller,
     };

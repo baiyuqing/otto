@@ -84,11 +84,11 @@ impl PluginFixture {
     /// A builder whose memory source is the package; its plugin commands run unconfined.
     fn builder(&self, required: bool) -> Builder {
         let mut builder = crate::fixtures::builder(&self.workspace, &self.sessions);
-        let executor = crate::sandbox::Executor::new(
-            Arc::new(crate::sandbox::direct::DirectDriver::new()),
-            crate::sandbox::Policy {
-                filesystem: crate::sandbox::FilesystemMode::Unconfined,
-                network: crate::sandbox::NetworkMode::Allow,
+        let executor = otto_sandbox::Executor::new(
+            Arc::new(otto_sandbox::direct::DirectDriver::new()),
+            otto_sandbox::Policy {
+                filesystem: otto_sandbox::FilesystemMode::Unconfined,
+                network: otto_sandbox::NetworkMode::Allow,
             },
             &self.workspace,
         )

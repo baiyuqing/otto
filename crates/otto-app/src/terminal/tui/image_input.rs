@@ -103,7 +103,7 @@ fn checked_absolute(path: &Path) -> Result<std::path::PathBuf, String> {
     let home = std::env::var_os("HOME").ok_or(
         "Cannot check private image path protections without HOME. Configure HOME and retry.",
     )?;
-    if otto_runtime::sandbox::read_denylist::ReadDenylist::new(home, Vec::new()).covers(&absolute) {
+    if otto_sandbox::read_denylist::ReadDenylist::new(home, Vec::new()).covers(&absolute) {
         return Err("Image path is protected by the private-file read policy. Choose a PNG/JPEG outside protected directories; no extra access is requested.".into());
     }
     Ok(absolute)

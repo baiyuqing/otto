@@ -104,7 +104,7 @@ impl Registry {
     /// would keep the session's write scope.
     pub(crate) fn with_write_scope(
         &self,
-        scope: &crate::sandbox::WriteScope,
+        scope: &otto_sandbox::WriteScope,
     ) -> Result<Self, String> {
         let mut ordered = Vec::with_capacity(self.ordered.len());
         for tool in &self.ordered {

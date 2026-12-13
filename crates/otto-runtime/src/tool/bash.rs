@@ -30,16 +30,16 @@ use serde_json::value::RawValue;
 use sha2::Digest;
 use tokio_util::sync::CancellationToken;
 
-#[cfg(test)]
-use crate::sandbox::DEFAULT_CANCELLATION_GRACE;
-use crate::sandbox::{CommandExecutor, Error, ExitStatus, Request, Streams, WriteScope};
 use otto_core::safetext::{dynamic_redaction_marker, secret_forms};
+#[cfg(test)]
+use otto_sandbox::DEFAULT_CANCELLATION_GRACE;
+use otto_sandbox::{CommandExecutor, Error, ExitStatus, Request, Streams, WriteScope};
 
 use super::bash_output::{Output, PREVIEW_BYTES};
 use super::result::{RedactingCollector, decode_strict_json, redact_exact_text};
 use super::{Tool, definition};
 use crate::approval::shell;
-use crate::workspace::confined::Workspace;
+use otto_sandbox::workspace::confined::Workspace;
 
 mod approvals;
 mod execute;
@@ -204,7 +204,7 @@ pub(crate) struct InvalidConfiguration;
 /// a sub-agent whose write policy limits its writes.
 #[derive(Clone)]
 pub(crate) struct BashTool {
-    grant_control: Option<(PathBuf, Arc<dyn crate::sandbox::control::SandboxControl>)>,
+    grant_control: Option<(PathBuf, Arc<dyn otto_sandbox::control::SandboxControl>)>,
     workspace_root: PathBuf,
     executor: Arc<dyn CommandExecutor>,
     shell: String,
@@ -328,7 +328,7 @@ impl BashTool {
     pub(crate) fn with_grant_control(
         mut self,
         path: PathBuf,
-        control: Arc<dyn crate::sandbox::control::SandboxControl>,
+        control: Arc<dyn otto_sandbox::control::SandboxControl>,
     ) -> Self {
         self.grant_control = Some((path, control));
         self

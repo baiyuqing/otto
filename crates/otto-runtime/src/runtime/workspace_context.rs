@@ -12,9 +12,9 @@ use std::time::Duration;
 use chrono::{DateTime, Utc};
 use tokio_util::sync::CancellationToken;
 
-use crate::sandbox::CommandExecutor;
-use crate::sandbox::git::run_git;
-use crate::workspace::confined::Workspace;
+use otto_sandbox::CommandExecutor;
+use otto_sandbox::git::run_git;
+use otto_sandbox::workspace::confined::Workspace;
 
 /// How much of the workspace instruction file is embedded.
 const MAX_WORKSPACE_CONTEXT_FILE_BYTES: usize = 8 << 10;
@@ -206,7 +206,7 @@ async fn git_status_line(
         executor,
         workspace_path,
         environment,
-        &crate::sandbox::WriteScope::Workspace,
+        &otto_sandbox::WriteScope::Workspace,
         &["rev-parse", "--abbrev-ref", "HEAD"],
         deadline,
         &cancel,
@@ -219,7 +219,7 @@ async fn git_status_line(
         executor,
         workspace_path,
         environment,
-        &crate::sandbox::WriteScope::Workspace,
+        &otto_sandbox::WriteScope::Workspace,
         &["status", "--porcelain"],
         deadline,
         &cancel,
@@ -294,7 +294,7 @@ fn read_workspace_doc_file(workspace: &Workspace, name: &str) -> Option<String> 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::sandbox::{Error, ExitStatus, Request, Streams};
+    use otto_sandbox::{Error, ExitStatus, Request, Streams};
     use std::path::PathBuf;
     use std::sync::Mutex;
 

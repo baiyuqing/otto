@@ -6,6 +6,7 @@ members = [
     "crates/otto-config",
     "crates/os/otto-fs",
     "crates/os/otto-process",
+    "crates/os/otto-sandbox",
     "crates/http/otto-http-transport",
     "crates/storage/otto-storage",
     "crates/otto-herdr",
@@ -108,6 +109,7 @@ otto-agent = { path = "crates/core/otto-agent" }
 otto-config = { path = "crates/otto-config" }
 otto-fs = { path = "crates/os/otto-fs" }
 otto-process = { path = "crates/os/otto-process" }
+otto-sandbox = { path = "crates/os/otto-sandbox" }
 otto-http-transport = { path = "crates/http/otto-http-transport" }
 otto-storage = { path = "crates/storage/otto-storage" }
 otto-herdr = { path = "crates/otto-herdr" }

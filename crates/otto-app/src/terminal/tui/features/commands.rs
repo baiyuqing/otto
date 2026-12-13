@@ -6,7 +6,7 @@ use super::collection::Agents;
 use super::context::Context;
 use super::{Document, Presenter, Run, Transition};
 use otto_runtime::app::{Info, parse_permissions_command};
-use otto_runtime::sandbox::info::SandboxReason;
+use otto_sandbox::info::SandboxReason;
 
 type Factory = fn(&str, &Info, &Catalog) -> Result<Transition, String>;
 
@@ -477,7 +477,7 @@ fn logout(args: &str, _: &Info, _: &Catalog) -> Result<Transition, String> {
     empty(args)?;
     command("Logout", Command::Logout)
 }
-fn sandbox_details(info: &otto_runtime::sandbox::info::SandboxInfo) -> String {
+fn sandbox_details(info: &otto_sandbox::info::SandboxInfo) -> String {
     let mut text = format!("{}\n{}", info.summary(), info.bash_boundary());
     for path in &info.inert_read_paths {
         text.push_str(&format!(
@@ -514,7 +514,7 @@ fn sandbox(args: &str, info: &Info, _: &Catalog) -> Result<Transition, String> {
         ("network", "") => push(Choice::new(
             ChoiceKind::Network,
             match info.sandbox.network {
-                otto_runtime::sandbox::info::SandboxNetwork::Allowed => "allow",
+                otto_sandbox::info::SandboxNetwork::Allowed => "allow",
                 _ => "deny",
             },
         )),
@@ -522,7 +522,7 @@ fn sandbox(args: &str, info: &Info, _: &Catalog) -> Result<Transition, String> {
             command("Sandbox network", Command::SandboxNetwork(mode.into()))
         }
         ("exclude", entry) if !entry.is_empty() => Ok(Transition::Request(Request::Command(
-            Command::SandboxExclude(otto_runtime::sandbox::config_edit::parse_exclude_entry(
+            Command::SandboxExclude(otto_runtime::config::sandbox_edit::parse_exclude_entry(
                 entry,
             )?),
         ))),

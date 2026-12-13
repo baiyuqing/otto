@@ -2,8 +2,8 @@
 
 use super::*;
 use crate::fixtures::FakeSandbox;
-use crate::sandbox::info::SandboxInfo;
-use crate::sandbox::read_denylist::ReadDenylist;
+use otto_sandbox::info::SandboxInfo;
+use otto_sandbox::read_denylist::ReadDenylist;
 
 const ALREADY_READABLE: &str =
     "path is already readable; run the command without sandbox_read_path";

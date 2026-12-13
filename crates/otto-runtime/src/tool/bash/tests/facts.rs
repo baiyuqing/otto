@@ -280,11 +280,11 @@ async fn linked_worktree_git_and_script_previews_bind_the_effective_branch_and_p
     git(&target, &["add", "script.sh"]);
     git(&target, &["commit", "-qm", "feature payload"]);
     let executor = Arc::new(
-        crate::sandbox::Executor::new(
-            Arc::new(crate::sandbox::direct::DirectDriver::new()),
-            crate::sandbox::Policy {
-                filesystem: crate::sandbox::FilesystemMode::Unconfined,
-                network: crate::sandbox::NetworkMode::Allow,
+        otto_sandbox::Executor::new(
+            Arc::new(otto_sandbox::direct::DirectDriver::new()),
+            otto_sandbox::Policy {
+                filesystem: otto_sandbox::FilesystemMode::Unconfined,
+                network: otto_sandbox::NetworkMode::Allow,
             },
             workspace.root(),
         )

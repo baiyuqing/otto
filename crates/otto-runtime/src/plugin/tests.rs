@@ -525,7 +525,7 @@ fn literal_credentials_cannot_be_persisted_by_installation() {
 
 #[tokio::test]
 async fn otto_commands_require_content_trust_and_revoke_without_reloading() {
-    use crate::sandbox::{Executor, FilesystemMode, NetworkMode, Policy, direct::DirectDriver};
+    use otto_sandbox::{Executor, FilesystemMode, NetworkMode, Policy, direct::DirectDriver};
     let f = Fixture::new();
     let path = f.package("command-example");
     let components = json!({

@@ -40,8 +40,8 @@ use serde_json::{Value, json};
 
 use otto_http_transport::sse::SseParser;
 use otto_runtime::app::{ActiveInputAdmission, Channel};
-use otto_runtime::sandbox::info::{SandboxMode, SandboxNetwork};
 use otto_runtime::subagent::record::{ListQuery, ListResult, TaskRow};
+use otto_sandbox::info::{SandboxMode, SandboxNetwork};
 use otto_session::origin::Origin;
 
 mod approvals;
@@ -415,7 +415,7 @@ impl SessionWire {
             context_window: self.context_window,
             context_input_tokens_present: self.context_input_tokens > 0,
             context_input_tokens: self.context_input_tokens,
-            sandbox: otto_runtime::sandbox::info::SandboxInfo {
+            sandbox: otto_sandbox::info::SandboxInfo {
                 mode,
                 network,
                 bash_available: self.sandbox.bash_available,

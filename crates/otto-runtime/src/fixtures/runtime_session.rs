@@ -25,7 +25,7 @@ use crate::memory::client::Client;
 use crate::runtime::builder::{Builder, resolve_initial_runtime};
 use crate::runtime::sandbox_switch::SandboxReloader;
 use crate::runtime::startup::{self, WorkspaceSandbox};
-use crate::sandbox::control::SandboxControl;
+use otto_sandbox::control::SandboxControl;
 
 /// What [`Runtime::start`] builds the runtime from.
 pub struct Options {

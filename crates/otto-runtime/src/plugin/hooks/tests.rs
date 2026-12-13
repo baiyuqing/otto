@@ -1,5 +1,5 @@
 use super::*;
-use crate::sandbox::{Executor, FilesystemMode, NetworkMode, Policy, direct::DirectDriver};
+use otto_sandbox::{Executor, FilesystemMode, NetworkMode, Policy, direct::DirectDriver};
 fn runtime(hooks: otto_config::plugins::Hooks) -> (tempfile::TempDir, Arc<Runtime>) {
     let temp_dir = tempfile::tempdir().unwrap();
     let workspace = std::fs::canonicalize(temp_dir.path()).unwrap();

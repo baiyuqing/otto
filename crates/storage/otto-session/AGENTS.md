@@ -5,7 +5,7 @@ The [repository rules](../../../AGENTS.md) apply. Use the
 [package contracts](../../../docs/development/architecture.md#package-boundaries).
 
 - Scope: session files and workspace identity (not the confined `Workspace`,
-  which is `otto_runtime::workspace`). The crate root (`src/lib.rs`)
+  which is `otto_sandbox::workspace`). The crate root (`src/lib.rs`)
   holds the JSONL session `Store`, prepared sessions (`prepared.rs`), listing,
   fork, archive and delete, the `SessionRepository` contract and its POSIX
   implementation (`posix_repository.rs`), the writer lease (`lease/`), the

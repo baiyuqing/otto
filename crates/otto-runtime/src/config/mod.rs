@@ -12,6 +12,7 @@
 
 use std::collections::HashMap;
 pub mod layered;
+pub mod sandbox_edit;
 use std::fs;
 use std::fs::File as FsFile;
 use std::io;

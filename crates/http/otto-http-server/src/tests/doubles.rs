@@ -347,11 +347,11 @@ pub(super) struct TestFactory {
     /// Canned `Factory::reload_other_sandboxes` answer, one entry per
     /// non-startup workspace with its own reloader.
     pub(super) sandbox_reload_others: Vec<(String, Result<SandboxInfo, String>)>,
-    pub(super) sandbox_control: Option<Arc<dyn otto_runtime::sandbox::control::SandboxControl>>,
+    pub(super) sandbox_control: Option<Arc<dyn otto_sandbox::control::SandboxControl>>,
     /// Canned `Factory::diff_runner` answer for the startup workspace.
     /// `None` matches a workspace with no usable sandbox (`GET
     /// /v1/workspaces/diff` answers 501).
-    pub(super) diff_runner: Option<(Arc<dyn otto_runtime::sandbox::CommandExecutor>, Vec<String>)>,
+    pub(super) diff_runner: Option<(Arc<dyn otto_sandbox::CommandExecutor>, Vec<String>)>,
     pub(super) persistent: bool,
     pub(super) create_calls: AtomicUsize,
     pub(super) open_calls: AtomicUsize,
@@ -652,7 +652,7 @@ impl Factory for TestFactory {
     async fn diff_runner(
         &self,
         workspace: &str,
-    ) -> Option<(Arc<dyn otto_runtime::sandbox::CommandExecutor>, Vec<String>)> {
+    ) -> Option<(Arc<dyn otto_sandbox::CommandExecutor>, Vec<String>)> {
         if workspace == self.workspaces.startup {
             self.diff_runner.clone()
         } else {

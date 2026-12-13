@@ -435,7 +435,7 @@ fn parse_write_paths(fields: &Fields, write_policy: WritePolicy) -> Result<Vec<S
         while let Some(rest) = normalized.strip_prefix("./") {
             normalized = rest;
         }
-        let pattern = crate::sandbox::WritePattern::parse(normalized)
+        let pattern = otto_sandbox::WritePattern::parse(normalized)
             .map_err(|error| format!("write_paths item {item:?} is invalid: {error}"))?;
         paths.push(pattern.as_str().to_string());
     }

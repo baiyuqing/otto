@@ -219,7 +219,7 @@ impl Factory for ServeFactory {
     async fn diff_runner(
         &self,
         workspace: &str,
-    ) -> Option<(Arc<dyn otto_runtime::sandbox::CommandExecutor>, Vec<String>)> {
+    ) -> Option<(Arc<dyn otto_sandbox::CommandExecutor>, Vec<String>)> {
         let host = self.workspaces.host(workspace).await?;
         let executor = host.builder.command_executor.clone()?;
         let environment = host.builder.sandbox_environment.clone()?;

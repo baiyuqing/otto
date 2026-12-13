@@ -28,7 +28,7 @@ use otto_core::model::ToolDefinition;
 use otto_core::redactor::Redactor;
 use otto_core::safetext::SecretCollector;
 
-use crate::sandbox::urlprivacy;
+use otto_sandbox::urlprivacy;
 
 /// Everything fixed at startup that the boundary is computed from.
 pub struct BoundaryInputs<'a> {

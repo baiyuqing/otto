@@ -21,11 +21,11 @@ use otto_config::{
 use tokio_util::sync::CancellationToken;
 
 use crate::auth::{CapturedAuth, capture_auth_credentials};
-use crate::sandbox::direct::DirectDriver;
-use crate::sandbox::environment::{EnvironmentOptions, EnvironmentSnapshot, resolve_environment};
-use crate::sandbox::{Executor, FilesystemMode, NetworkMode, Policy};
+use otto_sandbox::direct::DirectDriver;
+use otto_sandbox::environment::{EnvironmentOptions, EnvironmentSnapshot, resolve_environment};
+use otto_sandbox::{Executor, FilesystemMode, NetworkMode, Policy};
 
-use crate::workspace::confined::Workspace;
+use otto_sandbox::workspace::confined::Workspace;
 
 use super::boundary::{self, BoundaryInputs};
 use super::builder::{Builder, Shared, resolve_initial_runtime};

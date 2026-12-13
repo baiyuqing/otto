@@ -81,9 +81,9 @@ pub use otto_log::Logger;
 pub(crate) use otto_log::request_id;
 use otto_runtime::app::{self, ApprovalDecision, ApprovalRequest, Channel, Controller, Step, Stop};
 use otto_runtime::runtime::task_control::DUPLICATE_INPUT;
-use otto_runtime::sandbox::info::SandboxInfo;
+use otto_sandbox::info::SandboxInfo;
 #[cfg(test)]
-use otto_runtime::sandbox::info::{SandboxMode, SandboxNetwork, SandboxReason};
+use otto_sandbox::info::{SandboxMode, SandboxNetwork, SandboxReason};
 use otto_serve_protocol::events::WireEvent;
 use turn::{
     EventPage, LoggedTurn, TRIGGER_RECOVERY, TRIGGER_TASK, TRIGGER_USER, Turn, TurnOutcome,

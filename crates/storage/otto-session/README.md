@@ -1,6 +1,6 @@
 # `otto-session`
 
-`otto-session` owns session-file persistence and workspace identity for the native runtime. Its scope is deliberately narrower than `otto_runtime::workspace`: this crate owns the identity marker/admission and move history, while confined workspace operations stay in `otto-runtime`.
+`otto-session` owns session-file persistence and workspace identity for the native runtime. Its scope is deliberately narrower than `otto_sandbox::workspace`: this crate owns the identity marker/admission and move history, while confined workspace operations stay in `otto-runtime`.
 
 ## Boundaries and layout
 

@@ -1,0 +1,32 @@
+[package]
+name = "otto-sandbox"
+edition.workspace = true
+version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[features]
+# Test-only helpers (`seatbelt::driver::skip_seatbelt_test`, `unavailable_reason`) for the
+# tests of dependent crates. Off in every shipped build.
+test-support = []
+
+[dependencies]
+otto-core.workspace = true
+otto-fs.workspace = true
+otto-process.workspace = true
+otto-session.workspace = true
+async-trait.workspace = true
+tokio-util.workspace = true
+nix.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+tokio = { workspace = true, features = ["rt-multi-thread", "macros", "process", "io-util", "time", "sync"] }
+
+[dev-dependencies]
+tempfile.workspace = true
+# `start_paused` drives the cancellation timers without real waits.
+tokio = { workspace = true, features = ["test-util", "net", "fs"] }

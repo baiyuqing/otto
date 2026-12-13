@@ -22,8 +22,8 @@
 //!    is representable.
 
 use super::*;
-use crate::sandbox::{Executor, FilesystemMode, NetworkMode, Policy, UnavailableReason};
 use crate::tool::testutil::raw;
+use otto_sandbox::{Executor, FilesystemMode, NetworkMode, Policy, UnavailableReason};
 use std::sync::Mutex;
 
 mod approval;

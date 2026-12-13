@@ -39,11 +39,11 @@ use tokio_util::sync::CancellationToken;
 use crate::deadline::{Control, Deadline};
 use crate::failover;
 use crate::provider::openaicompat::Client;
-use crate::sandbox::CommandExecutor;
 use crate::skill::Catalog;
 use crate::tool::registry::Registry;
 use crate::tool::{Tool, bash, edit, models, read, write};
-use crate::workspace::confined::Workspace;
+use otto_sandbox::CommandExecutor;
+use otto_sandbox::workspace::confined::Workspace;
 pub use otto_session::SessionHandle;
 #[cfg(test)]
 use otto_session::Store;
@@ -51,8 +51,8 @@ use otto_session::Store;
 use super::boundary::{self, BoundaryInputs, FixedText};
 use super::prompt::{subagent_model_guidance, system_prompt_for, system_prompt_parts_for};
 use super::workspace_context::{layered_workspace_context, split_workspace_instructions};
-use crate::sandbox::info::{SandboxInfo, SandboxMode, SandboxNetwork, SandboxReason};
 use otto_fs::canonical_directory;
+use otto_sandbox::info::{SandboxInfo, SandboxMode, SandboxNetwork, SandboxReason};
 
 mod builder_inputs;
 mod memory_session;
@@ -420,7 +420,7 @@ pub struct Builder {
     pub workspace_path: String,
     pub command_executor: Option<Arc<dyn CommandExecutor>>,
     pub bash_approvals: Option<Arc<bash::BashApprovals>>,
-    pub grant_control: Option<Arc<dyn crate::sandbox::control::SandboxControl>>,
+    pub grant_control: Option<Arc<dyn otto_sandbox::control::SandboxControl>>,
     pub excluded_commands: Option<Arc<bash::ExcludedCommands>>,
     pub sandbox_environment: Option<Vec<String>>,
     pub sandbox_info: SandboxInfo,

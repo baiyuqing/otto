@@ -1,7 +1,7 @@
 //! Tests for a Bash tool narrowed to a write scope.
 
 use super::*;
-use crate::sandbox::{WritePattern, direct::DirectDriver};
+use otto_sandbox::{WritePattern, direct::DirectDriver};
 
 fn narrowed(tool: &BashTool, scope: &WriteScope) -> Box<dyn Tool + Send + Sync> {
     tool.with_write_scope(scope)

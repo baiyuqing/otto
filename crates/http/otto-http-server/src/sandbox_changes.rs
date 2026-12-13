@@ -12,7 +12,7 @@ use axum::body::Bytes;
 use axum::extract::{Path, State};
 use axum::http::StatusCode;
 use axum::response::Response;
-use otto_runtime::sandbox::config_edit::SandboxChange;
+use otto_runtime::config::sandbox_edit::SandboxChange;
 use serde::Deserialize;
 
 use super::sandbox::reload_body;

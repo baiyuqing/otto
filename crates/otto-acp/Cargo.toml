@@ -18,6 +18,7 @@ otto-log.workspace = true
 otto-fs.workspace = true
 hex.workspace = true
 getrandom.workspace = true
+otto-sandbox.workspace = true
 otto-session.workspace = true
 otto-http-server.workspace = true
 otto-http-client.workspace = true

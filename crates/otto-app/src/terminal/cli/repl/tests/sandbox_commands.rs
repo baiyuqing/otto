@@ -102,7 +102,7 @@ async fn sandbox_allow_refuses_a_path_the_denylist_does_not_cover() {
     let readable = workspace.path().join("cache");
     std::fs::create_dir(&denied).expect("denied");
     std::fs::create_dir(&readable).expect("readable");
-    let denylist = otto_runtime::sandbox::read_denylist::ReadDenylist::new(
+    let denylist = otto_sandbox::read_denylist::ReadDenylist::new(
         home.path(),
         vec![denied.to_string_lossy().into_owned()],
     );

@@ -1,7 +1,7 @@
 //! Tests for the colors of the footer row: pills, context bar and flagged fields.
 
 use super::*;
-use otto_runtime::sandbox::info::SandboxMode;
+use otto_sandbox::info::SandboxMode;
 use ratatui::buffer::Buffer;
 use ratatui::style::{Color, Modifier};
 use ratatui::widgets::Widget;
@@ -181,7 +181,7 @@ async fn an_unsandboxed_bash_is_red() {
     }
     app.info.sandbox.mode = SandboxMode::Seatbelt;
     app.info.sandbox.bash_available = true;
-    app.info.sandbox.network = otto_runtime::sandbox::info::SandboxNetwork::Denied;
+    app.info.sandbox.network = otto_sandbox::info::SandboxNetwork::Denied;
     let buffer = footer_buffer(&app, 200);
     let sandbox = style_of(&buffer, "sb · write · no-net");
     assert_eq!(sandbox.fg, Color::Reset);

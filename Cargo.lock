@@ -1939,6 +1939,7 @@ dependencies = [
  "otto-http-server",
  "otto-log",
  "otto-runtime",
+ "otto-sandbox",
  "otto-serve-protocol",
  "otto-session",
  "serde",
@@ -1992,6 +1993,7 @@ dependencies = [
  "otto-log",
  "otto-process",
  "otto-runtime",
+ "otto-sandbox",
  "otto-serve-protocol",
  "otto-session",
  "otto-storage",
@@ -2086,6 +2088,7 @@ dependencies = [
  "otto-core",
  "otto-http-transport",
  "otto-runtime",
+ "otto-sandbox",
  "otto-serve-protocol",
  "otto-session",
  "reqwest",
@@ -2114,6 +2117,7 @@ dependencies = [
  "otto-log",
  "otto-process",
  "otto-runtime",
+ "otto-sandbox",
  "otto-serve-protocol",
  "otto-session",
  "rcgen",
@@ -2184,6 +2188,7 @@ dependencies = [
  "otto-log",
  "otto-process",
  "otto-runtime",
+ "otto-sandbox",
  "otto-serve-protocol",
  "otto-session",
  "otto-storage",
@@ -2200,6 +2205,24 @@ dependencies = [
  "tree-sitter",
  "tree-sitter-bash",
  "url",
+]
+
+[[package]]
+name = "otto-sandbox"
+version = "0.5.0"
+dependencies = [
+ "async-trait",
+ "nix",
+ "otto-core",
+ "otto-fs",
+ "otto-process",
+ "otto-session",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "thiserror",
+ "tokio",
+ "tokio-util",
 ]
 
 [[package]]

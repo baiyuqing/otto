@@ -101,6 +101,7 @@ fn release_version_is_consistent_across_files() {
         "otto-config",
         "otto-fs",
         "otto-process",
+        "otto-sandbox",
         "otto-http-transport",
         "otto-log",
         "otto-herdr",

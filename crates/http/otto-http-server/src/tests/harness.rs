@@ -39,9 +39,9 @@ pub(super) struct HarnessOptions {
     pub(super) sandbox_reload_others: Vec<(String, Result<SandboxInfo, String>)>,
     /// The process sandbox every controller is wired to, which
     /// `amend_sandbox` reloads.
-    pub(super) sandbox_control: Option<Arc<dyn otto_runtime::sandbox::control::SandboxControl>>,
+    pub(super) sandbox_control: Option<Arc<dyn otto_sandbox::control::SandboxControl>>,
     /// Canned `Factory::diff_runner` answer for the startup workspace.
-    pub(super) diff_runner: Option<(Arc<dyn otto_runtime::sandbox::CommandExecutor>, Vec<String>)>,
+    pub(super) diff_runner: Option<(Arc<dyn otto_sandbox::CommandExecutor>, Vec<String>)>,
     /// The startup workspace directory. Defaults to a fresh, empty temp
     /// directory; a test that runs real git commands (through a real
     /// `CommandExecutor`) sets this to the directory it initialized a
@@ -141,11 +141,11 @@ impl Harness {
             .disabled
             .extend(options.disabled_skills);
         if options.elevate {
-            let executor = otto_runtime::sandbox::Executor::new(
-                Arc::new(otto_runtime::sandbox::direct::DirectDriver::new()),
-                otto_runtime::sandbox::Policy {
-                    filesystem: otto_runtime::sandbox::FilesystemMode::Unconfined,
-                    network: otto_runtime::sandbox::NetworkMode::Allow,
+            let executor = otto_sandbox::Executor::new(
+                Arc::new(otto_sandbox::direct::DirectDriver::new()),
+                otto_sandbox::Policy {
+                    filesystem: otto_sandbox::FilesystemMode::Unconfined,
+                    network: otto_sandbox::NetworkMode::Allow,
                 },
                 &canonical_workspace,
             )

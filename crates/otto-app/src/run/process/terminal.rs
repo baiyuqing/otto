@@ -9,7 +9,7 @@ use otto_runtime::app::Controller;
 use otto_runtime::memory::client::Client;
 use otto_runtime::runtime::sandbox_switch::SandboxSwitch;
 use otto_runtime::runtime::startup::{EnvironmentLookup, redact_with};
-use otto_runtime::sandbox::Executor;
+use otto_sandbox::Executor;
 use tokio_util::sync::CancellationToken;
 
 use super::super::{

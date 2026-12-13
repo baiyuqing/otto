@@ -2,7 +2,7 @@
 //! `list_models`. Feature tools (`remind`, `schedule`, sub-agents,
 //! delivery, task control) live in their feature modules.
 //!
-//! Every filesystem tool resolves paths through [`crate::workspace::confined::Workspace`], which
+//! Every filesystem tool resolves paths through [`otto_sandbox::workspace::confined::Workspace`], which
 //! rejects escapes from the selected workspace after canonical-path and symlink
 //! validation, and every tool caps its output and reports failures in band as
 //! an error `ToolResult` rather than as a `Result`, because the text is fed
@@ -44,7 +44,7 @@ use tokio_util::sync::CancellationToken;
 pub(crate) const CONTEXT_CANCELED: &str = "context canceled";
 
 /// The tools that run sandboxed commands in the workspace, which therefore
-/// must honor a narrowed [`crate::sandbox::WriteScope`]; see
+/// must honor a narrowed [`otto_sandbox::WriteScope`]; see
 /// [`Tool::with_write_scope`].
 pub(crate) const SCOPED_WRITE_TOOLS: [&str; 1] = ["bash"];
 
@@ -117,7 +117,7 @@ pub trait Tool: Send + Sync {
     /// of those tools returns `None`.
     fn with_write_scope(
         &self,
-        _scope: &crate::sandbox::WriteScope,
+        _scope: &otto_sandbox::WriteScope,
     ) -> Option<Box<dyn Tool + Send + Sync>> {
         None
     }
@@ -222,9 +222,9 @@ pub mod testutil {
         tool.execute(&raw(arguments), &cancel).await
     }
 
-    pub fn workspace(root: &Path) -> std::sync::Arc<crate::workspace::confined::Workspace> {
+    pub fn workspace(root: &Path) -> std::sync::Arc<otto_sandbox::workspace::confined::Workspace> {
         std::sync::Arc::new(
-            crate::workspace::confined::Workspace::new(root).expect("workspace should open"),
+            otto_sandbox::workspace::confined::Workspace::new(root).expect("workspace should open"),
         )
     }
 }

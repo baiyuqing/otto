@@ -14,15 +14,15 @@ use otto_config::File;
 use tokio::sync::RwLock;
 use tokio_util::sync::CancellationToken;
 
-use crate::sandbox::control::SandboxControl;
-use crate::sandbox::{CommandExecutor, Error as SandboxError, ExitStatus, Request, Streams};
+use otto_sandbox::control::SandboxControl;
+use otto_sandbox::{CommandExecutor, Error as SandboxError, ExitStatus, Request, Streams};
 
 use crate::runtime::sandbox_runtime::{
     CloseError, OpenOptions, ReconfigureError, SandboxRuntime, normalize_sandbox_runtime,
     open_sandbox_runtime, settings_from_config,
 };
-use crate::sandbox::info::SandboxInfo;
-use crate::sandbox::read_denylist::ReadDenylist;
+use otto_sandbox::info::SandboxInfo;
+use otto_sandbox::read_denylist::ReadDenylist;
 
 const RELOAD_UNAVAILABLE: &str = "sandbox reload requires a usable sandbox; restart otto";
 const RELOAD_ENVIRONMENT: &str =
@@ -208,7 +208,7 @@ fn usable(runtime: &SandboxRuntime) -> bool {
 /// as a runtime failure.
 fn reload_reason(info: &SandboxInfo) -> &'static str {
     match info.reason_code() {
-        "" => crate::sandbox::info::SandboxReason::RuntimeFailure.as_str(),
+        "" => otto_sandbox::info::SandboxReason::RuntimeFailure.as_str(),
         code => code,
     }
 }
@@ -253,9 +253,7 @@ impl SandboxControl for SandboxReloader {
                 &file,
                 &self.api_key_env,
             ),
-            managed_worktrees: crate::sandbox::worktrees::managed(Path::new(
-                &self.reopen.workspace,
-            )),
+            managed_worktrees: otto_sandbox::worktrees::managed(Path::new(&self.reopen.workspace)),
             ..self.reopen.clone()
         };
         let info = match self.control.reconfigure(&options, &self.cancel).await {
@@ -275,7 +273,7 @@ impl SandboxControl for SandboxReloader {
 
 impl SandboxReloader {
     fn with_exclusions(&self, mut info: SandboxInfo) -> SandboxInfo {
-        if info.mode == crate::sandbox::info::SandboxMode::Seatbelt {
+        if info.mode == otto_sandbox::info::SandboxMode::Seatbelt {
             info.excluded_commands = Some(
                 self.excluded
                     .as_ref()
@@ -300,7 +298,7 @@ impl SandboxReloader {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::sandbox::{DriverMode, NetworkMode, Settings};
+    use otto_sandbox::{DriverMode, NetworkMode, Settings};
     use tempfile::TempDir;
 
     /// Open options for a real unconfined runtime: the `off` driver opens no
@@ -612,8 +610,8 @@ mod tests {
     fn seatbelt_fixture() -> Option<Seatbelt> {
         use std::os::unix::fs::PermissionsExt as _;
 
-        if let Some(reason) = crate::sandbox::seatbelt::driver::unavailable_reason() {
-            crate::sandbox::seatbelt::driver::skip_seatbelt_test("seatbelt_fixture", &reason);
+        if let Some(reason) = otto_sandbox::seatbelt::driver::unavailable_reason() {
+            otto_sandbox::seatbelt::driver::skip_seatbelt_test("seatbelt_fixture", &reason);
             return None;
         }
         let workspace = TempDir::new().expect("workspace");
@@ -740,7 +738,7 @@ mod tests {
         let info = SandboxControl::reload(&reloader).await.expect("reload");
         assert_eq!(
             info.network,
-            crate::sandbox::info::SandboxNetwork::Allowed,
+            otto_sandbox::info::SandboxNetwork::Allowed,
             "{info:?}"
         );
         assert_eq!(reloader.info(), info);

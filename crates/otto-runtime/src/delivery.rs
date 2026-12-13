@@ -19,9 +19,9 @@ use serde_json::{json, value::RawValue};
 use sha2::{Digest, Sha256};
 use tokio_util::sync::CancellationToken;
 
-use crate::sandbox::{CommandExecutor, Request as SandboxRequest, Streams};
 use crate::tool::result::decode_strict_json;
 use crate::tool::{ApprovalSpec, Tool, definition, error_result, text_result};
+use otto_sandbox::{CommandExecutor, Request as SandboxRequest, Streams};
 use otto_storage::{Connection, OptionalExtension, params};
 use std::sync::Mutex;
 

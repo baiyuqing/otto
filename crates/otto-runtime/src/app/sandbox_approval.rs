@@ -34,7 +34,7 @@ impl Controller {
             .as_ref()
             .and_then(|control| control.read_denylist())
             .unwrap_or_else(|| {
-                crate::sandbox::read_denylist::ReadDenylist::new(
+                otto_sandbox::read_denylist::ReadDenylist::new(
                     self.builder.home.clone(),
                     self.builder.config.sandbox.deny_read_paths.clone(),
                 )

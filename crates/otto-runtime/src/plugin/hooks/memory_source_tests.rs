@@ -1,11 +1,11 @@
 use super::*;
 use crate::plugin::{Service, Snapshot, package};
-use crate::sandbox::{Executor, FilesystemMode, NetworkMode, Policy, direct::DirectDriver};
 use otto_config::{File, plugins::MemoryCommand};
 use otto_core::memory::{
     Content, Coverage, ErrorKind, MemoryContext, MemoryService, Origin, RecallRequest,
     RememberRequest, Scope,
 };
+use otto_sandbox::{Executor, FilesystemMode, NetworkMode, Policy, direct::DirectDriver};
 use std::{collections::HashMap, fs};
 
 const DESCRIBE_REPLY: &str = r#"{"result":{"identity":"fixture","version":1,"capabilities":[]}}"#;

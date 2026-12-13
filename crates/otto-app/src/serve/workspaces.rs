@@ -7,7 +7,7 @@ use super::*;
 /// One loaded workspace: its composition root and its own `/sandbox reload`
 /// state.
 pub(super) struct DeliverySetupCapability {
-    pub(super) executor: Arc<otto_runtime::sandbox::Executor>,
+    pub(super) executor: Arc<otto_sandbox::Executor>,
     pub(super) environment: Vec<String>,
 }
 

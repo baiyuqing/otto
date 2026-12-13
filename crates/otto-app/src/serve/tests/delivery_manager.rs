@@ -8,19 +8,16 @@ async fn delivery_factory_preflight_and_apply_bind_source_before_effect_capabili
 
     struct GitReplies(Mutex<Vec<String>>);
     #[async_trait]
-    impl otto_runtime::sandbox::CommandExecutor for GitReplies {
+    impl otto_sandbox::CommandExecutor for GitReplies {
         async fn execute(
             &self,
-            _request: otto_runtime::sandbox::Request,
-            streams: otto_runtime::sandbox::Streams<'_>,
+            _request: otto_sandbox::Request,
+            streams: otto_sandbox::Streams<'_>,
             _cancel: &CancellationToken,
-        ) -> (
-            otto_runtime::sandbox::ExitStatus,
-            Result<(), otto_runtime::sandbox::Error>,
-        ) {
+        ) -> (otto_sandbox::ExitStatus, Result<(), otto_sandbox::Error>) {
             let output = self.0.lock().unwrap().remove(0);
             let _ = streams.stdout.write_all(output.as_bytes());
-            (otto_runtime::sandbox::ExitStatus::default(), Ok(()))
+            (otto_sandbox::ExitStatus::default(), Ok(()))
         }
     }
 
@@ -44,7 +41,7 @@ async fn delivery_factory_preflight_and_apply_bind_source_before_effect_capabili
     ])));
     let shared = otto_runtime::fixtures::shared_with_offline_sandbox(home.path());
     let mut builder = otto_runtime::fixtures::builder(&target_path, home.path());
-    builder.command_executor = Some(replies as Arc<dyn otto_runtime::sandbox::CommandExecutor>);
+    builder.command_executor = Some(replies as Arc<dyn otto_sandbox::CommandExecutor>);
     builder.sandbox_environment = Some(Vec::new());
     let host = Arc::new(WorkspaceHost {
         builder: Arc::new(builder),

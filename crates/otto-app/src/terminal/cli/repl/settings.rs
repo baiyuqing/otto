@@ -205,10 +205,7 @@ impl<'a> Repl<'a> {
 
     /// Prints one line per read exception that changes nothing and per
     /// built-in denylist entry that is not applied.
-    pub(super) fn print_sandbox_read_notes(
-        &mut self,
-        info: &otto_runtime::sandbox::info::SandboxInfo,
-    ) {
+    pub(super) fn print_sandbox_read_notes(&mut self, info: &otto_sandbox::info::SandboxInfo) {
         for path in &info.inert_read_paths {
             let _ = writeln!(
                 self.stdout,
@@ -223,7 +220,7 @@ impl<'a> Repl<'a> {
         }
     }
 
-    fn print_sandbox(&mut self, info: otto_runtime::sandbox::info::SandboxInfo) {
+    fn print_sandbox(&mut self, info: otto_sandbox::info::SandboxInfo) {
         let _ = writeln!(self.stdout, "Sandbox: {}", info.reload_summary());
         self.print_sandbox_read_notes(&info);
         let _ = writeln!(self.stdout, "{}", info.bash_boundary());

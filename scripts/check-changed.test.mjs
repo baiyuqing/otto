@@ -215,7 +215,7 @@ test('every tests/*.rs file of the lib crates maps to --test <name>', () => {
   const members = [...readFileSync(join(root, 'Cargo.toml'), 'utf8').match(/members\s*=\s*\[([^\]]*)\]/)[1].matchAll(/"([^"]+)"/g)].map((m) => m[1]);
   let seen = 0;
   for (const crate of [
-    'otto-runtime', 'otto-fs', 'otto-process', 'otto-http-transport', 'otto-log', 'otto-herdr', 'otto-storage', 'otto-faults',
+    'otto-runtime', 'otto-fs', 'otto-process', 'otto-sandbox', 'otto-http-transport', 'otto-log', 'otto-herdr', 'otto-storage', 'otto-faults',
     'otto-session', 'otto-http-server', 'otto-acp', 'otto-app',
   ]) {
     const member = members.find((m) => m.split('/').at(-1) === crate);

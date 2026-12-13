@@ -89,13 +89,13 @@ fn context() -> ReviewContext {
 }
 
 async fn shell_request(root: &std::path::Path, command: &str) -> Request {
-    let workspace = crate::workspace::confined::Workspace::new(root).unwrap();
+    let workspace = otto_sandbox::workspace::confined::Workspace::new(root).unwrap();
     let executor = std::sync::Arc::new(
-        crate::sandbox::Executor::new(
-            Arc::new(crate::sandbox::direct::DirectDriver::new()),
-            crate::sandbox::Policy {
-                filesystem: crate::sandbox::FilesystemMode::Unconfined,
-                network: crate::sandbox::NetworkMode::Allow,
+        otto_sandbox::Executor::new(
+            Arc::new(otto_sandbox::direct::DirectDriver::new()),
+            otto_sandbox::Policy {
+                filesystem: otto_sandbox::FilesystemMode::Unconfined,
+                network: otto_sandbox::NetworkMode::Allow,
             },
             root,
         )

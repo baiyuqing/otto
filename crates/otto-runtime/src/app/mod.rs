@@ -114,20 +114,20 @@ use otto_core::model::{Block, Message, Usage};
 use otto_core::session::{ListResult, RuntimeMetadata, Session};
 use tokio_util::sync::CancellationToken;
 
+use crate::config::sandbox_edit::{self as sandbox_config, SandboxChange};
 use crate::runtime::SESSION_OPERATION_UNAVAILABLE;
 use crate::runtime::builder::{Builder, Runner, RuntimeInfo, SharedSession};
-use crate::sandbox::config_edit::{self as sandbox_config, SandboxChange};
-use crate::sandbox::info::SandboxInfo;
 use crate::schedule::remind::Reminders;
 pub use channel::Channel;
 pub use encrypted_transcripts::{
     ENCRYPTED_RESUME_REQUIRES_KEY, ENCRYPTED_RESUME_TARGET, is_encrypted_transcript,
 };
+use otto_sandbox::info::SandboxInfo;
 use otto_session::{ArchiveResult, MAX_LIST_SESSIONS};
 
-use crate::sandbox::control::SandboxControl;
 pub use approval::{ApprovalDecision, ApprovalRequest, Step, Stop};
 use otto_core::approval::ApprovalMode;
+use otto_sandbox::control::SandboxControl;
 pub use steering::WithheldWake;
 pub(crate) use tasks::TaskView;
 pub use tasks::{Task, TaskStatus};
@@ -539,9 +539,9 @@ pub(crate) async fn controller_with_approvals_and_schedule(
     Arc<Mutex<usize>>,
 ) {
     use crate::fixtures::{FakeSandbox, builder, initial_runtime, seatbelt_info};
-    use crate::sandbox::direct::DirectDriver;
-    use crate::sandbox::info::SandboxNetwork;
-    use crate::sandbox::{Executor, FilesystemMode, NetworkMode, Policy};
+    use otto_sandbox::direct::DirectDriver;
+    use otto_sandbox::info::SandboxNetwork;
+    use otto_sandbox::{Executor, FilesystemMode, NetworkMode, Policy};
 
     let executor = Executor::new(
         Arc::new(DirectDriver::new()),

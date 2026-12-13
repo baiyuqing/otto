@@ -1,10 +1,10 @@
 //! Write policies: resolved write and edit paths, and the Bash write scope.
 
 use super::*;
-use crate::sandbox::{
+use otto_sandbox::workspace::confined::Workspace;
+use otto_sandbox::{
     CommandExecutor, Error, ExitStatus, Request, Streams, WritePattern, WriteScope,
 };
-use crate::workspace::confined::Workspace;
 
 fn owned(patterns: &[&str]) -> WriteAccess {
     WriteAccess::Owned(

@@ -2,8 +2,8 @@
 //! configuration, response fields, edit merging, `handles` and command hooks.
 use super::binding::check_response_fields;
 use super::*;
-use crate::sandbox::{Executor, FilesystemMode, NetworkMode, Policy, direct::DirectDriver};
 use otto_agent::hooks::Edit;
+use otto_sandbox::{Executor, FilesystemMode, NetworkMode, Policy, direct::DirectDriver};
 use std::fs;
 
 fn execution(workspace: PathBuf) -> Execution {

@@ -83,7 +83,7 @@ pub async fn compose_workspace_sandbox(
         home: builder.home.clone(),
         host_entries: builder.host_entries.clone(),
         provider_names: provider_names.clone(),
-        managed_worktrees: crate::sandbox::worktrees::managed(Path::new(&builder.workspace_path)),
+        managed_worktrees: otto_sandbox::worktrees::managed(Path::new(&builder.workspace_path)),
     };
     let sandbox = normalize_sandbox_runtime(open_sandbox_runtime(&open_options, cancel).await);
     // The bash tool captures its executor when a runner is built, so the
@@ -97,7 +97,7 @@ pub async fn compose_workspace_sandbox(
     let control = SandboxSwitch::new(sandbox);
     if had_executor {
         builder.command_executor =
-            Some(Arc::clone(&control) as Arc<dyn crate::sandbox::CommandExecutor>);
+            Some(Arc::clone(&control) as Arc<dyn otto_sandbox::CommandExecutor>);
     }
     builder.sandbox_environment = sandbox_environment;
     builder.sandbox_info = sandbox_info.clone();
@@ -108,7 +108,7 @@ pub async fn compose_workspace_sandbox(
 
     let mut approval_executor: Option<Arc<Executor>> = None;
     let mut approval_environment: Option<Vec<String>> = None;
-    if sandbox_info.mode == crate::sandbox::info::SandboxMode::Seatbelt {
+    if sandbox_info.mode == otto_sandbox::info::SandboxMode::Seatbelt {
         let elevated_environment = resolve_environment(&EnvironmentOptions {
             host_entries: builder.host_entries.clone(),
             provider_names,
@@ -128,7 +128,7 @@ pub async fn compose_workspace_sandbox(
             )
         {
             let executor = Arc::new(executor);
-            let command_executor: Arc<dyn crate::sandbox::CommandExecutor> = executor.clone();
+            let command_executor: Arc<dyn otto_sandbox::CommandExecutor> = executor.clone();
             builder.excluded_commands = Some(Arc::new(crate::tool::bash::ExcludedCommands::new(
                 command_executor.clone(),
                 entries.to_vec(),
@@ -168,7 +168,7 @@ pub async fn compose_workspace_sandbox(
 
     builder.grant_control = reloader
         .as_ref()
-        .map(|control| control.clone() as Arc<dyn crate::sandbox::control::SandboxControl>);
+        .map(|control| control.clone() as Arc<dyn otto_sandbox::control::SandboxControl>);
 
     WorkspaceSandbox {
         control,

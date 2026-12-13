@@ -21,16 +21,16 @@ use otto_config::sandbox::{
 };
 use tokio_util::sync::CancellationToken;
 
-use crate::sandbox::direct::DirectDriver;
-use crate::sandbox::read_denylist::ReadDenylist;
+use otto_fs::{canonical_directory, canonical_executable_file};
+use otto_sandbox::direct::DirectDriver;
+use otto_sandbox::read_denylist::ReadDenylist;
 #[cfg(target_os = "macos")]
-use crate::sandbox::seatbelt::{Options as SeatbeltOptions, SeatbeltDriver};
-use crate::sandbox::{
+use otto_sandbox::seatbelt::{Options as SeatbeltOptions, SeatbeltDriver};
+use otto_sandbox::{
     Driver, DriverMode, Error, Executor, FilesystemMode, NetworkMode, Policy, Settings,
 };
-use otto_fs::{canonical_directory, canonical_executable_file};
 
-use crate::sandbox::info::{SandboxInfo, SandboxMode, SandboxNetwork, SandboxReason};
+use otto_sandbox::info::{SandboxInfo, SandboxMode, SandboxNetwork, SandboxReason};
 
 mod child_environment;
 use child_environment::{resolve_child, resolve_host};

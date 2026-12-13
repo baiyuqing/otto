@@ -438,7 +438,7 @@ async fn load_workspace_opens_its_own_sandbox() {
 
     assert_eq!(
         builder.sandbox_info.mode,
-        otto_runtime::sandbox::info::SandboxMode::Off
+        otto_sandbox::info::SandboxMode::Off
     );
     assert!(builder.sandbox_info.bash_available);
     assert!(builder.command_executor.is_some());
@@ -505,7 +505,7 @@ async fn load_workspace_honors_the_shared_sandbox_driver_override() {
 
     assert_eq!(
         builder.sandbox_info.mode,
-        otto_runtime::sandbox::info::SandboxMode::Off
+        otto_sandbox::info::SandboxMode::Off
     );
 }
 
@@ -518,8 +518,8 @@ async fn load_workspace_honors_the_shared_sandbox_driver_override() {
 async fn load_workspace_seatbelt_gets_bash_approvals() {
     use std::os::unix::fs::PermissionsExt as _;
 
-    if let Some(reason) = otto_runtime::sandbox::seatbelt::driver::unavailable_reason() {
-        otto_runtime::sandbox::seatbelt::driver::skip_seatbelt_test(
+    if let Some(reason) = otto_sandbox::seatbelt::driver::unavailable_reason() {
+        otto_sandbox::seatbelt::driver::skip_seatbelt_test(
             "load_workspace_seatbelt_gets_bash_approvals",
             &reason,
         );
@@ -546,7 +546,7 @@ async fn load_workspace_seatbelt_gets_bash_approvals() {
 
     assert_eq!(
         builder.sandbox_info.mode,
-        otto_runtime::sandbox::info::SandboxMode::Seatbelt,
+        otto_sandbox::info::SandboxMode::Seatbelt,
         "{}",
         String::from_utf8_lossy(&stderr)
     );

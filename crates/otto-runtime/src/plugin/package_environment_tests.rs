@@ -1,6 +1,6 @@
 use super::*;
-use crate::sandbox::{Executor, FilesystemMode, NetworkMode, Policy, direct::DirectDriver};
 use otto_config::{File, PluginBindings};
+use otto_sandbox::{Executor, FilesystemMode, NetworkMode, Policy, direct::DirectDriver};
 use serde_json::json;
 use std::{collections::HashMap, fs, sync::Arc};
 use tokio_util::sync::CancellationToken;

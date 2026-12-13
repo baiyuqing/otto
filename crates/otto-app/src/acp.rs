@@ -14,7 +14,7 @@ use otto_config::resolve::Runtime;
 use tokio_util::sync::CancellationToken;
 
 use otto_acp as acp;
-use otto_runtime::sandbox::control::SandboxControl;
+use otto_sandbox::control::SandboxControl;
 
 use crate::session_retention::SessionRetention;
 

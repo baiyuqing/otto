@@ -17,7 +17,7 @@ use serde::{Deserialize, Serialize};
 use tokio_util::sync::CancellationToken;
 
 use super::{Server, error_response, json_response, workspace_load_error_response};
-use otto_runtime::sandbox::{CommandExecutor, Request, Streams};
+use otto_sandbox::{CommandExecutor, Request, Streams};
 
 /// The production deadline for every git command combined, per request.
 const GIT_DEADLINE: Duration = Duration::from_secs(10);

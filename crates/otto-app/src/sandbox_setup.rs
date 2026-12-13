@@ -18,14 +18,14 @@ use std::time::Duration;
 use otto_config::{SandboxNetworkMode, resolve_sandbox, update_sandbox};
 use tokio_util::sync::CancellationToken;
 
-use otto_runtime::sandbox::{CommandExecutor, Request, Streams};
+use otto_sandbox::{CommandExecutor, Request, Streams};
 
 use super::run::{fail, sandbox_provider_environment_names};
 use otto_fs::canonical_directory;
+use otto_runtime::config::sandbox_edit::quote;
 use otto_runtime::runtime::sandbox_runtime::{
     OpenOptions, SandboxRuntime, open_sandbox_runtime, settings_from_config,
 };
-use otto_runtime::sandbox::config_edit::quote;
 
 const USAGE: &str = "usage: otto sandbox setup [--config PATH] [--cwd PATH]";
 
@@ -142,7 +142,7 @@ pub async fn run(
         stdout,
         "Sandbox setup for {}\nProposed Seatbelt policy (not yet applied):\n{}\nExisting extra permissions are retained.\n",
         quote(&workspace),
-        otto_runtime::sandbox::info::SEATBELT_FILESYSTEM
+        otto_sandbox::info::SEATBELT_FILESYSTEM
     );
     let Some(network) = ask(
         stdin,
@@ -403,7 +403,7 @@ fn quote_list(values: &[String]) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use otto_runtime::sandbox::{DriverMode, NetworkMode, Settings};
+    use otto_sandbox::{DriverMode, NetworkMode, Settings};
     use std::io::Cursor;
     use tempfile::TempDir;
 
@@ -471,7 +471,7 @@ mod tests {
             );
             let out = String::from_utf8_lossy(&stdout).into_owned();
             assert!(out.contains("acme status") && out.contains("~/synthetic"));
-            assert!(out.contains(otto_runtime::sandbox::info::SEATBELT_FILESYSTEM));
+            assert!(out.contains(otto_sandbox::info::SEATBELT_FILESYSTEM));
             assert!(!out.contains("Start Otto with"), "{name}: {out}");
             assert!(config_text.contains(PRESERVED), "{name}: {config_text}");
         }

@@ -282,7 +282,7 @@ async fn child_registry_refuses_a_tool_call_once_the_parent_lease_is_lost() {
 
 #[tokio::test]
 async fn plugin_argument_rewrites_obey_child_owned_path_policy() {
-    use crate::sandbox::{Executor, FilesystemMode, NetworkMode, Policy, direct::DirectDriver};
+    use otto_sandbox::{Executor, FilesystemMode, NetworkMode, Policy, direct::DirectDriver};
     let temp = tempfile::tempdir().unwrap();
     let workspace = std::fs::canonicalize(temp.path()).unwrap();
     let executor = Executor::new(
@@ -343,7 +343,7 @@ async fn plugin_argument_rewrites_obey_child_owned_path_policy() {
     // A workspace in which the original path would resolve inside the owned
     // pattern, so only the rewrite can make the policy refuse the call.
     config.workspace = Some(Arc::new(
-        crate::workspace::confined::Workspace::new(temp.path()).unwrap(),
+        otto_sandbox::workspace::confined::Workspace::new(temp.path()).unwrap(),
     ));
     config.catalog = catalog(vec![Definition {
         name: "writer".into(),

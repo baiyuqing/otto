@@ -27,7 +27,7 @@ use otto_core::model::{Block, BlockType, Message, Role};
 
 use crate::app::Controller;
 use crate::runtime::builder::{Builder, Shared, resolve_initial_runtime};
-use crate::sandbox::info::{SandboxInfo, SandboxMode, SandboxNetwork, SandboxReason};
+use otto_sandbox::info::{SandboxInfo, SandboxMode, SandboxNetwork, SandboxReason};
 
 /// An existing directory shared by the tests of one process. A workspace needs
 /// a directory because its identity marker is stored there.
@@ -185,7 +185,7 @@ pub fn builder(workspace_root: &Path, session_root: &Path) -> Builder {
     let mut builder = Builder::for_workspace(
         shared,
         std::sync::Arc::new(
-            crate::workspace::confined::Workspace::new(workspace_root).expect("workspace"),
+            otto_sandbox::workspace::confined::Workspace::new(workspace_root).expect("workspace"),
         ),
         workspace_root.to_string_lossy().into_owned(),
         otto_config::McpRuntime {
@@ -348,7 +348,7 @@ pub struct FakeSandbox {
     pub failure: Option<String>,
     pub calls: Arc<Mutex<usize>>,
     /// Returned by `read_denylist`; `None` models a sandbox without one.
-    pub read_denylist: Option<crate::sandbox::read_denylist::ReadDenylist>,
+    pub read_denylist: Option<otto_sandbox::read_denylist::ReadDenylist>,
 }
 
 impl FakeSandbox {
@@ -372,7 +372,7 @@ impl FakeSandbox {
     /// Like [`FakeSandbox::new`] with a read denylist that grants are checked against.
     pub fn with_read_denylist(
         info: SandboxInfo,
-        read_denylist: crate::sandbox::read_denylist::ReadDenylist,
+        read_denylist: otto_sandbox::read_denylist::ReadDenylist,
     ) -> (Arc<Self>, Arc<Mutex<usize>>) {
         let calls = Arc::new(Mutex::new(0));
         let control = Arc::new(Self {
@@ -387,7 +387,7 @@ impl FakeSandbox {
 }
 
 #[async_trait::async_trait]
-impl crate::sandbox::control::SandboxControl for FakeSandbox {
+impl otto_sandbox::control::SandboxControl for FakeSandbox {
     fn info(&self) -> SandboxInfo {
         self.info.clone()
     }
@@ -400,7 +400,7 @@ impl crate::sandbox::control::SandboxControl for FakeSandbox {
         }
     }
 
-    fn read_denylist(&self) -> Option<crate::sandbox::read_denylist::ReadDenylist> {
+    fn read_denylist(&self) -> Option<otto_sandbox::read_denylist::ReadDenylist> {
         self.read_denylist.clone()
     }
 }

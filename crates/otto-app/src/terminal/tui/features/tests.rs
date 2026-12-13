@@ -251,7 +251,7 @@ fn agent_collection_selection_tracks_the_row_id_after_refresh_reorders_rows() {
 #[test]
 fn sandbox_document_shows_effective_exclusions_and_path_notes() {
     let mut sandbox =
-        otto_runtime::fixtures::seatbelt_info(otto_runtime::sandbox::info::SandboxNetwork::Denied);
+        otto_runtime::fixtures::seatbelt_info(otto_sandbox::info::SandboxNetwork::Denied);
     sandbox.excluded_commands = Some(vec!["acme status".into()]);
     sandbox.skipped_deny_paths = vec!["~/synthetic".into()];
     let info = Info {

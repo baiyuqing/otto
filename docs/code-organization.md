@@ -41,9 +41,9 @@ use this map for the owning crate, entry point and dependency direction.
 | Terminal UI, REPL, login commands | [`otto-tui`](../crates/tui/AGENTS.md), `src/tui/mod.rs` |
 | User/contributor documentation | [`docs`](../docs/AGENTS.md) |
 
-Crates import only dependencies lower in the Rust layers below. A crate using
-a lower crate's module imports that crate directly; crates do not re-export
-one another. The full dependency list is reflected by the layer map below.
+Crates import only dependencies in the same layer or in a lower layer (see
+[Rust layers](#rust-layers)). A crate using a lower crate's module imports that
+crate directly; crates do not re-export one another.
 `chat-connector/` is an independent Go ACP client. Supported providers: `claude`,
 `openai-compatible`, `chatgpt`.
 
@@ -185,114 +185,12 @@ The root Cargo workspace contains `otto-core`, `otto-agent`, `otto-config`, `ott
 
 ## Rust layers
 
-```text
-otto-cli: `otto` binary, composition root                            (layer 17)
-        │
-        ▼
-otto-acp: ACP frontends, otto-tui: terminal interface                 (layer 16)
-     │
-     ▼
-otto-http-server    otto-http-client                                  (layer 15)
-HTTP serve               client of `otto serve`
-     │                        │
-     ▼                        ▼
-otto-controller: session lifecycle controller                         (layer 14)
-     │
-     ▼
-otto-assembly: agent assembly and startup phases                       (layer 13)
-     │
-     ▼
-otto-subagent: sub-agents                                             (layer 12)
-     │
-     ▼
-otto-plugin: plugin packages                                          (layer 11)
-     │
-     ▼
-otto-skill: skills                                                    (layer 10)
-     │
-     ▼
-otto-mcp, otto-memory, otto-delivery, otto-schedule, otto-file-tools,
-otto-shell-tool, otto-web-tools, otto-session-tools,
-otto-model-tools                                                      (layer 9)
-     │
-     ▼
-otto-tool: Tool trait, Registry, tool helpers (the tool port)         (layer 8)
-     │
-     ▼
-otto-approval: approval authority                                     (layer 7)
-     │
-     ▼
-otto-session: session files, otto-transcript-view: display transcript (layer 6)
-     │
-     ▼
-otto-events, otto-herdr, otto-usage                                   (layer 5)
-     │
-     ▼
-otto-agent: the agent loop                                            (layer 4)
-     │
-     ▼
-otto-compaction, otto-config-store, otto-provider                     (layer 3)
-     │
-     ▼
-otto-auth, otto-config, otto-context-estimate, otto-log,
-otto-sandbox                                                          (layer 2)
-     │
-     ▼
-otto-deadline, otto-redact, otto-transcript, otto-turn-limits,
-otto-workspace                                                       (layer 1)
-     │
-     ▼
-otto-core, otto-fs, otto-http-transport, otto-model-catalog,
-otto-process, otto-random, otto-storage                               (layer 0)
-```
-
-The diagram shows layer numbers, not every edge, and is a partial order, not one chain.
-A crate's layer is 0 when it depends on no workspace crate, otherwise 1 plus
-the highest layer among its dependencies. `otto-core`, `otto-fs`,
-`otto-process`, `otto-random`, `otto-http-transport`, `otto-model-catalog` and
-`otto-storage` depend on no workspace crate, and every crate above may import
-them directly. `otto-deadline`, `otto-redact`, `otto-transcript` and `otto-turn-limits` depend on
-`otto-core`. `otto-transcript` holds the transcript record model, its Pi v3 encoding and the
-`Session` port, and `otto-core` does not import it: `SessionError`, `RemoteCompaction`
-and `RecallRedaction` are core contracts. `otto-turn-limits` holds the budget and no-progress policies, and
-`otto-core` does not import it: the outcomes (`Exceeded`, `Stall`) and the pause
-handle are core contracts. `otto-config` depends on `otto-core`,
-`otto-model-catalog` and `otto-turn-limits`.
-`otto-redact` also holds the `Redactor` implementation of
-`otto_core::redaction::RecallRedaction`, and `otto-core` does not import
-it. `otto-context-estimate` depends on `otto-core` and `otto-transcript`, `otto-compaction` on `otto-context-estimate`, `otto-core`, `otto-redact` and `otto-transcript`, and `otto-agent` on `otto-compaction`, `otto-context-estimate`, `otto-core`, `otto-redact`, `otto-transcript` and `otto-turn-limits`. The agent loop keeps the compaction orchestration (hooks, turn budget, provider calls, session writes) and calls the functions of the two lower crates, which never import `otto-agent`. `otto-herdr` depends on `otto-agent` and `otto-core`. `otto-events` depends on `otto-agent`, `otto-core` and `otto-transcript`, and `otto-transcript-view` on `otto-core` and `otto-events`. `otto-log` depends on
-`otto-core`, `otto-fs`, `otto-random` and `otto-redact`. `otto-auth` depends on
-`otto-http-transport`, `otto-random` and `otto-redact`. `otto-provider` depends on
-`otto-auth`, `otto-config`, `otto-core`, `otto-http-transport`, `otto-model-catalog` and `otto-redact`.
-`otto-workspace` depends on `otto-fs` and `otto-random`. `otto-session` depends on
-`otto-core`, `otto-events`, `otto-fs`, `otto-process`, `otto-random`, `otto-redact`,
-`otto-transcript` and `otto-workspace`. `otto-sandbox` depends on `otto-fs`,
-`otto-process`, `otto-redact` and `otto-workspace` (the Seatbelt profile reads
-`otto_workspace::identity::READ_ONLY_PATHS`). `otto-session` and `otto-sandbox`
-do not depend on each other.
-The edges of the crates from `otto-approval` to `otto-subagent` are in the
-table above. `otto-delivery`, `otto-schedule` and `otto-subagent` hold the sub-agent,
-delivery and scheduling services below `otto-assembly`: they take what the runtime composition supplies
-as fields of their `Config` and as closures and trait objects, and never import
-`otto-assembly` or `otto-controller`. `otto-subagent` sits above `otto-skill` and `otto-plugin` because a
-sub-agent catalog includes skills and a child run binds the plugin hooks. `otto-tool` sits below `otto-mcp`,
-`otto-skill`, `otto-memory` and the tool implementation crates
-(`otto-file-tools`, `otto-shell-tool`, `otto-web-tools`, `otto-session-tools`,
-`otto-model-tools`) because they implement the `Tool` trait, and it depends on none of
-them. `otto-mcp` sits below `otto-plugin` because a plugin runs MCP servers, `otto-skill`
-sits below `otto-plugin` because a plugin package adds skills to the catalog, and
-`otto-file-tools` sits below `otto-skill` because the `skill` tool reads files up to
-`MAX_READ_FILE_BYTES`. `otto-memory` does not depend on `otto-skill` or `otto-plugin`, and
-`otto-plugin` imports it only in tests.
-`otto-controller` depends on `otto-assembly`.
-`otto-http-client` and `otto-http-server` each depend on `otto-controller`,
-`otto-sandbox`, `otto-core`, `otto-events` and `otto-mcp` (the `McpServer` row).
-`otto-http-server` also depends on `otto-assembly`, and `otto-http-client` does not.
-`otto-acp` depends on `otto-assembly`, `otto-controller`,
-`otto-http-server` and `otto-http-client`; `otto-tui` depends on `otto-assembly`, `otto-controller` and
-`otto-http-client`; `otto-cli` depends on all of them. `otto-http-client` does
-not depend on `otto-http-server`, `otto-acp`, `otto-tui` or `otto-cli`, and
-`otto-http-server` does not depend on `otto-acp`, `otto-tui` or `otto-cli`. `otto-tui` does not depend on `otto-cli`.
+The 47 layered crates are grouped into seven named layers, from the bottom up:
+base, domain, agent, infra, capabilities, application and interfaces. Each
+layer, its crates, their responsibilities and the dependencies between crates
+of one layer are in [architecture](development/architecture.md#layers-and-the-dependency-rule).
+That document is the only description of the layers. This page keeps the
+routing table above and the per-crate ownership sections below.
 
 `otto-core` holds I/O-free contracts (traits and types).
 `otto-transcript` holds the transcript record model, its Pi v3 encoding and the
@@ -416,27 +314,24 @@ both crates: `faults_boundary`, `mailbox_boundary`, `storage_boundary` and
 the root `Cargo.toml`, parses each member's `Cargo.toml`, and checks every
 production dependency (`[dependencies]`, `[build-dependencies]` and their
 `[target.*]` forms, not `[dev-dependencies]`) between workspace crates against
-a layer table. The table is the `LAYERS` constant in that file, computed as the
-longest production-dependency path: `otto-core`, `otto-fs`, `otto-http-transport`,
-`otto-model-catalog`, `otto-process`, `otto-random` and `otto-storage` 0,
-`otto-deadline`, `otto-redact`, `otto-transcript`, `otto-turn-limits` and `otto-workspace` 1,
-`otto-auth`, `otto-config`, `otto-context-estimate`, `otto-log` and `otto-sandbox` 2,
-`otto-compaction`, `otto-config-store` and `otto-provider` 3, `otto-agent` 4,
-`otto-events`, `otto-herdr` and `otto-usage` 5, `otto-session` and `otto-transcript-view` 6,
-`otto-approval` 7, `otto-tool` 8, `otto-delivery`,
-`otto-file-tools`, `otto-mcp`, `otto-memory`, `otto-model-tools`, `otto-schedule`, `otto-session-tools`, `otto-shell-tool` and
-`otto-web-tools` 9, `otto-skill` 10, `otto-plugin` 11, `otto-subagent` 12,
-`otto-assembly` 13, `otto-controller` 14, `otto-http-client` and `otto-http-server` 15,
-`otto-acp` and `otto-tui` 16, `otto-cli` 17. A
-dependency must point to a strictly lower layer. The test fails when a member is
-missing from the table, when a table entry is not a member, or when an edge
-does not point down, and the message names the crate, the dependency and both
-layers.
+the layers. The layers are the `LAYERS` constant in that file: seven named
+layers in bottom-up order (base, domain, agent, infra, capabilities,
+application, interfaces), each listing its crates. A production dependency
+must point to the same layer or to a lower one, and the test fails when a
+member is in no layer, when a listed crate is not a member, when a crate is
+listed twice, or when an edge points to a higher layer. The message names the
+crate, the dependency and both layers. Same-layer cycles cannot occur because
+Cargo rejects cycles.
+
+The test also reads the `| Layer | Crates |` table of
+[`architecture.md`](development/architecture.md#layers-and-the-dependency-rule)
+and fails when its layer names, their order or the crates of a layer differ
+from `LAYERS`.
 
 `otto-faults` is test support and has no layer. A production dependency on it
 must be `optional = true` and enabled only by a feature listed in
 `FAULTS_FEATURES` (currently `fault-injection` of `otto-assembly`). Its own
-dependencies must be in layer 1 or lower.
+dependencies must be in the base layer.
 
 The test replaces the former `layer_boundary.rs`, which ordered the modules inside
 the runtime crate and was deleted in phase 6 of the crate architecture plan. The test

@@ -3,8 +3,8 @@
 The [repository rules](../../AGENTS.md) apply. This crate holds I/O-free
 contracts. The agent loop is in [otto-agent](../agent/AGENTS.md),
 the turn event schema in [otto-events](../events/AGENTS.md). `crates/assembly` composes their implementations; the
-[layer map](../../docs/code-organization.md#rust-layers) pairs each contract
-with its implementation.
+[architecture](../../docs/development/architecture.md#layers-and-the-dependency-rule) lists the crates
+of each layer.
 
 - Code belongs here when it performs no I/O and is a contract (trait or type)
   that a core contract or several crates name. The provider wire formats are in

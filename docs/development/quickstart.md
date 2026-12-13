@@ -18,7 +18,7 @@ live in the linked development contracts.
 3. **Route the change before searching broadly.** Use
    [Common change paths](../code-organization.md#common-change-paths) to find
    the owning crate and entry point. Follow the dependency direction in
-   [Rust layers](../code-organization.md#rust-layers); do not put behavior in a
+   [layers](architecture.md#layers-and-the-dependency-rule); do not put behavior in a
    frontend merely because that is where it is observed.
 4. **Trace one working path.** Read the public entry point, the implementation
    it calls, and the nearest tests. Search for symbols and behavior rather than

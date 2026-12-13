@@ -109,6 +109,6 @@ install the pre-commit hook with `make setup-git-hooks` (requires Gitleaks and N
 and run the checks for the code you change. The repository has no CI; PRs must
 report local verification.
 
-[Architecture and crate boundaries](docs/code-organization.md#rust-layers) ·
+[Architecture and crate boundaries](docs/development/architecture.md#layers-and-the-dependency-rule) ·
 [Use `otto-core` as a Rust library](crates/core/README.md) ·
 [License](LICENSE)

@@ -1,7 +1,7 @@
 # Crate 平铺布局与按职责拆分
 
 日期：2026-12-13
-状态：已批准（2026-12-13），执行中
+状态：已批准（2026-12-13），已完成
 取代：[`2026-12-13-crate-architecture.md`](2026-12-13-crate-architecture.md) 中的分类目录（`core/`、`os/`、`storage/`、`http/`、`adapters/`、`services/`、`frontend/`）和 15 级 `LAYERS` 表。该文档中的 ports and adapters 方向和依赖方向测试继续有效。
 
 ## 结论
@@ -196,7 +196,7 @@
 | 9 | otto-application 拆分。已完成，commit 09c915a0（拆分和 `otto-assembly`、`otto-controller` 的 README、AGENTS）、文档 commit 紧随其后 |
 | 10 | otto-cli 拆分。已完成，commit aa41317e（拆分和 `otto-tui` 的 README、AGENTS）、文档 commit 紧随其后 |
 | 11 | 两项调查，结果写回本文档。调查 A 结论为 http-server 内聚。调查 B 的部分拆分（`context-estimate`、`compaction`）已完成，commit 1a43fe7c |
-| 12 | `LAYERS` 改为命名层，改写 `docs/development/architecture.md`，测试检查文档与 `LAYERS` 一致，更新各 README 和 `docs/code-organization.md` |
+| 12 | `LAYERS` 改为命名层，改写 `docs/development/architecture.md`，测试检查文档与 `LAYERS` 一致，更新各 README 和 `docs/code-organization.md`。已完成，commit d8447d26（测试和 `architecture.md`），文档 commit 紧随其后 |
 
 ### 步骤 1 记录
 
@@ -444,6 +444,22 @@ serve 为每个会话建一个 `Controller`（`http-server/src/lib.rs:160` 的 `
 - **层号**：重新按最长依赖路径计算。`otto-agent` 由 2 变为 4，`otto-events`、`otto-herdr`、`otto-usage` 由 3 变为 5，`otto-session`、`otto-transcript-view` 由 4 变为 6，其上每个 crate 加 2，`otto-cli` 为 16（与 `otto-tui`、`otto-skill`、`otto-memory`、`otto-plugin`、`otto-schedule` 的拆分合并后的结果）。
 - **未改动**：compaction 行为、摘要 prompt 文本、checkpoint 块格式、持久化的 compaction 记录、事件和 `otto.provider_call` 记录。`tool_definitions.jsonl` 的 md5 仍为 ed75c052d0fd529c1c2fab80b3639986。
 - **commit**：1a43fe7c（拆分和两个 crate 的 README、AGENTS），文档 commit 紧随其后。
+
+### 步骤 12 记录
+
+与方案不同或方案未写明的地方：
+
+- **`LAYERS` 的形状**：类型为 `&[(&str, &[&str])]`，每项是层名和该层的 crate 列表，顺序从下往上：`base`、`domain`、`agent`、`infra`、`capabilities`、`application`、`interfaces`。47 个参与分层的 crate 各出现在一层中。层的位置是它在数组中的下标。
+- **规则**：生产依赖（`[dependencies]`、`[build-dependencies]` 和 `[target.*]` 形式）指向同层或更低的层。同层内部的环由 Cargo 拒绝，测试不另查。dev-dependency 不检查。测试仍从根 `Cargo.toml` 的 `members` 取成员，检查每个成员恰好在一层，表中的每个 crate 都是成员。新增检查：同一 crate 在 `LAYERS` 中出现两次时失败。违反规则的消息写出 crate、依赖和两个层名，例如 `otto-fs` (layer `base`) depends on `otto-core` (layer `domain`)。
+- **`otto-faults` 的上界**：`FAULTS_MAX_DEPENDENCY_LAYER` 为 `"base"`。它只依赖 `otto-fs` 和 `otto-storage`，都在 base 层，所以 base 是现在成立的最低层。`FAULTS_FEATURES` 的规则不变。
+- **文档格式**：`architecture.md` 开头有一张汇总表，表头为 `| Layer | Crates |`，每层一行，第一列是层名（纯文本），第二列是 crate，写成反引号包围的 `otto-x`，用逗号分隔。测试逐行找到表头，跳过分隔行，读到第一个不以 `|` 开头的行为止，只取第二列中反引号内的文字。表头出现两次或没有时失败。层名、层的顺序和每层的 crate 集合必须与 `LAYERS` 相等。差异的消息写出 crate 名和所在层，例如 crate 在 `LAYERS` 中但不在文档表的该行。检查不覆盖各层小节中的 crate 列表，那些列表由编辑者与表保持一致。文档中的说明段落写明这张表受测试检查。
+- **新增和改写的测试**：解析器的单元测试（正常表、没有表、两张表、行格式错误），文档与 `LAYERS` 不一致的单元测试（缺少一个 crate、crate 在另一层、层名或顺序不同），同层边允许、上层边拒绝、crate 重复列出拒绝，以及 `otto-faults` 上界的单元测试。集成检查 `architecture_document_lists_the_layers_of_the_test` 读取真实文档。
+- **验证中的破坏检查**：在文档表中删除 `otto-herdr`，测试失败并指出该 crate 在 infra 层的 `LAYERS` 中但不在文档表的该行。给 `otto-fs` 加一条指向 `otto-core` 的依赖，测试失败并指出 base 层指向 domain 层的边。两处改动都已还原。
+- **方案中同层依赖列表与实际不同**：`otto-schedule` 的生产依赖是 `otto-approval` 和 `otto-tool`，不依赖 `otto-delivery`。`otto-cli` 直接依赖 `otto-tui`、`otto-acp` 和 `otto-http-server`，不直接依赖 `otto-http-client`。`otto-workspace` 依赖 `otto-fs` 和 `otto-random`。`architecture.md` 按 `cargo metadata` 的实际依赖写。
+- **`architecture.md`**：改写为从下往上：先是简介、规则和受检查的汇总表，然后"Package boundaries"下每层一节（crate、一句话职责、同层依赖），再是跨层规则、`otto-assembly` 和 `otto-controller` 的模块表，以及原有的 workspace、存储、核心契约、provider 重试和生命周期各节。旧文档中按旧编号层和旧 crate 名排列的依赖链被删除。原文档没有按层讲一个 turn 的流程，所以没有新增这一节。"Package boundaries"标题保留，各 crate 的 `AGENTS.md` 链接到它的锚点。
+- **`docs/code-organization.md`**：层表、层图和层号删除，"Rust layers"一节改为指向 `architecture.md` 的说明，路由表和各 crate 的归属说明保留，依赖方向测试一节改为命名层和"同层或更低层"。
+- **crate 数量**：根 `Cargo.toml` 的 `members` 有 48 个，其中 47 个在 `LAYERS` 中，`otto-faults` 是测试支持。与方案的数量一致。
+- **commit**：d8447d26（测试和 `architecture.md`，两者必须同时提交，否则文档一致性检查失败），文档 commit 紧随其后。
 
 ## 风险
 

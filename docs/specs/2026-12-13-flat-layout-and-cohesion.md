@@ -184,7 +184,7 @@
 | 步骤 | 内容 |
 |---|---|
 | 0 | 平铺：`crates/<分类>/otto-x` 移到 `crates/x`，只改路径，不改代码。已完成，commit 62c821ed |
-| 1 | `workspace` |
+| 1 | `workspace`。已完成，commit bedf6be8 |
 | 2 | `redact` |
 | 3 | otto-core 拆分：`turn-limits`、`model-catalog`、`transcript` |
 | 4 | otto-serve-protocol 拆分：`events`、`transcript-view`，sse 和 `McpServer` 移走 |
@@ -196,6 +196,18 @@
 | 10 | otto-cli 拆分 |
 | 11 | 两项调查，结果写回本文档 |
 | 12 | `LAYERS` 改为命名层，改写 `docs/development/architecture.md`，测试检查文档与 `LAYERS` 一致，更新各 README 和 `docs/code-organization.md` |
+
+### 步骤 1 记录
+
+与方案不同或方案未写明的地方：
+
+- **错误类型**：新建 `otto_workspace::Error`，有两个变体：`InvalidIdentity`（marker 无效，或与 `memory.workspace_ids` 冲突）和 `Other(String)`（其余失败，消息原样使用）。原因是原有函数返回的 `PiError` 有两种 kind（`Invalid` 和 `Other`），不全是 I/O 失败。`otto-session` 在 `fsops::workspace_error` 中把两个变体转换回 `PiError::invalid` 和 `PiError::other`，用户可见的错误文本和 kind 不变。`Workspace` 和 `refuse_git_read_only` 本来返回 `std::io::Error`，没有改动。
+- **`trusted_projects` 留在 otto-cli**：`admission.rs` 中的 `trusted_projects` 调用 `otto_config::parse` 读取配置文件，而 `workspace` 不依赖 `otto-config`。它只有 otto-cli 使用，移到 `crates/cli/src/serve/workspaces.rs`，函数体不变。`admit_workspace` 和 `canonicalize_workspace_roots` 随 `admission.rs` 移入 `workspace`。
+- **`super::write` 不是代码依赖**：`confined.rs` 中的 `super::write::write_file_atomic` 只出现在文档注释里，`write_file_atomic` 实际在 `otto-tool/src/write.rs`。该注释改为不带链接的文字，没有移动 `write`。
+- **模块名**：`session/src/workspace.rs` 移为 `otto_workspace::identity`，`workspace_path.rs` 移为 `otto_workspace::path`，`workspace/admission.rs` 移为 `otto_workspace::admission`。`otto-sandbox` 的 `workspace::confined` 和 `workspace::git_read_only` 移为 `otto_workspace::confined` 和 `otto_workspace::git_read_only`。`identity::session_key` 由 `pub(crate)` 改为 `pub`，供 `otto-session` 调用。
+- **依赖**：`otto-workspace` 依赖 `otto-fs`、`otto-random` 和外部 crate，不依赖 `otto-core`、`otto-session`、`otto-sandbox`、`otto-config`。`otto-session` 删除对 `otto-config` 的依赖，原先只有 `admission.rs` 中的 `trusted_projects` 使用它。
+- **层号**：`otto-workspace` 在当前编号表中为 2。`otto-session`、`otto-sandbox`、`otto-config-store` 都降为 3。第 4、5 层空出，步骤 12 重写 `LAYERS` 时处理。
+- **foundation 示例**：依赖改为 `otto-fs`、`otto-storage`、`otto-workspace`。`otto-core` 的依赖删除，因为示例代码从未直接使用它，只是通过 `otto_session::workspace_key` 返回的 `PiError` 间接引用。因此示例不再检查 `otto-core` 作为外部依赖的可用性。步骤 3 之后如需检查，应在示例中直接使用 `otto-core` 的类型。
 
 ## 风险
 

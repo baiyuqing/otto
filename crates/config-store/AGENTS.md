@@ -7,7 +7,7 @@ Otto's configuration files. The schema and parsing are in
 - Scope: default path, loading, layered sources and managed policy, executable
   trust and authorization digests, the backed-up compare-and-swap writer,
   `[sandbox]` table edits, and model change preview and commit.
-- Dependencies: `otto-config`, `otto-fs`, `otto-sandbox` (the confined
+- Dependencies: `otto-config`, `otto-fs`, `otto-random`, `otto-workspace` (the confined
   `Workspace` that reads project files) and external crates. Never depend on
   `otto-application` or a crate above it.
 - Callers import `otto_config_store::<item>`. Neither this crate nor its

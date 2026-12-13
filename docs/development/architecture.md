@@ -46,21 +46,27 @@
   depends on no workspace crate. Domain schemas and repositories stay in the
   domain modules of `otto-application`. `otto-application` and the crates above it import it as
   `otto_storage::...`; `otto-application` does not re-export it.
-- `otto-session` holds session files and workspace identity: the JSONL session
+- `otto-workspace` holds the identity of a workspace directory and its
+  file-access boundary: the confined `Workspace` and the `.git` read-only guard
+  (`confined`, `git_read_only`), the versioned identity marker with its move
+  history (`identity`), admission of a requested directory (`admission`) and
+  workspace path normalization and the identity lock (`path`). It depends on
+  `otto-fs` and `otto-random` only. Callers import `otto_workspace::...`; no
+  crate re-exports it.
+- `otto-session` holds session files: the JSONL session
   `Store`, its writer lease, prepared sessions, listing, fork, archive and
   delete, the `SessionRepository` contract with the POSIX implementation, the
-  `Origin` of a turn, `workspace` (identity marker, move history and
-  admission) and `failover` (the commit guard that enforces the lease at tool
-  calls, and the process-wide writer registry). It depends on `otto-config`, `otto-core`, `otto-fs`, `otto-process`,
-  `otto-random` and `otto-serve-protocol` (tests also on `otto-faults`) and never on `otto-application`; its `test-support`
+  `Origin` of a turn and `failover` (the commit guard that enforces the lease at tool
+  calls, and the process-wide writer registry). It depends on `otto-core`, `otto-fs`, `otto-process`,
+  `otto-random`, `otto-serve-protocol` and `otto-workspace` (tests also on `otto-faults`) and never on `otto-application`; its `test-support`
   feature adds test accessors. `otto-application` and the crates above it import it as
   `otto_session::...`; `otto-application` does not re-export it.
 - `otto-sandbox` restricts what tools and child processes can access: the
   Seatbelt driver, the unconfined driver, process-group control, environment
-  filtering, the read denylist and write scopes, and the confined `Workspace`
-  with the `.git` read-only guard (`workspace`). It depends on `otto-core`,
-  `otto-fs`, `otto-process` and `otto-session` (the read-only guard reads
-  `otto_session::workspace::READ_ONLY_PATHS`) and never on `otto-application`.
+  filtering, the read denylist and write scopes. It depends on `otto-core`,
+  `otto-fs`, `otto-process` and `otto-workspace` (the Seatbelt profile reads
+  `otto_workspace::identity::READ_ONLY_PATHS`) and never on `otto-session` or
+  `otto-application`.
   Editing the `[sandbox]` table of the configuration file is in `otto-config-store`
   (`sandbox_edit`). `otto-application` and the crates above it import it
   as `otto_sandbox::...`; `otto-application` does not re-export it.
@@ -68,7 +74,7 @@
   discovery with content-bound executable trust (`layered`), the
   compare-and-swap writer, the `[sandbox]` table edits (`sandbox_edit`) and the
   model change and model listing helpers. It depends on `otto-config`,
-  `otto-fs` and `otto-sandbox`, and never on `otto-application`. Callers import
+  `otto-fs`, `otto-random` and `otto-workspace`, and never on `otto-application`. Callers import
   `otto_config_store::...`; no crate re-exports it. Its `test-support` feature
   exposes `layered::set_trust`.
 - `otto-approval` holds the durable approval authority: `Service`, policy, the
@@ -80,7 +86,7 @@
   (`bash`, `read`, `write`, `edit`, `web`, `plan`, `goal` and the session and
   model tools), the project trust `Guard` and the approval tool adapters. It
   depends on `otto-approval`, `otto-config-store`, `otto-sandbox`,
-  `otto-provider`, `otto-session` and the lower crates. Callers import
+  `otto-provider`, `otto-session`, `otto-workspace` and the lower crates. Callers import
   `otto_tool::...`. Its `test-support` feature exposes `testutil` and test
   constructors of `BashTool`.
 - `otto-mcp` holds the MCP client: the JSON-RPC codec, the stdio and HTTP
@@ -113,8 +119,8 @@
 - `otto-delivery` holds cross-workspace delivery (receipts, worktree plan, the
   `start_delivery_task` tool) and scheduled delivery (`schedule`: time rules,
   the SQLite store, the `schedule` and timer tools, the worker). It depends on
-  `otto-tool`, `otto-approval`, `otto-sandbox`, `otto-session` and the lower
-  crates, and never on `otto-application`: the worker takes a `PromptRunner` and a
+  `otto-tool`, `otto-approval`, `otto-sandbox`, `otto-session`, `otto-workspace`
+  and the lower crates, and never on `otto-application`: the worker takes a `PromptRunner` and a
   `Sink`, and `Reminders` takes the session mailbox, from the caller. Callers
   import `otto_delivery::...` and `otto_delivery::schedule::...`. Its
   `test-support` feature exposes test-only helpers of `Reminders` and the
@@ -146,7 +152,10 @@
   the REPL) are separate packages. Dependencies are one-way:
   `otto-core` <- `otto-agent`, `otto-config`,
   `otto-agent` <- `otto-serve-protocol`,
-  `otto-config` and `otto-serve-protocol` and `otto-core` and `otto-fs` and `otto-process` <- `otto-session` <- `otto-sandbox` <- `otto-config-store` <- `otto-approval` <- `otto-tool` <- `otto-mcp`, `otto-delivery` <- `otto-extension` <- `otto-subagent` <- `otto-application`,
+  `otto-fs` and `otto-random` <- `otto-workspace`,
+  `otto-serve-protocol` and `otto-core` and `otto-fs` and `otto-process` and `otto-workspace` <- `otto-session`,
+  `otto-core` and `otto-fs` and `otto-process` and `otto-workspace` <- `otto-sandbox`,
+  `otto-config` and `otto-fs` and `otto-workspace` <- `otto-config-store` <- `otto-approval` <- `otto-tool` <- `otto-mcp`, `otto-delivery` <- `otto-extension` <- `otto-subagent` <- `otto-application`,
   `otto-agent` and `otto-core` and `otto-storage` <- `otto-usage` <- `otto-subagent`, `otto-application`,
   `otto-core` <- `otto-deadline` <- `otto-subagent`, `otto-application`,
   `otto-core` and `otto-fs` and `otto-random` <- `otto-log` <- `otto-application`,
@@ -165,8 +174,8 @@
   linking the CLI or starting a server. Use a Cargo `path` dependency on a
   checkout, or a `git` dependency pinned to a revision; these packages are
   not configured for registry publication. The [downstream example](../../examples/foundation-consumer/Cargo.toml)
-  has its own workspace and exercises `otto-core`, `otto-fs`, `otto-session`
-  and `otto-storage`. Run `make test-foundation-consumer`
+  has its own workspace and exercises `otto-fs`, `otto-storage`
+  and `otto-workspace`. Run `make test-foundation-consumer`
   from the repository root. This checks source-level reuse at this revision,
   not API stability across revisions.
 - The `otto-application` public API is what the frontend crates need. Widening an item
@@ -233,7 +242,7 @@ forgetting. See the
 
 ## Workspace ownership
 
-`otto_session::workspace` owns the versioned identity marker, initialized before session
+`otto_workspace::identity` owns the versioned identity marker, initialized before session
 lookup, including serve startup. A directory without a marker gets a new
 identity with a random session key; configured memory IDs are adopted once and
 conflicts fail.

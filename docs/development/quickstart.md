@@ -56,7 +56,7 @@ change crosses boundaries. The shortest routing rules are:
 - Pinned file operations belong in `otto-fs`, child process registry and process identity in `otto-process`, random bytes and hex identifiers in `otto-random`, outbound HTTP (TLS provider, SSE parser) in `otto-http-transport`, the process log in `otto-log` and Herdr reporting in `otto-herdr`. A module that exactly one crate calls lives in that crate.
 - SQL infrastructure belongs in `otto-storage`; domain schema and mappings stay
   with the domain owner.
-- Session files, leases and workspace identity belong in `otto-session`.
+- Session files and leases belong in `otto-session`. Workspace identity and the confined `Workspace` belong in `otto-workspace`.
 - Native services, tools, persistence adapters, sandboxing and runtime assembly
   belong in `otto-application`.
 - Terminal, HTTP, ACP and executable composition belong in their frontend crates:

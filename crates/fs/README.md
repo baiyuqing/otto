@@ -16,11 +16,11 @@ The submodule names (`posix`, `files`, `root`, `gopath`, `canonical`) are the fo
 ## Boundaries
 
 - No dependency on another Otto crate. A new item here must not name a session, workspace, tool or memory concept.
-- The confined `Workspace` of tools and the sandbox is in `otto-sandbox` (`src/workspace`): its read-only path check reads `otto_session::workspace::READ_ONLY_PATHS`, and `otto-session` depends on this crate, so moving it here would create a dependency cycle.
+- The confined `Workspace` of tools and the sandbox is in `otto-workspace` (`src/confined.rs`), which depends on this crate.
 
 ## Trace a change
 
-Start at `posix.rs` for a primitive and at `files.rs` for the driver contract, then follow callers in `otto-session` (session files, leases, workspace identity), `otto-log`, `otto-extension` (`plugin`, `skill`), `otto-delivery` (`schedule`) and `otto-config-store`. Fault doubles for the contracts are in `otto-faults` (`files`, `publish`).
+Start at `posix.rs` for a primitive and at `files.rs` for the driver contract, then follow callers in `otto-session` (session files, leases), `otto-workspace` (workspace identity, confined `Workspace`), `otto-log`, `otto-extension` (`plugin`, `skill`), `otto-delivery` (`schedule`) and `otto-config-store`. Fault doubles for the contracts are in `otto-faults` (`files`, `publish`).
 
 ## Verification
 

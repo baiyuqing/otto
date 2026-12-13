@@ -7,7 +7,7 @@
 - [`src/lib.rs`](src/lib.rs): the `Tool` trait, `ApprovalSpec`, the result helpers (`definition`, `error_result`, `text_result`, `preflight_error`), `empty_as_none` and the `testutil` helpers behind the `test-support` feature.
 - [`src/registry.rs`](src/registry.rs) and `src/registry/`: `Registry` (dispatch, approval binding, write-scope narrowing, `CallGuard` hook) and `MCP_NAME_PREFIX`.
 - [`src/bash.rs`](src/bash.rs) and `src/bash/`: the bash tool (sandboxed execution through `otto_sandbox`, review facts, read-access grants, `BashApprovals`).
-- [`src/read.rs`](src/read.rs), [`src/write.rs`](src/write.rs), [`src/edit.rs`](src/edit.rs) and `src/edit/`: the workspace-confined file tools. They resolve paths through `otto_sandbox::workspace::confined::Workspace`.
+- [`src/read.rs`](src/read.rs), [`src/write.rs`](src/write.rs), [`src/edit.rs`](src/edit.rs) and `src/edit/`: the workspace-confined file tools. They resolve paths through `otto_workspace::confined::Workspace`.
 - [`src/web/`](src/web/mod.rs): `web_fetch` and `web_search`.
 - [`src/models.rs`](src/models.rs), [`src/plan.rs`](src/plan.rs), [`src/goal.rs`](src/goal.rs), [`src/approval.rs`](src/approval.rs), [`src/session_info.rs`](src/session_info.rs): the remaining built-in tools.
 - [`src/project_guard.rs`](src/project_guard.rs): `Guard`, which rechecks project executable trust at every effect.
@@ -16,7 +16,7 @@
 ## Boundaries
 
 - Tools that belong to a feature stay in that feature: the MCP tool adapter in `otto-mcp`, the `skill` tool and the memory tools in `otto-extension` (`tool::skill`, `tool::memory_service`), the approval control tools in `otto-application` (`runtime::otto_tool`), the scheduling and delivery tools in `otto-delivery`, the sub-agent tools in `otto-subagent`, and the task control tools in `otto-application`.
-- Dependencies: `otto-core`, `otto-config`, `otto-config-store`, `otto-approval`, `otto-sandbox`, `otto-session`, `otto-provider`, `otto-fs`, `otto-http-transport`, `otto-random` and external crates (`reqwest`, `htmd`, `encoding_rs`, `url`, `regex`, `nix`). It never imports `otto-application`.
+- Dependencies: `otto-core`, `otto-config`, `otto-config-store`, `otto-approval`, `otto-sandbox`, `otto-session`, `otto-workspace`, `otto-provider`, `otto-fs`, `otto-http-transport`, `otto-random` and external crates (`reqwest`, `htmd`, `encoding_rs`, `url`, `regex`, `nix`). It never imports `otto-application`.
 - Dependents: `otto-application`, `otto-cli` and, in tests, `otto-http-server`.
 - The `test-support` feature exposes `testutil` and the test-only `BashTool::new`. It is off in shipped builds.
 

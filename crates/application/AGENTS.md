@@ -70,7 +70,7 @@ and [package contracts](../../docs/development/architecture.md#package-boundarie
   effects. Provider identity/credentials and security grants never come from
   project preference sources; each workspace resolves its own overlay.
 - Use `otto_fs` and workspace directory handles for confined/atomic operations;
-  the confined `Workspace` and the `.git` read-only list are `otto_sandbox::workspace`.
+  the confined `Workspace` and the `.git` read-only list are `otto_workspace`.
   Keep native session storage append-only and Pi-compatible.
 - Memory callers use `otto_extension::memory::client::Client` for the neutral service. Otto
   has no built-in memory store; memory comes only from a plugin. Tests inject

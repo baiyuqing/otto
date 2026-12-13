@@ -5,7 +5,7 @@ The [repository rules](../../AGENTS.md) apply. Use the
 [package contracts](../../docs/development/architecture.md#package-boundaries).
 
 - Scope: the Herdr integration, meaning the report protocol, the debounce of
-  `idle` and the pane metadata. Callers: `otto-app` starts the `Reporter`,
+  `idle` and the pane metadata. Callers: `otto-cli` starts the `Reporter`,
   `otto-application` feeds it.
 - Dependencies: `otto-agent`, `otto-core`, `serde_json` and `tokio`. This crate never imports
   `otto-application` or a crate above it.

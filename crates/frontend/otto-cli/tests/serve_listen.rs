@@ -119,7 +119,7 @@ async fn run_serve(
     let environment = fixture.environment.clone();
     let (mut out, mut err) = (stdout.clone(), stderr.clone());
     let handle = tokio::spawn(async move {
-        otto_app::run::run(
+        otto_cli::run::run(
             &args,
             Box::new(std::io::Cursor::new(Vec::new())),
             &mut out,
@@ -127,7 +127,7 @@ async fn run_serve(
             environment,
             false,
             &cancel,
-            &otto_app::terminate::Terminate::new(),
+            &otto_cli::terminate::Terminate::new(),
         )
         .await
     });

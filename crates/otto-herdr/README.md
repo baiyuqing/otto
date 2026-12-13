@@ -11,7 +11,7 @@
 
 - Inert unless Herdr started the process: without the three environment variables there is no socket, no task and no work. A missing socket or refused connection is dropped, so Otto behaves the same with and without Herdr.
 - Reports carry no prompt, tool argument, path (other than the session file path Herdr restores) or approval text.
-- `otto-app` creates the `Reporter` (`run/process/terminal.rs`). `otto-application` holds it in the session controller (`app/reporting.rs`, `app/prompt.rs`) and fills `SessionRef` and `Metadata`.
+- `otto-cli` creates the `Reporter` (`run/process/terminal.rs`). `otto-application` holds it in the session controller (`app/reporting.rs`, `app/prompt.rs`) and fills `SessionRef` and `Metadata`.
 
 ## Trace a change
 

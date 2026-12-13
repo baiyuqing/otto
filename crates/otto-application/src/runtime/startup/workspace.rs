@@ -10,7 +10,7 @@ use super::*;
 ///
 /// Reuses the startup sequence's pieces rather than duplicating them:
 /// `Workspace::new` and `resolve_mcp` resolve against `canonical_path`
-/// instead of the ones `otto_app::run` resolved for the startup workspace, then
+/// instead of the ones `otto_cli::run` resolved for the startup workspace, then
 /// `compose_workspace_sandbox` opens this workspace's own sandbox, elevated
 /// bash-approval executor, and `/sandbox reload` state the same way startup
 /// does for its own workspace — always elevating (`elevate: true`) since

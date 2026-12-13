@@ -16,7 +16,7 @@
 //!
 //! Errors: every failure is already-redacted text, matching
 //! [`Builder::redact_error`]. Callers that must distinguish a cause compare
-//! against the constants below, the way `otto_app::run` already compares
+//! against the constants below, the way `otto_cli::run` already compares
 //! [`crate::runtime::SESSION_OPERATION_UNAVAILABLE`].
 
 /// Add read-only identity to pending transcript calls from durable facts.
@@ -426,7 +426,7 @@ impl Drop for Admission<'_> {
 }
 
 impl Controller {
-    /// The composition-root constructor `otto_app::run` uses.
+    /// The composition-root constructor `otto_cli::run` uses.
     pub fn new(
         builder: Builder,
         dynamic_content: bool,

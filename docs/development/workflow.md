@@ -32,7 +32,7 @@ absent or cannot run, as in a nested sandbox. Before merging a sandbox change,
 run `make sandbox-acceptance` on macOS 26+ outside any sandbox. It sets
 `OTTO_REQUIRE_SEATBELT=1`, which makes every such skip a panic carrying the
 skip reason, and runs only the sandbox tests (all of `otto-sandbox`, and in `otto-application`
-`runtime::sandbox_`, and in `otto-tool` `bash::`, and the `otto-app` Seatbelt
+`runtime::sandbox_`, and in `otto-tool` `bash::`, and the `otto-cli` Seatbelt
 workspace-load test).
 
 Canonical targets (see root `Makefile`):
@@ -91,16 +91,16 @@ cargo test -p otto-fs
 cargo test -p otto-storage --lib
 cargo test -p otto-faults --lib
 cargo test -p otto-session
-cargo test -p otto-app --lib terminal::tui::
-cargo test -p otto-app --test tui_pty --test tui_attach_pty
+cargo test -p otto-cli --lib terminal::tui::
+cargo test -p otto-cli --test tui_pty --test tui_attach_pty
 ```
 
-Build the binary with `cargo build -p otto-app` (or `cargo build`). Tests of
+Build the binary with `cargo build -p otto-cli` (or `cargo build`). Tests of
 the lower and frontend crates run per crate: `cargo test -p otto-fs`, `cargo test -p otto-process`, `cargo test -p otto-http-transport`, `cargo test -p otto-log`, `cargo test -p otto-herdr`, `cargo test -p otto-storage`, `cargo test -p otto-faults`, `cargo test -p otto-session`,
 `cargo test -p otto-http-client`,
 `cargo test -p otto-http-server`,
-`cargo test -p otto-acp`, and `cargo test -p otto-app --test <name>` for a file
-in `crates/otto-app/tests/`. `cargo test -p otto-app --test crate_dependencies` checks the crate dependency direction (see [code organization](../code-organization.md#crate-dependency-direction-test)). The first `cargo test -p <crate>` after a
+`cargo test -p otto-acp`, and `cargo test -p otto-cli --test <name>` for a file
+in `crates/frontend/otto-cli/tests/`. `cargo test -p otto-cli --test crate_dependencies` checks the crate dependency direction (see [code organization](../code-organization.md#crate-dependency-direction-test)). The first `cargo test -p <crate>` after a
 `--workspace` build compiles a second set of dependency artifacts, because
 `-p` unifies Cargo features over fewer packages; both sets stay cached in
 `target/`. `make check-fast` therefore selects tests with `--workspace --lib
@@ -140,7 +140,7 @@ untracked, not ignored, code file in the worktree.
 
 ### ACP integration-test navigation
 
-`crates/otto-app/tests/acp_stdio.rs` and `acp_attach.rs` own the process/JSON-RPC
+`crates/frontend/otto-cli/tests/acp_stdio.rs` and `acp_attach.rs` own the process/JSON-RPC
 harnesses. Scenario modules under their matching directories cover protocol,
 approvals, commands, tasks and relay behavior. Add cases to the owning
 scenario module rather than duplicating harnesses.
@@ -198,8 +198,8 @@ Weeks start on Monday. Git and release tags retain the full history.
 `[workspace.package] version` in `Cargo.toml` is shared by `otto-application`, `otto-core`,
 `otto-fs`, `otto-process`, `otto-http-transport`, `otto-log`, `otto-herdr`,
 `otto-storage`, `otto-faults`, `otto-session`,
-`otto-http-client`, `otto-http-server`, `otto-acp` and `otto-app`; their `Cargo.lock` entries must match
-(covered by `crates/otto-app/tests/version.rs`).
+`otto-http-client`, `otto-http-server`, `otto-acp` and `otto-cli`; their `Cargo.lock` entries must match
+(covered by `crates/frontend/otto-cli/tests/version.rs`).
 Version changes belong **only in release PRs** via `make bump VERSION=X.Y.Z`,
 never feature/fix PRs. Versioning is patch-only in 0.x, even for incompatible
 changes; 1.0.0 is a maintainer decision.

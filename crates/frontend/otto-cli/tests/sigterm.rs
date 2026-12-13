@@ -59,7 +59,7 @@ fn spawn_otto(home: &Path, workspace: &Path, args: &[&str]) -> Child {
 }
 
 /// Spawns `otto serve`. Unlike `spawn_otto`, `serve` must be `argv[0]`
-/// (`otto_app::flags::parse_flags` only recognizes the subcommand there), so this
+/// (`otto_cli::flags::parse_flags` only recognizes the subcommand there), so this
 /// builds its own argument list instead of reusing `spawn_otto`'s fixed
 /// `--cwd`/`--sandbox` prefix.
 fn spawn_otto_serve(home: &Path, workspace: &Path, socket: &Path) -> Child {

@@ -2,7 +2,7 @@
 //! capture, layered configuration, the redaction boundary, storage, the
 //! workspace, the sandbox and the memory service.
 //!
-//! `otto_app::run` calls the phase functions in order, for every frontend, and
+//! `otto_cli::run` calls the phase functions in order, for every frontend, and
 //! keeps its own steps between them (flag-specific checks, session resume,
 //! frontend selection). `fixtures::runtime_session` runs the same phases
 //! straight through for tests. Every warning goes to the `stderr` writer at

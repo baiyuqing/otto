@@ -15,7 +15,7 @@ fn cli_management_requires_no_provider_and_reports_configuration() {
     let mut out = Vec::new();
     let mut err = Vec::new();
     let run = |args: Vec<String>, out: &mut Vec<u8>, err: &mut Vec<u8>| {
-        otto_app::plugin::run(&args, out, err, &f.env())
+        otto_cli::plugin::run(&args, out, err, &f.env())
     };
     assert_eq!(
         run(
@@ -53,7 +53,7 @@ async fn plugin_oauth_logout_accepts_logical_identity_without_network() {
     .unwrap();
     let mut out = Vec::new();
     let mut err = Vec::new();
-    let code = otto_app::mcp::run(
+    let code = otto_cli::mcp::run(
         &["logout".into(), "example:remote".into()],
         &mut out,
         &mut err,
@@ -71,7 +71,7 @@ async fn plugin_dispatch_runs_before_provider_configuration() {
     let path = f.package("example");
     let mut out = Vec::new();
     let mut err = Vec::new();
-    let code = otto_app::run::run(
+    let code = otto_cli::run::run(
         &[
             "plugin".into(),
             "install".into(),
@@ -83,7 +83,7 @@ async fn plugin_dispatch_runs_before_provider_configuration() {
         vec![format!("HOME={}", f.home.path().display()).into_bytes()],
         false,
         &CancellationToken::new(),
-        &otto_app::terminate::Terminate::new(),
+        &otto_cli::terminate::Terminate::new(),
     )
     .await;
     assert_eq!(code, 0, "{}", String::from_utf8_lossy(&err));
@@ -101,7 +101,7 @@ fn trust_disclosure_lists_the_memory_command_of_a_memory_only_package() {
     let (mut out, mut err) = (Vec::new(), Vec::new());
     let args = vec!["trust".to_string(), "mem".to_string()];
     assert_eq!(
-        otto_app::plugin::run(&args, &mut out, &mut err, &f.env()),
+        otto_cli::plugin::run(&args, &mut out, &mut err, &f.env()),
         0
     );
     let out = String::from_utf8(out).unwrap();

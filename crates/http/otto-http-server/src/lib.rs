@@ -424,7 +424,7 @@ impl Server {
     /// Runs a SIGTERM migration across every open session: cancels each
     /// session's in-flight turn or compaction the same way [`Self::close`]
     /// does, then runs [`Controller::migrate`] on each. Called by
-    /// `otto_app::serve::run` after [`Self::cancel_token`] was cancelled and
+    /// `otto_cli::serve::run` after [`Self::cancel_token`] was cancelled and
     /// before [`Self::close`]; unlike `close`, this neither removes a
     /// session from the registry nor closes a controller, so the caller's
     /// own `close` still runs the normal shutdown right after this returns.

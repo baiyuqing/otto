@@ -1,7 +1,7 @@
 //! PTY smoke test for the terminal frontend (`--ui tui`). The test opens a
 //! real PTY and spawns the built `otto` binary against the same scripted
 //! loopback server the other binary tests use (see
-//! `crates/otto-app/tests/binary_harness`), because there is no way to hand an external
+//! `crates/frontend/otto-cli/tests/binary_harness`), because there is no way to hand an external
 //! integration test a fake `otto_application::app::Controller`.
 //!
 //! ## Why the screen scraper is small
@@ -39,7 +39,7 @@ use binary_harness::pty::{
 use otto_application::fixtures::scripted_provider;
 
 /// The end of the composer action hint while a turn runs (`composer_title` in
-/// `crates/otto-app/src/terminal/tui/render.rs`): "Enter no action · Esc cancels
+/// `crates/frontend/otto-cli/src/terminal/tui/render.rs`): "Enter no action · Esc cancels
 /// turn". Match it on the parsed screen only. The terminal backend writes
 /// only the cells that changed, so the raw bytes of a busy frame drawn over
 /// an idle one hold fragments of the text separated by cursor movements.

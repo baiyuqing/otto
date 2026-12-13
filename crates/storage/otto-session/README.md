@@ -10,7 +10,7 @@
 - [`src/lease.rs`](src/lease.rs) and [`src/event_log.rs`](src/event_log.rs) implement writer leasing and per-turn event logging; supporting modules are in `src/lease/` and `src/event_log/`.
 - [`src/failover.rs`](src/failover.rs) and `src/failover/` hold the commit guard (`CommitGuard`, an `otto_core::tool::CallGuard` that refuses a tool call once the lease is lost and syncs the workspace after a call with effects) and the process-wide writer registry (`failover::ownership`) that signal handling reads.
 - [`src/workspace.rs`](src/workspace.rs) and `src/workspace/` manage workspace identity admission and move history.
-- [`src/encrypted.rs`](src/encrypted.rs) and `src/encrypted/` implement a default-off, developer-only encrypted-record draft. The codec is memory-only; its nested `journal` adapter alone performs pinned-filesystem I/O. Only the local TUI, REPL and `--prompt` in `otto-app` select this implementation, through `PassphraseSessionRepository`, when `OTTO_TRANSCRIPT_KEY` is set; no server or remote frontend does.
+- [`src/encrypted.rs`](src/encrypted.rs) and `src/encrypted/` implement a default-off, developer-only encrypted-record draft. The codec is memory-only; its nested `journal` adapter alone performs pinned-filesystem I/O. Only the local TUI, REPL and `--prompt` in `otto-cli` select this implementation, through `PassphraseSessionRepository`, when `OTTO_TRANSCRIPT_KEY` is set; no server or remote frontend does.
 
 Dependencies are `otto-config`, `otto-core`, `otto-fs`, `otto-process` and `otto-serve-protocol` (the turn event log reads `WireEvent`); `otto-application` imports this crate as `otto_session::...` without re-exporting it. Do not add provider, runtime, SQL, or `otto-application` dependencies here. Filesystem access uses `otto_fs`. Session history is append-only and compatible; the disk layout and lease files are shared across Otto processes. Read [`AGENTS.md`](AGENTS.md) before changing these contracts.
 
@@ -65,7 +65,7 @@ transcript identity from the caller; sidecars and the sub-agent directory use th
 session stem from `transcript_stem_path` / `transcript_sidecar_path`, which is
 `<id>` for both suffixes. Custom data is read without the journal lock, so a
 transcript its writer holds open can be read. The local TUI, REPL and `--prompt`
-in `otto-app` select this repository when `OTTO_TRANSCRIPT_KEY` is set.
+in `otto-cli` select this repository when `OTTO_TRANSCRIPT_KEY` is set.
 Activating a prepared transcript runs the plaintext open-time recovery
 (`Store::recover`): dangling tool calls are repaired, or left for replay when
 the caller's `with_replayable` function accepts all of them, and a `Recovery`

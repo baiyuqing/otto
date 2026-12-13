@@ -184,7 +184,7 @@ fn fixtures_prove_forbidden_edges_are_detected() {
     );
     assert!(
         !production_violations(
-            "otto-app",
+            "otto-cli",
             Path::new("fixtures/a.rs"),
             "use otto_faults::http;"
         )

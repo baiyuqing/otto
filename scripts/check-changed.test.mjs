@@ -63,17 +63,17 @@ test('otto-core change selects full tests, not --lib', () => {
 });
 
 test('top-level integration test files map to --test', () => {
-  const { steps } = plan(['crates/otto-application/tests/b.rs', 'crates/otto-app/tests/a.rs']);
+  const { steps } = plan(['crates/otto-application/tests/b.rs', 'crates/frontend/otto-cli/tests/a.rs']);
   assert.deepEqual(steps, [FMT, CLIPPY, 'cargo test --workspace --test a --test b']);
 });
 
 test('modules of the frontend crates map to --lib filters by module name', () => {
-  const { steps } = plan(['crates/http/otto-http-server/src/turn_routes.rs', 'crates/frontend/otto-acp/src/stdio/x.rs', 'crates/otto-app/src/run/attach.rs']);
+  const { steps } = plan(['crates/http/otto-http-server/src/turn_routes.rs', 'crates/frontend/otto-acp/src/stdio/x.rs', 'crates/frontend/otto-cli/src/run/attach.rs']);
   assert.deepEqual(steps, [FMT, CLIPPY, 'cargo test --workspace --lib -- run:: stdio:: turn_routes::']);
 });
 
-test('terminal modules of otto-app map to one --lib filter and otto-http-client selects full tests', () => {
-  const { steps } = plan(['crates/otto-app/src/terminal/tui/app.rs', 'crates/otto-app/src/terminal/cli/repl.rs']);
+test('terminal modules of otto-cli map to one --lib filter and otto-http-client selects full tests', () => {
+  const { steps } = plan(['crates/frontend/otto-cli/src/terminal/tui/app.rs', 'crates/frontend/otto-cli/src/terminal/cli/repl.rs']);
   assert.deepEqual(steps, [FMT, CLIPPY, 'cargo test --workspace --lib -- terminal::']);
   assert.ok(plan(['crates/http/otto-http-client/src/sessions.rs']).steps.includes(FULL));
 });
@@ -109,7 +109,7 @@ test('test support directories and crate entry files select full tests', () => {
   for (const p of [
     'crates/otto-application/tests/binary_harness/mod.rs',
     'crates/otto-application/tests/fixtures/x.json',
-    'crates/otto-app/tests/acp_attach/commands.rs',
+    'crates/frontend/otto-cli/tests/acp_attach/commands.rs',
     'crates/otto-application/src/fixtures.rs',
     'crates/otto-application/src/fixtures/scripted_provider.rs',
     'crates/otto-application/src/lib.rs',
@@ -117,7 +117,7 @@ test('test support directories and crate entry files select full tests', () => {
     'crates/otto-application/Cargo.toml',
     'crates/http/otto-http-server/src/lib.rs',
     'crates/frontend/otto-acp/Cargo.toml',
-    'crates/otto-app/src/main.rs',
+    'crates/frontend/otto-cli/src/main.rs',
     'testdata/x.json',
     'crates/other/src/a.rs',
   ]) {
@@ -181,7 +181,7 @@ test('only acceptance directory inputs select the native acceptance gate', () =>
 
 test('broad workspace and otto-session paths retain feature gates without native acceptance', () => {
   for (const path of ['Cargo.toml', 'Cargo.lock', 'rust-toolchain.toml', 'testdata/x.json',
-    'crates/otto-core/src/x.rs', 'crates/otto-application/src/fixtures.rs', 'crates/otto-app/src/main.rs',
+    'crates/otto-core/src/x.rs', 'crates/otto-application/src/fixtures.rs', 'crates/frontend/otto-cli/src/main.rs',
     'crates/storage/otto-session/Cargo.toml']) {
     const { steps, unchecked } = plan([path]);
     assert.ok(steps.includes(FULL), path);
@@ -201,7 +201,7 @@ test('license check runs for manifests and lock files only', () => {
 });
 
 test('mixed change keeps the documented order and acceptance follows only its inputs', () => {
-  const { steps } = plan(['scripts/a.mjs', 'chat-connector/a.go', 'crates/otto-app/src/a.rs']);
+  const { steps } = plan(['scripts/a.mjs', 'chat-connector/a.go', 'crates/frontend/otto-cli/src/a.rs']);
   assert.deepEqual(steps, [FMT, CLIPPY, 'cargo test --workspace --lib -- a::', 'make connect-check', 'make scripts-test']);
 
   const accepted = plan(['crates/otto-core/src/lib.rs', 'scripts/keychain-acceptance/test_build.py']);
@@ -218,7 +218,7 @@ test('every tests/*.rs file of the lib crates maps to --test <name>', () => {
     'otto-application', 'otto-config-store', 'otto-deadline', 'otto-approval', 'otto-tool', 'otto-mcp', 'otto-extension', 'otto-delivery', 'otto-subagent',
     'otto-fs', 'otto-process', 'otto-sandbox', 'otto-provider',
     'otto-http-transport', 'otto-log', 'otto-herdr', 'otto-storage', 'otto-usage', 'otto-faults',
-    'otto-session', 'otto-http-server', 'otto-acp', 'otto-app',
+    'otto-session', 'otto-http-server', 'otto-acp', 'otto-cli',
   ]) {
     const member = members.find((m) => m.split('/').at(-1) === crate);
     if (!member) continue;

@@ -70,7 +70,7 @@ export const FILES = [
       'otto-application', 'otto-core', 'otto-agent', 'otto-config', 'otto-config-store', 'otto-deadline', 'otto-approval', 'otto-tool', 'otto-mcp', 'otto-extension', 'otto-delivery', 'otto-subagent',
       'otto-fs', 'otto-process', 'otto-sandbox',
       'otto-provider', 'otto-http-transport', 'otto-log', 'otto-herdr', 'otto-storage', 'otto-usage', 'otto-faults', 'otto-session', 'otto-serve-protocol',
-      'otto-http-client', 'otto-http-server', 'otto-acp', 'otto-app',
+      'otto-http-client', 'otto-http-server', 'otto-acp', 'otto-cli',
     ], v),
   ],
 ];

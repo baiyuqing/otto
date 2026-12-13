@@ -13,7 +13,7 @@
 ## Boundaries
 
 - Dependencies: `otto-tool` (the `Tool` trait), `otto-mcp` (plugin MCP servers), `otto-config-store`, `otto-config`, `otto-core`, `otto-agent`, `otto-fs`, `otto-log`, `otto-sandbox`, `otto-session` and external crates. It never imports `otto-application`.
-- Dependents: `otto-application`, `otto-app`, `otto-http-server`.
+- Dependents: `otto-application`, `otto-cli`, `otto-http-server`.
 - The runtime composition that connects plugin MCP servers (`Builder::connect_mcp`), binds the memory service to a session and builds the tool set per session is in `otto-application` (`runtime::wiring`, `runtime::builder`). Tests that need that composition are there, for example `runtime/wiring/plugin_runtime_tests.rs`.
 - Memory and skill files are untrusted input. Skill and plugin paths are read through the pinned filesystem operations of `otto-fs`.
 

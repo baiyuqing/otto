@@ -55,7 +55,7 @@ fn fail(stderr: &mut (dyn Write + Send), message: &str) -> i32 {
 
 // ---- the command ----
 
-/// What [`run`] needs from `otto_app::run`'s composition root.
+/// What [`run`] needs from `otto_cli::run`'s composition root.
 pub struct ServeOptions<'a> {
     pub builder: Builder,
     pub runtime: Runtime,

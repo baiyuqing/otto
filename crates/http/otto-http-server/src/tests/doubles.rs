@@ -283,7 +283,7 @@ impl otto_tool::Tool for ElevatedBash {
 
 /// A fake, in-memory workspace registry for `/v1/workspaces` tests. Real
 /// admission and the real load-once registry mutex live in
-/// `otto_app::serve::Workspaces` and its own tests; this only exercises the
+/// `otto_cli::serve::Workspaces` and its own tests; this only exercises the
 /// `Factory`/route wiring, so admission here is a plain allowlist rather
 /// than a filesystem check.
 pub(super) struct FakeWorkspaces {

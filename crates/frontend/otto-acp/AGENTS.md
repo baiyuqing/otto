@@ -9,9 +9,9 @@ The [repository rules](../../../AGENTS.md) apply. Use the
 - Dependencies are one-way: `otto-core` <- `otto-application` <- `otto-http-server`, and
   `otto-application` <- `otto-http-client`, both <- `otto-acp`. This crate imports `otto-application`,
   `otto-http-server`, `otto-http-client`, `otto-core`, `otto-agent`, `otto-config` and
-  `otto-serve-protocol`. It never imports `otto-app`.
+  `otto-serve-protocol`. It never imports `otto-cli`.
   Command-line parsing and process lifecycle belong
-  in `otto-app`.
+  in `otto-cli`.
 - Session lifecycle, approvals, task control and notices come from
   `otto_application::app`; the attach relay talks to `otto serve` through `otto_http_client`.
   Do not reimplement them here.
@@ -20,7 +20,7 @@ The [repository rules](../../../AGENTS.md) apply. Use the
   the `test-support` dev-dependency.
 - A test-only item in `otto-application` that this crate needs is public and gated
   `#[cfg(any(test, feature = "test-support"))]`.
-- The stdio and attach process tests are in `crates/otto-app/tests/`
+- The stdio and attach process tests are in `crates/frontend/otto-cli/tests/`
   (`acp_stdio`, `acp_attach`); add cases to the scenario module that owns
   them.
 - `chat-connector/` is an independent Go ACP client and links no code from

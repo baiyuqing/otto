@@ -4,7 +4,7 @@
 
 ## Scope and entry points
 
-- [`src/child_fence.rs`](src/child_fence.rs): `Children` (one process-wide registry from `Children::global`), `Children::register` returning a `Registration`, and `kill_all` / `kill_all_without_blocking`. `otto-session` kills the registered children when a lease watchdog fences the process, and `otto_app::panic_cleanup` kills them under `panic = "abort"`. `otto-application` registers sandbox and MCP children.
+- [`src/child_fence.rs`](src/child_fence.rs): `Children` (one process-wide registry from `Children::global`), `Children::register` returning a `Registration`, and `kill_all` / `kill_all_without_blocking`. `otto-session` kills the registered children when a lease watchdog fences the process, and `otto_cli::panic_cleanup` kills them under `panic = "abort"`. `otto-application` registers sandbox and MCP children.
 - [`src/process_identity.rs`](src/process_identity.rs): `current_process`, `process_matches` and `os_process_start_time`, used for ownership claims and for task records of an interrupted process.
 - [`src/lib.rs`](src/lib.rs): the two `pub mod` declarations. Callers import `otto_process::child_fence::...` and `otto_process::process_identity::...`.
 

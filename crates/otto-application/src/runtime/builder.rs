@@ -450,11 +450,11 @@ impl std::ops::Deref for Builder {
 
 impl Builder {
     /// Assembles the workspace-scoped half of the composition root over an
-    /// already-built [`Shared`]. `otto_app::run` calls this once per process, for
+    /// already-built [`Shared`]. `otto_cli::run` calls this once per process, for
     /// the TUI, REPL, and serve alike.
     ///
     /// ponytail: `workspace` and `mcp` are passed in already resolved rather
-    /// than resolved here, because `otto_app::run` resolves them at specific
+    /// than resolved here, because `otto_cli::run` resolves them at specific
     /// points in its startup sequence to keep today's error-reporting order
     /// (the workspace lease happens before the archive/resume paths that
     /// never use it; mcp resolution happens before the usage and
@@ -508,7 +508,7 @@ impl Builder {
     /// Mutable access to this `Builder`'s `Shared`, valid only while it is
     /// still uniquely owned. Startup uses this to fill in the memory
     /// service, its user scope, and the recall limits once they are resolved
-    /// (`otto_app::run`), before any second workspace clones the `Arc`; test
+    /// (`otto_cli::run`), before any second workspace clones the `Arc`; test
     /// fixtures use it the same way, to tweak a field on a freshly built
     /// `Shared` before use. Once a workspace load clones `shared`, this
     /// panics rather than letting one `Builder` silently rewrite state every

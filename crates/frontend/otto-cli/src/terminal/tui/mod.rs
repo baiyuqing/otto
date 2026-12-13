@@ -1,6 +1,6 @@
 //! The terminal frontend (ratatui + crossterm).
 //!
-//! [`run`] is the entry point `otto_app::run` dispatches to for `--ui tui` (or `--ui
+//! [`run`] is the entry point `otto_cli::run` dispatches to for `--ui tui` (or `--ui
 //! auto` on a terminal). It owns the alternate screen / raw mode lifecycle,
 //! reads keys on a background task the way `cli::repl`'s `spawn_reader` reads
 //! lines, and drives `app::App` against the same [`Controller`] the REPL

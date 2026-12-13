@@ -60,8 +60,8 @@ change crosses boundaries. The shortest routing rules are:
 - Native services, tools, persistence adapters, sandboxing and runtime assembly
   belong in `otto-application`.
 - Terminal, HTTP, ACP and executable composition belong in their frontend crates:
-  `otto-http-server`, `otto-acp` and `otto-app` (which includes the terminal
-  frontend in `otto_app::terminal`).
+  `otto-http-server`, `otto-acp` and `otto-cli` (which includes the terminal
+  frontend in `otto_cli::terminal`).
 - Test fault doubles belong in `otto-faults`, never in shipped production code.
 
 When behavior appears in several frontends, first look for a shared contract or
@@ -91,11 +91,11 @@ Run the cheapest useful checks while editing:
 
 ```bash
 # Compile the executable and its dependency graph
-cargo build -p otto-app
+cargo build -p otto-cli
 
 # Run one crate, integration target, or module
 cargo test -p otto-session
-cargo test -p otto-app --test version
+cargo test -p otto-cli --test version
 cargo test -p otto-approval
 
 # Format Rust after edits

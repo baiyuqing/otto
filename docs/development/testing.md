@@ -54,7 +54,7 @@ which also links `otto-faults`; `otto-application` and the frontend crates also 
 `otto-faults` as a dev-dependency where their tests use it. The crate's self dev-dependency enables it, together
 with `test-support` (`otto_application::fixtures`: offline configuration, controllers on
 temporary directories and the scripted provider server), for the integration
-tests. `otto-http-client`, `otto-http-server`, `otto-acp` and `otto-app` enable both features through
+tests. `otto-http-client`, `otto-http-server`, `otto-acp` and `otto-cli` enable both features through
 a dev-dependency on `otto-application`. The `test-support` feature of `otto-application` also enables the
 `test-support` feature of `otto-session` (`Lease::for_test`, `Store::hold_state_for_test`), of `otto-sandbox` (`skip_seatbelt_test`) and of `otto-provider` (`with_model_idle_timeout`, `with_test_read_timeout`). `crates/otto-application/tests/faults_boundary.rs` guards
 production references in every crate (`otto_application::faults` and `otto_faults`) and

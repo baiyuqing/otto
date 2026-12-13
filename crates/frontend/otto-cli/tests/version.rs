@@ -122,7 +122,7 @@ fn release_version_is_consistent_across_files() {
         "otto-http-client",
         "otto-http-server",
         "otto-acp",
-        "otto-app",
+        "otto-cli",
     ] {
         found.push((
             format!("Cargo.lock ({package})"),

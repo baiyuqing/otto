@@ -85,9 +85,9 @@ release-tag: ## tag origin/main with the Cargo.toml version, push the tag and cr
 	node scripts/release.mjs tag
 
 test-tui: ## run only the TUI PTY tests, local and --attach (rust-test runs them too)
-	cargo test -p otto-app --test tui_pty --test tui_attach_pty
+	cargo test -p otto-cli --test tui_pty --test tui_attach_pty
 
-# `cargo test --workspace --no-run` rather than `cargo build -p otto-app`: both
+# `cargo test --workspace --no-run` rather than `cargo build -p otto-cli`: both
 # leave target/debug/otto, but only this one resolves the same features as
 # rust-test, so in a gate it reuses that build instead of compiling the whole
 # dependency tree and otto again (a `cargo build` leaves dev-dependency
@@ -117,7 +117,7 @@ sandbox-acceptance: ## macOS 26+ outside any sandbox: sandbox tests, failing ins
 	OTTO_REQUIRE_SEATBELT=1 cargo test -p otto-sandbox --lib
 	OTTO_REQUIRE_SEATBELT=1 cargo test -p otto-application --lib runtime::sandbox_
 	OTTO_REQUIRE_SEATBELT=1 cargo test -p otto-tool --lib bash::
-	OTTO_REQUIRE_SEATBELT=1 cargo test -p otto-app --lib load_workspace_seatbelt
+	OTTO_REQUIRE_SEATBELT=1 cargo test -p otto-cli --lib load_workspace_seatbelt
 
 check-linux: code-limits rust-fmt rust-lint lint-encrypted-sessions rust-test test-encrypted-sessions connect-check scripts-test test-keychain-acceptance license-check ## Linux gate (code limits included): no Seatbelt, so no sandbox conformance
 	@git diff --check || { echo "git diff --check failed"; exit 1; }

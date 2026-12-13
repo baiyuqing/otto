@@ -1,5 +1,5 @@
 [package]
-name = "otto-app"
+name = "otto-cli"
 edition.workspace = true
 version.workspace = true
 license.workspace = true
@@ -12,11 +12,11 @@ workspace = true
 default = ["env-encrypted-transcripts"]
 env-encrypted-transcripts = ["otto-session/draft-encrypted-sessions"]
 
-# The shipped binary keeps the name `otto`; the package name is `otto-app`.
+# The shipped binary keeps the name `otto`; the package name is `otto-cli`.
 [[bin]]
 name = "otto"
 path = "src/main.rs"
-# The binary has no API to document; the library crate `otto_app` documents it.
+# The binary has no API to document; the library crate `otto_cli` documents it.
 doc = false
 
 [dependencies]

@@ -10,7 +10,7 @@ The [repository rules](../../../AGENTS.md) apply. Use the
 - Dependencies are one-way: `otto-core` <- `otto-application` <- `otto-http-server`. This
   crate imports `otto-application`, `otto-core`, `otto-agent`, `otto-config` and
   `otto-serve-protocol` only. It never imports `otto-acp` or
-  `otto-app`. Process startup and flags belong in `otto-app`.
+  `otto-cli`. Process startup and flags belong in `otto-cli`.
 - Behavior shared with other frontends belongs in `otto_application::app`, not here. If
   this crate needs an `otto-application` item that is `pub(crate)`, widen it to `pub`;
   do not copy domain behavior.
@@ -22,5 +22,5 @@ The [repository rules](../../../AGENTS.md) apply. Use the
   provider doubles or temporary controllers here.
 - A test-only item in `otto-application` that this crate needs is public and gated
   `#[cfg(any(test, feature = "test-support"))]`.
-- The process-level `otto serve` tests are in `crates/otto-app/tests/`
+- The process-level `otto serve` tests are in `crates/frontend/otto-cli/tests/`
   (`serve_listen`).

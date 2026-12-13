@@ -1,6 +1,6 @@
-# `otto-app` contributor guide
+# `otto-cli` contributor guide
 
-`otto-app` composes the workspace into the `otto` executable. It owns process startup, command-line parsing and dispatch, command-specific orchestration, shutdown, and the terminal frontend in `otto_app::terminal` (full-screen TUI, line REPL, login flows, REPL slash commands). It is the top-level binary boundary, not the home for runtime, HTTP, or ACP behavior. The binary is `src/main.rs`, the library's composition root is `otto_app::run` in `src/run.rs`, and the terminal frontend presents and routes user interaction while shared runtime and domain behavior stays in `otto-application`.
+`otto-cli` composes the workspace into the `otto` executable. It owns process startup, command-line parsing and dispatch, command-specific orchestration, shutdown, and the terminal frontend in `otto_cli::terminal` (full-screen TUI, line REPL, login flows, REPL slash commands). It is the top-level binary boundary, not the home for runtime, HTTP, or ACP behavior. The binary is `src/main.rs`, the library's composition root is `otto_cli::run` in `src/run.rs`, and the terminal frontend presents and routes user interaction while shared runtime and domain behavior stays in `otto-application`.
 
 ## Boundaries
 
@@ -24,7 +24,7 @@ This crate is the last workspace dependency layer. It composes `otto-application
 
 For a user action in the terminal, trace terminal input → interaction/app state → backend or `otto-application` controller → events/state → presenter/rendering. For attach mode, follow the backend into the attach transport and then back into the same UI interaction/render path.
 
-For process-level behavior, a useful trace is `main` → `run` → flag/command dispatch → the owning crate's API → exit/diagnostic handling. Integration tests can be run individually with `cargo test -p otto-app --test <name>`.
+For process-level behavior, a useful trace is `main` → `run` → flag/command dispatch → the owning crate's API → exit/diagnostic handling. Integration tests can be run individually with `cargo test -p otto-cli --test <name>`.
 
 With the default `env-encrypted-transcripts` feature, `main.rs` removes
 `OTTO_TRANSCRIPT_KEY` from the process environment before any thread starts and
@@ -60,6 +60,6 @@ No new runtime configuration, dependencies, persistence format or backend API.
 
 ## Verification
 
-Run `cargo test -p otto-app` for this crate, or focus a test target such as `cargo test -p otto-app --test binary_e2e`. For the terminal frontend, run `cargo test -p otto-app --lib` for the unit tests, `cargo test -p otto-app --test tui_boundary` for the dependency boundary, and use the focused test module nearest a changed interaction, presenter, or renderer before broader verification. Build with `cargo build -p otto-app`. Real-terminal coverage is `cargo test -p otto-app --test tui_pty` and `cargo test -p otto-app --test tui_attach_pty`, or `make test-tui` for both.
+Run `cargo test -p otto-cli` for this crate, or focus a test target such as `cargo test -p otto-cli --test binary_e2e`. For the terminal frontend, run `cargo test -p otto-cli --lib` for the unit tests, `cargo test -p otto-cli --test tui_boundary` for the dependency boundary, and use the focused test module nearest a changed interaction, presenter, or renderer before broader verification. Build with `cargo build -p otto-cli`. Real-terminal coverage is `cargo test -p otto-cli --test tui_pty` and `cargo test -p otto-cli --test tui_attach_pty`, or `make test-tui` for both.
 
 When changing CLI or terminal frontend behavior, update this guide and any affected canonical docs, schemas, tests, or command descriptions in the same PR. Keep binary-facing behavior and feature defaults aligned with the manifest and tests.

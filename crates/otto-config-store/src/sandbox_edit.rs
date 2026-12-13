@@ -3,7 +3,7 @@
 //! `/sandbox exclude` and the bash read-path approval.
 //!
 //! The interactive `otto sandbox setup` command, which writes the same table
-//! from the terminal, stays in `otto_app::sandbox_setup` and shares
+//! from the terminal, stays in `otto_cli::sandbox_setup` and shares
 //! [`quote`] from here.
 
 use std::path::{Path, PathBuf};

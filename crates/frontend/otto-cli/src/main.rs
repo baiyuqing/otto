@@ -1,10 +1,10 @@
 //! Otto command line entry point.
 //!
-//! Everything the process does lives in `otto_app::run`, which takes its
+//! Everything the process does lives in `otto_cli::run`, which takes its
 //! stdio, environment and terminal state as arguments so the whole startup
 //! path is reachable from tests. This file only binds those arguments to
 //! real process state, turns SIGINT into one cancellation, and decides what
-//! SIGTERM does through `otto_app::terminate::Terminate` (cancel and
+//! SIGTERM does through `otto_cli::terminate::Terminate` (cancel and
 //! migrate, cancel and exit, or die by the signal; see that module).
 
 use std::io::IsTerminal;
@@ -12,17 +12,17 @@ use std::os::unix::ffi::OsStrExt;
 
 use tokio_util::sync::CancellationToken;
 
-use otto_app::terminate::{Action, Terminate, die_by_sigterm};
+use otto_cli::terminate::{Action, Terminate, die_by_sigterm};
 
 fn main() -> std::process::ExitCode {
     // SAFETY: main has not started any threads or children.
     #[cfg(feature = "env-encrypted-transcripts")]
     #[allow(unsafe_code)] // This call runs before the runtime starts.
-    let passphrase = unsafe { otto_app::run::encrypted::take() };
+    let passphrase = unsafe { otto_cli::run::encrypted::take() };
     #[cfg(not(feature = "env-encrypted-transcripts"))]
     let passphrase = None;
     if !cfg!(feature = "env-encrypted-transcripts")
-        && std::env::var_os(otto_app::run::encrypted::ENV).is_some()
+        && std::env::var_os(otto_cli::run::encrypted::ENV).is_some()
     {
         eprintln!(
             "otto: transcript encryption is not available in this build; refusing to write plaintext"
@@ -30,9 +30,9 @@ fn main() -> std::process::ExitCode {
         return std::process::ExitCode::from(1);
     }
     // First, while the process has one thread: no child may inherit the token.
-    otto_app::resume_token::capture();
+    otto_cli::resume_token::capture();
     // Release builds abort on panic, so `Drop` cleanup does not run; see the module.
-    otto_app::panic_cleanup::install();
+    otto_cli::panic_cleanup::install();
     let runtime = match tokio::runtime::Builder::new_multi_thread()
         .enable_all()
         .build()
@@ -95,7 +95,7 @@ async fn async_main(passphrase: Option<zeroize::Zeroizing<Vec<u8>>>) -> i32 {
 
     let mut stdout = std::io::stdout();
     let mut stderr = std::io::stderr();
-    let code = otto_app::run::run_process(
+    let code = otto_cli::run::run_process(
         &args,
         Box::new(std::io::BufReader::new(std::io::stdin())),
         &mut stdout,

@@ -37,10 +37,10 @@ fn call(name: &str, args: &str, output: &str) -> Entry {
 fn run_process_keeps_its_command_preview_when_it_finishes() {
     let mut entry = call(
         "run_process",
-        r#"{"program":"cargo","args":["test","-p","otto-app"]}"#,
+        r#"{"program":"cargo","args":["test","-p","otto-cli"]}"#,
         "stdout_bytes: 0\nstderr_bytes: 0\nstdout_log: logs/test.log\nexit_code: 0",
     );
-    let header = "⏺ run_process(cargo test -p otto-app)";
+    let header = "⏺ run_process(cargo test -p otto-cli)";
     entry.tool_done = false;
     assert_eq!(compact(&entry, 80), [header, "  ⎿ running"]);
     entry.tool_done = true;

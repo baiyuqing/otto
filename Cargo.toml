@@ -28,7 +28,7 @@ members = [
     "crates/http/otto-http-client",
     "crates/http/otto-http-server",
     "crates/frontend/otto-acp",
-    "crates/otto-app",
+    "crates/frontend/otto-cli",
 ]
 
 [workspace.package]

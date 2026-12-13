@@ -23,7 +23,7 @@ const LIB_CRATES = [
   'otto-application', 'otto-config-store', 'otto-deadline', 'otto-approval', 'otto-tool', 'otto-mcp', 'otto-extension', 'otto-delivery', 'otto-subagent',
   'otto-fs', 'otto-process', 'otto-sandbox', 'otto-provider',
   'otto-http-transport', 'otto-log', 'otto-herdr', 'otto-storage', 'otto-usage', 'otto-faults',
-  'otto-session', 'otto-http-server', 'otto-acp', 'otto-app',
+  'otto-session', 'otto-http-server', 'otto-acp', 'otto-cli',
 ];
 const MODULE_PATH = new RegExp(`^crates/(?:[^/]+/)*(?:${LIB_CRATES.join('|')})/src/([^/.]+)(?:/|\\.rs$)`);
 const TEST_PATH = new RegExp(`^crates/(?:[^/]+/)*(?:${LIB_CRATES.join('|')})/tests/([^/]+)\\.rs$`);

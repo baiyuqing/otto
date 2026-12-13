@@ -19,7 +19,7 @@
   `otto-core` only. `otto-serve-protocol` owns the `otto serve` wire format
   (`WireEvent`, SSE frames, transcript reducers); `otto-http-server`,
   `otto-http-client`, `otto-session` (event log), `otto-application`, `otto-acp`
-  and `otto-app` import it, and the server and the client do not import each
+  and `otto-cli` import it, and the server and the client do not import each
   other. Callers import `otto_agent::...`, `otto_config::...` and
   `otto_serve_protocol::...`; no crate re-exports them.
 - `otto-fs` holds the pinned POSIX file driver (with its `FileDriver`
@@ -137,7 +137,7 @@
   session. `app` owns shared use cases; frontends adapt presentation and transport rather than
   reimplementing domain behavior.
 - `otto-http-client` (the HTTP client of `otto serve`), `otto-http-server` (HTTP
-  serve frontend), `otto-acp` (ACP stdio and attach frontends) and `otto-app`
+  serve frontend), `otto-acp` (ACP stdio and attach frontends) and `otto-cli`
   (the `otto` binary, composition root, and the terminal frontend: the TUI and
   the REPL) are separate packages. Dependencies are one-way:
   `otto-core` <- `otto-agent`, `otto-config`,
@@ -151,10 +151,10 @@
   `otto-fs` and `otto-storage` <- `otto-faults` <- `otto-application` (feature and tests only), and
   `otto-application` <- {`otto-http-client`, `otto-http-server`};
   `otto-application`, `otto-http-server` and `otto-http-client` <- `otto-acp`;
-  every crate <- `otto-app`. A crate never imports one that
+  every crate <- `otto-cli`. A crate never imports one that
   depends on it. `otto-http-client` does not import `otto-http-server`,
-  `otto-acp` or `otto-app`, and `otto-http-server` does not import `otto-acp`
-  or `otto-app`. A one-line
+  `otto-acp` or `otto-cli`, and `otto-http-server` does not import `otto-acp`
+  or `otto-cli`. A one-line
   change in a frontend crate rebuilds and retests only that crate and the
   crates that import it, not the `otto-application` library test binary.
 - External Rust projects can depend directly on the foundation crates without
@@ -174,7 +174,7 @@
   scaffolding from `otto_application::fixtures`.
 - `runtime/startup.rs` is the shared composition root for the CLI and serve.
   Inject domain ports there. CLI-only flag/frontend steps stay in
-  `otto_app::run`.
+  `otto_cli::run`.
 - `chat-connector/` is an independent Go ACP client; it links no Otto runtime
   code.
 
@@ -386,7 +386,7 @@ transitions run under the session mutex. Pending/restored queues, approval waits
 and input receipts keep their own ordering and identity contracts; recovery
 wakes still run before restored prompts.
 
-`otto-app/src/terminal/tui/app/queued_input.rs` owns the TUI input queued while a
+`otto-cli/src/terminal/tui/app/queued_input.rs` owns the TUI input queued while a
 turn or a write is running. The value is `None`, `Command(text)` for a slash
 command, `Prompt(text)` for a prompt without a local input record, or
 `LocalPrompt { text, input_id }` for a prompt with one. Only `LocalPrompt`

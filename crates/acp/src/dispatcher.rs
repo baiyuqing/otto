@@ -34,25 +34,8 @@ impl Dispatcher {
                     .get("params")
                     .and_then(|params| params.get("sessionId"))
                     .and_then(Value::as_str);
-                if let Some(slot) = session_id.and_then(|id| self.connection.slot(id)) {
-                    let journal = session_id
-                        .and_then(|id| self.connection.local_controller(id))
-                        .and_then(|controller| controller.turn_queue());
-                    match slot.cancel_durable(journal.as_deref()) {
-                        Ok(dropped) if dropped > 0 => self.connection.say(
-                            session_id.expect("slot requires session id"),
-                            &format!("Canceled {dropped} queued follow-up prompt(s)."),
-                        ),
-                        Ok(_) => {}
-                        Err(error) => self.connection.say(
-                            session_id.expect("slot requires session id"),
-                            if error.commit_unknown() {
-                                "The active prompt was canceled, but queued-prompt cancellation has unknown durability; queued prompts remain pending."
-                            } else {
-                                "The active prompt was canceled, but queued prompts could not be durably canceled and remain pending."
-                            },
-                        ),
-                    }
+                if let Some(session_id) = session_id {
+                    self.connection.cancel_session(session_id);
                 }
             }
             (Some(_), None) => {}
@@ -207,7 +190,7 @@ impl Dispatcher {
                             Backend::Local(local) => match local.session(&input.session_id) {
                                 None => Err(unknown_session()),
                                 Some(session) => {
-                                    let cancel = session.prompt.active_cancel();
+                                    let cancel = session.turn.token();
                                     match session
                                         .controller
                                         .approval_message_with_provenance(
@@ -285,7 +268,7 @@ impl Dispatcher {
             Ok(input_id) => input_id,
             Err(failure) => return connection.reply(id, Err(failure)),
         };
-        let Some(slot) = connection.slot(&session_id) else {
+        let Some(target) = connection.target(&session_id) else {
             return connection.reply(id, Err(unknown_session()));
         };
         match command::parse(&text) {
@@ -313,71 +296,24 @@ impl Dispatcher {
                     );
                 }
                 let prompt = prompt.to_string();
-                match &connection.backend {
-                    Backend::Local(_) => {
-                        // Saved before it is accepted, so a stop before it runs
-                        // does not lose it.
-                        let saved_id = input_id.clone().unwrap_or_else(|| {
-                            format!("queued:{}", otto_assembly::sidecar_mailbox::new_input_id())
-                        });
-                        let journal = connection
-                            .local_controller(&session_id)
-                            .and_then(|controller| controller.turn_queue());
-                        if let Some(journal) = &journal
-                            && let Err(message) =
-                                journal.save(&otto_controller::turn_queue::QueuedPrompt {
-                                    input_id: saved_id.clone(),
-                                    turn_id: String::new(),
-                                    text: prompt.clone(),
-                                    channel,
-                                    origin: origin.clone(),
-                                    image_dropped: false,
-                                    input_provenance: Some(connection.queued_input_provenance()),
-                                })
-                        {
-                            return connection.reply(id, Err(error(INTERNAL_ERROR, message)));
-                        }
-                        match slot.enqueue_with_provenance(
+                match target {
+                    Target::Local(session) => {
+                        let reply = connection.queue_local(
+                            &session,
+                            &session_id,
                             prompt,
                             (channel, origin),
-                            Some(saved_id.clone()),
-                            Some(connection.queued_input_provenance()),
-                        ) {
-                            Ok(start_worker) => {
-                                connection.say(
+                            input_id,
+                        );
+                        if reply.is_ok() {
+                            connection.say(
                                 &session_id,
                                 "Follow-up accepted; its answer will arrive as a later session update.",
                             );
-                                connection
-                                    .reply(id, result(PromptResponse::new(StopReason::EndTurn)));
-                                if start_worker {
-                                    let worker_slot = Arc::clone(&slot);
-                                    let worker_connection = Arc::clone(&connection);
-                                    let worker_session = session_id.clone();
-                                    self.tasks.spawn(async move {
-                                        worker_slot
-                                            .drain_queue(worker_connection, worker_session)
-                                            .await;
-                                    });
-                                }
-                            }
-                            Err(message) => {
-                                if let Some(journal) = &journal
-                                    && let Err(removal) = journal.forget(&saved_id)
-                                {
-                                    let detail = if removal.commit_unknown() {
-                                        "queue admission failed and durable rollback is uncertain; the prompt may still run after a restart"
-                                    } else {
-                                        "queue admission failed and its saved copy could not be removed; the prompt may still run after a restart"
-                                    };
-                                    return connection
-                                        .reply(id, Err(error(INTERNAL_ERROR, detail)));
-                                }
-                                connection.reply(id, Err(error(INTERNAL_ERROR, message)))
-                            }
                         }
+                        connection.reply(id, reply);
                     }
-                    Backend::Attach(_) => {
+                    Target::Attach(slot) => {
                         let Ok((followup_id, token)) = slot.begin_followup(&self.stop) else {
                             return connection.reply(
                                 id,
@@ -440,10 +376,46 @@ impl Dispatcher {
             }
             _ => {}
         }
+        match target {
+            Target::Local(session) => {
+                // Registered here, before the task is spawned, so a
+                // `session/cancel` read next reaches this prompt even while
+                // it waits for the scheduler.
+                let waiting = session.turn.wait(&self.stop);
+                self.tasks.spawn(async move {
+                    let reply = connection
+                        .local_session_prompt(
+                            &session,
+                            &session_id,
+                            (text, channel, origin),
+                            (request_id.as_deref(), input_id),
+                            waiting,
+                        )
+                        .await;
+                    connection.reply(id, reply);
+                });
+            }
+            Target::Attach(slot) => self.start_attached_prompt(
+                id,
+                slot,
+                (session_id, text, channel, origin),
+                (request_id, input_id),
+            ),
+        }
+    }
+
+    /// An attached prompt claims the slot here, before its task is spawned,
+    /// so a `session/cancel` read next finds the token. When the slot is busy
+    /// the task claims it again before it answers.
+    fn start_attached_prompt(
+        &mut self,
+        id: Value,
+        slot: Arc<PromptSlot>,
+        (session_id, text, channel, origin): (String, String, Option<Channel>, Option<Origin>),
+        (request_id, input_id): (Option<String>, Option<String>),
+    ) {
+        let connection = Arc::clone(&self.connection);
         let stop = self.stop.clone();
-        // Claimed here, before the task is spawned, so a `session/cancel`
-        // read next finds the token. `None` when the slot is busy; the task
-        // then claims it as before.
         let early_token = slot.begin(&stop);
         let holds_slot = early_token.is_some();
         self.tasks.spawn(async move {
@@ -484,26 +456,6 @@ impl Dispatcher {
             }
 
             let Some(token) = early_token.or_else(|| slot.begin(&stop)) else {
-                // A wake turn is not a prompt: wait for it, then run.
-                if let Some(token) = slot.wait_for_wake(&stop) {
-                    if !slot.claim_after_wake(&token).await {
-                        return connection
-                            .reply(id, result(PromptResponse::new(StopReason::Cancelled)));
-                    }
-                    let reply = connection
-                        .prompt(
-                            &session_id,
-                            text,
-                            channel,
-                            origin,
-                            (request_id.as_deref(), input_id.as_deref()),
-                            &token,
-                        )
-                        .await;
-                    slot.end();
-                    connection.reply(id, reply);
-                    return;
-                }
                 return connection.reply(
                     id,
                     Err(error(INTERNAL_ERROR, "a prompt is already running")),

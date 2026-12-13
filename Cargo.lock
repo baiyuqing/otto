@@ -1947,6 +1947,7 @@ dependencies = [
  "otto-schedule",
  "otto-session",
  "otto-subagent",
+ "otto-tool",
  "otto-transcript",
  "otto-transcript-view",
  "serde",

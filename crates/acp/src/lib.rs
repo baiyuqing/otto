@@ -15,14 +15,19 @@
 //!
 //! Concurrency: the read loop handles `initialize` and `session/cancel`
 //! inline and runs every other method as a task, so a long prompt never
-//! blocks reads. Ordinary prompts accept one at a time. `/steer` bypasses the
-//! prompt slot, and explicit `/queue` uses a separate bounded FIFO; cancellation
-//! clears pending queue entries and cancels active work.
+//! blocks reads. A local session runs its turns through one
+//! `otto_controller::TurnScheduler`: an ordinary prompt claims the session
+//! when nothing runs or waits, `/queue` prompts and wake turns run in the
+//! scheduler's order, and `session/cancel` clears the queue and cancels the
+//! running turn. `/steer` bypasses the scheduler. An attached session keeps a
+//! `PromptSlot` for ordinary prompts and `/queue` follow-ups, and `otto serve`
+//! owns the queue.
 
 mod approval;
 pub mod attach;
 mod command;
 mod dispatcher;
+mod local_host;
 mod local_session;
 mod params;
 mod prompt_slot;
@@ -37,7 +42,7 @@ use std::collections::HashMap;
 use std::io::{BufRead, Write};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
-use std::sync::{Arc, Mutex, Weak};
+use std::sync::{Arc, Mutex, OnceLock, Weak};
 
 use agent_client_protocol_schema::ProtocolVersion;
 use agent_client_protocol_schema::v1::{
@@ -57,14 +62,15 @@ use tokio_util::sync::CancellationToken;
 
 use otto_assembly::builder::Builder;
 use otto_controller::{
-    ActiveInputAdmission, ApprovalDecision, CLOSED, Channel, Controller, PROMPT_ACTIVE,
-    SharedApproval, Step, Stop,
+    ActiveInputAdmission, ApprovalDecision, Channel, ClaimKind, ClaimRequest, Controller,
+    QueueRequest, ScheduleError, SharedApproval, Step, Stop, TurnScheduler,
 };
 use otto_sandbox::control::SandboxControl;
 use otto_session::origin::Origin;
 use otto_session::{MAX_LIST_SESSIONS, is_session_id, session_directory};
 
 use approval::request_permission;
+use local_host::{ActiveTurn, LocalHost, LocalScheduler};
 use local_session::*;
 use params::*;
 
@@ -132,34 +138,20 @@ fn queued_outcome_notice(reply: &Reply) -> Option<String> {
     }
 }
 
-/// Session-local prompt admission, explicit queue, and attached-turn handles.
+/// Most follow-up handles an attached session holds.
 const ACP_QUEUE_LIMIT: usize = 16;
-
-struct QueuedPrompt {
-    text: String,
-    channel: Option<Channel>,
-    origin: Option<Origin>,
-    /// The input id of its saved copy in the session's turn queue; its user
-    /// message carries it.
-    input_id: Option<String>,
-    input_provenance: Option<otto_core::model::InputProvenance>,
-}
 
 #[derive(Default)]
 enum PromptActivity {
     #[default]
     Idle,
     Prompt(CancellationToken),
-    Wake(CancellationToken),
 }
 
+/// An attached session's prompt admission and follow-up handles.
 #[derive(Default)]
 struct PromptState {
     activity: PromptActivity,
-    queue: std::collections::VecDeque<QueuedPrompt>,
-    draining: bool,
-    /// An ordinary prompt waiting for a wake turn to end.
-    waiting: Option<CancellationToken>,
     followups: HashMap<u64, CancellationToken>,
     next_followup: u64,
     next_followup_admission: u64,
@@ -168,17 +160,32 @@ struct PromptState {
 #[derive(Default)]
 struct PromptSlot {
     state: Mutex<PromptState>,
-    changed: Notify,
     followup_changed: Notify,
-    /// Counts releases of the slot, for the wake loop. Separate from
-    /// `changed`, whose permits belong to the `/queue` worker.
-    released: tokio::sync::watch::Sender<u64>,
 }
 
-/// One loaded session: its controller and ACP task/queue state.
+/// One loaded local session: its controller, its turn scheduler and the
+/// cancel tokens of its turns.
 struct Session {
     controller: Arc<Controller>,
-    prompt: Arc<PromptSlot>,
+    /// Opened by `Connection::scheduler`, once per session.
+    scheduler: OnceLock<Arc<LocalScheduler>>,
+    turn: Arc<ActiveTurn>,
+}
+
+impl Session {
+    fn new(controller: Arc<Controller>) -> Self {
+        Self {
+            controller,
+            scheduler: OnceLock::new(),
+            turn: Arc::default(),
+        }
+    }
+}
+
+/// Where a session's prompts go.
+enum Target {
+    Local(Arc<Session>),
+    Attach(Arc<PromptSlot>),
 }
 
 /// The sessions this process runs itself.
@@ -214,8 +221,6 @@ struct Connection {
     notice_stop: CancellationToken,
     watching_notices: Mutex<HashMap<String, NoticeWatch>>,
     notice_ready: Mutex<HashMap<String, tokio::sync::watch::Sender<bool>>>,
-    /// One wake loop per local session; awaited before `serve` returns.
-    wake_loops: Mutex<HashMap<String, tokio::task::JoinHandle<()>>>,
 }
 
 fn acp_input_provenance(capabilities: &Value) -> otto_core::model::InputProvenance {
@@ -430,7 +435,6 @@ async fn drive<T>(
         notice_ready: Mutex::new(HashMap::new()),
         notice_stop: notice_stop.clone(),
         watching_notices: Mutex::new(HashMap::new()),
-        wake_loops: Mutex::new(HashMap::new()),
     });
     let mut lines = read_lines(stdin);
     let read_loop = async {
@@ -458,16 +462,7 @@ async fn drive<T>(
         dispatcher.stop.cancel();
         connection.notice_stop.cancel();
         while dispatcher.tasks.join_next().await.is_some() {}
-        let wake_loops: Vec<_> = connection
-            .wake_loops
-            .lock()
-            .expect("wake loops")
-            .drain()
-            .map(|(_, handle)| handle)
-            .collect();
-        for handle in wake_loops {
-            let _ = handle.await;
-        }
+        connection.close_schedulers().await;
         let collected = collect(&connection);
         // Dropping the dispatcher and the connection drops the last sender,
         // which ends the writer.
@@ -481,5 +476,7 @@ async fn drive<T>(
 
 #[cfg(test)]
 mod channel_tests;
+#[cfg(test)]
+mod local_queue_tests;
 #[cfg(test)]
 mod prompt_slot_tests;

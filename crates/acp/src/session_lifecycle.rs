@@ -1,79 +1,96 @@
-//! Connection session creation, restore, wake loop and notice watcher start.
+//! Connection session creation, restore, scheduler start and notice watcher start.
 
 use super::*;
 
 impl Connection {
-    /// The prompt slot of a session this connection has opened.
-    /// The controller of a session this process runs itself.
-    pub(super) fn local_controller(&self, id: &str) -> Option<Arc<Controller>> {
+    /// Where the prompts of a session this connection has opened go.
+    pub(super) fn target(&self, id: &str) -> Option<Target> {
         match &self.backend {
-            Backend::Local(local) => local
-                .session(id)
-                .map(|session| Arc::clone(&session.controller)),
-            Backend::Attach(_) => None,
+            Backend::Local(local) => local.session(id).map(Target::Local),
+            Backend::Attach(relay) => relay.slot(id).map(Target::Attach),
         }
     }
 
-    /// Restores the `/queue` prompts saved before Otto stopped, after the
-    /// session's pending wake turn (the interrupted turn's recovery) has run:
-    /// they wait until the slot is free and either no notification is
-    /// pending or a wake turn has ended since. The first of them delivers
-    /// the restore notice.
-    pub(super) fn restore_queued_prompts(self: &Arc<Self>, session_id: &str) {
-        let (Some(controller), Some(slot)) =
-            (self.local_controller(session_id), self.slot(session_id))
-        else {
+    /// The turn scheduler of a local session, opened on first use. It
+    /// restores the prompts saved in the session's turn queue, runs them in
+    /// order and runs wake turns when a notification is pending. `session/new`
+    /// and `session/load` open it explicitly, `session/load` after the history
+    /// replay, so a restored prompt cannot stream before the replay. A
+    /// repeated `session/load` reuses it and does not restore again.
+    pub(super) fn scheduler<'a>(
+        self: &Arc<Self>,
+        session: &'a Session,
+        session_id: &str,
+    ) -> &'a Arc<LocalScheduler> {
+        session.scheduler.get_or_init(|| {
+            let host = Arc::new(LocalHost {
+                connection: Arc::downgrade(self),
+                controller: Arc::clone(&session.controller),
+                session_id: session_id.to_string(),
+                turn: Arc::clone(&session.turn),
+            });
+            TurnScheduler::open(
+                Arc::clone(&session.controller),
+                host,
+                self.task_stop.clone(),
+            )
+        })
+    }
+
+    pub(super) fn open_scheduler(self: &Arc<Self>, session_id: &str) {
+        if let Backend::Local(local) = &self.backend
+            && let Some(session) = local.session(session_id)
+        {
+            self.scheduler(&session, session_id);
+        }
+    }
+
+    /// Closes every local session's scheduler and waits for its driver task.
+    /// The journals keep their prompts for the next open.
+    pub(super) async fn close_schedulers(&self) {
+        let Backend::Local(local) = &self.backend else {
             return;
         };
-        let prompts = controller.restorable_prompts();
-        if prompts.is_empty() {
-            return;
+        let schedulers: Vec<Arc<LocalScheduler>> = local
+            .sessions
+            .lock()
+            .expect("session map")
+            .values()
+            .filter_map(|session| session.scheduler.get().cloned())
+            .collect();
+        for scheduler in &schedulers {
+            scheduler.close();
         }
-        let connection = Arc::clone(self);
-        let session_id = session_id.to_string();
-        let stop = self.task_stop.clone();
-        tokio::spawn(async move {
-            let mut released = slot.released.subscribe();
-            let start = *released.borrow_and_update();
-            loop {
-                let idle = {
-                    let state = slot.state.lock().expect("prompt slot");
-                    state.is_idle()
-                };
-                let pending = controller
-                    .notification_mailbox()
-                    .is_some_and(|mailbox| !mailbox.is_empty());
-                if idle && (!pending || *released.borrow() != start) {
-                    break;
-                }
-                tokio::select! {
-                    () = stop.cancelled() => return,
-                    changed = released.changed() => if changed.is_err() { return },
-                    () = tokio::time::sleep(std::time::Duration::from_millis(50)) => {}
-                }
-            }
-            let mut start_worker = false;
-            for prompt in &prompts {
-                if let Ok(start) = slot.enqueue_with_provenance(
-                    prompt.text.clone(),
-                    (prompt.channel, prompt.origin.clone()),
-                    Some(prompt.input_id.clone()),
-                    prompt.input_provenance,
-                ) {
-                    start_worker |= start;
-                }
-            }
-            controller.announce_restored_prompts(&prompts);
-            if start_worker {
-                slot.drain_queue(connection, session_id).await;
-            }
-        });
+        for scheduler in &schedulers {
+            scheduler.stopped().await;
+        }
     }
 
-    pub(super) fn slot(&self, id: &str) -> Option<Arc<PromptSlot>> {
-        match &self.backend {
-            Backend::Local(local) => local.session(id).map(|session| Arc::clone(&session.prompt)),
-            Backend::Attach(relay) => relay.slot(id),
+    /// `session/cancel`: cancels the running turn and every prompt that waits.
+    /// A local session also drops its queued prompts, journal first.
+    pub(super) fn cancel_session(&self, session_id: &str) {
+        match self.target(session_id) {
+            Some(Target::Local(session)) => {
+                // Before the scheduler, so a prompt that claims between the
+                // two calls is cancelled by the scheduler's own token.
+                session.turn.cancel_waiting();
+                let Some(scheduler) = session.scheduler.get() else {
+                    return;
+                };
+                match scheduler.cancel_all() {
+                    Ok(0) => {}
+                    Ok(dropped) => self.say(
+                        session_id,
+                        &format!("Canceled {dropped} queued follow-up prompt(s)."),
+                    ),
+                    Err(_) => self.say(
+                        session_id,
+                        "The active prompt was canceled, but queued prompts could not be durably canceled and remain pending.",
+                    ),
+                }
+            }
+            Some(Target::Attach(slot)) => slot.cancel(),
+            None => {}
         }
     }
 
@@ -107,7 +124,7 @@ impl Connection {
             .get("sessionId")
             .and_then(Value::as_str)
             .unwrap_or_default();
-        self.start_wake_loop(id);
+        self.open_scheduler(id);
         self.start_notice_watcher(id).await;
         Ok(reply)
     }
@@ -142,58 +159,12 @@ impl Connection {
                 .unwrap_or_default(),
         };
         self.local_command_receipts(&id, &receipts);
-        self.restore_queued_prompts(&id);
         if !plan.is_empty() {
             self.update(&id, update::plan_update(&plan));
         }
-        self.start_wake_loop(&id);
+        self.open_scheduler(&id);
         self.start_notice_watcher(&id).await;
         Ok(json!({ "sessionId": id }))
-    }
-
-    /// Runs the session's wake turns until the connection ends: a due
-    /// sub-agent or timer notification starts a turn whenever nothing else
-    /// holds the session. The turn streams nothing; its reply text is queued
-    /// on the controller and sent by the wake-reply watcher.
-    pub(super) fn start_wake_loop(&self, session_id: &str) {
-        let Backend::Local(local) = &self.backend else {
-            return;
-        };
-        let Some(session) = local.session(session_id) else {
-            return;
-        };
-        let Some(mailbox) = session.controller.notification_mailbox() else {
-            return;
-        };
-        let mut loops = self.wake_loops.lock().expect("wake loops");
-        if loops.contains_key(session_id) {
-            return;
-        }
-        // Registered after the check; the updates guard unregisters on drop.
-        let mut updates = otto_assembly::mailbox_updates::updates(mailbox.as_ref());
-        let stop = self.task_stop.clone();
-        loops.insert(
-            session_id.to_string(),
-            tokio::spawn(async move {
-                let mut released = session.prompt.released.subscribe();
-                loop {
-                    if wake_turn(&session, &stop).await {
-                        // A failed turn leaves its notification queued; wait
-                        // before retrying so a persistent error does not spin.
-                        tokio::select! {
-                            () = stop.cancelled() => return,
-                            () = tokio::time::sleep(std::time::Duration::from_secs(5)) => {}
-                        }
-                    }
-                    tokio::select! {
-                        biased;
-                        () = stop.cancelled() => return,
-                        changed = updates.changed() => if changed.is_err() { return },
-                        changed = released.changed() => if changed.is_err() { return },
-                    }
-                }
-            }),
-        );
     }
 
     /// Follows the session's notices until the connection ends. A local

@@ -43,4 +43,5 @@ agent-client-protocol-schema = { version = "=1.15.1", default-features = false }
 [dev-dependencies]
 otto-assembly = { workspace = true, features = ["test-support"] }
 otto-controller = { workspace = true, features = ["test-support"] }
+otto-tool.workspace = true
 tempfile.workspace = true

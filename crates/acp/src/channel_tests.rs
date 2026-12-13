@@ -67,10 +67,7 @@ async fn reloading_a_session_rebinds_notices_to_the_current_controller() {
             },
             sessions: Mutex::new(HashMap::from([(
                 id.clone(),
-                Arc::new(Session {
-                    controller: Arc::clone(&first),
-                    prompt: Arc::new(PromptSlot::default()),
-                }),
+                Arc::new(Session::new(Arc::clone(&first))),
             )])),
         })),
         out,
@@ -81,7 +78,6 @@ async fn reloading_a_session_rebinds_notices_to_the_current_controller() {
         notice_stop: CancellationToken::new(),
         watching_notices: Mutex::new(HashMap::new()),
         notice_ready: Mutex::new(HashMap::new()),
-        wake_loops: Mutex::new(HashMap::new()),
     });
     connection.start_notice_watcher(&id).await;
     connection.notices_ready(&Ok(json!({"sessionId": id})));
@@ -112,13 +108,11 @@ async fn reloading_a_session_rebinds_notices_to_the_current_controller() {
     let Backend::Local(local) = &connection.backend else {
         unreachable!()
     };
-    local.sessions.lock().unwrap().insert(
-        id.clone(),
-        Arc::new(Session {
-            controller: Arc::clone(&second),
-            prompt: Arc::new(PromptSlot::default()),
-        }),
-    );
+    local
+        .sessions
+        .lock()
+        .unwrap()
+        .insert(id.clone(), Arc::new(Session::new(Arc::clone(&second))));
     connection.start_notice_watcher(&id).await;
     connection.notices_ready(&Ok(json!({"sessionId": id})));
     assert!(
@@ -143,72 +137,6 @@ async fn reloading_a_session_rebinds_notices_to_the_current_controller() {
 }
 
 #[tokio::test]
-async fn idle_wake_checks_do_not_signal_slot_release() {
-    let workspace = tempfile::tempdir().unwrap();
-    let sessions = tempfile::tempdir().unwrap();
-    let controller = otto_controller::fixtures::controller(workspace.path(), sessions.path()).await;
-    let session = Session {
-        controller: Arc::new(controller),
-        prompt: Arc::new(PromptSlot::default()),
-    };
-    let tasks = session.controller.subagent_tasks().expect("task registry");
-    assert_eq!(tasks.pending(), 0);
-    let mut released = session.prompt.released.subscribe();
-    let stop = CancellationToken::new();
-    for _ in 0..3 {
-        assert!(!wake_turn(&session, &stop).await);
-        assert!(
-            !released.has_changed().unwrap(),
-            "idle checks must stay asleep"
-        );
-        assert!(session.prompt.begin(&stop).is_some());
-        session.prompt.end();
-        // A real prompt completion still wakes the loop.
-        assert!(released.has_changed().unwrap());
-        released.borrow_and_update();
-    }
-}
-
-#[tokio::test]
-async fn a_wake_withheld_by_the_token_budget_does_not_signal_slot_release() {
-    // A claim that ends without a turn releases the slot, and the release wakes
-    // the wake loop, which asks again: a busy loop. With the tokens used up the
-    // check must come before the claim.
-    let workspace = tempfile::tempdir().unwrap();
-    let sessions = tempfile::tempdir().unwrap();
-    let controller = otto_controller::fixtures::controller(workspace.path(), sessions.path()).await;
-    let session = Session {
-        controller: Arc::new(controller),
-        prompt: Arc::new(PromptSlot::default()),
-    };
-    let tasks = session.controller.subagent_tasks().expect("task registry");
-    session
-        .controller
-        .current_runner()
-        .expect("runner")
-        .exhaust_root_budget();
-    tasks.notifications().push(otto_core::inbox::Notification {
-        text: "[task] finished".into(),
-        ..Default::default()
-    });
-    let released = session.prompt.released.subscribe();
-    let stop = CancellationToken::new();
-
-    for _ in 0..3 {
-        assert!(!wake_turn(&session, &stop).await, "no turn, so no failure");
-        assert!(
-            !released.has_changed().unwrap(),
-            "a withheld wake must not release the slot"
-        );
-    }
-    assert_eq!(tasks.notifications().len(), 1, "the notification waits");
-    assert!(
-        session.prompt.begin(&stop).is_some(),
-        "the slot stayed free for a prompt"
-    );
-}
-
-#[tokio::test]
 async fn a_withheld_wake_reaches_the_acp_client_as_one_message_per_root() {
     let workspace = tempfile::tempdir().unwrap();
     let sessions = tempfile::tempdir().unwrap();
@@ -216,10 +144,6 @@ async fn a_withheld_wake_reaches_the_acp_client_as_one_message_per_root() {
         Arc::new(otto_controller::fixtures::controller(workspace.path(), sessions.path()).await);
     let id = controller.info().session_id;
     let builder = Arc::clone(controller.builder());
-    let session = Arc::new(Session {
-        controller: Arc::clone(&controller),
-        prompt: Arc::new(PromptSlot::default()),
-    });
     let (out, mut frames) = mpsc::unbounded_channel();
     let connection = Arc::new(Connection {
         workspace: workspace.path().to_path_buf(),
@@ -230,7 +154,10 @@ async fn a_withheld_wake_reaches_the_acp_client_as_one_message_per_root() {
                 workspace: workspace.path().to_path_buf(),
                 sandbox: None,
             },
-            sessions: Mutex::new(HashMap::from([(id.clone(), Arc::clone(&session))])),
+            sessions: Mutex::new(HashMap::from([(
+                id.clone(),
+                Arc::new(Session::new(Arc::clone(&controller))),
+            )])),
         })),
         out,
         pending: Mutex::new(HashMap::new()),
@@ -240,7 +167,6 @@ async fn a_withheld_wake_reaches_the_acp_client_as_one_message_per_root() {
         notice_stop: CancellationToken::new(),
         watching_notices: Mutex::new(HashMap::new()),
         notice_ready: Mutex::new(HashMap::new()),
-        wake_loops: Mutex::new(HashMap::new()),
     });
     connection.start_notice_watcher(&id).await;
     connection.notices_ready(&Ok(json!({"sessionId": id})));
@@ -256,10 +182,9 @@ async fn a_withheld_wake_reaches_the_acp_client_as_one_message_per_root() {
             text: "[task] secret text".into(),
             ..Default::default()
         });
-    let stop = CancellationToken::new();
-    for _ in 0..3 {
-        assert!(!wake_turn(&session, &stop).await);
-    }
+    // Opening the scheduler makes the first wake check, which the budget
+    // withholds.
+    connection.open_scheduler(&id);
 
     let frame = tokio::time::timeout(std::time::Duration::from_secs(2), frames.recv())
         .await
@@ -281,30 +206,9 @@ async fn a_withheld_wake_reaches_the_acp_client_as_one_message_per_root() {
             .await
             .is_err()
     );
+    connection.close_schedulers().await;
     connection.notice_stop.cancel();
     controller.close().unwrap();
-}
-
-#[tokio::test]
-async fn a_prompt_is_admitted_when_the_wake_turn_ends_between_begin_and_wait() {
-    let slot = PromptSlot::default();
-    let parent = CancellationToken::new();
-    let wake = slot.begin_wake(&parent).expect("wake turn claims the slot");
-    assert!(
-        slot.begin(&parent).is_none(),
-        "the wake turn holds the slot"
-    );
-    // The wake turn ends before the prompt registers its wait.
-    slot.end();
-    drop(wake);
-    let token = slot
-        .wait_for_wake(&parent)
-        .expect("a slot freed after begin failed admits the prompt");
-    assert!(slot.claim_after_wake(&token).await);
-    assert!(
-        slot.begin(&parent).is_none(),
-        "the admitted prompt holds the slot"
-    );
 }
 
 #[tokio::test]
@@ -324,7 +228,7 @@ async fn attached_followup_admission_is_fifo_and_cancellation_keeps_its_turn() {
         "second admission must wait for first"
     );
 
-    assert_eq!(slot.cancel(), 0);
+    slot.cancel();
     assert!(first_token.is_cancelled());
     assert!(canceled.is_cancelled());
     slot.finish_followup_admission(first);
@@ -390,10 +294,9 @@ fn channel_context_and_schedule_capabilities_are_advertised() {
 fn local_test_connection(
     workspace: &Path,
     controller: &Arc<Controller>,
-) -> (Arc<Connection>, Arc<PromptSlot>, String) {
+) -> (Arc<Connection>, String) {
     let id = controller.info().session_id;
     let builder = Arc::clone(controller.builder());
-    let slot = Arc::new(PromptSlot::default());
     let (out, _frames) = mpsc::unbounded_channel();
     let connection = Arc::new(Connection {
         workspace: workspace.to_path_buf(),
@@ -406,10 +309,7 @@ fn local_test_connection(
             },
             sessions: Mutex::new(HashMap::from([(
                 id.clone(),
-                Arc::new(Session {
-                    controller: Arc::clone(controller),
-                    prompt: Arc::clone(&slot),
-                }),
+                Arc::new(Session::new(Arc::clone(controller))),
             )])),
         })),
         out,
@@ -420,9 +320,8 @@ fn local_test_connection(
         notice_stop: CancellationToken::new(),
         watching_notices: Mutex::new(HashMap::new()),
         notice_ready: Mutex::new(HashMap::new()),
-        wake_loops: Mutex::new(HashMap::new()),
     });
-    (connection, slot, id)
+    (connection, id)
 }
 
 #[tokio::test(flavor = "multi_thread")]
@@ -440,7 +339,7 @@ async fn memory_command_append_failure_is_protocol_error_without_stale_receipt_r
     assert_eq!(previous.len(), 1);
     let before = controller.history();
     controller.current_session().handle().close().unwrap();
-    let (mut connection, _, session_id) = local_test_connection(workspace.path(), &controller);
+    let (mut connection, session_id) = local_test_connection(workspace.path(), &controller);
     let (out, mut frames) = mpsc::unbounded_channel();
     Arc::get_mut(&mut connection).unwrap().out = out;
     let error = connection
@@ -468,126 +367,6 @@ async fn memory_command_append_failure_is_protocol_error_without_stale_receipt_r
     );
     assert_eq!(controller.info().local_commands, previous);
     assert_eq!(controller.history(), before);
-}
-
-#[test]
-fn enqueue_ignores_an_input_id_that_is_already_queued() {
-    let slot = PromptSlot::default();
-    let queued = |input_id: Option<&str>| {
-        slot.enqueue_with_provenance(
-            "run".into(),
-            (None, None),
-            input_id.map(str::to_string),
-            None,
-        )
-    };
-    assert_eq!(queued(Some("in_1")), Ok(true));
-    assert_eq!(queued(Some("in_1")), Ok(false));
-    assert_eq!(queued(Some("in_2")), Ok(false));
-    assert_eq!(queued(None), Ok(false));
-    assert_eq!(queued(None), Ok(false));
-    assert_eq!(
-        slot.state.lock().unwrap().queue.len(),
-        4,
-        "in_1 once, in_2 once, two prompts without an input id"
-    );
-}
-
-#[tokio::test]
-async fn drain_skips_a_queued_prompt_whose_input_id_is_in_the_session() {
-    let workspace = tempfile::tempdir().unwrap();
-    let sessions = tempfile::tempdir().unwrap();
-    let controller =
-        Arc::new(otto_controller::fixtures::controller(workspace.path(), sessions.path()).await);
-    let (connection, slot, session_id) = local_test_connection(workspace.path(), &controller);
-    otto_transcript::Session::append_input_if_absent(
-        &controller.current_session(),
-        "in_done",
-        otto_assembly::fixtures::user("already delivered"),
-    )
-    .await
-    .unwrap();
-    assert!(controller.has_input("in_done"));
-    let delivered = controller.history().len();
-    assert_eq!(
-        slot.enqueue_with_provenance("rerun".into(), (None, None), Some("in_done".into()), None),
-        Ok(true)
-    );
-    tokio::time::timeout(
-        std::time::Duration::from_secs(5),
-        Arc::clone(&slot).drain_queue(connection, session_id),
-    )
-    .await
-    .expect("the skipped prompt must not reach the model");
-    assert_eq!(controller.history().len(), delivered);
-    let state = slot.state.lock().unwrap();
-    assert!(state.queue.is_empty() && state.is_idle());
-    drop(state);
-    controller.close().unwrap();
-}
-
-#[tokio::test]
-async fn canceled_queue_releases_admission_when_its_worker_finishes() {
-    let workspace = tempfile::tempdir().unwrap();
-    let sessions = tempfile::tempdir().unwrap();
-    let controller =
-        Arc::new(otto_controller::fixtures::controller(workspace.path(), sessions.path()).await);
-    let (connection, slot, session_id) = local_test_connection(workspace.path(), &controller);
-    let parent = CancellationToken::new();
-    assert_eq!(
-        slot.enqueue_with_provenance("canceled".into(), (None, None), None, None),
-        Ok(true)
-    );
-    assert_eq!(slot.cancel(), 1);
-    assert!(
-        slot.begin(&parent).is_none(),
-        "the queue worker still owns admission"
-    );
-    tokio::time::timeout(
-        std::time::Duration::from_secs(2),
-        Arc::clone(&slot).drain_queue(connection, session_id),
-    )
-    .await
-    .expect("an empty canceled queue must finish without calling a provider");
-    assert!(slot.state.lock().unwrap().is_idle());
-    assert!(
-        slot.begin_wake(&parent).is_some(),
-        "the finished worker releases admission"
-    );
-    slot.end();
-    assert!(slot.begin(&parent).is_some());
-    controller.close().unwrap();
-}
-
-#[tokio::test]
-async fn cancel_read_right_after_a_prompt_finds_its_token() {
-    let workspace = tempfile::tempdir().unwrap();
-    let sessions = tempfile::tempdir().unwrap();
-    let controller =
-        Arc::new(otto_controller::fixtures::controller(workspace.path(), sessions.path()).await);
-    let (connection, slot, session_id) = local_test_connection(workspace.path(), &controller);
-    let mut dispatcher = Dispatcher {
-        connection,
-        scheduling: false,
-        tasks: JoinSet::new(),
-        stop: CancellationToken::new(),
-    };
-    // No await between the two lines: the spawned prompt task has not run.
-    dispatcher.handle_line(
-        &json!({"jsonrpc":"2.0","id":1,"method":"session/prompt","params":
-            {"sessionId": session_id, "prompt":[{"type":"text","text":"work"}]}})
-        .to_string(),
-    );
-    dispatcher.handle_line(
-        &json!({"jsonrpc":"2.0","method":"session/cancel","params":{"sessionId": session_id}})
-            .to_string(),
-    );
-    assert!(
-        slot.active_cancel().is_cancelled(),
-        "the cancel must reach the prompt admitted just before it"
-    );
-    dispatcher.tasks.abort_all();
-    controller.close().unwrap();
 }
 
 #[test]

@@ -60,6 +60,116 @@ impl Connection {
         }
     }
 
+    /// Runs one `session/prompt` of a local session. Guidance for the active
+    /// task is admitted first. Otherwise the prompt waits until the scheduler
+    /// has no running turn and no waiting prompt, then runs under a claim.
+    pub(super) async fn local_session_prompt(
+        self: &Arc<Self>,
+        session: &Session,
+        session_id: &str,
+        (text, channel, origin): (String, Option<Channel>, Option<Origin>),
+        (request_id, input_id): (Option<&str>, Option<String>),
+        waiting: local_host::WaitingPrompt,
+    ) -> Reply {
+        let end_turn = || result(PromptResponse::new(StopReason::EndTurn));
+        match self
+            .admit_prompt(session_id, &text, input_id.as_deref())
+            .await?
+        {
+            ActiveInputAdmission::Steered => {
+                self.say(
+                    session_id,
+                    "Guidance accepted for the active task; it will be delivered at the next safe boundary.",
+                );
+                return end_turn();
+            }
+            ActiveInputAdmission::ApprovalPending => {
+                self.say(
+                    session_id,
+                    "The active task is waiting for approval; resolve that approval before sending task guidance.",
+                );
+                return end_turn();
+            }
+            ActiveInputAdmission::Idle => {}
+        }
+        let cancelled = || result(PromptResponse::new(StopReason::Cancelled));
+        let scheduler = self.scheduler(session, session_id);
+        let request = ClaimRequest {
+            kind: ClaimKind::Turn,
+            key: None,
+            input_id: input_id.clone(),
+            handle: Some(()),
+        };
+        let claim = match scheduler.claim_when_idle(request, waiting.token()).await {
+            Ok(claim) => claim,
+            Err(ScheduleError::Cancelled | ScheduleError::Closed) => return cancelled(),
+            Err(ScheduleError::Delivered | ScheduleError::Tracked(())) => {
+                return Err(invalid_params(otto_assembly::task_control::DUPLICATE_INPUT));
+            }
+            Err(other) => return Err(error(INTERNAL_ERROR, other.to_string())),
+        };
+        // `session/cancel` cancels the waiting token before it cancels the
+        // scheduler's claim, so a cancel that fell between the two is seen here.
+        if waiting.token().is_cancelled() {
+            return cancelled();
+        }
+        drop(waiting);
+        let _running = session.turn.enter(claim.cancel_token().clone());
+        self.prompt(
+            session_id,
+            text,
+            channel,
+            origin,
+            (request_id, input_id.as_deref()),
+            claim.cancel_token(),
+        )
+        .await
+    }
+
+    /// `/queue` on a local session: the scheduler starts the prompt at once
+    /// when nothing runs or waits and otherwise saves it in the turn queue
+    /// journal and queues it. A repeated input id is accepted again.
+    pub(super) fn queue_local(
+        self: &Arc<Self>,
+        session: &Session,
+        session_id: &str,
+        prompt: String,
+        (channel, origin): (Option<Channel>, Option<Origin>),
+        input_id: Option<String>,
+    ) -> Reply {
+        let scheduler = self.scheduler(session, session_id);
+        let key = input_id.clone().unwrap_or_else(|| {
+            format!("queued:{}", otto_assembly::sidecar_mailbox::new_input_id())
+        });
+        let request = QueueRequest {
+            key,
+            input_id,
+            turn_id: None,
+            text: prompt,
+            image: None,
+            channel,
+            origin,
+            input_provenance: Some(self.queued_input_provenance()),
+            handle: (),
+        };
+        match scheduler.enqueue(request) {
+            Ok(_) | Err(ScheduleError::Tracked(())) => {
+                result(PromptResponse::new(StopReason::EndTurn))
+            }
+            Err(ScheduleError::QueueFull) => {
+                Err(error(INTERNAL_ERROR, "queue is full (16 pending prompts)"))
+            }
+            Err(ScheduleError::Delivered) => {
+                Err(invalid_params(otto_assembly::task_control::DUPLICATE_INPUT))
+            }
+            Err(failure @ ScheduleError::CommitUnknown(())) => Err(error(
+                INTERNAL_ERROR,
+                format!("{failure}; the prompt is queued in this session and may still run"),
+            )),
+            Err(other) => Err(error(INTERNAL_ERROR, other.to_string())),
+        }
+    }
+
     /// Runs a queued prompt as normal user text; slash commands inside its
     /// payload are not recursively interpreted as ACP control commands.
     pub(super) async fn queued_prompt(
@@ -170,7 +280,7 @@ impl Connection {
         let reply = match &self.backend {
             Backend::Local(local) => match local.session(session_id) {
                 Some(session) => {
-                    let cancel = session.prompt.active_cancel();
+                    let cancel = session.turn.token();
                     session
                         .controller
                         .control_message_with_provenance(

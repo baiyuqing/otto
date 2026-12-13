@@ -36,7 +36,6 @@ fn connection_as(
         notice_stop: CancellationToken::new(),
         watching_notices: Mutex::new(HashMap::new()),
         notice_ready: Mutex::new(HashMap::new()),
-        wake_loops: Mutex::new(HashMap::new()),
     });
     (connection, frames)
 }

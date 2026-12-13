@@ -2,55 +2,6 @@
 
 use super::*;
 
-/// Runs one wake turn when a notification is pending and nothing else holds
-/// the session. Returns true when the turn failed.
-pub(super) async fn wake_turn(session: &Session, stop: &CancellationToken) -> bool {
-    // An empty check must not release the slot: that release would wake this
-    // same loop again even though no notification arrived.
-    if session
-        .controller
-        .notification_mailbox()
-        .is_none_or(|mailbox| mailbox.is_empty())
-    {
-        return false;
-    }
-    // The same rule for the same reason: with the token budget used up the
-    // claim below would end without a turn and release the slot, which wakes
-    // this loop again. The notifications wait for the next prompt.
-    if session.controller.withheld_wake().is_some() {
-        return false;
-    }
-    let Some(token) = session.prompt.begin_wake(stop) else {
-        return false;
-    };
-    let controller = &session.controller;
-    let failure = match controller.prepare_wake() {
-        Ok(None) => None,
-        Ok(Some(wake)) => controller
-            .run_with_channel(
-                Step::Wake(wake),
-                None,
-                None,
-                &mut |_| {},
-                &token,
-                |_| async { ApprovalDecision::Deny },
-            )
-            .await
-            .err()
-            .map(|failure| failure.to_string()),
-        Err(message) if message == PROMPT_ACTIVE || message == CLOSED => None,
-        Err(message) => Some(message),
-    };
-    session.prompt.end();
-    if let Some(message) = &failure {
-        eprintln!(
-            "acp: wake turn failed: {}",
-            controller.redact_error(message)
-        );
-    }
-    failure.is_some()
-}
-
 pub(super) async fn watch_controller_notices(
     connection: Arc<Connection>,
     controller: Arc<Controller>,
@@ -140,10 +91,7 @@ impl Local {
     pub(super) fn register(&self, controller: Controller) -> (String, Arc<Session>) {
         let controller = Arc::new(self.wire(controller));
         let id = controller.info().session_id;
-        let session = Arc::new(Session {
-            controller,
-            prompt: Arc::default(),
-        });
+        let session = Arc::new(Session::new(controller));
         self.sessions
             .lock()
             .expect("session map")

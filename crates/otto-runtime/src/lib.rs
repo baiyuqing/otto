@@ -15,12 +15,8 @@ pub mod faults;
 /// see the `test-support` feature.
 #[cfg(any(test, feature = "test-support"))]
 pub mod fixtures;
-pub mod memory;
-pub mod plugin;
 mod random;
 pub mod runtime;
 pub mod schedule;
-pub mod skill;
 pub mod subagent;
-pub mod tool;
 pub mod usage;

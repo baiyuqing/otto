@@ -22,11 +22,7 @@ use source_scan::{non_test, sources};
 /// The layers, lowest first, with the top-level modules of each.
 const LAYERS: &[(&str, &[&str])] = &[
     ("persistence", &["usage", "random", "deadline"]),
-    ("capability", &["tool", "skill", "memory"]),
-    (
-        "orchestration",
-        &["subagent", "schedule", "delivery", "plugin"],
-    ),
+    ("orchestration", &["subagent", "schedule", "delivery"]),
     ("assembly", &["runtime"]),
     ("application", &["app"]),
     ("test-support", &["fixtures", "faults"]),
@@ -358,9 +354,9 @@ fn test_only_items_are_not_scanned() {
 #[test]
 fn a_same_layer_cycle_is_a_violation_and_a_one_way_edge_is_not() {
     let edge = |a: &str, b: &str| ((a.to_string(), b.to_string()), vec!["site".to_string()]);
-    let one_way: BTreeMap<_, _> = [edge("tool", "skill")].into_iter().collect();
+    let one_way: BTreeMap<_, _> = [edge("subagent", "schedule")].into_iter().collect();
     assert!(violations(&one_way).is_empty());
-    let cycle: BTreeMap<_, _> = [edge("tool", "skill"), edge("skill", "tool")]
+    let cycle: BTreeMap<_, _> = [edge("subagent", "schedule"), edge("schedule", "subagent")]
         .into_iter()
         .collect();
     assert_eq!(violations(&cycle).len(), 2);

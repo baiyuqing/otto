@@ -131,8 +131,8 @@ const MAX_DESCRIPTION_CHARS: usize = 80;
 /// capabilities [`Options`] needs.
 pub struct OptionsTemplate {
     pub diagnostics: Option<Arc<dyn otto_core::diagnostics::Diagnostics>>,
-    pub plugins: Option<Arc<crate::plugin::hooks::Runtime>>,
-    pub hook_guard: Option<Arc<crate::plugin::hooks::SessionGuard>>,
+    pub plugins: Option<Arc<otto_extension::plugin::hooks::Runtime>>,
+    pub hook_guard: Option<Arc<otto_extension::plugin::hooks::SessionGuard>>,
     pub model: String,
     pub subagent_models: Vec<String>,
     pub provider_name: String,

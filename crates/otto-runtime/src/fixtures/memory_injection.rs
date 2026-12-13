@@ -18,9 +18,9 @@ use otto_config::memory::MemoryRuntime;
 use otto_config::resolve::Runtime;
 use otto_core::memory::{LearningGrant, MemoryService, Origin, Scope};
 
-use crate::memory::client::Client;
 use crate::runtime::builder::Builder;
 use crate::runtime::wiring::{MemoryWiring, workspace_memory_scope};
+use otto_extension::memory::client::Client;
 
 /// A memory service and the host identity it runs under.
 #[derive(Clone)]
@@ -113,7 +113,8 @@ pub(crate) fn open_injected_memory(
     if !memory_config.enabled {
         return Ok(());
     }
-    let guard = crate::memory::guard::content_guard(&builder.secret_values(Some(runtime)))?;
+    let guard =
+        otto_extension::memory::guard::content_guard(&builder.secret_values(Some(runtime)))?;
     let client = client(builder, injection)?
         .with_guard(Arc::new(guard))
         .map_err(|error| builder.redact_error(&error.to_string(), Some(runtime)))?;

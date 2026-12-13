@@ -58,12 +58,12 @@ fn learning_binding() -> (ServiceBinding, Arc<ObserveRecorder>) {
             .to_vec(),
         background: false,
     };
-    let exact = crate::memory::guard::ExactGuard::new(&[]).unwrap();
-    let guard = crate::memory::guard::CompositeGuard::new(vec![
-        Box::new(crate::memory::guard::DefaultGuard),
+    let exact = otto_extension::memory::guard::ExactGuard::new(&[]).unwrap();
+    let guard = otto_extension::memory::guard::CompositeGuard::new(vec![
+        Box::new(otto_extension::memory::guard::DefaultGuard),
         Box::new(exact),
     ]);
-    let client = crate::memory::client::Client::new(service.clone(), grant)
+    let client = otto_extension::memory::client::Client::new(service.clone(), grant)
         .unwrap()
         .with_guard(Arc::new(guard))
         .unwrap();

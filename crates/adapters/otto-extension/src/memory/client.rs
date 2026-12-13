@@ -59,7 +59,7 @@ impl Client {
         Ok(client)
     }
 
-    pub(crate) fn with_guard(mut self, guard: Arc<dyn ContentGuard>) -> Result<Self> {
+    pub fn with_guard(mut self, guard: Arc<dyn ContentGuard>) -> Result<Self> {
         self.guard = guard;
         self.guarded(&self.description)?;
         Ok(self)
@@ -67,7 +67,7 @@ impl Client {
     pub fn describe(&self) -> &ServiceDescription {
         &self.description
     }
-    pub(crate) fn is_closed(&self) -> bool {
+    pub fn is_closed(&self) -> bool {
         self.closed.load(Ordering::SeqCst)
     }
 
@@ -97,7 +97,7 @@ impl Client {
     }
 
     /// Whether the content guard admits `value`.
-    pub(crate) fn guard_admits(&self, value: &impl serde::Serialize) -> bool {
+    pub fn guard_admits(&self, value: &impl serde::Serialize) -> bool {
         self.guarded(value).is_ok()
     }
 

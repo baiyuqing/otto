@@ -5,8 +5,8 @@ use std::sync::Arc;
 
 use otto_config::{resolve::Runtime, ui::ObserverBindings};
 use otto_core::redactor::Redactor;
+use otto_extension::memory::client::Client;
 use otto_runtime::app::Controller;
-use otto_runtime::memory::client::Client;
 use otto_runtime::runtime::sandbox_switch::SandboxSwitch;
 use otto_runtime::runtime::startup::{EnvironmentLookup, redact_with};
 use otto_sandbox::Executor;

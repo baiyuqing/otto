@@ -50,7 +50,7 @@ fn attributes_above(lines: &[&str], field: usize) -> Vec<String> {
 fn every_optional_list_argument_reads_an_empty_list_as_absent() {
     let manifest = Path::new(env!("CARGO_MANIFEST_DIR"));
     let dirs = [
-        manifest.join("src/tool"),
+        manifest.join("../adapters/otto-extension/src/tool"),
         manifest.join("../adapters/otto-tool/src"),
     ];
     let mut scanned = 0usize;

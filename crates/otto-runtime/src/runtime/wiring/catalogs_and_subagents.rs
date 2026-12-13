@@ -12,8 +12,11 @@ impl Builder {
         max_output: usize,
         stderr: &mut dyn Write,
     ) -> Result<CatalogWiring, BuildError> {
-        let plugins =
-            crate::plugin::Snapshot::load(Path::new(&self.home), &self.config, &self.environment);
+        let plugins = otto_extension::plugin::Snapshot::load(
+            Path::new(&self.home),
+            &self.config,
+            &self.environment,
+        );
         self.build_catalogs_with_plugins(tools, max_output, stderr, &plugins)
     }
 
@@ -22,7 +25,7 @@ impl Builder {
         tools: &mut Vec<Box<dyn Tool + Send + Sync>>,
         max_output: usize,
         stderr: &mut dyn Write,
-        plugins: &crate::plugin::Snapshot,
+        plugins: &otto_extension::plugin::Snapshot,
     ) -> Result<CatalogWiring, BuildError> {
         let skills = resolve_skills(&self.config, &self.environment, &self.workspace_path);
         // Inventory uses the same trust-filtered roots even when execution is off.
@@ -114,8 +117,8 @@ impl Builder {
         session: &SharedSession,
         prompt_for: PromptFor,
         child_tools: Vec<Box<dyn Tool + Send + Sync>>,
-        extensions: Option<Arc<crate::plugin::hooks::Runtime>>,
-        hook_guard: Option<Arc<crate::plugin::hooks::SessionGuard>>,
+        extensions: Option<Arc<otto_extension::plugin::hooks::Runtime>>,
+        hook_guard: Option<Arc<otto_extension::plugin::hooks::SessionGuard>>,
         stderr: &mut dyn Write,
     ) -> Result<Option<Arc<SubagentRunner>>, BuildError> {
         let Some(provider) = client.provider() else {

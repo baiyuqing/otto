@@ -20,7 +20,7 @@ use std::io;
 use std::io::Read;
 use std::path::{Path, PathBuf};
 
-use crate::skill::frontmatter::{self, Fields};
+use otto_extension::skill::frontmatter::{self, Fields};
 use otto_fs::root::{self, Root};
 
 /// The largest `AGENT.md` this loader will read.
@@ -181,7 +181,7 @@ impl Catalog {
     /// so the listing never marks a skill the `agent` tool could not run.
     pub(crate) fn extend_from_skills(
         &mut self,
-        skills: &crate::skill::Catalog,
+        skills: &otto_extension::skill::Catalog,
     ) -> (Vec<String>, BTreeSet<String>) {
         let mut warnings = Vec::new();
         let mut registered = BTreeSet::new();
@@ -200,7 +200,7 @@ impl Catalog {
                 ));
                 continue;
             }
-            let body = match crate::skill::load(skill) {
+            let body = match otto_extension::skill::load(skill) {
                 Ok(body) => body,
                 Err(error) => {
                     warnings.push(format!("skill {}: {error}", skill.name));
@@ -463,7 +463,7 @@ mod tests;
 /// always `fresh`, because `inherit` would copy in exactly the context this
 /// mechanism exists to keep out, and `tools` stays `None`, which means "every
 /// child tool" and so cannot widen the set the runner already built.
-pub(crate) fn from_skill(skill: &crate::skill::Skill, body: String) -> Option<Definition> {
+pub(crate) fn from_skill(skill: &otto_extension::skill::Skill, body: String) -> Option<Definition> {
     let contract = skill.contract.as_ref()?;
     Some(Definition {
         name: skill.name.clone(),

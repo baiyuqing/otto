@@ -17,7 +17,7 @@ use tokio_util::sync::CancellationToken;
 
 /// Resolves `[plugins.bindings.<package>]` (a key without `:`) into environment
 /// entries for that package's hook and tool commands. Only `env` is allowed.
-pub(crate) fn package_environment(
+pub fn package_environment(
     file: &File,
     package: &str,
     environment: &HashMap<String, String>,
@@ -132,7 +132,7 @@ impl Authorization {
     }
 }
 /// The same wrapper is used by parent and child MCP router tools.
-pub(crate) struct GuardedServer {
+pub struct GuardedServer {
     client: Arc<otto_mcp::client::Client>,
     authorization: Authorization,
 }
@@ -288,7 +288,7 @@ impl Snapshot {
         }
         snapshot
     }
-    pub(crate) fn extend_skills(&self, catalog: &mut Catalog) -> Vec<String> {
+    pub fn extend_skills(&self, catalog: &mut Catalog) -> Vec<String> {
         let mut diagnostics = Vec::new();
         for (name, root, paths) in &self.skill_paths {
             diagnostics.extend(catalog.extend_plugin(name, root, paths));

@@ -6,7 +6,7 @@ use super::*;
 /// when the server comes from a plugin. `era` is `None` until a connection
 /// supplies one.
 fn server_status(
-    plugins: &crate::plugin::Snapshot,
+    plugins: &otto_extension::plugin::Snapshot,
     name: &str,
     transport: &'static str,
     state: otto_mcp::ServerState,
@@ -28,8 +28,11 @@ impl Builder {
         if !self.mcp.enabled {
             return servers;
         }
-        let plugins =
-            crate::plugin::Snapshot::load(Path::new(&self.home), &self.config, &self.environment);
+        let plugins = otto_extension::plugin::Snapshot::load(
+            Path::new(&self.home),
+            &self.config,
+            &self.environment,
+        );
         for server in self.mcp.servers.iter().chain(plugins.servers.iter()) {
             servers.push(
                 server_status(
@@ -56,8 +59,11 @@ impl Builder {
         max_output: usize,
         warnings: &mut (dyn Write + Send),
     ) -> (Vec<ConnectedServer>, Arc<otto_mcp::Servers>) {
-        let plugins =
-            crate::plugin::Snapshot::load(Path::new(&self.home), &self.config, &self.environment);
+        let plugins = otto_extension::plugin::Snapshot::load(
+            Path::new(&self.home),
+            &self.config,
+            &self.environment,
+        );
         self.connect_mcp_with_plugins(
             max_output,
             otto_mcp::DEFAULT_CANCELLATION_GRACE,
@@ -87,7 +93,7 @@ impl Builder {
         max_output: usize,
         cancellation_grace: Duration,
         warnings: &mut (dyn Write + Send),
-        plugins: &crate::plugin::Snapshot,
+        plugins: &otto_extension::plugin::Snapshot,
     ) -> (Vec<ConnectedServer>, Arc<otto_mcp::Servers>) {
         let servers = Arc::new(otto_mcp::Servers::default());
         let mut connected: Vec<ConnectedServer> = Vec::new();
@@ -218,7 +224,7 @@ impl Builder {
                                 continue;
                             }
                             authorization.watch(&client, &servers);
-                            Arc::new(crate::plugin::GuardedServer::new(
+                            Arc::new(otto_extension::plugin::GuardedServer::new(
                                 Arc::clone(&client),
                                 authorization.clone(),
                             ))

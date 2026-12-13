@@ -40,9 +40,10 @@ and [package contracts](../../docs/development/architecture.md#package-boundarie
   imported as `otto_approval::...` and not re-exported. The `Tool` trait, the registry and
   the built-in tools live in [otto-tool](../adapters/otto-tool/AGENTS.md), imported as
   `otto_tool::...` and not re-exported. The MCP client lives in
-  [otto-mcp](../adapters/otto-mcp/AGENTS.md), imported as `otto_mcp::...`. The skill tool and the
-  memory tools stay in `src/tool/` until their crates exist, and the session approval
-  control tools are `runtime/otto_tool.rs`.
+  [otto-mcp](../adapters/otto-mcp/AGENTS.md), imported as `otto_mcp::...`. Plugins,
+  skills, the memory client and the skill and memory tools live in
+  [otto-extension](../adapters/otto-extension/AGENTS.md), imported as `otto_extension::...`.
+  The session approval control tools are `runtime/otto_tool.rs`.
 - `runtime/startup.rs` is the startup composition root; `otto_app::run`
   and `otto serve` call its phases. `runtime` assembles agents;
   `app` owns shared lifecycle.
@@ -66,7 +67,7 @@ and [package contracts](../../docs/development/architecture.md#package-boundarie
 - Use `otto_fs` and workspace directory handles for confined/atomic operations;
   the confined `Workspace` and the `.git` read-only list are `otto_sandbox::workspace`.
   Keep native session storage append-only and Pi-compatible.
-- Memory callers use `memory::client::Client` for the neutral service. Otto
+- Memory callers use `otto_extension::memory::client::Client` for the neutral service. Otto
   has no built-in memory store; memory comes only from a plugin. Tests inject
   a fake service through `fixtures::memory_injection`.
 - Bash uses `otto_sandbox`. macOS Seatbelt is the supported confined driver;

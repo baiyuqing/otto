@@ -1,6 +1,6 @@
 //! Shared command parsing and management operations used by frontends.
 use crate::app::Controller;
-use crate::skill;
+use otto_extension::skill;
 use std::sync::Arc;
 
 #[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
@@ -229,7 +229,7 @@ impl Controller {
         let request = otto_core::memory::RememberRequest {
             key: authoritative_key,
             context,
-            request_id: crate::memory::new_id().map_err(|e| e.to_string())?,
+            request_id: otto_extension::memory::new_id().map_err(|e| e.to_string())?,
             content: Content::Text(text),
             target: None,
             metadata,

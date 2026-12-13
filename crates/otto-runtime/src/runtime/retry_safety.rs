@@ -16,10 +16,10 @@ const BASE_SAFETY: &[(&str, RetrySafety)] = &[
     otto_tool::write::WRITE_RETRY,
     otto_tool::edit::EDIT_RETRY,
     otto_tool::bash::BASH_RETRY,
-    crate::tool::skill::SKILL_RETRY,
-    crate::tool::memory_service::MEMORY_SEARCH_RETRY,
-    crate::tool::memory_service::REMEMBER_RETRY,
-    crate::tool::memory_service::FORGET_RETRY,
+    otto_extension::tool::skill::SKILL_RETRY,
+    otto_extension::tool::memory_service::MEMORY_SEARCH_RETRY,
+    otto_extension::tool::memory_service::REMEMBER_RETRY,
+    otto_extension::tool::memory_service::FORGET_RETRY,
     crate::runtime::otto_tool::APPROVAL_QUEUE_RETRY,
     otto_tool::approval::REQUEST_APPROVAL_RETRY,
     otto_tool::models::LIST_MODELS_RETRY,
@@ -110,6 +110,7 @@ mod tests {
             manifest.join("src"),
             manifest.join("../adapters/otto-tool/src"),
             manifest.join("../adapters/otto-mcp/src"),
+            manifest.join("../adapters/otto-extension/src"),
         ] {
             check(&dir, &mut count);
         }

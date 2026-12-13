@@ -32,16 +32,16 @@ use otto_core::safetext::dynamic_redaction_marker;
 use tokio_util::sync::CancellationToken;
 
 use super::builder::{BuildError, Builder, ProviderClient, SharedSession};
-use crate::memory::Scope;
-use crate::memory::scope::new_workspace_scope;
 use crate::schedule::remind;
-use crate::skill;
 use crate::subagent;
 use crate::subagent::runner::{
     ChildSession, Config as RunnerConfig, OptionsTemplate, PromptFor, Runner as SubagentRunner,
     Transcript,
 };
-use crate::tool::skill::SkillTool;
+use otto_extension::memory::Scope;
+use otto_extension::memory::scope::new_workspace_scope;
+use otto_extension::skill;
+use otto_extension::tool::skill::SkillTool;
 use otto_mcp::tool::{McpCatalogEntry, McpTool, router_tools, tools_for};
 use otto_tool::Tool;
 use otto_tool::result::redact_exact_text;
@@ -66,7 +66,7 @@ pub struct MemoryWiring {
     /// Set when a plugin package is the memory source. The client is built
     /// for each runner, not at startup.
     pub plugin: Option<PluginMemorySelection>,
-    pub client: Option<Arc<crate::memory::client::Client>>,
+    pub client: Option<Arc<otto_extension::memory::client::Client>>,
     /// Whether a memory source is selected, and so worth exposing to the
     /// agent.
     pub usable: bool,
@@ -98,7 +98,7 @@ fn neutral_scope(scope: &Scope) -> otto_core::memory::Scope {
 }
 
 struct ServiceBinding {
-    client: Arc<crate::memory::client::Client>,
+    client: Arc<otto_extension::memory::client::Client>,
     context: otto_core::memory::MemoryContext,
     /// True when the service accepts delegated-learning `observe` requests.
     observes: bool,
@@ -112,6 +112,8 @@ mod turn_observation;
 mod lifecycle_tests;
 #[cfg(test)]
 mod plugin_memory_tests;
+#[cfg(test)]
+mod plugin_runtime_tests;
 #[cfg(test)]
 mod selected_memory_tests;
 #[cfg(test)]
@@ -231,7 +233,7 @@ impl otto_agent::memory::MemoryRecall for ServiceBinding {
         for batch in turn_observation::observation_batches(admitted) {
             let request = port::ObserveRequest {
                 context: self.context.clone(),
-                request_id: crate::memory::new_id()
+                request_id: otto_extension::memory::new_id()
                     .map_err(|error| agent::MemoryError::failure(error.to_string()))?,
                 observations: batch,
             };

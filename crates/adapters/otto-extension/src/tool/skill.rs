@@ -39,7 +39,7 @@ struct SkillArgs {
 }
 
 /// Loads a skill's instructions, or one file inside its directory.
-pub(crate) struct SkillTool {
+pub struct SkillTool {
     catalog: Catalog,
     max_output_bytes: usize,
 }
@@ -144,7 +144,7 @@ pub fn skill_definition() -> ToolDefinition {
     )
 }
 
-pub(crate) const SKILL_RETRY: (&str, otto_core::model::RetrySafety) =
+pub const SKILL_RETRY: (&str, otto_core::model::RetrySafety) =
     ("skill", otto_core::model::RetrySafety::NonIdempotent);
 
 #[async_trait::async_trait]

@@ -21,10 +21,10 @@ use tokio_util::sync::CancellationToken;
 use super::memory_injection::{MemoryInjection, open_injected_memory};
 use crate::app::Controller;
 use crate::app::approval::{ApprovalDecision, ApprovalRequest, Step, Stop};
-use crate::memory::client::Client;
 use crate::runtime::builder::{Builder, resolve_initial_runtime};
 use crate::runtime::sandbox_switch::SandboxReloader;
 use crate::runtime::startup::{self, WorkspaceSandbox};
+use otto_extension::memory::client::Client;
 use otto_sandbox::control::SandboxControl;
 
 /// What [`Runtime::start`] builds the runtime from.

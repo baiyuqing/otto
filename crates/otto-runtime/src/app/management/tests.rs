@@ -76,7 +76,7 @@ async fn controller_with_service(service: Arc<Recorder>) -> crate::app::Controll
     let workspace = tempfile::tempdir().unwrap().keep();
     let sessions = tempfile::tempdir().unwrap().keep();
     let mut builder = crate::fixtures::builder(&workspace, &sessions);
-    builder.workspace_scope = crate::memory::Scope {
+    builder.workspace_scope = otto_extension::memory::Scope {
         namespace: "workspace".into(),
         id: "w1".into(),
     };

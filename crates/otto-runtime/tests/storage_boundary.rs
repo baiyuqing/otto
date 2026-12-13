@@ -23,11 +23,13 @@ const DOMAIN_MODULES: &[&str] = &[
 ];
 
 /// The directory of a domain module: `src/<module>` in this crate, or the
-/// `src` directory of the crate that holds the domain.
+/// `src` directory of the crate that holds the domain (`otto-approval`,
+/// `otto-extension` for `memory` and `skill`).
 fn domain_dir(module: &str) -> PathBuf {
     let manifest = Path::new(env!("CARGO_MANIFEST_DIR"));
     match module {
         "approval" => manifest.join("../services/otto-approval/src"),
+        "memory" | "skill" => manifest.join("../adapters/otto-extension/src").join(module),
         _ => manifest.join("src").join(module),
     }
 }
@@ -35,7 +37,11 @@ fn domain_dir(module: &str) -> PathBuf {
 /// The source roots whose non-test files the `otto-core` re-export guard scans.
 fn source_roots() -> Vec<PathBuf> {
     let manifest = Path::new(env!("CARGO_MANIFEST_DIR"));
-    vec![manifest.join("src"), domain_dir("approval")]
+    vec![
+        manifest.join("src"),
+        domain_dir("approval"),
+        manifest.join("../adapters/otto-extension/src"),
+    ]
 }
 const FRONTENDS: &[&str] = &["cli", "tui", "acp", "server", "client"];
 
@@ -229,7 +235,7 @@ fn backend_violations(source: &str) -> Vec<String> {
     let source = without_line_comments(&non_test(source));
     let mut problems = frontend_or_runtime_imports(&source);
     if source.contains("::service::")
-        || ["otto_approval::Service", "crate::memory::Service"]
+        || ["otto_approval::Service", "otto_extension::memory::Service"]
             .iter()
             .any(|token| source.contains(token))
     {

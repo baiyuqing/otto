@@ -377,8 +377,8 @@ async fn plugin_packages_register_skills_tools_and_lifecycle_once_across_runner_
         "-c",
         "read input; printf '{}'"],
         "input_schema":{"type":"object"}}]});
-    std::fs::write(package.join("plugin.json"),serde_json::json!({"$schema":crate::plugin::package::PLUGIN_SCHEMA,"name":"demo","extensions":{"dev.otto":components}}).to_string()).unwrap();
-    let service = crate::plugin::Service::new(temp.path());
+    std::fs::write(package.join("plugin.json"),serde_json::json!({"$schema":otto_extension::plugin::package::PLUGIN_SCHEMA,"name":"demo","extensions":{"dev.otto":components}}).to_string()).unwrap();
+    let service = otto_extension::plugin::Service::new(temp.path());
     let installed = service.install(package.to_str().unwrap(), None).unwrap();
     service.change("demo", "trust").unwrap();
     let mut builder = builder(temp.path());
@@ -443,8 +443,8 @@ async fn building_a_runner_with_plugins_does_not_create_the_session_file() {
     )
     .unwrap();
     let components = serde_json::json!({"version":1});
-    std::fs::write(package.join("plugin.json"),serde_json::json!({"$schema":crate::plugin::package::PLUGIN_SCHEMA,"name":"demo","extensions":{"dev.otto":components}}).to_string()).unwrap();
-    let service = crate::plugin::Service::new(temp.path());
+    std::fs::write(package.join("plugin.json"),serde_json::json!({"$schema":otto_extension::plugin::package::PLUGIN_SCHEMA,"name":"demo","extensions":{"dev.otto":components}}).to_string()).unwrap();
+    let service = otto_extension::plugin::Service::new(temp.path());
     let installed = service.install(package.to_str().unwrap(), None).unwrap();
     service.change("demo", "trust").unwrap();
     let builder = builder_for(shared_with_no_session(temp.path(), false), temp.path());

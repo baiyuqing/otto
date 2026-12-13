@@ -9,9 +9,9 @@ use std::collections::BTreeMap;
 
 use otto_core::memory::Operation;
 use otto_core::model::ToolDefinition;
+use otto_extension::tool::memory_service::service_definition;
+use otto_extension::tool::skill::skill_definition;
 use otto_runtime::subagent::tools::tool_definitions as agent_tool_definitions;
-use otto_runtime::tool::memory_service::service_definition;
-use otto_runtime::tool::skill::skill_definition;
 use otto_tool::Tool;
 use otto_tool::bash::bash_definition;
 use otto_tool::edit::edit_definition;

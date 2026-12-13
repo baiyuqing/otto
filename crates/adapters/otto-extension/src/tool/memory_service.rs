@@ -296,11 +296,11 @@ fn receipt_result(receipt: Receipt) -> ToolResult {
     result
 }
 
-pub(crate) const MEMORY_SEARCH_RETRY: (&str, otto_core::model::RetrySafety) =
+pub const MEMORY_SEARCH_RETRY: (&str, otto_core::model::RetrySafety) =
     ("memory_search", otto_core::model::RetrySafety::ReadOnly);
-pub(crate) const REMEMBER_RETRY: (&str, otto_core::model::RetrySafety) =
+pub const REMEMBER_RETRY: (&str, otto_core::model::RetrySafety) =
     ("remember", otto_core::model::RetrySafety::NonIdempotent);
-pub(crate) const FORGET_RETRY: (&str, otto_core::model::RetrySafety) =
+pub const FORGET_RETRY: (&str, otto_core::model::RetrySafety) =
     ("forget", otto_core::model::RetrySafety::NonIdempotent);
 
 const OPAQUE_REVISION: &str = "Opaque service revision returned by memory_search; \

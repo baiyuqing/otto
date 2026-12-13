@@ -22,7 +22,7 @@ struct Package {
     data: PathBuf,
     service: super::Service,
 }
-pub(crate) fn session_guard(
+pub fn session_guard(
     lease: otto_session::failover::LeaseSource,
     workspace: PathBuf,
     closed: CancellationToken,
@@ -289,7 +289,7 @@ impl Runtime {
             })
             && package.is_none_or(|p| p.service.authorized(&p.installed.name, &p.installed.digest))
     }
-    pub(crate) fn has_hooks(&self) -> bool {
+    pub fn has_hooks(&self) -> bool {
         !self.hooks.is_empty()
     }
     fn redact_json(&self, text: &str) -> String {
@@ -715,7 +715,7 @@ pub(crate) use memory_source::PluginMemoryService;
 mod binding;
 #[cfg(test)]
 mod memory_source_tests;
-pub(crate) use binding::SessionBinding;
+pub use binding::SessionBinding;
 
 #[cfg(test)]
 mod provider_call_tests;

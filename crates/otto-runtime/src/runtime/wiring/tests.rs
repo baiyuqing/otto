@@ -1,6 +1,6 @@
 use super::*;
-use crate::memory::NAMESPACE_WORKSPACE;
 use otto_core::inbox::Inbox;
+use otto_extension::memory::NAMESPACE_WORKSPACE;
 
 #[test]
 fn children_of_an_in_memory_parent_stay_in_memory() {

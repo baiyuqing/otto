@@ -29,7 +29,7 @@ impl Builder {
             .client
             .as_ref()
             .map(|client| {
-                crate::tool::memory_service::tools(
+                otto_extension::tool::memory_service::tools(
                     client.clone(),
                     self.memory_context(otto_core::memory::Origin::Model, None),
                     max_output,
@@ -51,7 +51,7 @@ impl Builder {
     pub(crate) fn bind_selected_memory(
         &self,
         session_id: String,
-        client: Option<Arc<crate::memory::client::Client>>,
+        client: Option<Arc<otto_extension::memory::client::Client>>,
     ) -> Result<Option<Arc<dyn otto_agent::memory::MemoryRecall + Send + Sync>>, BuildError> {
         Ok(client.map(|client| {
             let observes = client
@@ -79,7 +79,7 @@ impl Builder {
             use otto_core::memory::Operation;
             return [Operation::Recall, Operation::Remember, Operation::Forget]
                 .into_iter()
-                .map(crate::tool::memory_service::service_definition)
+                .map(otto_extension::tool::memory_service::service_definition)
                 .collect();
         }
         self.memory_tools(max_output)

@@ -5,12 +5,12 @@ use super::*;
 impl Builder {
     pub(crate) fn plugin_runtime(
         &self,
-        snapshot: &crate::plugin::Snapshot,
+        snapshot: &otto_extension::plugin::Snapshot,
         secrets: &[String],
-    ) -> Result<Arc<crate::plugin::hooks::Runtime>, String> {
+    ) -> Result<Arc<otto_extension::plugin::hooks::Runtime>, String> {
         let mut package_environment = std::collections::BTreeMap::new();
         for installed in snapshot.packages.iter().filter(|p| p.trusted) {
-            let bound = crate::plugin::runtime::package_environment(
+            let bound = otto_extension::plugin::runtime::package_environment(
                 &self.config,
                 &installed.name,
                 &self.environment,
@@ -19,11 +19,11 @@ impl Builder {
                 package_environment.insert(installed.name.clone(), bound);
             }
         }
-        crate::plugin::hooks::Runtime::new(
+        otto_extension::plugin::hooks::Runtime::new(
             snapshot,
             Path::new(&self.home),
             &self.config.hooks,
-            crate::plugin::hooks::Execution {
+            otto_extension::plugin::hooks::Execution {
                 executor: self.command_executor.clone(),
                 environment: self.sandbox_environment.clone().unwrap_or_default(),
                 package_environment,

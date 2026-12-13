@@ -307,11 +307,11 @@ async fn plugin_argument_rewrites_obey_child_owned_path_policy() {
         }],
         ..Default::default()
     };
-    let runtime = crate::plugin::hooks::Runtime::new(
-        &crate::plugin::Snapshot::default(),
+    let runtime = otto_extension::plugin::hooks::Runtime::new(
+        &otto_extension::plugin::Snapshot::default(),
         temp.path(),
         &hooks,
-        crate::plugin::hooks::Execution {
+        otto_extension::plugin::hooks::Execution {
             executor: Some(Arc::new(executor)),
             workspace,
             environment: vec!["PATH=/usr/bin:/bin".into()],

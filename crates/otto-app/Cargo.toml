@@ -25,6 +25,7 @@ otto-runtime.workspace = true
 otto-approval.workspace = true
 otto-tool.workspace = true
 otto-mcp.workspace = true
+otto-extension.workspace = true
 otto-agent.workspace = true
 otto-config.workspace = true
 otto-config-store.workspace = true
@@ -95,6 +96,8 @@ otto-http-transport.workspace = true
 # `otto_runtime::faults` and `otto_runtime::fixtures` for the command,
 # terminal and binary tests.
 otto-runtime = { workspace = true, features = ["fault-injection", "test-support"] }
+# The plugin command tests build plugin packages with `plugin_package::Fixture`.
+otto-extension = { workspace = true, features = ["test-support"] }
 # The attach-mode terminal tests call an in-process router.
 axum.workspace = true
 tower.workspace = true

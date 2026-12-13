@@ -7,7 +7,7 @@ use std::sync::{
 };
 
 use otto_core::{memory::*, operation::OperationControl};
-use otto_runtime::memory::client::Client;
+use otto_extension::memory::client::Client;
 use tokio_util::sync::CancellationToken;
 
 struct External {

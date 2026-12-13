@@ -25,7 +25,7 @@ impl Builder {
         max_output: usize,
         cancellation_grace: Duration,
         warnings: &mut (dyn Write + Send),
-        plugins: &crate::plugin::Snapshot,
+        plugins: &otto_extension::plugin::Snapshot,
     ) -> &'a SessionMcp {
         let mcp = resources
             .mcp

@@ -8,7 +8,7 @@ use std::fmt::Write as _;
 use chrono::Utc;
 
 use crate::schedule::remind::{NO_TIMERS, timer_line};
-use crate::skill;
+use otto_extension::skill;
 use otto_mcp::{Era, ServerState};
 
 /// Content-only rendering shared by the REPL and TUI management presenters.

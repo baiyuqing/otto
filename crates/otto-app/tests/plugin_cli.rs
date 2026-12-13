@@ -3,8 +3,8 @@
 
 use std::fs;
 
-use otto_runtime::fixtures::plugin_package::Fixture;
-use otto_runtime::plugin::runtime_name;
+use otto_extension::plugin::runtime_name;
+use otto_extension::plugin_package::Fixture;
 use serde_json::json;
 use tokio_util::sync::CancellationToken;
 

@@ -21,8 +21,8 @@ fault-injection = ["dep:otto-faults"]
 # (`Lease::for_test`, `Store::hold_state_for_test`), of `otto-sandbox`
 # (`seatbelt::driver::skip_seatbelt_test`, `control::FakeSandbox`), of
 # `otto-config-store` (`layered::set_trust`), of `otto-tool` (`testutil`) and of
-# `otto-mcp` (`test_support`).
-test-support = ["fault-injection", "otto-session/test-support", "otto-sandbox/test-support", "otto-provider/test-support", "otto-config-store/test-support", "otto-tool/test-support", "otto-mcp/test-support"]
+# `otto-mcp` (`test_support`) and of `otto-extension` (`plugin_package`).
+test-support = ["fault-injection", "otto-session/test-support", "otto-sandbox/test-support", "otto-provider/test-support", "otto-config-store/test-support", "otto-tool/test-support", "otto-mcp/test-support", "otto-extension/test-support"]
 
 [dependencies]
 otto-agent.workspace = true
@@ -31,6 +31,7 @@ otto-config-store.workspace = true
 otto-approval.workspace = true
 otto-tool.workspace = true
 otto-mcp.workspace = true
+otto-extension.workspace = true
 otto-core.workspace = true
 otto-serve-protocol.workspace = true
 otto-herdr.workspace = true
@@ -47,7 +48,6 @@ otto-storage.workspace = true
 otto-faults = { workspace = true, optional = true }
 async-trait.workspace = true
 futures-util.workspace = true
-reqwest.workspace = true
 url.workspace = true
 # The store timestamps records from the wall clock and converts filesystem
 # times; otto-core's chrono has neither feature because it does no I/O.
@@ -58,8 +58,6 @@ regex.workspace = true
 tempfile.workspace = true
 serde.workspace = true
 serde_json.workspace = true
-# Validate custom tool schemas offline, including local references and constraints.
-jsonschema = { version = "=0.60.2", default-features = false }
 sha2.workspace = true
 thiserror.workspace = true
 tokio = { workspace = true, features = ["rt-multi-thread", "macros", "process", "io-util", "time", "sync", "fs", "signal", "net"] }
@@ -69,6 +67,7 @@ tokio-util.workspace = true
 toml = { workspace = true, features = ["display"] }
 
 [dev-dependencies]
+reqwest.workspace = true
 # Fault doubles for the unit tests (the optional dependency above is off in a
 # plain `cargo test`).
 otto-faults.workspace = true

@@ -39,7 +39,7 @@ pub trait ContentGuard: Send + Sync {
 
 /// Shape-based guard: redaction markers, URI userinfo, private key
 /// delimiters, credential headers and `key = value` credential assignments.
-pub(crate) struct DefaultGuard;
+pub struct DefaultGuard;
 
 impl ContentGuard for DefaultGuard {
     fn check(&self, input: &GuardInput) -> Result<()> {
@@ -156,7 +156,7 @@ struct ExactFingerprint {
 /// Rejects any field, whitespace token, `key: value` tail or URI span that
 /// equals a configured secret. Only length-plus-digest fingerprints are kept,
 /// so the guard never holds the plaintext itself.
-pub(crate) struct ExactGuard {
+pub struct ExactGuard {
     fingerprints: Vec<ExactFingerprint>,
 }
 
@@ -264,7 +264,7 @@ impl ContentGuard for ExactGuard {
 
 /// Runs each member in order and collapses any failure to a sentinel, so a
 /// guard implementation cannot leak the rejected text through its message.
-pub(crate) struct CompositeGuard {
+pub struct CompositeGuard {
     members: Vec<Box<dyn ContentGuard>>,
 }
 
@@ -295,9 +295,7 @@ impl ContentGuard for CompositeGuard {
 /// The guard memory writes pass through: shape rules plus the literal secret
 /// values the process holds. Values longer than `MAX_EXACT_GUARD_VALUE_BYTES`
 /// are left out of the exact set.
-pub(crate) fn content_guard(
-    secret_values: &[String],
-) -> std::result::Result<CompositeGuard, String> {
+pub fn content_guard(secret_values: &[String]) -> std::result::Result<CompositeGuard, String> {
     let exact_values: Vec<String> = secret_values
         .iter()
         .filter(|value| value.len() <= MAX_EXACT_GUARD_VALUE_BYTES)

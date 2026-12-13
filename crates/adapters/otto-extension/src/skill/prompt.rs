@@ -70,7 +70,7 @@ const SKILLS_FOOTER: &str = "</available_skills>\n</skills>\n";
 /// listing fits [`MAX_LISTING_BYTES`], so a large catalog stays complete and
 /// one warning names the level it fell back to. Only a catalog too large even
 /// for bare names loses entries, and that warning names them.
-pub(crate) fn prompt_section(
+pub fn prompt_section(
     catalog: &Catalog,
     agent_callable: &BTreeSet<String>,
 ) -> (String, Vec<String>) {
@@ -158,7 +158,7 @@ fn render_entry(skill: &Skill, detail: Detail, agent_callable: bool) -> String {
 
 /// Keeps the first `chars` characters, marking a cut with a single `…`. Cuts
 /// on a character boundary, so a multi-byte character is never split.
-pub(crate) fn truncate_chars(value: &str, chars: usize) -> String {
+pub fn truncate_chars(value: &str, chars: usize) -> String {
     let mut out: String = value.chars().take(chars).collect();
     if value.chars().nth(chars).is_some() {
         out.push('\u{2026}');
@@ -167,7 +167,7 @@ pub(crate) fn truncate_chars(value: &str, chars: usize) -> String {
 }
 
 /// Escapes the five characters `html.EscapeString` does, in the same spellings.
-pub(crate) fn escape_html(value: &str) -> String {
+pub fn escape_html(value: &str) -> String {
     let mut out = String::with_capacity(value.len());
     for character in value.chars() {
         match character {
@@ -184,7 +184,7 @@ pub(crate) fn escape_html(value: &str) -> String {
 
 /// Replaces every run of whitespace, including newlines, with a single space.
 /// RE2's `\s` is ASCII-only, so this matches the same five bytes.
-pub(crate) fn collapse_whitespace(value: &str) -> String {
+pub fn collapse_whitespace(value: &str) -> String {
     let mut out = String::with_capacity(value.len());
     let mut in_run = false;
     for character in value.chars() {

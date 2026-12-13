@@ -13,7 +13,7 @@ pub(crate) const MAX_EXACT_GUARD_VALUES: usize = 64;
 /// applies: a value over it is in neither set.
 pub(crate) const MAX_EXACT_GUARD_VALUE_BYTES: usize = otto_core::safetext::MAX_DYNAMIC_VALUE_BYTES;
 
-pub(crate) const NAMESPACE_WORKSPACE: &str = "workspace";
+pub const NAMESPACE_WORKSPACE: &str = "workspace";
 
 /// Sentinel category. Errors are compared by `kind`, never by message.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]

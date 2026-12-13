@@ -114,8 +114,9 @@ impl port::MemoryService for RevisionedRecall {
 
 #[tokio::test]
 async fn recalled_items_carry_the_service_revision_or_none_without_a_reference() {
-    let client =
-        Arc::new(crate::memory::client::Client::new(Arc::new(RevisionedRecall), grant()).unwrap());
+    let client = Arc::new(
+        otto_extension::memory::client::Client::new(Arc::new(RevisionedRecall), grant()).unwrap(),
+    );
     let binding = ServiceBinding {
         client,
         context: context(),
@@ -144,7 +145,8 @@ async fn recalled_items_carry_the_service_revision_or_none_without_a_reference()
 #[tokio::test]
 async fn selected_readonly_service_recalls_and_exposes_only_memory_search() {
     let provider = Arc::new(RecallOnly::default());
-    let client = Arc::new(crate::memory::client::Client::new(provider.clone(), grant()).unwrap());
+    let client =
+        Arc::new(otto_extension::memory::client::Client::new(provider.clone(), grant()).unwrap());
     let binding = ServiceBinding {
         client: client.clone(),
         context: context(),
@@ -199,7 +201,7 @@ async fn selected_readonly_service_recalls_and_exposes_only_memory_search() {
         !client.is_closed(),
         "closing one session must preserve shared memory"
     );
-    let tools = crate::tool::memory_service::tools(client, context(), 4096);
+    let tools = otto_extension::tool::memory_service::tools(client, context(), 4096);
     assert_eq!(
         tools
             .iter()
@@ -212,7 +214,8 @@ async fn selected_readonly_service_recalls_and_exposes_only_memory_search() {
 #[tokio::test]
 async fn selected_recall_enforces_host_budget_even_without_provider_token_count() {
     let client = Arc::new(
-        crate::memory::client::Client::new(Arc::new(RecallOnly::default()), grant()).unwrap(),
+        otto_extension::memory::client::Client::new(Arc::new(RecallOnly::default()), grant())
+            .unwrap(),
     );
     let binding = ServiceBinding {
         client,

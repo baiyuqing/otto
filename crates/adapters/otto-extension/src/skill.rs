@@ -27,7 +27,7 @@ use std::io::Read;
 use std::path::{Path, PathBuf};
 
 pub use frontmatter::{Fields, parse as parse_frontmatter};
-pub(crate) use prompt::prompt_section;
+pub use prompt::prompt_section;
 
 use otto_fs::root::{self, Root};
 
@@ -201,7 +201,7 @@ impl Catalog {
     }
 
     /// Removes skills whose names are in `names`, preserving name order.
-    pub(crate) fn without_names(&self, names: &std::collections::BTreeSet<String>) -> Self {
+    pub fn without_names(&self, names: &std::collections::BTreeSet<String>) -> Self {
         Self {
             skills: self
                 .skills

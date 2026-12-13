@@ -1,7 +1,7 @@
 //! Tests of the plain-text rendering of management replies.
 
 use super::*;
-use crate::skill;
+use otto_extension::skill;
 use std::path::Path;
 
 fn contracted_skill(directory: &Path) -> skill::Skill {

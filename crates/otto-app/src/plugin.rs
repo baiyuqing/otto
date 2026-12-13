@@ -1,6 +1,6 @@
 //! Offline plugin management over the native service; no provider is required.
 use super::run::fail;
-use otto_runtime::plugin::Service;
+use otto_extension::plugin::Service;
 use std::{collections::HashMap, io::Write, path::Path};
 const USAGE: &str = "usage: otto plugin install <directory>|<git-url> --rev <commit> | list | inspect|enable|disable|trust|revoke|remove <name>";
 
@@ -64,7 +64,7 @@ pub fn run(
                     "data_directory":service.data_path(name),
                     "mcp_identities":p.package.servers.iter().map(|(s,_)| {
                         let logical=format!("{name}:{s}");
-                        serde_json::json!({"logical":logical,"internal":otto_runtime::plugin::runtime_name(&logical)})
+                        serde_json::json!({"logical":logical,"internal":otto_extension::plugin::runtime_name(&logical)})
                     }).collect::<Vec<_>>()});
                 writeln!(
                     stdout,

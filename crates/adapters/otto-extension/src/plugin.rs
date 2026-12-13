@@ -3,11 +3,11 @@
 //! removal leaves snapshots/data intact so existing sessions keep pinned files.
 pub mod hooks;
 pub mod package;
-pub(crate) mod runtime;
+pub mod runtime;
 use nix::{fcntl::OFlag, sys::stat::Mode};
 use otto_fs::root::{self, Root};
 use package::Package;
-pub(crate) use runtime::GuardedServer;
+pub use runtime::GuardedServer;
 pub use runtime::Snapshot;
 pub use runtime::internal_name as runtime_name;
 use serde::{Deserialize, Serialize};
@@ -53,7 +53,7 @@ impl Service {
             root: home.join(".otto/plugins"),
         }
     }
-    pub(crate) fn package_path(&self, digest: &str) -> PathBuf {
+    pub fn package_path(&self, digest: &str) -> PathBuf {
         self.root.join("packages").join(digest)
     }
     pub fn data_path(&self, name: &str) -> PathBuf {

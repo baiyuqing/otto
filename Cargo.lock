@@ -1988,6 +1988,7 @@ dependencies = [
  "otto-config",
  "otto-config-store",
  "otto-core",
+ "otto-extension",
  "otto-faults",
  "otto-fs",
  "otto-herdr",
@@ -2100,6 +2101,36 @@ dependencies = [
 ]
 
 [[package]]
+name = "otto-extension"
+version = "0.5.0"
+dependencies = [
+ "async-trait",
+ "hex",
+ "jsonschema",
+ "nix",
+ "otto-agent",
+ "otto-config",
+ "otto-config-store",
+ "otto-core",
+ "otto-fs",
+ "otto-log",
+ "otto-mcp",
+ "otto-sandbox",
+ "otto-session",
+ "otto-tool",
+ "regex",
+ "reqwest",
+ "serde",
+ "serde_json",
+ "sha2",
+ "tempfile",
+ "tokio",
+ "tokio-util",
+ "toml",
+ "url",
+]
+
+[[package]]
 name = "otto-faults"
 version = "0.5.0"
 dependencies = [
@@ -2168,6 +2199,7 @@ dependencies = [
  "otto-config",
  "otto-config-store",
  "otto-core",
+ "otto-extension",
  "otto-fs",
  "otto-http-transport",
  "otto-log",
@@ -2284,7 +2316,6 @@ dependencies = [
  "futures-util",
  "getrandom 0.3.4",
  "hex",
- "jsonschema",
  "libc",
  "nix",
  "otto-agent",
@@ -2292,6 +2323,7 @@ dependencies = [
  "otto-config",
  "otto-config-store",
  "otto-core",
+ "otto-extension",
  "otto-faults",
  "otto-fs",
  "otto-herdr",

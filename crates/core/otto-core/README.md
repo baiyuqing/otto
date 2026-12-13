@@ -1,6 +1,6 @@
 # otto-core
 
-`otto-core` holds Otto's I/O-free contracts, wire formats and agent loop. It
+`otto-core` holds Otto's I/O-free contracts and formats. It
 uses no filesystem, network, process, environment or wall-clock API: the caller
 supplies the clock, the identifier generator, the provider transport, the tool
 executor and the session store. The implementations of these contracts for
@@ -27,33 +27,26 @@ workspace `Cargo.lock` pins only the `otto` binary. The minimum Rust version is
 
 | Module | Contents |
 | --- | --- |
-| `agent` | The provider/tool turn loop: compaction, memory recall, inbox notifications, secret redactor |
+| `agent_error` | `AgentError`, the error a turn returns |
 | `approval` | Frontend-neutral approval requests, choices and lifecycle values |
+| `budget` | Turn budget policy, limits and holders |
 | `claude` | I/O-free Claude Messages wire codec |
 | `config` | Configuration schema, parsing and resolution without filesystem or environment access |
 | `conformance` | Behavioural checks of the `Session` and `Mailbox` ports (feature `conformance`) |
 | `diagnostics` | Content-free execution observations |
+| `inbox` | The in-memory notification queue and notification types |
 | `mailbox` | The FIFO mailbox contract for agent notifications |
 | `memory` | Service-neutral long-term memory contracts |
 | `model` | Transcript data model: roles, content blocks, messages, tool definitions, token usage |
 | `openaicompat` | OpenAI-compatible Chat Completions wire codec |
 | `openairesponses` | ChatGPT backend Responses API wire codec |
 | `operation` | Operation-wide cancellation and deadline state |
+| `progress` | No-progress detection policy for a turn |
 | `provider` | The neutral `Provider` contract |
+| `redactor` | Secret redaction and the egress guard on provider requests |
 | `safetext` | Deterministic text canonicalization for security boundaries |
 | `session` | The transcript store contract (`Session`) and an in-memory implementation (`MemorySession`) |
 | `tool` | The `ToolExecutor` contract |
-| `wire` | The `otto serve` wire format and the reducers that read it |
-
-## Example
-
-`examples/scripted_agent.rs` runs one agent turn offline. A scripted `Provider`
-requests an `add` tool call, a `ToolExecutor` runs it, and the provider then
-returns a final text answer. The session is a `MemorySession`.
-
-```sh
-cargo run -p otto-core --example scripted_agent
-```
 
 ## The `conformance` feature
 
@@ -67,7 +60,7 @@ implementation. Disable default features to leave the module out.
 
 ## Reading and changing a flow
 
-For an agent-loop change, start at [`src/agent/`](src/agent/), follow the provider, tool and session ports, and then check the native implementations in [`../otto-runtime/README.md`](../../otto-runtime/README.md). For configuration behavior, trace the `config` modules from raw parse through layered resolution; keep I/O and source trust in the native caller. A contract change must update its implementation in `otto-runtime` in the same change. Update this README in the same PR whenever a change alters the responsibilities, paths, dependency guidance, or workflows described here.
+For a port change, start at `src/provider.rs`, `src/tool.rs` or `src/session/mod.rs`, check how the loop in [`../otto-agent/`](../otto-agent/README.md) calls it, and then check the native implementations in [`../../otto-runtime/README.md`](../../otto-runtime/README.md). For configuration behavior, trace the `config` modules from raw parse through layered resolution; keep I/O and source trust in the native caller. A contract change must update its implementation in `otto-runtime` in the same change. Update this README in the same PR whenever a change alters the responsibilities, paths, dependency guidance, or workflows described here.
 
 ## Focused verification
 

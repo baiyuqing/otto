@@ -508,7 +508,7 @@ fn plan_line_shows_the_session_plan_and_events_update_it() {
     let backend = Backend::Attach(&remote);
     let mut app = crate::terminal::tui::app::App::with_catalog(&backend, Catalog::default());
     app.apply_event(&otto_serve_protocol::events::to_wire(
-        &otto_core::agent::Event::PlanUpdated {
+        &otto_agent::Event::PlanUpdated {
             steps: vec![
                 PlanStep {
                     text: "read".into(),
@@ -527,7 +527,7 @@ fn plan_line_shows_the_session_plan_and_events_update_it() {
     );
 
     app.apply_event(&otto_serve_protocol::events::to_wire(
-        &otto_core::agent::Event::PlanUpdated { steps: Vec::new() },
+        &otto_agent::Event::PlanUpdated { steps: Vec::new() },
     ));
     assert_eq!(plan_line(&app.info.plan), None);
 }

@@ -166,7 +166,7 @@ async fn queued_input_is_pinned_in_a_banded_row_above_the_composer() {
 #[tokio::test]
 async fn queued_guidance_draws_in_the_banner_and_the_composer_title() {
     use crate::terminal::tui::backend::{Completion, Reply};
-    use otto_core::agent::steering::{Message, Status};
+    use otto_agent::steering::{Message, Status};
 
     let (_workspace, _sessions, mut app) = app_fixture().await;
     let message = |status| Message {

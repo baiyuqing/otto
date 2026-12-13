@@ -8,7 +8,7 @@ use otto_runtime::fixtures::scripted_provider;
 use std::sync::{Arc, atomic::AtomicUsize};
 
 use fixture::{Fixture, RECALL_MARKER, plugin_memory_config};
-use otto_core::agent::Event;
+use otto_agent::Event;
 use otto_runtime::app::approval::ApprovalDecision;
 use otto_runtime::fixtures::runtime_session::{Runtime, Session};
 use serde_json::Value;

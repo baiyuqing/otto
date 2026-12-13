@@ -48,12 +48,12 @@ async fn remote_compaction_logs_safe_diagnostic_metadata_without_opaque_content(
         &session,
         &Event::ProviderApiCall {
             operation_id: otto_core::model::OperationId::new("operation-1").unwrap(),
-            kind: otto_core::agent::ProviderOperationKind::RemoteCompaction,
+            kind: otto_agent::ProviderOperationKind::RemoteCompaction,
             provider: "chatgpt".into(),
             model: "test-model".into(),
             duration: Duration::from_millis(42),
             attempts: 2,
-            status: otto_core::agent::ApiStatus::Ok,
+            status: otto_agent::ApiStatus::Ok,
             outcome: otto_core::model::OperationOutcome {
                 disposition: OperationDisposition::Succeeded,
                 effect_certainty: EffectCertainty::Completed,

@@ -2,7 +2,7 @@
 
 use super::selected_memory_tests::{RecallOnly, context, grant};
 use super::*;
-use otto_core::agent::memory::{MemoryRecall, RecordStatus};
+use otto_agent::memory::{MemoryRecall, RecordStatus};
 use otto_core::{memory as port, operation::OperationControl};
 
 /// Answers `lifecycle` from a fixed list of items, optionally fails, and
@@ -94,7 +94,7 @@ fn binding_over(table: LifecycleTable) -> (Arc<LifecycleTable>, ServiceBinding) 
 async fn lifecycles(
     binding: &ServiceBinding,
     ids: &[&str],
-) -> Vec<otto_core::agent::memory::RecordLifecycle> {
+) -> Vec<otto_agent::memory::RecordLifecycle> {
     let ids: Vec<String> = ids.iter().map(|id| id.to_string()).collect();
     binding
         .lifecycle(&ids, &CancellationToken::new())

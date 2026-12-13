@@ -404,7 +404,7 @@ async fn openai_stalls_are_retried_and_the_second_request_succeeds() {
 
 mod agent {
     use super::*;
-    use otto_core::agent::{Agent, Event, Options};
+    use otto_agent::{Agent, Event, Options};
     use otto_core::model::ToolDefinition;
     use otto_core::session::MemorySession;
     use otto_core::tool::{ToolCall, ToolExecution, ToolExecutor, ToolResult};

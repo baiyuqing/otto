@@ -163,7 +163,7 @@ impl App {
     /// that could contradict it.
     fn finish_steering(&mut self) {
         self.pending_steers
-            .retain(|message| message.status == otto_core::agent::steering::Status::Delivered);
+            .retain(|message| message.status == otto_agent::steering::Status::Delivered);
         self.steering_generation = None;
         let Some(steer) = self.queued_steer.take() else {
             self.recalling_steer = None;

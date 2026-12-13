@@ -105,7 +105,7 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Condvar, Mutex, MutexGuard};
 use std::time::Duration;
 
-use otto_core::agent::{CompactionResult, EventSink};
+use otto_agent::{CompactionResult, EventSink};
 use otto_core::agent_error::AgentError;
 use otto_core::budget::{BudgetScope, TurnBudget, WakeGate};
 use otto_core::config::resolve::Runtime;

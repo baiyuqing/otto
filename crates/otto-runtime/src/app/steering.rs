@@ -108,7 +108,7 @@ impl Controller {
 
     /// Accepts guidance for the exact active run, at its next safe provider
     /// boundary. The acceptance is transient and never wakes a later run.
-    pub fn steer(&self, text: &str) -> Result<otto_core::agent::steering::Message, String> {
+    pub fn steer(&self, text: &str) -> Result<otto_agent::steering::Message, String> {
         self.steer_input(text, None)
     }
 
@@ -119,7 +119,7 @@ impl Controller {
         &self,
         text: &str,
         input_id: Option<&str>,
-    ) -> Result<otto_core::agent::steering::Message, String> {
+    ) -> Result<otto_agent::steering::Message, String> {
         self.steer_input_with_provenance(text, input_id, None)
     }
 
@@ -128,7 +128,7 @@ impl Controller {
         text: &str,
         input_id: Option<&str>,
         provenance: Option<otto_core::model::InputProvenance>,
-    ) -> Result<otto_core::agent::steering::Message, String> {
+    ) -> Result<otto_agent::steering::Message, String> {
         let text = crate::runtime::task_control::checked_text(text)?;
         if input_id.is_some_and(|id| self.has_input(id)) {
             return Err(crate::runtime::task_control::DUPLICATE_INPUT.into());
@@ -147,15 +147,12 @@ impl Controller {
     }
 
     /// Lists the transient steering lifecycle for the current active run.
-    pub fn steering_messages(&self) -> Result<Vec<otto_core::agent::steering::Message>, String> {
+    pub fn steering_messages(&self) -> Result<Vec<otto_agent::steering::Message>, String> {
         Ok(self.runner()?.steering().messages())
     }
 
     /// Withdraws one queued steering message before its safe-point delivery.
-    pub fn withdraw_steering(
-        &self,
-        id: u64,
-    ) -> Result<otto_core::agent::steering::Message, String> {
+    pub fn withdraw_steering(&self, id: u64) -> Result<otto_agent::steering::Message, String> {
         let withdrawn = self.runner()?.steering().withdraw(id).map_err(|error| {
             if error.commit_unknown() {
                 crate::runtime::task_control::WITHDRAW_COMMIT_UNKNOWN.to_string()

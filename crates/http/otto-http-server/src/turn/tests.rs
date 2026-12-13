@@ -1,5 +1,5 @@
 use super::*;
-use otto_core::agent::events::ApiStatus;
+use otto_agent::events::ApiStatus;
 use otto_core::tool::ToolResult;
 use std::sync::Arc;
 
@@ -199,7 +199,7 @@ async fn a_provider_api_call_is_never_buffered() {
     let mut emit = turn.emitter();
     emit(Event::ProviderApiCall {
         operation_id: otto_core::model::OperationId::new("provider_op").expect("operation id"),
-        kind: otto_core::agent::ProviderOperationKind::Ordinary,
+        kind: otto_agent::ProviderOperationKind::Ordinary,
         provider: "chatgpt".to_string(),
         model: "gpt-5".to_string(),
         duration: std::time::Duration::from_millis(1500),

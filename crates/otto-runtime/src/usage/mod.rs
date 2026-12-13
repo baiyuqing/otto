@@ -7,7 +7,7 @@ use std::fmt;
 use std::sync::Arc;
 
 use chrono::{Days, NaiveDate, SecondsFormat, Utc};
-use otto_core::agent::Event;
+use otto_agent::Event;
 use otto_core::model::Usage;
 use serde::Serialize;
 
@@ -372,7 +372,7 @@ mod tests {
 
     use chrono::{Days, SecondsFormat, Utc};
 
-    use otto_core::agent::{CompactionResult, Event};
+    use otto_agent::{CompactionResult, Event};
     use otto_core::model::Usage;
 
     use super::{Collector, Context, Sink, Store, UsageRecord};

@@ -12,7 +12,7 @@ fn delivered_queued_input_is_visible_after_steering_read_clears_banner() {
         app.apply_steering(vec![steer(1, text, Status::Queued)]);
         app.apply_steering(vec![steer(1, text, Status::Delivered)]);
         assert!(app.queued_steer.is_none());
-        let event = otto_serve_protocol::events::to_wire(&otto_core::agent::Event::Notification {
+        let event = otto_serve_protocol::events::to_wire(&otto_agent::Event::Notification {
             input_id: String::new(),
             input_provenance: None,
             kind: Some(otto_core::inbox::NotificationKind::UserMessage),

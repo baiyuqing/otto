@@ -26,6 +26,7 @@ test-support = ["fault-injection", "otto-session/test-support"]
 # C grammar, compiled by the build script.
 tree-sitter = "=0.27.1"
 tree-sitter-bash = "=0.25.1"
+otto-agent.workspace = true
 otto-core.workspace = true
 otto-serve-protocol.workspace = true
 otto-herdr.workspace = true

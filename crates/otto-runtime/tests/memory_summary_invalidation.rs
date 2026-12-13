@@ -10,8 +10,8 @@ use std::sync::{Arc, Mutex};
 use fake_memory::FakeMemory;
 
 use chrono::Utc;
-use otto_core::agent::memory_retraction::SUMMARY_INSTRUCTIONS_HEADING;
-use otto_core::agent::{Agent, Event, Options};
+use otto_agent::memory_retraction::SUMMARY_INSTRUCTIONS_HEADING;
+use otto_agent::{Agent, Event, Options};
 use otto_core::config::endpoint::TrustedEndpoint;
 use otto_runtime::fixtures::scripted_provider::{
     NoTools, Script, manual_compaction, message_text, serve_trusted, summary_reply, text_reply,

@@ -3,7 +3,7 @@
 
 use std::time::Duration;
 
-use otto_core::agent::{Agent, oneshot::TextRequest};
+use otto_agent::{Agent, oneshot::TextRequest};
 use otto_core::approval::{Request, ReviewAssessment, ReviewOutcome, RiskLevel, UserAuthorization};
 use otto_core::tool::ToolExecutor;
 use tokio_util::sync::CancellationToken;
@@ -121,7 +121,7 @@ impl<T: ToolExecutor + Send + Sync + 'static> ReviewProvider for SessionReviewer
             .usage
             .as_ref()
             .map(|usage| usage.for_task("approval-review"));
-        let mut emit = |event: otto_core::agent::Event| {
+        let mut emit = |event: otto_agent::Event| {
             if let Some(collector) = &collector {
                 let _ = collector.record(&event);
             }
@@ -137,7 +137,7 @@ impl<T: ToolExecutor + Send + Sync + 'static> ReviewProvider for SessionReviewer
         let mut assessment: ReviewAssessment = serde_json::from_str(&response.text)
             .map_err(|_| "Authorization reviewer returned an invalid assessment.".to_string())?;
         if let Some(collector) = &collector {
-            let _ = collector.record(&otto_core::agent::Event::ProviderUsage {
+            let _ = collector.record(&otto_agent::Event::ProviderUsage {
                 usage: response.usage,
                 present: response.usage_present,
                 cached_input_tokens_present: response.cached_input_tokens_present,

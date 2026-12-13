@@ -31,7 +31,7 @@ use std::collections::VecDeque;
 use std::fmt;
 use std::path::Path;
 
-use otto_core::agent::context_report::ContextReport;
+use otto_agent::context_report::ContextReport;
 use otto_core::model::{Block, Message, Usage};
 use otto_serve_protocol::events::{WireCompaction, WireEvent};
 use reqwest::header::CONTENT_TYPE;

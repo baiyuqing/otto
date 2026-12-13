@@ -4,7 +4,6 @@
 //! inject the clock and the identifier generator. `tests/io_boundary.rs` is
 //! the architecture guard for that rule.
 
-pub mod agent;
 pub mod agent_error;
 pub mod approval;
 pub mod budget;

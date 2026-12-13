@@ -10,7 +10,7 @@
 use std::path::PathBuf;
 use std::time::Duration;
 
-use otto_core::agent::Event;
+use otto_agent::Event;
 use otto_core::approval::ApprovalMode;
 use otto_core::approval::{
     ApplicationState, Authority, Choice, Kind, Request, Scope, State as ApprovalState, Subject,

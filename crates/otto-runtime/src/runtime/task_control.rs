@@ -10,7 +10,7 @@ pub(crate) mod tools;
 use std::collections::VecDeque;
 use std::sync::{Arc, Mutex, MutexGuard, OnceLock};
 
-use otto_core::agent::steering::{Steering, SubmitError};
+use otto_agent::steering::{Steering, SubmitError};
 use otto_core::inbox::{Notification, NotificationKind};
 use otto_core::mailbox::Mailbox;
 
@@ -202,7 +202,7 @@ impl TaskControl {
         text: &str,
         input_id: Option<&str>,
         provenance: Option<otto_core::model::InputProvenance>,
-    ) -> Result<otto_core::agent::steering::Message, String> {
+    ) -> Result<otto_agent::steering::Message, String> {
         let state = self.lock();
         if !state
             .active

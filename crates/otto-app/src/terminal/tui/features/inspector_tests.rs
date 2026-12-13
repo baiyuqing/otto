@@ -1,6 +1,6 @@
 use super::{Inspector, Presenter, Transition};
 use crate::terminal::tui::{backend::Reply, interaction::Activation};
-use otto_core::agent::context_report::{
+use otto_agent::context_report::{
     ContextItem, ContextReport, ContextSection, SectionKind, SentRequest,
 };
 

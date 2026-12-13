@@ -118,7 +118,7 @@ async fn init_submits_the_builtin_agent_task_and_rejects_arguments() {
     assert_eq!(stderr, "unknown command: /init now\n");
     let history = controller.history();
     assert!(history.iter().any(|message| {
-        message.role == Role::User && message.text() == otto_core::agent::INIT_PROMPT
+        message.role == Role::User && message.text() == otto_agent::INIT_PROMPT
     }));
 }
 

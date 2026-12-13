@@ -22,6 +22,7 @@ doc = false
 [dependencies]
 nix.workspace = true
 otto-runtime.workspace = true
+otto-agent.workspace = true
 otto-core.workspace = true
 otto-serve-protocol.workspace = true
 otto-herdr.workspace = true

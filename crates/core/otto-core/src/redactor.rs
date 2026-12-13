@@ -104,7 +104,7 @@ impl Redactor {
 
     /// Redacts known and high-confidence heuristic secrets from provider-bound
     /// free text, or refuses when the boundary cannot transform it safely.
-    pub(super) fn redact_provider_text(&self, text: &str) -> Result<String, AgentError> {
+    pub fn redact_provider_text(&self, text: &str) -> Result<String, AgentError> {
         if !self.complete {
             return Err(AgentError::ProviderEgressSecret);
         }
@@ -130,7 +130,7 @@ impl Redactor {
 
     /// Sanitizes transient compaction input before it is assembled into the
     /// complete request. The final provider guard owns request-wide PII names.
-    pub(super) fn guard_provider_request_secrets_only(
+    pub fn guard_provider_request_secrets_only(
         &self,
         request: &Request,
     ) -> Result<Request, AgentError> {
@@ -432,7 +432,7 @@ fn null_json() -> Box<RawValue> {
 /// Encodes a string with the HTML escaping of `<`, `>` and `&` and the escaping
 /// of U+2028 and U+2029 that the session format uses. Encodes one string, HTML
 /// escaping and U+2028/U+2029 escaping included.
-pub(super) fn encode_json_string(value: &str) -> String {
+pub fn encode_json_string(value: &str) -> String {
     let encoded = serde_json::to_string(value).expect("a string always encodes");
     if !encoded.contains(['<', '>', '&', '\u{2028}', '\u{2029}']) {
         return encoded;

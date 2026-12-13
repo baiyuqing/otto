@@ -117,7 +117,7 @@ pub(crate) fn system_prompt_parts_for(
     provider: &str,
     endpoint_host: &str,
     session_model: &str,
-) -> Vec<(otto_core::agent::context_report::PromptPartKind, String)> {
+) -> Vec<(otto_agent::context_report::PromptPartKind, String)> {
     let (policy, sandbox_attributes, bash_usable) = match (
         info.mode,
         info.network,
@@ -356,11 +356,11 @@ pub(crate) fn system_prompt_parts_for(
     let capabilities = prompt.split_off(core_end);
     vec![
         (
-            otto_core::agent::context_report::PromptPartKind::CoreInstructions,
+            otto_agent::context_report::PromptPartKind::CoreInstructions,
             prompt,
         ),
         (
-            otto_core::agent::context_report::PromptPartKind::CapabilityContext,
+            otto_agent::context_report::PromptPartKind::CapabilityContext,
             capabilities,
         ),
     ]

@@ -1,5 +1,6 @@
 use super::*;
-use otto_core::{agent::memory::MemoryRecall, memory as port, operation::OperationControl};
+use otto_agent::memory::MemoryRecall;
+use otto_core::{memory as port, operation::OperationControl};
 
 #[derive(Default)]
 pub(super) struct RecallOnly {
@@ -123,7 +124,7 @@ async fn recalled_items_carry_the_service_revision_or_none_without_a_reference()
     };
     let result = binding
         .recall(
-            &otto_core::agent::memory::RecallRequest {
+            &otto_agent::memory::RecallRequest {
                 query: "context".into(),
                 limit: 4,
                 token_budget: 1000,
@@ -152,7 +153,7 @@ async fn selected_readonly_service_recalls_and_exposes_only_memory_search() {
     };
     let result = binding
         .recall(
-            &otto_core::agent::memory::RecallRequest {
+            &otto_agent::memory::RecallRequest {
                 query: "context".into(),
                 limit: 4,
                 token_budget: 1000,
@@ -163,7 +164,7 @@ async fn selected_readonly_service_recalls_and_exposes_only_memory_search() {
         .unwrap();
     assert_eq!(result.records.len(), 1);
     binding.close().unwrap();
-    let request = otto_core::agent::memory::RecallRequest {
+    let request = otto_agent::memory::RecallRequest {
         query: "context".into(),
         limit: 4,
         token_budget: 1000,
@@ -221,7 +222,7 @@ async fn selected_recall_enforces_host_budget_even_without_provider_token_count(
     };
     let result = binding
         .recall(
-            &otto_core::agent::memory::RecallRequest {
+            &otto_agent::memory::RecallRequest {
                 query: "context".into(),
                 limit: 4,
                 token_budget: 1,

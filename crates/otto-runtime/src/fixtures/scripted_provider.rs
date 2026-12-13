@@ -7,7 +7,7 @@
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 
-use otto_core::agent::CompactionSettings;
+use otto_agent::CompactionSettings;
 use otto_core::config::endpoint::TrustedEndpoint;
 use otto_core::model::ToolDefinition;
 use otto_core::operation::OperationControl;

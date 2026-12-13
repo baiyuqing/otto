@@ -3,7 +3,7 @@ use std::collections::HashSet;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
-use otto_core::agent::context_report::ContextReport;
+use otto_agent::context_report::ContextReport;
 use otto_core::model::Message;
 use tokio::sync::mpsc;
 use tokio::task::JoinHandle;
@@ -141,7 +141,7 @@ pub(crate) enum Reply {
     },
     ApprovalSnapshot(otto_core::approval::Snapshot),
     ApprovalActivity(otto_runtime::approval::ApprovalActivity),
-    Steering(Vec<otto_core::agent::steering::Message>),
+    Steering(Vec<otto_agent::steering::Message>),
     Management(otto_runtime::app::management::Reply),
     Operation {
         message: String,

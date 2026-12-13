@@ -1,6 +1,6 @@
 //! Session binding of hooks: per-call payload with session identity and live history path.
 use super::*;
-use otto_core::agent::hooks::Edit;
+use otto_agent::hooks::Edit;
 
 /// Session identity and live values sent in the `session` payload object of every hook call.
 pub struct SessionBinding {

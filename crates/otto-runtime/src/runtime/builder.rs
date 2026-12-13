@@ -16,7 +16,7 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 use chrono::Utc;
-use otto_core::agent::{Agent, CompactionResult, CompactionSettings, Event, EventSink, Options};
+use otto_agent::{Agent, CompactionResult, CompactionSettings, Event, EventSink, Options};
 use otto_core::agent_error::AgentError;
 use otto_core::budget::BudgetScope;
 use otto_core::config::resolve::{Overrides, Runtime, SessionDefaults};
@@ -148,7 +148,7 @@ pub(crate) struct WeakSharedSession(std::sync::Weak<SessionState>);
 /// [`super::session_resources`].
 pub(crate) struct SessionState {
     transcript: Arc<dyn SessionHandle>,
-    hooks: Arc<otto_core::agent::hooks::State>,
+    hooks: Arc<otto_agent::hooks::State>,
     /// Created by the first runner build for this session
     /// ([`Builder::session_resources`]); every later build reuses it.
     resources: std::sync::OnceLock<Arc<super::session_resources::SessionResources>>,

@@ -1,8 +1,8 @@
 //! Sandboxed lifecycle hooks and custom tools on installed, content-authorized packages.
 use crate::sandbox::{CommandExecutor, Request, Streams};
 use crate::workspace::confined::Workspace;
+use otto_agent::hooks::{Decision, Hooks, Response};
 use otto_core::{
-    agent::hooks::{Decision, Hooks, Response},
     config::plugins::{Components, Hook},
     operation::OperationControl,
 };

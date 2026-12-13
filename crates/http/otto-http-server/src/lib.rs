@@ -68,7 +68,7 @@ use axum::http::{HeaderMap, Method, StatusCode, header};
 use axum::middleware::Next;
 use axum::response::Response;
 use axum::routing::post;
-use otto_core::agent::Event;
+use otto_agent::Event;
 use otto_core::model::{Block, MAX_IMAGE_BYTES, Message, Usage};
 use otto_core::session::ListResult;
 use otto_serve_protocol::sse::format_frame;

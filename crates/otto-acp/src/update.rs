@@ -9,7 +9,7 @@ use agent_client_protocol_schema::v1::{
     ContentBlock, ContentChunk, Plan, PlanEntry, PlanEntryPriority, PlanEntryStatus, SessionUpdate,
     TextContent, ToolCall, ToolCallStatus, ToolCallUpdate, ToolCallUpdateFields, ToolKind,
 };
-use otto_core::agent::Event;
+use otto_agent::Event;
 use otto_core::model::{BlockType, Message, OperationDisposition, Role};
 use otto_core::session::{PlanStatus, PlanStep};
 use otto_serve_protocol::events::{WireEvent, to_wire};

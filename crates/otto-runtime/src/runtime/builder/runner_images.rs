@@ -49,7 +49,7 @@ impl Runner {
         scope: BudgetScope,
         emit: EventSink<'_>,
         cancel: &CancellationToken,
-        recall: Option<otto_core::agent::memory::live::RecallSink<'_>>,
+        recall: Option<otto_agent::memory::live::RecallSink<'_>>,
     ) -> Result<(), AgentError> {
         self.validate_images(&images)?;
         let control = Control::new(self.turn_deadline());

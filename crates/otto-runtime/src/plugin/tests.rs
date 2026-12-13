@@ -606,10 +606,7 @@ async fn otto_commands_require_content_trust_and_revoke_without_reloading() {
         )
         .await
         .unwrap();
-    assert_eq!(
-        response.decision,
-        Some(otto_core::agent::hooks::Decision::Deny)
-    );
+    assert_eq!(response.decision, Some(otto_agent::hooks::Decision::Deny));
     let tools = runtime.tools();
     assert_eq!(tools[0].definition().name, "plugin__command-example__echo");
     let raw = |s: &str| serde_json::value::RawValue::from_string(s.into()).unwrap();

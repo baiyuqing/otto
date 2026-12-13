@@ -156,7 +156,7 @@ mod tests {
         backend::Reply,
         features::{Inspector, Presenter},
     };
-    use otto_core::agent::context_report::{
+    use otto_agent::context_report::{
         ContextItem, ContextReport, ContextSection, PromptPartKind, SectionKind,
     };
     use ratatui::{Terminal, backend::TestBackend};

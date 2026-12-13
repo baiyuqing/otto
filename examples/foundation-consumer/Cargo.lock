@@ -485,6 +485,20 @@ dependencies = [
 ]
 
 [[package]]
+name = "otto-agent"
+version = "0.5.0"
+dependencies = [
+ "async-trait",
+ "chrono",
+ "otto-core",
+ "serde",
+ "serde_json",
+ "sha2",
+ "thiserror",
+ "tokio-util",
+]
+
+[[package]]
 name = "otto-core"
 version = "0.5.0"
 dependencies = [
@@ -523,6 +537,7 @@ dependencies = [
 name = "otto-serve-protocol"
 version = "0.5.0"
 dependencies = [
+ "otto-agent",
  "otto-core",
  "serde",
  "serde_json",

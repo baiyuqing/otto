@@ -3,7 +3,7 @@
 use super::binding::check_response_fields;
 use super::*;
 use crate::sandbox::{Executor, FilesystemMode, NetworkMode, Policy, direct::DirectDriver};
-use otto_core::agent::hooks::Edit;
+use otto_agent::hooks::Edit;
 use std::fs;
 
 fn execution(workspace: PathBuf) -> Execution {

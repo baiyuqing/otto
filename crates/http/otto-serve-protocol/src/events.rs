@@ -4,7 +4,7 @@
 use serde::{Deserialize, Serialize};
 use serde_json::value::RawValue;
 
-use otto_core::agent::events::{CompactionPlan, CompactionResult, Event};
+use otto_agent::events::{CompactionPlan, CompactionResult, Event};
 use otto_core::model::{EffectCertainty, OperationDisposition, OperationStopReason, Usage};
 
 fn is_empty(value: &str) -> bool {
@@ -419,7 +419,7 @@ pub fn to_wire_plan(plan: &CompactionPlan) -> WirePlan {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use otto_core::agent::events::{ApiStatus, CompactionMode, CompactionReason};
+    use otto_agent::events::{ApiStatus, CompactionMode, CompactionReason};
     use otto_core::model::{EffectCertainty, OperationDisposition, OperationId, OperationOutcome};
     use otto_core::tool::ToolResult;
 
@@ -665,7 +665,7 @@ mod tests {
         assert_eq!(
             json(&Event::ProviderApiCall {
                 operation_id: operation_id(),
-                kind: otto_core::agent::ProviderOperationKind::Ordinary,
+                kind: otto_agent::ProviderOperationKind::Ordinary,
                 provider: "openai-compatible".into(),
                 model: "gpt".into(),
                 duration: std::time::Duration::from_millis(5),

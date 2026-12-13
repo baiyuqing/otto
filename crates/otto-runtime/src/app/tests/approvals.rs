@@ -75,7 +75,7 @@ async fn direct_terminal_followup_is_discarded_with_a_persisted_notice_when_appr
     assert!(notice.display);
     assert!(notice.text().contains("approval is pending"));
     assert!(
-        matches!(events.as_slice(), [otto_core::agent::Event::Notification { text, .. }] if text == &notice.text())
+        matches!(events.as_slice(), [otto_agent::Event::Notification { text, .. }] if text == &notice.text())
     );
     assert!(task_run.next_followup().is_none());
 }

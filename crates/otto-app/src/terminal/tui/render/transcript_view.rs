@@ -38,7 +38,7 @@ pub(super) fn pending_messages(app: &App) -> Vec<String> {
     app.pending_steers
         .iter()
         .map(|message| {
-            let label = if message.status == otto_core::agent::steering::Status::Delivered {
+            let label = if message.status == otto_agent::steering::Status::Delivered {
                 "Sent to current turn"
             } else {
                 "Queued for current turn"

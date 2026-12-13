@@ -1,6 +1,6 @@
 use chrono::{Local, TimeZone};
-use otto_core::agent::context_exclusion::{ExcludedItem, ExclusionReason, NotInRequest};
-use otto_core::agent::context_report::{
+use otto_agent::context_exclusion::{ExcludedItem, ExclusionReason, NotInRequest};
+use otto_agent::context_report::{
     ContextItem, ContextReport, ContextSection, SectionKind, SentRequest,
 };
 

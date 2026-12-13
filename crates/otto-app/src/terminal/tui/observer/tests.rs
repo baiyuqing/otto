@@ -330,7 +330,7 @@ async fn observer_accepts_controller_snapshot_rows_without_workspace() {
     registry.mark_running(&task.id, chrono::Utc::now());
     registry.observe(
         &task.id,
-        &otto_core::agent::Event::TextDelta {
+        &otto_agent::Event::TextDelta {
             text: "live partial".into(),
         },
     );

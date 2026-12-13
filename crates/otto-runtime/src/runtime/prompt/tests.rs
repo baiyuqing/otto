@@ -43,8 +43,8 @@ fn aggregate_parts_preserve_prompt_and_attribute_capability_guidance() {
     );
     assert!(parts.iter().all(|(label, _)| matches!(
         label,
-        otto_core::agent::context_report::PromptPartKind::CoreInstructions
-            | otto_core::agent::context_report::PromptPartKind::CapabilityContext
+        otto_agent::context_report::PromptPartKind::CoreInstructions
+            | otto_agent::context_report::PromptPartKind::CapabilityContext
     )));
     assert!(parts[0].1.contains("<identity>"));
     assert!(!parts[0].1.contains("<memory_policy>"));

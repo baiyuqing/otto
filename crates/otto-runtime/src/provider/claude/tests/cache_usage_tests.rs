@@ -65,7 +65,7 @@ async fn cached_requests_preserve_the_transcript_and_record_writes_then_hits() {
             }
         );
         collector
-            .record(&otto_core::agent::Event::ProviderUsage {
+            .record(&otto_agent::Event::ProviderUsage {
                 usage,
                 present: true,
                 cached_input_tokens_present: result.cached_input_tokens_present,

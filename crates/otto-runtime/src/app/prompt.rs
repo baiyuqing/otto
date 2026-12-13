@@ -1,7 +1,7 @@
 //! Prompt turns, follow-ups, compaction entry points.
 
 use super::*;
-use otto_core::agent::memory::live::RecallSink;
+use otto_agent::memory::live::RecallSink;
 
 /// Why a follow-up was discarded when its turn ended while an approval waits.
 const APPROVAL_SKIP_NOTICE: &str = "An agent-scheduled follow-up was not run because this terminal turn ended while approval is pending. Retry it after resolving the approval.";
@@ -270,7 +270,7 @@ impl Controller {
             })
             .await
             .map_err(|error| AgentError::Other(error.to_string()))?;
-        emit(otto_core::agent::Event::Notification {
+        emit(otto_agent::Event::Notification {
             input_id: String::new(),
             input_provenance: None,
             kind: Some(NotificationKind::TaskReport),
@@ -373,7 +373,7 @@ impl Controller {
             })
             .await
             .map_err(|error| AgentError::Other(error.to_string()))?;
-        emit(otto_core::agent::Event::Notification {
+        emit(otto_agent::Event::Notification {
             input_id: String::new(),
             input_provenance: None,
             kind: Some(NotificationKind::TaskReport),
@@ -398,7 +398,7 @@ impl Controller {
         if cancel.is_cancelled() {
             return Ok(());
         }
-        emit(otto_core::agent::Event::TextDelta {
+        emit(otto_agent::Event::TextDelta {
             text: "\n\n".into(),
         });
         runner

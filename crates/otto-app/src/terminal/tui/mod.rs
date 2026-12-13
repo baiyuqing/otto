@@ -47,7 +47,7 @@ use crossterm::event::{
     DisableBracketedPaste, EnableBracketedPaste, Event as TermEvent, KeyEvent, KeyEventKind,
     MouseButton, MouseEventKind,
 };
-use otto_core::agent::Event;
+use otto_agent::Event;
 use otto_core::agent_error::AgentError;
 use otto_serve_protocol::events::{WireEvent, to_wire, to_wire_compaction};
 use ratatui::Terminal;

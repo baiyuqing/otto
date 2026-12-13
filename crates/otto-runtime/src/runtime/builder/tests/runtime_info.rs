@@ -65,7 +65,7 @@ async fn the_system_prompt_carries_the_workspace_context_and_hides_the_api_key()
     let tools = report
         .sections
         .iter()
-        .find(|section| section.kind == otto_core::agent::context_report::SectionKind::Tools)
+        .find(|section| section.kind == otto_agent::context_report::SectionKind::Tools)
         .expect("request tool definitions");
     let names = tools
         .items
@@ -105,8 +105,7 @@ async fn the_system_prompt_carries_the_workspace_context_and_hides_the_api_key()
         "the dynamic suffix must not erase the static prompt breakdown"
     );
     assert!(parts[3].text.contains("house rules"));
-    let costs =
-        otto_core::agent::context_cost::ContextCostBreakdown::from_sections(&report.sections);
+    let costs = otto_agent::context_cost::ContextCostBreakdown::from_sections(&report.sections);
     assert!(costs.core_tokens > 0);
     assert!(costs.workspace_tokens > 0);
     assert!(costs.capability_tokens > 0);
@@ -294,7 +293,7 @@ fn usage_collector_is_bound_to_the_runtime_and_session() {
     builder
         .usage_collector(&session, &runtime)
         .expect("collector")
-        .record(&otto_core::agent::Event::ProviderUsage {
+        .record(&otto_agent::Event::ProviderUsage {
             usage: otto_core::model::Usage {
                 input_tokens: 10,
                 output_tokens: 2,

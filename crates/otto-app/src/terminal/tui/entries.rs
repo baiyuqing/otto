@@ -56,7 +56,7 @@ pub struct Entry {
     /// Live TUI projection only; never written into session history.
     pub approval: Option<otto_core::approval::Request>,
     /// Local-only recall projection, never reconstructed from history.
-    pub recall: Option<otto_core::agent::memory::live::LiveRecall>,
+    pub recall: Option<otto_agent::memory::live::LiveRecall>,
     pub checkpoint_id: String,
     pub tokens_before: i64,
     pub tool_call_id: String,

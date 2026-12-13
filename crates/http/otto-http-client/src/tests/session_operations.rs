@@ -114,7 +114,7 @@ async fn task_control_client_uses_session_routes_and_transient_channel() {
     let steer = client.steer("s1", "inspect the result").await.unwrap();
     assert_eq!(steer.id, 7);
     assert_eq!(steer.text, "inspect the result");
-    assert_eq!(steer.status, otto_core::agent::steering::Status::Queued);
+    assert_eq!(steer.status, otto_agent::steering::Status::Queued);
     let reply = client
         .control_message_with_channel("s1", "what can you do?", Some(Channel::Telegram))
         .await
@@ -194,8 +194,8 @@ async fn interrupt_steering_posts_the_route_and_decodes_the_count() {
 
 #[tokio::test]
 async fn context_decodes_the_report() {
-    use otto_core::agent::context_exclusion::{ExcludedItem, ExclusionReason, NotInRequest};
-    use otto_core::agent::context_report::{ContextItem, ContextSection, SectionKind, SentRequest};
+    use otto_agent::context_exclusion::{ExcludedItem, ExclusionReason, NotInRequest};
+    use otto_agent::context_report::{ContextItem, ContextSection, SectionKind, SentRequest};
     let section = ContextSection {
         kind: SectionKind::Messages,
         tokens: 120,

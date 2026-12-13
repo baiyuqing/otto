@@ -103,8 +103,8 @@ impl App {
     /// Paints the tracked guidance from a read. `messages` is the active run's
     /// whole transient lifecycle, oldest first, so the newest queued item is
     /// the one the user can still withdraw.
-    pub(super) fn apply_steering(&mut self, messages: Vec<otto_core::agent::steering::Message>) {
-        use otto_core::agent::steering::Status;
+    pub(super) fn apply_steering(&mut self, messages: Vec<otto_agent::steering::Message>) {
+        use otto_agent::steering::Status;
 
         if let Some(recalling) = self.recalling_steer.as_ref()
             && let Some(status) = messages
@@ -243,7 +243,7 @@ impl App {
 
     /// The tracked guidance left the queued state, so its text must not be
     /// mistaken for a later identical message's delivery echo.
-    pub(super) fn resolve_steering(&mut self, steer: &otto_core::agent::steering::Message) {
+    pub(super) fn resolve_steering(&mut self, steer: &otto_agent::steering::Message) {
         if self.awaiting_user_echo.as_deref() == Some(steer.text.as_str()) {
             self.awaiting_user_echo = None;
         }

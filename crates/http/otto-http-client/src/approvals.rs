@@ -286,7 +286,7 @@ impl Client {
         &self,
         session_id: &str,
         text: &str,
-    ) -> Result<otto_core::agent::steering::Message, Error> {
+    ) -> Result<otto_agent::steering::Message, Error> {
         let response = self
             .send(self.post(
                 &format!("{BASE}/v1/sessions/{session_id}/tasks/steer"),
@@ -301,7 +301,7 @@ impl Client {
     pub async fn steering_messages(
         &self,
         session_id: &str,
-    ) -> Result<Vec<otto_core::agent::steering::Message>, Error> {
+    ) -> Result<Vec<otto_agent::steering::Message>, Error> {
         decode(
             self.send(
                 self.http
@@ -317,7 +317,7 @@ impl Client {
         &self,
         session_id: &str,
         message_id: u64,
-    ) -> Result<otto_core::agent::steering::Message, Error> {
+    ) -> Result<otto_agent::steering::Message, Error> {
         decode(
             self.send(self.http.delete(format!(
                 "{BASE}/v1/sessions/{session_id}/tasks/steer/{message_id}"

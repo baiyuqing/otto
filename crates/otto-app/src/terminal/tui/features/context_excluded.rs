@@ -2,7 +2,7 @@
 //! `/context` panel: the section row, its items, search rows and the document
 //! of one item.
 
-use otto_core::agent::context_exclusion::{
+use otto_agent::context_exclusion::{
     ExcludedItem, ExclusionReason, NOT_IN_REQUEST_TEXT_MAXIMUM_BYTES, NotInRequest,
 };
 

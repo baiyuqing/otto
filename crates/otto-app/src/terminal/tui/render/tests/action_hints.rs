@@ -5,7 +5,7 @@ use crate::terminal::tui::features::{Approval, Presenter};
 use crate::terminal::tui::input::{hints, surface_intent};
 use crate::terminal::tui::interaction::{Activation, Intent, State};
 use crossterm::event::{KeyEvent, KeyModifiers};
-use otto_core::agent::steering::{Message, Status};
+use otto_agent::steering::{Message, Status};
 
 #[tokio::test]
 async fn composer_action_hints_fit_80x24_local_and_attached() {

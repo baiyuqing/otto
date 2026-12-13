@@ -10,6 +10,7 @@ workspace = true
 
 [dependencies]
 otto-runtime.workspace = true
+otto-agent.workspace = true
 otto-core.workspace = true
 otto-serve-protocol.workspace = true
 otto-http-transport.workspace = true

@@ -458,11 +458,11 @@ async fn a_retry_after_a_tool_result_does_not_execute_the_tool_again() {
     })
     .await;
     let calls = Arc::new(AtomicUsize::new(0));
-    let agent = otto_core::agent::Agent::new(
+    let agent = otto_agent::Agent::new(
         trusted_test_client(&server.url, static_tokens("token"), "acct-1"),
         CountingTool(calls.clone()),
         otto_core::session::MemorySession::new(),
-        otto_core::agent::Options {
+        otto_agent::Options {
             model: "test-model".into(),
             ..Default::default()
         },
@@ -484,11 +484,11 @@ async fn a_retry_after_a_tool_result_does_not_execute_the_tool_again() {
     assert!(
         events
             .iter()
-            .any(|event| matches!(event, otto_core::agent::Event::ProviderRetry { .. }))
+            .any(|event| matches!(event, otto_agent::Event::ProviderRetry { .. }))
     );
     assert!(matches!(
         events.last(),
-        Some(otto_core::agent::Event::AgentFinished)
+        Some(otto_agent::Event::AgentFinished)
     ));
 }
 

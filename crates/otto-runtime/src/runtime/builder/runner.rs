@@ -142,7 +142,7 @@ impl Runner {
     pub(super) async fn monitor_approvals<T>(
         &self,
         future: impl Future<Output = T>,
-        mut events: tokio::sync::mpsc::UnboundedReceiver<otto_core::agent::Event>,
+        mut events: tokio::sync::mpsc::UnboundedReceiver<otto_agent::Event>,
         emit: EventSink<'_>,
     ) -> T {
         {
@@ -173,7 +173,7 @@ impl Runner {
                     if let Some((service,scope))=&self.approvals {
                         while let Ok(changes)=service.events(&scope.workspace,Some(&scope.session_id),cursor) {
                             if changes.is_empty() {break;}
-                            for change in changes {cursor=change.sequence;emit(otto_core::agent::Event::ApprovalChanged{request:Box::new(change.request)});}
+                            for change in changes {cursor=change.sequence;emit(otto_agent::Event::ApprovalChanged{request:Box::new(change.request)});}
                         }
                     }
                     return result
@@ -183,7 +183,7 @@ impl Runner {
                     let _ = self.flush_user_authorization().await;
                     while let Ok(event)=events.try_recv(){emit(event);}
                     if let Some((service,scope))=&self.approvals && let Ok(changes)=service.events(&scope.workspace,Some(&scope.session_id),cursor) {
-                        for change in changes {cursor=change.sequence;emit(otto_core::agent::Event::ApprovalChanged{request:Box::new(change.request)});}
+                        for change in changes {cursor=change.sequence;emit(otto_agent::Event::ApprovalChanged{request:Box::new(change.request)});}
                     }
                 }
             }
@@ -214,10 +214,10 @@ impl Runner {
     /// `task_id` so background cost is separable from turn cost.
     pub async fn complete_text(
         &self,
-        request: &otto_core::agent::oneshot::TextRequest<'_>,
+        request: &otto_agent::oneshot::TextRequest<'_>,
         task_id: &str,
         cancel: &CancellationToken,
-    ) -> Result<otto_core::agent::oneshot::TextResponse, AgentError> {
+    ) -> Result<otto_agent::oneshot::TextResponse, AgentError> {
         let control = Control::new(
             self.turn_timeout
                 .map_or_else(Deadline::unlimited, Deadline::after),
@@ -228,7 +228,7 @@ impl Runner {
         let collector = self.usage.as_ref().map(|usage| usage.for_task(task_id));
         // The one-shot call emits its provider operation record, including
         // for a failed call, so operation and attempt counts include it.
-        let mut emit = |event: otto_core::agent::Event| {
+        let mut emit = |event: otto_agent::Event| {
             if let Some(collector) = &collector {
                 let _ = collector.record(&event);
             }
@@ -236,7 +236,7 @@ impl Runner {
         let call = self.agent.complete_text(request, &mut emit, &control);
         let response = drive_with_control(call, cancel, &control).await?;
         if let Some(collector) = &collector {
-            let _ = collector.record(&otto_core::agent::Event::ProviderUsage {
+            let _ = collector.record(&otto_agent::Event::ProviderUsage {
                 usage: response.usage,
                 present: response.usage_present,
                 cached_input_tokens_present: response.cached_input_tokens_present,
@@ -305,7 +305,7 @@ impl Runner {
     pub(super) fn collecting<'a>(
         &'a self,
         emit: EventSink<'a>,
-    ) -> impl FnMut(otto_core::agent::Event) + Send + use<'a> {
+    ) -> impl FnMut(otto_agent::Event) + Send + use<'a> {
         move |event| {
             log_runtime_event(&self.logger, self.session(), &event);
             if let Some(usage) = &self.usage {
@@ -340,12 +340,12 @@ impl Runner {
         Arc::clone(&self.task_control)
     }
 
-    pub(crate) fn steering(&self) -> Arc<otto_core::agent::steering::Steering> {
+    pub(crate) fn steering(&self) -> Arc<otto_agent::steering::Steering> {
         self.task_control.steering()
     }
 
     /// What the next provider request contains.
-    pub fn context_report(&self) -> otto_core::agent::context_report::ContextReport {
+    pub fn context_report(&self) -> otto_agent::context_report::ContextReport {
         self.agent.context_report()
     }
 
@@ -589,7 +589,7 @@ impl Runner {
 /// notice is the only place they can read them back. Each message is quoted,
 /// bounded so a pathological queue cannot flood the transcript, and the
 /// remainder is counted rather than hidden.
-fn lost_steering_notice(lost: &[otto_core::agent::steering::Message]) -> String {
+fn lost_steering_notice(lost: &[otto_agent::steering::Message]) -> String {
     const MAX_QUOTED: usize = 8;
     const MAX_QUOTED_CHARS: usize = 1_000;
 

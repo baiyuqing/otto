@@ -2,7 +2,7 @@ mod busy_admission;
 mod inspector;
 use super::*;
 use crate::terminal::tui::interaction::{Action as SurfaceAction, Field, Row};
-use otto_core::agent::steering::{Message as SteerMessage, Status};
+use otto_agent::steering::{Message as SteerMessage, Status};
 use std::sync::{
     Arc,
     atomic::{AtomicUsize, Ordering},
@@ -88,7 +88,7 @@ fn press(app: &mut App, remote: &Remote, code: KeyCode) {
     );
 }
 
-fn steer(id: u64, text: &str, status: otto_core::agent::steering::Status) -> SteerMessage {
+fn steer(id: u64, text: &str, status: otto_agent::steering::Status) -> SteerMessage {
     SteerMessage {
         input_provenance: None,
         id,

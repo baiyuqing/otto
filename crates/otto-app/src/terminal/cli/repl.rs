@@ -15,7 +15,7 @@
 use std::io::{BufRead, Read, Write};
 use std::sync::Arc;
 
-use otto_core::agent::{CompactionResult, Event};
+use otto_agent::{CompactionResult, Event};
 
 use otto_core::agent_error::AgentError;
 use otto_core::model::{EffectCertainty, OperationDisposition, OperationOutcome};

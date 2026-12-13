@@ -173,7 +173,7 @@ async fn observer_live_projection_takes_precedence_over_child_history_and_surviv
     registry.mark_running(&task.id, chrono::Utc::now());
     registry.observe(
         &task.id,
-        &otto_core::agent::Event::TextDelta {
+        &otto_agent::Event::TextDelta {
             text: "live partial".into(),
         },
     );

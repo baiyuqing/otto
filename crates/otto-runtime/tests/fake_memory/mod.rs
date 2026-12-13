@@ -6,7 +6,7 @@
 
 use std::sync::{Arc, Mutex};
 
-use otto_core::agent::memory::{
+use otto_agent::memory::{
     MemoryError, MemoryRecall, RecallRequest, RecallResult, Record, RecordLifecycle, RecordStatus,
     Scope,
 };

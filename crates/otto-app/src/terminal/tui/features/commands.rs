@@ -332,9 +332,7 @@ fn help_text(entries: &[Entry]) -> String {
 }
 fn init(args: &str, _: &Info, _: &Catalog) -> Result<Transition, String> {
     empty(args)?;
-    Ok(Transition::Run(Run::Prompt(
-        otto_core::agent::INIT_PROMPT.into(),
-    )))
+    Ok(Transition::Run(Run::Prompt(otto_agent::INIT_PROMPT.into())))
 }
 fn exit(args: &str, _: &Info, _: &Catalog) -> Result<Transition, String> {
     empty(args)?;

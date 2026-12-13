@@ -2,7 +2,7 @@
 use super::*;
 use crate::terminal::tui::app::Backend as AppBackend;
 use crate::terminal::tui::backend::{Completion, Reply, Ticket};
-use otto_core::agent::steering::{Message, Status};
+use otto_agent::steering::{Message, Status};
 
 fn message(id: u64, text: &str, status: Status) -> Message {
     Message {

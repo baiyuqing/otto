@@ -29,10 +29,9 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
-use otto_core::{
-    agent::Event,
-    approval::{ApprovalMode, Request as ApprovalRequest},
-};
+use otto_agent::Event;
+
+use otto_core::approval::{ApprovalMode, Request as ApprovalRequest};
 use serde_json::json;
 use tokio::io::AsyncWriteExt;
 use tokio::net::UnixStream;
@@ -350,7 +349,7 @@ fn now_nanos() -> u64 {
 /// other event observers do. A frontend that
 /// runs a turn therefore reports without knowing about Herdr.
 pub fn observing<'a>(
-    emit: otto_core::agent::EventSink<'a>,
+    emit: otto_agent::EventSink<'a>,
     reporter: Option<&'a Reporter>,
     session: &'a SessionRef,
 ) -> impl FnMut(Event) + Send + use<'a> {

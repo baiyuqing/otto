@@ -119,22 +119,22 @@ mod selected_memory_tests;
 mod turn_observation_tests;
 
 #[async_trait::async_trait]
-impl otto_core::agent::memory::MemoryRecall for ServiceBinding {
+impl otto_agent::memory::MemoryRecall for ServiceBinding {
     async fn lifecycle(
         &self,
         ids: &[String],
         cancel: &CancellationToken,
-    ) -> Result<Vec<otto_core::agent::memory::RecordLifecycle>, otto_core::agent::memory::MemoryError>
-    {
+    ) -> Result<Vec<otto_agent::memory::RecordLifecycle>, otto_agent::memory::MemoryError> {
         self.record_lifecycles(ids, cancel).await
     }
 
     async fn recall(
         &self,
-        request: &otto_core::agent::memory::RecallRequest,
+        request: &otto_agent::memory::RecallRequest,
         cancel: &CancellationToken,
-    ) -> Result<otto_core::agent::memory::RecallResult, otto_core::agent::memory::MemoryError> {
-        use otto_core::{agent::memory as agent, memory as port};
+    ) -> Result<otto_agent::memory::RecallResult, otto_agent::memory::MemoryError> {
+        use otto_agent::memory as agent;
+        use otto_core::memory as port;
         if self.closed.load(Ordering::SeqCst) {
             return Err(agent::MemoryError::failure(
                 port::Error::new(port::ErrorKind::Closed).to_string(),
@@ -217,8 +217,9 @@ impl otto_core::agent::memory::MemoryRecall for ServiceBinding {
         turn_id: &str,
         turn: &serde_json::Value,
         cancel: &CancellationToken,
-    ) -> Result<(), otto_core::agent::memory::MemoryError> {
-        use otto_core::{agent::memory as agent, memory as port};
+    ) -> Result<(), otto_agent::memory::MemoryError> {
+        use otto_agent::memory as agent;
+        use otto_core::memory as port;
         if self.closed.load(Ordering::SeqCst) {
             return Err(agent::MemoryError::failure(
                 port::Error::new(port::ErrorKind::Closed).to_string(),
@@ -245,7 +246,7 @@ impl otto_core::agent::memory::MemoryRecall for ServiceBinding {
         Ok(())
     }
 
-    fn close(&self) -> Result<(), otto_core::agent::memory::MemoryError> {
+    fn close(&self) -> Result<(), otto_agent::memory::MemoryError> {
         self.closed.store(true, Ordering::SeqCst);
         Ok(())
     }

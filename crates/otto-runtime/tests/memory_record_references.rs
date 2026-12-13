@@ -5,10 +5,8 @@
 
 use std::sync::Arc;
 
-use otto_core::agent::memory::{
-    MemoryError, MemoryRecall, RecallRequest, RecallResult, Record, Scope,
-};
-use otto_core::agent::{Agent, Options};
+use otto_agent::memory::{MemoryError, MemoryRecall, RecallRequest, RecallResult, Record, Scope};
+use otto_agent::{Agent, Options};
 use otto_core::model::{Block, FinishReason, Message, Role};
 use otto_core::session::{
     CompactionCheckpoint, CompactionDetails, MemoryRecordRef, MemoryReferenceCoverage, Session,

@@ -80,7 +80,7 @@ pub(super) async fn run_wake<B: Backend>(
 
 /// Runs one `/compact`, including the checkpoint/no-op de-duplication between
 /// a streamed [`Event::CompactionCompleted`] and the call's final
-/// [`otto_core::agent::CompactionResult`] (both can describe the same
+/// [`otto_agent::CompactionResult`] (both can describe the same
 /// compaction).
 pub(super) async fn run_compact<B: Backend>(
     app: &mut App,

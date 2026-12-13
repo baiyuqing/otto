@@ -7,7 +7,7 @@
 //! Lifetime: the claim is held by an [`Admission`], so dropping a
 //! [`WakeOperation`] without running it releases the claim.
 
-use otto_core::agent::EventSink;
+use otto_agent::EventSink;
 use otto_core::agent_error::AgentError;
 use otto_core::budget::{BudgetScope, TurnBudget};
 use tokio_util::sync::CancellationToken;

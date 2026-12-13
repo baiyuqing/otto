@@ -1,7 +1,7 @@
 //! `Controller::context_report` and the session messages that are not in the
 //! next request.
 
-use otto_core::agent::context_exclusion::ExclusionReason;
+use otto_agent::context_exclusion::ExclusionReason;
 use otto_core::model::{Block, FinishReason, Message, Role};
 use otto_core::session::{CompactionCheckpoint, CompactionDetails, Session};
 
@@ -53,8 +53,8 @@ async fn a_checkpoint_in_the_session_file_lists_the_summarized_messages() {
     }
     session.append(user("kept question")).await.expect("append");
     let kept = session.messages()[2].id.clone();
-    let lines = otto_core::agent::summary_details::carry_user_messages(&[], older.iter());
-    let summary = otto_core::agent::summary_details::append_compaction_blocks(
+    let lines = otto_agent::summary_details::carry_user_messages(&[], older.iter());
+    let summary = otto_agent::summary_details::append_compaction_blocks(
         "summary text",
         &lines,
         &[],

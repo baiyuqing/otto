@@ -131,7 +131,7 @@ async fn a_started_wake_keeps_admission_until_its_owner_releases_it() {
     let mut requested = false;
     wake.run(
         &mut |event| {
-            if matches!(event, otto_core::agent::Event::AgentStarted) {
+            if matches!(event, otto_agent::Event::AgentStarted) {
                 controller.request_close();
                 requested = true;
                 assert!(controller.current_session_opt().is_some());

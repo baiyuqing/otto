@@ -2,7 +2,7 @@
 use super::observed::{ObserverEntry, ObserverEntryKind, ObserverTask};
 use super::*;
 use crate::subagent::record::TaskRow;
-use otto_core::agent::Event;
+use otto_agent::Event;
 use otto_core::model::{BlockType, Role};
 use std::hash::{Hash, Hasher};
 

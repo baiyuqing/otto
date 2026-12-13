@@ -11,7 +11,7 @@
 use std::future::Future;
 use std::sync::Arc;
 
-use otto_core::agent::{Event, EventSink};
+use otto_agent::{Event, EventSink};
 
 use otto_core::agent_error::AgentError;
 use otto_core::model::Block;

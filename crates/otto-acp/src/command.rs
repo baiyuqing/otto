@@ -12,7 +12,7 @@ use agent_client_protocol_schema::v1::{
     AvailableCommand, AvailableCommandInput, AvailableCommandsUpdate, SessionUpdate,
     UnstructuredCommandInput,
 };
-use otto_core::agent::context_report::{ContextReport, SectionKind};
+use otto_agent::context_report::{ContextReport, SectionKind};
 use otto_serve_protocol::events::WireCompaction;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -235,8 +235,8 @@ pub(super) fn compaction_text(result: &WireCompaction) -> String {
 
 #[cfg(test)]
 mod tests {
-    use otto_core::agent::context_exclusion::{ExcludedItem, ExclusionReason, NotInRequest};
-    use otto_core::agent::context_report::{ContextItem, ContextSection};
+    use otto_agent::context_exclusion::{ExcludedItem, ExclusionReason, NotInRequest};
+    use otto_agent::context_report::{ContextItem, ContextSection};
 
     use super::*;
 

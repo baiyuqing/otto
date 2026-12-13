@@ -52,8 +52,7 @@ impl Builder {
         &self,
         session_id: String,
         client: Option<Arc<crate::memory::client::Client>>,
-    ) -> Result<Option<Arc<dyn otto_core::agent::memory::MemoryRecall + Send + Sync>>, BuildError>
-    {
+    ) -> Result<Option<Arc<dyn otto_agent::memory::MemoryRecall + Send + Sync>>, BuildError> {
         Ok(client.map(|client| {
             let observes = client
                 .describe()
@@ -64,7 +63,7 @@ impl Builder {
                 observes,
                 context: self.memory_context(otto_core::memory::Origin::Model, Some(session_id)),
                 closed: AtomicBool::new(false),
-            }) as Arc<dyn otto_core::agent::memory::MemoryRecall + Send + Sync>
+            }) as Arc<dyn otto_agent::memory::MemoryRecall + Send + Sync>
         }))
     }
 

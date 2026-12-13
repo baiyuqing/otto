@@ -3,7 +3,7 @@ use std::path::Path;
 
 use super::*;
 use crate::terminal::cli::controller::SANDBOX_RELOAD_UNAVAILABLE;
-use otto_core::agent::{CompactionResult, Event};
+use otto_agent::{CompactionResult, Event};
 use otto_core::inbox::Notification;
 use otto_core::model::{
     Block, BlockType, EffectCertainty, FinishReason, Message, OperationDisposition, OperationId,

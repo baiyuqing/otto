@@ -26,7 +26,7 @@ impl<'a> Repl<'a> {
                     if !args.is_empty() {
                         break 'dispatch None;
                     }
-                    self.prompt(otto_core::agent::INIT_PROMPT, cancel).await?;
+                    self.prompt(otto_agent::INIT_PROMPT, cancel).await?;
                     Some(false)
                 }
                 "exit" => {

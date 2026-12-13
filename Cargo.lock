@@ -1931,6 +1931,7 @@ dependencies = [
  "chrono",
  "getrandom 0.3.4",
  "hex",
+ "otto-agent",
  "otto-core",
  "otto-fs",
  "otto-http-client",
@@ -1942,6 +1943,21 @@ dependencies = [
  "serde",
  "serde_json",
  "tempfile",
+ "tokio",
+ "tokio-util",
+]
+
+[[package]]
+name = "otto-agent"
+version = "0.5.0"
+dependencies = [
+ "async-trait",
+ "chrono",
+ "otto-core",
+ "serde",
+ "serde_json",
+ "sha2",
+ "thiserror",
  "tokio",
  "tokio-util",
 ]
@@ -1963,6 +1979,7 @@ dependencies = [
  "objc2-app-kit",
  "objc2-foundation",
  "otto-acp",
+ "otto-agent",
  "otto-core",
  "otto-faults",
  "otto-fs",
@@ -2039,6 +2056,7 @@ dependencies = [
 name = "otto-herdr"
 version = "0.5.0"
 dependencies = [
+ "otto-agent",
  "otto-core",
  "serde_json",
  "tokio",
@@ -2050,6 +2068,7 @@ version = "0.5.0"
 dependencies = [
  "axum",
  "chrono",
+ "otto-agent",
  "otto-core",
  "otto-http-transport",
  "otto-runtime",
@@ -2073,6 +2092,7 @@ dependencies = [
  "chrono",
  "futures-util",
  "nix",
+ "otto-agent",
  "otto-core",
  "otto-fs",
  "otto-http-transport",
@@ -2139,6 +2159,7 @@ dependencies = [
  "jsonschema",
  "libc",
  "nix",
+ "otto-agent",
  "otto-core",
  "otto-faults",
  "otto-fs",
@@ -2169,6 +2190,7 @@ dependencies = [
 name = "otto-serve-protocol"
 version = "0.5.0"
 dependencies = [
+ "otto-agent",
  "otto-core",
  "serde",
  "serde_json",

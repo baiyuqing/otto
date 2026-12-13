@@ -1,5 +1,6 @@
 use super::*;
-use otto_core::{agent::memory::MemoryRecall, memory as port, operation::OperationControl};
+use otto_agent::memory::MemoryRecall;
+use otto_core::{memory as port, operation::OperationControl};
 use std::sync::Mutex;
 
 #[derive(Default)]

@@ -2,6 +2,7 @@
 resolver = "3"
 members = [
     "crates/core/otto-core",
+    "crates/core/otto-agent",
     "crates/os/otto-fs",
     "crates/os/otto-process",
     "crates/http/otto-http-transport",
@@ -102,6 +103,7 @@ tokio-rustls = { version = "=0.26.6", default-features = false, features = ["rin
 # Embedded SQLite, compiled from the bundled C source.
 rusqlite = { version = "=0.43.0", default-features = false, features = ["bundled", "cache"] }
 otto-core = { path = "crates/core/otto-core" }
+otto-agent = { path = "crates/core/otto-agent" }
 otto-fs = { path = "crates/os/otto-fs" }
 otto-process = { path = "crates/os/otto-process" }
 otto-http-transport = { path = "crates/http/otto-http-transport" }

@@ -1,6 +1,6 @@
 //! Builder composition of one runner from resolved configuration.
 
-use otto_core::agent::context_report::PromptPartKind;
+use otto_agent::context_report::PromptPartKind;
 
 use super::*;
 
@@ -22,8 +22,8 @@ pub struct RunnerBuild<'a> {
 /// reports no duration.
 fn memory_timing_observer(
     logger: Arc<otto_log::Logger>,
-) -> Arc<otto_core::agent::memory::MemoryObserver> {
-    use otto_core::agent::memory::{MemoryOutcome, MemoryStage};
+) -> Arc<otto_agent::memory::MemoryObserver> {
+    use otto_agent::memory::{MemoryOutcome, MemoryStage};
     Arc::new(move |stage, outcome, duration| {
         let stage = match stage {
             MemoryStage::Recall => "recall",
@@ -524,7 +524,7 @@ impl Builder {
                         (task.id, finalised)
                     })
                     .collect()
-            }) as otto_core::agent::GoalChildRegistry
+            }) as otto_agent::GoalChildRegistry
         });
         let options = Options {
             goal_children,
@@ -577,7 +577,7 @@ impl Builder {
                 false => None,
             },
             memory_recall_limit: self.memory.recall_limit,
-            memory_telemetry: Some(otto_core::agent::memory::MemoryTelemetry {
+            memory_telemetry: Some(otto_agent::memory::MemoryTelemetry {
                 clock: crate::runtime::clock::process_clock(),
                 observe: memory_timing_observer(self.logger.clone()),
             }),
@@ -661,7 +661,7 @@ impl Builder {
                     return Err(message);
                 }
             };
-            if response.decision == Some(otto_core::agent::hooks::Decision::Deny) {
+            if response.decision == Some(otto_agent::hooks::Decision::Deny) {
                 runner.agent.end_hooks().await;
                 runner.close();
                 session.close_resources().await;

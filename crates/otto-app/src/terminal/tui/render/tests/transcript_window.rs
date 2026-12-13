@@ -104,14 +104,13 @@ async fn windowed_transcript_scrolls_through_pending_guidance_rows() {
     for index in 0..6 {
         app.push_system(format!("note {index}"));
     }
-    app.pending_steers
-        .push(otto_core::agent::steering::Message {
-            input_provenance: None,
-            id: 1,
-            text: "queued text".into(),
-            status: otto_core::agent::steering::Status::Queued,
-            input_id: "input-1".into(),
-        });
+    app.pending_steers.push(otto_agent::steering::Message {
+        input_provenance: None,
+        id: 1,
+        text: "queued text".into(),
+        status: otto_agent::steering::Status::Queued,
+        input_id: "input-1".into(),
+    });
     let (width, height) = (50u16, 6u16);
     let queued = transcript::lines(
         &[Entry {

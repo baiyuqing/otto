@@ -1,6 +1,6 @@
 use super::*;
 use crate::tool::registry::Registry;
-use otto_core::agent::Options;
+use otto_agent::Options;
 use otto_core::model::{Block, FinishReason, Message, Role};
 use otto_core::operation::OperationControl;
 use otto_core::provider::{

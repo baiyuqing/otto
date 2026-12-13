@@ -34,7 +34,7 @@ impl SharedSession {
     }
 
     /// The hook lifecycle state of the session; shared by every runner.
-    pub(crate) fn hooks(&self) -> &Arc<otto_core::agent::hooks::State> {
+    pub(crate) fn hooks(&self) -> &Arc<otto_agent::hooks::State> {
         &self.0.hooks
     }
 

@@ -1,7 +1,7 @@
 //! The lifecycle query of the agent seam over the neutral memory port: one
 //! `lifecycle` call per chunk of at most `MAX_LIFECYCLE_IDS` requested ids, mapped to record statuses.
 
-use otto_core::agent::memory::{MemoryError, RecordLifecycle, RecordStatus};
+use otto_agent::memory::{MemoryError, RecordLifecycle, RecordStatus};
 use otto_core::memory as port;
 
 use super::ServiceBinding;
@@ -84,7 +84,7 @@ impl ServiceBinding {
 }
 
 pub(super) fn agent_memory_error(error: port::Error) -> MemoryError {
-    use otto_core::agent::memory::MemoryErrorKind;
+    use otto_agent::memory::MemoryErrorKind;
     let kind = match error.diagnostic {
         Some(port::ErrorDiagnostic::Timeout) => MemoryErrorKind::Timeout,
         Some(port::ErrorDiagnostic::Cancelled) => MemoryErrorKind::Cancelled,

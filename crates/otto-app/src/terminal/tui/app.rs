@@ -126,16 +126,16 @@ pub(crate) struct App {
     pub(super) memory_trend: super::memory_trend::MemoryTrend,
     /// The newest guidance the active run has queued, painted only from a
     /// back-end read: the TUI never guesses what the run accepted.
-    pub queued_steer: Option<otto_core::agent::steering::Message>,
+    pub queued_steer: Option<otto_agent::steering::Message>,
     /// Every queued guidance item, in admission order; transient display only.
-    pub pending_steers: Vec<otto_core::agent::steering::Message>,
+    pub pending_steers: Vec<otto_agent::steering::Message>,
     steering_generation: Option<u64>,
     /// IDs already represented by a delivery notification in this lifecycle.
     delivered_steers: HashSet<u64>,
     pub new_messages: bool,
     /// Guidance Ctrl+U asked the runtime to withdraw. Its text returns to an
     /// empty composer only after the runtime reports it as withdrawn.
-    recalling_steer: Option<otto_core::agent::steering::Message>,
+    recalling_steer: Option<otto_agent::steering::Message>,
     awaiting_user_echo: Option<String>,
     optimistic_user_echo: Option<String>,
     pub scroll: Option<u16>,

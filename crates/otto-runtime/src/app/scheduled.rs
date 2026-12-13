@@ -5,7 +5,7 @@
 
 use std::sync::Arc;
 
-use otto_core::agent::Event;
+use otto_agent::Event;
 use tokio_util::sync::CancellationToken;
 
 use super::Controller;

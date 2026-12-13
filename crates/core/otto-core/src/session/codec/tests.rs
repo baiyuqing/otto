@@ -13,7 +13,9 @@ pub(crate) const FIXTURES: &[(&str, &[u8])] = &[
     ),
     (
         "compaction-retained-tail-only.jsonl",
-        include_bytes!("../../../../../../testdata/session/pi-v3/compaction-retained-tail-only.jsonl"),
+        include_bytes!(
+            "../../../../../../testdata/session/pi-v3/compaction-retained-tail-only.jsonl"
+        ),
     ),
     (
         "linear.jsonl",

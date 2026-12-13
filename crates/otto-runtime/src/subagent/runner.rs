@@ -46,7 +46,7 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::Duration;
 
 use chrono::{DateTime, Utc};
-use otto_core::agent::{Agent, CompactionSettings, Event, EventSink, Options};
+use otto_agent::{Agent, CompactionSettings, Event, EventSink, Options};
 use otto_core::budget::BudgetScope;
 use otto_core::inbox::{Inbox, Notification, NotificationKind};
 use otto_core::mailbox::Mailbox;

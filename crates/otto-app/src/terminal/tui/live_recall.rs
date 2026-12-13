@@ -1,6 +1,6 @@
 //! Local transcript projection of automatic recall.
 
-use otto_core::agent::memory::live::{LiveRecall, RecallOutcome};
+use otto_agent::memory::live::{LiveRecall, RecallOutcome};
 use ratatui::{
     style::{Modifier, Style},
     text::Line,

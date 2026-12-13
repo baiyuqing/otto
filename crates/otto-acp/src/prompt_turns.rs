@@ -140,7 +140,7 @@ impl Connection {
                 .await
                 .map_err(|failure| relay.task_control_error(failure))
                 .and_then(|message| {
-                    (message.status == otto_core::agent::steering::Status::Queued)
+                    (message.status == otto_agent::steering::Status::Queued)
                         .then_some(message)
                         .ok_or_else(|| {
                             error(INTERNAL_ERROR, "the active task did not accept guidance")

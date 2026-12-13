@@ -1,6 +1,6 @@
 //! Source guard: otto-core performs no I/O.
 //!
-//! otto-core holds I/O-free contracts, formats and the agent loop. Filesystem,
+//! otto-core holds I/O-free contracts and formats. Filesystem,
 //! process, network, environment, stdio and clock access live in `crates/otto-runtime`.
 
 use std::path::{Path, PathBuf};
@@ -260,7 +260,7 @@ fn fixtures_prove_io_is_detected() {
 
     let src = Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
     let test_only = out_of_line_test_files(&rust_files(&src));
-    for expected in ["memory/tests.rs", "agent/run_tests.rs"] {
+    for expected in ["memory/tests.rs", "model/tests.rs"] {
         assert!(
             test_only.contains(&src.join(expected)),
             "out-of-line test file not derived: {expected}; found {test_only:?}"

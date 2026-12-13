@@ -1,7 +1,7 @@
 //! Turn execution and restored prompts.
 
 use super::*;
-use otto_core::agent::memory::live::LiveRecall;
+use otto_agent::memory::live::LiveRecall;
 
 /// A non-fatal turn failure (already shown in the transcript by
 /// [`run_turn`]/[`run_compact`]/[`run_wake`]) is swallowed so the session

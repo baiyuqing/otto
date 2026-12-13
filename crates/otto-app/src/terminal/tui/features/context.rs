@@ -7,9 +7,9 @@
 //! sections and after the search matches; see [`super::context_excluded`].
 
 use chrono::{Local, TimeZone};
-use otto_core::agent::context_cost::ContextCostBreakdown;
-use otto_core::agent::context_exclusion::NotInRequest;
-use otto_core::agent::context_report::{ContextItem, ContextReport, ContextSection, SectionKind};
+use otto_agent::context_cost::ContextCostBreakdown;
+use otto_agent::context_exclusion::NotInRequest;
+use otto_agent::context_report::{ContextItem, ContextReport, ContextSection, SectionKind};
 
 use super::context_excluded as excluded;
 use super::{Document, Presenter, Transition};

@@ -1936,7 +1936,6 @@ dependencies = [
  "otto-http-client",
  "otto-http-server",
  "otto-log",
- "otto-platform",
  "otto-runtime",
  "otto-session",
  "serde",
@@ -2075,7 +2074,6 @@ dependencies = [
  "otto-fs",
  "otto-http-transport",
  "otto-log",
- "otto-platform",
  "otto-process",
  "otto-runtime",
  "otto-session",
@@ -2111,16 +2109,6 @@ dependencies = [
  "otto-fs",
  "serde_json",
  "tempfile",
-]
-
-[[package]]
-name = "otto-platform"
-version = "0.5.0"
-dependencies = [
- "otto-core",
- "serde_json",
- "tempfile",
- "tokio",
 ]
 
 [[package]]

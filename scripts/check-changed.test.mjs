@@ -68,23 +68,23 @@ test('top-level integration test files map to --test', () => {
 });
 
 test('modules of the frontend crates map to --lib filters by module name', () => {
-  const { steps } = plan(['crates/otto-http-server/src/turn_routes.rs', 'crates/otto-acp/src/stdio/x.rs', 'crates/otto-app/src/run/attach.rs']);
+  const { steps } = plan(['crates/http/otto-http-server/src/turn_routes.rs', 'crates/otto-acp/src/stdio/x.rs', 'crates/otto-app/src/run/attach.rs']);
   assert.deepEqual(steps, [FMT, CLIPPY, 'cargo test --workspace --lib -- run:: stdio:: turn_routes::']);
 });
 
 test('terminal modules of otto-app map to one --lib filter and otto-http-client selects full tests', () => {
   const { steps } = plan(['crates/otto-app/src/terminal/tui/app.rs', 'crates/otto-app/src/terminal/cli/repl.rs']);
   assert.deepEqual(steps, [FMT, CLIPPY, 'cargo test --workspace --lib -- terminal::']);
-  assert.ok(plan(['crates/otto-http-client/src/sessions.rs']).steps.includes(FULL));
+  assert.ok(plan(['crates/http/otto-http-client/src/sessions.rs']).steps.includes(FULL));
 });
 
-test('modules of otto-platform map to --lib filters by module name', () => {
-  const { steps } = plan(['crates/otto-platform/src/fsops/posix.rs', 'crates/otto-platform/src/log.rs']);
-  assert.deepEqual(steps, [FMT, CLIPPY, 'cargo test --workspace --lib -- fsops:: log::']);
+test('modules of the otto-platform successor crates map to --lib filters by module name', () => {
+  const { steps } = plan(['crates/os/otto-fs/src/posix.rs', 'crates/otto-log/src/diagnostics.rs', 'crates/http/otto-http-transport/src/sse.rs']);
+  assert.deepEqual(steps, [FMT, CLIPPY, 'cargo test --workspace --lib -- diagnostics:: posix:: sse::']);
 });
 
 test('modules of otto-storage map to --lib filters by module name', () => {
-  const { steps } = plan(['crates/otto-storage/src/worker.rs', 'crates/otto-storage/src/drivers/sqlite.rs']);
+  const { steps } = plan(['crates/storage/otto-storage/src/worker.rs', 'crates/storage/otto-storage/src/drivers/sqlite.rs']);
   assert.deepEqual(steps, [FMT, CLIPPY, 'cargo test --workspace --lib -- drivers:: worker::']);
 });
 
@@ -94,7 +94,7 @@ test('modules of otto-faults map to --lib filters by module name', () => {
 });
 
 test('otto-session modules run focused feature checks without native acceptance', () => {
-  const { steps, unchecked } = plan(['crates/otto-session/src/lease/keeper.rs', 'crates/otto-session/src/workspace.rs']);
+  const { steps, unchecked } = plan(['crates/storage/otto-session/src/lease/keeper.rs', 'crates/storage/otto-session/src/workspace.rs']);
   assert.deepEqual(steps, [FMT, CLIPPY, ENCRYPTED_LINT, 'cargo test --workspace --lib -- lease:: workspace::',
     ENCRYPTED_TEST]);
   assert.deepEqual(unchecked, []);
@@ -115,7 +115,7 @@ test('test support directories and crate entry files select full tests', () => {
     'crates/otto-runtime/src/lib.rs',
     'crates/otto-runtime/build.rs',
     'crates/otto-runtime/Cargo.toml',
-    'crates/otto-http-server/src/lib.rs',
+    'crates/http/otto-http-server/src/lib.rs',
     'crates/otto-acp/Cargo.toml',
     'crates/otto-app/src/main.rs',
     'testdata/x.json',
@@ -182,7 +182,7 @@ test('only acceptance directory inputs select the native acceptance gate', () =>
 test('broad workspace and otto-session paths retain feature gates without native acceptance', () => {
   for (const path of ['Cargo.toml', 'Cargo.lock', 'rust-toolchain.toml', 'testdata/x.json',
     'crates/otto-core/src/x.rs', 'crates/otto-runtime/src/fixtures.rs', 'crates/otto-app/src/main.rs',
-    'crates/otto-session/Cargo.toml']) {
+    'crates/storage/otto-session/Cargo.toml']) {
     const { steps, unchecked } = plan([path]);
     assert.ok(steps.includes(FULL), path);
     for (const step of [ENCRYPTED_LINT, ENCRYPTED_TEST]) {
@@ -214,7 +214,10 @@ test('every tests/*.rs file of the lib crates maps to --test <name>', () => {
   // Crate directories come from the workspace members, so a crate in a category directory is found.
   const members = [...readFileSync(join(root, 'Cargo.toml'), 'utf8').match(/members\s*=\s*\[([^\]]*)\]/)[1].matchAll(/"([^"]+)"/g)].map((m) => m[1]);
   let seen = 0;
-  for (const crate of ['otto-runtime', 'otto-platform', 'otto-storage', 'otto-faults', 'otto-session', 'otto-http-server', 'otto-acp', 'otto-app']) {
+  for (const crate of [
+    'otto-runtime', 'otto-fs', 'otto-process', 'otto-http-transport', 'otto-log', 'otto-herdr', 'otto-storage', 'otto-faults',
+    'otto-session', 'otto-http-server', 'otto-acp', 'otto-app',
+  ]) {
     const member = members.find((m) => m.split('/').at(-1) === crate);
     if (!member) continue;
     const dir = join(root, member, 'tests');

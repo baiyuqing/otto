@@ -19,7 +19,10 @@ const SESSION_CRATE = /^crates\/(?:[^/]+\/)*otto-session\//;
 // their lib tests share one `cargo test --workspace --lib` invocation.
 // `otto-http-client` is not listed: its tests sit in one `tests` module, so a module
 // filter would miss them, and any change there selects the full test run.
-const LIB_CRATES = ['otto-runtime', 'otto-platform', 'otto-storage', 'otto-faults', 'otto-session', 'otto-http-server', 'otto-acp', 'otto-app'];
+const LIB_CRATES = [
+  'otto-runtime', 'otto-fs', 'otto-process', 'otto-http-transport', 'otto-log', 'otto-herdr', 'otto-storage', 'otto-faults',
+  'otto-session', 'otto-http-server', 'otto-acp', 'otto-app',
+];
 const MODULE_PATH = new RegExp(`^crates/(?:[^/]+/)*(?:${LIB_CRATES.join('|')})/src/([^/.]+)(?:/|\\.rs$)`);
 const TEST_PATH = new RegExp(`^crates/(?:[^/]+/)*(?:${LIB_CRATES.join('|')})/tests/([^/]+)\\.rs$`);
 const LICENSE_INPUTS = /^(Cargo\.toml|Cargo\.lock|crates\/(?:[^/]+\/)+Cargo\.toml|scripts\/license-check\.mjs)$/;

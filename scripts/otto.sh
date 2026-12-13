@@ -49,7 +49,6 @@ want() {
 
 want --provider "${OTTO_PROVIDER:-}"
 want --model "${OTTO_MODEL:-}"
-want --profile "${OTTO_PROFILE:-}"
 want --base-url "${OTTO_BASE_URL:-}"
 want --cwd "${OTTO_CWD:-}"
 want --ui "${OTTO_UI:-}"

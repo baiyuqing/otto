@@ -127,9 +127,11 @@ reasoning or when the sources disagree.
 
 ## Crates, dependencies, and modules
 
-- Respect Otto's existing two-crate boundary: portable I/O-free contracts in
-  `otto-core`, native implementations in `otto-application`. Do not create a crate or module solely
-  to satisfy a generic layout rule.
+- Respect Otto's crate layers and dependency direction: I/O-free contracts in
+  `otto-core`, and implementations in the crate that
+  [the architecture guide](../../../docs/development/architecture.md) assigns them
+  to. A production dependency points to the same layer or a lower one. Do not create
+  a crate or module solely to satisfy a generic layout rule.
 - Follow the repository's exact dependency pins and workspace dependency declarations.
   Review license, build, binary-size, and supply-chain cost before adding a crate.
 - Features are additive and named for the capability they enable.

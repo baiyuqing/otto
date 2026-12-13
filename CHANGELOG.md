@@ -371,7 +371,7 @@ See the [user manual](docs/user-manual.md) for current behavior and the
   `cargo build -p otto-cli` and `cargo test -p otto-cli`.
   The executable is still `otto`, and the command-line flags, configuration,
   session format, `otto serve` wire format and Cargo feature names are
-  unchanged. See the [crate architecture](docs/specs/2026-12-13-crate-architecture.md).
+  unchanged. See the [architecture guide](docs/development/architecture.md).
 
 - The TUI no longer shows `#` before headings in assistant replies. Bold text
   marked with `**` next to Chinese or Japanese punctuation, for example

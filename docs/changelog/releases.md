@@ -12,7 +12,7 @@
   verify, forget, history, diff, restore, model proposals, and accepting or
   rejecting pending candidates. Writes accept `expected_revision` for
   optimistic concurrency. See
-  [Memory management](../../docs/manual/http-api.md#memory-management).
+  Memory management (since removed).
 
 ### Fixed
 
@@ -79,7 +79,7 @@
   bounded resources and cooperative cancellation/revocation; package trust and
   tool approvals remain required. Command handlers keep their existing behavior.
   Remove Lua packages before downgrading to older Otto binaries. See
-  [Lua handlers](../../docs/manual/extensions.md#lua-handlers).
+  Lua handlers (since removed).
 
 ### Memory
 
@@ -137,7 +137,7 @@
   retirement, scope violations, preserved claims, abstention and leakage of a
   generated proposal, separately from the layer-1 checks. No default test or
   command calls a model over it. See
-  [the dataset](../../docs/development/testing.md#memory-proposal-evaluation-dataset)
+  the dataset (since removed)
   (#591).
 - `otto eval memory-retraction` is an opt-in development evaluation of memory
   retraction: it runs the agent loop over synthetic transcripts under four
@@ -146,7 +146,7 @@
   kinds of copies of the obsolete claim, runs the proposal generator over the
   labeled dataset, and reports counts per metric with sample sizes next to LLM
   judge verdicts. `--dry-run` prints the call estimate without credentials. See
-  [the evaluation](../../docs/development/testing.md#memory-retraction-evaluation)
+  the evaluation (since removed)
   (#591).
 
 ### Sessions
@@ -295,7 +295,7 @@
   `claude_hooks`. A `claude` package trusted before this change runs its hooks
   after the upgrade without a new trust step. Hooks in Claude settings files
   and in `codex` packages are not read. See
-  [Claude Code hook format](../../docs/manual/extensions.md#claude-code-hook-format).
+  Claude Code hook format (since removed).
 
 ### Fixes
 
@@ -586,7 +586,7 @@
   saved-session lifecycle feedback preserve conservative recovery and human
   gates. Rebuild with `make install` and restart Otto/connector processes;
   existing workflow definitions are reused and a fresh setup example is in
-  the [automation guide](../../docs/manual/automation.md#choosing-workflows-from-conversation).
+  the automation guide (workflows were removed since).
   Internal child/workflow recursion is denied; authenticated external API
   callers retain their existing authority. Structured workflow scheduling is
   not added.

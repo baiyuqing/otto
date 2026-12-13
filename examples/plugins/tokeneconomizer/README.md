@@ -42,10 +42,13 @@ env = { TE_PLUGIN_ROOT = "${TE_PLUGIN_ROOT}" }
 - A binding value may also be a literal path
   (`TE_PLUGIN_ROOT = "/path/to/TokenEconomizer/plugin"`); only values that
   look like credentials are rejected.
-- The default sandbox read denylist does not block an ordinary checkout or
-  `~/.otto/sessions`; neither needs a blanket `read_paths` grant. If your
-  checkout is under an additional denied
-  path, diagnose the actual refusal and grant only the required directory
+- Hooks run in the sandbox. The default read denylist covers `~/.otto/sessions`,
+  which holds session transcripts, so a hook cannot read the session file at
+  `session.history_path` (the file the `session_end` fold works on) unless
+  `[sandbox] read_paths` lists a narrow path that contains it, for example the
+  workspace's directory under `~/.otto/sessions`. An ordinary checkout is not
+  on the denylist. If your checkout is under a denied path, diagnose the actual
+  refusal and grant only the required directory
   ([sandbox policy](../../../docs/manual/shell-sandbox.md#bash-sandbox-policy)).
 - Restart Otto after changing the configuration, then start a new session.
 
@@ -96,8 +99,6 @@ The check uses a fake `te-hook` and needs neither TokenEconomizer nor Otto.
   that is removed on close. `~/.tokeneconomizer` and `PLUGIN_DATA` are not
   writable, so state defaults to `<workspace>/.otto/tokeneconomizer`. A
   per-package writable grant is possible follow-up work.
-- This list applies to the bridge. The native install is described in
-  [Native install without the bridge](#native-install-without-the-bridge).
 - Whether the detached `te fold` process survives the end of the hook process
   under the sandbox has not been verified.
 - TokenEconomizer's notice texts refer to Pi (`/te microskills`, "Press Esc to

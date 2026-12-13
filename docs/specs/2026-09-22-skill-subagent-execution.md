@@ -11,8 +11,8 @@ execution. Eligibility is opt-in per skill, not a change to every skill's
 execution mode. The skill listing marks eligible skills `exec="agent"` and
 exposes their contract so the caller knows what to delegate. Inline loading
 remains possible, including when composing skills. Current implementation and
-listing behavior live in `crates/otto/src/skill/` and
-`crates/otto/src/subagent/`.
+listing behavior live in `crates/skill/src/` and
+`crates/subagent/src/`.
 
 ## Evidence and unresolved validation
 

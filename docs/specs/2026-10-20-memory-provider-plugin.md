@@ -30,41 +30,29 @@ Input is one JSON object with `version: 1`, an `operation`, and (except for
 `{"error": {"kind": ...}}`.
 
 `request` and `result` use the serde forms of
-`otto_core::memory::memory_types`; `describe` returns `ServiceDescription`.
+`otto_core::memory` (`crates/core/src/memory/memory_types.rs`); `describe` returns `ServiceDescription`.
 These types are therefore also a plugin wire contract: preserve their JSON
 compatibility or change the protocol version. Fixed error kinds cross the
 boundary, not arbitrary plugin error text. Receipt, scope and content checks
 still apply. Timeout/cancellation after an effectful command starts is an
 unknown outcome, not proof that nothing happened.
 
-`lifecycle` is an optional operation added to version 1 without changing the
-version number. It is read-only: its capability must declare no effects. Otto
-calls it once per model step with 1 to 256 distinct record ids and receives, for
-each, one of the states `active`, `needs_review`, `superseded`, `retracted`,
-`expired`, `forgotten` or `unknown`, a revision and, for `superseded`, a
-replacement id. It feeds retraction notices and compaction summary marks. A
+`lifecycle` is an optional, read-only operation added to version 1 without
+changing the version number, so that retraction notices and compaction summary
+marks can learn whether a recalled record is still valid (see the manual's
+[record lifecycle](../manual/memory-and-extensions.md#record-lifecycle)). A
 package that does not declare it is never called, and Otto treats every
-recalled record as `unknown`, which produces no notices. The request and result
-types are in `otto_core::memory`.
+recalled record as `unknown`, which produces no notices.
 
-The operations of version 1 are `describe`, `recall`, `observe`, `remember`,
-`forget`, `inspect` and `lifecycle`. The operations `prepare`, `apply`,
-`operation_status` and `feedback` were removed on 2026-12-13 without a version
-change, because Otto never sent them. A description that declares one of them,
-or a `capabilities` list with more than 6 entries, fails validation. The
-capability fields `supports_reviewed_changes` and `tracks_completion` and the
-receipt field `operation_ref` were removed with them. A plugin that still
-sends these three fields keeps working, because Otto ignores unknown fields in
-these objects.
-
-Later on 2026-12-13 the owner removed the organization scope. Otto no longer
-sends `organization_id` in `MemoryContext` or `MemoryRef`, and a plugin that
-returns it in a memory reference has it ignored. The capability effect
-`store_evidence` and the `mode` field of `observe` requests are removed too: a
-description that declares `store_evidence` fails validation, and `observe`
-requests are always for delegated learning and carry no `mode`. The
-scope-filter value `organization` of `recall` is no longer accepted from the
-model.
+The operations of version 1, the capability limits and the fields that the
+protocol no longer carries are listed in the manual's
+[memory command protocol](../manual/memory-and-extensions.md#memory-command-protocol).
+Operations and fields were removed in version 1 without a version change,
+because Otto never sent them or no production caller used them (see the
+[follow-up removals](2026-12-12-remove-builtin-memory-store.md#follow-up-removals-2026-12-13)).
+A description that declares a removed operation or effect fails validation. A
+plugin that still sends a removed field keeps working, because Otto ignores
+unknown fields in result objects.
 
 ## Authority and downgrade boundary
 

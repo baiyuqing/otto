@@ -1,20 +1,6 @@
 # Open Memory service contract
 
-Status: retained Rust service contract and rationale; the plugin memory source
-is the only implementation. This document specifies the independent
-memory-service port, not a user-facing Otto reflection feature or
-model-callable capability. External transports and a semantic-search upgrade
-are not included. The original comparative research records are available in
-Git history; examples below describe consumer boundaries, not supported
-third-party provider integrations.
-
-Revision of 2026-12-13: the owner removed the reviewed-changes mode, the
-`prepare`, `apply`, `operation_status` and `feedback` operations, the
-embedding API (`MemoryExtension`, `embed::OttoBuilder::memory_service`, the
-`memory_extension` parameter of `otto_app::run`), the organization scope, the
-archive-only observe mode with the effect `store_evidence`, and the optional
-provider shutdown of the client, because no production caller used them. See the
-[removal record](2026-12-12-remove-builtin-memory-store.md#follow-up-removals-2026-12-13).
+Status: implemented. This note keeps the rationale of the Rust memory-service port (`otto_core::memory`), which the plugin memory source adapts. It is not a user-facing feature or a model-callable capability. Plugin configuration and the command protocol are in the [memory manual](../manual/memory-and-extensions.md), and the protocol decisions are in the [plugin protocol note](2026-10-20-memory-provider-plugin.md). Operations and fields that no production caller used were removed on 2026-12-13, see the [removal record](2026-12-12-remove-builtin-memory-store.md#follow-up-removals-2026-12-13).
 
 ## Objective and decisions
 
@@ -26,14 +12,13 @@ Decisions confirmed by the user on 2026-10-07:
 
 - Design a service contract with explicit operation capabilities and declared
   guarantees; do not infer unsupported behavior from a service implementation.
-- Rust extensions may adapt independent services such as Mem0. Do not require
-  an external service to implement Otto's repository schema or algorithms.
+- An adapter may wrap an independent external service. Do not require that
+  service to implement Otto's repository schema or algorithms.
 - Deliver behavior contracts and Rust interfaces first; adapters call native
   remote APIs without requiring a new standard HTTP protocol.
 - Service learning is authorized by an explicit host-owned grant (delegated
   learning). There is no mode in which Otto reviews each change before the
   service applies it.
-- Retain research records separately from the resulting design.
 
 No vector database, graph representation, extractor, ranker or tokenization
 algorithm is required.
@@ -80,12 +65,12 @@ features stay in their adapter; there is no unrestricted model-visible
 
 ## Boundary values and Rust ownership
 
-The neutral port lives in `otto-core`; native construction, credentials,
-transports and persistence remain in `otto-runtime`. The `agent::memory::MemoryRecall`
-trait is the agent's narrow read port (`recall` and `lifecycle`), adapted from
-the selected service. The native `memory::client::Client` is the facade used by
-tools and frontends. Otto contains no memory store of its own, so every
-service is external to Otto's repositories.
+The neutral port, `MemoryService` and its request and result types, lives in
+`otto-core` (`crates/core/src/memory`). The host client `otto_memory::client::Client`
+(`crates/memory`) admits every call and is the facade used by tools and
+frontends. The `MemoryRecall` trait in `otto-agent` (`crates/agent/src/memory.rs`)
+is the agent's narrow read port. Otto contains no memory store of its own, so
+every service is external to Otto's repositories.
 
 The public Rust surface consists of `MemoryService`, `ServiceDescription`,
 `MemoryContext`, the operation-specific requests/results and typed errors.
@@ -94,16 +79,15 @@ the port follows the core's existing native/WASM async convention. Factories
 and the startup composition build the selected plugin source for every native
 entry point and resumed session.
 
-The implementation is `otto_core::memory` and the native
-`memory::client::Client`. The plugin memory source adapts the version-one
-command protocol to the same port. The client is always built with a
+The plugin memory source (`crates/assembly/src/wiring/plugin_memory.rs`) adapts
+the version-one command protocol to the same port. The client is always built with a
 `LearningGrant` that the host creates, so a service description or its returned
 fields cannot create authority. The grant of a plugin source covers the user
 and workspace scopes, the input classes `message`, `tool_result` and
 `explicit_memory`, and background evolution. Memory disablement, a closed
 content boundary and the `require_encryption` requirement apply to the plugin
 source. Tests inject a fake service through
-`otto_runtime::fixtures::memory_injection`, which exists only under
+`otto_assembly::fixtures::memory_injection`, which exists only under
 `cfg(test)` or the `test-support` feature.
 
 | Value | Contract |
@@ -155,7 +139,7 @@ ongoing processing.
 
 Human approval remains an Otto authority decision. A service-returned field
 cannot grant rights, approve a candidate or authorize execution of recalled
-procedures. Linked Rust extensions are trusted host code, not sandboxed code.
+procedures. Plugin memory commands run under the sandbox and package trust rules described in the manual.
 
 ## Completion, retry and lifecycle
 
@@ -207,42 +191,3 @@ result before effects when this is known, or a partial result if some effects
 already occurred. Deleting a source does not automatically mean shared
 summaries, graph state, profiles, backups or model parameters were erased.
 Otto must not infer stronger guarantees from a successful HTTP response.
-
-## Consumer rationale and offline acceptance
-
-| Consumer | Natural mapping | Guarantee that must not be invented |
-| --- | --- | --- |
-| Plugin memory source | Recall; lifecycle; explicit writes and forgetting; observation; inspection, all through the command protocol | The description declares only implemented capabilities; selecting the plugin is the learning grant, not a review of each item |
-| Mem0 Platform V3 (design comparison, not an integration) | Learning ingestion; direct content intent; retrieval; events | Input approval is not final-change approval; Dream is ongoing |
-| Zep/Graphiti (design comparison, not an integration) | Episodes; graph queries; explicit graph changes; batch processing | Source deletion does not rebuild every shared summary |
-| Letta (design comparison, not an integration) | Standing context plus on-demand file/archival access | Current SDK and legacy blocks are different contracts |
-| LangGraph/LangMem (design comparison, not an integration) | Store inspection/direct writes; extraction; reflection execution | A submission Future does not prove background completion |
-
-The acceptance suite uses offline fakes, with no
-credentials or live provider calls. It covers:
-
-- A recall-only service works; unsupported writes make no service call.
-- Scope admission and prompt trust are enforced independently of service data.
-- Observe, explicit content and service-declared processing keep distinct effects and inputs.
-- Every effectful operation needs a matching host grant: declared support for
-  delegated learning, an authorized scope, an allowed input class and, for
-  background evolution, a background grant.
-- Duplicate events and writes respect the actual idempotency guarantee.
-- Batches preserve partial/skipped results; job completion and visibility stay
-  distinct; unknown outcomes are not automatically replayed.
-- Forgetting distinguishes logical and physical effects and reports derived
-  residuals; recall never elevates a learned item into a user-approved rule.
-- Close/resume preserve existing append-only history. CLI, TUI, ACP and HTTP
-  use the same selected service.
-
-## Current integration limits
-
-The plugin memory source uses the neutral port for agent recall. Its context
-is always reference material, and metadata cannot promote a standing rule. The
-protocol has the operations `recall`, `observe`, `remember`, `forget`,
-`inspect` and `lifecycle`, and Otto provides no frontend review flow. The
-supported `remember` and retrieval-suppression `forget` tools return actual
-service receipts. The Rust session's `memory_service()` and
-`memory_context(origin)` expose neutral inspection and management. History,
-change feeds, import and export remain separate extensions. No Mem0 transport
-or new network protocol is advertised as implemented.

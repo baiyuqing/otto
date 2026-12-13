@@ -45,7 +45,7 @@ pub struct ChildRecord {
     pub model_source: super::tasks::ModelSource,
     pub context: String,
     /// `pub(crate)`: [`TaskSpecDefinition`] itself is `pub(crate)`, and
-    /// nothing outside the `otto-application` crate reads this field.
+    /// nothing outside the `otto-controller` crate reads this field.
     pub(crate) definition: Option<TaskSpecDefinition>,
     /// Whether a user message with text equal to `prompt` exists in the
     /// transcript: the child agent ran at least once.

@@ -104,7 +104,7 @@ pub async fn delivered(
 /// [`Factory`], in the workspace the item was created in.
 pub struct FactoryRunner(pub Arc<dyn Factory>);
 
-async fn finish_scheduled_session(controller: otto_application::app::Controller) {
+async fn finish_scheduled_session(controller: otto_controller::Controller) {
     let controller = Arc::new(controller);
     if let Err(error) = controller.close_session().await {
         let builder = controller.builder();
@@ -135,8 +135,8 @@ impl PromptRunner for FactoryRunner {
             Ok(controller) => controller,
             Err(error) => return RunOutcome::FailedBeforeTools(error),
         };
-        let _ = otto_application::app::scheduled::inherit_authority(&controller, item).await;
-        let outcome = otto_application::app::scheduled::run(&controller, text, cancel).await;
+        let _ = otto_controller::scheduled::inherit_authority(&controller, item).await;
+        let outcome = otto_controller::scheduled::run(&controller, text, cancel).await;
         finish_scheduled_session(controller).await;
         outcome
     }
@@ -153,7 +153,7 @@ impl PromptRunner for FactoryRunner {
             Ok(controller) => controller,
             Err(error) => return RunOutcome::FailedBeforeTools(error),
         };
-        let outcome = otto_application::app::scheduled::run(&controller, text, cancel).await;
+        let outcome = otto_controller::scheduled::run(&controller, text, cancel).await;
         finish_scheduled_session(controller).await;
         outcome
     }

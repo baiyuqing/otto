@@ -1,5 +1,5 @@
 use super::*;
-use otto_application::fixtures;
+use otto_assembly::fixtures;
 use otto_subagent::tasks::{Task, TaskStatus};
 use tokio_util::sync::CancellationToken;
 mod mcp_commands;
@@ -47,7 +47,7 @@ async fn session(input: &str, controller: &Controller) -> (String, String) {
 async fn the_help_text_lists_the_remember_and_task_commands() {
     let workspace = tempfile::tempdir().expect("workspace");
     let sessions = tempfile::tempdir().expect("sessions");
-    let controller = fixtures::controller(workspace.path(), sessions.path()).await;
+    let controller = otto_controller::fixtures::controller(workspace.path(), sessions.path()).await;
 
     let (stdout, _) = session("/help\n/exit\n", &controller).await;
 
@@ -69,7 +69,7 @@ async fn the_help_text_lists_the_remember_and_task_commands() {
 async fn remember_without_a_service_is_a_command_error() {
     let workspace = tempfile::tempdir().expect("workspace");
     let sessions = tempfile::tempdir().expect("sessions");
-    let controller = fixtures::controller(workspace.path(), sessions.path()).await;
+    let controller = otto_controller::fixtures::controller(workspace.path(), sessions.path()).await;
 
     let mut repl = Repl::new(
         &controller,
@@ -94,7 +94,7 @@ async fn remember_without_a_service_is_a_command_error() {
 async fn remember_reaches_the_injected_memory_service() {
     let workspace = tempfile::tempdir().expect("workspace");
     let sessions = tempfile::tempdir().expect("sessions");
-    let controller = fixtures::controller_with_memory_service(
+    let controller = otto_controller::fixtures::controller_with_memory_service(
         workspace.path(),
         sessions.path(),
         Arc::new(AcceptingMemory),

@@ -9,7 +9,8 @@ publish.workspace = true
 workspace = true
 
 [dependencies]
-otto-application.workspace = true
+otto-assembly.workspace = true
+otto-controller.workspace = true
 otto-approval.workspace = true
 otto-agent.workspace = true
 otto-config.workspace = true
@@ -40,5 +41,6 @@ tokio-util.workspace = true
 agent-client-protocol-schema = { version = "=1.15.1", default-features = false }
 
 [dev-dependencies]
-otto-application = { workspace = true, features = ["fault-injection", "test-support"] }
+otto-assembly = { workspace = true, features = ["test-support"] }
+otto-controller = { workspace = true, features = ["test-support"] }
 tempfile.workspace = true

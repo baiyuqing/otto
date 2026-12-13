@@ -201,7 +201,7 @@ fn version_prints_build_version_and_stops() {
         assert_eq!(outcome, Parsed::Version);
         assert_eq!(
             String::from_utf8(stdout).expect("utf-8"),
-            format!("otto {}\n", otto_application::VERSION)
+            format!("otto {}\n", otto_assembly::VERSION)
         );
     }
 }

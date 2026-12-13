@@ -12,13 +12,13 @@ use super::*;
 #[derive(Clone)]
 pub(super) struct DeliveryBroker {
     pub(super) workspaces: Arc<std::sync::RwLock<Option<Weak<Workspaces>>>>,
-    pub(super) shared: Weak<otto_application::runtime::builder::Shared>,
+    pub(super) shared: Weak<otto_assembly::builder::Shared>,
     pub(super) cancel: CancellationToken,
 }
 
 impl DeliveryBroker {
     pub(super) fn new(
-        shared: &Arc<otto_application::runtime::builder::Shared>,
+        shared: &Arc<otto_assembly::builder::Shared>,
         cancel: CancellationToken,
     ) -> Self {
         Self {
@@ -130,10 +130,10 @@ pub(super) trait DeliveryRun: Send {
 /// the delivery service boundary into a source session/tool.
 struct DeliveryRuntime {
     _primary_host: Arc<WorkspaceHost>,
-    worktree_sandbox: otto_application::runtime::startup::WorkspaceSandbox,
+    worktree_sandbox: otto_assembly::startup::WorkspaceSandbox,
     _worktree_builder: Arc<Builder>,
-    worktree_session: otto_application::runtime::builder::SharedSession,
-    worktree_runner: Arc<otto_application::runtime::builder::Runner>,
+    worktree_session: otto_assembly::builder::SharedSession,
+    worktree_runner: Arc<otto_assembly::builder::Runner>,
 }
 
 #[async_trait]
@@ -184,8 +184,7 @@ pub(super) struct DeliveryService {
     pub(super) receipts: Arc<otto_delivery::ReceiptStore>,
     /// Append-only source transcripts keyed by approval id. These are never
     /// passed to the target runner and contain no source filesystem handle.
-    pub(super) source_sessions:
-        Mutex<HashMap<String, otto_application::runtime::builder::SharedSession>>,
+    pub(super) source_sessions: Mutex<HashMap<String, otto_assembly::builder::SharedSession>>,
     pub(super) prepared: Mutex<HashMap<String, PreparedDelivery>>,
     pub(super) runtimes: Mutex<HashMap<String, Box<dyn DeliveryRun>>>,
     /// Test-only injection at the post-setup worktree-runtime boundary. It
@@ -218,7 +217,7 @@ impl DeliveryService {
     pub(super) fn bind_source_session(
         &self,
         approval_id: &str,
-        source: otto_application::runtime::builder::SharedSession,
+        source: otto_assembly::builder::SharedSession,
     ) -> Result<(), String> {
         self.source_sessions
             .lock()
@@ -256,7 +255,7 @@ impl DeliveryService {
     pub(super) fn source_session(
         &self,
         approval_id: &str,
-    ) -> Result<otto_application::runtime::builder::SharedSession, String> {
+    ) -> Result<otto_assembly::builder::SharedSession, String> {
         self.source_sessions
             .lock()
             .map_err(|_| "delivery source session store unavailable")?
@@ -375,7 +374,7 @@ impl DeliveryService {
         if builder.workspace_path != receipt.preview.plan.path.to_string_lossy() {
             return Err("delivery worktree builder root is invalid".into());
         }
-        let runtime = otto_application::runtime::builder::resolve_initial_runtime(
+        let runtime = otto_assembly::builder::resolve_initial_runtime(
             &builder.config,
             &builder.environment,
             &builder.overrides,
@@ -570,7 +569,7 @@ pub(super) struct DeliveryManager {
 impl DeliveryManager {
     pub(super) fn open(
         home: &str,
-        shared: &Arc<otto_application::runtime::builder::Shared>,
+        shared: &Arc<otto_assembly::builder::Shared>,
         cancel: CancellationToken,
     ) -> Result<Self, String> {
         let path = Path::new(home).join(".otto/delivery-receipts.db");
@@ -593,7 +592,7 @@ impl DeliveryManager {
     pub(super) fn bind_source_session(
         &self,
         approval_id: &str,
-        source: otto_application::runtime::builder::SharedSession,
+        source: otto_assembly::builder::SharedSession,
     ) -> Result<(), String> {
         self.service.bind_source_session(approval_id, source)
     }
@@ -616,7 +615,7 @@ impl DeliveryManager {
 
     fn service_for(
         self: &Arc<Self>,
-        source: otto_application::runtime::builder::SharedSession,
+        source: otto_assembly::builder::SharedSession,
     ) -> Arc<dyn otto_delivery::Service> {
         Arc::new(SourceDeliveryService {
             manager: Arc::clone(self),
@@ -633,7 +632,7 @@ impl DeliveryManager {
 /// filesystem root, sandbox environment, or command-execution API.
 struct SourceDeliveryService {
     pub(super) manager: Arc<DeliveryManager>,
-    pub(super) source: otto_application::runtime::builder::SharedSession,
+    pub(super) source: otto_assembly::builder::SharedSession,
 }
 
 #[async_trait]
@@ -674,10 +673,10 @@ impl DeliveryToolFactory {
     }
 }
 
-impl otto_application::runtime::builder::ParentToolFactory for DeliveryToolFactory {
+impl otto_assembly::builder::ParentToolFactory for DeliveryToolFactory {
     fn tools(
         &self,
-        context: &otto_application::runtime::builder::ParentToolContext,
+        context: &otto_assembly::builder::ParentToolContext,
     ) -> Result<Vec<Box<dyn otto_tool::Tool + Send + Sync>>, String> {
         let service = self.manager.service_for(context.source_session.clone());
         Ok(vec![Box::new(otto_delivery::StartDeliveryTask::new(

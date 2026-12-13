@@ -139,7 +139,7 @@ impl Workspaces {
     pub(super) async fn load(
         &self,
         canonical: &Path,
-        shared: &Arc<otto_application::runtime::builder::Shared>,
+        shared: &Arc<otto_assembly::builder::Shared>,
         cancel: &CancellationToken,
         stderr: &mut (dyn Write + Send),
         persist: bool,
@@ -302,7 +302,7 @@ pub(super) fn remove_from_workspace_list(home: &str, path: &str) -> std::io::Res
 /// are already in it).
 pub(super) async fn load_persisted_workspaces(
     workspaces: &Workspaces,
-    shared: &Arc<otto_application::runtime::builder::Shared>,
+    shared: &Arc<otto_assembly::builder::Shared>,
     cancel: &CancellationToken,
     stderr: &mut (dyn Write + Send),
 ) {

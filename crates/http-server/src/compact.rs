@@ -15,7 +15,6 @@ use otto_events::to_wire_compaction;
 use serde::Deserialize;
 
 use super::{Server, bad_request, error_response, json_response, not_found, turn_active};
-use otto_application::app;
 
 #[derive(Debug, Default, Deserialize)]
 struct CompactBody {
@@ -99,7 +98,7 @@ pub async fn handle(
             );
             json_response(StatusCode::OK, &to_wire_compaction(&compaction))
         }
-        Err(AgentError::Other(message)) if message == app::PROMPT_ACTIVE => {
+        Err(AgentError::Other(message)) if message == otto_controller::PROMPT_ACTIVE => {
             turn_active("a turn is already active for this session")
         }
         // Client gone or server shutting down; nothing to write.

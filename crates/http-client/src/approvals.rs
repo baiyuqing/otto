@@ -163,14 +163,14 @@ impl Client {
 
     pub async fn permissions_command(&self, session: &str, args: &str) -> Result<String, Error> {
         let current = self.approval_policy(session, None).await?;
-        let settings = match otto_application::app::parse_permissions_command(args, current)
+        let settings = match otto_controller::parse_permissions_command(args, current)
             .map_err(Error::Unreachable)?
         {
-            Some(otto_application::app::PermissionsChange::Preset(mode)) => {
+            Some(otto_controller::PermissionsChange::Preset(mode)) => {
                 self.approval_mode_response(session, Some(mode)).await?;
                 self.approval_policy(session, None).await?
             }
-            Some(otto_application::app::PermissionsChange::Settings(policy, reviewer)) => {
+            Some(otto_controller::PermissionsChange::Settings(policy, reviewer)) => {
                 self.approval_policy(session, Some((current.revision, policy, reviewer)))
                     .await?
             }
@@ -179,7 +179,7 @@ impl Client {
         let activity = self.approval_activity(session).await?;
         Ok(format!(
             "{}\n{} human pending · {} reviewing · {} application failed",
-            otto_application::app::format_permissions(settings),
+            otto_controller::format_permissions(settings),
             activity.counts.human_pending,
             activity.counts.reviewing,
             activity.counts.application_failed
@@ -213,7 +213,7 @@ impl Client {
         &self,
         session_id: &str,
         text: &str,
-    ) -> Result<Option<otto_application::app::approval_control::ControlReply>, Error> {
+    ) -> Result<Option<otto_controller::approval_control::ControlReply>, Error> {
         self.approval_message_with_channel(session_id, text, None)
             .await
     }
@@ -223,7 +223,7 @@ impl Client {
         session_id: &str,
         text: &str,
         channel: Option<Channel>,
-    ) -> Result<Option<otto_application::app::approval_control::ControlReply>, Error> {
+    ) -> Result<Option<otto_controller::approval_control::ControlReply>, Error> {
         self.approval_message_with_identity(session_id, text, channel, None)
             .await
     }
@@ -234,7 +234,7 @@ impl Client {
         text: &str,
         channel: Option<Channel>,
         input_id: Option<&str>,
-    ) -> Result<Option<otto_application::app::approval_control::ControlReply>, Error> {
+    ) -> Result<Option<otto_controller::approval_control::ControlReply>, Error> {
         let mut body = json!({"text": text});
         if let Some(id) = input_id {
             body["input_id"] = json!(id);
@@ -348,7 +348,7 @@ impl Client {
         session_id: &str,
         text: &str,
         channel: Option<Channel>,
-    ) -> Result<Option<otto_application::app::approval_control::ControlReply>, Error> {
+    ) -> Result<Option<otto_controller::approval_control::ControlReply>, Error> {
         self.control_message_with_identity(session_id, text, channel, None)
             .await
     }
@@ -359,7 +359,7 @@ impl Client {
         text: &str,
         channel: Option<Channel>,
         input_id: Option<&str>,
-    ) -> Result<Option<otto_application::app::approval_control::ControlReply>, Error> {
+    ) -> Result<Option<otto_controller::approval_control::ControlReply>, Error> {
         let mut body = json!({"text": text});
         if let Some(id) = input_id {
             body["input_id"] = json!(id);

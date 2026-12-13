@@ -1,6 +1,6 @@
 //! `otto serve`: the HTTP+JSON+SSE frontend.
 //!
-//! One [`app::Controller`] per session, a turn event store decoupled from the
+//! One [`otto_controller::Controller`] per session, a turn event store decoupled from the
 //! agent's synchronous emit callback ([`turn::Turn`]; the events of a session
 //! with a file go to its event log), and structured request
 //! logging.
@@ -77,10 +77,12 @@ use sha2::{Digest, Sha256};
 use tokio::sync::watch;
 use tokio_util::sync::CancellationToken;
 
-use otto_application::app::{
-    self, ApprovalDecision, ApprovalRequest, Channel, Controller, Step, Stop,
+use otto_assembly::task_control::DUPLICATE_INPUT;
+use otto_controller::{ApprovalDecision, ApprovalRequest, Channel, Controller, Step, Stop};
+use otto_controller::{
+    ForkFailure, ForkedFrom, MODEL_SWITCH_UNAVAILABLE, NOTHING_TO_FORK, PROMPT_ACTIVE,
+    validate_thinking_arg,
 };
-use otto_application::runtime::task_control::DUPLICATE_INPUT;
 use otto_events::WireEvent;
 pub use otto_log::Logger;
 pub(crate) use otto_log::request_id;

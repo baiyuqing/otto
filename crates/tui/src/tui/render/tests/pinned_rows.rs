@@ -47,7 +47,7 @@ async fn model_feedback_is_pinned_in_a_banded_row_above_the_composer() {
 async fn streamed_prompt_busy_appears_once_and_expires_without_a_transcript_entry() {
     let (_workspace, _sessions, mut app) = app_fixture().await;
     let entries = app.entries.len();
-    let busy = otto_application::app::PROMPT_ACTIVE;
+    let busy = otto_controller::PROMPT_ACTIVE;
     let mut event = otto_events::WireEvent {
         event_type: "agent_error".into(),
         error: busy.into(),

@@ -7,7 +7,7 @@ async fn local() -> (tempfile::TempDir, tempfile::TempDir, Arc<Controller>, App)
     let workspace = tempfile::tempdir().unwrap();
     let sessions = tempfile::tempdir().unwrap();
     let controller =
-        Arc::new(otto_application::fixtures::controller(workspace.path(), sessions.path()).await);
+        Arc::new(otto_controller::fixtures::controller(workspace.path(), sessions.path()).await);
     let app = App::new(&Backend::Local(&controller));
     (workspace, sessions, controller, app)
 }

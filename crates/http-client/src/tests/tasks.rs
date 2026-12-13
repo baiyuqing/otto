@@ -2,14 +2,14 @@
 
 use super::*;
 
-fn sample_task(id: &str) -> otto_application::app::tasks::Task {
-    otto_application::app::tasks::Task {
+fn sample_task(id: &str) -> otto_controller::tasks::Task {
+    otto_controller::tasks::Task {
         id: id.into(),
         name: String::new(),
         agent: "explorer".into(),
         description: "look around".into(),
         model: String::new(),
-        status: otto_application::app::tasks::TaskStatus::Canceled,
+        status: otto_controller::tasks::TaskStatus::Canceled,
         created_at: chrono::DateTime::from_timestamp(1_700_000_000, 0).unwrap(),
         started_at: None,
         finished_at: None,

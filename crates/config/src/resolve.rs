@@ -408,7 +408,7 @@ fn resolve_api_key(env: &HashMap<String, String>, api_key_env: &str) -> String {
 ///
 /// ponytail: this duplicates (rather than calls)
 /// `otto_provider::openaicompat::normalize_base_url`, because otto-core cannot
-/// depend on the native `otto-application` crate that owns it. The tests below pin every
+/// depend on the native `otto-assembly` crate that owns it. The tests below pin every
 /// accepted and rejected form, so the two implementations stay in sync.
 pub(super) fn normalize_base_url(base_url: &str) -> Result<String, &'static str> {
     super::endpoint::normalize_base_url(base_url)

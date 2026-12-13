@@ -7,8 +7,8 @@ use axum::http::Request;
 use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD as BASE64;
 use futures_util::StreamExt;
-use otto_application::fixtures;
-use otto_application::runtime::builder::{Builder, Runner, RuntimeInfo, SharedSession};
+use otto_assembly::builder::{Builder, Runner, RuntimeInfo, SharedSession};
+use otto_assembly::fixtures;
 use otto_core::model::{Block, BlockType, Message, Role, Usage};
 use otto_core::provider::{
     Provider, ProviderError, Request as ProviderRequest, Response as ProviderResponse, StreamEvent,

@@ -55,10 +55,10 @@ use tokio::sync::{Notify, mpsc, oneshot};
 use tokio::task::JoinSet;
 use tokio_util::sync::CancellationToken;
 
-use otto_application::app::{
+use otto_assembly::builder::Builder;
+use otto_controller::{
     ActiveInputAdmission, ApprovalDecision, CLOSED, Channel, Controller, PROMPT_ACTIVE, Step, Stop,
 };
-use otto_application::runtime::builder::Builder;
 use otto_sandbox::control::SandboxControl;
 use otto_session::origin::Origin;
 use otto_session::{MAX_LIST_SESSIONS, is_session_id, session_directory};

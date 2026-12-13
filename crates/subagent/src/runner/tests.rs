@@ -91,7 +91,7 @@ async fn execute_child(tools: &ChildTools, name: &str, arguments: &str) -> ToolE
 /// A transcript wrapper that asserts, at the moment `otto.task_result` is
 /// appended, that the task's completion notification already sits in the
 /// parent inbox. This checks the order `finish`
-/// (crates/application/src/subagent/runner.rs) is required to follow: the
+/// (crates/subagent/src/runner.rs) is required to follow: the
 /// notification is pushed before the transcript entry is appended.
 struct OrderCheckingTranscript {
     inner: Transcript,

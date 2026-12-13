@@ -326,7 +326,7 @@ fn a_prefix_lookalike_sibling_of_a_trusted_directory_is_not_admitted() {
 /// sandbox.
 fn dummy_host(workspace_root: &Path, session_root: &Path) -> Arc<WorkspaceHost> {
     Arc::new(WorkspaceHost {
-        builder: Arc::new(otto_application::fixtures::builder(
+        builder: Arc::new(otto_assembly::fixtures::builder(
             workspace_root,
             session_root,
         )),
@@ -378,7 +378,7 @@ fn factory_with(
     config_path: PathBuf,
 ) -> ServeFactory {
     let startup_host = dummy_host(startup, sessions);
-    let runtime = otto_application::fixtures::initial_runtime(&startup_host.builder);
+    let runtime = otto_assembly::fixtures::initial_runtime(&startup_host.builder);
     ServeFactory {
         workspaces: Arc::new(Workspaces {
             startup: startup.to_string_lossy().into_owned(),
@@ -395,7 +395,7 @@ fn factory_with(
 
 fn factory_over(startup_path: &Path, sessions: &Path) -> (ServeFactory, Arc<WorkspaceHost>) {
     let startup_host = dummy_host(startup_path, sessions);
-    let runtime = otto_application::fixtures::initial_runtime(&startup_host.builder);
+    let runtime = otto_assembly::fixtures::initial_runtime(&startup_host.builder);
     let factory = ServeFactory {
         workspaces: Arc::new(Workspaces {
             startup: startup_path.to_string_lossy().into_owned(),
@@ -416,8 +416,8 @@ fn factory_over(startup_path: &Path, sessions: &Path) -> (ServeFactory, Arc<Work
 
 // ---- persisted workspace list ----
 
-fn runtime_for(shared: &Arc<otto_application::runtime::builder::Shared>) -> Runtime {
-    otto_application::runtime::builder::resolve_initial_runtime(
+fn runtime_for(shared: &Arc<otto_assembly::builder::Shared>) -> Runtime {
+    otto_assembly::builder::resolve_initial_runtime(
         &shared.config,
         &shared.environment,
         &shared.overrides,

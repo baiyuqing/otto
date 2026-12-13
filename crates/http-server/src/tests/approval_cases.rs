@@ -95,7 +95,7 @@ async fn model_withdrawal_publishes_denial_and_refuses_the_old_card() {
     let id = harness.create().await;
     let (mut reader, turn_id, approval) = waiting_turn(&harness, &id).await;
     let approvals = harness.factory.builder.bash_approvals.as_ref().unwrap();
-    let tool = otto_application::runtime::otto_tool::Approvals {
+    let tool = otto_controller::otto_tool::Approvals {
         session: id.clone(),
         approvals: Arc::clone(approvals),
         revoke: true,

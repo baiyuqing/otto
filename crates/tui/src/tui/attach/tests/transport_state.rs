@@ -315,7 +315,7 @@ async fn attached_prompt_busy_is_transient_but_other_conflicts_remain_visible() 
             assert_eq!(ui.app.entries.len(), entries);
             assert_eq!(
                 ui.app.composer_notice_lines(),
-                [otto_application::app::PROMPT_ACTIVE]
+                [otto_controller::PROMPT_ACTIVE]
             );
         } else {
             assert!(ui.app.composer_notice_lines().is_empty());

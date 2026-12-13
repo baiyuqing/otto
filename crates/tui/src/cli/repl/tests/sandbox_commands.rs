@@ -263,7 +263,7 @@ async fn approve_always_dispatches_to_the_controller_and_refuses_extra_words() {
     let workspace = tempfile::tempdir().expect("workspace");
     let sessions = tempfile::tempdir().expect("sessions");
     let (controller, approvals, calls) =
-        otto_application::app::controller_with_approvals(workspace.path(), sessions.path()).await;
+        otto_controller::controller_with_approvals(workspace.path(), sessions.path()).await;
     let session_id = controller.info().session_id;
     let id = approvals.request(&session_id, "git push; rm -rf x");
 

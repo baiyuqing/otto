@@ -7,7 +7,7 @@ impl<'a> Ui<'a> {
         if matches!(error, Error::Unreachable(_)) {
             self.disconnect();
         } else if crate::tui::backend::is_remote_prompt_busy(&error) {
-            self.app.report_error(otto_application::app::PROMPT_ACTIVE);
+            self.app.report_error(otto_controller::PROMPT_ACTIVE);
         } else {
             self.app.push_system(format!("{what}: {error}"));
         }

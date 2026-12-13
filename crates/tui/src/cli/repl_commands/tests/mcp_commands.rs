@@ -63,7 +63,7 @@ fn http_server(name: &str, auth: McpAuth) -> otto_config::McpServerRuntime {
 async fn mcp_with_no_servers_reports_none_configured() {
     let workspace = tempfile::tempdir().expect("workspace");
     let sessions = tempfile::tempdir().expect("sessions");
-    let controller = fixtures::controller(workspace.path(), sessions.path()).await;
+    let controller = otto_controller::fixtures::controller(workspace.path(), sessions.path()).await;
 
     let (stdout, stderr) = session("/mcp\n/exit\n", &controller).await;
     assert!(stderr.is_empty(), "{stderr}");
@@ -74,7 +74,7 @@ async fn mcp_with_no_servers_reports_none_configured() {
 async fn mcp_with_malformed_arguments_prints_usage_on_stderr() {
     let workspace = tempfile::tempdir().expect("workspace");
     let sessions = tempfile::tempdir().expect("sessions");
-    let controller = fixtures::controller(workspace.path(), sessions.path()).await;
+    let controller = otto_controller::fixtures::controller(workspace.path(), sessions.path()).await;
 
     for input in ["/mcp bogus\n/exit\n", "/mcp login\n/exit\n"] {
         let (_, stderr) = session(input, &controller).await;

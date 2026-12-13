@@ -1,5 +1,5 @@
 use super::*;
-use otto_application::runtime::startup::{
+use otto_assembly::startup::{
     MAX_CAPTURED_ENVIRONMENT_BYTES, MAX_CAPTURED_ENVIRONMENT_ENTRIES, config_environment,
     load_workspace,
 };
@@ -397,9 +397,7 @@ fn prompt_file_reads_at_most_one_byte_past_the_limit() {
 
 // ---- load_workspace ----
 
-use otto_application::fixtures::{
-    shared_with_offline_sandbox, shared_with_sandbox_driver_override,
-};
+use otto_assembly::fixtures::{shared_with_offline_sandbox, shared_with_sandbox_driver_override};
 
 /// Loading a second workspace must not open a second memory service: the
 /// service lives on `Shared`, and `load_workspace` only computes the new
@@ -470,7 +468,7 @@ async fn load_workspace_binds_a_delivery_worktree_as_its_own_file_root() {
     assert_eq!(builder.workspace_path, worktree.to_string_lossy());
     assert_eq!(builder.workspace.root(), worktree);
     assert_ne!(builder.workspace.root(), primary);
-    let runtime = otto_application::runtime::builder::resolve_initial_runtime(
+    let runtime = otto_assembly::builder::resolve_initial_runtime(
         &builder.config,
         &builder.environment,
         &builder.overrides,

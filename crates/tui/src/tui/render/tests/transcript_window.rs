@@ -172,7 +172,7 @@ async fn tool_runs_toggle_through_ctrl_o_without_touching_draft_or_entries() {
     use tokio_util::sync::CancellationToken;
     let workspace = tempfile::tempdir().expect("workspace");
     let sessions = tempfile::tempdir().expect("sessions");
-    let controller = fixtures::controller(workspace.path(), sessions.path()).await;
+    let controller = otto_controller::fixtures::controller(workspace.path(), sessions.path()).await;
     let backend = crate::tui::app::Backend::Local(&controller);
     let mut app = App::new(&backend);
     app.entries.clear();

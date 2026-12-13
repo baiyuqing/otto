@@ -53,7 +53,7 @@ mod tests {
         async fn create(
             &self,
             _workspace: Option<&str>,
-        ) -> Result<otto_application::app::Controller, String> {
+        ) -> Result<otto_controller::Controller, String> {
             Err("unused".into())
         }
 
@@ -61,7 +61,7 @@ mod tests {
             &self,
             _id: &str,
             _workspace: Option<&str>,
-        ) -> Result<otto_application::app::Controller, otto_transcript::PiError> {
+        ) -> Result<otto_controller::Controller, otto_transcript::PiError> {
             Err(otto_transcript::PiError::other("unused"))
         }
 

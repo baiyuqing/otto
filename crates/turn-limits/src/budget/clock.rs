@@ -19,7 +19,7 @@ use std::num::NonZeroU32;
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
 
-/// A source of monotonic time. `otto-application` provides the process clock; a
+/// A source of monotonic time. `otto-assembly` provides the process clock; a
 /// test uses [`ManualClock`].
 pub trait MonotonicClock: Send + Sync + fmt::Debug {
     /// The time elapsed since an origin the implementation fixes once. Never

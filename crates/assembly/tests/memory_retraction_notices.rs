@@ -1,0 +1,177 @@
+//! Retraction notices through a `MemoryRecall` binding and the agent loop.
+//! One session runs four turns against a scripted
+//! provider; between turns the records change state, and the session is
+//! reopened from its file. Each record carries a marker, and the assertions
+//! look for the marker and for the notice lines in the provider request of the
+//! turn.
+
+mod fake_memory;
+
+use std::path::PathBuf;
+use std::sync::{Arc, Mutex};
+
+use fake_memory::FakeMemory;
+
+use chrono::Utc;
+use otto_agent::{Agent, Options};
+use otto_assembly::builder::{SessionHandle, SharedSession};
+use otto_assembly::fixtures::scripted_provider::{
+    NoTools, Script, message_text, serve_trusted, text_reply,
+};
+use otto_config::endpoint::TrustedEndpoint;
+use otto_provider::openaicompat;
+use otto_session::Store;
+use tokio_util::sync::CancellationToken;
+
+const MARKER_A: &str = "MARKER-notice-a-4e21";
+const MARKER_B: &str = "MARKER-notice-b-97c0";
+
+struct Fixture {
+    workspace: tempfile::TempDir,
+    memory: Arc<FakeMemory>,
+    provider_requests: Arc<Mutex<Vec<String>>>,
+    endpoint: TrustedEndpoint,
+}
+
+fn fixture() -> Fixture {
+    let workspace = tempfile::tempdir().expect("workspace");
+    let (endpoint, provider_requests) = serve_trusted(Script {
+        replies: (0..8)
+            .map(|_| {
+                text_reply("an answer that is long enough to be stored as the assistant reply")
+            })
+            .collect(),
+        served: Arc::default(),
+    });
+    Fixture {
+        workspace,
+        memory: FakeMemory::new(),
+        provider_requests,
+        endpoint,
+    }
+}
+
+impl Fixture {
+    fn create_session(&self, root: &std::path::Path) -> Arc<Store> {
+        Arc::new(
+            Store::create(
+                root,
+                otto_assembly::fixtures::header("retraction-notices", self.workspace.path()),
+            )
+            .expect("create session"),
+        )
+    }
+
+    /// Runs one turn of a new agent over `session` with the fake binding and
+    /// returns the text of the provider request of that turn.
+    async fn turn(&self, session: &Arc<Store>, user_text: &str) -> String {
+        let before = self.provider_requests.lock().unwrap().len();
+        let agent = Agent::new(
+            openaicompat::Client::new_trusted(&self.endpoint, "key"),
+            NoTools,
+            SharedSession::new(Arc::clone(session) as Arc<dyn SessionHandle>),
+            Options {
+                model: "test-model".into(),
+                now: Box::new(Utc::now),
+                memory: Some(self.memory.clone()),
+                memory_recall_limit: 12,
+                memory_recall_token_budget: 2000,
+                ..Default::default()
+            },
+        );
+        agent
+            .run(user_text, &mut |_| {}, &CancellationToken::new())
+            .await
+            .expect("turn");
+        let requests = self.provider_requests.lock().unwrap().clone();
+        assert_eq!(requests.len(), before + 1, "one provider request per turn");
+        message_text(&requests[before])
+    }
+}
+
+fn notice_line_for(text: &str, id: &str) -> Option<String> {
+    let needle = format!("<memory_retraction id=\"{id}\"");
+    text.lines()
+        .find(|line| line.contains(&needle))
+        .map(str::to_owned)
+}
+
+fn reopen(session: Arc<Store>) -> (Arc<Store>, PathBuf) {
+    let path = PathBuf::from(session.path());
+    session.close().expect("close");
+    drop(session);
+    (Arc::new(Store::open(&path).expect("reopen").0), path)
+}
+
+#[tokio::test]
+async fn a_superseded_and_a_forgotten_record_get_notices_across_turns_and_a_reopen() {
+    let fixture = fixture();
+    let sessions = tempfile::tempdir().expect("sessions");
+    let session = fixture.create_session(sessions.path());
+    let record_a = fixture.memory.remember("a", MARKER_A);
+
+    let turn_one = fixture.turn(&session, "first question").await;
+    assert!(turn_one.contains(MARKER_A), "turn 1 must recall A");
+    assert!(
+        !turn_one.contains("memory_retraction"),
+        "turn 1 has nothing to retract"
+    );
+
+    let record_b = fixture.memory.remember("b", MARKER_B);
+    fixture.memory.supersede(&record_a, &record_b);
+    let notice_a = format!(
+        "<memory_retraction id=\"{}\" revision=\"1\" current_revision=\"2\" reason=\"superseded\" replacement_id=\"{}\"/>",
+        record_a, record_b
+    );
+    let turn_two = fixture.turn(&session, "second question").await;
+    assert!(
+        turn_two.contains(&notice_a),
+        "turn 2 lacks the notice for A:\n{turn_two}"
+    );
+    assert!(
+        turn_two.contains(MARKER_B),
+        "turn 2 must recall the replacement B"
+    );
+    assert!(!turn_two.contains(MARKER_A), "turn 2 must not recall A");
+
+    let (session, path) = reopen(session);
+    let turn_three = fixture.turn(&session, "third question").await;
+    assert!(
+        turn_three.contains(&notice_a),
+        "the reopened session lacks the notice for A:\n{turn_three}"
+    );
+    assert!(turn_three.contains(MARKER_B));
+    assert!(!turn_three.contains(MARKER_A));
+
+    fixture.memory.forget(&record_b);
+    let turn_four = fixture.turn(&session, "fourth question").await;
+    let forgotten = notice_line_for(&turn_four, &record_b).expect("a notice for B");
+    assert!(forgotten.contains("reason=\"forgotten\""), "{forgotten}");
+    assert!(!forgotten.contains("replacement_id"), "{forgotten}");
+    assert!(
+        turn_four.contains(&notice_a),
+        "the notice for A stays:\n{turn_four}"
+    );
+    assert!(
+        !turn_four.contains(MARKER_B),
+        "turn 4 must not recall the forgotten B"
+    );
+    assert!(!turn_four.contains(MARKER_A));
+
+    let session_file =
+        String::from_utf8_lossy(&std::fs::read(&path).expect("read session")).into_owned();
+    assert!(
+        !session_file.contains("memory_retraction"),
+        "notices must not be persisted"
+    );
+    for marker in [MARKER_A, MARKER_B] {
+        assert!(
+            !session_file.contains(marker),
+            "session file holds {marker}"
+        );
+    }
+    assert!(
+        session_file.contains(&record_a),
+        "the references stay in the session file"
+    );
+}

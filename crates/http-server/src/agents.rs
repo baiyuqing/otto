@@ -1,6 +1,6 @@
 //! Cross-process sub-agent task routes: `GET /v1/tasks` and `GET
 //! /v1/tasks/{parent_session}/{task_id}`. Unlike `tasks.rs`'s per-session
-//! routes, which read one open [`otto_application::app::Controller`]'s in-memory
+//! routes, which read one open [`otto_controller::Controller`]'s in-memory
 //! registry, these read `tasks.db` directly through
 //! [`otto_subagent::record`] and answer for tasks started by any otto
 //! process on the machine, not only ones this server has open.

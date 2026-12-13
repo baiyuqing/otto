@@ -19,7 +19,7 @@ use otto_schedule::remind::{NO_TIMERS, timer_line};
 use otto_subagent::format::{first_runes, one_line, task_line, task_steps};
 use otto_subagent::record::{self, TaskRow};
 
-use otto_application::app::management::{format_management_reply, format_mcp_report};
+use otto_controller::management::{format_management_reply, format_mcp_report};
 
 use super::controller::Controller;
 use super::login::{SharedWriter, browser_opener};
@@ -67,7 +67,7 @@ fn agent_row_line(row: &TaskRow) -> String {
 /// cancel. A free function, not a [`Repl`] method, so `tui::app` renders the
 /// same text from its own buffers.
 pub(crate) fn timers_report(controller: &Controller, args: &str) -> Result<String, String> {
-    use otto_application::app::management::{Reply, Request};
+    use otto_controller::management::{Reply, Request};
     let request = Request::parse("timers", args)?;
     match controller.management(request)? {
         Reply::Timers(items) => {
@@ -87,7 +87,7 @@ pub(crate) fn timers_report(controller: &Controller, args: &str) -> Result<Strin
 }
 
 pub(crate) fn skill_report(controller: &Controller, args: &str) -> String {
-    use otto_application::app::management::Request;
+    use otto_controller::management::Request;
     let request = match Request::parse("skill", args) {
         Ok(r) => r,
         Err(_) => return SKILL_USAGE.to_string(),
@@ -115,7 +115,7 @@ pub(crate) fn repl_remember_command(
     stderr: &mut (dyn Write + Send),
 ) -> Result<(), Error> {
     match controller.memory_command("remember", args) {
-        Ok(otto_application::app::management::Reply::Usage(message)) => {
+        Ok(otto_controller::management::Reply::Usage(message)) => {
             let _ = writeln!(stderr, "{message}");
             Ok(())
         }
@@ -123,9 +123,7 @@ pub(crate) fn repl_remember_command(
             let _ = writeln!(stdout, "{}", format_management_reply(&reply));
             Ok(())
         }
-        Err(error)
-            if error.kind == otto_application::app::management::ManagementErrorKind::Invalid =>
-        {
+        Err(error) if error.kind == otto_controller::management::ManagementErrorKind::Invalid => {
             let _ = writeln!(stderr, "{}", error.message);
             Ok(())
         }

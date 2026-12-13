@@ -1932,9 +1932,10 @@ dependencies = [
  "axum",
  "chrono",
  "otto-agent",
- "otto-application",
  "otto-approval",
+ "otto-assembly",
  "otto-config",
+ "otto-controller",
  "otto-core",
  "otto-events",
  "otto-fs",
@@ -1977,7 +1978,33 @@ dependencies = [
 ]
 
 [[package]]
-name = "otto-application"
+name = "otto-approval"
+version = "0.5.0"
+dependencies = [
+ "async-trait",
+ "chrono",
+ "hex",
+ "libc",
+ "otto-config",
+ "otto-config-store",
+ "otto-core",
+ "otto-process",
+ "otto-session",
+ "otto-storage",
+ "otto-turn-limits",
+ "serde",
+ "serde_json",
+ "sha2",
+ "tempfile",
+ "thiserror",
+ "tokio",
+ "tokio-util",
+ "tree-sitter",
+ "tree-sitter-bash",
+]
+
+[[package]]
+name = "otto-assembly"
 version = "0.5.0"
 dependencies = [
  "async-trait",
@@ -1986,10 +2013,9 @@ dependencies = [
  "libc",
  "nix",
  "otto-agent",
- "otto-application",
  "otto-approval",
+ "otto-assembly",
  "otto-auth",
- "otto-compaction",
  "otto-config",
  "otto-config-store",
  "otto-core",
@@ -2035,32 +2061,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "otto-approval"
-version = "0.5.0"
-dependencies = [
- "async-trait",
- "chrono",
- "hex",
- "libc",
- "otto-config",
- "otto-config-store",
- "otto-core",
- "otto-process",
- "otto-session",
- "otto-storage",
- "otto-turn-limits",
- "serde",
- "serde_json",
- "sha2",
- "tempfile",
- "thiserror",
- "tokio",
- "tokio-util",
- "tree-sitter",
- "tree-sitter-bash",
-]
-
-[[package]]
 name = "otto-auth"
 version = "0.5.0"
 dependencies = [
@@ -2092,11 +2092,12 @@ dependencies = [
  "libc",
  "nix",
  "otto-acp",
- "otto-application",
  "otto-approval",
+ "otto-assembly",
  "otto-auth",
  "otto-config",
  "otto-config-store",
+ "otto-controller",
  "otto-core",
  "otto-delivery",
  "otto-fs",
@@ -2190,6 +2191,55 @@ dependencies = [
  "otto-core",
  "otto-transcript",
  "serde_json",
+]
+
+[[package]]
+name = "otto-controller"
+version = "0.5.0"
+dependencies = [
+ "async-trait",
+ "chrono",
+ "libc",
+ "otto-agent",
+ "otto-approval",
+ "otto-assembly",
+ "otto-compaction",
+ "otto-config",
+ "otto-config-store",
+ "otto-controller",
+ "otto-core",
+ "otto-delivery",
+ "otto-faults",
+ "otto-file-tools",
+ "otto-fs",
+ "otto-herdr",
+ "otto-log",
+ "otto-mcp",
+ "otto-memory",
+ "otto-model-tools",
+ "otto-plugin",
+ "otto-random",
+ "otto-redact",
+ "otto-sandbox",
+ "otto-schedule",
+ "otto-session",
+ "otto-session-tools",
+ "otto-shell-tool",
+ "otto-skill",
+ "otto-storage",
+ "otto-subagent",
+ "otto-tool",
+ "otto-transcript",
+ "otto-turn-limits",
+ "otto-usage",
+ "otto-web-tools",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "tokio",
+ "tokio-util",
+ "toml",
+ "url",
 ]
 
 [[package]]
@@ -2305,8 +2355,8 @@ dependencies = [
  "axum",
  "chrono",
  "otto-agent",
- "otto-application",
  "otto-approval",
+ "otto-controller",
  "otto-core",
  "otto-events",
  "otto-http-transport",
@@ -2336,11 +2386,12 @@ dependencies = [
  "futures-util",
  "nix",
  "otto-agent",
- "otto-application",
  "otto-approval",
+ "otto-assembly",
  "otto-compaction",
  "otto-config",
  "otto-config-store",
+ "otto-controller",
  "otto-core",
  "otto-events",
  "otto-fs",
@@ -2802,11 +2853,12 @@ dependencies = [
  "objc2-app-kit",
  "objc2-foundation",
  "otto-agent",
- "otto-application",
  "otto-approval",
+ "otto-assembly",
  "otto-auth",
  "otto-config",
  "otto-config-store",
+ "otto-controller",
  "otto-core",
  "otto-events",
  "otto-fs",

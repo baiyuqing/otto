@@ -2,9 +2,7 @@
 use super::{Presenter, Transition};
 use crate::tui::backend::{Command, Reply, Request};
 use crate::tui::interaction::{Action, Activation, Row, View};
-use otto_application::app::management::{
-    ManagedSkill, Reply as ManagementReply, Request as Management,
-};
+use otto_controller::management::{ManagedSkill, Reply as ManagementReply, Request as Management};
 
 #[derive(Default)]
 pub(crate) struct Skills {
@@ -234,7 +232,7 @@ mod tests {
     fn manager() -> Skills {
         let mut skills = Skills::default();
         skills.receive(Reply::Management(ManagementReply::SkillManager(
-            otto_application::app::management::SkillManager {
+            otto_controller::management::SkillManager {
                 global_enabled: true,
                 skills: rows(),
             },
@@ -251,7 +249,7 @@ mod tests {
     #[test]
     fn skill_manager_global_disabled_preserves_preferences_and_blocks_toggles() {
         let mut skills = manager();
-        let inventory = otto_application::app::management::SkillManager {
+        let inventory = otto_controller::management::SkillManager {
             global_enabled: false,
             skills: rows(),
         };
@@ -276,7 +274,7 @@ mod tests {
         assert!(!skills.view().document.contains("Add a SKILL.md"));
         // A refreshed persisted configuration can re-enable preference editing.
         skills.receive(Reply::Management(ManagementReply::SkillManager(
-            otto_application::app::management::SkillManager {
+            otto_controller::management::SkillManager {
                 global_enabled: true,
                 skills: rows(),
             },
@@ -371,7 +369,7 @@ mod tests {
             Some(Request::Management(Management::SkillInfo(_)))
         ));
         detail.receive(Reply::Management(ManagementReply::SkillInfo(
-            otto_application::app::management::SkillInfo {
+            otto_controller::management::SkillInfo {
                 skill: rows().remove(0).skill,
                 body: "instruction\n".repeat(100),
             },

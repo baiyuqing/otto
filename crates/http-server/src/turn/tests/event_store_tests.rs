@@ -4,7 +4,7 @@ use super::*;
 use crate::session_event_log::{LoggingCount, Ticket};
 use crate::turn::event_read::ReadRule;
 use crate::turn::event_store::{EventHub, FailureReport, ReadPlan, StoredEvent};
-use otto_application::fixtures::CapturedLog;
+use otto_assembly::fixtures::CapturedLog;
 
 /// A ticket of a count no session reads.
 fn ticket() -> Ticket {

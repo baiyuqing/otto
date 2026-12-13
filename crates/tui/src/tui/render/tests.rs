@@ -6,12 +6,11 @@ use ratatui::backend::{Backend, TestBackend};
 use super::*;
 use crate::tui::entries::{Entry, EntryKind};
 use crate::tui::wire_frame;
-use otto_application::fixtures;
 
 async fn app_fixture() -> (tempfile::TempDir, tempfile::TempDir, App) {
     let workspace = tempfile::tempdir().expect("workspace");
     let sessions = tempfile::tempdir().expect("sessions");
-    let controller = fixtures::controller(workspace.path(), sessions.path()).await;
+    let controller = otto_controller::fixtures::controller(workspace.path(), sessions.path()).await;
     let app = App::new(&crate::tui::app::Backend::Local(&controller));
     (workspace, sessions, app)
 }

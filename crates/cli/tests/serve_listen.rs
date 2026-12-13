@@ -25,7 +25,7 @@ async fn serve_fixture_permit() -> tokio::sync::SemaphorePermit<'static> {
 mod binary_harness;
 #[path = "serve_listen/bootstrap_tests.rs"]
 mod bootstrap_tests;
-use otto_application::fixtures::scripted_provider::{Script, serve, text_reply, tool_call_reply};
+use otto_assembly::fixtures::scripted_provider::{Script, serve, text_reply, tool_call_reply};
 
 /// Lets a test read serve's stdout while the server task is still writing.
 #[derive(Clone, Default)]

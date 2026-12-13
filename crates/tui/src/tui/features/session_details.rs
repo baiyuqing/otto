@@ -3,7 +3,7 @@ use super::{Presenter, Transition};
 use crate::tui::backend::Reply;
 use crate::tui::interaction::{Action, Activation, View};
 use crate::tui::layout::{format_cache_hit_rate, format_token_count};
-use otto_application::app::Info;
+use otto_controller::Info;
 
 pub(super) struct SessionDetails {
     session_id: String,

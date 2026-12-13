@@ -164,7 +164,11 @@ async fn retire(server: &Arc<Server>, id: &str, retirement: Retirement) -> Respo
 
 /// The target's writer and lease are released. Never synthesize a filesystem
 /// path from an HTTP id, and never change files outside the native API.
-async fn change_files(server: &Arc<Server>, info: &app::Info, retirement: Retirement) -> Response {
+async fn change_files(
+    server: &Arc<Server>,
+    info: &otto_controller::Info,
+    retirement: Retirement,
+) -> Response {
     let operator = match server.factory.create(Some(&info.workspace)).await {
         Ok(ctrl) => Arc::new(ctrl),
         Err(error) => return internal_error(&server.log, &error),

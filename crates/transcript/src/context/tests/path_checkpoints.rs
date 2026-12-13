@@ -230,7 +230,7 @@ test!(build_context_applies_runtime_precedence {
     );
 });
 
-test!(build_context_uses_the_latest_active_otto_application {
+test!(build_context_uses_the_latest_active_otto_runtime {
     let first = runtime_entry(
         "31000001",
         None,

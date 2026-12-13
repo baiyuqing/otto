@@ -20,7 +20,7 @@ impl Server {
         let Some(mailbox) = session.ctrl.notification_mailbox() else {
             return;
         };
-        let mut updates = otto_application::runtime::mailbox_updates::updates(mailbox.as_ref());
+        let mut updates = otto_assembly::mailbox_updates::updates(mailbox.as_ref());
         let tasks = session.ctrl.subagent_tasks();
         let server = Arc::clone(self);
         let session = Arc::clone(session);
@@ -108,7 +108,12 @@ impl Server {
                     },
                     // A prompt or a close raced us; both are expected and
                     // ignored here.
-                    Err(message) if message == app::PROMPT_ACTIVE || message == app::CLOSED => None,
+                    Err(message)
+                        if message == otto_controller::PROMPT_ACTIVE
+                            || message == otto_controller::CLOSED =>
+                    {
+                        None
+                    }
                     Err(message) => Some(Err(message)),
                 }
             }
@@ -212,9 +217,9 @@ impl Server {
                 return;
             }
             let restored: Vec<QueuedTurn> = state.restored.drain(..).collect();
-            let prompts: Vec<app::turn_queue::QueuedPrompt> = restored
+            let prompts: Vec<otto_controller::turn_queue::QueuedPrompt> = restored
                 .iter()
-                .map(|queued| app::turn_queue::QueuedPrompt {
+                .map(|queued| otto_controller::turn_queue::QueuedPrompt {
                     input_id: queued.input_id.clone().unwrap_or_default(),
                     turn_id: queued.turn.id.clone(),
                     text: queued.text.clone(),
@@ -493,7 +498,7 @@ impl Server {
                 // whether the turn already started.
                 let queued_input_id = input_id.clone().unwrap_or_else(|| format!("queued:{id}"));
                 if let Some(journal) = session.ctrl.turn_queue() {
-                    journal.save(&app::turn_queue::QueuedPrompt {
+                    journal.save(&otto_controller::turn_queue::QueuedPrompt {
                         input_id: queued_input_id.clone(),
                         input_provenance,
                         turn_id: id.clone(),

@@ -5,7 +5,7 @@
 //! codes.
 //!
 //! The composition root opens one process sandbox and hands it to a
-//! [`otto_application::runtime::sandbox_switch::SandboxSwitch`], so `/sandbox reload`, `POST /v1/sandbox/reload` and the
+//! [`otto_assembly::sandbox_switch::SandboxSwitch`], so `/sandbox reload`, `POST /v1/sandbox/reload` and the
 //! TUI all re-point bash at a new runtime without restarting the process.
 //!
 //! `sandbox`, `login`, `logout`, `setup` and `trust` dispatch before flag
@@ -34,17 +34,17 @@ use tokio_util::sync::CancellationToken;
 
 use super::flags::{CliOptions, ParseFailure, Parsed, parse_flags};
 use super::serve;
-use otto_application::app::{Controller, PROMPT_ACTIVE};
+use otto_controller::{Controller, PROMPT_ACTIVE};
 
-use otto_application::runtime::SESSION_OPERATION_UNAVAILABLE;
-use otto_application::runtime::boundary;
-use otto_application::runtime::builder::{Builder, RunnerBuild, SharedSession};
-use otto_application::runtime::startup::{
+use otto_assembly::SESSION_OPERATION_UNAVAILABLE;
+use otto_assembly::boundary;
+use otto_assembly::builder::{Builder, RunnerBuild, SharedSession};
+use otto_assembly::startup::{
     self, EnvironmentLookup, capture_environment, environment_lookup, redact_with,
 };
 use otto_tui::cli::repl::{self, Repl};
 // Helpers other `cli` modules and `plugin` call through this path.
-pub(crate) use otto_application::runtime::startup::{
+pub(crate) use otto_assembly::startup::{
     config_environment, load_config_for, resolve_home, sandbox_provider_environment_names,
 };
 

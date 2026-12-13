@@ -19,8 +19,8 @@ use otto_sandbox::control::SandboxControl;
 use crate::session_retention::SessionRetention;
 
 use super::terminate::Terminate;
-use otto_application::runtime::builder::Builder;
-use otto_application::runtime::sandbox_switch::{SandboxReloader, SandboxSwitch};
+use otto_assembly::builder::Builder;
+use otto_assembly::sandbox_switch::{SandboxReloader, SandboxSwitch};
 
 fn fail(stderr: &mut (dyn Write + Send), message: &str) -> i32 {
     let _ = writeln!(stderr, "otto: {message}");

@@ -96,8 +96,7 @@ async fn local_and_attached_app_lifecycle_feed_the_reporter() {
     // Local and attached turns share App's event and completion application.
     let workspace = tempfile::tempdir().unwrap();
     let sessions = tempfile::tempdir().unwrap();
-    let controller =
-        otto_application::fixtures::controller(workspace.path(), sessions.path()).await;
+    let controller = otto_controller::fixtures::controller(workspace.path(), sessions.path()).await;
     let mut app = crate::tui::App::new(&crate::tui::app::Backend::Local(&controller));
     assert_eq!(output(&mut app.program_status), record("idle"));
     app.start_turn();

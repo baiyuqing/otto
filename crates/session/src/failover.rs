@@ -17,7 +17,7 @@
 //! independently of the guard's own lifetime. Concurrency: `before`/`after`
 //! run on the calling task and do not block beyond the syscalls they
 //! invoke. Errors: both hooks return `Err(String)` with operator-facing
-//! text, which the tool registry of `otto-application` folds into the tool result.
+//! text, which the tool registry of `otto-assembly` folds into the tool result.
 
 pub mod ownership;
 

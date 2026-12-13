@@ -1,7 +1,7 @@
 //! Numeric, process-local diagnostics; never stores transcript text or identifiers.
 use std::{collections::VecDeque, io::Write, time::Instant};
 
-use otto_application::app::Controller;
+use otto_controller::Controller;
 use serde::Serialize;
 
 pub(super) const CAPACITY: usize = 128;

@@ -10,7 +10,7 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
 mod binary_harness;
-use otto_application::fixtures::scripted_provider::{Script, serve, text_reply, tool_call_reply};
+use otto_assembly::fixtures::scripted_provider::{Script, serve, text_reply, tool_call_reply};
 
 fn configure(home: &std::path::Path, base_url: &str) {
     std::fs::create_dir_all(home.join("Library/Caches")).expect("cache base");
@@ -293,7 +293,7 @@ fn delete_is_dispatched_before_model_startup_in_the_process_working_directory() 
     let home = tempfile::tempdir().expect("home");
     let workspace = tempfile::tempdir().expect("workspace");
     let workspace_path = std::fs::canonicalize(workspace.path()).expect("canonical workspace");
-    let storage = otto_application::runtime::storage::Storage::default();
+    let storage = otto_assembly::storage::Storage::default();
     let session = storage
         .sessions()
         .create_lazy(

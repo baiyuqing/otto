@@ -11,7 +11,7 @@ use axum::response::Response;
 use serde::{Deserialize, Serialize};
 
 use super::{Server, bad_request, error_response, json_response, not_found};
-use otto_application::app::{ApprovalDecision, Channel};
+use otto_controller::{ApprovalDecision, Channel};
 
 #[derive(Deserialize)]
 struct DecisionBody {

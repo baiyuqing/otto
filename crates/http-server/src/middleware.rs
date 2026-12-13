@@ -3,8 +3,8 @@
 use super::*;
 
 pub(super) const TURN_ACTIVE: &str = "turn already active";
-pub(super) const PROMPT_NOT_PERSISTED: &str = app::turn_queue::PROMPT_NOT_PERSISTED;
-pub(super) const PROMPT_COMMIT_UNKNOWN: &str = app::turn_queue::PROMPT_COMMIT_UNKNOWN;
+pub(super) const PROMPT_NOT_PERSISTED: &str = otto_controller::turn_queue::PROMPT_NOT_PERSISTED;
+pub(super) const PROMPT_COMMIT_UNKNOWN: &str = otto_controller::turn_queue::PROMPT_COMMIT_UNKNOWN;
 pub(super) const QUEUE_FULL: &str = "turn queue full";
 
 pub(super) fn queue_persist_error(

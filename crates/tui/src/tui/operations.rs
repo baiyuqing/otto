@@ -19,8 +19,7 @@ pub(super) async fn run_wake<B: Backend>(
         // A prompt or close raced the idle loop; both are the server wake
         // loop's ignored `errTurnActive` / `ErrClosed`.
         Err(message)
-            if message == otto_application::app::PROMPT_ACTIVE
-                || message == otto_application::app::CLOSED =>
+            if message == otto_controller::PROMPT_ACTIVE || message == otto_controller::CLOSED =>
         {
             return Ok(());
         }

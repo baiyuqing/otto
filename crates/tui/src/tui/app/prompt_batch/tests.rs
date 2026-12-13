@@ -5,7 +5,7 @@ use crate::tui::app::OperationReceipt;
 async fn consecutive_submissions_send_once_after_the_last_quiet_window() {
     let root = tempfile::tempdir().unwrap();
     let controller =
-        otto_application::fixtures::controller(root.path(), &root.path().join("sessions")).await;
+        otto_controller::fixtures::controller(root.path(), &root.path().join("sessions")).await;
     let backend = Backend::Local(&controller);
     let mut app = App::new(&backend);
     let now = Instant::now();
@@ -52,7 +52,7 @@ async fn consecutive_submissions_send_once_after_the_last_quiet_window() {
 async fn enter_and_escape_restore_the_batch_and_new_draft() {
     let root = tempfile::tempdir().unwrap();
     let controller =
-        otto_application::fixtures::controller(root.path(), &root.path().join("sessions")).await;
+        otto_controller::fixtures::controller(root.path(), &root.path().join("sessions")).await;
     let backend = Backend::Local(&controller);
     let mut app = App::new(&backend);
     let cancel = CancellationToken::new();
@@ -78,7 +78,7 @@ async fn enter_and_escape_restore_the_batch_and_new_draft() {
 async fn session_switch_returns_the_pending_batch_without_sending_it() {
     let root = tempfile::tempdir().unwrap();
     let controller =
-        otto_application::fixtures::controller(root.path(), &root.path().join("sessions")).await;
+        otto_controller::fixtures::controller(root.path(), &root.path().join("sessions")).await;
     let backend = Backend::Local(&controller);
     let mut app = App::new(&backend);
     let now = Instant::now();

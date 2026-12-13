@@ -1,0 +1,480 @@
+//! Memory, skill and sub-agent wiring for one runner build.
+//!
+//! The substantive code lives here so the shared composition root only gains
+//! call sites.
+//!
+//! Three properties of this wiring:
+//!
+//! - Memory comes only from a plugin memory source. With no
+//!   `backend = "plugin:<package>"` there is no memory.
+//! - The memory binding is created last, after the provider client, so there
+//!   is no failure left to unwind.
+//! - Tools are boxed and cannot be cloned, so the sub-agent runner gets its
+//!   own instances of the same tools, built the same way.
+
+use std::collections::HashSet;
+use std::io::Write;
+use std::path::{Path, PathBuf};
+use std::sync::{
+    Arc,
+    atomic::{AtomicBool, Ordering},
+};
+use std::time::Duration;
+
+use futures_util::future::join_all;
+use otto_config::agents::AgentsRuntime;
+use otto_config::memory::MemoryRuntime;
+use otto_config::{McpAuth, McpTransport, Runtime, resolve_agents, resolve_skills};
+use otto_core::model::ToolDefinition;
+use otto_redact::redactor::Redactor;
+use otto_redact::safetext::dynamic_redaction_marker;
+use otto_turn_limits::progress::ProgressPolicy;
+use tokio_util::sync::CancellationToken;
+
+use super::builder::{BuildError, Builder, ProviderClient, SharedSession};
+use otto_mcp::tool::{McpCatalogEntry, McpTool, router_tools, tools_for};
+use otto_memory::Scope;
+use otto_memory::scope::new_workspace_scope;
+use otto_schedule::remind;
+use otto_skill::tool::SkillTool;
+use otto_subagent::runner::{
+    ChildSession, Config as RunnerConfig, OptionsTemplate, PromptFor, Runner as SubagentRunner,
+    Transcript,
+};
+use otto_tool::Tool;
+use otto_tool::result::redact_exact_text;
+
+/// The message logged for [`Builder::connect_mcp`]'s redaction-limit guard
+/// (Finding 5b) so the test asserting on it and the production call site
+/// cannot drift apart.
+const SECRETS_EXCEED_REDACTION_LIMITS: &str =
+    "secret values exceed the redaction limits (64 values, 8 KiB each, 16 KiB total)";
+
+/// The `[memory] backend = "plugin:<package>"` selection.
+#[derive(Clone, Debug)]
+pub struct PluginMemorySelection {
+    pub package: String,
+    pub required: bool,
+    pub require_encryption: bool,
+}
+
+/// The memory source of one process. With no plugin there is no memory.
+#[derive(Clone, Default)]
+pub struct MemoryWiring {
+    /// Set when a plugin package is the memory source. The client is built
+    /// for each runner, not at startup.
+    pub plugin: Option<PluginMemorySelection>,
+    pub client: Option<Arc<otto_memory::client::Client>>,
+    /// Whether a memory source is selected, and so worth exposing to the
+    /// agent.
+    pub usable: bool,
+    pub recall_limit: i64,
+    pub recall_token_budget: i64,
+    /// Set only by `fixtures` when a test injects a memory service: the user
+    /// scope that replaces the default one. No production path sets it.
+    pub user_scope_override: Option<otto_core::memory::Scope>,
+}
+
+impl MemoryWiring {
+    /// The user scope of the memory context: the fixed default scope of a
+    /// plugin source.
+    pub fn user_scope(&self) -> otto_core::memory::Scope {
+        self.user_scope_override
+            .clone()
+            .unwrap_or_else(|| otto_core::memory::Scope {
+                namespace: "user".into(),
+                id: "default".into(),
+            })
+    }
+}
+
+fn neutral_scope(scope: &Scope) -> otto_core::memory::Scope {
+    otto_core::memory::Scope {
+        namespace: scope.namespace.clone(),
+        id: scope.id.clone(),
+    }
+}
+
+struct ServiceBinding {
+    client: Arc<otto_memory::client::Client>,
+    context: otto_core::memory::MemoryContext,
+    /// True when the service accepts delegated-learning `observe` requests.
+    observes: bool,
+    closed: AtomicBool,
+}
+
+mod lifecycle;
+mod turn_observation;
+
+#[cfg(test)]
+mod lifecycle_tests;
+#[cfg(test)]
+mod plugin_runtime_tests;
+#[cfg(test)]
+mod selected_memory_tests;
+#[cfg(test)]
+mod turn_observation_tests;
+
+#[async_trait::async_trait]
+impl otto_agent::memory::MemoryRecall for ServiceBinding {
+    async fn lifecycle(
+        &self,
+        ids: &[String],
+        cancel: &CancellationToken,
+    ) -> Result<Vec<otto_agent::memory::RecordLifecycle>, otto_agent::memory::MemoryError> {
+        self.record_lifecycles(ids, cancel).await
+    }
+
+    async fn recall(
+        &self,
+        request: &otto_agent::memory::RecallRequest,
+        cancel: &CancellationToken,
+    ) -> Result<otto_agent::memory::RecallResult, otto_agent::memory::MemoryError> {
+        use otto_agent::memory as agent;
+        use otto_core::memory as port;
+        if self.closed.load(Ordering::SeqCst) {
+            return Err(agent::MemoryError::failure(
+                port::Error::new(port::ErrorKind::Closed).to_string(),
+            ));
+        }
+        let result = self
+            .client
+            .recall(
+                &port::RecallRequest {
+                    scope_filter: None,
+                    context: self.context.clone(),
+                    query: request.query.clone(),
+                    limit: usize::try_from(request.limit)
+                        .unwrap_or(0)
+                        .min(port::MAX_ITEMS),
+                    token_budget: usize::try_from(request.token_budget)
+                        .unwrap_or(0)
+                        .min(port::MAX_TOKEN_BUDGET),
+                },
+                cancel,
+            )
+            .await
+            .map_err(lifecycle::agent_memory_error)?;
+        let records: Vec<_> = result
+            .items
+            .into_iter()
+            .map(|item| {
+                let scope = item
+                    .reference
+                    .as_ref()
+                    .map(|reference| reference.scope.clone())
+                    .unwrap_or_else(|| self.context.write_scope.clone().expect("workspace scope"));
+                agent::Record {
+                    id: item
+                        .reference
+                        .as_ref()
+                        .map(|reference| reference.id.clone())
+                        .unwrap_or_default(),
+                    revision: item.reference.and_then(|reference| reference.revision),
+                    scope: agent::Scope {
+                        namespace: scope.namespace,
+                        id: scope.id,
+                    },
+                    kind: "reference".into(),
+                    key: String::new(),
+                    text: match item.content {
+                        port::Content::Text(text) => text,
+                        port::Content::Resource { uri, media_type } => {
+                            format!("Resource reference ({media_type}): {uri}")
+                        }
+                    },
+                }
+            })
+            .collect();
+        // Provider token counts are advisory. Bound the complete rendered host
+        // projection independently, using bytes as a conservative token bound.
+        let mut admitted = Vec::new();
+        let budget = usize::try_from(request.token_budget)
+            .unwrap_or(0)
+            .min(port::MAX_TOKEN_BUDGET);
+        for record in records {
+            admitted.push(record);
+            if agent::render_memory_context(&admitted).len() > budget {
+                admitted.pop();
+            }
+        }
+        let used_tokens = agent::render_memory_context(&admitted).len() as i64;
+        Ok(agent::RecallResult {
+            records: admitted,
+            used_tokens,
+        })
+    }
+
+    fn observes_turns(&self) -> bool {
+        self.observes
+    }
+
+    async fn observe_turn(
+        &self,
+        turn_id: &str,
+        turn: &serde_json::Value,
+        cancel: &CancellationToken,
+    ) -> Result<(), otto_agent::memory::MemoryError> {
+        use otto_agent::memory as agent;
+        use otto_core::memory as port;
+        if self.closed.load(Ordering::SeqCst) {
+            return Err(agent::MemoryError::failure(
+                port::Error::new(port::ErrorKind::Closed).to_string(),
+            ));
+        }
+        let admitted: Vec<_> = turn_observation::turn_observations(turn_id, turn)
+            .into_iter()
+            .filter(|observation| self.client.guard_admits(observation))
+            .collect();
+        for batch in turn_observation::observation_batches(admitted) {
+            let request = port::ObserveRequest {
+                context: self.context.clone(),
+                request_id: otto_memory::new_id()
+                    .map_err(|error| agent::MemoryError::failure(error.to_string()))?,
+                observations: batch,
+            };
+            self.client
+                .observe(&request, cancel)
+                .await
+                .map_err(|error| {
+                    agent::MemoryError::failure(format!("memory observe failed: {error}"))
+                })?;
+        }
+        Ok(())
+    }
+
+    fn close(&self) -> Result<(), otto_agent::memory::MemoryError> {
+        self.closed.store(true, Ordering::SeqCst);
+        Ok(())
+    }
+}
+
+/// A configured stable id keeps a moved workspace's records reachable.
+pub fn workspace_memory_scope(
+    config: &MemoryRuntime,
+    canonical_path: &str,
+) -> Result<Scope, String> {
+    let stable = config
+        .workspace_ids
+        .get(canonical_path)
+        .map(String::as_str)
+        .unwrap_or_default();
+    let identity = otto_workspace::identity::read(Path::new(canonical_path))
+        .map_err(|error| error.to_string())?;
+    if let Some(identity) = identity {
+        if !stable.is_empty() && stable != identity.memory_scope {
+            return Err("workspace identity conflicts with memory.workspace_ids".into());
+        }
+        return new_workspace_scope(canonical_path, &identity.memory_scope)
+            .map_err(|error| error.to_string());
+    }
+    new_workspace_scope(canonical_path, stable).map_err(|error| error.to_string())
+}
+
+/// Configured roots are strings; discovery takes paths.
+fn roots(paths: &[String]) -> Vec<std::path::PathBuf> {
+    paths.iter().map(std::path::PathBuf::from).collect()
+}
+
+/// The skills and agents resolved for one build, plus their prompt sections.
+pub struct CatalogWiring {
+    pub discovered_skills: otto_skill::Catalog,
+    pub skills: otto_skill::Catalog,
+    pub skill_section: String,
+    pub agents: AgentsRuntime,
+    pub agent_catalog: otto_subagent::Catalog,
+    pub agent_section: String,
+}
+
+/// `"stdio"` or `"http"`, for [`otto_mcp::ServerStatus::transport`].
+fn transport_label(transport: &McpTransport) -> &'static str {
+    match transport {
+        McpTransport::Stdio { .. } => "stdio",
+        McpTransport::Http { .. } => "http",
+    }
+}
+
+/// One MCP server `connect_mcp` connected: its client, the secrets to redact
+/// from its tool results (its configured secrets plus, for an OAuth server,
+/// its bearer's tokens), the bearer itself (so [`mcp_adapter_tools`] can build
+/// the same dynamically-redacting tools `connect_mcp` did), and the
+/// server-prefixed names of the tools that survived cross-server
+/// deduplication.
+pub(crate) struct ConnectedServer {
+    server: Arc<dyn otto_mcp::ToolServer>,
+    tool_infos: Vec<otto_mcp::ToolInfo>,
+    secrets: Vec<String>,
+    bearer: Option<Arc<dyn otto_mcp::BearerSource>>,
+    tool_names: Vec<String>,
+}
+
+/// Builds one set of tool adapters over the connected MCP clients. Each
+/// runner builds its own for its parent registry (with its own output cap) and
+/// one for its sub-agent registry, because `otto_mcp::tool::McpTool` cannot be
+/// cloned; all sets share the `Arc<client::Client>` connections the session
+/// opened once. Re-runs [`tools_for`] per server (it deterministically
+/// reproduces the same within-server-deduped candidate list from the same
+/// `client.tools()`) and keeps only the names `connect_mcp` recorded as
+/// registered, so every set matches without repeating the cross-server
+/// warnings.
+pub(crate) fn mcp_adapter_tools(
+    connected: &[ConnectedServer],
+    max_output: usize,
+) -> Vec<Box<dyn Tool + Send + Sync>> {
+    let mut entries = Vec::new();
+    for server in connected {
+        let kept: HashSet<&str> = server.tool_names.iter().map(String::as_str).collect();
+        for info in &server.tool_infos {
+            let Some(prefixed_name) =
+                otto_mcp::tool::prefixed_name(server.server.name(), &info.name)
+            else {
+                continue;
+            };
+            if !kept.contains(prefixed_name.as_str()) {
+                continue;
+            }
+            entries.push(McpCatalogEntry {
+                server: Arc::clone(&server.server),
+                info: info.clone(),
+                prefixed_name,
+                max_output_bytes: max_output,
+                secrets: server.secrets.clone(),
+                bearer: server.bearer.clone(),
+            });
+        }
+    }
+    router_tools(entries, max_output)
+}
+
+/// Cross-server tool-name collision guard (Finding 2). Server names may
+/// contain `_`, so [`tools_for`]'s per-server dedup cannot see a collision
+/// between, say, server `a` tool `b__c` and server `a__b` tool `c` — both
+/// sanitize to `mcp__a__b__c`, and `Registry::new` would otherwise reject the
+/// second one as a hard startup error. Called once per connected server, in
+/// configuration order, against the names already claimed by earlier
+/// servers; extends `registered` with every name this server keeps. A pure
+/// function over already-built tools so it is unit-testable without a live
+/// MCP connection.
+fn dedup_cross_server(
+    server_name: &str,
+    tools: &[McpTool],
+    registered: &mut HashSet<String>,
+) -> (Vec<usize>, Vec<String>) {
+    let mut keep = Vec::with_capacity(tools.len());
+    let mut warnings = Vec::new();
+    for (index, tool) in tools.iter().enumerate() {
+        let name = tool.definition().name;
+        if registered.insert(name.clone()) {
+            keep.push(index);
+        } else {
+            warnings.push(format!(
+                "mcp {server_name}: skipping tool {:?}: name {name:?} is already provided by another server",
+                tool.remote_name()
+            ));
+        }
+    }
+    (keep, warnings)
+}
+
+/// A connect failure's message, redacted against the server's configured
+/// secrets before it is stored in [`otto_mcp::ServerState::Failed`] or written to
+/// the warning stream. `error`'s text is server-controlled (an RPC error
+/// message, or a stdio child's stderr tail) and can echo a secret just like
+/// a call result can. `marker` comes from `dynamic_redaction_marker`,
+/// already confirmed non-`None` for `secrets` by the caller's redaction-limit
+/// guard. A pure function over an already-produced error so it is
+/// unit-testable without a live MCP connection.
+fn failure_message(error: &otto_mcp::CallError, secrets: &[String], marker: &str) -> String {
+    redact_exact_text(&error.to_string(), secrets, marker)
+}
+
+struct McpConnectOutcome {
+    server: otto_config::McpServerRuntime,
+    transport: &'static str,
+    result: McpConnectResult,
+}
+
+enum McpConnectResult {
+    Disabled,
+    RedactionLimit,
+    Connected(
+        otto_mcp::client::Client,
+        Option<Arc<dyn otto_mcp::BearerSource>>,
+    ),
+    NeedsLogin,
+    Failed(String),
+}
+
+mod catalogs_and_subagents;
+mod mcp_connect;
+mod memory_binding;
+mod plugin_memory;
+
+/// Only the outcomes reachable without a real MCP server are covered: a
+/// disabled server is never dialed, and an unspawnable command reports `Failed`
+/// with one warning. A working stdio/HTTP connection would need a real server
+/// process or socket, which the offline test rule forbids;
+/// `crates/assembly/tests/mcp_stdio.rs` covers the transport itself with a fake
+/// server subprocess.
+#[cfg(test)]
+mod mcp_tests;
+
+/// Persists each sub-agent transcript beside the parent session file, as
+/// `<parent without .jsonl>/<task id>-<child id>.jsonl`. A parent with no file
+/// (`--no-session`, or nothing written yet) keeps its children in memory.
+fn child_sessions(parent: SharedSession, storage: Arc<super::storage::Storage>) -> ChildSession {
+    Arc::new(move |task_id: &str, session_id: &str| {
+        let parent_path = parent.path();
+        if parent_path.is_empty() {
+            return Ok(None);
+        }
+        let mut header = parent.header();
+        header.id = session_id.to_owned();
+        header.created_at = chrono::Utc::now();
+        let name = format!("{task_id}-{}", header.id);
+        let (store, path) =
+            storage
+                .sessions()
+                .create_child_lazy(&parent_path, &name, header, parent.lease())?;
+        let transcript: Transcript = store;
+        Ok(Some((transcript, path)))
+    })
+}
+
+/// Builds a child's durable mailbox, `<child transcript>.inbox.json`, and
+/// restores the parent messages it had not read. An unreadable sidecar is
+/// moved aside and the child is told so in its first notification.
+pub(crate) fn child_mailbox() -> otto_subagent::runner::ChildMailbox {
+    Arc::new(|transcript: &str| {
+        let mailbox = Arc::new(otto_core::mailbox::InMemoryMailbox::new(None));
+        let sidecar = otto_session::transcript_sidecar_path(Path::new(transcript), "inbox.json");
+        let warning = super::sidecar_mailbox::load(&mailbox, &sidecar);
+        super::sidecar_mailbox::install(&mailbox, ".inbox.json", move || Some(sidecar.clone()));
+        if let Some(warning) = warning {
+            mailbox.push(otto_core::inbox::Notification {
+                kind: Some(otto_core::inbox::NotificationKind::Message),
+                text: format!("[parent-message] {warning}"),
+                ..Default::default()
+            });
+        }
+        mailbox as Arc<dyn otto_core::mailbox::Mailbox>
+    })
+}
+
+#[cfg(test)]
+mod child_mailbox_tests;
+#[cfg(test)]
+mod tests;
+
+/// Each case is folded onto the composition seam it exercises:
+/// [`Builder::build_catalogs`] for the prompt sections, the tool list and the
+/// warnings, [`Builder::boundary_catalog_definitions`] for the redaction
+/// boundary, and `resolve_sandbox_settings` for the check that catalog roots stay out of `read_paths`. A full
+/// `skill` tool call/result round trip belongs to `otto_skill::tool`'s own tests and
+/// the section's XML position after `<environment>` to `system_prompt_for`, so
+/// neither is repeated here.
+#[cfg(test)]
+mod catalog_tests;
+
+#[cfg(test)]
+mod workspace_identity_tests;

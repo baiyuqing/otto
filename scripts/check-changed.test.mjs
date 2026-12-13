@@ -52,18 +52,18 @@ test('check-fast runs the selector directly without a worktree lock utility', ()
 });
 
 test('two modules share one --lib step, no full test', () => {
-  const { steps, unchecked } = plan(['crates/application/src/memory/store.rs', 'crates/application/src/app/mod.rs', 'crates/application/src/memory/x.rs']);
-  assert.deepEqual(steps, [FMT, CLIPPY, 'cargo test --workspace --lib -- app:: memory::']);
+  const { steps, unchecked } = plan(['crates/assembly/src/memory/store.rs', 'crates/controller/src/management.rs', 'crates/assembly/src/memory/x.rs']);
+  assert.deepEqual(steps, [FMT, CLIPPY, 'cargo test --workspace --lib -- management:: memory::']);
   assert.deepEqual(unchecked, []);
 });
 
 test('otto-core change selects full tests, not --lib', () => {
-  const { steps } = plan(['crates/core/src/lib.rs', 'crates/application/src/memory/store.rs']);
+  const { steps } = plan(['crates/core/src/lib.rs', 'crates/assembly/src/memory/store.rs']);
   assert.deepEqual(steps, [FMT, CLIPPY, ENCRYPTED_LINT, FULL, ENCRYPTED_TEST]);
 });
 
 test('top-level integration test files map to --test', () => {
-  const { steps } = plan(['crates/application/tests/b.rs', 'crates/cli/tests/a.rs']);
+  const { steps } = plan(['crates/controller/tests/b.rs', 'crates/cli/tests/a.rs']);
   assert.deepEqual(steps, [FMT, CLIPPY, 'cargo test --workspace --test a --test b']);
 });
 
@@ -101,20 +101,24 @@ test('otto-session modules run focused feature checks without native acceptance'
 });
 
 test('module and integration test steps run in that order', () => {
-  const { steps } = plan(['crates/application/tests/a.rs', 'crates/application/src/skill/mod.rs']);
+  const { steps } = plan(['crates/assembly/tests/a.rs', 'crates/assembly/src/skill/mod.rs']);
   assert.deepEqual(steps.slice(2), ['cargo test --workspace --lib -- skill::', 'cargo test --workspace --test a']);
 });
 
 test('test support directories and crate entry files select full tests', () => {
   for (const p of [
-    'crates/application/tests/binary_harness/mod.rs',
-    'crates/application/tests/fixtures/x.json',
+    'crates/assembly/tests/binary_harness/mod.rs',
+    'crates/assembly/tests/fixtures/x.json',
     'crates/cli/tests/acp_attach/commands.rs',
-    'crates/application/src/fixtures.rs',
-    'crates/application/src/fixtures/scripted_provider.rs',
-    'crates/application/src/lib.rs',
-    'crates/application/build.rs',
-    'crates/application/Cargo.toml',
+    'crates/assembly/src/fixtures.rs',
+    'crates/assembly/src/fixtures/scripted_provider.rs',
+    'crates/controller/src/fixtures.rs',
+    'crates/controller/src/fixtures/runtime_session.rs',
+    'crates/assembly/src/lib.rs',
+    'crates/assembly/build.rs',
+    'crates/assembly/Cargo.toml',
+    'crates/controller/src/lib.rs',
+    'crates/controller/Cargo.toml',
     'crates/http-server/src/lib.rs',
     'crates/acp/Cargo.toml',
     'crates/cli/src/main.rs',
@@ -142,7 +146,7 @@ test('CI config and unknown directories are unchecked, sorted', () => {
 });
 
 test('markdown fixture under crates follows the module rule', () => {
-  assert.deepEqual(plan(['crates/application/src/skill/x/SKILL.md']).steps, [CLIPPY, 'cargo test --workspace --lib -- skill::']);
+  assert.deepEqual(plan(['crates/assembly/src/skill/x/SKILL.md']).steps, [CLIPPY, 'cargo test --workspace --lib -- skill::']);
 });
 
 test('connect and scripts paths', () => {
@@ -181,7 +185,7 @@ test('only acceptance directory inputs select the native acceptance gate', () =>
 
 test('broad workspace and otto-session paths retain feature gates without native acceptance', () => {
   for (const path of ['Cargo.toml', 'Cargo.lock', 'rust-toolchain.toml', 'testdata/x.json',
-    'crates/core/src/x.rs', 'crates/application/src/fixtures.rs', 'crates/cli/src/main.rs',
+    'crates/core/src/x.rs', 'crates/assembly/src/fixtures.rs', 'crates/controller/src/fixtures.rs', 'crates/cli/src/main.rs',
     'crates/session/Cargo.toml']) {
     const { steps, unchecked } = plan([path]);
     assert.ok(steps.includes(FULL), path);
@@ -194,10 +198,10 @@ test('broad workspace and otto-session paths retain feature gates without native
 });
 
 test('license check runs for manifests and lock files only', () => {
-  for (const p of ['Cargo.lock', 'Cargo.toml', 'crates/application/Cargo.toml', 'scripts/license-check.mjs']) {
+  for (const p of ['Cargo.lock', 'Cargo.toml', 'crates/assembly/Cargo.toml', 'scripts/license-check.mjs']) {
     assert.ok(plan([p]).steps.includes(LICENSE), p);
   }
-  for (const p of ['crates/application/src/tool/x.rs', 'scripts/a.mjs']) assert.ok(!plan([p]).steps.includes(LICENSE), p);
+  for (const p of ['crates/assembly/src/tool/x.rs', 'scripts/a.mjs']) assert.ok(!plan([p]).steps.includes(LICENSE), p);
 });
 
 test('mixed change keeps the documented order and acceptance follows only its inputs', () => {
@@ -215,7 +219,7 @@ test('every tests/*.rs file of the lib crates maps to --test <name>', () => {
   const members = [...readFileSync(join(root, 'Cargo.toml'), 'utf8').match(/members\s*=\s*\[([^\]]*)\]/)[1].matchAll(/"([^"]+)"/g)].map((m) => m[1]);
   let seen = 0;
   for (const crate of [
-    'application', 'config-store', 'deadline', 'approval', 'tool', 'file-tools', 'shell-tool', 'web-tools', 'session-tools', 'model-tools', 'mcp', 'skill', 'memory', 'plugin',
+    'assembly', 'controller', 'config-store', 'deadline', 'approval', 'tool', 'file-tools', 'shell-tool', 'web-tools', 'session-tools', 'model-tools', 'mcp', 'skill', 'memory', 'plugin',
     'delivery', 'schedule', 'subagent',
     'fs', 'process', 'random', 'workspace', 'sandbox', 'provider', 'context-estimate', 'compaction',
     'http-transport', 'log', 'herdr', 'storage', 'usage', 'faults',

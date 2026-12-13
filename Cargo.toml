@@ -40,7 +40,8 @@ members = [
     "crates/log",
     "crates/faults",
     "crates/session",
-    "crates/application",
+    "crates/assembly",
+    "crates/controller",
     "crates/events",
     "crates/transcript-view",
     "crates/http-client",
@@ -174,7 +175,8 @@ otto-herdr = { path = "crates/herdr" }
 otto-log = { path = "crates/log" }
 otto-faults = { path = "crates/faults" }
 otto-session = { path = "crates/session" }
-otto-application = { path = "crates/application" }
+otto-assembly = { path = "crates/assembly" }
+otto-controller = { path = "crates/controller" }
 otto-events = { path = "crates/events" }
 otto-transcript-view = { path = "crates/transcript-view" }
 otto-http-client = { path = "crates/http-client" }

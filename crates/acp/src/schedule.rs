@@ -17,8 +17,8 @@ use std::time::Duration;
 use serde_json::{Value, json};
 
 use super::{Backend, Connection};
-use otto_application::app::scheduled::run_new_session;
 use otto_config::resolve::Runtime;
+use otto_controller::scheduled::run_new_session;
 use otto_schedule::worker::{DeliverRole, PromptRunner, RunRole, Sink, Worker};
 use otto_schedule::{RunOutcome, Scope};
 use otto_session::origin::Origin;
@@ -144,7 +144,7 @@ fn delivery_authorized(principal: &otto_http_server::authorization::Principal) -
 }
 
 struct LocalRunner {
-    builder: Arc<otto_application::runtime::builder::Builder>,
+    builder: Arc<otto_assembly::builder::Builder>,
     runtime: Runtime,
 }
 

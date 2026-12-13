@@ -283,7 +283,7 @@ pub(crate) async fn repl_logout(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use otto_application::fixtures;
+    use otto_assembly::fixtures;
     use otto_auth::Credentials;
     use otto_auth::login::{LoginError, Opener};
     use otto_redact::safetext::MAX_DYNAMIC_VALUE_BYTES;

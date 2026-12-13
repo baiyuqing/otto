@@ -20,7 +20,8 @@ path = "src/main.rs"
 doc = false
 
 [dependencies]
-otto-application.workspace = true
+otto-assembly.workspace = true
+otto-controller.workspace = true
 otto-approval.workspace = true
 otto-tool.workspace = true
 otto-mcp.workspace = true
@@ -66,9 +67,9 @@ url.workspace = true
 # `Service::with_flow` stubs the sign-in flow in the login tests.
 otto-auth = { workspace = true, features = ["test-support"] }
 otto-http-transport.workspace = true
-# `otto_application::faults` and `otto_application::fixtures` for the command
+# `otto_assembly::fixtures` for the command
 # and binary tests.
-otto-application = { workspace = true, features = ["fault-injection", "test-support"] }
+otto-assembly = { workspace = true, features = ["test-support"] }
 # The plugin command tests build plugin packages with `plugin_package::Fixture`.
 otto-plugin = { workspace = true, features = ["test-support"] }
 otto-web-tools.workspace = true

@@ -494,8 +494,8 @@ fn interrupted_nonidempotent_call_is_settled_once_and_never_replayed() {
     let (_temp, store, path) = take_over_with(
         &[("call-write", "write")],
         &[("call-write", "write", 1)],
-        // Production passes `otto_application::runtime::retry_safety::is_replayable`; the
-        // crate cannot import `otto-application`, and neither `write` nor any other tool
+        // Production passes `otto_controller::retry_safety::is_replayable`; the
+        // crate cannot import `otto-controller`, and neither `write` nor any other tool
         // here is replayable under either predicate.
         read_only_tools,
     );

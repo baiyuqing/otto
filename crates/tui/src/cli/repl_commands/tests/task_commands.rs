@@ -6,7 +6,7 @@ use super::*;
 async fn the_task_commands_report_an_empty_registry_and_reject_bad_arguments() {
     let workspace = tempfile::tempdir().expect("workspace");
     let sessions = tempfile::tempdir().expect("sessions");
-    let controller = fixtures::controller(workspace.path(), sessions.path()).await;
+    let controller = otto_controller::fixtures::controller(workspace.path(), sessions.path()).await;
 
     let (stdout, stderr) = session(
         "/task\n/tasks\n/task cancel\n/task nope\n/exit\n",
@@ -105,7 +105,7 @@ async fn agents_lists_recorded_tasks_across_sessions_and_reports_when_empty() {
 async fn timers_lists_cancels_and_reports_bad_input() {
     let workspace = tempfile::tempdir().expect("workspace");
     let sessions = tempfile::tempdir().expect("sessions");
-    let controller = fixtures::controller(workspace.path(), sessions.path()).await;
+    let controller = otto_controller::fixtures::controller(workspace.path(), sessions.path()).await;
     let reminders = controller.reminders().expect("timer registry");
     reminders
         .schedule(std::time::Duration::from_secs(90), "check the build".into())
@@ -138,7 +138,7 @@ async fn timers_lists_cancels_and_reports_bad_input() {
 async fn task_detail_prints_the_line_model_and_result() {
     let workspace = tempfile::tempdir().expect("workspace");
     let sessions = tempfile::tempdir().expect("sessions");
-    let controller = fixtures::controller(workspace.path(), sessions.path()).await;
+    let controller = otto_controller::fixtures::controller(workspace.path(), sessions.path()).await;
     let tasks = controller.subagent_tasks().expect("sub-agent tasks");
     let task = tasks
         .add(
@@ -173,7 +173,7 @@ async fn task_detail_prints_the_line_model_and_result() {
 async fn cancelling_a_queued_task_reports_it() {
     let workspace = tempfile::tempdir().expect("workspace");
     let sessions = tempfile::tempdir().expect("sessions");
-    let controller = fixtures::controller(workspace.path(), sessions.path()).await;
+    let controller = otto_controller::fixtures::controller(workspace.path(), sessions.path()).await;
     let tasks = controller.subagent_tasks().expect("sub-agent tasks");
     let task = tasks
         .add(
@@ -205,7 +205,7 @@ async fn cancelling_a_queued_task_reports_it() {
 async fn the_task_list_prints_one_line_per_task() {
     let workspace = tempfile::tempdir().expect("workspace");
     let sessions = tempfile::tempdir().expect("sessions");
-    let controller = fixtures::controller(workspace.path(), sessions.path()).await;
+    let controller = otto_controller::fixtures::controller(workspace.path(), sessions.path()).await;
     let tasks = controller.subagent_tasks().expect("sub-agent tasks");
 
     let started = Utc::now() - chrono::TimeDelta::seconds(42);
@@ -296,7 +296,7 @@ async fn the_task_list_prints_one_line_per_task() {
 async fn task_detail_prints_the_child_steps_between_the_model_and_the_result() {
     let workspace = tempfile::tempdir().expect("workspace");
     let sessions = tempfile::tempdir().expect("sessions");
-    let controller = fixtures::controller(workspace.path(), sessions.path()).await;
+    let controller = otto_controller::fixtures::controller(workspace.path(), sessions.path()).await;
     let tasks = controller.subagent_tasks().expect("sub-agent tasks");
 
     let history = vec![
@@ -388,7 +388,7 @@ async fn task_detail_prints_the_child_steps_between_the_model_and_the_result() {
 async fn the_task_commands_resolve_a_task_name() {
     let workspace = tempfile::tempdir().expect("workspace");
     let sessions = tempfile::tempdir().expect("sessions");
-    let controller = fixtures::controller(workspace.path(), sessions.path()).await;
+    let controller = otto_controller::fixtures::controller(workspace.path(), sessions.path()).await;
     let tasks = controller.subagent_tasks().expect("sub-agent tasks");
     let canceled = Arc::new(CancellationToken::new());
     let task = tasks

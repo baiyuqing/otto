@@ -58,7 +58,7 @@ use tokio_util::sync::CancellationToken;
 use crate::cli::login;
 use crate::cli::repl::{Error as ReplError, is_fatal_persistence};
 use crate::cli::repl_commands;
-use otto_application::app::Controller;
+use otto_controller::Controller;
 
 use app::{Action, App};
 use selection::{DragPhase, Selection};
@@ -222,7 +222,7 @@ async fn run_app<B: Backend>(
     app.refresh_steering();
     let mut updates: Option<(
         Arc<dyn otto_core::mailbox::Mailbox>,
-        otto_application::runtime::mailbox_updates::Updates,
+        otto_assembly::mailbox_updates::Updates,
     )> = None;
     let mut notices = controller.notices_changed();
     let mut tick = tokio::time::interval(std::time::Duration::from_millis(500));
@@ -259,7 +259,7 @@ async fn run_app<B: Backend>(
                     .as_ref()
                     .is_none_or(|(held, _)| !Arc::ptr_eq(held, &tasks)) =>
             {
-                let receiver = otto_application::runtime::mailbox_updates::updates(tasks.as_ref());
+                let receiver = otto_assembly::mailbox_updates::updates(tasks.as_ref());
                 updates = Some((Arc::clone(&tasks), receiver));
             }
             None => updates = None,

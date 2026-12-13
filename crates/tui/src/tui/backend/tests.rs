@@ -47,10 +47,10 @@ async fn profile_switch_saves_the_default_and_reports_the_applied_profile() {
     let workspace = tempfile::tempdir().unwrap();
     let sessions = tempfile::tempdir().unwrap();
     let controller =
-        Arc::new(otto_application::fixtures::controller(workspace.path(), sessions.path()).await);
+        Arc::new(otto_controller::fixtures::controller(workspace.path(), sessions.path()).await);
     std::fs::write(
         controller.config_path(),
-        toml::to_string(&otto_application::fixtures::config()).unwrap(),
+        toml::to_string(&otto_assembly::fixtures::config()).unwrap(),
     )
     .unwrap();
     let reply = local_command(
@@ -72,7 +72,7 @@ async fn model_switch_receipt_survives_a_later_thinking_failure() {
     let workspace = tempfile::tempdir().unwrap();
     let sessions = tempfile::tempdir().unwrap();
     let controller =
-        Arc::new(otto_application::fixtures::controller(workspace.path(), sessions.path()).await);
+        Arc::new(otto_controller::fixtures::controller(workspace.path(), sessions.path()).await);
     let reply = local_command(
         controller,
         Command::SwitchModelThinking {
@@ -93,7 +93,7 @@ async fn thinking_save_failure_keeps_the_applied_state_receipt() {
     let workspace = tempfile::tempdir().unwrap();
     let sessions = tempfile::tempdir().unwrap();
     let controller =
-        Arc::new(otto_application::fixtures::controller(workspace.path(), sessions.path()).await);
+        Arc::new(otto_controller::fixtures::controller(workspace.path(), sessions.path()).await);
     std::fs::create_dir(controller.config_path()).unwrap();
     let reply = local_command(
         controller,
@@ -123,7 +123,7 @@ async fn sandbox_read_grant_uses_canonical_path_and_returns_the_retry_prompt() {
         .to_string_lossy()
         .into_owned();
     let (controller, _, _) =
-        otto_application::app::controller_with_approvals(workspace.path(), sessions.path()).await;
+        otto_controller::controller_with_approvals(workspace.path(), sessions.path()).await;
     let controller = Arc::new(controller);
     let info = controller.info();
     let ticket = Ticket {
@@ -159,7 +159,7 @@ async fn sandbox_exclude_saves_reloads_and_returns_feedback_even_when_repeated()
     let workspace = tempfile::tempdir().unwrap();
     let sessions = tempfile::tempdir().unwrap();
     let (controller, _, _) =
-        otto_application::app::controller_with_approvals(workspace.path(), sessions.path()).await;
+        otto_controller::controller_with_approvals(workspace.path(), sessions.path()).await;
     let controller = Arc::new(controller);
     for _ in 0..2 {
         let reply = local_command(controller.clone(), Command::SandboxExclude("gh *".into()))
@@ -187,7 +187,7 @@ async fn sandbox_exclude_validation_failure_explains_recovery_without_writing() 
     let workspace = tempfile::tempdir().unwrap();
     let sessions = tempfile::tempdir().unwrap();
     let (controller, _, _) =
-        otto_application::app::controller_with_approvals(workspace.path(), sessions.path()).await;
+        otto_controller::controller_with_approvals(workspace.path(), sessions.path()).await;
     let controller = Arc::new(controller);
     let before = std::fs::read(controller.config_path()).ok();
     let error = local_command(
@@ -206,7 +206,7 @@ async fn sandbox_exclude_config_failure_keeps_the_file_and_has_no_retry_receipt(
     let workspace = tempfile::tempdir().unwrap();
     let sessions = tempfile::tempdir().unwrap();
     let (controller, _, _) =
-        otto_application::app::controller_with_approvals(workspace.path(), sessions.path()).await;
+        otto_controller::controller_with_approvals(workspace.path(), sessions.path()).await;
     let controller = Arc::new(controller);
     let invalid = "[sandbox\n";
     std::fs::write(controller.config_path(), invalid).unwrap();
@@ -227,7 +227,7 @@ async fn exact_approval_revision_cannot_be_rebound_to_current_state() {
     let workspace = tempfile::tempdir().unwrap();
     let sessions = tempfile::tempdir().unwrap();
     let (controller, _, _) =
-        otto_application::app::controller_with_approvals(workspace.path(), sessions.path()).await;
+        otto_controller::controller_with_approvals(workspace.path(), sessions.path()).await;
     let scope = controller.approval_scope();
     controller
         .approval_service()
@@ -301,7 +301,7 @@ async fn steering_commands_reach_the_controller_for_the_active_run() {
     let workspace = tempfile::tempdir().unwrap();
     let sessions = tempfile::tempdir().unwrap();
     let controller =
-        Arc::new(otto_application::fixtures::controller(workspace.path(), sessions.path()).await);
+        Arc::new(otto_controller::fixtures::controller(workspace.path(), sessions.path()).await);
 
     // The read reaches `Controller::steering_messages`; an idle session has
     // no guidance, which is what the TUI paints as nothing queued.
@@ -377,7 +377,7 @@ async fn a_guidance_read_follows_the_command_it_observes() {
     let workspace = tempfile::tempdir().unwrap();
     let sessions = tempfile::tempdir().unwrap();
     let controller =
-        Arc::new(otto_application::fixtures::controller(workspace.path(), sessions.path()).await);
+        Arc::new(otto_controller::fixtures::controller(workspace.path(), sessions.path()).await);
     let info = controller.info();
     let ticket = Ticket {
         workspace: info.workspace,

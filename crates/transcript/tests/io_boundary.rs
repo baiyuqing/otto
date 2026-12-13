@@ -2,7 +2,7 @@
 //!
 //! otto-transcript holds the I/O-free transcript record model, its Pi v3
 //! encoding and the `Session` port. Filesystem, process, network, environment,
-//! stdio and clock access live in `crates/application` and `crates/session`.
+//! stdio and clock access live in `crates/assembly` and `crates/session`.
 
 use std::path::{Path, PathBuf};
 
@@ -84,7 +84,7 @@ fn out_of_line_test_files(files: &[PathBuf]) -> Vec<PathBuf> {
 }
 
 // `brace_balance`, `non_test` and `without_line_comments` mirror
-// `crates/application/tests/storage_boundary.rs`; test crates cannot share a module.
+// `crates/controller/tests/storage_boundary.rs`; test crates cannot share a module.
 
 /// Net `{` minus `}` on one line, ignoring braces inside string and char
 /// literals (format strings hold `{{` and `}}`).
@@ -224,7 +224,7 @@ fn transcript_source_performs_no_io() {
     assert!(
         problems.is_empty(),
         "otto-transcript must perform no I/O (filesystem, process, network, environment, stdio, \
-         clock); native I/O belongs in crates/application:\n{}",
+         clock); native I/O belongs in crates/assembly:\n{}",
         problems.join("\n")
     );
 }

@@ -16,7 +16,7 @@ use std::sync::atomic::AtomicUsize;
 use std::time::{Duration, Instant};
 
 mod binary_harness;
-use otto_application::fixtures::scripted_provider::{
+use otto_assembly::fixtures::scripted_provider::{
     Script, serve, text_reply, tool_call_reply, two_tool_call_reply,
 };
 

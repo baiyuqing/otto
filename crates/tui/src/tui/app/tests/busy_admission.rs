@@ -5,8 +5,7 @@ use super::*;
 async fn busy_local_input_is_visible_before_admission_and_esc_preserves_the_turn() {
     let workspace = tempfile::tempdir().unwrap();
     let sessions = tempfile::tempdir().unwrap();
-    let controller =
-        otto_application::fixtures::controller(workspace.path(), sessions.path()).await;
+    let controller = otto_controller::fixtures::controller(workspace.path(), sessions.path()).await;
     let mut app = App::new(&Backend::Local(&controller));
     app.start_turn();
     app.composer.set_input("please change direction");

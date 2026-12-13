@@ -12,7 +12,7 @@ use super::{
 };
 use crossterm::event::{KeyCode, KeyEvent};
 use interaction::composer::{Composer, Edit};
-use otto_application::app::{Controller, Info};
+use otto_controller::{Controller, Info};
 use otto_core::{
     model::{Message, Usage},
     tool::ToolResult,
@@ -213,7 +213,7 @@ impl App {
 
     /// Route only the canonical admission rejection away from the transcript.
     pub(super) fn show_prompt_busy(&mut self, message: &str) -> bool {
-        if message != otto_application::app::PROMPT_ACTIVE {
+        if message != otto_controller::PROMPT_ACTIVE {
             return false;
         }
         self.set_composer_notice("◆ BUSY  ", message);

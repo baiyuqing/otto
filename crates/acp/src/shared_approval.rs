@@ -2,7 +2,7 @@
 use super::{
     Backend, Connection, INTERNAL_ERROR, Reply, error, invalid_params, result, unknown_session,
 };
-use otto_application::app::ApprovalDecision;
+use otto_controller::ApprovalDecision;
 use serde::Deserialize;
 use serde_json::{Value, json};
 use tokio_util::sync::CancellationToken;
@@ -171,7 +171,7 @@ impl Connection {
 
     pub(super) async fn confirmation(
         &self,
-        ctrl: &otto_application::app::Controller,
+        ctrl: &otto_controller::Controller,
         request: &otto_core::approval::Request,
         cancel: &CancellationToken,
     ) -> ApprovalDecision {

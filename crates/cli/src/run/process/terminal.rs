@@ -3,10 +3,10 @@
 use std::io::{BufRead, Write};
 use std::sync::Arc;
 
-use otto_application::app::Controller;
-use otto_application::runtime::sandbox_switch::SandboxSwitch;
-use otto_application::runtime::startup::{EnvironmentLookup, redact_with};
+use otto_assembly::sandbox_switch::SandboxSwitch;
+use otto_assembly::startup::{EnvironmentLookup, redact_with};
 use otto_config::{resolve::Runtime, ui::ObserverBindings};
+use otto_controller::Controller;
 use otto_memory::client::Client;
 use otto_redact::redactor::Redactor;
 use otto_sandbox::Executor;
@@ -73,13 +73,13 @@ pub(super) async fn run(
                     scope: otto_schedule::Scope::Terminal,
                     workspace: Some(controller.builder().workspace_path.clone()),
                     admit: None,
-                    runner: Arc::new(otto_application::app::scheduled::ControllerRunner(
-                        Arc::clone(&controller),
-                    )),
+                    runner: Arc::new(otto_controller::scheduled::ControllerRunner(Arc::clone(
+                        &controller,
+                    ))),
                 }),
                 deliver: Some(otto_schedule::worker::DeliverRole {
                     scope: otto_schedule::Scope::Terminal,
-                    sink: Arc::new(otto_application::app::scheduled::NoticeSink(Arc::clone(
+                    sink: Arc::new(otto_controller::scheduled::NoticeSink(Arc::clone(
                         &controller,
                     ))),
                 }),

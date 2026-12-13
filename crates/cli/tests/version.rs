@@ -1,5 +1,5 @@
 //! Build version: the binary reports the commit it was built from, and every
-//! file that carries the release version agrees with `crates/application`.
+//! file that carries the release version agrees with `crates/assembly`.
 
 use std::path::PathBuf;
 use std::process::Command;
@@ -56,7 +56,7 @@ fn binary_version_flag_prints_semver_with_build_metadata() {
         .strip_suffix('\n')
         .expect("trailing newline");
     assert!(is_build_metadata(metadata), "invalid metadata {metadata:?}");
-    assert_eq!(stdout, format!("otto {}\n", otto_application::VERSION));
+    assert_eq!(stdout, format!("otto {}\n", otto_assembly::VERSION));
 }
 
 /// Fails when build.rs did not rerun after a commit (wrong rerun-if-changed).
@@ -66,14 +66,14 @@ fn embedded_hash_matches_git_head() {
         eprintln!("skipped: git unavailable or not a repository");
         return;
     };
-    let metadata = otto_application::VERSION
+    let metadata = otto_assembly::VERSION
         .split_once('+')
         .expect("'+' in VERSION")
         .1;
     let hash = metadata.strip_suffix(".dirty").unwrap_or(metadata);
     assert_eq!(
         hash, head,
-        "otto_application::VERSION is stale relative to git HEAD"
+        "otto_assembly::VERSION is stale relative to git HEAD"
     );
 }
 
@@ -95,7 +95,8 @@ fn release_version_is_consistent_across_files() {
     let mut found: Vec<(String, String)> = Vec::new();
     let lock = root_file("Cargo.lock");
     for package in [
-        "otto-application",
+        "otto-assembly",
+        "otto-controller",
         "otto-core",
         "otto-agent",
         "otto-context-estimate",
@@ -151,7 +152,7 @@ fn release_version_is_consistent_across_files() {
     for (file, version) in found {
         assert_eq!(
             version, VERSION,
-            "{file} has version {version}, crates/application has {VERSION}; run `make bump VERSION=X.Y.Z`"
+            "{file} has version {version}, crates/assembly has {VERSION}; run `make bump VERSION=X.Y.Z`"
         );
     }
 }

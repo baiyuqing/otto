@@ -10,7 +10,7 @@ async fn interrupt_submit_waits_for_orderly_driver_cleanup_before_next_prompt() 
     let workspace = tempfile::tempdir().unwrap();
     let sessions = tempfile::tempdir().unwrap();
     let controller =
-        Arc::new(otto_application::fixtures::controller(workspace.path(), sessions.path()).await);
+        Arc::new(otto_controller::fixtures::controller(workspace.path(), sessions.path()).await);
     let backend = app::Backend::Local(&controller);
     let mut app = App::new(&backend);
     app.start_turn();
@@ -63,11 +63,11 @@ async fn interrupt_submit_waits_for_orderly_driver_cleanup_before_next_prompt() 
 async fn idle_draw_and_active_wheel_do_not_wait_for_session_storage() {
     let workspace = tempfile::tempdir().unwrap();
     let sessions = tempfile::tempdir().unwrap();
-    let builder = otto_application::fixtures::builder(workspace.path(), sessions.path());
-    let runtime = otto_application::fixtures::initial_runtime(&builder);
+    let builder = otto_assembly::fixtures::builder(workspace.path(), sessions.path());
+    let runtime = otto_assembly::fixtures::initial_runtime(&builder);
     let header = builder.create_session(&runtime).unwrap().header();
     let store = Arc::new(otto_session::Store::create_lazy(sessions.path(), header).unwrap());
-    let session = otto_application::runtime::builder::SharedSession::new(store.clone());
+    let session = otto_assembly::builder::SharedSession::new(store.clone());
     let runner = builder.build_runner(&session, &runtime).await.unwrap();
     let info = builder.runtime_info(&runtime);
     let controller = Arc::new(Controller::new(builder, true, session, runner, info));

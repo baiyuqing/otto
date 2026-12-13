@@ -194,7 +194,7 @@ fn write_policy_frontmatter_is_loaded() {
     write_agent(
         root.path(),
         "executor",
-        "write_policy: owned_paths\nwrite_paths: crates/application/**, docs/*.md\n",
+        "write_policy: owned_paths\nwrite_paths: crates/controller/**, docs/*.md\n",
         "body\n",
     );
     write_agent(
@@ -209,7 +209,7 @@ fn write_policy_frontmatter_is_loaded() {
     assert!(warnings.is_empty(), "warnings = {warnings:?}");
     let executor = catalog.lookup("executor").expect("executor");
     assert_eq!(executor.write_policy, WritePolicy::OwnedPaths);
-    assert_eq!(executor.write_paths, ["crates/application/**", "docs/*.md"]);
+    assert_eq!(executor.write_paths, ["crates/controller/**", "docs/*.md"]);
     let planner = catalog.lookup("planner").expect("planner");
     assert_eq!(planner.write_policy, WritePolicy::ProposeOnly);
     assert!(planner.write_paths.is_empty());

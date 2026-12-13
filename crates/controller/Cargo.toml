@@ -1,0 +1,74 @@
+[package]
+name = "otto-controller"
+edition.workspace = true
+version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[features]
+# Test-only scaffolding (`otto_controller::fixtures`): controllers on temporary
+# directories and `runtime_session`. Off in every shipped build; the tests of
+# dependent crates turn it on through a dev-dependency. It turns on
+# `otto-assembly/test-support`, which holds the other fixtures and the test
+# accessors of the crates below it.
+test-support = ["otto-assembly/test-support"]
+
+[dependencies]
+otto-assembly.workspace = true
+otto-agent.workspace = true
+otto-config.workspace = true
+otto-config-store.workspace = true
+otto-approval.workspace = true
+otto-tool.workspace = true
+otto-mcp.workspace = true
+otto-skill.workspace = true
+otto-memory.workspace = true
+otto-core.workspace = true
+otto-transcript.workspace = true
+otto-turn-limits.workspace = true
+otto-redact.workspace = true
+otto-delivery.workspace = true
+otto-schedule.workspace = true
+otto-herdr.workspace = true
+otto-log.workspace = true
+otto-fs.workspace = true
+otto-random.workspace = true
+otto-sandbox.workspace = true
+otto-session.workspace = true
+otto-subagent.workspace = true
+otto-usage.workspace = true
+otto-file-tools.workspace = true
+otto-shell-tool.workspace = true
+otto-web-tools.workspace = true
+otto-session-tools.workspace = true
+otto-model-tools.workspace = true
+async-trait.workspace = true
+# The store timestamps records from the wall clock and converts filesystem
+# times; otto-core's chrono has neither feature because it does no I/O.
+chrono = { workspace = true, features = ["clock", "std"] }
+libc.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+tokio = { workspace = true, features = ["rt-multi-thread", "macros", "process", "io-util", "time", "sync", "fs", "signal", "net"] }
+tokio-util.workspace = true
+
+[dev-dependencies]
+otto-plugin.workspace = true
+otto-storage.workspace = true
+url.workspace = true
+tempfile.workspace = true
+toml = { workspace = true, features = ["display"] }
+# The summary headings and checkpoint block builders the tests assert on.
+otto-compaction.workspace = true
+# Fault doubles for the unit tests.
+otto-faults.workspace = true
+# Gives the integration tests `otto_controller::fixtures` without compiling
+# them into a default build.
+otto-controller = { path = ".", features = ["test-support"] }
+otto-assembly = { workspace = true, features = ["fault-injection", "test-support"] }
+# `start_paused` drives the bash timeout deterministically without real waits.
+# `net` gives the in-file provider tests a loopback TCP origin server.
+tokio = { workspace = true, features = ["test-util", "net"] }

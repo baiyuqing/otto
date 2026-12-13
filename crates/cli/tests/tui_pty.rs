@@ -2,7 +2,7 @@
 //! real PTY and spawns the built `otto` binary against the same scripted
 //! loopback server the other binary tests use (see
 //! `crates/cli/tests/binary_harness`), because there is no way to hand an external
-//! integration test a fake `otto_application::app::Controller`.
+//! integration test a fake `otto_controller::Controller`.
 //!
 //! ## Why the screen scraper is small
 //!
@@ -36,7 +36,7 @@ use binary_harness::pty::{
     CONTEXT_PANEL_HEADER, Screen, raw_contains, wait_for_raw_bytes, wait_for_screen_text,
     wait_for_screen_text_gone, wait_until,
 };
-use otto_application::fixtures::scripted_provider;
+use otto_assembly::fixtures::scripted_provider;
 
 /// The end of the composer action hint while a turn runs (`composer_title` in
 /// `crates/tui/src/tui/render.rs`): "Enter no action · Esc cancels

@@ -4,8 +4,9 @@ use std::path::Path;
 use super::*;
 use crate::cli::controller::SANDBOX_RELOAD_UNAVAILABLE;
 use otto_agent::{CompactionResult, Event};
-use otto_application::fixtures::{self, controller, user};
-use otto_application::runtime::builder::Runner;
+use otto_assembly::builder::Runner;
+use otto_assembly::fixtures::{self, user};
+use otto_controller::fixtures::controller;
 use otto_core::inbox::Notification;
 use otto_core::model::{
     Block, BlockType, EffectCertainty, FinishReason, Message, OperationDisposition, OperationId,
@@ -62,7 +63,7 @@ impl Write for Buffer {
 async fn background_notices_print_before_the_prompt() {
     let workspace = tempfile::tempdir().expect("workspace");
     let sessions = tempfile::tempdir().expect("sessions");
-    let controller = fixtures::controller(workspace.path(), sessions.path()).await;
+    let controller = controller(workspace.path(), sessions.path()).await;
     let message = "Background work finished.";
     controller.push_notice(message);
 
@@ -108,7 +109,7 @@ async fn session(input: &str, controller: &Controller) -> (String, String, Resul
 async fn idle_repl_decides_a_restored_confirmation_with_feedback_without_a_retry() {
     let workspace = tempfile::tempdir().unwrap();
     let sessions = tempfile::tempdir().unwrap();
-    let controller = fixtures::controller(workspace.path(), sessions.path()).await;
+    let controller = controller(workspace.path(), sessions.path()).await;
     let service = controller.approval_service();
     service
         .set_mode(&controller.approval_scope(), ApprovalMode::Manual)
@@ -402,8 +403,8 @@ fn scripted_controller(
     provider: Arc<ScriptedProvider>,
     tasks: Arc<Tasks>,
 ) -> Controller {
-    let builder = otto_application::fixtures::builder(workspace_root, session_root);
-    let runtime = otto_application::fixtures::initial_runtime(&builder);
+    let builder = otto_assembly::fixtures::builder(workspace_root, session_root);
+    let runtime = otto_assembly::fixtures::initial_runtime(&builder);
     let session = builder.create_session(&runtime).expect("session");
     let info = builder.runtime_info(&runtime);
     let runner = Runner::scripted(

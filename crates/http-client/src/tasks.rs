@@ -27,7 +27,7 @@ impl Client {
             .session_task_records(session_id)
             .await?
             .into_iter()
-            .map(otto_application::app::tasks::from_wire)
+            .map(otto_controller::tasks::from_wire)
             .collect())
     }
 
@@ -36,7 +36,7 @@ impl Client {
     pub async fn session_task_records(
         &self,
         session_id: &str,
-    ) -> Result<Vec<otto_application::app::tasks::Task>, Error> {
+    ) -> Result<Vec<otto_controller::tasks::Task>, Error> {
         let response = self
             .send(
                 self.http
@@ -45,7 +45,7 @@ impl Client {
             .await?;
         #[derive(Deserialize)]
         struct Listed {
-            tasks: Vec<otto_application::app::tasks::Task>,
+            tasks: Vec<otto_controller::tasks::Task>,
         }
         Ok(decode::<Listed>(response).await?.tasks)
     }
@@ -56,7 +56,7 @@ impl Client {
         &self,
         session_id: &str,
         task_id: &str,
-    ) -> Result<Option<otto_application::app::tasks::Task>, Error> {
+    ) -> Result<Option<otto_controller::tasks::Task>, Error> {
         let result = self
             .send(
                 self.http
@@ -77,7 +77,7 @@ impl Client {
         &self,
         session_id: &str,
         task_id: &str,
-    ) -> Result<otto_application::app::tasks::Task, Error> {
+    ) -> Result<otto_controller::tasks::Task, Error> {
         let response = self
             .send(self.post(
                 &format!("{BASE}/v1/sessions/{session_id}/tasks/{task_id}/cancel"),

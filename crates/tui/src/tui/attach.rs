@@ -34,7 +34,7 @@ use tokio_util::sync::CancellationToken;
 use super::app::{Action, App, Backend, compaction_line};
 use super::{TerminalInput, TuiEvent, frame_gate, render, spawn_key_reader};
 use crate::cli::repl::Error as ReplError;
-use otto_application::app::Info;
+use otto_controller::Info;
 use otto_http_client::{Client, Error, StatusRow, StatusStream, TurnStream};
 use otto_schedule::Scope;
 use otto_schedule::worker::{DeliverRole, Sink, Worker};

@@ -136,6 +136,6 @@ pub(super) fn initialize_result() -> Reply {
         InitializeResponse::new(ProtocolVersion::V1)
             .agent_capabilities(capabilities)
             .auth_methods(vec![])
-            .agent_info(Implementation::new("otto", otto_application::VERSION)),
+            .agent_info(Implementation::new("otto", otto_assembly::VERSION)),
     )
 }

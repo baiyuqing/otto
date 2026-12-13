@@ -81,8 +81,7 @@ async fn memory_trend_sampling_belongs_to_execution_not_ui_state() {
 
     let workspace = tempfile::tempdir().unwrap();
     let sessions = tempfile::tempdir().unwrap();
-    let controller =
-        otto_application::fixtures::controller(workspace.path(), sessions.path()).await;
+    let controller = otto_controller::fixtures::controller(workspace.path(), sessions.path()).await;
     let backend = Backend::Local(&controller);
     let mut app = App::new(&backend);
     let mut terminal = Terminal::new(TestBackend::new(120, 24)).unwrap();
@@ -173,8 +172,7 @@ async fn memory_trend_empty_wake_does_not_start_an_execution() {
     use ratatui::{Terminal, backend::TestBackend};
     let workspace = tempfile::tempdir().unwrap();
     let sessions = tempfile::tempdir().unwrap();
-    let controller =
-        otto_application::fixtures::controller(workspace.path(), sessions.path()).await;
+    let controller = otto_controller::fixtures::controller(workspace.path(), sessions.path()).await;
     let mut app = App::new(&Backend::Local(&controller));
     let mut terminal = Terminal::new(TestBackend::new(120, 24)).unwrap();
     let (_keys, mut keys) = tokio::sync::mpsc::channel(1);
@@ -200,8 +198,7 @@ async fn memory_trend_local_turn_and_command_export_smoke() {
     use tokio_util::sync::CancellationToken;
     let workspace = tempfile::tempdir().unwrap();
     let sessions = tempfile::tempdir().unwrap();
-    let controller =
-        otto_application::fixtures::controller(workspace.path(), sessions.path()).await;
+    let controller = otto_controller::fixtures::controller(workspace.path(), sessions.path()).await;
     let backend = Backend::Local(&controller);
     let mut app = App::new(&backend);
     app.start_turn();

@@ -207,7 +207,7 @@ async fn permanent_delete_refuses_waiting_approval_and_saved_queue() {
     session.lock().waiting = None;
     let journal = session.ctrl.turn_queue().unwrap();
     journal
-        .save(&app::turn_queue::QueuedPrompt {
+        .save(&otto_controller::turn_queue::QueuedPrompt {
             input_provenance: None,
             input_id: "saved".into(),
             turn_id: "saved-turn".into(),

@@ -73,7 +73,7 @@ fn skill_manager_renders_selection_preview_and_scrolling_in_small_terminals() {
     let mut app = App::new(&crate::tui::app::Backend::Attach(&remote));
     let mut skills = crate::tui::features::skills::Skills::default();
     let rows = (0..80)
-        .map(|i| otto_application::app::management::ManagedSkill {
+        .map(|i| otto_controller::management::ManagedSkill {
             skill: otto_skill::Skill {
                 name: format!("skill-{i:02}"),
                 description: format!("Preview description {i}"),
@@ -86,8 +86,8 @@ fn skill_manager_renders_selection_preview_and_scrolling_in_small_terminals() {
         })
         .collect();
     skills.receive(crate::tui::backend::Reply::Management(
-        otto_application::app::management::Reply::SkillManager(
-            otto_application::app::management::SkillManager {
+        otto_controller::management::Reply::SkillManager(
+            otto_controller::management::SkillManager {
                 global_enabled: true,
                 skills: rows,
             },

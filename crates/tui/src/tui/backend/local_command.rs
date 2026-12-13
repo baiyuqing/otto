@@ -23,8 +23,7 @@ pub(super) async fn local_command(c: Arc<Controller>, command: Command) -> Resul
             history = true;
             blocking(c.clone(), move |c| {
                 if let Err(error) = c.memory_command(&name, &args)
-                    && error.kind
-                        == otto_application::app::management::ManagementErrorKind::Internal
+                    && error.kind == otto_controller::management::ManagementErrorKind::Internal
                 {
                     return Err(error.message);
                 }
@@ -173,13 +172,13 @@ pub(super) async fn local_command(c: Arc<Controller>, command: Command) -> Resul
                 otto_core::model::InputProvenance::local(otto_core::model::InputSource::Tui);
             provenance.delivery = otto_core::model::InputDelivery::Steering;
             match c.admit_active_input_with_provenance(&text, Some(&input_id), Some(provenance)) {
-                Ok(otto_application::app::ActiveInputAdmission::Steered) => {
+                Ok(otto_controller::ActiveInputAdmission::Steered) => {
                     c.update_input_submission(&input_id, "accepted", Some(provenance.delivery))?;
                     format!(
                         "[{input_id}] Tui / Steering / accepted; delivery at the next safe boundary"
                     )
                 }
-                Ok(otto_application::app::ActiveInputAdmission::Idle) => {
+                Ok(otto_controller::ActiveInputAdmission::Idle) => {
                     c.update_input_submission(
                         &input_id,
                         "accepted",
@@ -187,7 +186,7 @@ pub(super) async fn local_command(c: Arc<Controller>, command: Command) -> Resul
                     )?;
                     return Ok(Reply::LocalPrompt { text, input_id });
                 }
-                Ok(otto_application::app::ActiveInputAdmission::ApprovalPending) => {
+                Ok(otto_controller::ActiveInputAdmission::ApprovalPending) => {
                     c.update_input_submission(&input_id, "rejected: approval pending", None)?;
                     format!(
                         "[{input_id}] rejected: respond to approval first; /recover {input_id} restores the draft"
@@ -206,14 +205,14 @@ pub(super) async fn local_command(c: Arc<Controller>, command: Command) -> Resul
                 otto_core::model::InputSource::Tui,
             )),
         )? {
-            otto_application::app::ActiveInputAdmission::Steered => format!(
+            otto_controller::ActiveInputAdmission::Steered => format!(
                 "Guidance queued for the active task: {text}\nIt will be delivered at the next safe boundary."
             ),
-            otto_application::app::ActiveInputAdmission::Idle => {
+            otto_controller::ActiveInputAdmission::Idle => {
                 prompt = Some(text);
                 String::new()
             }
-            otto_application::app::ActiveInputAdmission::ApprovalPending => {
+            otto_controller::ActiveInputAdmission::ApprovalPending => {
                 "The task is waiting for approval; respond to that approval before steering it."
                     .into()
             }

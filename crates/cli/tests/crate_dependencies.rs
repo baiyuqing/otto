@@ -63,12 +63,13 @@ const LAYERS: &[(&str, u8)] = &[
     ("otto-skill", 10),
     ("otto-plugin", 11),
     ("otto-subagent", 12),
-    ("otto-application", 13),
-    ("otto-http-client", 14),
-    ("otto-http-server", 14),
-    ("otto-acp", 15),
-    ("otto-tui", 15),
-    ("otto-cli", 16),
+    ("otto-assembly", 13),
+    ("otto-controller", 14),
+    ("otto-http-client", 15),
+    ("otto-http-server", 15),
+    ("otto-acp", 16),
+    ("otto-tui", 16),
+    ("otto-cli", 17),
 ];
 
 /// The test-support crate. It is outside the layer table.
@@ -79,7 +80,7 @@ const FAULTS_MAX_DEPENDENCY_LAYER: u8 = 1;
 
 /// Crates that may depend on `otto-faults` in a production section, and the
 /// only features of that crate that may enable the optional dependency.
-const FAULTS_FEATURES: &[(&str, &[&str])] = &[("otto-application", &["fault-injection"])];
+const FAULTS_FEATURES: &[(&str, &[&str])] = &[("otto-assembly", &["fault-injection"])];
 
 const DEPENDENCY_TABLES: &[&str] = &["dependencies", "build-dependencies"];
 

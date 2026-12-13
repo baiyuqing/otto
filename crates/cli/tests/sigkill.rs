@@ -13,7 +13,7 @@ use std::sync::atomic::AtomicUsize;
 use std::time::{Duration, Instant};
 
 mod binary_harness;
-use otto_application::fixtures::scripted_provider::{Script, serve, text_reply, tool_call_reply};
+use otto_assembly::fixtures::scripted_provider::{Script, serve, text_reply, tool_call_reply};
 
 use otto_core::model::{Block, BlockType};
 use otto_session::Store;

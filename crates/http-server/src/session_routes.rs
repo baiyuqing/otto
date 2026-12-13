@@ -61,7 +61,7 @@ pub(super) struct SessionWire {
     approval_settings: otto_core::approval::ApprovalSettings,
     turn: Option<SessionTurnWire>,
     #[serde(skip_serializing_if = "Option::is_none")]
-    forked_from: Option<app::ForkedFrom>,
+    forked_from: Option<ForkedFrom>,
     #[serde(skip_serializing_if = "Vec::is_empty")]
     plan: Vec<otto_transcript::PlanStep>,
     local_commands: Vec<otto_transcript::local_command::LocalCommandReceipt>,
@@ -403,14 +403,14 @@ pub(super) async fn set_session_model(
             );
             json_response(StatusCode::OK, &server.session_wire(&session))
         }
-        Err(message) if message == app::PROMPT_ACTIVE => {
+        Err(message) if message == PROMPT_ACTIVE => {
             turn_active("a turn is already active for this session")
         }
         // A session without dynamic content, or under a policy that forbids a
         // dynamic model, cannot switch; retrying the same request cannot help.
         Err(message)
-            if message == app::MODEL_SWITCH_UNAVAILABLE
-                || message == otto_application::runtime::SESSION_OPERATION_UNAVAILABLE =>
+            if message == MODEL_SWITCH_UNAVAILABLE
+                || message == otto_assembly::SESSION_OPERATION_UNAVAILABLE =>
         {
             error_response(StatusCode::CONFLICT, "model_switch_unavailable", &message)
         }
@@ -446,7 +446,7 @@ pub(super) async fn set_session_thinking(
     if parsed.thinking.is_empty() {
         return invalid("thinking must not be empty");
     }
-    if let Err(message) = app::validate_thinking_arg(&parsed.thinking) {
+    if let Err(message) = validate_thinking_arg(&parsed.thinking) {
         return invalid(&message);
     }
     match session.ctrl.set_thinking(&parsed.thinking).await {
@@ -457,12 +457,12 @@ pub(super) async fn set_session_thinking(
             );
             json_response(StatusCode::OK, &server.session_wire(&session))
         }
-        Err(message) if message == app::PROMPT_ACTIVE => {
+        Err(message) if message == PROMPT_ACTIVE => {
             turn_active("a turn is already active for this session")
         }
         Err(message)
-            if message == app::MODEL_SWITCH_UNAVAILABLE
-                || message == otto_application::runtime::SESSION_OPERATION_UNAVAILABLE =>
+            if message == MODEL_SWITCH_UNAVAILABLE
+                || message == otto_assembly::SESSION_OPERATION_UNAVAILABLE =>
         {
             error_response(StatusCode::CONFLICT, "model_switch_unavailable", &message)
         }
@@ -569,13 +569,13 @@ pub(super) async fn fork_session(
             Some(request_id),
         ) {
             Ok(forked) => forked,
-            Err(app::ForkFailure::InvalidPoint(message)) => {
+            Err(ForkFailure::InvalidPoint(message)) => {
                 return error_response(StatusCode::CONFLICT, "invalid_fork_point", &message);
             }
-            Err(app::ForkFailure::Failed(message)) if message == app::NOTHING_TO_FORK => {
+            Err(ForkFailure::Failed(message)) if message == NOTHING_TO_FORK => {
                 return error_response(StatusCode::CONFLICT, "invalid_fork_point", &message);
             }
-            Err(app::ForkFailure::Failed(message)) => return internal_error(&server.log, &message),
+            Err(ForkFailure::Failed(message)) => return internal_error(&server.log, &message),
         };
         return match server.factory.open(&forked.id, Some(&workspace)).await {
             Ok(ctrl) => json_response(
@@ -590,13 +590,13 @@ pub(super) async fn fork_session(
     }
     let forked = match session.ctrl.fork_file(parsed.before.as_deref()) {
         Ok(forked) => forked,
-        Err(app::ForkFailure::InvalidPoint(message)) => {
+        Err(ForkFailure::InvalidPoint(message)) => {
             return error_response(StatusCode::CONFLICT, "invalid_fork_point", &message);
         }
-        Err(app::ForkFailure::Failed(message)) if message == app::NOTHING_TO_FORK => {
+        Err(ForkFailure::Failed(message)) if message == NOTHING_TO_FORK => {
             return error_response(StatusCode::CONFLICT, "invalid_fork_point", &message);
         }
-        Err(app::ForkFailure::Failed(message)) => return internal_error(&server.log, &message),
+        Err(ForkFailure::Failed(message)) => return internal_error(&server.log, &message),
     };
     let workspace = session.ctrl.info().workspace;
     match server.resume_or_create(&forked.id, Some(&workspace)).await {
@@ -675,7 +675,7 @@ pub(super) async fn rename_session(
     }
     match session.ctrl.rename_session(&parsed.name) {
         Ok(()) => json_response(StatusCode::OK, &server.session_wire(&session)),
-        Err(error) if error == app::PROMPT_ACTIVE => turn_active("a turn is active"),
+        Err(error) if error == PROMPT_ACTIVE => turn_active("a turn is active"),
         Err(error) if error.starts_with("session is invalid") => {
             bad_request("session name is invalid")
         }

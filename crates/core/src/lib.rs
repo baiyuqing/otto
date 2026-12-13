@@ -20,7 +20,5 @@ pub mod model_limits;
 pub mod operation;
 pub mod progress;
 pub mod provider;
-pub mod redactor;
-pub mod safetext;
 pub mod session;
 pub mod tool;

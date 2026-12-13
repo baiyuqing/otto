@@ -19,11 +19,11 @@ use serde_json::value::RawValue;
 use std::collections::BTreeMap;
 use std::collections::btree_map::Entry;
 
-use crate::model::BlockType;
-use crate::provider::{ProviderError, Request};
 use crate::safetext;
+use otto_core::model::BlockType;
+use otto_core::provider::{ProviderError, Request};
 
-use crate::agent_error::AgentError;
+use otto_core::agent_error::AgentError;
 
 /// The preferred replacement rune.
 pub const REDACTION_MARKER: &str = "\u{E000}";
@@ -475,6 +475,16 @@ fn encode_object(members: Vec<(String, String)>) -> String {
     }
     encoded.push('}');
     encoded
+}
+
+impl otto_core::session::recall::RecallRedaction for Redactor {
+    fn allows_dynamic_content(&self) -> bool {
+        Redactor::allows_dynamic_content(self)
+    }
+
+    fn redact_local_recall(&self, text: &str) -> Option<String> {
+        Redactor::redact_local_recall(self, text)
+    }
 }
 
 mod connection_strings;

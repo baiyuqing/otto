@@ -2,6 +2,7 @@
 resolver = "3"
 members = [
     "crates/core",
+    "crates/redact",
     "crates/agent",
     "crates/config",
     "crates/config-store",
@@ -56,6 +57,8 @@ thiserror = "=2.0.21"
 tokio = { version = "=1.54.1", default-features = false }
 tokio-util = { version = "=0.7.20", default-features = false }
 regex = "=1.13.2"
+# Substring search for the egress secret scan.
+memchr = { version = "=2.8.3", default-features = false, features = ["std"] }
 # Native-only. macOS has no safe-wrapper crate for renamex_np(RENAME_EXCL),
 # openat/mkdirat/fstatat with O_NOFOLLOW, so the store calls them through libc.
 libc = "=0.2.191"
@@ -117,6 +120,7 @@ tokio-rustls = { version = "=0.26.6", default-features = false, features = ["rin
 # Embedded SQLite, compiled from the bundled C source.
 rusqlite = { version = "=0.43.0", default-features = false, features = ["bundled", "cache"] }
 otto-core = { path = "crates/core" }
+otto-redact = { path = "crates/redact" }
 otto-agent = { path = "crates/agent" }
 otto-config = { path = "crates/config" }
 otto-config-store = { path = "crates/config-store" }

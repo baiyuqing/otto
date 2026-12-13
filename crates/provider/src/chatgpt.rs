@@ -44,7 +44,7 @@ use otto_core::provider::{
     Provider, ProviderCapabilities, ProviderError, ProviderSettlement, RemoteCompactionSupport,
     Request, RequestSizer, Response, StreamEvent, StreamSink,
 };
-use otto_core::redactor::{Redactor, StreamRedactor};
+use otto_redact::redactor::{Redactor, StreamRedactor};
 
 mod attempt;
 mod prompt_prefix;

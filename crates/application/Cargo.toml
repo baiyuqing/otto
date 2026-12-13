@@ -35,6 +35,7 @@ otto-tool.workspace = true
 otto-mcp.workspace = true
 otto-extension.workspace = true
 otto-core.workspace = true
+otto-redact.workspace = true
 otto-delivery.workspace = true
 otto-herdr.workspace = true
 otto-log.workspace = true

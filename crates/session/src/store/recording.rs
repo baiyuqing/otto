@@ -2,7 +2,7 @@
 //! history and protocol identities are preserved; live tool calls never borrow
 //! these recording copies.
 
-use otto_core::redactor::Redactor;
+use otto_redact::redactor::Redactor;
 use std::sync::LazyLock;
 
 pub(super) static RECORD_REDACTOR: LazyLock<Redactor> = LazyLock::new(|| Redactor::new(&[]));

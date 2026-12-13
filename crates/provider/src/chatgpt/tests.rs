@@ -158,11 +158,11 @@ async fn hosted_web_search_is_advertised_only_when_enabled_and_its_items_are_ign
 }
 
 fn redaction_marker(values: &[String]) -> String {
-    let mut collector = otto_core::safetext::SecretCollector::new();
+    let mut collector = otto_redact::safetext::SecretCollector::new();
     for value in values {
         assert!(collector.add(value));
     }
-    otto_core::safetext::dynamic_redaction_marker(&collector.values()).unwrap()
+    otto_redact::safetext::dynamic_redaction_marker(&collector.values()).unwrap()
 }
 
 fn trusted_test_client(base_url: &str, tokens: TokenSource, account_id: &str) -> Client {

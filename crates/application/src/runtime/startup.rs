@@ -70,7 +70,7 @@ impl StartupBoundary {
         }
     }
 
-    pub fn redactor(&self) -> otto_core::redactor::Redactor {
+    pub fn redactor(&self) -> otto_redact::redactor::Redactor {
         boundary::secret_redactor(&self.inputs(), None)
     }
 
@@ -85,7 +85,7 @@ impl StartupBoundary {
 
 /// A closed boundary renders nothing at all, deliberately: an incomplete
 /// redaction set must not let a diagnostic escape.
-pub fn redact_with(redactor: &otto_core::redactor::Redactor, message: &str) -> String {
+pub fn redact_with(redactor: &otto_redact::redactor::Redactor, message: &str) -> String {
     if !redactor.allows_dynamic_content() {
         return String::new();
     }
@@ -93,7 +93,7 @@ pub fn redact_with(redactor: &otto_core::redactor::Redactor, message: &str) -> S
 }
 
 fn merge_redactions(first: &[String], second: &[String]) -> (Vec<String>, bool) {
-    let mut collector = otto_core::safetext::SecretCollector::new();
+    let mut collector = otto_redact::safetext::SecretCollector::new();
     for group in [first, second] {
         for value in group {
             if !collector.add_form(value) {

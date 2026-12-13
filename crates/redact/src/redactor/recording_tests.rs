@@ -168,9 +168,9 @@ fn recording_checks_wif_checksum_and_rejects_an_invalid_candidate() {
 fn recording_preserves_identity_and_approval_content() {
     let redactor = Redactor::new(&[]);
     let candidate = "opaque-value-123";
-    let message = crate::model::Message {
+    let message = otto_core::model::Message {
         id: "message-1".into(),
-        blocks: vec![crate::model::Block {
+        blocks: vec![otto_core::model::Block {
             block_type: BlockType::ToolCall,
             tool_call_id: "call-1".into(),
             tool_name: "echo".into(),

@@ -56,9 +56,9 @@ use otto_core::progress::ProgressPolicy;
 use otto_core::provider::{
     Provider, ProviderError, ProviderSettlement, Request, RequestSizer, StreamSink,
 };
-use otto_core::redactor::Redactor;
 use otto_core::session::{MemorySession, Session};
 use otto_core::tool::{ToolCall, ToolExecution, ToolExecutor, ToolResult};
+use otto_redact::redactor::Redactor;
 use serde::{Deserialize, Serialize};
 use serde_json::value::RawValue;
 use tokio::sync::Semaphore;

@@ -165,7 +165,7 @@ async fn injected_service_conformance() {
         ("TEST_KEY".to_string(), "offline-placeholder".to_string()),
         (
             "LARGE_TOKEN".to_string(),
-            "z".repeat(otto_core::safetext::MAX_SECRET_BYTES + 1),
+            "z".repeat(otto_redact::safetext::MAX_SECRET_BYTES + 1),
         ),
     ];
     let result = Runtime::start(closed_options).await;

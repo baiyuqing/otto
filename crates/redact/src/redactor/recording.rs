@@ -2,7 +2,7 @@
 //! live tool arguments. Provider guarding additionally applies PII protection.
 
 use super::*;
-use crate::model::Message;
+use otto_core::model::Message;
 
 impl Redactor {
     /// Known-value and credential-pattern redaction, without PII rewriting.

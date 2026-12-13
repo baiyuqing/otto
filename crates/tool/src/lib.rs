@@ -160,11 +160,11 @@ where
 pub fn definition(name: &str, description: &str, parameters: serde_json::Value) -> ToolDefinition {
     ToolDefinition {
         name: name.to_owned(),
-        description: if otto_core::tool::redaction::guards_arguments(name) {
+        description: if otto_redact::tool_arguments::guards_arguments(name) {
             format!(
                 "{}. {}",
                 description.trim_end_matches('.'),
-                otto_core::tool::redaction::ARGUMENT_POLICY
+                otto_redact::tool_arguments::ARGUMENT_POLICY
             )
         } else {
             description.to_owned()

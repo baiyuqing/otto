@@ -27,7 +27,7 @@ use otto_core::session::{CAPABILITY_UPDATE_CONTEXT_TYPE, CompactionDetails};
 
 use super::summary::SUMMARY_MAXIMUM_BYTES;
 use super::summary_validate::normalize_summary_line_endings;
-use otto_core::redactor::encode_json_string;
+use otto_redact::redactor::encode_json_string;
 
 /// The largest number of paths the two file blocks may name together.
 pub const FILE_DETAILS_MAXIMUM_PATHS: usize = 1_024;

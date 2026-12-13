@@ -5,12 +5,12 @@ use std::sync::Arc;
 
 use super::{Tool, definition, error_result, preflight_error, text_result};
 use otto_core::model::ToolDefinition;
-use otto_core::redactor::Redactor;
 use otto_core::session::{
     MAX_PLAN_STEP_CHARS, MAX_PLAN_STEPS, PLAN_CUSTOM_TYPE, PlanStep, Session, encode_plan,
     plan_summary, validate_plan,
 };
 use otto_core::tool::ToolResult;
+use otto_redact::redactor::Redactor;
 use serde::Deserialize;
 use serde_json::json;
 use serde_json::value::RawValue;

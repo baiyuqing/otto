@@ -2,7 +2,7 @@
 
 use std::collections::{BTreeMap, BTreeSet, HashSet};
 
-use otto_core::redactor::Redactor;
+use otto_core::session::recall::RecallRedaction;
 use otto_core::session::recall::{
     CitationSources, Claim, Completeness, HistoryItem, HistoryRole, SourceRef, source_role,
 };
@@ -58,7 +58,7 @@ impl Visible<'_> {
             .fold(0, |total, text| total.saturating_add(text.len() + 1))
     }
 
-    fn safe_text(&self, redactor: &Redactor) -> Option<String> {
+    fn safe_text(&self, redactor: &dyn RecallRedaction) -> Option<String> {
         if self.text_bytes() > MAX_SOURCE_BYTES {
             return None;
         }
@@ -126,7 +126,7 @@ fn visible_path(state: &StoreState) -> Option<Vec<Visible<'_>>> {
 }
 
 impl Store {
-    pub fn recall(&self, query: Query<'_>, redactor: &Redactor) -> RecallResult {
+    pub fn recall(&self, query: Query<'_>, redactor: &dyn RecallRedaction) -> RecallResult {
         let unavailable = || RecallResult {
             limited: true,
             ..RecallResult::default()
@@ -265,7 +265,7 @@ impl Store {
         &self,
         ids: &[String],
         inherited: &[SourceRef],
-        redactor: &Redactor,
+        redactor: &dyn RecallRedaction,
     ) -> Option<CitationSources> {
         let state = self.lock().ok()?;
         let revision = revision(&state)?.to_owned();

@@ -19,7 +19,7 @@ impl SessionHandle for Store {
     fn recall(
         &self,
         query: crate::recall::Query<'_>,
-        redactor: &otto_core::redactor::Redactor,
+        redactor: &dyn otto_core::session::recall::RecallRedaction,
     ) -> crate::recall::RecallResult {
         Store::recall(self, query, redactor)
     }

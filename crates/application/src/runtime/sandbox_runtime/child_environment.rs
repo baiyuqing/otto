@@ -3,7 +3,7 @@
 //! The open path and `SandboxRuntime::reconfigure` both call these, so they
 //! cannot compute different environments for the same options.
 
-use otto_core::safetext::SecretCollector;
+use otto_redact::safetext::SecretCollector;
 
 use otto_sandbox::PrivateDirectories;
 use otto_sandbox::environment::{EnvironmentOptions, EnvironmentSnapshot, resolve_environment};

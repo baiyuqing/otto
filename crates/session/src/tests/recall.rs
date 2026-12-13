@@ -1,8 +1,8 @@
 use super::*;
 use crate::recall::Query;
-use otto_core::redactor::Redactor;
 use otto_core::session::Session;
 use otto_core::session::recall::{Claim, ClaimKind, Completeness, SourceRef};
+use otto_redact::redactor::Redactor;
 
 #[test]
 fn recall_finds_two_compacted_port_changes_after_restart_even_when_summaries_omit_them() {

@@ -7,8 +7,8 @@ use otto_application::app::Controller;
 use otto_application::runtime::sandbox_switch::SandboxSwitch;
 use otto_application::runtime::startup::{EnvironmentLookup, redact_with};
 use otto_config::{resolve::Runtime, ui::ObserverBindings};
-use otto_core::redactor::Redactor;
 use otto_extension::memory::client::Client;
+use otto_redact::redactor::Redactor;
 use otto_sandbox::Executor;
 use tokio_util::sync::CancellationToken;
 

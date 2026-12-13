@@ -11,9 +11,9 @@ fn provider_guard_replaces_supported_pii_with_stable_typed_placeholders() {
         system_prompt: format!(
             "contact {EMAIL} or {PHONE}; charge {PAYMENT_CARD}; identity {ID_DOCUMENT}"
         ),
-        messages: vec![crate::model::Message {
-            role: crate::model::Role::User,
-            blocks: vec![crate::model::Block {
+        messages: vec![otto_core::model::Message {
+            role: otto_core::model::Role::User,
+            blocks: vec![otto_core::model::Block {
                 block_type: BlockType::ToolCall,
                 text: format!("same {EMAIL}; another bob@example.net"),
                 tool_name: "send".into(),
@@ -24,9 +24,9 @@ fn provider_guard_replaces_supported_pii_with_stable_typed_placeholders() {
                     ))
                     .expect("valid JSON"),
                 ),
-                ..crate::model::Block::default()
+                ..otto_core::model::Block::default()
             }],
-            ..crate::model::Message::default()
+            ..otto_core::model::Message::default()
         }],
         ..Request::default()
     };
@@ -85,7 +85,7 @@ fn provider_guard_refuses_pii_in_structural_or_opaque_fields() {
             ..Request::default()
         },
         Request {
-            tools: vec![crate::model::ToolDefinition {
+            tools: vec![otto_core::model::ToolDefinition {
                 name: "send".into(),
                 description: "safe".into(),
                 parameters: Some(
@@ -96,9 +96,9 @@ fn provider_guard_refuses_pii_in_structural_or_opaque_fields() {
             ..Request::default()
         },
         Request {
-            messages: vec![crate::model::Message {
-                role: crate::model::Role::Assistant,
-                blocks: vec![crate::model::Block {
+            messages: vec![otto_core::model::Message {
+                role: otto_core::model::Role::Assistant,
+                blocks: vec![otto_core::model::Block {
                     block_type: BlockType::ToolCall,
                     tool_name: "send".into(),
                     tool_call_id: "call-1".into(),
@@ -106,9 +106,9 @@ fn provider_guard_refuses_pii_in_structural_or_opaque_fields() {
                         RawValue::from_string(format!(r#"{{"{EMAIL}":"value"}}"#))
                             .expect("valid arguments"),
                     ),
-                    ..crate::model::Block::default()
+                    ..otto_core::model::Block::default()
                 }],
-                ..crate::model::Message::default()
+                ..otto_core::model::Message::default()
             }],
             ..Request::default()
         },

@@ -367,7 +367,7 @@ fn all_non_control_runes() -> String {
 #[tokio::test]
 async fn an_exhausted_marker_set_suppresses_all_result_text() {
     let (_dir, workspace) = temp_workspace();
-    let marker = otto_core::safetext::dynamic_redaction_marker(&[])
+    let marker = otto_redact::safetext::dynamic_redaction_marker(&[])
         .expect("the empty set has a shared marker");
     let values = [
         all_non_control_runes(),

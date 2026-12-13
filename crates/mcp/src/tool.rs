@@ -20,8 +20,8 @@ use std::sync::Arc;
 use otto_core::model::{
     EffectCertainty, OperationDisposition, OperationOutcome, OperationStopReason, ToolDefinition,
 };
-use otto_core::safetext::dynamic_redaction_marker;
 use otto_core::tool::ToolResult;
+use otto_redact::safetext::dynamic_redaction_marker;
 use serde::Deserialize;
 use serde_json::Value;
 use serde_json::value::RawValue;

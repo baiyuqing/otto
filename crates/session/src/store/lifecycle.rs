@@ -263,7 +263,7 @@ impl Store {
         let state = self.lock()?;
         Ok(pending.iter().all(|call| {
             !call.arguments.as_ref().is_some_and(|arguments| {
-                otto_core::safetext::contains_redaction_marker(arguments.get())
+                otto_redact::safetext::contains_redaction_marker(arguments.get())
             }) && replay_allowed(
                 state
                     .operation_ledger

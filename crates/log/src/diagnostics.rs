@@ -10,7 +10,7 @@ use std::sync::{Arc, Mutex, Weak, mpsc};
 use std::time::{Duration, Instant, SystemTime};
 
 use otto_core::diagnostics::{Diagnostics, Finish, Kind, Observer, Phase, RetryReason};
-use otto_core::redactor::Redactor;
+use otto_redact::redactor::Redactor;
 use serde_json::{Value, json};
 
 const SEGMENT_BYTES: u64 = 5 * 1024 * 1024;

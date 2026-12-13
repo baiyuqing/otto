@@ -14,7 +14,7 @@ workspace = true
 test-support = []
 
 [dependencies]
-otto-core.workspace = true
+otto-redact.workspace = true
 otto-fs.workspace = true
 otto-process.workspace = true
 otto-workspace.workspace = true

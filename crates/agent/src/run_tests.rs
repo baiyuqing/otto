@@ -28,7 +28,7 @@ use super::summary_validate::REQUIRED_SUMMARY_HEADINGS;
 use super::{Agent, AgentError, CompactionSettings, Event, Options};
 use otto_core::inbox::{Inbox, Notification, NotificationKind};
 use otto_core::progress::{ProgressPolicy, StallKind};
-use otto_core::redactor::Redactor;
+use otto_redact::redactor::Redactor;
 
 #[derive(Default)]
 struct CapturingDiagnostics {

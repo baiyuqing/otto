@@ -30,7 +30,7 @@ use serde_json::value::RawValue;
 use sha2::Digest;
 use tokio_util::sync::CancellationToken;
 
-use otto_core::safetext::{dynamic_redaction_marker, secret_forms};
+use otto_redact::safetext::{dynamic_redaction_marker, secret_forms};
 #[cfg(any(test, feature = "test-support"))]
 use otto_sandbox::DEFAULT_CANCELLATION_GRACE;
 use otto_sandbox::{CommandExecutor, Error, ExitStatus, Request, Streams, WriteScope};

@@ -15,11 +15,11 @@ impl Redactor {
             None => credential_safe.clone(),
         };
         let pii_changed = output != credential_safe;
-        let has_marker = crate::tool::redaction::contains_placeholder(&output);
+        let has_marker = crate::tool_arguments::contains_placeholder(&output);
         if !credentials_changed && !pii_changed && !has_marker {
             return Some(output);
         }
-        let status = if crate::tool::redaction::placeholder_only(&output) {
+        let status = if crate::tool_arguments::placeholder_only(&output) {
             "withheld"
         } else {
             "partial"

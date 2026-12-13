@@ -1,8 +1,8 @@
 //! Human command receipts: independent of the agent transcript and observations.
 use super::Controller;
 use super::management::{ManagementError, ManagementErrorKind, Reply, Request};
-use otto_core::redactor::Redactor;
 use otto_core::session::local_command::{LocalCommandReceipt, LocalCommandStatus};
+use otto_redact::redactor::Redactor;
 use std::sync::atomic::{AtomicU64, Ordering};
 
 static NEXT_INVOCATION: AtomicU64 = AtomicU64::new(1);

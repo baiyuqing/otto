@@ -28,12 +28,12 @@ use otto_core::progress::ProgressPolicy;
 use otto_core::provider::{
     Provider, ProviderError, ProviderSettlement, Request, RequestSizer, StreamSink,
 };
-use otto_core::redactor::Redactor;
 use otto_core::session::{
     CURRENT_VERSION, CompactionCheckpoint, CompactionMetadata, Header, MemorySession,
     RuntimeMetadata, Session, SessionError, Snapshot,
 };
 use otto_core::tool::ToolExecutor;
+use otto_redact::redactor::Redactor;
 use tokio_util::sync::CancellationToken;
 
 use otto_deadline::{Control, Deadline};

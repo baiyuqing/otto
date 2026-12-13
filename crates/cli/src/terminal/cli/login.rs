@@ -284,9 +284,9 @@ pub(crate) async fn repl_logout(
 mod tests {
     use super::*;
     use otto_application::fixtures;
-    use otto_core::safetext::MAX_DYNAMIC_VALUE_BYTES;
     use otto_provider::auth::Credentials;
     use otto_provider::auth::login::{LoginError, Opener};
+    use otto_redact::safetext::MAX_DYNAMIC_VALUE_BYTES;
     use std::sync::{Arc, Mutex as StdMutex};
 
     /// Builds a service whose sign-in flow returns `credentials` after calling

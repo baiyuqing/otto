@@ -25,10 +25,10 @@ use std::collections::HashMap;
 use otto_config::File;
 use otto_config::resolve::Runtime;
 use otto_core::model::ToolDefinition;
-use otto_core::redactor::Redactor;
-use otto_core::safetext::SecretCollector;
+use otto_redact::redactor::Redactor;
+use otto_redact::safetext::SecretCollector;
 
-use otto_sandbox::urlprivacy;
+use otto_redact::urlprivacy;
 
 /// Everything fixed at startup that the boundary is computed from.
 pub struct BoundaryInputs<'a> {
@@ -308,7 +308,7 @@ fn collect_url_secret_values(raw: &str, collect: &mut Collect) -> bool {
 mod tests {
     use super::*;
     use otto_config::ProviderEntry;
-    use otto_core::redactor::REDACTION_MARKER;
+    use otto_redact::redactor::REDACTION_MARKER;
 
     fn config_with(profiles: &[(&str, &str, &str)]) -> File {
         let mut file = File::default();

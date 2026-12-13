@@ -1,5 +1,5 @@
 use super::*;
-use crate::model::{Block, Message, Role};
+use otto_core::model::{Block, Message, Role};
 
 fn candidate() -> String {
     ["gh", "p_", "abcdefghijkl", "mnopqrstuvwx"].concat()
@@ -172,7 +172,7 @@ fn source_exemptions_do_not_apply_to_literals_quoted_expressions_or_registered_v
 
 #[test]
 fn operational_placeholder_validation_handles_private_and_personal_json_escapes_only() {
-    use crate::tool::redaction::{ARGUMENT_ERROR, argument_error};
+    use crate::tool_arguments::{ARGUMENT_ERROR, argument_error};
     for name in ["grep", "find", "read", "ls", "edit", "write", "bash"] {
         for arguments in [
             r#"{"pattern":"\ue000"}"#,
@@ -196,7 +196,7 @@ fn operational_placeholder_validation_handles_private_and_personal_json_escapes_
 #[test]
 fn uninspectable_operational_arguments_fail_closed_without_echoing_input() {
     let arguments = r#"{"number":1e400,"pattern":"\ue000"}"#;
-    let error = crate::tool::redaction::argument_error("grep", arguments).unwrap();
+    let error = crate::tool_arguments::argument_error("grep", arguments).unwrap();
     assert!(error.starts_with("invalid_arguments:"));
     assert!(!error.contains(arguments));
 }

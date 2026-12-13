@@ -160,7 +160,7 @@ impl Registry {
         };
 
         if let Some(message) =
-            otto_core::tool::redaction::argument_error(call.name, call.arguments.get())
+            otto_redact::tool_arguments::argument_error(call.name, call.arguments.get())
         {
             return not_started(ToolResult::error(message));
         }

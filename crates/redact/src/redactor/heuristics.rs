@@ -455,11 +455,11 @@ pub(super) fn redact_egress_json(
 
 pub(super) fn finish_reason_is_safe(
     redactor: &Redactor,
-    reason: &crate::model::FinishReason,
+    reason: &otto_core::model::FinishReason,
     detect_pii: bool,
 ) -> bool {
     match reason {
-        crate::model::FinishReason::Other(value) => {
+        otto_core::model::FinishReason::Other(value) => {
             protected_text_is_safe(redactor, value, detect_pii)
         }
         _ => true,
@@ -468,11 +468,11 @@ pub(super) fn finish_reason_is_safe(
 
 pub(super) fn role_is_safe(
     redactor: &Redactor,
-    role: &crate::model::Role,
+    role: &otto_core::model::Role,
     detect_pii: bool,
 ) -> bool {
     match role {
-        crate::model::Role::Other(value) => protected_text_is_safe(redactor, value, detect_pii),
+        otto_core::model::Role::Other(value) => protected_text_is_safe(redactor, value, detect_pii),
         _ => true,
     }
 }

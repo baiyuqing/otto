@@ -19,7 +19,7 @@ use super::Options;
 use super::compaction_select::CompactionSelection;
 use super::context_estimate::estimate_request;
 use super::summary_details::derive_compaction_file_details;
-use otto_core::redactor::encode_json_string;
+use otto_redact::redactor::encode_json_string;
 
 /// The largest focus string a caller may pass to a compaction.
 pub const COMPACTION_FOCUS_MAXIMUM_BYTES: usize = 8 * 1024;

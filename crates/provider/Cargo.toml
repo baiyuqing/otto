@@ -17,6 +17,7 @@ test-support = []
 [dependencies]
 otto-config.workspace = true
 otto-core.workspace = true
+otto-redact.workspace = true
 otto-http-transport.workspace = true
 otto-random.workspace = true
 async-trait.workspace = true

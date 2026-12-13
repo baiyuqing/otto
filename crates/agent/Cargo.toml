@@ -18,6 +18,7 @@ workspace = true
 # the workspace `Cargo.lock` pins the otto binary.
 [dependencies]
 otto-core.workspace = true
+otto-redact.workspace = true
 async-trait = "0.1.92"
 chrono = { version = "0.4.45", default-features = false, features = ["alloc", "serde"] }
 sha2 = { version = "0.11.1", default-features = false }

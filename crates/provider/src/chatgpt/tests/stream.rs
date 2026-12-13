@@ -401,7 +401,7 @@ async fn an_empty_account_id_reports_a_fixed_authorization_error() {
 #[tokio::test]
 async fn an_unrepresentable_redaction_boundary_is_rejected_before_any_request() {
     let server = testserver::spawn(|_| sse_response(CANNED_STREAM)).await;
-    let oversized = "x".repeat(otto_core::safetext::MAX_DYNAMIC_VALUE_BYTES + 1);
+    let oversized = "x".repeat(otto_redact::safetext::MAX_DYNAMIC_VALUE_BYTES + 1);
     let client = trusted_test_client(&server.url, static_tokens(&oversized), "acct-1");
 
     let (settlement, events) = complete(&client, &Request::default()).await;

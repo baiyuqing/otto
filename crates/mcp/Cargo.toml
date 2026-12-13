@@ -16,6 +16,7 @@ test-support = []
 [dependencies]
 otto-approval.workspace = true
 otto-core.workspace = true
+otto-redact.workspace = true
 otto-http-transport.workspace = true
 otto-process.workspace = true
 otto-provider.workspace = true

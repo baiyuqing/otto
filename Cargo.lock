@@ -1959,6 +1959,7 @@ dependencies = [
  "chrono",
  "otto-core",
  "otto-provider",
+ "otto-redact",
  "serde",
  "serde_json",
  "sha2",
@@ -1993,6 +1994,7 @@ dependencies = [
  "otto-process",
  "otto-provider",
  "otto-random",
+ "otto-redact",
  "otto-sandbox",
  "otto-session",
  "otto-storage",
@@ -2072,6 +2074,7 @@ dependencies = [
  "otto-process",
  "otto-provider",
  "otto-random",
+ "otto-redact",
  "otto-sandbox",
  "otto-serve-protocol",
  "otto-session",
@@ -2139,7 +2142,6 @@ dependencies = [
  "async-trait",
  "base64",
  "chrono",
- "memchr",
  "regex",
  "serde",
  "serde_json",
@@ -2147,7 +2149,6 @@ dependencies = [
  "thiserror",
  "tokio",
  "tokio-util",
- "url",
 ]
 
 [[package]]
@@ -2201,6 +2202,7 @@ dependencies = [
  "otto-fs",
  "otto-log",
  "otto-mcp",
+ "otto-redact",
  "otto-sandbox",
  "otto-session",
  "otto-tool",
@@ -2332,6 +2334,7 @@ dependencies = [
  "otto-core",
  "otto-fs",
  "otto-random",
+ "otto-redact",
  "serde_json",
  "tempfile",
 ]
@@ -2351,6 +2354,7 @@ dependencies = [
  "otto-http-transport",
  "otto-process",
  "otto-provider",
+ "otto-redact",
  "otto-serve-protocol",
  "otto-tool",
  "reqwest",
@@ -2387,6 +2391,7 @@ dependencies = [
  "otto-faults",
  "otto-http-transport",
  "otto-random",
+ "otto-redact",
  "regex",
  "reqwest",
  "serde",
@@ -2408,14 +2413,28 @@ dependencies = [
 ]
 
 [[package]]
+name = "otto-redact"
+version = "0.5.0"
+dependencies = [
+ "base64",
+ "chrono",
+ "memchr",
+ "otto-core",
+ "regex",
+ "serde_json",
+ "sha2",
+ "url",
+]
+
+[[package]]
 name = "otto-sandbox"
 version = "0.5.0"
 dependencies = [
  "async-trait",
  "nix",
- "otto-core",
  "otto-fs",
  "otto-process",
+ "otto-redact",
  "otto-workspace",
  "serde",
  "serde_json",
@@ -2452,6 +2471,7 @@ dependencies = [
  "otto-fs",
  "otto-process",
  "otto-random",
+ "otto-redact",
  "otto-serve-protocol",
  "otto-workspace",
  "serde",
@@ -2495,6 +2515,7 @@ dependencies = [
  "otto-process",
  "otto-provider",
  "otto-random",
+ "otto-redact",
  "otto-sandbox",
  "otto-serve-protocol",
  "otto-session",
@@ -2532,6 +2553,7 @@ dependencies = [
  "otto-http-transport",
  "otto-provider",
  "otto-random",
+ "otto-redact",
  "otto-sandbox",
  "otto-session",
  "otto-workspace",

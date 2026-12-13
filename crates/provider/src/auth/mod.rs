@@ -24,7 +24,7 @@ use std::time::Duration;
 use chrono::{DateTime, FixedOffset};
 use nix::errno::Errno;
 use nix::fcntl::{Flock, FlockArg};
-use otto_core::safetext::{self, SecretCollector};
+use otto_redact::safetext::{self, SecretCollector};
 use serde::{Deserialize, Serialize};
 use tokio_util::sync::CancellationToken;
 

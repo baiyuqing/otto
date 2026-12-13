@@ -15,8 +15,8 @@ use super::context_estimate::estimate_message;
 use super::context_report::{SectionKind, sections};
 use super::{Agent, AgentError, ProviderOperationKind};
 use otto_core::provider::Provider;
-use otto_core::redactor::Redactor;
 use otto_core::tool::ToolExecutor;
+use otto_redact::redactor::Redactor;
 
 /// Timing facts one operation collects from its stream events.
 pub(super) struct CallTracker {

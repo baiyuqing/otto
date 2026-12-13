@@ -2,8 +2,8 @@
 //!
 //! [`AgentError`] is what the agent loop's `run` returns and what the
 //! `AgentError` event reports. The two always agree. It lives next to the
-//! provider and session errors it wraps, and next to the
-//! [`Redactor`](crate::redactor::Redactor) that rewrites it.
+//! provider and session errors it wraps. The `Redactor` in `otto-redact`
+//! rewrites it.
 
 use crate::provider::ProviderError;
 use crate::session::SessionError;
@@ -64,7 +64,7 @@ pub enum AgentError {
         message: String,
         causes: Vec<String>,
     },
-    /// An error whose message went through [`crate::redactor::Redactor`].
+    /// An error whose message went through `otto_redact::redactor::Redactor`.
     ///
     /// The original variant is gone, so the classification callers need is
     /// carried as flags.

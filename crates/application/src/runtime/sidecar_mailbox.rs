@@ -286,7 +286,7 @@ fn write_with(
             PersistError::before(format!("create {}: {error}", parent.display()))
         })?;
     }
-    let redactor = otto_core::redactor::Redactor::new(&[]);
+    let redactor = otto_redact::redactor::Redactor::new(&[]);
     let mut recorded = entries.to_vec();
     for entry in &mut recorded {
         entry.notification.text = redactor.redact_record_text(&entry.notification.text);

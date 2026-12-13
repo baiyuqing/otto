@@ -25,9 +25,9 @@ use std::os::unix::fs::{DirBuilderExt, MetadataExt, PermissionsExt};
 use std::path::Path;
 
 use super::{Error, PrivateDirectories};
-use crate::urlprivacy;
-use otto_core::safetext::SecretCollector;
 use otto_fs::gopath;
+use otto_redact::safetext::SecretCollector;
+use otto_redact::urlprivacy;
 
 /// The per-cache subdirectories a confined child is pointed at. Created at mode
 /// 0700 inside `PrivateDirectories::cache`.

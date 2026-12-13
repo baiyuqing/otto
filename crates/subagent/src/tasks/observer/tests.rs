@@ -2,8 +2,8 @@ use super::*;
 use otto_core::model::{
     Block, EffectCertainty, OperationDisposition, OperationId, OperationOutcome,
 };
-use otto_core::redactor::Redactor;
 use otto_core::tool::ToolResult;
+use otto_redact::redactor::Redactor;
 
 #[test]
 fn observer_streams_cumulative_safe_text_before_usage_or_completion() {

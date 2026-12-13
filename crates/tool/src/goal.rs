@@ -3,9 +3,9 @@ use std::sync::Arc;
 
 use otto_core::goal::{Goal, GoalError, Phase};
 use otto_core::model::{OperationDisposition, Role, ToolDefinition};
-use otto_core::redactor::Redactor;
 use otto_core::session::Session;
 use otto_core::tool::ToolResult;
+use otto_redact::redactor::Redactor;
 use serde::Deserialize;
 use serde_json::{json, value::RawValue};
 use tokio_util::sync::CancellationToken;

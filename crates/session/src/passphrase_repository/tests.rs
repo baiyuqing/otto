@@ -502,7 +502,7 @@ async fn recall_searches_a_resumed_encrypted_transcript() {
 
     let (resumed, _) = repository.prepare(&path, None).unwrap().activate().unwrap();
     assert!(resumed.supports_recall());
-    let redactor = otto_core::redactor::Redactor::new(&[]);
+    let redactor = otto_redact::redactor::Redactor::new(&[]);
     let found = resumed.recall(Query::Search("port 8443"), &redactor);
     assert_eq!(found.items.len(), 1);
     assert!(found.items[0].text.contains("synthetic recall port 8443"));

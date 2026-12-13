@@ -9,9 +9,10 @@ pub(crate) const MAX_GUARD_BYTES: usize = 64 * 1024;
 pub(crate) const MAX_EXACT_GUARD_SPANS: usize = 8192;
 pub(crate) const MAX_EXACT_GUARD_VALUES: usize = 64;
 /// The longest secret value the exact guard holds. It is the limit of exact
-/// redaction in `otto_core::safetext`, which credential capture in `auth`
+/// redaction in `otto_redact::safetext`, which credential capture in `auth`
 /// applies: a value over it is in neither set.
-pub(crate) const MAX_EXACT_GUARD_VALUE_BYTES: usize = otto_core::safetext::MAX_DYNAMIC_VALUE_BYTES;
+pub(crate) const MAX_EXACT_GUARD_VALUE_BYTES: usize =
+    otto_redact::safetext::MAX_DYNAMIC_VALUE_BYTES;
 
 pub const NAMESPACE_WORKSPACE: &str = "workspace";
 

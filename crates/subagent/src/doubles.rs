@@ -16,10 +16,10 @@ use otto_core::operation::OperationControl;
 use otto_core::provider::{
     Provider, ProviderError, ProviderSettlement, Request, Response, StreamEvent, StreamSink,
 };
-use otto_core::redactor::Redactor;
 use otto_core::tool::ToolResult;
 use otto_fs::PosixDriver;
 use otto_fs::files::FileDriver;
+use otto_redact::redactor::Redactor;
 use serde_json::value::RawValue;
 use tokio_util::sync::CancellationToken;
 

@@ -79,7 +79,7 @@ impl<P: Provider, T: ToolExecutor, S: Session> Agent<P, T, S> {
         }
         if admission_denial.is_none() {
             admission_denial =
-                otto_core::tool::redaction::argument_error(&block.tool_name, arguments.get())
+                otto_redact::tool_arguments::argument_error(&block.tool_name, arguments.get())
                     .map(str::to_owned);
         }
         if admission_denial.is_none()
@@ -158,7 +158,7 @@ impl<P: Provider, T: ToolExecutor, S: Session> Agent<P, T, S> {
         }
         if admission_denial.is_none() {
             admission_denial =
-                otto_core::tool::redaction::argument_error(&block.tool_name, arguments.get())
+                otto_redact::tool_arguments::argument_error(&block.tool_name, arguments.get())
                     .map(str::to_owned);
         }
         let admission_blocked = admission_denial.is_some();
@@ -422,7 +422,7 @@ impl<P: Provider, T: ToolExecutor, S: Session> Agent<P, T, S> {
                 self.options.hooks.is_none()
                     && self.tools.replayable(&call.tool_name)
                     && !call.arguments.as_ref().is_some_and(|arguments| {
-                        otto_core::safetext::contains_redaction_marker(arguments.get())
+                        otto_redact::safetext::contains_redaction_marker(arguments.get())
                     })
             })
         {

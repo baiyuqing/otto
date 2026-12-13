@@ -76,10 +76,10 @@ fn egress_guard_preserves_benign_authorization_and_bearer_prose() {
     let prose = "Discuss authorization requirements and bearer identity semantics.";
     let request = Request {
         system_prompt: prose.into(),
-        messages: vec![crate::model::Message {
-            role: crate::model::Role::User,
-            blocks: vec![crate::model::Block::text(prose)],
-            ..crate::model::Message::default()
+        messages: vec![otto_core::model::Message {
+            role: otto_core::model::Role::User,
+            blocks: vec![otto_core::model::Block::text(prose)],
+            ..otto_core::model::Message::default()
         }],
         ..Request::default()
     };
@@ -129,9 +129,9 @@ fn egress_guard_redacts_json_strings_and_preserves_valid_json() {
     let token = candidate();
     let request = Request {
         system_prompt: format!("API_KEY={token}"),
-        messages: vec![crate::model::Message {
-            role: crate::model::Role::Assistant,
-            blocks: vec![crate::model::Block {
+        messages: vec![otto_core::model::Message {
+            role: otto_core::model::Role::Assistant,
+            blocks: vec![otto_core::model::Block {
                 block_type: BlockType::ToolCall,
                 tool_name: "echo".into(),
                 tool_call_id: "call-1".into(),
@@ -139,9 +139,9 @@ fn egress_guard_redacts_json_strings_and_preserves_valid_json() {
                     RawValue::from_string(format!(r#"{{"{token}":{{"api_key":"{token}"}}}}"#))
                         .expect("valid JSON"),
                 ),
-                ..crate::model::Block::default()
+                ..otto_core::model::Block::default()
             }],
-            ..crate::model::Message::default()
+            ..otto_core::model::Message::default()
         }],
         ..Request::default()
     };
@@ -166,9 +166,9 @@ fn egress_guard_redacts_json_strings_and_preserves_valid_json() {
 fn egress_guard_associates_json_sensitive_keys_with_their_values() {
     let candidate = "abcdefgh";
     let request = Request {
-        messages: vec![crate::model::Message {
-            role: crate::model::Role::Assistant,
-            blocks: vec![crate::model::Block {
+        messages: vec![otto_core::model::Message {
+            role: otto_core::model::Role::Assistant,
+            blocks: vec![otto_core::model::Block {
                 block_type: BlockType::ToolCall,
                 arguments: Some(
                     RawValue::from_string(format!(
@@ -176,9 +176,9 @@ fn egress_guard_associates_json_sensitive_keys_with_their_values() {
                     ))
                     .expect("valid JSON"),
                 ),
-                ..crate::model::Block::default()
+                ..otto_core::model::Block::default()
             }],
-            ..crate::model::Message::default()
+            ..otto_core::model::Message::default()
         }],
         ..Request::default()
     };
@@ -226,15 +226,15 @@ fn egress_guard_removes_known_exact_secret_and_blocks_incomplete_redactor() {
 fn egress_guard_refuses_protected_image_and_tool_definition_fields() {
     let token = candidate();
     let image_request = Request {
-        messages: vec![crate::model::Message {
-            role: crate::model::Role::User,
-            blocks: vec![crate::model::Block {
+        messages: vec![otto_core::model::Message {
+            role: otto_core::model::Role::User,
+            blocks: vec![otto_core::model::Block {
                 block_type: BlockType::Image,
                 data: token.clone(),
                 mime_type: "image/png".into(),
-                ..crate::model::Block::default()
+                ..otto_core::model::Block::default()
             }],
-            ..crate::model::Message::default()
+            ..otto_core::model::Message::default()
         }],
         ..Request::default()
     };
@@ -243,7 +243,7 @@ fn egress_guard_refuses_protected_image_and_tool_definition_fields() {
         Err(AgentError::ProviderEgressSecret)
     ));
     let tool_request = Request {
-        tools: vec![crate::model::ToolDefinition {
+        tools: vec![otto_core::model::ToolDefinition {
             name: "echo".into(),
             description: format!("TOKEN={token}"),
             parameters: None,
@@ -263,7 +263,7 @@ fn egress_guard_refuses_protected_image_and_tool_definition_fields() {
         Err(AgentError::ProviderEgressSecret)
     ));
     let schema_request = Request {
-        tools: vec![crate::model::ToolDefinition {
+        tools: vec![otto_core::model::ToolDefinition {
             name: "echo".into(),
             description: "safe".into(),
             parameters: Some(

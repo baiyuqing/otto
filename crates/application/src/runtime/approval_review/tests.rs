@@ -5,7 +5,7 @@ use otto_core::operation::OperationControl;
 use otto_core::provider::{
     Provider, ProviderSettlement, Request as ProviderRequest, Response, StreamSink,
 };
-use otto_core::redactor::Redactor;
+use otto_redact::redactor::Redactor;
 use otto_tool::registry::Registry;
 use std::sync::{Arc, Mutex};
 

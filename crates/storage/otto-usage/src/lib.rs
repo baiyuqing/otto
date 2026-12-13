@@ -272,7 +272,7 @@ impl Collector {
         Self::from_sink(sink, context)
     }
 
-    pub(crate) fn from_sink(sink: Arc<dyn Sink>, context: Context) -> Self {
+    pub fn from_sink(sink: Arc<dyn Sink>, context: Context) -> Self {
         Self { sink, context }
     }
 
@@ -332,7 +332,7 @@ impl Collector {
     }
 }
 
-pub(crate) fn disposition_name(value: otto_core::model::OperationDisposition) -> &'static str {
+pub fn disposition_name(value: otto_core::model::OperationDisposition) -> &'static str {
     use otto_core::model::OperationDisposition::*;
     match value {
         Succeeded => "succeeded",
@@ -343,7 +343,7 @@ pub(crate) fn disposition_name(value: otto_core::model::OperationDisposition) ->
     }
 }
 
-pub(crate) fn effect_certainty_name(value: otto_core::model::EffectCertainty) -> &'static str {
+pub fn effect_certainty_name(value: otto_core::model::EffectCertainty) -> &'static str {
     use otto_core::model::EffectCertainty::*;
     match value {
         NotStarted => "not_started",
@@ -353,7 +353,7 @@ pub(crate) fn effect_certainty_name(value: otto_core::model::EffectCertainty) ->
     }
 }
 
-pub(crate) fn stop_reason_name(value: otto_core::model::OperationStopReason) -> &'static str {
+pub fn stop_reason_name(value: otto_core::model::OperationStopReason) -> &'static str {
     use otto_core::model::OperationStopReason::*;
     match value {
         UserCancellation => "user_cancellation",

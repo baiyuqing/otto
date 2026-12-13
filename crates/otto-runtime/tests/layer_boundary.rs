@@ -21,7 +21,7 @@ use source_scan::{non_test, sources};
 
 /// The layers, lowest first, with the top-level modules of each.
 const LAYERS: &[(&str, &[&str])] = &[
-    ("persistence", &["usage", "random", "deadline"]),
+    ("persistence", &["random", "deadline"]),
     ("orchestration", &["subagent", "schedule", "delivery"]),
     ("assembly", &["runtime"]),
     ("application", &["app"]),
@@ -361,8 +361,8 @@ fn a_same_layer_cycle_is_a_violation_and_a_one_way_edge_is_not() {
         .collect();
     assert_eq!(violations(&cycle).len(), 2);
     let upward: BTreeMap<_, _> = [
-        edge("usage", "app"),
-        edge("app", "usage"),
+        edge("random", "app"),
+        edge("app", "random"),
         edge("app", "fixtures"),
     ]
     .into_iter()
@@ -372,7 +372,7 @@ fn a_same_layer_cycle_is_a_violation_and_a_one_way_edge_is_not() {
         keys,
         vec![
             ("app".to_string(), "fixtures".to_string()),
-            ("usage".to_string(), "app".to_string())
+            ("random".to_string(), "app".to_string())
         ]
     );
 }

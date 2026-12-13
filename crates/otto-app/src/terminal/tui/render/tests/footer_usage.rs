@@ -1,7 +1,7 @@
 //! Cumulative usage stays visible independently of current context and width.
 use super::*;
 use otto_core::model::Usage;
-use otto_runtime::usage::{RecordedUsage, TokenPair};
+use otto_usage::{RecordedUsage, TokenPair};
 
 #[tokio::test]
 async fn usage_and_cache_use_one_wide_row_or_two_narrow_rows() {

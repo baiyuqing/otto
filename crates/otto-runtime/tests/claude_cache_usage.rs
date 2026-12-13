@@ -12,7 +12,7 @@ use otto_core::model::{Block, Message, Role, ToolDefinition, Usage};
 use otto_core::provider::{Provider, Request};
 use otto_faults::http;
 use otto_provider::claude::Client;
-use otto_runtime::usage::{Collector, Context, Store};
+use otto_usage::{Collector, Context, Store};
 use tokio_util::sync::CancellationToken;
 
 fn request() -> Request {

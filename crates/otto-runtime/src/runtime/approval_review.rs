@@ -18,7 +18,7 @@ const REVIEW_TIMEOUT: Duration = Duration::from_secs(30);
 /// Owns an independent provider snapshot and no live runner or session locks.
 pub(crate) struct SessionReviewer<T> {
     agent: Agent<ProviderClient, T, SharedSession>,
-    usage: Option<crate::usage::Collector>,
+    usage: Option<otto_usage::Collector>,
 }
 
 impl<T> SessionReviewer<T> {
@@ -26,7 +26,7 @@ impl<T> SessionReviewer<T> {
         Self { agent, usage: None }
     }
 
-    pub fn with_usage(mut self, usage: Option<crate::usage::Collector>) -> Self {
+    pub fn with_usage(mut self, usage: Option<otto_usage::Collector>) -> Self {
         self.usage = usage;
         self
     }

@@ -185,7 +185,7 @@ pub struct Info {
     pub thinking: String,
     pub usage: Usage,
     pub usage_present: bool,
-    pub recorded_usage: Option<crate::usage::RecordedUsage>,
+    pub recorded_usage: Option<otto_usage::RecordedUsage>,
     pub context_window: i64,
     pub context_input_tokens: i64,
     pub context_input_tokens_present: bool,

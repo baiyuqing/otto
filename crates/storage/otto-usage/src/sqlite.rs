@@ -105,7 +105,7 @@ impl Store {
         Self::from_connection(connection)
     }
 
-    pub(crate) fn from_connection(connection: Connection) -> Result<Self> {
+    pub fn from_connection(connection: Connection) -> Result<Self> {
         connection
             .busy_timeout(Duration::from_secs(5))
             .map_err(|_| Error)?;
@@ -115,8 +115,8 @@ impl Store {
         Self::initialize(connection)
     }
 
-    #[cfg(test)]
-    pub(crate) fn open_in_memory() -> Result<Self> {
+    #[cfg(any(test, feature = "test-support"))]
+    pub fn open_in_memory() -> Result<Self> {
         Self::initialize(Connection::open_in_memory().map_err(|_| Error)?)
     }
 

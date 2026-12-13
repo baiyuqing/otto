@@ -281,7 +281,7 @@ async fn a_memory_session_carries_its_header_and_name() {
 fn usage_collector_is_bound_to_the_runtime_and_session() {
     let dir = tempfile::tempdir().expect("temp dir");
     let mut builder = builder(dir.path());
-    let store = Arc::new(crate::usage::Store::open_in_memory().expect("usage store"));
+    let store = Arc::new(otto_usage::Store::open_in_memory().expect("usage store"));
     builder.shared_mut().usage = Some(store.clone());
     let runtime = runtime();
     let session = SharedSession::memory(Header {

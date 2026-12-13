@@ -226,10 +226,7 @@ impl Factory for ServeFactory {
         Some((executor, environment))
     }
 
-    fn usage_summary(
-        &self,
-        session_id: Option<&str>,
-    ) -> Result<otto_runtime::usage::Summary, String> {
+    fn usage_summary(&self, session_id: Option<&str>) -> Result<otto_usage::Summary, String> {
         self.builder().usage_summary(session_id)
     }
 
@@ -237,7 +234,7 @@ impl Factory for ServeFactory {
         &self,
         days: u16,
         session_id: Option<&str>,
-    ) -> Result<otto_runtime::usage::Analysis, String> {
+    ) -> Result<otto_usage::Analysis, String> {
         self.builder().usage_analysis(days, session_id)
     }
 

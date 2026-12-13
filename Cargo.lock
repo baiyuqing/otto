@@ -2005,6 +2005,7 @@ dependencies = [
  "otto-session",
  "otto-storage",
  "otto-tool",
+ "otto-usage",
  "pulldown-cmark",
  "ratatui",
  "rcgen",
@@ -2176,6 +2177,7 @@ dependencies = [
  "otto-sandbox",
  "otto-serve-protocol",
  "otto-session",
+ "otto-usage",
  "reqwest",
  "serde",
  "serde_json",
@@ -2210,6 +2212,7 @@ dependencies = [
  "otto-serve-protocol",
  "otto-session",
  "otto-tool",
+ "otto-usage",
  "rcgen",
  "serde",
  "serde_json",
@@ -2337,6 +2340,7 @@ dependencies = [
  "otto-session",
  "otto-storage",
  "otto-tool",
+ "otto-usage",
  "regex",
  "reqwest",
  "serde",
@@ -2449,6 +2453,18 @@ dependencies = [
  "tokio",
  "tokio-util",
  "url",
+]
+
+[[package]]
+name = "otto-usage"
+version = "0.5.0"
+dependencies = [
+ "chrono",
+ "otto-agent",
+ "otto-core",
+ "otto-storage",
+ "serde",
+ "tempfile",
 ]
 
 [[package]]

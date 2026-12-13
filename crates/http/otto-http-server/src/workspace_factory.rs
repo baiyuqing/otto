@@ -73,18 +73,15 @@ pub trait Factory: Send + Sync {
         Vec::new()
     }
     /// Persisted provider token usage, optionally scoped to one session.
-    fn usage_summary(
-        &self,
-        _session_id: Option<&str>,
-    ) -> Result<otto_runtime::usage::Summary, String> {
-        Ok(otto_runtime::usage::Summary::default())
+    fn usage_summary(&self, _session_id: Option<&str>) -> Result<otto_usage::Summary, String> {
+        Ok(otto_usage::Summary::default())
     }
     fn usage_analysis(
         &self,
         days: u16,
         _session_id: Option<&str>,
-    ) -> Result<otto_runtime::usage::Analysis, String> {
-        otto_runtime::usage::Analysis::empty(days).map_err(|error| error.to_string())
+    ) -> Result<otto_usage::Analysis, String> {
+        otto_usage::Analysis::empty(days).map_err(|error| error.to_string())
     }
     /// Sub-agent task rows from `tasks.db`, across every otto process on the
     /// machine. An empty result when no recorder is wired.

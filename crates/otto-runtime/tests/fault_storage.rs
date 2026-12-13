@@ -208,9 +208,9 @@ fn usage(factory: &SqlRepositories, address: &str) -> Option<Handle> {
     let store = factory.usage(Path::new(address)).ok()?;
     Some(Handle {
         write: Box::new(move |_| {
-            let record = otto_runtime::usage::UsageRecord {
+            let record = otto_usage::UsageRecord {
                 occurred_at: chrono::Utc::now().to_rfc3339(),
-                context: otto_runtime::usage::Context {
+                context: otto_usage::Context {
                     session_id: "memory:contract".into(),
                     ..Default::default()
                 },

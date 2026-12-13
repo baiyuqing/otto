@@ -68,14 +68,14 @@ async fn child_provider_usage_reaches_the_shared_collector() {
             },
         )],
     );
-    let store = Arc::new(crate::usage::Store::open_in_memory().expect("usage store"));
+    let store = Arc::new(otto_usage::Store::open_in_memory().expect("usage store"));
     let tasks = Arc::new(Tasks::new());
     let mut config = test_config(&provider, &tasks, Vec::new());
-    config.usage = Some(crate::usage::Collector::new(
+    config.usage = Some(otto_usage::Collector::new(
         Arc::clone(&store),
-        crate::usage::Context {
+        otto_usage::Context {
             session_id: "parent".into(),
-            ..crate::usage::Context::default()
+            ..otto_usage::Context::default()
         },
     ));
     let (runner, _) = runner(config);

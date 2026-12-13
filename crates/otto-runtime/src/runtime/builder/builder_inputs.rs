@@ -3,10 +3,10 @@
 use super::*;
 
 impl Builder {
-    pub fn usage_summary(&self, session_id: Option<&str>) -> Result<crate::usage::Summary, String> {
+    pub fn usage_summary(&self, session_id: Option<&str>) -> Result<otto_usage::Summary, String> {
         match &self.usage {
             Some(store) => store.summary(session_id).map_err(|error| error.to_string()),
-            None => Ok(crate::usage::Summary::default()),
+            None => Ok(otto_usage::Summary::default()),
         }
     }
 
@@ -14,12 +14,12 @@ impl Builder {
         &self,
         days: u16,
         session_id: Option<&str>,
-    ) -> Result<crate::usage::Analysis, String> {
+    ) -> Result<otto_usage::Analysis, String> {
         match &self.usage {
             Some(store) => store
                 .daily(days, session_id)
                 .map_err(|error| error.to_string()),
-            None => crate::usage::Analysis::empty(days).map_err(|error| error.to_string()),
+            None => otto_usage::Analysis::empty(days).map_err(|error| error.to_string()),
         }
     }
 
@@ -62,12 +62,12 @@ impl Builder {
         &self,
         session: &SharedSession,
         runtime: &Runtime,
-    ) -> Option<crate::usage::Collector> {
+    ) -> Option<otto_usage::Collector> {
         self.usage.as_ref().map(|store| {
             let header = session.header();
-            crate::usage::Collector::from_sink(
-                Arc::clone(store) as Arc<dyn crate::usage::Sink>,
-                crate::usage::Context {
+            otto_usage::Collector::from_sink(
+                Arc::clone(store) as Arc<dyn otto_usage::Sink>,
+                otto_usage::Context {
                     workspace: header.workspace,
                     session_id: header.id,
                     provider: runtime.provider_name.clone(),

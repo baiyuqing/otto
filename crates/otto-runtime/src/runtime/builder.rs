@@ -240,7 +240,7 @@ pub struct Runner {
     headless: bool,
     system_prompt: String,
     definitions: Vec<ToolDefinition>,
-    usage: Option<crate::usage::Collector>,
+    usage: Option<otto_usage::Collector>,
     logger: Arc<otto_log::Logger>,
     /// The sub-agent executor.
     pub(crate) subagents: Option<Arc<crate::subagent::runner::Runner>>,
@@ -319,7 +319,7 @@ pub struct Shared {
     pub auth_credentials_loaded: bool,
     /// Process-wide append-only token usage storage. `None` keeps usage
     /// collection from affecting an otherwise usable runtime.
-    pub usage: Option<Arc<dyn crate::usage::repository::UsageRepository>>,
+    pub usage: Option<Arc<dyn otto_usage::repository::UsageRepository>>,
     /// Process-wide sub-agent task recorder (`~/.otto/tasks.db`). `None` keeps
     /// `Builder::session_resources` from recording task history, matching today's
     /// behaviour; `Builder::session_resources` injects it into every `Tasks` registry it

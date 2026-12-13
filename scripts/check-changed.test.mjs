@@ -216,7 +216,7 @@ test('every tests/*.rs file of the lib crates maps to --test <name>', () => {
   let seen = 0;
   for (const crate of [
     'otto-runtime', 'otto-config-store', 'otto-approval', 'otto-tool', 'otto-mcp', 'otto-extension', 'otto-fs', 'otto-process', 'otto-sandbox', 'otto-provider',
-    'otto-http-transport', 'otto-log', 'otto-herdr', 'otto-storage', 'otto-faults',
+    'otto-http-transport', 'otto-log', 'otto-herdr', 'otto-storage', 'otto-usage', 'otto-faults',
     'otto-session', 'otto-http-server', 'otto-acp', 'otto-app',
   ]) {
     const member = members.find((m) => m.split('/').at(-1) === crate);

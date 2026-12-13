@@ -4,10 +4,10 @@ use std::sync::Arc;
 
 use crate::schedule::ScheduleStore;
 use crate::subagent::record::TaskRepository;
-use crate::usage::repository::UsageRepository;
 use otto_approval::repository::ApprovalStore;
 use otto_session::SessionRepository;
 use otto_storage::{Connection, OpenOptions, OpenPolicy, SqlDriver};
+use otto_usage::repository::UsageRepository;
 
 /// Opens the current repository schemas through one `SqlDriver`.
 pub struct SqlRepositories {
@@ -45,9 +45,9 @@ impl SqlRepositories {
             crate::schedule::sqlite::SqliteScheduleStore::from_connection(connection)?,
         ))
     }
-    pub fn usage(&self, path: &Path) -> crate::usage::Result<Arc<dyn UsageRepository>> {
-        let connection = self.connection(path).map_err(|_| crate::usage::Error)?;
-        Ok(Arc::new(crate::usage::Store::from_connection(connection)?))
+    pub fn usage(&self, path: &Path) -> otto_usage::Result<Arc<dyn UsageRepository>> {
+        let connection = self.connection(path).map_err(|_| otto_usage::Error)?;
+        Ok(Arc::new(otto_usage::Store::from_connection(connection)?))
     }
     pub fn tasks(&self, path: &Path) -> crate::subagent::record::Result<Arc<dyn TaskRepository>> {
         let connection = self
@@ -104,7 +104,7 @@ impl Storage {
     pub fn schedule(&self, path: &Path) -> crate::schedule::Result<Arc<dyn ScheduleStore>> {
         self.repositories.schedule(path)
     }
-    pub fn usage(&self, path: &Path) -> crate::usage::Result<Arc<dyn UsageRepository>> {
+    pub fn usage(&self, path: &Path) -> otto_usage::Result<Arc<dyn UsageRepository>> {
         self.repositories.usage(path)
     }
     pub fn tasks(&self, path: &Path) -> crate::subagent::record::Result<Arc<dyn TaskRepository>> {

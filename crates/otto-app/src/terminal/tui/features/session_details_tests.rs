@@ -105,7 +105,7 @@ fn session_popup_is_client_local_for_both_local_and_attached_sessions() {
 
 #[test]
 fn session_details_preserve_recorded_scopes_and_honest_cache_completeness() {
-    use otto_runtime::usage::{RecordedUsage, TokenPair};
+    use otto_usage::{RecordedUsage, TokenPair};
     let mut info = Info {
         recorded_usage: Some(RecordedUsage {
             main: TokenPair {

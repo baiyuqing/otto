@@ -643,17 +643,17 @@ pub(super) fn log_runtime_event(logger: &otto_log::Logger, session: &SharedSessi
                 ("status", status.name().into()),
                 (
                     "disposition",
-                    crate::usage::disposition_name(outcome.disposition).into(),
+                    otto_usage::disposition_name(outcome.disposition).into(),
                 ),
                 (
                     "effect_certainty",
-                    crate::usage::effect_certainty_name(outcome.effect_certainty).into(),
+                    otto_usage::effect_certainty_name(outcome.effect_certainty).into(),
                 ),
                 (
                     "stop_reason",
                     outcome
                         .stop_reason
-                        .map(crate::usage::stop_reason_name)
+                        .map(otto_usage::stop_reason_name)
                         .unwrap_or_default()
                         .into(),
                 ),

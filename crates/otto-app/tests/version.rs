@@ -112,6 +112,7 @@ fn release_version_is_consistent_across_files() {
         "otto-log",
         "otto-herdr",
         "otto-storage",
+        "otto-usage",
         "otto-faults",
         "otto-session",
         "otto-serve-protocol",

@@ -52,7 +52,7 @@ pub(super) struct SessionWire {
     context_window: i64,
     usage: Usage,
     #[serde(skip_serializing_if = "Option::is_none")]
-    recorded_usage: Option<otto_runtime::usage::RecordedUsage>,
+    recorded_usage: Option<otto_usage::RecordedUsage>,
     context_input_tokens: i64,
     sandbox: SandboxWire,
     /// True for AUTO and YOLO; `approval_mode` distinguishes them.

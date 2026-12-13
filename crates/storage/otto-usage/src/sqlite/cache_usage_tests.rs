@@ -1,5 +1,5 @@
 use super::*;
-use crate::usage::Context;
+use crate::Context;
 
 fn report(written: Option<i64>, one_hour: Option<i64>) -> UsageRecord {
     UsageRecord {

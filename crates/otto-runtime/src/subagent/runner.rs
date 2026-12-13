@@ -225,7 +225,7 @@ pub struct Config {
     /// 16384.
     pub max_output_bytes: usize,
     /// The parent session's usage collector. Each child binds its task id.
-    pub usage: Option<crate::usage::Collector>,
+    pub usage: Option<otto_usage::Collector>,
     /// Builds a persisted transcript for each [`Runner::start`] child. `None`
     /// keeps every child in memory.
     pub child_session: Option<ChildSession>,

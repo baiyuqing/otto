@@ -21,8 +21,9 @@ fault-injection = ["dep:otto-faults"]
 # (`Lease::for_test`, `Store::hold_state_for_test`), of `otto-sandbox`
 # (`seatbelt::driver::skip_seatbelt_test`, `control::FakeSandbox`), of
 # `otto-config-store` (`layered::set_trust`), of `otto-tool` (`testutil`) and of
-# `otto-mcp` (`test_support`) and of `otto-extension` (`plugin_package`).
-test-support = ["fault-injection", "otto-session/test-support", "otto-sandbox/test-support", "otto-provider/test-support", "otto-config-store/test-support", "otto-tool/test-support", "otto-mcp/test-support", "otto-extension/test-support"]
+# `otto-mcp` (`test_support`), of `otto-extension` (`plugin_package`) and of
+# `otto-usage` (`Store::open_in_memory`).
+test-support = ["fault-injection", "otto-session/test-support", "otto-sandbox/test-support", "otto-provider/test-support", "otto-config-store/test-support", "otto-tool/test-support", "otto-mcp/test-support", "otto-extension/test-support", "otto-usage/test-support"]
 
 [dependencies]
 otto-agent.workspace = true
@@ -43,6 +44,7 @@ getrandom.workspace = true
 otto-sandbox.workspace = true
 otto-provider.workspace = true
 otto-session.workspace = true
+otto-usage.workspace = true
 otto-storage.workspace = true
 # Test support; linked only through the `fault-injection` feature.
 otto-faults = { workspace = true, optional = true }

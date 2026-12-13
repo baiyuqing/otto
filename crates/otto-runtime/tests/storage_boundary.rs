@@ -24,11 +24,12 @@ const DOMAIN_MODULES: &[&str] = &[
 
 /// The directory of a domain module: `src/<module>` in this crate, or the
 /// `src` directory of the crate that holds the domain (`otto-approval`,
-/// `otto-extension` for `memory` and `skill`).
+/// `otto-usage`, `otto-extension` for `memory` and `skill`).
 fn domain_dir(module: &str) -> PathBuf {
     let manifest = Path::new(env!("CARGO_MANIFEST_DIR"));
     match module {
         "approval" => manifest.join("../services/otto-approval/src"),
+        "usage" => manifest.join("../storage/otto-usage/src"),
         "memory" | "skill" => manifest.join("../adapters/otto-extension/src").join(module),
         _ => manifest.join("src").join(module),
     }
@@ -146,6 +147,7 @@ fn repository_sources() -> Vec<PathBuf> {
 fn is_domain_mod(path: &Path) -> bool {
     path.file_name().and_then(|name| name.to_str()) == Some("mod.rs")
         || path == domain_dir("approval").join("lib.rs")
+        || path == domain_dir("usage").join("lib.rs")
 }
 
 fn is_named_legacy_facade(path: &Path) -> bool {
@@ -376,7 +378,7 @@ fn fixtures_prove_forbidden_edges_are_detected() {
         .is_empty()
     );
     let src = Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
-    let usage_store = src.join("usage/sqlite.rs");
+    let usage_store = domain_dir("usage").join("sqlite.rs");
     let usage_sql = "use otto_storage::drivers::sqlite::SqliteDriver;\nconst SQL: &str = \"SELECT * FROM usage_events\";";
     assert!(domain_violations(&usage_store, usage_sql).is_empty());
     assert!(!domain_violations(&usage_store, "use rusqlite::Connection;").is_empty());
@@ -393,11 +395,13 @@ fn fixtures_prove_forbidden_edges_are_detected() {
         "schedule/sqlite/tests/claims_and_backoff.rs",
         "schedule/sqlite/claims.rs",
         "subagent/sqlite.rs",
-        "usage/sqlite/events.rs",
     ] {
         assert!(is_domain_repository(&src.join(repository)), "{repository}");
         assert!(domain_violations(&src.join(repository), usage_sql).is_empty());
     }
+    assert!(is_domain_repository(
+        &domain_dir("usage").join("sqlite/events.rs")
+    ));
     for other in ["service.rs", "lib.rs"] {
         assert!(!is_domain_repository(&approval.join(other)), "{other}");
     }
@@ -420,7 +424,7 @@ fn fixtures_prove_forbidden_edges_are_detected() {
         )
         .is_empty()
     );
-    let usage_other = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/usage/mod.rs");
+    let usage_other = domain_dir("usage").join("lib.rs");
     assert!(
         domain_violations(
             &usage_other,

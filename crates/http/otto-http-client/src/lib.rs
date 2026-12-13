@@ -332,7 +332,7 @@ struct SessionWire {
     #[serde(default)]
     usage: Usage,
     #[serde(default)]
-    recorded_usage: Option<otto_runtime::usage::RecordedUsage>,
+    recorded_usage: Option<otto_usage::RecordedUsage>,
     #[serde(default)]
     context_input_tokens: i64,
     #[serde(default)]

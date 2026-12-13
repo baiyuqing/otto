@@ -175,7 +175,7 @@ fn a_measured_task_notification_keeps_the_cache_share() {
 
 #[test]
 fn ledger_snapshot_is_authoritative_before_and_after_a_child_notification() {
-    use otto_runtime::usage::{RecordedUsage, TokenPair};
+    use otto_usage::{RecordedUsage, TokenPair};
     let (mut app, _) = app();
     app.start_turn();
     let snapshot = RecordedUsage {

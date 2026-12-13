@@ -21,7 +21,7 @@ const SESSION_CRATE = /^crates\/(?:[^/]+\/)*otto-session\//;
 // filter would miss them, and any change there selects the full test run.
 const LIB_CRATES = [
   'otto-runtime', 'otto-config-store', 'otto-approval', 'otto-tool', 'otto-mcp', 'otto-extension', 'otto-fs', 'otto-process', 'otto-sandbox', 'otto-provider',
-  'otto-http-transport', 'otto-log', 'otto-herdr', 'otto-storage', 'otto-faults',
+  'otto-http-transport', 'otto-log', 'otto-herdr', 'otto-storage', 'otto-usage', 'otto-faults',
   'otto-session', 'otto-http-server', 'otto-acp', 'otto-app',
 ];
 const MODULE_PATH = new RegExp(`^crates/(?:[^/]+/)*(?:${LIB_CRATES.join('|')})/src/([^/.]+)(?:/|\\.rs$)`);

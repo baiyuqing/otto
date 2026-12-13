@@ -54,6 +54,12 @@ See the [user manual](docs/user-manual.md) for current behavior and the
     before the ACP library reads it. The library closes its connection when its
     reader gets 1024 notifications ahead of its handler, and a replay of
     thousands of updates could do that even though the connector ignores them.
+  - A permission request that arrives while another is pending now waits for
+    its turn. Before, the connector answered it `reject_once` at once and told
+    the chat nothing. The cards appear one at a time in arrival order. `/stop`
+    cancels all of them, and a request that Otto withdraws while waiting never
+    gets a card. See the
+    [chat connector](docs/manual/chat-connector.md#permission-requests).
   - The lines that `otto acp` writes to stderr are logged at debug level, not
     info, so they are not in the connector log by default. They can hold paths
     and prompt fragments. The last 20 lines are still logged at warn level when

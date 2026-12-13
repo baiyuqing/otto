@@ -34,7 +34,8 @@ type chat struct {
 	sid                string
 	taskGeneration     uint64
 	controlTask        *controlTask
-	perm               *permission
+	perm               *permission   // the permission request that is shown and decides /allow, /deny and its buttons
+	permQueue          []*permission // requests that arrived while perm was pending, in arrival order, not shown yet
 	reply              strings.Builder
 	brk                bool // a tool call followed text; the next text starts a paragraph
 	manageMu           sync.Mutex
@@ -58,6 +59,9 @@ type controlItem struct {
 type permission struct {
 	id      string
 	decided chan decision // buffered 1
+	// shown is closed when a request that waited behind another becomes the
+	// chat's shown request (c.perm).
+	shown chan struct{}
 	// always is true when /allow selects an allow_always option, which
 	// persists the approval.
 	always bool

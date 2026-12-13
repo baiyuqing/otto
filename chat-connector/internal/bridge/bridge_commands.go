@@ -37,8 +37,11 @@ func (c *chat) cmdStop(m Message) {
 	sid := c.sid
 	if c.perm != nil {
 		c.perm.decided <- cancel
-		c.perm = nil
 	}
+	for _, queued := range c.permQueue {
+		queued.decided <- cancel
+	}
+	c.perm, c.permQueue = nil, nil
 	c.mu.Unlock()
 	// The running turn replies "Stopped." when the prompt returns
 	// cancelled. ponytail: a cancel that reaches the agent before its
@@ -105,6 +108,31 @@ func (c *chat) pendingPermission(id string) bool {
 	return c.perm != nil && c.perm.id == id
 }
 
+// advancePermLocked ends the shown permission request: the oldest queued
+// request, if any, becomes the shown one and its askPermission goroutine
+// posts the card. c.mu is held.
+func (c *chat) advancePermLocked() {
+	c.perm = nil
+	if len(c.permQueue) == 0 {
+		return
+	}
+	c.perm = c.permQueue[0]
+	c.permQueue = c.permQueue[1:]
+	close(c.perm.shown)
+}
+
+// dequeuePermLocked removes perm from the queue and reports whether it was
+// there. c.mu is held.
+func (c *chat) dequeuePermLocked(perm *permission) bool {
+	for i, queued := range c.permQueue {
+		if queued == perm {
+			c.permQueue = append(c.permQueue[:i], c.permQueue[i+1:]...)
+			return true
+		}
+	}
+	return false
+}
+
 func (c *chat) cmdDecide(m Message, ok bool) {
 	c.mu.Lock()
 	perm := c.perm
@@ -113,7 +141,9 @@ func (c *chat) cmdDecide(m Message, ok bool) {
 		c.notify("", "This approval request is no longer pending.")
 		return
 	}
-	c.perm = nil
+	if perm != nil {
+		c.advancePermLocked()
+	}
 	c.mu.Unlock()
 	if perm == nil {
 		c.notify(m.MessageID, "No pending request.")
@@ -157,19 +187,48 @@ func (c *chat) askPermission(ctx context.Context, req acp.RequestPermissionReque
 		slog.Warn("permission request lacks allow or reject_once option", "chat", c.key)
 		return cancelled
 	}
-	c.mu.Lock()
-	if c.perm != nil {
-		c.mu.Unlock()
-		return acp.RequestPermissionResponse{Outcome: acp.NewRequestPermissionOutcomeSelected(denyID)}
-	}
 	var nonce [16]byte
 	if _, err := rand.Read(nonce[:]); err != nil {
-		c.mu.Unlock()
 		return cancelled
 	}
-	perm := &permission{id: hex.EncodeToString(nonce[:]), decided: make(chan decision, 1), always: always}
-	c.perm = perm
-	c.mu.Unlock()
+	perm := &permission{id: hex.EncodeToString(nonce[:]), decided: make(chan decision, 1), shown: make(chan struct{}), always: always}
+	c.mu.Lock()
+	if c.perm != nil {
+		// Another request is pending: wait for it to be decided, cancelled
+		// or answered elsewhere. A request whose context ends while it waits
+		// is removed and never gets a card. /stop cancels it too.
+		c.permQueue = append(c.permQueue, perm)
+		c.mu.Unlock()
+		select {
+		case <-perm.shown:
+		case <-perm.decided:
+			return cancelled
+		case <-ctx.Done():
+			c.mu.Lock()
+			if c.dequeuePermLocked(perm) {
+				c.mu.Unlock()
+				return cancelled
+			}
+			c.mu.Unlock()
+			select {
+			case <-perm.shown:
+			default:
+				return cancelled // /stop took it
+			}
+		}
+		if ctx.Err() != nil {
+			// Shown at the moment its context ended: no card.
+			c.mu.Lock()
+			if c.perm == perm {
+				c.advancePermLocked()
+			}
+			c.mu.Unlock()
+			return cancelled
+		}
+	} else {
+		c.perm = perm
+		c.mu.Unlock()
+	}
 
 	title := "(unnamed tool call)"
 	if req.ToolCall.Title != nil {
@@ -223,7 +282,7 @@ func (c *chat) askPermission(ctx context.Context, req acp.RequestPermissionReque
 	c.mu.Lock()
 	taken := c.perm != perm
 	if !taken {
-		c.perm = nil
+		c.advancePermLocked()
 	}
 	c.mu.Unlock()
 	if taken {

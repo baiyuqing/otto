@@ -18,6 +18,11 @@
 //	permcancel:<title>
 //	             like perm:, but the agent cancels its permission request
 //	             after 200 ms, which sends $/cancel_request
+//	permpair:<a>|<b>[|cancelb]
+//	             requests permission for tool calls titled <a> and <b>
+//	             concurrently, b only after Release, and logs
+//	             permpair:<title>:<outcome> for each; with cancelb the agent
+//	             cancels request b 200 ms after sending it
 //	flood:<n>    sends n reply chunks "0,", "1,", ... without pausing, then ends
 //	floodperm:<n>:<title>
 //	             sends n chunks as flood: does, then requests permission for a
@@ -415,6 +420,54 @@ func (a *agent) Prompt(ctx context.Context, p acp.PromptRequest) (acp.PromptResp
 			return acp.PromptResponse{StopReason: acp.StopReasonCancelled}, nil
 		}
 		a.chunk(ctx, p.SessionId, "outcome="+outcome)
+	case strings.HasPrefix(text, "permpair:"):
+		parts := strings.Split(strings.TrimPrefix(text, "permpair:"), "|")
+		if len(parts) < 2 {
+			return end, errors.New("permpair needs two titles")
+		}
+		request := func(reqCtx context.Context, title string) {
+			resp, err := a.conn.Load().RequestPermission(reqCtx, acp.RequestPermissionRequest{
+				SessionId: p.SessionId,
+				ToolCall:  acp.ToolCallUpdate{ToolCallId: acp.ToolCallId("t-" + title), Title: &title},
+				Options: []acp.PermissionOption{
+					{Kind: acp.PermissionOptionKindAllowOnce, Name: "Allow once", OptionId: "allow_once"},
+					{Kind: acp.PermissionOptionKindRejectOnce, Name: "Deny", OptionId: "reject_once"},
+				},
+			})
+			outcome := "cancelled"
+			if err == nil && resp.Outcome.Selected != nil {
+				outcome = string(resp.Outcome.Selected.OptionId)
+			}
+			a.log("permpair:%s:%s", title, outcome)
+		}
+		var wg sync.WaitGroup
+		wg.Add(2)
+		go func() {
+			defer wg.Done()
+			request(ctx, parts[0])
+		}()
+		go func() {
+			defer wg.Done()
+			for {
+				if _, err := os.Stat(a.dir + "/release"); err == nil {
+					break
+				}
+				select {
+				case <-time.After(5 * time.Millisecond):
+				case <-cancelled:
+					return
+				}
+			}
+			reqCtx := ctx
+			if len(parts) > 2 && parts[2] == "cancelb" {
+				var stop context.CancelFunc
+				reqCtx, stop = context.WithCancel(ctx)
+				defer stop()
+				time.AfterFunc(200*time.Millisecond, stop)
+			}
+			request(reqCtx, parts[1])
+		}()
+		wg.Wait()
 	case strings.HasPrefix(text, "flood:"):
 		n, _ := strconv.Atoi(strings.TrimPrefix(text, "flood:"))
 		for i := 0; i < n; i++ {

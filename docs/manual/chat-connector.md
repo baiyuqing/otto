@@ -385,7 +385,16 @@ approval is permanent." and names that option's title, the allow button is
 labelled **Allow always**, and the final status reads "Approved (always)."
 The connector never picks `allow_always` when `allow_once` is offered.
 If sending the card fails, it falls back to text commands. `/stop`
-cancels it. With no answer after 10 minutes the request is denied and the
+cancels it and any request waiting behind it.
+
+When Otto sends a second request while one is pending, the second one waits.
+Its card appears when the first is decided, expired, cancelled or answered
+elsewhere. Requests are shown in the order they arrived, one at a time per
+chat. Only the shown card accepts `/allow`, `/deny` and its buttons, and a
+`/allow <id>` with the id of a request that is still waiting does not decide it. A
+waiting request that Otto withdraws never gets a card and gets no notice. The
+10-minute timeout starts when a request's card is shown. With no answer after
+10 minutes the request is denied and the
 chat gets "Permission request timed out; denied." `/allow` or `/deny` with
 no pending request gets "No pending request."
 

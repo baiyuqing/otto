@@ -15,7 +15,7 @@ impl SessionState {
 
 impl SharedSession {
     pub fn new(handle: Arc<dyn SessionHandle>) -> Self {
-        crate::failover::ownership::register_writer_session(&handle);
+        otto_session::failover::ownership::register_writer_session(&handle);
         Self(Arc::new(SessionState::new(handle)))
     }
 

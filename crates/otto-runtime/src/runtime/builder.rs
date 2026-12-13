@@ -37,7 +37,6 @@ use otto_core::tool::ToolExecutor;
 use tokio_util::sync::CancellationToken;
 
 use crate::deadline::{Control, Deadline};
-use crate::failover;
 use crate::skill::Catalog;
 use crate::tool::registry::Registry;
 use crate::tool::{Tool, bash, edit, models, read, write};
@@ -47,6 +46,7 @@ use otto_sandbox::workspace::confined::Workspace;
 pub use otto_session::SessionHandle;
 #[cfg(test)]
 use otto_session::Store;
+use otto_session::failover;
 
 use super::boundary::{self, BoundaryInputs, FixedText};
 use super::prompt::{subagent_model_guidance, system_prompt_for, system_prompt_parts_for};
@@ -635,3 +635,5 @@ fn chatgpt_client(
 
 #[cfg(test)]
 mod tests;
+#[cfg(test)]
+mod writer_registry_tests;

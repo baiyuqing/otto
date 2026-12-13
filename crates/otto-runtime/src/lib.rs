@@ -11,7 +11,6 @@ pub mod approval;
 pub mod config;
 pub mod deadline;
 pub mod delivery;
-pub mod failover;
 #[cfg(any(test, feature = "fault-injection"))]
 pub mod faults;
 /// Test support for this crate's tests and for the tests of dependent crates;

@@ -5,7 +5,7 @@
 //! `otto_session::fsops`'s `openat` primitives. `children` tracks process
 //! ids this process started, so a fenced process can kill them before it
 //! stops. This module also defines
-//! `CommitGuard`, a `tool::registry::CallGuard` that keeps a
+//! `CommitGuard`, an `otto_core::tool::CallGuard` that keeps a
 //! lease-managed session's on-disk state ahead of a tool result reaching
 //! the session log: it refuses a call when the lease has been lost, and
 //! syncs the workspace to disk once a call finishes, unless the tool
@@ -17,8 +17,7 @@
 //! independently of the guard's own lifetime. Concurrency: `before`/`after`
 //! run on the calling task and do not block beyond the syscalls they
 //! invoke. Errors: both hooks return `Err(String)` with operator-facing
-//! text, which `crate::tool::registry::Registry::execute` folds into the
-//! tool result.
+//! text, which the tool registry of `otto-runtime` folds into the tool result.
 
 pub mod ownership;
 
@@ -27,13 +26,14 @@ use std::sync::Arc;
 
 use otto_core::model::RetrySafety;
 
-use crate::tool::registry::CallGuard;
-use otto_session::WriterOwnership;
+use otto_core::tool::CallGuard;
+
+use crate::WriterOwnership;
 
 /// Produces the lease currently backing a session, or `None` when the
 /// session is not lease-managed. Called once per tool call by
 /// [`CommitGuard`].
-pub(crate) type LeaseSource = Arc<dyn Fn() -> Option<Arc<dyn WriterOwnership>> + Send + Sync>;
+pub type LeaseSource = Arc<dyn Fn() -> Option<Arc<dyn WriterOwnership>> + Send + Sync>;
 
 /// Linux: `syncfs(2)` on the file system holding `path`. Other platforms:
 /// returns `Ok(())` without syncing; the commit rule applies on Linux only.
@@ -56,7 +56,7 @@ pub fn syncfs(_path: &Path) -> std::io::Result<()> {
     Ok(())
 }
 
-type SyncFn = fn(&Path) -> std::io::Result<()>;
+pub type SyncFn = fn(&Path) -> std::io::Result<()>;
 
 /// A [`CallGuard`] enforcing the commit rule for a lease-managed session:
 /// `before` fails once the lease has been lost, so a tool never runs
@@ -66,7 +66,7 @@ type SyncFn = fn(&Path) -> std::io::Result<()>;
 /// appended to the session log. A tool that declares
 /// `RetrySafety::ReadOnly` has no effects to make durable, so `after`
 /// returns without syncing.
-pub(crate) struct CommitGuard {
+pub struct CommitGuard {
     lease: LeaseSource,
     workspace: PathBuf,
     sync: SyncFn,
@@ -76,10 +76,16 @@ impl CommitGuard {
     /// `lease` is queried at every call; `workspace` is the directory
     /// synced after a tool call finishes.
     pub fn new(lease: LeaseSource, workspace: PathBuf) -> Self {
-        CommitGuard::with_sync(lease, workspace, syncfs)
+        CommitGuard::build(lease, workspace, syncfs)
     }
 
-    fn with_sync(lease: LeaseSource, workspace: PathBuf, sync: SyncFn) -> Self {
+    /// A guard whose workspace sync is `sync`, so a test can observe or fail it.
+    #[cfg(any(test, feature = "test-support"))]
+    pub fn with_sync(lease: LeaseSource, workspace: PathBuf, sync: SyncFn) -> Self {
+        CommitGuard::build(lease, workspace, sync)
+    }
+
+    fn build(lease: LeaseSource, workspace: PathBuf, sync: SyncFn) -> Self {
         CommitGuard {
             lease,
             workspace,
@@ -111,29 +117,8 @@ impl CallGuard for CommitGuard {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use otto_session::lease;
+    use crate::lease;
     use std::sync::atomic::Ordering;
-
-    use otto_core::model::{EffectCertainty, OperationDisposition, OperationId, ToolDefinition};
-    use otto_core::tool::{ToolCall, ToolExecutor, ToolResult};
-    use serde_json::value::RawValue;
-    use tokio_util::sync::CancellationToken;
-
-    use crate::tool::registry::Registry;
-    use crate::tool::{Tool, definition, text_result};
-
-    struct FakeTool;
-
-    #[async_trait::async_trait]
-    impl Tool for FakeTool {
-        fn definition(&self) -> ToolDefinition {
-            definition("write", "", serde_json::json!({"type": "object"}))
-        }
-
-        async fn execute(&self, _arguments: &RawValue, _cancel: &CancellationToken) -> ToolResult {
-            text_result("wrote")
-        }
-    }
 
     fn no_lease() -> LeaseSource {
         Arc::new(|| None)
@@ -203,96 +188,6 @@ mod tests {
         ] {
             assert!(guard.after(with_effects).is_err(), "{with_effects:?}");
         }
-    }
-
-    #[tokio::test]
-    async fn sync_failure_settles_the_registry_call_as_unknown() {
-        let temp_dir = tempfile::tempdir().unwrap();
-        let lease = lease::Lease::for_test(temp_dir.path());
-        let source: LeaseSource =
-            Arc::new(move || Some(Arc::clone(&lease) as Arc<dyn WriterOwnership>));
-        fn failing_sync(_p: &Path) -> std::io::Result<()> {
-            Err(std::io::Error::other("disk full"))
-        }
-        let registry = Registry::new(vec![Box::new(FakeTool)])
-            .unwrap()
-            .with_guard(Arc::new(CommitGuard::with_sync(
-                source,
-                PathBuf::from("/workspace"),
-                failing_sync,
-            )));
-        let operation_id: OperationId = serde_json::from_str(r#""op_commit_guard_test""#).unwrap();
-        let arguments = RawValue::from_string("{}".to_owned()).unwrap();
-
-        let execution = registry
-            .execute(
-                ToolCall {
-                    tool_call_id: "",
-                    operation_id: &operation_id,
-                    name: "write",
-                    arguments: &arguments,
-                    attempt: 1,
-                },
-                &CancellationToken::new(),
-            )
-            .await;
-
-        assert!(execution.result.is_error);
-        assert_eq!(execution.outcome.disposition, OperationDisposition::Error);
-        assert_eq!(execution.outcome.effect_certainty, EffectCertainty::Unknown);
-    }
-
-    struct ReadOnlyTool;
-
-    #[async_trait::async_trait]
-    impl Tool for ReadOnlyTool {
-        fn definition(&self) -> ToolDefinition {
-            definition("read", "", serde_json::json!({"type": "object"}))
-        }
-
-        fn retry_safety(&self) -> RetrySafety {
-            RetrySafety::ReadOnly
-        }
-
-        async fn execute(&self, _arguments: &RawValue, _cancel: &CancellationToken) -> ToolResult {
-            text_result("contents")
-        }
-    }
-
-    #[tokio::test]
-    async fn the_registry_passes_the_tool_retry_safety_so_a_read_only_call_is_not_synced() {
-        let temp_dir = tempfile::tempdir().unwrap();
-        let lease = lease::Lease::for_test(temp_dir.path());
-        let source: LeaseSource =
-            Arc::new(move || Some(Arc::clone(&lease) as Arc<dyn WriterOwnership>));
-        fn failing_sync(_p: &Path) -> std::io::Result<()> {
-            Err(std::io::Error::other("disk full"))
-        }
-        let registry = Registry::new(vec![Box::new(ReadOnlyTool)])
-            .unwrap()
-            .with_guard(Arc::new(CommitGuard::with_sync(
-                source,
-                PathBuf::from("/workspace"),
-                failing_sync,
-            )));
-        let operation_id: OperationId = serde_json::from_str(r#""op_read_only_test""#).unwrap();
-        let arguments = RawValue::from_string("{}".to_owned()).unwrap();
-
-        let execution = registry
-            .execute(
-                ToolCall {
-                    tool_call_id: "",
-                    operation_id: &operation_id,
-                    name: "read",
-                    arguments: &arguments,
-                    attempt: 1,
-                },
-                &CancellationToken::new(),
-            )
-            .await;
-
-        assert!(!execution.result.is_error, "{}", execution.result.content);
-        assert_eq!(execution.result.content, "contents");
     }
 
     #[test]

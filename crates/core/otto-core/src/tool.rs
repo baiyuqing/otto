@@ -175,6 +175,16 @@ impl ToolResult {
     }
 }
 
+/// A check run around every tool call of an executor. `before` can refuse
+/// the call before the tool runs, `after` can flag a call that ran but whose
+/// effects the caller should not trust. `after` receives the retry safety the
+/// tool declares, so a guard can skip work that only a call with effects
+/// needs. Both return operator-facing text on failure.
+pub trait CallGuard: Send + Sync {
+    fn before(&self) -> Result<(), String>;
+    fn after(&self, retry_safety: crate::model::RetrySafety) -> Result<(), String>;
+}
+
 /// Runs the tools the model may call.
 #[async_trait::async_trait]
 pub trait ToolExecutor {

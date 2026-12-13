@@ -83,7 +83,7 @@ async fn async_main(passphrase: Option<zeroize::Zeroizing<Vec<u8>>>) -> i32 {
         tokio::spawn(async move {
             while signals.recv().await.is_some() {
                 match signal_terminate
-                    .on_signal(otto_runtime::failover::ownership::holds_writer_ownership())
+                    .on_signal(otto_session::failover::ownership::holds_writer_ownership())
                 {
                     Action::Migrate | Action::Cancel => signal_cancel.cancel(),
                     Action::Die => die_by_sigterm(),

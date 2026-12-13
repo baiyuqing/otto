@@ -3,7 +3,7 @@
 //! `main.rs` owns the process signal registration; this module owns the
 //! decision. The first `SIGTERM` this process ever receives is turned into
 //! [`Action::Migrate`] when the process holds at least one session lease
-//! (see [`otto_runtime::failover::ownership::holds_writer_ownership`]), so
+//! (see [`otto_session::failover::ownership::holds_writer_ownership`]), so
 //! `run.rs`/`serve.rs` can run the migration after their
 //! frontend returns, instead of exiting immediately. A process with no
 //! lease keeps today's behavior: `otto serve` cancels its listen loop and
@@ -65,7 +65,7 @@ impl Terminate {
 
     /// Decides what this `SIGTERM` delivery should do. `holds_ownership` is
     /// the caller's current read of
-    /// [`otto_runtime::failover::ownership::holds_writer_ownership`], taken fresh for
+    /// [`otto_session::failover::ownership::holds_writer_ownership`], taken fresh for
     /// every signal.
     pub fn on_signal(&self, holds_ownership: bool) -> Action {
         let first = if holds_ownership { MIGRATING } else { CANCELED };

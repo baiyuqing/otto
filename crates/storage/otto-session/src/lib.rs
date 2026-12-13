@@ -11,6 +11,7 @@
 pub mod encrypted;
 pub mod event_log;
 mod expiry;
+pub mod failover;
 pub use expiry::{ExpiryReport, expire_session_families};
 mod fork;
 pub(crate) mod fsops;

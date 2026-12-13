@@ -23,19 +23,19 @@ struct Package {
     service: super::Service,
 }
 pub(crate) fn session_guard(
-    lease: crate::failover::LeaseSource,
+    lease: otto_session::failover::LeaseSource,
     workspace: PathBuf,
     closed: CancellationToken,
     managed: bool,
 ) -> Arc<SessionGuard> {
     Arc::new(SessionGuard {
-        inner: crate::failover::CommitGuard::new(lease, workspace),
+        inner: otto_session::failover::CommitGuard::new(lease, workspace),
         closed,
         managed,
     })
 }
 pub struct SessionGuard {
-    inner: crate::failover::CommitGuard,
+    inner: otto_session::failover::CommitGuard,
     closed: CancellationToken,
     managed: bool,
 }
@@ -44,15 +44,12 @@ impl SessionGuard {
         if self.closed.is_cancelled() && (self.managed || event != "session_end") {
             return Err("session ownership ended".into());
         }
-        crate::tool::registry::CallGuard::before(&self.inner)
+        otto_core::tool::CallGuard::before(&self.inner)
     }
     fn after(&self, event: &str) -> Result<(), String> {
         self.before(event)?;
         // A hook command can change the workspace, so it is synced as a call with effects.
-        crate::tool::registry::CallGuard::after(
-            &self.inner,
-            otto_core::model::RetrySafety::NonIdempotent,
-        )
+        otto_core::tool::CallGuard::after(&self.inner, otto_core::model::RetrySafety::NonIdempotent)
     }
 }
 

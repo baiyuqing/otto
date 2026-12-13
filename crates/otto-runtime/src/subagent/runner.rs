@@ -70,10 +70,10 @@ use super::tasks::{REPORT_BUDGET, Task, TaskError, TaskStatus, Tasks};
 use super::{Catalog, Definition, WritePolicy, inherit_snapshot};
 use crate::deadline::round_to_seconds;
 use crate::deadline::{Control, Deadline};
-use crate::failover;
 use crate::tool::registry::Registry;
 use crate::tool::result::{capped_text_result, decode_strict_json};
 use crate::tool::{CONTEXT_CANCELED, Tool, definition, error_result, text_result};
+use otto_session::failover;
 
 /// Body budget for parent-facing child summaries; full transcripts stay local.
 pub(crate) const PARENT_REPORT_BYTES: usize = 4096;

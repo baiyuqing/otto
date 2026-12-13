@@ -10,19 +10,9 @@ use otto_core::model::{
     EffectCertainty, OperationDisposition, OperationOutcome, OperationStopReason, ToolDefinition,
 };
 use otto_core::operation::OperationControl;
-use otto_core::tool::{ToolCall, ToolExecution, ToolExecutor, ToolResult};
+use otto_core::tool::{CallGuard, ToolCall, ToolExecution, ToolExecutor, ToolResult};
 
 use super::{CONTEXT_CANCELED, Tool};
-
-/// A check run around every registered tool call. `before` can refuse the
-/// call before the tool runs; `after` can flag a call that ran but whose
-/// effects the caller should not trust. `after` receives the retry safety
-/// the tool declares, so a guard can skip work that only a call with
-/// effects needs. Both return operator-facing text on failure.
-pub(crate) trait CallGuard: Send + Sync {
-    fn before(&self) -> Result<(), String>;
-    fn after(&self, retry_safety: otto_core::model::RetrySafety) -> Result<(), String>;
-}
 
 /// A named, ordered set of tools.
 ///
@@ -485,5 +475,7 @@ impl ToolExecutor for Registry {
     }
 }
 
+#[cfg(test)]
+mod commit_guard_tests;
 #[cfg(test)]
 mod tests;

@@ -13,9 +13,7 @@ requests, you can use the Claude API, an OpenAI-compatible endpoint, or ChatGPT.
 
 ## Architecture
 
-[![otto architecture: parallel frontend crates, five runtime layers and independent support packages](docs/architecture/otto-architecture.png?v=66e88053-axonometric-1)](docs/architecture/otto-architecture.svg)
-
-[Code organization](docs/code-organization.md) · [SVG](docs/architecture/otto-architecture.svg) · [Editable HTML](docs/architecture/otto-architecture.html)
+Crate responsibilities and dependency direction are described in [code organization](docs/code-organization.md).
 
 ## Install from source
 

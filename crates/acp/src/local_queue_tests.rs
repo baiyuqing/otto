@@ -513,6 +513,35 @@ async fn session_cancel_keeps_the_queue_when_the_journal_cannot_be_cleared() {
     world.finish().await;
 }
 
+/// A journal write with an unknown outcome gets its own notice: the queue may
+/// or may not be cleared on disk, which the definite failure notice does not say.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn session_cancel_reports_an_unknown_journal_outcome() {
+    let mut world = world().await;
+    world.connection.open_scheduler(&world.session_id);
+    world.gate.hold.store(true, Ordering::SeqCst);
+    let work = world.prompt("work", None);
+    assert!(world.next_started().await.contains("work"));
+    for text in ["one", "two"] {
+        let id = world.queue(text, None);
+        assert!(world.response(id).await.get("result").is_some());
+    }
+
+    world.persist.store(PERSIST_UNKNOWN, Ordering::SeqCst);
+    world.cancel();
+    assert!(world.said("unknown durability"));
+    assert!(
+        !world.said("could not be durably canceled"),
+        "the definite-failure notice is not sent for an unknown outcome"
+    );
+    assert_eq!(world.scheduler().snapshot().waiting.len(), 2);
+
+    world.gate.release();
+    let response = world.response(work).await;
+    assert_eq!(response["result"]["stopReason"], "cancelled");
+    world.finish().await;
+}
+
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn cancel_read_right_after_a_prompt_cancels_that_prompt() {
     let mut world = world().await;

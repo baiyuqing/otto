@@ -83,9 +83,13 @@ impl Connection {
                         session_id,
                         &format!("Canceled {dropped} queued follow-up prompt(s)."),
                     ),
-                    Err(_) => self.say(
+                    Err(error) => self.say(
                         session_id,
-                        "The active prompt was canceled, but queued prompts could not be durably canceled and remain pending.",
+                        if error.commit_unknown() {
+                            "The active prompt was canceled, but queued-prompt cancellation has unknown durability; queued prompts remain pending."
+                        } else {
+                            "The active prompt was canceled, but queued prompts could not be durably canceled and remain pending."
+                        },
                     ),
                 }
             }

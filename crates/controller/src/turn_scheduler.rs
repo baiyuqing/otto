@@ -247,6 +247,11 @@ pub struct Snapshot<Handle> {
     pub waiting: Vec<Handle>,
     /// Restored items that wait for the first wake check, in journal order.
     pub held: Vec<Handle>,
+    /// The driver is deciding whether to run a wake turn. Nothing runs yet,
+    /// and a claim is refused with [`ScheduleError::Busy`] until the check
+    /// ends. The check takes no `.await` of its own, so it is short. The
+    /// change counter of [`TurnScheduler::changes`] grows when it ends.
+    pub checking: bool,
     pub closed: bool,
 }
 
@@ -727,6 +732,7 @@ impl<H: TurnHost> TurnScheduler<H> {
                 .iter()
                 .map(|item| item.request.handle.clone())
                 .collect(),
+            checking: state.checking,
             closed: state.closed,
         }
     }

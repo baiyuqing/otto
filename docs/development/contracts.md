@@ -266,6 +266,12 @@ frontends together.
   notification mailbox update, a sub-agent task update, every claim end
   (turn or compaction), every queued input end, every completed wake turn, an
   enqueue, a cancel, and a retry timer.
+- While the driver runs a wake check, `Snapshot::checking` is true and `claim`
+  returns `Busy`. The check has no `.await` of its own, and the change counter
+  of `changes()` grows when it ends. `otto serve` waits at most 250 ms for a
+  finished turn the scheduler still holds, or for a check with nothing running,
+  before it starts a direct turn or a compaction, so a client that posts right
+  after `turn_end` is not answered `409 turn_active` for that gap.
 - If `prepare_wake` returns `PROMPT_ACTIVE` (the controller is busy with an
   operation that does not notify the scheduler), the check repeats after 1 s.
 - A wake check or a wake turn that fails is reported through

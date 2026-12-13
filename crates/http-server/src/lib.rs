@@ -197,7 +197,7 @@ fn activity_now() -> u64 {
 /// A waiting approval with no decision after this long is decided `timeout`.
 const APPROVAL_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(600);
 /// The longest [`OpenSession::await_finished_run`] waits for the scheduler to
-/// release a turn that already finished.
+/// release a turn that already finished or to end its wake check.
 const FINISHED_RUN_GRACE: Duration = Duration::from_millis(250);
 /// How many decided approval ids a session remembers, so a late decision is
 /// answered `approval_decided` rather than `approval_failed`.
@@ -297,17 +297,20 @@ impl OpenSession {
         }
     }
 
-    /// Waits, for a short time at most, while the turn that holds the
-    /// scheduler has already finished and the scheduler has not released it.
-    /// A client that saw a turn end and starts another one at once is not
-    /// refused for this gap.
+    /// Waits, for a short time at most, while the scheduler refuses a claim
+    /// that it is about to admit: the turn that holds the scheduler has
+    /// already finished and the scheduler has not released it, or nothing
+    /// runs and the scheduler is deciding whether to run a wake turn. A client
+    /// that saw a turn end and starts another one at once is not refused for
+    /// this gap. It waits on the scheduler's change counter, which grows when
+    /// either state ends.
     async fn await_finished_run(&self) {
         let Some(scheduler) = self.scheduler.get() else {
             return;
         };
         let mut changes = scheduler.changes();
         let deadline = tokio::time::Instant::now() + FINISHED_RUN_GRACE;
-        while self.holds_finished_turn() {
+        while self.awaits_scheduler_release() {
             match tokio::time::timeout_at(deadline, changes.changed()).await {
                 Ok(Ok(())) => {}
                 // The grace is over, or the scheduler is gone.
@@ -316,10 +319,13 @@ impl OpenSession {
         }
     }
 
-    fn holds_finished_turn(&self) -> bool {
+    fn awaits_scheduler_release(&self) -> bool {
         let Some(snapshot) = self.scheduler_snapshot() else {
             return false;
         };
+        if snapshot.running.is_none() {
+            return snapshot.checking;
+        }
         let holds_turn = snapshot.running.is_some_and(|running| {
             matches!(
                 running.kind,

@@ -354,6 +354,57 @@ async fn a_failed_session_delete_leaves_the_running_and_queued_turns_alone() {
     assert_eq!(harness.provider.texts(), ["one", "two"]);
 }
 
+/// A direct turn posted while the scheduler runs a wake check waits for the
+/// check and runs. The producer blocked in the mailbox's persistence hook
+/// holds the mailbox lock, so the driver stays in the check, which reads the
+/// mailbox, until the hook returns.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_direct_turn_posted_during_a_wake_check_waits_for_it() {
+    let (harness, tasks) = wake_harness(Script {
+        deltas: vec!["ok".to_string()],
+        ..Script::default()
+    });
+    let id = harness.create().await;
+    let session = harness.server.lookup(&id).expect("session");
+    let (entered_sender, entered) = std::sync::mpsc::channel::<()>();
+    let (release, released) = std::sync::mpsc::channel::<()>();
+    let released = std::sync::Mutex::new(released);
+    tasks.notifications_inbox().set_persist(Box::new(move |_| {
+        let _ = entered_sender.send(());
+        let _ = released.lock().unwrap().recv();
+        Err(PersistError::before("test"))
+    }));
+    let producer = {
+        let tasks = Arc::clone(&tasks);
+        std::thread::spawn(move || tasks.notifications().push(notification()))
+    };
+    entered
+        .recv_timeout(Duration::from_secs(10))
+        .expect("the producer holds the mailbox");
+    // Ending the compaction claim starts a wake check that blocks.
+    drop(
+        session
+            .scheduler()
+            .claim(compaction_claim())
+            .expect("an idle session admits a compaction"),
+    );
+    for _ in 0..2000 {
+        if session.scheduler().snapshot().checking {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(1)).await;
+    }
+    assert!(session.scheduler().snapshot().checking);
+
+    let (posted, ()) = tokio::join!(post_turn(&harness, &id, "direct", false), async {
+        tokio::time::sleep(Duration::from_millis(50)).await;
+        release.send(()).expect("the hook waits");
+    });
+    assert_eq!(posted.status(), StatusCode::OK, "the turn was refused");
+    assert_eq!(ends_of(SseReader::new(posted)).await.2, "ok");
+    producer.join().expect("the producer ends");
+}
+
 /// D2: the status `queued` count and the queue limit include restored turns
 /// that wait for the first wake check.
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]

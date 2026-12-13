@@ -2,6 +2,7 @@
 //! exact times from the clock, which moves only when every task waits.
 
 mod cancel;
+mod checking;
 mod support;
 
 use std::sync::atomic::Ordering;

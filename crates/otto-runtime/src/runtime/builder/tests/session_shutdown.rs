@@ -8,14 +8,14 @@ async fn close_resources_before_close_actually_waits_for_the_real_close() {
     use std::sync::atomic::{AtomicBool, Ordering};
 
     let closed = Arc::new(AtomicBool::new(false));
-    let client = crate::mcp::test_support::connected_client("fake", Arc::clone(&closed)).await;
-    let mcp = crate::mcp::Servers::default();
+    let client = otto_mcp::test_support::connected_client("fake", Arc::clone(&closed)).await;
+    let mcp = otto_mcp::Servers::default();
     mcp.push(
-        crate::mcp::ServerStatus {
+        otto_mcp::ServerStatus {
             name: "fake".to_string(),
             transport: "stdio",
-            era: Some(crate::mcp::Era::Modern),
-            state: crate::mcp::ServerState::Connected { tools: 0 },
+            era: Some(otto_mcp::Era::Modern),
+            state: otto_mcp::ServerState::Connected { tools: 0 },
         },
         Some(Arc::new(client)),
     );

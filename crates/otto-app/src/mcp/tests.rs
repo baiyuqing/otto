@@ -109,7 +109,7 @@ async fn logging_out_removes_the_stored_token() {
         "docs",
         "transport = \"http\"\nurl = \"https://mcp.example.com\"\nauth = \"oauth\"\n",
     );
-    let token_path = otto_runtime::mcp::oauth::token_path(home.path(), "docs");
+    let token_path = otto_mcp::oauth::token_path(home.path(), "docs");
     std::fs::create_dir_all(token_path.parent().expect("parent")).expect("token dir");
     std::fs::write(&token_path, b"{}").expect("write token");
 

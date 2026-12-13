@@ -408,7 +408,7 @@ impl Runner {
 
     /// The MCP servers whose status `/mcp` shows: the session's connected
     /// servers, or the placeholder rows of a runner built without connecting.
-    pub(crate) fn mcp(&self) -> Arc<crate::mcp::Servers> {
+    pub(crate) fn mcp(&self) -> Arc<otto_mcp::Servers> {
         if let Some(mcp) = self.session().resources().and_then(|r| r.mcp()) {
             return Arc::clone(&mcp.servers);
         }
@@ -573,9 +573,9 @@ impl Runner {
 
     /// Gives the session of a [`Self::scripted`] runner the MCP servers a
     /// test injects, in place of none. Test-only: lets a close-ordering test
-    /// use a [`crate::mcp::Servers`] with a fake connected client.
+    /// use a [`otto_mcp::Servers`] with a fake connected client.
     #[cfg(test)]
-    pub(crate) fn with_mcp(self, mcp: Arc<crate::mcp::Servers>) -> Self {
+    pub(crate) fn with_mcp(self, mcp: Arc<otto_mcp::Servers>) -> Self {
         let resources = self.session().resources().expect("scripted resources");
         resources.set_test_mcp(mcp);
         self

@@ -21,13 +21,13 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 use otto_faults::{Fault, FaultPlan, Filter, Rule, Trigger};
-use otto_runtime::faults::mcp::{FaultyTransport, McpOp};
-use otto_runtime::mcp::client::Client;
-use otto_runtime::mcp::jsonrpc::modern_meta;
-use otto_runtime::mcp::stdio::StdioTransport;
-use otto_runtime::mcp::{
+use otto_mcp::client::Client;
+use otto_mcp::jsonrpc::modern_meta;
+use otto_mcp::stdio::StdioTransport;
+use otto_mcp::{
     CallError, ContentBlock, Era, LEGACY_VERSION, MODERN_VERSION, Outbound, ToolServer, Transport,
 };
+use otto_runtime::faults::mcp::{FaultyTransport, McpOp};
 use serde_json::{Value, json};
 use tokio_util::sync::CancellationToken;
 

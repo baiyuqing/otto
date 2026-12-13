@@ -3,7 +3,7 @@
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
-use crate::mcp::{CallOutcome, ContentBlock, Era, LEGACY_VERSION, MODERN_VERSION, ToolInfo};
+use crate::{CallOutcome, ContentBlock, Era, LEGACY_VERSION, MODERN_VERSION, ToolInfo};
 
 /// Request ids this client allocates are integers; incoming ids may be number, string or null.
 pub type RequestId = Value;
@@ -179,7 +179,7 @@ pub fn modern_meta(params: Value) -> Value {
         "io.modelcontextprotocol/clientInfo".to_string(),
         json!({
             "name": "otto",
-            "version": crate::VERSION
+            "version": crate::client_version()
         }),
     );
 
@@ -194,7 +194,7 @@ pub(crate) fn initialize_params() -> Value {
         "capabilities": {},
         "clientInfo": {
             "name": "otto",
-            "version": crate::VERSION
+            "version": crate::client_version()
         }
     })
 }

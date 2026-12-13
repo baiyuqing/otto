@@ -1,11 +1,11 @@
 //! Model Context Protocol (MCP) client: tools exposed by external servers.
 //!
-//! This module owns the
+//! This crate owns the
 //! JSON-RPC codec ([`jsonrpc`]), the two transports ([`stdio`], [`http`]),
 //! the OAuth 2.1 flow for HTTP servers ([`oauth`]), and the per-server
 //! [`client::Client`] that negotiates the protocol era and serves
 //! `tools/list` and `tools/call`. The `Tool` adapter that presents one MCP
-//! tool to the model lives in `crate::tool::mcp`.
+//! tool to the model lives in `crate::tool`.
 //!
 //! Ownership: every server's client is created once per session by the first
 //! runner build that connects MCP, shared by `Arc` between the tools of every
@@ -27,15 +27,35 @@
 //! the agent loop. Security: tool names, descriptions, schemas and results
 //! are untrusted server data and are capped and redacted by the adapter.
 
+static CLIENT_VERSION: OnceLock<&'static str> = OnceLock::new();
+
+/// Sets the application version that every client reports to servers as
+/// `clientInfo.version`. The composition root calls it with the build version
+/// (`X.Y.Z+<commit>`) before it connects a server. The first call wins and
+/// later calls are ignored. Without a call, clients report this crate's
+/// package version.
+pub fn set_client_version(version: &'static str) {
+    let _ = CLIENT_VERSION.set(version);
+}
+
+/// The `clientInfo.version` sent to servers.
+pub(crate) fn client_version() -> &'static str {
+    CLIENT_VERSION
+        .get()
+        .copied()
+        .unwrap_or(env!("CARGO_PKG_VERSION"))
+}
+
 pub mod client;
 pub mod http;
 pub mod jsonrpc;
 pub mod oauth;
 pub mod stdio;
+pub mod tool;
 mod wire_status;
 
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Mutex, OnceLock};
 
 use serde::Deserialize;
 use serde_json::Value;
@@ -43,8 +63,7 @@ use tokio::sync::Notify;
 use tokio_util::sync::CancellationToken;
 
 /// Default cooperative cancellation grace retained by compatibility constructors.
-pub(crate) const DEFAULT_CANCELLATION_GRACE: std::time::Duration =
-    std::time::Duration::from_secs(5);
+pub const DEFAULT_CANCELLATION_GRACE: std::time::Duration = std::time::Duration::from_secs(5);
 
 /// The protocol era a server negotiated.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -156,7 +175,7 @@ pub trait ToolServer: Send + Sync {
 /// Where an HTTP transport gets its bearer token. Implemented by the OAuth
 /// token store in [`oauth`]; a server with `auth = "none"` has no source.
 #[async_trait::async_trait]
-pub(crate) trait BearerSource: Send + Sync {
+pub trait BearerSource: Send + Sync {
     /// The current access token, refreshed first when it is expired or
     /// expiring within 60 s. `Err(NeedsLogin)` when there is no usable token.
     async fn bearer(&self, cancel: &CancellationToken) -> Result<String, CallError>;
@@ -255,7 +274,7 @@ impl Servers {
     }
 
     /// Records a guard-triggered disconnect for one logical server identity.
-    pub(crate) fn mark_failed(&self, name: &str, reason: &str) {
+    pub fn mark_failed(&self, name: &str, reason: &str) {
         if let Some(status) = self
             .status
             .lock()
@@ -304,8 +323,8 @@ async fn wait_for_close(close: &CloseCompletion) {
 /// live server. `pub(crate)` (not `#[cfg(test)] mod tests`-private) so
 /// `runtime::builder`'s close-ordering regression test can reuse it
 /// instead of duplicating a second copy of [`FakeTransport`].
-#[cfg(test)]
-pub(crate) mod test_support {
+#[cfg(any(test, feature = "test-support"))]
+pub mod test_support {
     use std::sync::Arc;
     use std::sync::atomic::{AtomicBool, Ordering};
 
@@ -346,7 +365,7 @@ pub(crate) mod test_support {
     /// A real, connected client backed by [`FakeTransport`], for tests that
     /// need to observe [`super::Servers::close`]'s behavior without a live
     /// server. `closed` flips to `true` once the returned client is closed.
-    pub(crate) async fn connected_client(name: &str, closed: Arc<AtomicBool>) -> client::Client {
+    pub async fn connected_client(name: &str, closed: Arc<AtomicBool>) -> client::Client {
         let transport = FakeTransport { closed };
         let cancel = CancellationToken::new();
         client::Client::connect(
@@ -472,7 +491,7 @@ mod tests {
 
 /// Closes `servers` when project executable trust is revoked or changes. The
 /// check runs every 500 ms until the servers are dropped or closed.
-pub(crate) fn watch_project_trust(guard: &otto_tool::project_guard::Guard, servers: &Arc<Servers>) {
+pub fn watch_project_trust(guard: &otto_tool::project_guard::Guard, servers: &Arc<Servers>) {
     let weak = Arc::downgrade(servers);
     let guard = guard.clone();
     tokio::spawn(async move {

@@ -514,7 +514,7 @@ async fn remote_management(
                 .await
                 .map_err(|e| e.to_string())?
                 .into_iter()
-                .map(otto_runtime::mcp::ServerStatus::try_from)
+                .map(otto_mcp::ServerStatus::try_from)
                 .collect::<Result<Vec<_>, _>>()?,
         ),
         _ => return Err("not available with --attach".into()),

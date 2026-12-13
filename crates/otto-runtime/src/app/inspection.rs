@@ -336,7 +336,7 @@ impl Controller {
 
     /// The MCP server status rows for `/mcp`, in configuration order. Empty
     /// for a closed controller.
-    pub fn mcp(&self) -> Vec<crate::mcp::ServerStatus> {
+    pub fn mcp(&self) -> Vec<otto_mcp::ServerStatus> {
         self.lock()
             .current
             .as_ref()

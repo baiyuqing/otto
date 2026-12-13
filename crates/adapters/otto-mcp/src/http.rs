@@ -23,8 +23,8 @@ use reqwest::{Client, StatusCode};
 use serde_json::{Value, json};
 use tokio_util::sync::CancellationToken;
 
-use crate::mcp::jsonrpc::{self, Incoming, Notification, Request, RpcError};
-use crate::mcp::{BearerSource, CallError, Era, MODERN_VERSION, Outbound, Transport};
+use crate::jsonrpc::{self, Incoming, Notification, Request, RpcError};
+use crate::{BearerSource, CallError, Era, MODERN_VERSION, Outbound, Transport};
 use otto_http_transport::sse::SseParser;
 
 /// SSE event size cap: matches the stdio transport's frame cap.
@@ -39,7 +39,7 @@ const MAX_BODY_BYTES: usize = 16 * 1024 * 1024;
 const BODY_TOO_LARGE: &str = "response body exceeds 16 MiB";
 
 /// One HTTP-based MCP server connection.
-pub(crate) struct HttpTransport {
+pub struct HttpTransport {
     client: Client,
     url: String,
     headers: Vec<(String, String)>,

@@ -3,11 +3,9 @@ use super::{
     Installed, Service, digest,
     package::{self, Server},
 };
-use crate::{
-    mcp::{self, CallError, CallOutcome, ToolServer},
-    skill::Catalog,
-};
+use crate::skill::Catalog;
 use otto_config::{File, McpAuth, McpServer, McpServerRuntime, McpTransport, resolve_mcp};
+use otto_mcp::{CallError, CallOutcome, ToolServer};
 use sha2::{Digest, Sha256};
 use std::{
     collections::{BTreeMap, HashMap},
@@ -105,7 +103,7 @@ impl Authorization {
             })
         })
     }
-    pub fn watch(&self, client: &Arc<mcp::client::Client>, servers: &Arc<mcp::Servers>) {
+    pub fn watch(&self, client: &Arc<otto_mcp::client::Client>, servers: &Arc<otto_mcp::Servers>) {
         let weak = Arc::downgrade(client);
         let statuses = Arc::downgrade(servers);
         let guard = self.clone();
@@ -135,11 +133,11 @@ impl Authorization {
 }
 /// The same wrapper is used by parent and child MCP router tools.
 pub(crate) struct GuardedServer {
-    client: Arc<mcp::client::Client>,
+    client: Arc<otto_mcp::client::Client>,
     authorization: Authorization,
 }
 impl GuardedServer {
-    pub fn new(client: Arc<mcp::client::Client>, authorization: Authorization) -> Self {
+    pub fn new(client: Arc<otto_mcp::client::Client>, authorization: Authorization) -> Self {
         Self {
             client,
             authorization,

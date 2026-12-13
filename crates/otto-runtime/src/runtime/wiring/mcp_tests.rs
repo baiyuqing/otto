@@ -58,9 +58,9 @@ fn connecting_servers_report_configuration_order_without_dialing() {
     assert_eq!(status.len(), 2);
     assert_eq!(status[0].name, "slow");
     assert_eq!(status[0].transport, "stdio");
-    assert_eq!(status[0].state, mcp::ServerState::Connecting);
+    assert_eq!(status[0].state, otto_mcp::ServerState::Connecting);
     assert_eq!(status[1].name, "off");
-    assert_eq!(status[1].state, mcp::ServerState::Disabled);
+    assert_eq!(status[1].state, otto_mcp::ServerState::Disabled);
 }
 
 #[tokio::test]
@@ -85,7 +85,7 @@ async fn a_disabled_server_is_reported_without_connecting() {
     assert_eq!(status.len(), 1);
     assert_eq!(status[0].name, "example");
     assert_eq!(status[0].transport, "stdio");
-    assert_eq!(status[0].state, mcp::ServerState::Disabled);
+    assert_eq!(status[0].state, otto_mcp::ServerState::Disabled);
     assert!(warnings.is_empty(), "{warnings:?}");
 }
 
@@ -111,7 +111,7 @@ async fn a_command_that_cannot_be_spawned_is_reported_as_failed_and_does_not_sto
     assert_eq!(status.len(), 1);
     assert_eq!(status[0].name, "broken");
     assert!(
-        matches!(status[0].state, mcp::ServerState::Failed(_)),
+        matches!(status[0].state, otto_mcp::ServerState::Failed(_)),
         "{:?}",
         status[0].state
     );
@@ -142,7 +142,7 @@ async fn a_connected_and_a_failed_server_each_write_their_event() {
     let (_connected, servers) = builder.connect_mcp(65536, &mut warnings).await;
     let status = servers.status();
     let shown = match &status[1].state {
-        mcp::ServerState::Failed(message) => message.clone(),
+        otto_mcp::ServerState::Failed(message) => message.clone(),
         other => panic!("{other:?}"),
     };
     let text = log.text();
@@ -189,7 +189,7 @@ async fn a_server_whose_secrets_exceed_redaction_limits_fails_without_connecting
     assert_eq!(status.len(), 1);
     assert_eq!(
         status[0].state,
-        mcp::ServerState::Failed(SECRETS_EXCEED_REDACTION_LIMITS.to_string())
+        otto_mcp::ServerState::Failed(SECRETS_EXCEED_REDACTION_LIMITS.to_string())
     );
     let text = String::from_utf8(warnings).expect("utf-8 warnings");
     assert!(text.contains(SECRETS_EXCEED_REDACTION_LIMITS), "{text:?}");
@@ -240,7 +240,7 @@ fn a_secret_in_a_connect_failure_message_is_redacted() {
     // arm instead.
     let secrets = vec!["SECRET123".to_owned()];
     let marker = dynamic_redaction_marker(&secrets).expect("marker");
-    let error = mcp::CallError::Transport("token=SECRET123".to_owned());
+    let error = otto_mcp::CallError::Transport("token=SECRET123".to_owned());
     let message = failure_message(&error, &secrets, &marker);
     assert!(!message.contains("SECRET123"), "{message:?}");
     assert!(message.contains("token="), "{message:?}");
@@ -253,7 +253,7 @@ fn mcp_adapter_tools_is_empty_for_no_connected_servers() {
 
 #[test]
 fn lazy_mcp_exposes_router_tools_instead_of_remote_tool_schemas() {
-    let server: Arc<dyn mcp::ToolServer> = Arc::new(FakeToolServer {
+    let server: Arc<dyn otto_mcp::ToolServer> = Arc::new(FakeToolServer {
         name: "notion".into(),
     });
     let connected = vec![ConnectedServer {
@@ -290,7 +290,7 @@ struct FakeToolServer {
 }
 
 #[async_trait::async_trait]
-impl mcp::ToolServer for FakeToolServer {
+impl otto_mcp::ToolServer for FakeToolServer {
     fn name(&self) -> &str {
         &self.name
     }
@@ -300,13 +300,13 @@ impl mcp::ToolServer for FakeToolServer {
         _tool: &str,
         _arguments: serde_json::Value,
         _cancel: &CancellationToken,
-    ) -> Result<mcp::CallOutcome, mcp::CallError> {
-        Ok(mcp::CallOutcome::default())
+    ) -> Result<otto_mcp::CallOutcome, otto_mcp::CallError> {
+        Ok(otto_mcp::CallOutcome::default())
     }
 }
 
-fn tool_info(name: &str) -> mcp::ToolInfo {
-    mcp::ToolInfo {
+fn tool_info(name: &str) -> otto_mcp::ToolInfo {
+    otto_mcp::ToolInfo {
         name: name.to_owned(),
         title: None,
         description: None,
@@ -319,8 +319,8 @@ fn a_cross_server_collision_is_skipped_with_a_warning_and_the_child_set_matches(
     // Server "a" tool "b__c" and server "a__b" tool "c" both sanitize to
     // "mcp__a__b__c": `tools_for`'s per-server dedup cannot see this, so
     // it builds both tools without a warning.
-    let server_a: Arc<dyn mcp::ToolServer> = Arc::new(FakeToolServer { name: "a".into() });
-    let server_a_b: Arc<dyn mcp::ToolServer> = Arc::new(FakeToolServer {
+    let server_a: Arc<dyn otto_mcp::ToolServer> = Arc::new(FakeToolServer { name: "a".into() });
+    let server_a_b: Arc<dyn otto_mcp::ToolServer> = Arc::new(FakeToolServer {
         name: "a__b".into(),
     });
     let (tools_a, warnings_a) = tools_for(

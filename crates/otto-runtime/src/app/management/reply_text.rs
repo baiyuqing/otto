@@ -7,9 +7,9 @@ use std::fmt::Write as _;
 
 use chrono::Utc;
 
-use crate::mcp::{Era, ServerState};
 use crate::schedule::remind::{NO_TIMERS, timer_line};
 use crate::skill;
+use otto_mcp::{Era, ServerState};
 
 /// Content-only rendering shared by the REPL and TUI management presenters.
 pub fn format_management_reply(reply: &crate::app::management::Reply) -> String {
@@ -123,7 +123,7 @@ fn skill_list_line(skill: &skill::Skill) -> String {
 /// REPL `/mcp` command in the frontend also calls it. A free function so the
 /// per-state line format has a test that does not need a runner with a real
 /// MCP server behind it.
-pub fn format_mcp_report(servers: &[crate::mcp::ServerStatus]) -> String {
+pub fn format_mcp_report(servers: &[otto_mcp::ServerStatus]) -> String {
     if servers.is_empty() {
         return "No MCP servers configured.".to_string();
     }

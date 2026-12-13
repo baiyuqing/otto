@@ -113,10 +113,10 @@ async fn run_login_logout(
             &format!("{name} does not use OAuth; no login is required"),
         );
     }
-    let token_path = otto_runtime::mcp::oauth::token_path(Path::new(&home), name);
+    let token_path = otto_mcp::oauth::token_path(Path::new(&home), name);
 
     if subcommand == "logout" {
-        return match otto_runtime::mcp::oauth::logout(&token_path) {
+        return match otto_mcp::oauth::logout(&token_path) {
             Ok(true) => {
                 let _ = writeln!(stdout, "logged out of {name}");
                 0
@@ -131,7 +131,7 @@ async fn run_login_logout(
 
     let shared: SharedWriter<'_> = Mutex::new(stdout);
     let opener = browser_opener(&shared);
-    let request = otto_runtime::mcp::oauth::LoginRequest {
+    let request = otto_mcp::oauth::LoginRequest {
         server: name,
         url,
         client_id: oauth_client_id.as_deref(),
@@ -139,7 +139,7 @@ async fn run_login_logout(
         ports: &otto_provider::auth::oauth::LOOPBACK_PORTS,
         token_path: &token_path,
     };
-    let result = otto_runtime::mcp::oauth::login(request, cancel, &opener).await;
+    let result = otto_mcp::oauth::login(request, cancel, &opener).await;
     drop(opener);
     let stdout = shared
         .into_inner()

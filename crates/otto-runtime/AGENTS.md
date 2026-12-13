@@ -39,7 +39,8 @@ and [package contracts](../../docs/development/architecture.md#package-boundarie
   and its SQLite repository live in [otto-approval](../services/otto-approval/AGENTS.md),
   imported as `otto_approval::...` and not re-exported. The `Tool` trait, the registry and
   the built-in tools live in [otto-tool](../adapters/otto-tool/AGENTS.md), imported as
-  `otto_tool::...` and not re-exported. The MCP tool adapter, the skill tool and the
+  `otto_tool::...` and not re-exported. The MCP client lives in
+  [otto-mcp](../adapters/otto-mcp/AGENTS.md), imported as `otto_mcp::...`. The skill tool and the
   memory tools stay in `src/tool/` until their crates exist, and the session approval
   control tools are `runtime/otto_tool.rs`.
 - `runtime/startup.rs` is the startup composition root; `otto_app::run`
@@ -72,8 +73,7 @@ and [package contracts](../../docs/development/architecture.md#package-boundarie
   Linux has no confined driver and bash stays unavailable unless the user
   explicitly selects `--sandbox off`. Keep platform code behind `cfg`, and
   limit claims to the platform actually tested.
-- MCP transports and OAuth, SQLite and scheduling remain in this crate, outside
-  the I/O-free core.
+- SQLite and scheduling remain in this crate, outside the I/O-free core.
 - Add or update adjacent behavioral tests and architecture guards. macOS-only
   acceptance cannot be validated by a Linux run that discovers zero tests.
 

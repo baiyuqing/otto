@@ -1,0 +1,39 @@
+[package]
+name = "otto-mcp"
+edition.workspace = true
+version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[features]
+# Test-only helpers (`test_support`) for the tests of dependent crates. Off in
+# every shipped build.
+test-support = []
+
+[dependencies]
+otto-approval.workspace = true
+otto-core.workspace = true
+otto-http-transport.workspace = true
+otto-process.workspace = true
+otto-provider.workspace = true
+otto-serve-protocol.workspace = true
+otto-tool.workspace = true
+async-trait.workspace = true
+base64.workspace = true
+chrono = { workspace = true, features = ["clock", "std"] }
+futures-util.workspace = true
+nix.workspace = true
+reqwest.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+tokio = { workspace = true, features = ["rt-multi-thread", "macros", "process", "io-util", "time", "sync", "fs", "net"] }
+tokio-util.workspace = true
+
+[dev-dependencies]
+otto-faults.workspace = true
+tempfile.workspace = true
+tokio = { workspace = true, features = ["test-util", "net"] }

@@ -15,7 +15,6 @@ pub mod faults;
 /// see the `test-support` feature.
 #[cfg(any(test, feature = "test-support"))]
 pub mod fixtures;
-pub mod mcp;
 pub mod memory;
 pub mod plugin;
 mod random;

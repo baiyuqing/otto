@@ -613,8 +613,7 @@ mod tests {
         drop(waiter);
         drop(transport);
 
-        let deadline =
-            Instant::now() + crate::mcp::DEFAULT_CANCELLATION_GRACE + Duration::from_secs(2);
+        let deadline = Instant::now() + crate::DEFAULT_CANCELLATION_GRACE + Duration::from_secs(2);
         while !process_group_gone(pid) && Instant::now() < deadline {
             tokio::time::sleep(POLL_INTERVAL).await;
         }

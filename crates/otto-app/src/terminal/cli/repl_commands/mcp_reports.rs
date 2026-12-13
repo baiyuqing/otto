@@ -52,10 +52,10 @@ async fn mcp_login(
         let _ = writeln!(stderr, "{name} does not use OAuth; no login is required");
         return Ok(());
     }
-    let token_path = otto_runtime::mcp::oauth::token_path(Path::new(&builder.home), name);
+    let token_path = otto_mcp::oauth::token_path(Path::new(&builder.home), name);
     let shared: SharedWriter<'_> = Mutex::new(stdout);
     let opener = browser_opener(&shared);
-    let request = otto_runtime::mcp::oauth::LoginRequest {
+    let request = otto_mcp::oauth::LoginRequest {
         server: name,
         url,
         client_id: oauth_client_id.as_deref(),
@@ -63,7 +63,7 @@ async fn mcp_login(
         ports: &otto_provider::auth::oauth::LOOPBACK_PORTS,
         token_path: &token_path,
     };
-    let result = otto_runtime::mcp::oauth::login(request, cancel, &opener).await;
+    let result = otto_mcp::oauth::login(request, cancel, &opener).await;
     drop(opener);
     let stdout = shared
         .into_inner()

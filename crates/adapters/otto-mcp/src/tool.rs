@@ -1,7 +1,7 @@
 //! The `Tool` adapter for one MCP tool.
 //!
 //! One `McpTool` wraps one tool advertised by one server's
-//! `tools/list` and forwards `execute` to [`crate::mcp::ToolServer::call`].
+//! `tools/list` and forwards `execute` to [`crate::ToolServer::call`].
 //!
 //! Ownership: an `McpTool` holds an `Arc<dyn ToolServer>` shared with every
 //! other tool on the same server, plus its own name, description, schema and
@@ -27,7 +27,7 @@ use serde_json::Value;
 use serde_json::value::RawValue;
 use tokio_util::sync::CancellationToken;
 
-use crate::mcp::{BearerSource, CallError, CallOutcome, ContentBlock, ToolInfo, ToolServer};
+use crate::{BearerSource, CallError, CallOutcome, ContentBlock, ToolInfo, ToolServer};
 use otto_tool::registry::MCP_NAME_PREFIX;
 use otto_tool::result::{capped_text_result, redact_exact_text};
 use otto_tool::{CONTEXT_CANCELED, Tool, definition, error_result, text_result};
@@ -44,7 +44,7 @@ const FALLBACK_SCHEMA: &str = r#"{"type":"object"}"#;
 /// `[A-Za-z0-9_-]` to `_`. Returns `None` when the result would exceed
 /// [`MAX_TOOL_NAME_BYTES`]; truncating is not attempted because two different
 /// tool names could then truncate to the same prefixed name.
-pub(crate) fn prefixed_name(server: &str, tool: &str) -> Option<String> {
+pub fn prefixed_name(server: &str, tool: &str) -> Option<String> {
     let sanitized: String = tool
         .bytes()
         .map(|byte| {
@@ -97,7 +97,7 @@ fn build_parameters(info: &ToolInfo) -> String {
 }
 
 /// One MCP tool, adapted to the `Tool` contract.
-pub(crate) struct McpTool {
+pub struct McpTool {
     server: Arc<dyn ToolServer>,
     name: String,
     remote_name: String,
@@ -143,10 +143,10 @@ impl McpTool {
     }
 
     /// The tool's name as advertised by the server, before prefixing. Used by
-    /// `crate::runtime::wiring`'s cross-server collision warning, which needs the
+    /// `otto_runtime::runtime::wiring`'s cross-server collision warning, which needs the
     /// remote name for its message even though the registered name is
     /// [`Self::name`]'s sanitized, server-prefixed form.
-    pub(crate) fn remote_name(&self) -> &str {
+    pub fn remote_name(&self) -> &str {
         &self.remote_name
     }
 
@@ -358,7 +358,7 @@ impl Tool for McpTool {
 
 /// A compact catalog/search entry for one already-connected MCP tool.
 #[derive(Clone)]
-pub(crate) struct McpCatalogEntry {
+pub struct McpCatalogEntry {
     pub server: Arc<dyn ToolServer>,
     pub info: ToolInfo,
     pub prefixed_name: String,
@@ -370,7 +370,7 @@ pub(crate) struct McpCatalogEntry {
 /// Builds the two lazy MCP router tools. They are intentionally tiny compared
 /// with large server schemas: the model searches names/descriptions, then calls
 /// one selected MCP tool by its already-prefixed name.
-pub(crate) fn router_tools(
+pub fn router_tools(
     entries: Vec<McpCatalogEntry>,
     max_output_bytes: usize,
 ) -> Vec<Box<dyn Tool + Send + Sync>> {
@@ -423,7 +423,7 @@ struct SearchArgs {
     query: String,
 }
 
-pub(crate) const MCP_SEARCH_TOOLS_RETRY: (&str, otto_core::model::RetrySafety) = (
+pub const MCP_SEARCH_TOOLS_RETRY: (&str, otto_core::model::RetrySafety) = (
     "mcp_search_tools",
     otto_core::model::RetrySafety::NonIdempotent,
 );
@@ -502,7 +502,7 @@ struct CallArgs {
     arguments: Option<Value>,
 }
 
-pub(crate) const MCP_CALL_TOOL_RETRY: (&str, otto_core::model::RetrySafety) = (
+pub const MCP_CALL_TOOL_RETRY: (&str, otto_core::model::RetrySafety) = (
     "mcp_call_tool",
     otto_core::model::RetrySafety::NonIdempotent,
 );
@@ -585,7 +585,7 @@ impl McpCallTool {
 /// Skips, with one warning each, a tool whose prefixed name would exceed
 /// [`MAX_TOOL_NAME_BYTES`], and both tools of a same-name collision after
 /// sanitizing.
-pub(crate) fn tools_for(
+pub fn tools_for(
     server: Arc<dyn ToolServer>,
     tools: &[ToolInfo],
     max_output_bytes: usize,

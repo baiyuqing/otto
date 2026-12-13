@@ -4,8 +4,8 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use tokio::sync::Notify;
 
 use super::*;
-use crate::mcp::MODERN_VERSION;
-use crate::mcp::jsonrpc::RpcError;
+use crate::MODERN_VERSION;
+use crate::jsonrpc::RpcError;
 
 fn modern_discover_ok() -> Result<Result<Value, RpcError>, CallError> {
     Ok(Ok(json!({"protocolVersion": MODERN_VERSION})))
@@ -555,7 +555,7 @@ async fn a_stalled_http_request_times_out_and_the_next_request_succeeds() {
         .expect("the next request succeeds on the same client");
     assert_eq!(
         second.content,
-        vec![crate::mcp::ContentBlock::Text {
+        vec![crate::ContentBlock::Text {
             text: "ok".to_string()
         }]
     );

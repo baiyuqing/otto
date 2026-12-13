@@ -1,6 +1,4 @@
 //! A stdio MCP server fixture in `/bin/sh`, shared by the runtime tests.
-
-use crate::mcp;
 use otto_config::McpServerRuntime;
 use otto_config::McpTransport;
 
@@ -30,7 +28,7 @@ pub(crate) fn shell_mcp_server_with_start_log(
     *'"method":"tools/list"'*) printf '{{"jsonrpc":"2.0","id":%s,"result":{{"tools":[{{"name":"echo","inputSchema":{{"type":"object"}}}}]}}}}\n' "$id";;
   esac
 done"#,
-        mcp::LEGACY_VERSION
+        otto_mcp::LEGACY_VERSION
     );
     McpServerRuntime {
         name: name.to_string(),

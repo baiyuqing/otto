@@ -103,7 +103,7 @@ impl SessionResources {
 
     /// Sets the MCP servers of a scripted test session; ignored when set.
     #[cfg(test)]
-    pub(crate) fn set_test_mcp(&self, servers: Arc<crate::mcp::Servers>) {
+    pub(crate) fn set_test_mcp(&self, servers: Arc<otto_mcp::Servers>) {
         let _ = self.mcp.set(SessionMcp {
             servers,
             connected: Vec::new(),

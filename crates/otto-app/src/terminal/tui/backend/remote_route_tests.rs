@@ -202,8 +202,8 @@ async fn attached_timers_list_and_cancel() {
 
 #[tokio::test]
 async fn attached_mcp_status_converts_wire_rows_to_server_status() {
+    use otto_mcp::{Era, ServerState};
     use otto_runtime::app::management::{Reply as Managed, Request as Asked};
-    use otto_runtime::mcp::{Era, ServerState};
     let (remote, _log, _dir) = serve_stand_in();
     let Reply::Management(Managed::McpStatus(rows)) =
         run(&remote, management(Asked::McpStatus)).await.unwrap()

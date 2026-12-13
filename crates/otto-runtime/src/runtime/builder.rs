@@ -250,7 +250,7 @@ pub struct Runner {
     /// Status rows shown until the session's MCP servers are connected: set
     /// when this runner was built without connecting MCP. Once the session
     /// holds connected servers, [`Runner::mcp`] reads those instead.
-    connecting_mcp: Option<Arc<crate::mcp::Servers>>,
+    connecting_mcp: Option<Arc<otto_mcp::Servers>>,
     pub(crate) task_control: Arc<crate::runtime::task_control::TaskControl>,
     /// The origin of the current user turn, read by the schedule tools.
     pub(crate) schedule_origin: Arc<otto_session::origin::TurnOrigin>,
@@ -280,7 +280,7 @@ pub struct Shared {
     pub config: File,
     pub environment: HashMap<String, String>,
     /// The resolved home directory, used to locate MCP OAuth token files
-    /// (`crate::mcp::oauth::token_path`).
+    /// (`otto_mcp::oauth::token_path`).
     pub home: String,
     pub session_root: PathBuf,
     pub shell: String,

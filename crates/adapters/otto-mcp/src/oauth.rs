@@ -231,7 +231,7 @@ fn map_callback_error(
 /// Reuses a discovered grant to fetch bearer tokens for one server. Loads
 /// its token file lazily: `new` does no I/O, and the first `bearer`,
 /// `refresh`, or `secrets` call reads the file into the cache.
-pub(crate) struct TokenStore {
+pub struct TokenStore {
     path: PathBuf,
     http: Result<reqwest::Client, String>,
     cached: Mutex<Option<TokenFile>>,

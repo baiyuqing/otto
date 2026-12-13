@@ -336,7 +336,7 @@ done
     let (connected, servers) = builder.connect_mcp(4096, &mut warnings).await;
     let tools = crate::runtime::wiring::mcp_adapter_tools(&connected, 4096);
     assert!(tools.is_empty());
-    assert_eq!(servers.status()[0].state, crate::mcp::ServerState::Disabled);
+    assert_eq!(servers.status()[0].state, otto_mcp::ServerState::Disabled);
     assert!(!f.service().data_path("example").join("started").exists());
     f.service().change("example", "trust").unwrap();
     let (connected, servers) = builder.connect_mcp(4096, &mut warnings).await;
@@ -345,7 +345,7 @@ done
     assert!(
         matches!(
             servers.status()[0].state,
-            crate::mcp::ServerState::Connected { tools: 1 }
+            otto_mcp::ServerState::Connected { tools: 1 }
         ),
         "{:?} {}",
         servers.status(),

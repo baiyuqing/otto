@@ -57,7 +57,7 @@ pub enum Reply {
         body: String,
     },
     SkillSet(String),
-    McpStatus(Vec<crate::mcp::ServerStatus>),
+    McpStatus(Vec<otto_mcp::ServerStatus>),
     Timers(Vec<crate::schedule::remind::StoredReminder>),
     TimerCancelled(crate::schedule::remind::StoredReminder),
     Tasks(Vec<crate::app::Task>),

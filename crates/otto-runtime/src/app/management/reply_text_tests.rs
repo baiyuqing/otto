@@ -33,7 +33,7 @@ fn an_empty_server_list_reports_none_configured() {
 
 #[test]
 fn each_server_state_and_era_renders_its_own_line() {
-    use crate::mcp::ServerStatus;
+    use otto_mcp::ServerStatus;
 
     let servers = vec![
         ServerStatus {

@@ -215,7 +215,7 @@ impl Builder {
                     &self.workspace_path,
                 ) && guard.check_trust
                 {
-                    crate::mcp::watch_project_trust(&guard, &servers);
+                    otto_mcp::watch_project_trust(&guard, &servers);
                 }
                 (&[][..], Some(servers))
             };

@@ -166,7 +166,7 @@ async fn second_runner_build_spawns_no_further_mcp_server_process() {
     assert!(
         matches!(
             status[0].state,
-            crate::mcp::ServerState::Connected { tools: 1 }
+            otto_mcp::ServerState::Connected { tools: 1 }
         ),
         "{:?}",
         status[0].state

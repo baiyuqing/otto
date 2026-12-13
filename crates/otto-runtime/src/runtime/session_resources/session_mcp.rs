@@ -12,7 +12,7 @@ use crate::runtime::wiring::ConnectedServer;
 /// `/mcp` status from `servers` and builds its own tool adapters (with its
 /// own output cap) over `connected`.
 pub(crate) struct SessionMcp {
-    pub(crate) servers: Arc<crate::mcp::Servers>,
+    pub(crate) servers: Arc<otto_mcp::Servers>,
     pub(crate) connected: Vec<ConnectedServer>,
 }
 
@@ -39,7 +39,7 @@ impl Builder {
                     &self.workspace_path,
                 ) && guard.check_trust
                 {
-                    crate::mcp::watch_project_trust(&guard, &servers);
+                    otto_mcp::watch_project_trust(&guard, &servers);
                 }
                 SessionMcp { servers, connected }
             })

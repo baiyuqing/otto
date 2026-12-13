@@ -32,7 +32,6 @@ use otto_core::safetext::dynamic_redaction_marker;
 use tokio_util::sync::CancellationToken;
 
 use super::builder::{BuildError, Builder, ProviderClient, SharedSession};
-use crate::mcp;
 use crate::memory::Scope;
 use crate::memory::scope::new_workspace_scope;
 use crate::schedule::remind;
@@ -42,8 +41,8 @@ use crate::subagent::runner::{
     ChildSession, Config as RunnerConfig, OptionsTemplate, PromptFor, Runner as SubagentRunner,
     Transcript,
 };
-use crate::tool::mcp::{McpCatalogEntry, McpTool, router_tools, tools_for};
 use crate::tool::skill::SkillTool;
+use otto_mcp::tool::{McpCatalogEntry, McpTool, router_tools, tools_for};
 use otto_tool::Tool;
 use otto_tool::result::redact_exact_text;
 
@@ -289,7 +288,7 @@ pub struct CatalogWiring {
     pub agent_section: String,
 }
 
-/// `"stdio"` or `"http"`, for [`mcp::ServerStatus::transport`].
+/// `"stdio"` or `"http"`, for [`otto_mcp::ServerStatus::transport`].
 fn transport_label(transport: &McpTransport) -> &'static str {
     match transport {
         McpTransport::Stdio { .. } => "stdio",
@@ -304,16 +303,16 @@ fn transport_label(transport: &McpTransport) -> &'static str {
 /// server-prefixed names of the tools that survived cross-server
 /// deduplication.
 pub(crate) struct ConnectedServer {
-    server: Arc<dyn mcp::ToolServer>,
-    tool_infos: Vec<mcp::ToolInfo>,
+    server: Arc<dyn otto_mcp::ToolServer>,
+    tool_infos: Vec<otto_mcp::ToolInfo>,
     secrets: Vec<String>,
-    bearer: Option<Arc<dyn mcp::BearerSource>>,
+    bearer: Option<Arc<dyn otto_mcp::BearerSource>>,
     tool_names: Vec<String>,
 }
 
 /// Builds one set of tool adapters over the connected MCP clients. Each
 /// runner builds its own for its parent registry (with its own output cap) and
-/// one for its sub-agent registry, because `mcp::tool::McpTool` cannot be
+/// one for its sub-agent registry, because `otto_mcp::tool::McpTool` cannot be
 /// cloned; all sets share the `Arc<client::Client>` connections the session
 /// opened once. Re-runs [`tools_for`] per server (it deterministically
 /// reproduces the same within-server-deduped candidate list from the same
@@ -329,7 +328,7 @@ pub(crate) fn mcp_adapter_tools(
         let kept: HashSet<&str> = server.tool_names.iter().map(String::as_str).collect();
         for info in &server.tool_infos {
             let Some(prefixed_name) =
-                crate::tool::mcp::prefixed_name(server.server.name(), &info.name)
+                otto_mcp::tool::prefixed_name(server.server.name(), &info.name)
             else {
                 continue;
             };
@@ -380,14 +379,14 @@ fn dedup_cross_server(
 }
 
 /// A connect failure's message, redacted against the server's configured
-/// secrets before it is stored in [`mcp::ServerState::Failed`] or written to
+/// secrets before it is stored in [`otto_mcp::ServerState::Failed`] or written to
 /// the warning stream. `error`'s text is server-controlled (an RPC error
 /// message, or a stdio child's stderr tail) and can echo a secret just like
 /// a call result can. `marker` comes from `dynamic_redaction_marker`,
 /// already confirmed non-`None` for `secrets` by the caller's redaction-limit
 /// guard. A pure function over an already-produced error so it is
 /// unit-testable without a live MCP connection.
-fn failure_message(error: &mcp::CallError, secrets: &[String], marker: &str) -> String {
+fn failure_message(error: &otto_mcp::CallError, secrets: &[String], marker: &str) -> String {
     redact_exact_text(&error.to_string(), secrets, marker)
 }
 
@@ -400,7 +399,10 @@ struct McpConnectOutcome {
 enum McpConnectResult {
     Disabled,
     RedactionLimit,
-    Connected(mcp::client::Client, Option<Arc<dyn mcp::BearerSource>>),
+    Connected(
+        otto_mcp::client::Client,
+        Option<Arc<dyn otto_mcp::BearerSource>>,
+    ),
     NeedsLogin,
     Failed(String),
 }

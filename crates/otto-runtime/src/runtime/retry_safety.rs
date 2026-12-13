@@ -43,8 +43,8 @@ const BASE_SAFETY: &[(&str, RetrySafety)] = &[
     crate::subagent::tools::AGENT_CANCEL_RETRY,
     crate::subagent::runner::AGENT_REPORT_RETRY,
     crate::delivery::START_DELIVERY_TASK_RETRY,
-    crate::tool::mcp::MCP_SEARCH_TOOLS_RETRY,
-    crate::tool::mcp::MCP_CALL_TOOL_RETRY,
+    otto_mcp::tool::MCP_SEARCH_TOOLS_RETRY,
+    otto_mcp::tool::MCP_CALL_TOOL_RETRY,
     otto_tool::approval::APPROVAL_PENDING_RETRY,
     otto_tool::approval::APPROVAL_REVOKE_RETRY,
 ];
@@ -109,6 +109,7 @@ mod tests {
         for dir in [
             manifest.join("src"),
             manifest.join("../adapters/otto-tool/src"),
+            manifest.join("../adapters/otto-mcp/src"),
         ] {
             check(&dir, &mut count);
         }

@@ -9,9 +9,9 @@ fn server_status(
     plugins: &crate::plugin::Snapshot,
     name: &str,
     transport: &'static str,
-    state: mcp::ServerState,
-) -> mcp::ServerStatus {
-    mcp::ServerStatus {
+    state: otto_mcp::ServerState,
+) -> otto_mcp::ServerStatus {
+    otto_mcp::ServerStatus {
         name: plugins
             .guards
             .get(name)
@@ -23,8 +23,8 @@ fn server_status(
 }
 
 impl Builder {
-    pub(crate) fn connecting_mcp_servers(&self) -> Arc<mcp::Servers> {
-        let servers = Arc::new(mcp::Servers::default());
+    pub(crate) fn connecting_mcp_servers(&self) -> Arc<otto_mcp::Servers> {
+        let servers = Arc::new(otto_mcp::Servers::default());
         if !self.mcp.enabled {
             return servers;
         }
@@ -37,9 +37,9 @@ impl Builder {
                     &server.name,
                     transport_label(&server.transport),
                     if server.enabled {
-                        mcp::ServerState::Connecting
+                        otto_mcp::ServerState::Connecting
                     } else {
-                        mcp::ServerState::Disabled
+                        otto_mcp::ServerState::Disabled
                     },
                 ),
                 None,
@@ -55,12 +55,12 @@ impl Builder {
         &self,
         max_output: usize,
         warnings: &mut (dyn Write + Send),
-    ) -> (Vec<ConnectedServer>, Arc<mcp::Servers>) {
+    ) -> (Vec<ConnectedServer>, Arc<otto_mcp::Servers>) {
         let plugins =
             crate::plugin::Snapshot::load(Path::new(&self.home), &self.config, &self.environment);
         self.connect_mcp_with_plugins(
             max_output,
-            mcp::DEFAULT_CANCELLATION_GRACE,
+            otto_mcp::DEFAULT_CANCELLATION_GRACE,
             warnings,
             &plugins,
         )
@@ -70,7 +70,7 @@ impl Builder {
     /// Connects enabled MCP servers concurrently, then processes every outcome
     /// in configuration order so `warnings`, `/mcp` status, and cross-server
     /// tool-name deduplication stay stable and reproducible. Each server's
-    /// outcome is pushed to the returned [`mcp::Servers`] handle for
+    /// outcome is pushed to the returned [`otto_mcp::Servers`] handle for
     /// `/mcp`; a disabled or failed server never stops the others, and never
     /// fails the build. Restarting an exited stdio server is out of scope; a
     /// server that later exits stays `Connected` until the process restarts.
@@ -80,7 +80,7 @@ impl Builder {
     /// blanking every tool result with an empty marker (Finding 5b).
     ///
     /// Returns the connected servers (for [`mcp_adapter_tools`], since
-    /// [`mcp::client::Client`] tools cannot be cloned into a second registry)
+    /// [`otto_mcp::client::Client`] tools cannot be cloned into a second registry)
     /// and the status handle.
     pub(crate) async fn connect_mcp_with_plugins(
         &self,
@@ -88,8 +88,8 @@ impl Builder {
         cancellation_grace: Duration,
         warnings: &mut (dyn Write + Send),
         plugins: &crate::plugin::Snapshot,
-    ) -> (Vec<ConnectedServer>, Arc<mcp::Servers>) {
-        let servers = Arc::new(mcp::Servers::default());
+    ) -> (Vec<ConnectedServer>, Arc<otto_mcp::Servers>) {
+        let servers = Arc::new(otto_mcp::Servers::default());
         let mut connected: Vec<ConnectedServer> = Vec::new();
         if !self.mcp.enabled {
             return (connected, servers);
@@ -124,7 +124,7 @@ impl Builder {
                         };
                         let result = if plugins.guards.get(&server.name).is_some_and(|g| !g.valid())
                         {
-                            Err(mcp::CallError::Transport(
+                            Err(otto_mcp::CallError::Transport(
                                 "plugin authorization changed before connection".into(),
                             ))
                         } else {
@@ -139,7 +139,7 @@ impl Builder {
                         };
                         let result = match result {
                             Ok((client, bearer)) => McpConnectResult::Connected(client, bearer),
-                            Err(mcp::CallError::NeedsLogin) => McpConnectResult::NeedsLogin,
+                            Err(otto_mcp::CallError::NeedsLogin) => McpConnectResult::NeedsLogin,
                             Err(error) => McpConnectResult::Failed(failure_message(
                                 &error,
                                 &server.secrets,
@@ -167,7 +167,7 @@ impl Builder {
                             plugins,
                             &server.name,
                             transport_kind,
-                            mcp::ServerState::Disabled,
+                            otto_mcp::ServerState::Disabled,
                         ),
                         None,
                     );
@@ -178,7 +178,7 @@ impl Builder {
                             plugins,
                             &server.name,
                             transport_kind,
-                            mcp::ServerState::Failed(SECRETS_EXCEED_REDACTION_LIMITS.into()),
+                            otto_mcp::ServerState::Failed(SECRETS_EXCEED_REDACTION_LIMITS.into()),
                         ),
                         None,
                     );
@@ -195,35 +195,36 @@ impl Builder {
                 }
                 McpConnectResult::Connected(client, bearer) => {
                     let client = Arc::new(client);
-                    let tool_server: Arc<dyn mcp::ToolServer> = if let Some(authorization) =
-                        plugins.guards.get(&server.name)
-                    {
-                        if !authorization.valid() {
-                            client.close().await;
-                            let _ = writeln!(
-                                warnings,
-                                "warning: plugin {} authorization changed during connection",
-                                authorization.logical_name
-                            );
-                            servers.push(
-                                server_status(
-                                    plugins,
-                                    &server.name,
-                                    transport_kind,
-                                    mcp::ServerState::Failed("plugin authorization changed".into()),
-                                ),
-                                None,
-                            );
-                            continue;
-                        }
-                        authorization.watch(&client, &servers);
-                        Arc::new(crate::plugin::GuardedServer::new(
-                            Arc::clone(&client),
-                            authorization.clone(),
-                        ))
-                    } else {
-                        Arc::clone(&client) as Arc<dyn mcp::ToolServer>
-                    };
+                    let tool_server: Arc<dyn otto_mcp::ToolServer> =
+                        if let Some(authorization) = plugins.guards.get(&server.name) {
+                            if !authorization.valid() {
+                                client.close().await;
+                                let _ = writeln!(
+                                    warnings,
+                                    "warning: plugin {} authorization changed during connection",
+                                    authorization.logical_name
+                                );
+                                servers.push(
+                                    server_status(
+                                        plugins,
+                                        &server.name,
+                                        transport_kind,
+                                        otto_mcp::ServerState::Failed(
+                                            "plugin authorization changed".into(),
+                                        ),
+                                    ),
+                                    None,
+                                );
+                                continue;
+                            }
+                            authorization.watch(&client, &servers);
+                            Arc::new(crate::plugin::GuardedServer::new(
+                                Arc::clone(&client),
+                                authorization.clone(),
+                            ))
+                        } else {
+                            Arc::clone(&client) as Arc<dyn otto_mcp::ToolServer>
+                        };
                     let mut secrets = server.secrets.clone();
                     if let Some(bearer) = &bearer {
                         for secret in bearer.secrets() {
@@ -263,13 +264,13 @@ impl Builder {
                         ],
                     );
                     servers.push(
-                        mcp::ServerStatus {
+                        otto_mcp::ServerStatus {
                             era: Some(client.era().clone()),
                             ..server_status(
                                 plugins,
                                 &server.name,
                                 transport_kind,
-                                mcp::ServerState::Connected {
+                                otto_mcp::ServerState::Connected {
                                     tools: tool_names.len(),
                                 },
                             )
@@ -304,7 +305,7 @@ impl Builder {
                             plugins,
                             &server.name,
                             transport_kind,
-                            mcp::ServerState::NeedsLogin,
+                            otto_mcp::ServerState::NeedsLogin,
                         ),
                         None,
                     );
@@ -321,7 +322,7 @@ impl Builder {
                             plugins,
                             &server.name,
                             transport_kind,
-                            mcp::ServerState::Failed(message.clone()),
+                            otto_mcp::ServerState::Failed(message.clone()),
                         ),
                         None,
                     );
@@ -351,7 +352,7 @@ impl Builder {
     /// Builds the transport for one configured server and connects it.
     /// Returns the OAuth bearer alongside the client, when the server uses
     /// one, so `connect_mcp` can redact its current tokens from tool results
-    /// (Finding 6) without `crate::mcp::oauth` gaining a caller outside tests.
+    /// (Finding 6) without `otto_mcp::oauth` gaining a caller outside tests.
     async fn connect_one(
         &self,
         server: &otto_config::McpServerRuntime,
@@ -359,7 +360,14 @@ impl Builder {
         call_timeout: Duration,
         cancellation_grace: Duration,
         cancel: &CancellationToken,
-    ) -> Result<(mcp::client::Client, Option<Arc<dyn mcp::BearerSource>>), mcp::CallError> {
+    ) -> Result<
+        (
+            otto_mcp::client::Client,
+            Option<Arc<dyn otto_mcp::BearerSource>>,
+        ),
+        otto_mcp::CallError,
+    > {
+        otto_mcp::set_client_version(crate::VERSION);
         if otto_tool::project_guard::Guard::for_config(
             &self.config,
             &self.home,
@@ -367,7 +375,7 @@ impl Builder {
         )
         .is_some_and(|g| !g.valid())
         {
-            return Err(mcp::CallError::Transport(
+            return Err(otto_mcp::CallError::Transport(
                 "project executable trust was revoked before connection".into(),
             ));
         }
@@ -391,17 +399,19 @@ impl Builder {
                     for ancestor in path.ancestors() {
                         use std::os::unix::fs::MetadataExt;
                         let info = std::fs::symlink_metadata(ancestor).map_err(|_| {
-                            mcp::CallError::Transport("cannot inspect managed MCP command".into())
+                            otto_mcp::CallError::Transport(
+                                "cannot inspect managed MCP command".into(),
+                            )
                         })?;
                         if info.file_type().is_symlink()
                             || info.uid() != 0
                             || info.mode() & 0o022 != 0
                         {
-                            return Err(mcp::CallError::Transport("managed MCP command must be administrator-owned and not user-writable".into()));
+                            return Err(otto_mcp::CallError::Transport("managed MCP command must be administrator-owned and not user-writable".into()));
                         }
                     }
                 }
-                let transport = mcp::stdio::StdioTransport::spawn_with_grace(
+                let transport = otto_mcp::stdio::StdioTransport::spawn_with_grace(
                     command,
                     args,
                     env,
@@ -409,7 +419,7 @@ impl Builder {
                     cancellation_grace,
                 )
                 .await?;
-                let client = mcp::client::Client::connect_with_grace(
+                let client = otto_mcp::client::Client::connect_with_grace(
                     server.name.clone(),
                     Box::new(transport),
                     connect_timeout,
@@ -423,19 +433,19 @@ impl Builder {
             McpTransport::Http {
                 url, headers, auth, ..
             } => {
-                let bearer: Option<Arc<dyn mcp::BearerSource>> = match auth {
-                    McpAuth::OAuth => Some(Arc::new(mcp::oauth::TokenStore::new(
-                        mcp::oauth::token_path(Path::new(&self.home), &server.name),
+                let bearer: Option<Arc<dyn otto_mcp::BearerSource>> = match auth {
+                    McpAuth::OAuth => Some(Arc::new(otto_mcp::oauth::TokenStore::new(
+                        otto_mcp::oauth::token_path(Path::new(&self.home), &server.name),
                     ))),
                     McpAuth::None => None,
                 };
-                let transport = mcp::http::HttpTransport::new(
+                let transport = otto_mcp::http::HttpTransport::new(
                     url.clone(),
                     headers.clone(),
                     bearer.clone(),
                     call_timeout,
                 )?;
-                let client = mcp::client::Client::connect_with_grace(
+                let client = otto_mcp::client::Client::connect_with_grace(
                     server.name.clone(),
                     Box::new(transport),
                     connect_timeout,

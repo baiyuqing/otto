@@ -8,6 +8,32 @@ See the [user manual](docs/user-manual.md) for current behavior and the
 
 ### Week of 2026-12-07
 
+- Telegram chat connector (`otto-connect`) changes:
+  - When `otto acp` exits during a turn, the chat now gets only the exit status
+    ("The agent process exited (exit status 1). Details are in the connector
+    log."). The last 20 stderr lines of the agent go to the connector log at
+    warn level (`chat_agent_exited`, with the chat id) and no longer reach the
+    chat. Other raw errors (transport and filesystem errors) in command replies
+    are also replaced with a fixed text and logged. Only messages that Otto
+    returns are still shown.
+  - Telegram API calls have deadlines: `getUpdates` ends after the poll timeout
+    plus 10 s and every other call after 30 s. A reply part that fails with a
+    transport error, a timeout, or a 5xx response is resent after 1 s, 2 s and
+    4 s, and may be delivered twice. Other 4xx responses are not retried.
+  - When a permission request offers only `allow_always` (the sandbox read
+    access request), the card says "This approval is permanent.", names the
+    option, and labels the button **Allow always**. `/allow` still selects
+    that option. The `/allow` command description no longer says "once".
+  - In a group chat, a bare `/allow` decides nothing. Use the button or
+    `/allow <id>` with the id from the "Request:" line of the approval message.
+    Private chats keep bare `/allow`.
+  - A link in a model reply whose text differs from its URL is now shown as
+    `text (URL)`, and `tg://` links are no longer sent as links.
+  - The manual now states that messages waiting in the connector's own chat
+    queue are lost if the connector stops, and that `/queue` replies when the
+    prompt enters that queue. See the
+    [chat connector](docs/manual/chat-connector.md#messages-and-replies).
+
 - Breaking: the memory command protocol no longer has the operations
   `prepare`, `apply`, `operation_status` and `feedback`. Otto never sent them.
   A plugin description that declares one of them fails validation, and a

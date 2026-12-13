@@ -253,8 +253,12 @@ delivers only such messages to the bot.
   `otto-connect` reads it is not run; the chat gets a notice with the
   message's time.
 - Each Telegram message is acknowledged once it is queued or rejected. A
-  crash therefore does not run a message twice; a message acknowledged but
-  not yet run when `otto-connect` stops is not run.
+  crash therefore does not run a message twice. The connector keeps waiting
+  messages only in memory, in each chat's own queue (at most 10 per chat, see
+  above). Messages waiting there when `otto-connect` crashes, is killed, or
+  restarts are lost. Telegram does not deliver them again, because it already
+  received the acknowledgement, and the connector does not write them to
+  `state.json`. The sender must send them again.
 
 ### Commands
 
@@ -271,7 +275,7 @@ Any other text, including other words starting with `/`, is a prompt.
 | `/new` | The chat's next message starts a new session. The old session stays in Otto's session store. |
 | `/stop` | Cancels the running turn (reply "Stopped.") and clears the chat's queue. With nothing running: "Nothing is running." |
 | `/steer <guidance>` | Delivers guidance directly to the active task at its next safe boundary. Refuses idle tasks and pending approval; does not interrupt an in-flight tool. |
-| `/queue <prompt>` | Queues an independent prompt without model routing. Starts immediately when idle, otherwise waits behind the task and any approval; acknowledges actual admission. |
+| `/queue <prompt>` | Queues an independent prompt without model routing. Starts immediately when idle, otherwise waits behind the task and any approval. The connector replies "Accepted as a separate prompt; its answer will be sent separately." when the prompt enters its own per-chat queue, before Otto has received it. A prompt that waits there is lost if the connector stops (see above). |
 | `/compact [focus]` | Sent to Otto as a prompt; `otto acp` runs it as `/compact` (see [`/compact` and `/context` are slash commands](acp.md#compact-and-context-are-slash-commands)) and replies with the token counts before and after. Like any prompt it waits in the chat's queue behind a running turn. |
 | `/context` | Sent to Otto as a prompt; `otto acp` replies with the token counts of the next request, part by part. It waits in the chat's queue like any prompt. |
 | `/model` | Answered by `otto-connect`: it posts the models from the local `~/.config/otto/config.toml` (`[providers.<name>.models]`), one line each as `provider/model_id`, plus one button per model. Choosing a button switches the conversation exactly as `/model <provider>/<model_id>` does. On a platform without buttons the same list is posted as text. It makes no model request. The list covers the user configuration only (a workspace's `.otto/config.toml` is not read), and it marks the configured `default_model`, not the session's current one. |

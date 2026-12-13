@@ -57,9 +57,10 @@ See the [user manual](docs/user-manual.md) for current behavior and the
   runs in this process and `/queue` answers the same error. It used to run only
   after a restart, or not at all.
 - After a restart that left an interrupted turn, the wake turn that resumes it
-  no longer fails with "a task is already active". In `otto serve` that
-  recovery turn used to end with an error status. In ACP it logged a wake
-  failure and was retried.
+  now runs the follow-up prompts the interrupted task had scheduled, once each
+  and in order. It used to fail with "a task is already active" before running
+  them: in `otto serve` the recovery turn ended with an error status, and in
+  ACP a wake failure was logged and the wake was retried.
 
 - Breaking: the memory command protocol no longer has the operations
   `prepare`, `apply`, `operation_status` and `feedback`. Otto never sent them.

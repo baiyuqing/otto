@@ -2077,7 +2077,6 @@ dependencies = [
  "tempfile",
  "tokio",
  "tokio-rustls",
- "tokio-util",
 ]
 
 [[package]]

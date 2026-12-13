@@ -16,9 +16,9 @@ use otto_core::model::{EffectCertainty, OperationDisposition, OperationStopReaso
 use otto_core::operation::OperationControl;
 use otto_core::provider::{Provider, ProviderError, ProviderSettlement, Request, StreamEvent};
 use otto_faults::http::{self, Script, Server, Step};
-use otto_platform::deadline::{Control, Deadline};
 use otto_runtime::auth::Credentials;
 use otto_runtime::auth::token::TokenSource;
+use otto_runtime::deadline::{Control, Deadline};
 use otto_runtime::provider::{chatgpt, openaicompat};
 use tokio_util::sync::CancellationToken;
 

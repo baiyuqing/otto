@@ -4,7 +4,6 @@
 //! They sit between `otto-core` and `otto-runtime`.
 
 pub mod child_fence;
-pub mod deadline;
 pub mod fsops;
 pub mod herdr;
 pub mod log;

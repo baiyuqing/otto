@@ -37,6 +37,7 @@ use otto_core::session::{
 use otto_core::tool::ToolExecutor;
 use tokio_util::sync::CancellationToken;
 
+use crate::deadline::{Control, Deadline};
 use crate::failover;
 use crate::provider::openaicompat::Client;
 use crate::sandbox::CommandExecutor;
@@ -44,7 +45,6 @@ use crate::skill::Catalog;
 use crate::tool::registry::Registry;
 use crate::tool::{Tool, bash, edit, models, read, write};
 use crate::workspace::confined::Workspace;
-use otto_platform::deadline::{Control, Deadline};
 pub use otto_session::SessionHandle;
 #[cfg(test)]
 use otto_session::Store;

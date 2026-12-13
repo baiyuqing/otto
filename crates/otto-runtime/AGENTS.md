@@ -5,7 +5,7 @@ The [repository rules](../../AGENTS.md) apply. Start with the
 and [package contracts](../../docs/development/architecture.md#package-boundaries).
 
 - This crate is a library. It keeps the runtime, tools and `fixtures`. The
-  process-wide primitives (`fsops`, `log`, `deadline` and the other
+  process-wide primitives (`fsops`, `log` and the other
   platform modules) live in
   [otto-platform](../otto-platform/AGENTS.md), which `otto-runtime` imports as
   `otto_platform::...` and does not re-export. The SQL layer and its SQLite

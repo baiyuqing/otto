@@ -10,6 +10,7 @@ pub mod app;
 pub mod approval;
 pub mod auth;
 pub mod config;
+pub mod deadline;
 pub mod delivery;
 pub mod failover;
 #[cfg(any(test, feature = "fault-injection"))]

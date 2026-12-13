@@ -124,6 +124,7 @@ crates/
   storage/
     otto-storage/         SQLite 驱动边界
     otto-session/         session 文件持久化、workspace 身份、lease，并入 failover
+    otto-usage/           usage 采集和统计存储（阶段 5 新增，原计划在 otto-application）
   http/
     otto-http-transport/  对外 HTTP：TLS client 构造、SSE 解析
     otto-serve-protocol/  otto serve 的 wire format（原 otto-core/src/wire）
@@ -138,12 +139,13 @@ crates/
   services/
     otto-approval/        审批服务和持久化（阶段 4b 移出，原计划在阶段 5）
     otto-delivery/        跨 workspace 投递和定时投递（原 delivery、schedule）
-    otto-subagent/        subagent 定义、启动和记录
+    otto-subagent/        subagent 定义、启动和记录（阶段 5 移出）
   frontend/
     otto-cli/             可执行程序 otto：进程启动、命令分派、TUI、REPL（原 otto-app）
     otto-acp/             ACP 服务端和 attach relay
   otto-application/       按配置组装 agent（原 runtime/runtime）、前端共用的会话控制器
-                          （原 runtime/app）、usage 统计
+                          （原 runtime/app）
+  otto-deadline/          Deadline 和 Control，monotonic 截止时间（阶段 5 新增）
   otto-config/            配置 schema 和解析（原 otto-core/src/config）
   otto-config-store/      配置文件和环境变量加载、信任、写入（原 otto-runtime/src/config，
                           阶段 4b 新增，原计划并入 otto-config，见阶段 4b 的偏差）
@@ -152,7 +154,7 @@ crates/
   otto-faults/            测试用故障注入，只在测试中依赖
 ```
 
-目标共 26 个 crate（含 otto-config-store 和 otto-faults），阶段 4b 结束时是 24 个。
+目标共 28 个 crate（含 otto-config-store、otto-faults、otto-usage 和 otto-deadline），阶段 4b 结束时是 24 个，阶段 5 结束时是 28 个（含 otto-runtime 和 otto-app，它们在阶段 6 改名）。
 
 ### 目录规则
 
@@ -193,6 +195,8 @@ crates/
 | 12 | otto-acp |
 | 13 | otto-app |
 
+阶段 5 结束时的实际层号见表后的"阶段 5 已完成"一节：otto-deadline 1，otto-usage 2，otto-delivery 8，otto-subagent 10，otto-runtime 11，otto-http-server 和 otto-http-client 12，otto-acp 13，otto-app 14。
+
 尚未建立的 crate（otto-delivery、otto-subagent、otto-application、otto-cli）的层号在各自阶段按实际依赖确定。`otto-sandbox` 含 `Workspace`，而 `Workspace` 读取 `otto-session`，所以 `otto-sandbox` 在层 4，位于 `otto-session` 之上。原初定表（阶段 2 前）把 otto-herdr 放在层 1、otto-session 和 otto-serve-protocol 放在层 2，已被实际依赖取代。
 
 阶段 3、阶段 4a 和阶段 4b 的偏差见"分阶段计划"一节中的"阶段 3 已完成"、"阶段 4a 已完成"和"阶段 4b 已完成"。
@@ -220,7 +224,7 @@ crates/
 | 3 | 拆 otto-core：切断 core 内指向 agent 的引用，移出 `core/otto-agent`、`otto-config`、`http/otto-serve-protocol`。provider 编解码暂留 otto-core，阶段 4 再移 | 2 |
 | 4a | 拆 adapter 的前半（owner 把阶段 4 拆为 4a 和 4b）：`os/otto-sandbox`（含 `Workspace`，见阶段 3 的决定）、`adapters/otto-provider`（含 otto-core 的编解码、auth、retry），failover 并入 otto-session。先切断 sandbox → app、failover → tool | 3 |
 | 4b | 拆 adapter 的后半：`otto-config-store`、`services/otto-approval`、`adapters/otto-tool`、`adapters/otto-mcp`、`adapters/otto-extension`，按这个顺序，每个 crate 一个 commit。先切断 tool → app、tool → runtime、mcp ↔ tool | 4a |
-| 5 | 拆 service：`services/otto-delivery`、`services/otto-subagent`（`otto-approval` 已在阶段 4b 移出）。subagent 对组装层的引用（`Runner`、`wiring::child_mailbox`）改为依赖一个由 `otto-application` 实现的接口 | 4 |
+| 5 | 拆 service：`storage/otto-usage`、`otto-deadline`、`services/otto-delivery`、`services/otto-subagent`（`otto-approval` 已在阶段 4b 移出）。subagent 和 schedule 对 runtime 的引用经测量只在测试和注释中，不需要新接口，见"阶段 5 已完成" | 4 |
 | 6 | otto-runtime 剩余部分改名为 `otto-application`，`otto-app` 改名为 `otto-cli`，`otto-cli`、`otto-acp` 移入 `frontend/`。删除 `layer_boundary.rs` | 5 |
 
 阶段 2 已完成（2026-12-13）。拆出的 crate 是 `os/otto-fs`、`os/otto-process`、`http/otto-http-transport`、`otto-log`、`otto-herdr`，otto-platform 已删除，`otto-storage`、`otto-session` 移入 `storage/`，`otto-http-server`、`otto-http-client` 移入 `http/`。与本计划的偏差：
@@ -271,6 +275,20 @@ owner 决定（2026-12-13）：`Workspace`（`otto-runtime/src/workspace`）在�
 - 工具定义不变：`crates/otto-runtime/tests/testdata/tool_definitions.jsonl` 的 md5 在阶段 4b 前后都是 `ed75c052d0fd529c1c2fab80b3639986`，`definition_parity` 测试通过。
 - 实际层号（`LAYERS`）：otto-core 0。otto-agent、otto-config、otto-fs、otto-process、otto-http-transport、otto-storage 1。otto-herdr、otto-log、otto-provider、otto-serve-protocol 2。otto-session 3。otto-sandbox 4。otto-config-store 5。otto-approval 6。otto-tool 7。otto-mcp 8。otto-extension 9。otto-runtime 10。otto-http-client、otto-http-server 11。otto-acp 12。otto-app 13。
 
+阶段 5 已完成（2026-12-13）。拆出的 crate 按顺序是 `storage/otto-usage`、`otto-deadline`（连同 `otto_core::duration_text`）、`services/otto-delivery`、`services/otto-subagent`，每个 crate 一个 commit。与本计划的偏差：
+
+- 新增 `storage/otto-usage`（层 2，依赖 `otto-core`、`otto-agent`、`otto-storage`）。原计划把 `usage` 放进 `otto-application`，但 `subagent` 引用 `usage::Collector`，所以 `Collector`、`Sink`、记录类型、`UsageRepository` 和 SQLite `Store` 一起移出。`Store::open_in_memory` 在 `test-support` feature 下对其他 crate 的测试可见。
+- 新增 `otto-deadline`（层 1，依赖 `otto-core`、`tokio` 的 time 驱动和 `tokio-util`）。`schedule` 和 `subagent` 需要 `round_to_seconds`，`subagent` 还需要 `Deadline` 和 `Control`（共 4 处引用，阶段前的测量只数了 `round_to_seconds`）。`round_to_seconds` 只是对 `chrono::TimeDelta` 的算术，移入 `otto_core::duration_text`（新增 2 个单元测试）。`Deadline` 和 `Control` 使用 `tokio::time::Instant`，而 `otto-core` 和 `otto-agent` 只在测试中依赖 `tokio`，所以单独成 crate。`otto-runtime/src/deadline.rs` 已删除。
+- `schedule → runtime` 和 `subagent → runtime` 没有真实的代码依赖，因此没有引入 trait。`schedule` 对 `runtime::builder::Runner` 的引用只是文档注释（改写）。`subagent` 对 `runtime::session_resources` 的引用只是文档注释（改写）。`subagent::runner::Config` 本来就以闭包接收 `child_session`、`child_mailbox` 和 `parent_fork`，由 `runtime::wiring` 填充。
+- 测试方面：`schedule` 的 worker 测试用到 `fixtures::CapturedLog`，在 `schedule/worker/tests.rs` 中保留一份私有副本（约 20 行）。`fixtures::header` 在 `otto_subagent::doubles` 中有一份副本。`fixtures::subagent_doubles` 整体移入 `otto-subagent`，改名 `doubles`，由 `test-support` feature 编译，调用方（`otto-runtime`、`otto-http-server`、`otto-app` 的测试）改为 `otto_subagent::doubles`。`doubles::test_config` 的预算时钟由 `runtime::clock::process_clock()` 改为 `otto_core::budget::untimed()`，因为 `SessionBudgetCell` 的默认策略没有时长限制，这些测试不读取时钟。`doubles::child_store` 的第三个参数由 `FaultPlan` 改为 `Option<Arc<dyn FileDriver>>`，这样 `doubles` 不依赖 `otto-faults`，唯一使用故障计划的测试自行构造 `FaultyFileDriver`。
+- 一个需要运行时组装的测试移出：`subagent::runner::tests::resume::resume_delivers_parent_messages_the_child_had_not_read` 原来用 `runtime::wiring::child_mailbox()` 从 sidecar 文件恢复未读消息。它在 `otto-subagent` 中改为传入一个返回已含该消息的 mailbox 的构造闭包。`child_mailbox` 本身的行为（恢复 sidecar、排空后删除 sidecar、损坏的 sidecar 生成通知）由 `otto-runtime/src/runtime/wiring/child_mailbox_tests.rs` 测试。
+- `otto-delivery` 和 `otto-subagent` 各有一个 `test-support` feature，由 `otto-runtime` 的 `test-support` 启用。`otto-delivery` 的该 feature 暴露 `Reminders` 和收据存储的测试辅助函数，`otto-subagent` 的该 feature 暴露 `doubles`。
+- 供 `otto-runtime` 和前端调用的项由 `pub(crate)` 改为 `pub`（`schedule::tools`、`schedule::remind`、`subagent::runner`、`subagent::tasks`、`subagent::recovery` 等）。`subagent` 的原模块根 `mod.rs` 成为 `otto-subagent` 的 `lib.rs`，`delivery.rs` 成为 `otto-delivery` 的 `lib.rs`，`schedule/` 成为 `otto_delivery::schedule`。
+- `layer_boundary.rs`：`persistence` 层只剩 `random`，`orchestration` 层已空并删除。同层环检测的单元测试改用测试自带的层表，因为真实层表已没有含两个模块的层。`storage_boundary.rs` 的 `usage`、`schedule`、`subagent` 域目录指向新 crate，`tool_argument_contract.rs` 和 `retry_safety` 的源码扫描覆盖 `otto-delivery` 和 `otto-subagent`。
+- 工具定义不变：`crates/otto-runtime/tests/testdata/tool_definitions.jsonl` 的 md5 在阶段 5 前后都是 `ed75c052d0fd529c1c2fab80b3639986`，`definition_parity` 和 `tool_argument_contract` 通过。
+- 依赖（生产依赖，见 `docs/code-organization.md`）：`otto-usage` 依赖 `otto-agent`、`otto-core`、`otto-storage`。`otto-deadline` 依赖 `otto-core`。`otto-delivery` 依赖 `otto-approval`、`otto-core`、`otto-fs`、`otto-log`、`otto-process`、`otto-sandbox`、`otto-session`、`otto-storage`、`otto-tool`。`otto-subagent` 依赖 `otto-agent`、`otto-approval`、`otto-core`、`otto-deadline`、`otto-extension`、`otto-fs`、`otto-process`、`otto-sandbox`、`otto-serve-protocol`、`otto-session`、`otto-storage`、`otto-tool`、`otto-usage`。
+- 实际层号（`LAYERS`）：otto-core 0。otto-agent、otto-config、otto-deadline、otto-fs、otto-process、otto-http-transport、otto-storage 1。otto-herdr、otto-log、otto-provider、otto-serve-protocol、otto-usage 2。otto-session 3。otto-sandbox 4。otto-config-store 5。otto-approval 6。otto-tool 7。otto-mcp、otto-delivery 8。otto-extension 9。otto-subagent 10。otto-runtime 11。otto-http-client、otto-http-server 12。otto-acp 13。otto-app 14。
+
 每个阶段同时更新：`docs/code-organization.md`、`docs/development/architecture.md`、受影响 crate 的 `README.md` 和 `AGENTS.md`。新 crate 按根 `AGENTS.md` 要求带 `README.md`。
 
 ## 与进行中工作的关系
@@ -300,4 +318,4 @@ owner 决定（2026-12-13）：`Workspace`（`otto-runtime/src/workspace`）在�
 
 1. `otto-application` 是否继续拆分。组装（原 runtime/runtime，11.9k）和会话控制器（原 runtime/app，7.4k）互相引用（app → runtime 20 处，runtime → app 1 处），本方案先放在一起。
 2. `otto-config` 放在第 1 层的前提是它不依赖 agent 循环。阶段 3 已把 `BudgetPolicy` 等类型移入 otto-core，`otto-config` 只依赖 `otto-core`，层 1 成立。
-3. `usage`（1,050 行）放在 `otto-application`。如果阶段 4 发现 adapter 也需要它，改为单独 crate 或移入 `storage/`。
+3. `usage`（1,050 行）放在 `otto-application`。如果阶段 4 发现 adapter 也需要它，改为单独 crate 或移入 `storage/`。已解决：`otto-subagent` 引用 `Collector`，阶段 5 第 1 步移入 `storage/otto-usage`。

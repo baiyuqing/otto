@@ -57,7 +57,7 @@ plaintext paths. A fork is a
 new session container with its own salt, written by `Journal::create_session`
 with the copied records before it is published. `transcript_suffix`,
 `transcript_jsonl` and `read_transcript` return the suffix and the decrypted Pi
-JSONL, entries and messages of a transcript, so `otto-runtime`'s sub-agent recovery,
+JSONL, entries and messages of a transcript, so `otto-subagent`'s recovery,
 task history and trace readers parse encrypted transcripts with the plaintext
 parsers. Archive and delete share the plaintext implementation in
 `prepared.rs` and `permanent_delete.rs`, which take the expected suffix and the
@@ -70,7 +70,7 @@ Activating a prepared transcript runs the plaintext open-time recovery
 (`Store::recover`): dangling tool calls are repaired, or left for replay when
 the caller's `with_replayable` function accepts all of them, and a `Recovery`
 records them and an interrupted turn. `open_recovered_child` opens a
-sub-agent transcript for `otto-runtime`'s sub-agent recovery: under the journal lock it
+sub-agent transcript for `otto-subagent`'s recovery: under the journal lock it
 first compares the file's device, inode and contents with the bytes recovery
 read (`OpenCheck`), then repairs dangling tool calls without replay, as the
 plaintext `Prepared::activate_checked` path does. It does not support session

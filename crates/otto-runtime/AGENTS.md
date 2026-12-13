@@ -4,7 +4,8 @@ The [repository rules](../../AGENTS.md) apply. Start with the
 [ownership map](../../docs/code-organization.md#cratesotto-runtime-native-runtime-library)
 and [package contracts](../../docs/development/architecture.md#package-boundaries).
 
-- This crate is a library. It keeps the runtime, feature tools and `fixtures`. The
+- This crate is a library. It keeps the runtime assembly, the application
+  lifecycle (`app`), the task control tools and `fixtures`. The
   sandbox and the confined `Workspace` live in
   [otto-sandbox](../os/otto-sandbox/AGENTS.md), the provider clients, wire codecs and
   ChatGPT login in [otto-provider](../adapters/otto-provider/AGENTS.md), and the
@@ -43,14 +44,20 @@ and [package contracts](../../docs/development/architecture.md#package-boundarie
   [otto-mcp](../adapters/otto-mcp/AGENTS.md), imported as `otto_mcp::...`. Plugins,
   skills, the memory client and the skill and memory tools live in
   [otto-extension](../adapters/otto-extension/AGENTS.md), imported as `otto_extension::...`.
-  The session approval control tools are `runtime/otto_tool.rs`.
+  Cross-workspace delivery and scheduled delivery live in
+  [otto-delivery](../services/otto-delivery/AGENTS.md), sub-agents in
+  [otto-subagent](../services/otto-subagent/AGENTS.md), usage in
+  [otto-usage](../storage/otto-usage/AGENTS.md) and deadlines in
+  [otto-deadline](../otto-deadline/AGENTS.md), imported as `otto_delivery::...`,
+  `otto_subagent::...`, `otto_usage::...` and `otto_deadline::...`. The session
+  approval control tools are `runtime/otto_tool.rs`.
 - `runtime/startup.rs` is the startup composition root; `otto_app::run`
   and `otto serve` call its phases. `runtime` assembles agents;
   `app` owns shared lifecycle.
 - Top-level modules belong to the layers in
   [Layers inside `otto-runtime`](../../docs/development/architecture.md#layers-inside-otto-runtime):
-  persistence, capability, orchestration, assembly (`runtime`),
-  application (`app`), frontend. Import only the same or a lower layer, with
+  persistence (`random`), assembly (`runtime`),
+  application (`app`). Import only the same or a lower layer, with
   no cycle inside a layer; move a needed item down instead of importing up.
   A new module gets a layer in the same PR. `tests/layer_boundary.rs`
   enforces this.
@@ -74,7 +81,9 @@ and [package contracts](../../docs/development/architecture.md#package-boundarie
   Linux has no confined driver and bash stays unavailable unless the user
   explicitly selects `--sandbox off`. Keep platform code behind `cfg`, and
   limit claims to the platform actually tested.
-- SQLite and scheduling remain in this crate, outside the I/O-free core.
+- Sub-agent, scheduling and usage code is in its own crate and never imports
+  this one. What it needs from the runtime comes in as a field of its `Config`
+  (a closure or a trait object), not an import.
 - Add or update adjacent behavioral tests and architecture guards. macOS-only
   acceptance cannot be validated by a Linux run that discovers zero tests.
 

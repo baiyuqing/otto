@@ -15,7 +15,7 @@
 
 ## Trace a change
 
-For a child that survives a lease loss or panic, check that its spawn site registers it (`rg "Children::register"`) and that the caller keeps the `Registration` alive. For an ownership claim, follow `process_matches` from `otto-session` (`lease/acquire.rs`) and `otto-runtime` (`subagent`, `approval`).
+For a child that survives a lease loss or panic, check that its spawn site registers it (`rg "Children::register"`) and that the caller keeps the `Registration` alive. For an ownership claim, follow `process_matches` from `otto-session` (`lease/acquire.rs`) and `otto-subagent` and `otto-approval`.
 
 ## Verification
 

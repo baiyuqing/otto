@@ -168,7 +168,7 @@ Apply to every feature, fix and refactor:
 The registry supplies the model's tool inventory and definitions. Put each
 tool's usage, arguments and results in its definition. Use conditional guidance
 in `runtime/prompt.rs` for rules spanning tools. `capability_update` notices also use
-the registry. Child exclusions are defined in `subagent/runner.rs`, and the
+the registry. Child exclusions are defined in `otto-subagent/src/runner.rs`, and the
 user manual documents current behavior.
 
 Descriptions must be short, unambiguous and concrete: capability/when to use it;

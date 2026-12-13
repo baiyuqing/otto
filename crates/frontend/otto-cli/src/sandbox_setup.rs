@@ -21,11 +21,11 @@ use tokio_util::sync::CancellationToken;
 use otto_sandbox::{CommandExecutor, Request, Streams};
 
 use super::run::{fail, sandbox_provider_environment_names};
-use otto_config_store::sandbox_edit::quote;
-use otto_fs::canonical_directory;
 use otto_application::runtime::sandbox_runtime::{
     OpenOptions, SandboxRuntime, open_sandbox_runtime, settings_from_config,
 };
+use otto_config_store::sandbox_edit::quote;
+use otto_fs::canonical_directory;
 
 const USAGE: &str = "usage: otto sandbox setup [--config PATH] [--cwd PATH]";
 

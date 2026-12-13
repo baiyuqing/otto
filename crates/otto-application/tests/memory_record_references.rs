@@ -7,14 +7,14 @@ use std::sync::Arc;
 
 use otto_agent::memory::{MemoryError, MemoryRecall, RecallRequest, RecallResult, Record, Scope};
 use otto_agent::{Agent, Options};
+use otto_application::fixtures::scripted_provider::{NoTools, Script, serve_trusted, text_reply};
+use otto_application::runtime::builder::{SessionHandle, SharedSession};
 use otto_core::model::{Block, FinishReason, Message, Role};
 use otto_core::session::{
     CompactionCheckpoint, CompactionDetails, MemoryRecordRef, MemoryReferenceCoverage, Session,
     encode_memory_recall,
 };
 use otto_provider::openaicompat;
-use otto_application::fixtures::scripted_provider::{NoTools, Script, serve_trusted, text_reply};
-use otto_application::runtime::builder::{SessionHandle, SharedSession};
 use otto_session::Store;
 use tokio_util::sync::CancellationToken;
 

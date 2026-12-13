@@ -12,12 +12,12 @@ use fake_memory::FakeMemory;
 use chrono::Utc;
 use otto_agent::memory_retraction::SUMMARY_INSTRUCTIONS_HEADING;
 use otto_agent::{Agent, Event, Options};
-use otto_config::endpoint::TrustedEndpoint;
-use otto_provider::openaicompat;
 use otto_application::fixtures::scripted_provider::{
     NoTools, Script, manual_compaction, message_text, serve_trusted, summary_reply, text_reply,
 };
 use otto_application::runtime::builder::{SessionHandle, SharedSession};
+use otto_config::endpoint::TrustedEndpoint;
+use otto_provider::openaicompat;
 use otto_session::Store;
 use tokio_util::sync::CancellationToken;
 

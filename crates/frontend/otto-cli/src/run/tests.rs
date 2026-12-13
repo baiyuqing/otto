@@ -1,9 +1,9 @@
 use super::*;
-use otto_fs::canonical_directory;
 use otto_application::runtime::startup::{
     MAX_CAPTURED_ENVIRONMENT_BYTES, MAX_CAPTURED_ENVIRONMENT_ENTRIES, config_environment,
     load_workspace,
 };
+use otto_fs::canonical_directory;
 use std::collections::HashMap;
 use std::io::Cursor;
 
@@ -397,7 +397,9 @@ fn prompt_file_reads_at_most_one_byte_past_the_limit() {
 
 // ---- load_workspace ----
 
-use otto_application::fixtures::{shared_with_offline_sandbox, shared_with_sandbox_driver_override};
+use otto_application::fixtures::{
+    shared_with_offline_sandbox, shared_with_sandbox_driver_override,
+};
 
 /// Loading a second workspace must not open a second memory service: the
 /// service lives on `Shared`, and `load_workspace` only computes the new

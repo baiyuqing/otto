@@ -1,8 +1,8 @@
 //! A trusted shell-script package whose `memory` command logs each request and
 //! answers with reply files that the test serializes from `otto_core::memory`.
 
-use otto_core::memory::*;
 use otto_application::fixtures::runtime_session::Options;
+use otto_core::memory::*;
 use serde_json::{Value, json};
 use std::path::PathBuf;
 

@@ -34,10 +34,10 @@ use tokio_util::sync::CancellationToken;
 use super::app::{Action, App, Backend, compaction_line};
 use super::{TerminalInput, TuiEvent, frame_gate, render, spawn_key_reader};
 use crate::terminal::cli::repl::Error as ReplError;
+use otto_application::app::Info;
 use otto_delivery::schedule::Scope;
 use otto_delivery::schedule::worker::{DeliverRole, Sink, Worker};
 use otto_http_client::{Client, Error, StatusRow, StatusStream, TurnStream};
-use otto_application::app::Info;
 use otto_session::origin::Origin;
 
 mod event_loop;

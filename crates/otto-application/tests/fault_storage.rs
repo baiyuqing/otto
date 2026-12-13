@@ -8,9 +8,9 @@
 use std::path::Path;
 use std::sync::Arc;
 
+use otto_application::runtime::storage::SqlRepositories;
 use otto_faults::sql::{FaultySqlDriver, SqlOp};
 use otto_faults::{Fault, FaultError, FaultPlan, Filter, Rule, SqlFault, Trigger};
-use otto_application::runtime::storage::SqlRepositories;
 use otto_storage::Connection;
 use otto_storage::drivers::sqlite::SqliteDriver;
 

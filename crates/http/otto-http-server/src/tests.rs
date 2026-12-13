@@ -7,14 +7,14 @@ use axum::http::Request;
 use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD as BASE64;
 use futures_util::StreamExt;
+use otto_application::fixtures;
+use otto_application::runtime::builder::{Builder, Runner, RuntimeInfo, SharedSession};
 use otto_core::model::{Block, BlockType, Message, Role, Usage};
 use otto_core::provider::{
     Provider, ProviderError, Request as ProviderRequest, Response as ProviderResponse, StreamEvent,
     StreamSink,
 };
 use otto_core::session::{CURRENT_VERSION, Header, ListResult, Session, SessionInfo};
-use otto_application::fixtures;
-use otto_application::runtime::builder::{Builder, Runner, RuntimeInfo, SharedSession};
 use otto_serve_protocol::sse::{Frame, parse_frames};
 use serde_json::Value;
 use std::sync::atomic::{AtomicUsize, Ordering};

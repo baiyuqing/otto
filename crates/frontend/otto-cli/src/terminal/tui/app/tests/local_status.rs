@@ -107,7 +107,8 @@ async fn background_status_is_bounded_refreshes_recovery_and_retries_after_failu
 async fn background_status_rejects_old_scopes_and_generations_and_preserves_live_usage() {
     let workspace = tempfile::tempdir().unwrap();
     let sessions = tempfile::tempdir().unwrap();
-    let controller = otto_application::fixtures::controller(workspace.path(), sessions.path()).await;
+    let controller =
+        otto_application::fixtures::controller(workspace.path(), sessions.path()).await;
     let mut app = App::new(&Backend::Local(&controller));
     app.poll_local_status();
     let (ticket, _) = app.requests.pop().unwrap();

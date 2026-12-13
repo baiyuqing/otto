@@ -39,10 +39,10 @@ use super::{
     Backend, Connection, INTERNAL_ERROR, PromptSlot, Reply, TITLE_CHARS, drive, error, result,
     unknown_session, update,
 };
-use otto_http_client::{Client, Error as ClientError};
-use otto_http_server::authorization::Principal;
 use otto_application::app::ApprovalDecision;
 use otto_application::app::Channel;
+use otto_http_client::{Client, Error as ClientError};
+use otto_http_server::authorization::Principal;
 use otto_session::origin::Origin;
 
 const LOST: &str = "connection to otto serve lost";

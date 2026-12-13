@@ -38,8 +38,8 @@ use reqwest::header::CONTENT_TYPE;
 use serde::Deserialize;
 use serde_json::{Value, json};
 
-use otto_http_transport::sse::SseParser;
 use otto_application::app::{ActiveInputAdmission, Channel};
+use otto_http_transport::sse::SseParser;
 use otto_sandbox::info::{SandboxMode, SandboxNetwork};
 use otto_session::origin::Origin;
 use otto_subagent::record::{ListQuery, ListResult, TaskRow};

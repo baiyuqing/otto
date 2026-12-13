@@ -5,9 +5,9 @@
 use std::sync::Arc;
 use std::time::Duration;
 
+use otto_application::faults::sandbox::{FaultyDriver, SandboxOp};
 use otto_core::model::EffectCertainty;
 use otto_faults::{Fault, FaultError, FaultPlan, Rule, Trigger};
-use otto_application::faults::sandbox::{FaultyDriver, SandboxOp};
 use otto_sandbox::workspace::confined::Workspace;
 use otto_sandbox::{Executor, FilesystemMode, NetworkMode, Policy};
 use otto_tool::Tool;

@@ -364,7 +364,9 @@ fn same_session_history_refresh_retains_live_projection_but_not_new_session_or_p
         OperationReceipt {
             message: String::new(),
             info: app.info.clone(),
-            history: Some(vec![otto_application::fixtures::user("retained user input")]),
+            history: Some(vec![otto_application::fixtures::user(
+                "retained user input",
+            )]),
             prompt: None,
             draft: None,
         },

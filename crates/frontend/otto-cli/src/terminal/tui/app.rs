@@ -12,11 +12,11 @@ use super::{
 };
 use crossterm::event::{KeyCode, KeyEvent};
 use interaction::composer::{Composer, Edit};
+use otto_application::app::{Controller, Info};
 use otto_core::{
     model::{Message, Usage},
     tool::ToolResult,
 };
-use otto_application::app::{Controller, Info};
 use otto_serve_protocol::{
     events::{APPROVAL_DECIDED, APPROVAL_REQUESTED, USER_MESSAGE, WireEvent},
     transcript,

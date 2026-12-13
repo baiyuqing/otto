@@ -155,7 +155,8 @@ fn fixtures_prove_forbidden_edges_are_detected() {
     assert!(check("// otto_faults::http").is_empty());
     assert!(check("pub mod faults;").is_empty());
     assert!(
-        production_violations("otto-application", Path::new("lib.rs"), "pub mod faults;").is_empty()
+        production_violations("otto-application", Path::new("lib.rs"), "pub mod faults;")
+            .is_empty()
     );
     assert!(
         production_violations(

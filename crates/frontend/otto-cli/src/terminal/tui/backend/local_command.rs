@@ -23,7 +23,8 @@ pub(super) async fn local_command(c: Arc<Controller>, command: Command) -> Resul
             history = true;
             blocking(c.clone(), move |c| {
                 if let Err(error) = c.memory_command(&name, &args)
-                    && error.kind == otto_application::app::management::ManagementErrorKind::Internal
+                    && error.kind
+                        == otto_application::app::management::ManagementErrorKind::Internal
                 {
                     return Err(error.message);
                 }

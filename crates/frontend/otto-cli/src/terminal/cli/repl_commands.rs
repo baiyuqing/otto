@@ -123,7 +123,9 @@ pub(crate) fn repl_remember_command(
             let _ = writeln!(stdout, "{}", format_management_reply(&reply));
             Ok(())
         }
-        Err(error) if error.kind == otto_application::app::management::ManagementErrorKind::Invalid => {
+        Err(error)
+            if error.kind == otto_application::app::management::ManagementErrorKind::Invalid =>
+        {
             let _ = writeln!(stderr, "{}", error.message);
             Ok(())
         }

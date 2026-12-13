@@ -103,7 +103,8 @@ async fn releasing_a_drag_copies_the_text_that_is_on_screen() {
 
     let workspace = tempfile::tempdir().expect("workspace");
     let sessions = tempfile::tempdir().expect("sessions");
-    let controller = otto_application::fixtures::controller(workspace.path(), sessions.path()).await;
+    let controller =
+        otto_application::fixtures::controller(workspace.path(), sessions.path()).await;
     let mut app = App::new(&app::Backend::Local(&controller));
     app.push_system(NEEDLE.to_string());
 
@@ -163,7 +164,8 @@ async fn releasing_a_drag_copies_the_text_that_is_on_screen() {
 async fn a_click_without_a_drag_clears_the_selection_and_copies_nothing() {
     let workspace = tempfile::tempdir().expect("workspace");
     let sessions = tempfile::tempdir().expect("sessions");
-    let controller = otto_application::fixtures::controller(workspace.path(), sessions.path()).await;
+    let controller =
+        otto_application::fixtures::controller(workspace.path(), sessions.path()).await;
     let mut app = App::new(&app::Backend::Local(&controller));
     app.selection = Some(Selection::new(1, 1));
     let mut terminal = Terminal::new(ratatui::backend::TestBackend::new(40, 10)).expect("terminal");
@@ -257,7 +259,8 @@ fn mouse_wheel_scrolls_without_becoming_a_composer_key() {
 async fn a_turn_scrolls_on_the_wheel_and_still_cancels_on_esc() {
     let workspace = tempfile::tempdir().expect("workspace");
     let sessions = tempfile::tempdir().expect("sessions");
-    let controller = otto_application::fixtures::controller(workspace.path(), sessions.path()).await;
+    let controller =
+        otto_application::fixtures::controller(workspace.path(), sessions.path()).await;
     let mut app = App::new(&app::Backend::Local(&controller));
     app.max_scroll = 10;
     app.start_turn();
@@ -298,7 +301,8 @@ async fn a_turn_scrolls_on_the_wheel_and_still_cancels_on_esc() {
 async fn local_prompt_busy_does_not_append_to_the_transcript() {
     let workspace = tempfile::tempdir().expect("workspace");
     let sessions = tempfile::tempdir().expect("sessions");
-    let controller = otto_application::fixtures::controller(workspace.path(), sessions.path()).await;
+    let controller =
+        otto_application::fixtures::controller(workspace.path(), sessions.path()).await;
     let mut app = App::new(&app::Backend::Local(&controller));
     let entries = app.entries.len();
     let _active = controller.begin_operation().expect("hold prompt admission");
@@ -332,7 +336,8 @@ async fn local_prompt_busy_does_not_append_to_the_transcript() {
 async fn active_turn_commands_remain_queued_after_canceling_the_turn() {
     let workspace = tempfile::tempdir().expect("workspace");
     let sessions = tempfile::tempdir().expect("sessions");
-    let controller = otto_application::fixtures::controller(workspace.path(), sessions.path()).await;
+    let controller =
+        otto_application::fixtures::controller(workspace.path(), sessions.path()).await;
     let backend = app::Backend::Local(&controller);
     let mut terminal = Terminal::new(ratatui::backend::TestBackend::new(40, 10)).expect("terminal");
 

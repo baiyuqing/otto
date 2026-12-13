@@ -10,8 +10,8 @@ use tokio::task::JoinHandle;
 use tokio_util::sync::CancellationToken;
 
 use super::attach::Remote;
-use otto_config_store::sandbox_edit::SandboxChange;
 use otto_application::app::{Controller, Info, ModelSummary};
+use otto_config_store::sandbox_edit::SandboxChange;
 use otto_subagent::record::{ListQuery, ListResult, TaskRow};
 
 mod local;

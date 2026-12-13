@@ -69,9 +69,10 @@ pub(super) fn prepare_session_backend(
     } else {
         repository.prepare(reference, create_lease)
     }?;
-    if let Err(error) =
-        otto_application::runtime::builder::validate_session_workspace(&prepared.info().cwd, workspace)
-    {
+    if let Err(error) = otto_application::runtime::builder::validate_session_workspace(
+        &prepared.info().cwd,
+        workspace,
+    ) {
         let _ = prepared.close();
         return Err(error);
     }
@@ -93,7 +94,8 @@ pub(super) async fn activate_initial_session(
     runtime: &Runtime,
 ) -> Result<(SharedSession, Vec<String>), String> {
     if let Some(prepared) = prepared {
-        let prepared = prepared.with_replayable(otto_application::runtime::retry_safety::is_replayable);
+        let prepared =
+            prepared.with_replayable(otto_application::runtime::retry_safety::is_replayable);
         let (session, warnings) = tokio::task::spawn_blocking(move || prepared.activate())
             .await
             .map_err(|error| format!("session activation task panicked: {error}"))?

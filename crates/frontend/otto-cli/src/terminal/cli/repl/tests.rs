@@ -4,6 +4,8 @@ use std::path::Path;
 use super::*;
 use crate::terminal::cli::controller::SANDBOX_RELOAD_UNAVAILABLE;
 use otto_agent::{CompactionResult, Event};
+use otto_application::fixtures::{self, controller, user};
+use otto_application::runtime::builder::Runner;
 use otto_core::inbox::Notification;
 use otto_core::model::{
     Block, BlockType, EffectCertainty, FinishReason, Message, OperationDisposition, OperationId,
@@ -15,8 +17,6 @@ use otto_core::provider::{
 };
 use otto_core::session::Session;
 use otto_core::tool::ToolResult;
-use otto_application::fixtures::{self, controller, user};
-use otto_application::runtime::builder::Runner;
 use otto_sandbox::info::SandboxNetwork;
 use otto_subagent::tasks::Tasks;
 use std::io::{Cursor, Read};

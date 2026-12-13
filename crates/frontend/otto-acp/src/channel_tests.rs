@@ -146,7 +146,8 @@ async fn reloading_a_session_rebinds_notices_to_the_current_controller() {
 async fn idle_wake_checks_do_not_signal_slot_release() {
     let workspace = tempfile::tempdir().unwrap();
     let sessions = tempfile::tempdir().unwrap();
-    let controller = otto_application::fixtures::controller(workspace.path(), sessions.path()).await;
+    let controller =
+        otto_application::fixtures::controller(workspace.path(), sessions.path()).await;
     let session = Session {
         controller: Arc::new(controller),
         prompt: Arc::new(PromptSlot::default()),
@@ -176,7 +177,8 @@ async fn a_wake_withheld_by_the_token_budget_does_not_signal_slot_release() {
     // check must come before the claim.
     let workspace = tempfile::tempdir().unwrap();
     let sessions = tempfile::tempdir().unwrap();
-    let controller = otto_application::fixtures::controller(workspace.path(), sessions.path()).await;
+    let controller =
+        otto_application::fixtures::controller(workspace.path(), sessions.path()).await;
     let session = Session {
         controller: Arc::new(controller),
         prompt: Arc::new(PromptSlot::default()),

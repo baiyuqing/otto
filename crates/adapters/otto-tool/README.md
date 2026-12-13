@@ -16,7 +16,7 @@
 ## Boundaries
 
 - Tools that belong to a feature stay in that feature: the MCP tool adapter in `otto-mcp`, the `skill` tool and the memory tools in `otto-extension` (`tool::skill`, `tool::memory_service`), the approval control tools in `otto-application` (`runtime::otto_tool`), the scheduling and delivery tools in `otto-delivery`, the sub-agent tools in `otto-subagent`, and the task control tools in `otto-application`.
-- Dependencies: `otto-core`, `otto-config`, `otto-config-store`, `otto-approval`, `otto-sandbox`, `otto-session`, `otto-provider`, `otto-fs`, `otto-http-transport` and external crates (`reqwest`, `htmd`, `encoding_rs`, `url`, `regex`, `nix`). It never imports `otto-application`.
+- Dependencies: `otto-core`, `otto-config`, `otto-config-store`, `otto-approval`, `otto-sandbox`, `otto-session`, `otto-provider`, `otto-fs`, `otto-http-transport`, `otto-random` and external crates (`reqwest`, `htmd`, `encoding_rs`, `url`, `regex`, `nix`). It never imports `otto-application`.
 - Dependents: `otto-application`, `otto-cli` and, in tests, `otto-http-server`.
 - The `test-support` feature exposes `testutil` and the test-only `BashTool::new`. It is off in shipped builds.
 

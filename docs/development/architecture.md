@@ -26,15 +26,17 @@
   contract), the confined directory `Root`, Go-style path helpers and atomic
   publication. `otto-process` holds the registry of child processes to kill
   when a session lease is lost (`child_fence`) and the process id with its
-  start time (`process_identity`). `otto-http-transport` holds Otto's outbound
+  start time (`process_identity`). `otto-random` holds random bytes and
+  lowercase hex identifiers from the operating system (`random_bytes`,
+  `random_hex`, `random_id`). `otto-http-transport` holds Otto's outbound
   HTTP infrastructure (model providers, ChatGPT login, MCP over HTTP): TLS
   provider selection with the `reqwest` client constructors, and the SSE
   parser. It is unrelated to `otto serve`. `otto-log` holds the process log and
   the diagnostics file. `otto-herdr` holds the Herdr pane reporting. They have
-  no domain knowledge. `otto-fs`, `otto-process` and `otto-http-transport`
+  no domain knowledge. `otto-fs`, `otto-process`, `otto-random` and `otto-http-transport`
   depend on no workspace crate, `otto-herdr` on `otto-agent` and `otto-core`, and `otto-log` on
-  `otto-core` and `otto-fs`. `otto-application` and the frontend crates import them
-  as `otto_fs::...`, `otto_process::...`, `otto_http_transport::...`,
+  `otto-core`, `otto-fs` and `otto-random`. `otto-application` and the frontend crates import them
+  as `otto_fs::...`, `otto_process::...`, `otto_random::...`, `otto_http_transport::...`,
   `otto_log::...` and `otto_herdr::...`; `otto-application` does not re-export them.
   A module that exactly one crate calls lives in that crate.
 - `otto-storage` holds the SQL layer over SQLite: `Connection`, `Statement`,
@@ -49,8 +51,8 @@
   delete, the `SessionRepository` contract with the POSIX implementation, the
   `Origin` of a turn, `workspace` (identity marker, move history and
   admission) and `failover` (the commit guard that enforces the lease at tool
-  calls, and the process-wide writer registry). It depends on `otto-config`, `otto-core`, `otto-fs`, `otto-process`
-  and `otto-serve-protocol` (tests also on `otto-faults`) and never on `otto-application`; its `test-support`
+  calls, and the process-wide writer registry). It depends on `otto-config`, `otto-core`, `otto-fs`, `otto-process`,
+  `otto-random` and `otto-serve-protocol` (tests also on `otto-faults`) and never on `otto-application`; its `test-support`
   feature adds test accessors. `otto-application` and the crates above it import it as
   `otto_session::...`; `otto-application` does not re-export it.
 - `otto-sandbox` restricts what tools and child processes can access: the
@@ -96,7 +98,7 @@
 - `otto-provider` connects Otto to model providers: the Claude, OpenAI-compatible
   and OpenAI Responses wire codecs (`codec`), the HTTP clients, the model
   catalog, retry arithmetic, and ChatGPT credential storage and login (`auth`).
-  It depends on `otto-config`, `otto-core` and `otto-http-transport` and never
+  It depends on `otto-config`, `otto-core`, `otto-http-transport` and `otto-random` and never
   on `otto-application`. `otto-application` and the crates above it import it as
   `otto_provider::...`; `otto-application` does not re-export it.
 - `otto-usage` holds usage collection (`Collector`, `Sink`, the usage records)
@@ -147,9 +149,9 @@
   `otto-config` and `otto-serve-protocol` and `otto-core` and `otto-fs` and `otto-process` <- `otto-session` <- `otto-sandbox` <- `otto-config-store` <- `otto-approval` <- `otto-tool` <- `otto-mcp`, `otto-delivery` <- `otto-extension` <- `otto-subagent` <- `otto-application`,
   `otto-agent` and `otto-core` and `otto-storage` <- `otto-usage` <- `otto-subagent`, `otto-application`,
   `otto-core` <- `otto-deadline` <- `otto-subagent`, `otto-application`,
-  `otto-core` and `otto-fs` <- `otto-log` <- `otto-application`,
+  `otto-core` and `otto-fs` and `otto-random` <- `otto-log` <- `otto-application`,
   `otto-agent` and `otto-core` <- `otto-herdr` <- `otto-application`,
-  `otto-http-transport` and `otto-process` and `otto-storage` <- `otto-application`,
+  `otto-http-transport` and `otto-process` and `otto-random` and `otto-storage` <- `otto-application`,
   `otto-fs` and `otto-storage` <- `otto-faults` <- `otto-application` (feature and tests only), and
   `otto-application` <- {`otto-http-client`, `otto-http-server`};
   `otto-application`, `otto-http-server` and `otto-http-client` <- `otto-acp`;

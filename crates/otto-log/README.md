@@ -6,7 +6,7 @@
 
 - [`src/lib.rs`](src/lib.rs): `Logger` (`stderr`, `discard`, `new`, `info`, `warn`, `error`, `enable_diagnostics`, `diagnostic_scope`, `memory_timing`) and `request_id`, which reduces a client-supplied request id to at most 64 printable ASCII bytes. Log lines have the form `time=<RFC 3339> level=<LEVEL> msg=<event> key=value ...`.
 - [`src/diagnostics.rs`](src/diagnostics.rs): the diagnostics file under `<home>/.otto/logs`: the owner lock, retention cleanup, the size budget, the per-scope `Observer` that writes records, and stall and stop records. Tests of those parts are in `src/diagnostics/`.
-- [`src/random.rs`](src/random.rs): the random suffix of a diagnostics file name.
+- The random suffix of a diagnostics file name comes from `otto_random::random_id` (`src/diagnostics.rs`).
 
 ## Boundaries
 

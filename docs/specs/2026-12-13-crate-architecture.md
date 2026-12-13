@@ -154,7 +154,7 @@ crates/
   otto-faults/            测试用故障注入，只在测试中依赖
 ```
 
-目标共 28 个 crate（含 otto-config-store、otto-faults、otto-usage 和 otto-deadline），阶段 4b 结束时是 24 个，阶段 5 结束时是 28 个（含 otto-runtime 和 otto-app，它们在阶段 6 改名）。阶段 6 结束时仍是 28 个，最终目录见"最终结果"。
+目标共 28 个 crate（含 otto-config-store、otto-faults、otto-usage 和 otto-deadline），阶段 4b 结束时是 24 个，阶段 5 结束时是 28 个（含 otto-runtime 和 otto-app，它们在阶段 6 改名）。阶段 6 结束时仍是 28 个，最终目录见"最终结果"。2026-12-13 新增 `otto-random` 后是 29 个。
 
 ### 目录规则
 
@@ -292,7 +292,7 @@ owner 决定（2026-12-13）：`Workspace`（`otto-runtime/src/workspace`）在�
 - `otto-extension` 依赖 `otto-mcp`（plugin 运行 MCP 服务器），所以它在 `otto-mcp` 之上（层 9），与计划中的"依赖 otto-tool 和 otto-config-store"相比多一条边。
 - MCP 客户端上报给服务器的 `clientInfo.version` 原来取 `otto_runtime::VERSION`。`otto-mcp` 不能引用它，改为 `otto_mcp::set_client_version`，由 `otto-runtime` 在连接服务器前以同一个值调用。未调用时使用 `otto-mcp` 的包版本。发出的内容不变。
 - 测试：`FakeSandbox` 从 `otto-runtime` 的 `fixtures` 移入 `otto_sandbox::control`（`test-support`）。需要 `faults::sandbox::FaultyDriver` 的 bash 测试 `a_driver_launch_failure_is_not_started_and_runs_nothing` 移到 `otto-runtime/tests/fault_sandbox.rs`。两个需要 `Builder` 的 plugin 测试移到 `otto-runtime/src/runtime/wiring/plugin_runtime_tests.rs`。`plugin_package::Fixture` 随 `plugin` 移入 `otto-extension`，由 `test-support` feature 编译。`otto-tool`、`otto-mcp`、`otto-extension`、`otto-config-store` 各有 `test-support` feature，由 `otto-runtime` 的 `test-support` 启用。
-- `random` 不是共享 crate。`otto-config-store` 和 `otto-tool` 各有一份私有的 `random.rs`，做法与 `otto-provider` 相同。
+- 这一步各 crate 各有一份私有的 `random.rs`（`otto-provider`、`otto-config-store`、`otto-tool` 等）。这些副本于 2026-12-13 合并为 `os/otto-random`，见“最终结果”。
 - `layer_boundary.rs` 的 `capability` 层已空，整层删除。`config`、`approval`、`tool`、`mcp`、`skill`、`memory`、`plugin` 从表中删除。`storage_boundary.rs` 按 crate 目录扫描 `approval`、`memory`、`skill`。`GENERIC_NAME_EXCEPTIONS`（`scripts/code-limits.mjs`）已空，不再有 `config/mod.rs` 的例外。
 - 工具定义不变：`crates/otto-runtime/tests/testdata/tool_definitions.jsonl` 的 md5 在阶段 4b 前后都是 `ed75c052d0fd529c1c2fab80b3639986`，`definition_parity` 测试通过。
 - 实际层号（`LAYERS`）：otto-core 0。otto-agent、otto-config、otto-fs、otto-process、otto-http-transport、otto-storage 1。otto-herdr、otto-log、otto-provider、otto-serve-protocol 2。otto-session 3。otto-sandbox 4。otto-config-store 5。otto-approval 6。otto-tool 7。otto-mcp 8。otto-extension 9。otto-runtime 10。otto-http-client、otto-http-server 11。otto-acp 12。otto-app 13。
@@ -322,18 +322,20 @@ owner 决定（2026-12-13）：`Workspace`（`otto-runtime/src/workspace`）在�
 
 ## 最终结果
 
-共 28 个 crate，其中 27 个有层号，`otto-faults` 是测试支持。
+共 29 个 crate，其中 28 个有层号，`otto-faults` 是测试支持。2026-12-13 把 8 份私有的 `random.rs`（`otto-provider`、`otto-tool`、`otto-cli`、`otto-application`、`otto-config-store`、`otto-log`、`otto-subagent`、`otto-session`）合并为 `os/otto-random`，它只依赖 `getrandom` 和 `hex`，层号 1。
 
 | 目录 | crate |
 |---|---|
 | `crates/core/` | `otto-core`、`otto-agent` |
-| `crates/os/` | `otto-fs`、`otto-process`、`otto-sandbox` |
+| `crates/os/` | `otto-fs`、`otto-process`、`otto-random`、`otto-sandbox` |
 | `crates/storage/` | `otto-storage`、`otto-session`、`otto-usage` |
 | `crates/http/` | `otto-http-transport`、`otto-serve-protocol`、`otto-http-server`、`otto-http-client` |
 | `crates/adapters/` | `otto-provider`、`otto-tool`、`otto-mcp`、`otto-extension` |
 | `crates/services/` | `otto-approval`、`otto-delivery`、`otto-subagent` |
 | `crates/frontend/` | `otto-cli`、`otto-acp` |
 | `crates/`（顶层） | `otto-application`、`otto-deadline`、`otto-config`、`otto-config-store`、`otto-log`、`otto-herdr`、`otto-faults` |
+
+最终层号（`LAYERS`）：otto-core 0。otto-agent、otto-config、otto-deadline、otto-fs、otto-http-transport、otto-process、otto-random、otto-storage 1。其余层号不变。
 
 每个阶段同时更新：`docs/code-organization.md`、`docs/development/architecture.md`、受影响 crate 的 `README.md` 和 `AGENTS.md`。新 crate 按根 `AGENTS.md` 要求带 `README.md`。
 

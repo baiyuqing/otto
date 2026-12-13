@@ -13,9 +13,9 @@
 
 ## Boundaries
 
-- Dependencies: `otto-core`, `otto-config` (`TrustedEndpoint`, endpoint rules), `otto-http-transport` (TLS provider, SSE parser) and external crates (`reqwest`, `tokio`, `nix`, `serde_json`, `sha2`, `base64`, `regex`, `chrono`, `getrandom`, `hex`). Dependents: `otto-application`, `otto-http-server`, `otto-cli`. `otto-agent` uses it in a test only (dev-dependency).
+- Dependencies: `otto-core`, `otto-config` (`TrustedEndpoint`, endpoint rules), `otto-http-transport` (TLS provider, SSE parser), `otto-random` and external crates (`reqwest`, `tokio`, `nix`, `serde_json`, `sha2`, `base64`, `regex`, `chrono`, `hex`). Dependents: `otto-application`, `otto-http-server`, `otto-cli`. `otto-agent` uses it in a test only (dev-dependency).
 - It does not know sessions, tools, approval or usage accounting. A test that needs the usage store sits in `otto-application` (`tests/claude_cache_usage.rs`).
-- `random.rs` holds the two random helpers the OAuth flow needs. `otto-application` has its own `random` module for session identifiers.
+- The OAuth flow takes random bytes and hex strings from `otto-random` (`random_bytes`, `random_hex`).
 - Credentials are never logged or placed in error text. Keep that property when adding an error path.
 - The `test-support` feature exposes `Client` test constructors (`with_model_idle_timeout`, `with_test_read_timeout`) to dependent crates' tests. It is off in shipped builds.
 

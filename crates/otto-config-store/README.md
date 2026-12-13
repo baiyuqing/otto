@@ -8,11 +8,11 @@
 - [`src/layered.rs`](src/layered.rs): layered sources (managed policy, user file, project file), executable trust and authorization digests (`set_trust_for`, `authorized_digest`), catalog roots, instruction files and `for_workspace`. It reads project files through `otto_sandbox::workspace::confined::Workspace`.
 - [`src/sandbox_edit.rs`](src/sandbox_edit.rs): edits of the `[sandbox]` table (`SandboxChange`, `amend_sandbox_config_checked`, `revert_sandbox_config`) behind `/sandbox allow`. The sandbox itself is in `otto-sandbox`.
 - [`src/model_change.rs`](src/model_change.rs) and [`src/model_listing.rs`](src/model_listing.rs): previewing and committing model, provider and thinking changes, and listing configured model selectors.
-- [`src/random.rs`](src/random.rs): the random suffix of temporary configuration file names.
+- The random suffix of temporary configuration file names comes from `otto_random::random_id` (`src/lib.rs`).
 
 ## Boundaries
 
-- Dependencies: `otto-config`, `otto-fs`, `otto-sandbox` and external crates (`chrono`, `nix`, `libc`, `toml`, `serde`, `serde_json`, `sha2`, `thiserror`, `getrandom`, `hex`). It never imports `otto-application` or a crate above it.
+- Dependencies: `otto-config`, `otto-fs`, `otto-random`, `otto-sandbox` and external crates (`chrono`, `nix`, `libc`, `toml`, `serde`, `serde_json`, `sha2`, `thiserror`, `hex`). It never imports `otto-application` or a crate above it.
 - Dependents: `otto-approval` (model change commit and preview), `otto-tool`, `otto-application` (including the plugin module that moves out in a later phase), `otto-http-server` and `otto-cli`.
 - The `test-support` feature exposes `layered::set_trust` to the tests of dependent crates. It is off in shipped builds.
 

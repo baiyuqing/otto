@@ -96,7 +96,7 @@ cargo test -p otto-cli --test tui_pty --test tui_attach_pty
 ```
 
 Build the binary with `cargo build -p otto-cli` (or `cargo build`). Tests of
-the lower and frontend crates run per crate: `cargo test -p otto-fs`, `cargo test -p otto-process`, `cargo test -p otto-http-transport`, `cargo test -p otto-log`, `cargo test -p otto-herdr`, `cargo test -p otto-storage`, `cargo test -p otto-faults`, `cargo test -p otto-session`,
+the lower and frontend crates run per crate: `cargo test -p otto-fs`, `cargo test -p otto-process`, `cargo test -p otto-random`, `cargo test -p otto-http-transport`, `cargo test -p otto-log`, `cargo test -p otto-herdr`, `cargo test -p otto-storage`, `cargo test -p otto-faults`, `cargo test -p otto-session`,
 `cargo test -p otto-http-client`,
 `cargo test -p otto-http-server`,
 `cargo test -p otto-acp`, and `cargo test -p otto-cli --test <name>` for a file
@@ -196,7 +196,7 @@ Weeks start on Monday. Git and release tags retain the full history.
 ## Releases
 
 `[workspace.package] version` in `Cargo.toml` is shared by `otto-application`, `otto-core`,
-`otto-fs`, `otto-process`, `otto-http-transport`, `otto-log`, `otto-herdr`,
+`otto-fs`, `otto-process`, `otto-random`, `otto-http-transport`, `otto-log`, `otto-herdr`,
 `otto-storage`, `otto-faults`, `otto-session`,
 `otto-http-client`, `otto-http-server`, `otto-acp` and `otto-cli`; their `Cargo.lock` entries must match
 (covered by `crates/frontend/otto-cli/tests/version.rs`).

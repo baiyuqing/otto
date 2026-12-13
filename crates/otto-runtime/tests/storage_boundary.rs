@@ -21,6 +21,22 @@ use source_scan::{non_test, sources};
 const DOMAIN_MODULES: &[&str] = &[
     "approval", "memory", "schedule", "skill", "usage", "subagent",
 ];
+
+/// The directory of a domain module: `src/<module>` in this crate, or the
+/// `src` directory of the crate that holds the domain.
+fn domain_dir(module: &str) -> PathBuf {
+    let manifest = Path::new(env!("CARGO_MANIFEST_DIR"));
+    match module {
+        "approval" => manifest.join("../services/otto-approval/src"),
+        _ => manifest.join("src").join(module),
+    }
+}
+
+/// The source roots whose non-test files the `otto-core` re-export guard scans.
+fn source_roots() -> Vec<PathBuf> {
+    let manifest = Path::new(env!("CARGO_MANIFEST_DIR"));
+    vec![manifest.join("src"), domain_dir("approval")]
+}
 const FRONTENDS: &[&str] = &["cli", "tui", "acp", "server", "client"];
 
 fn without_line_comments(source: &str) -> String {
@@ -99,31 +115,31 @@ fn has_sql(source: &str) -> bool {
 /// below `<domain>/.../sqlite/`. It holds the domain's SQL and opens its
 /// connection through the SQLite driver; no other file of a domain does.
 fn is_domain_repository(path: &Path) -> bool {
-    let Ok(relative) = path.strip_prefix(Path::new(env!("CARGO_MANIFEST_DIR")).join("src")) else {
-        return false;
-    };
-    let parts: Vec<&str> = relative.iter().filter_map(|part| part.to_str()).collect();
-    let [domain, rest @ ..] = parts.as_slice() else {
-        return false;
-    };
-    let Some((file, directories)) = rest.split_last() else {
-        return false;
-    };
-    DOMAIN_MODULES.contains(domain) && (*file == "sqlite.rs" || directories.contains(&"sqlite"))
+    DOMAIN_MODULES.iter().any(|module| {
+        let Ok(relative) = path.strip_prefix(domain_dir(module)) else {
+            return false;
+        };
+        let parts: Vec<&str> = relative.iter().filter_map(|part| part.to_str()).collect();
+        let Some((file, directories)) = parts.split_last() else {
+            return false;
+        };
+        *file == "sqlite.rs" || directories.contains(&"sqlite")
+    })
 }
 
-/// Every domain repository file under `src/`, tests excluded.
+/// Every domain repository file, tests excluded.
 fn repository_sources() -> Vec<PathBuf> {
-    let src = Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
     DOMAIN_MODULES
         .iter()
-        .flat_map(|module| sources(&src.join(module)))
+        .flat_map(|module| sources(&domain_dir(module)))
         .filter(|path| is_domain_repository(path))
         .collect()
 }
 
+/// The root file of a domain: `mod.rs`, or the `lib.rs` of a domain crate.
 fn is_domain_mod(path: &Path) -> bool {
     path.file_name().and_then(|name| name.to_str()) == Some("mod.rs")
+        || path == domain_dir("approval").join("lib.rs")
 }
 
 fn is_named_legacy_facade(path: &Path) -> bool {
@@ -213,7 +229,7 @@ fn backend_violations(source: &str) -> Vec<String> {
     let source = without_line_comments(&non_test(source));
     let mut problems = frontend_or_runtime_imports(&source);
     if source.contains("::service::")
-        || ["crate::approval::Service", "crate::memory::Service"]
+        || ["otto_approval::Service", "crate::memory::Service"]
             .iter()
             .any(|token| source.contains(token))
     {
@@ -224,10 +240,9 @@ fn backend_violations(source: &str) -> Vec<String> {
 
 #[test]
 fn domain_services_and_repositories_use_typed_ports() {
-    let src = Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
     let mut offenders = Vec::new();
     for module in DOMAIN_MODULES {
-        for path in sources(&src.join(module)) {
+        for path in sources(&domain_dir(module)) {
             let body = std::fs::read_to_string(&path).expect("read domain source");
             for problem in domain_violations(&path, &body) {
                 offenders.push(format!("{}: {problem}", path.display()));
@@ -317,7 +332,7 @@ fn core_reexport_violations(source: &str) -> Vec<String> {
 #[test]
 fn otto_does_not_reexport_core() {
     let mut offenders = Vec::new();
-    for path in sources(&Path::new(env!("CARGO_MANIFEST_DIR")).join("src")) {
+    for path in source_roots().iter().flat_map(|root| sources(root)) {
         let body = std::fs::read_to_string(&path).expect("read source");
         for problem in core_reexport_violations(&body) {
             offenders.push(format!("{}: {problem}", path.display()));
@@ -360,9 +375,15 @@ fn fixtures_prove_forbidden_edges_are_detected() {
     assert!(domain_violations(&usage_store, usage_sql).is_empty());
     assert!(!domain_violations(&usage_store, "use rusqlite::Connection;").is_empty());
     // A repository is `<domain>/sqlite.rs` or a file below `<domain>/**/sqlite/`.
+    let approval = domain_dir("approval");
+    for repository in ["sqlite.rs", "sqlite/schema.rs"] {
+        assert!(
+            is_domain_repository(&approval.join(repository)),
+            "{repository}"
+        );
+        assert!(domain_violations(&approval.join(repository), usage_sql).is_empty());
+    }
     for repository in [
-        "approval/sqlite.rs",
-        "approval/sqlite/schema.rs",
         "schedule/sqlite/tests/claims_and_backoff.rs",
         "schedule/sqlite/claims.rs",
         "subagent/sqlite.rs",
@@ -371,8 +392,10 @@ fn fixtures_prove_forbidden_edges_are_detected() {
         assert!(is_domain_repository(&src.join(repository)), "{repository}");
         assert!(domain_violations(&src.join(repository), usage_sql).is_empty());
     }
+    for other in ["service.rs", "lib.rs"] {
+        assert!(!is_domain_repository(&approval.join(other)), "{other}");
+    }
     for other in [
-        "approval/service.rs",
         "schedule/mod.rs",
         "subagent/tasks.rs",
         "skill/sqlite_like.rs",
@@ -381,11 +404,9 @@ fn fixtures_prove_forbidden_edges_are_detected() {
     ] {
         assert!(!is_domain_repository(&src.join(other)), "{other}");
     }
-    let approval_service = src.join("approval/service.rs");
+    let approval_service = approval.join("service.rs");
     assert!(!domain_violations(&approval_service, usage_sql).is_empty());
-    assert!(
-        !domain_violations(&approval_service, "use crate::approval::sqlite::Store;").is_empty()
-    );
+    assert!(!domain_violations(&approval_service, "use otto_approval::sqlite::Store;").is_empty());
     assert!(
         !domain_violations(
             &src.join("schedule/service.rs"),

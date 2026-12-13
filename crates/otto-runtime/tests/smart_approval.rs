@@ -1,12 +1,12 @@
 //! Offline coordinator contract tests; ACP tests separately verify startup wiring.
 
+use otto_approval::{
+    Proposal, Service,
+    reviewer::{ReviewContext, ReviewProvider},
+};
 use otto_core::approval::{
     ApprovalPolicy, ApprovalReviewer, Authority, Kind, Request, ReviewAssessment, ReviewOutcome,
     ReviewStatus, RiskLevel, Scope, State, Subject, UserAuthorization,
-};
-use otto_runtime::approval::{
-    Proposal, Service,
-    reviewer::{ReviewContext, ReviewProvider},
 };
 use std::sync::{
     Arc,

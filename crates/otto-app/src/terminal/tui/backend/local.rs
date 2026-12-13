@@ -166,7 +166,7 @@ pub(super) fn decide(
             revision.unwrap_or(request.revision),
             allow,
             feedback,
-            &otto_runtime::approval::Actor::local("tui"),
+            &otto_approval::Actor::local("tui"),
         )
         .map_err(|error| error.to_string())?;
     c.approval_service()

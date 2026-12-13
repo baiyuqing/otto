@@ -103,7 +103,7 @@ fn prompt_items_need_approval_and_text_items_do_not() {
         let spec = spec(arguments).expect(arguments);
         assert_eq!(spec.source, "schedule");
         assert_eq!(spec.title, title);
-        assert_eq!(spec.version, crate::approval::digest(arguments));
+        assert_eq!(spec.version, otto_approval::digest(arguments));
         assert!(!spec.persistent);
         let details: serde_json::Value = serde_json::from_str(&spec.details).unwrap();
         assert_eq!(details["prompt"], "check the build");

@@ -90,10 +90,10 @@ fn rows(path: &Path, table: &str) -> i64 {
 // Fixtures: one write per repository. `n` makes each write a distinct row.
 
 fn approvals(factory: &SqlRepositories, address: &str) -> Option<Handle> {
+    use otto_approval::Proposal;
     use otto_core::approval::{Authority, Kind, Scope, Subject};
-    use otto_runtime::approval::{self, Proposal};
     let store = factory.approvals(Path::new(address)).ok()?;
-    let service = approval::Service::in_memory().unwrap();
+    let service = otto_approval::Service::in_memory().unwrap();
     let scope = Scope {
         workspace: "/contract".into(),
         session_id: "memory:contract".into(),
@@ -127,7 +127,7 @@ fn approvals(factory: &SqlRepositories, address: &str) -> Option<Handle> {
                 .unwrap();
             match store.create(&format!("key-{n}"), &request) {
                 Ok(_) => Outcome::Written,
-                Err(approval::Error::CommitUnknown) => Outcome::Unknown,
+                Err(otto_approval::Error::CommitUnknown) => Outcome::Unknown,
                 Err(_) => Outcome::Unavailable,
             }
         }),

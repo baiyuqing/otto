@@ -228,10 +228,10 @@ pub struct Runner {
     /// The memory client of this runner; `/remember` uses it.
     pub(crate) memory_client: Option<Arc<crate::memory::client::Client>>,
     authorization_run: Arc<Mutex<String>>,
-    approvals: Option<(Arc<crate::approval::Service>, otto_core::approval::Scope)>,
+    approvals: Option<(Arc<otto_approval::Service>, otto_core::approval::Scope)>,
     /// Reviewer registered for this runner; `close` unregisters it.
-    review_provider: Option<Arc<dyn crate::approval::reviewer::ReviewProvider>>,
-    review_context: tokio::sync::Mutex<crate::approval::reviewer::ReviewContext>,
+    review_provider: Option<Arc<dyn otto_approval::reviewer::ReviewProvider>>,
+    review_context: tokio::sync::Mutex<otto_approval::reviewer::ReviewContext>,
     pending_authorization: Mutex<Vec<String>>,
     agent: Agent<ProviderClient, Registry, SharedSession>,
     turn_timeout: Option<Duration>,
@@ -275,7 +275,7 @@ pub struct Runner {
 #[derive(Clone)]
 pub struct Shared {
     pub storage: Arc<super::storage::Storage>,
-    pub approvals: Arc<crate::approval::Service>,
+    pub approvals: Arc<otto_approval::Service>,
     pub config_path: PathBuf,
     pub config: File,
     pub environment: HashMap<String, String>,

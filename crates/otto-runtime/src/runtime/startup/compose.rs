@@ -89,7 +89,7 @@ pub fn compose(
     let schedule = open_schedule(storage, home, &mut *stderr);
     let approvals = match storage
         .approvals(&Path::new(home).join(".otto/approvals.db"))
-        .and_then(crate::approval::Service::from_store)
+        .and_then(otto_approval::Service::from_store)
     {
         Ok(service) => Arc::new(service),
         Err(error) => return Err(error.to_string()),

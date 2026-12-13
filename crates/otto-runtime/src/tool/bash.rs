@@ -38,7 +38,7 @@ use otto_sandbox::{CommandExecutor, Error, ExitStatus, Request, Streams, WriteSc
 use super::bash_output::{Output, PREVIEW_BYTES};
 use super::result::{RedactingCollector, decode_strict_json, redact_exact_text};
 use super::{Tool, definition};
-use crate::approval::shell;
+use otto_approval::shell;
 use otto_sandbox::workspace::confined::Workspace;
 
 mod approvals;

@@ -1,5 +1,5 @@
-use crate::approval::repository::*;
-use crate::approval::{Error, Result};
+use crate::repository::*;
+use crate::{Error, Result};
 use otto_core::approval::*;
 use otto_storage::drivers::sqlite::SqliteDriver;
 use otto_storage::{Connection, OptionalExtension, Transaction, params};
@@ -54,7 +54,7 @@ impl Store {
     pub fn in_memory() -> Result<Self> {
         Self::from_connection(Connection::open_in_memory().map_err(storage_error)?)
     }
-    pub(crate) fn from_connection(mut connection: Connection) -> Result<Self> {
+    pub fn from_connection(mut connection: Connection) -> Result<Self> {
         initialize(&mut connection)?;
         Ok(Self {
             connection: Mutex::new(connection),
@@ -654,8 +654,8 @@ fn storage_error(error: otto_storage::Error) -> Error {
     }
 }
 
-pub(crate) use crate::approval::codec::decode_persisted;
-use crate::approval::codec::merge_persisted;
+pub(crate) use crate::codec::decode_persisted;
+use crate::codec::merge_persisted;
 
 #[cfg(test)]
 mod tests;

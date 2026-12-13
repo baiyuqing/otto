@@ -413,7 +413,7 @@ impl Builder {
         self.approvals
             .set_managed_policy(&self.workspace_path, forced)
             .map_err(|error| error.to_string())?;
-        let mut review_provider: Option<Arc<dyn crate::approval::reviewer::ReviewProvider>> = None;
+        let mut review_provider: Option<Arc<dyn otto_approval::reviewer::ReviewProvider>> = None;
         if !session.header().id.is_empty() {
             let review_runtime = match self.config.approval.reviewer_model.as_deref() {
                 Some(selector) => self
@@ -446,7 +446,7 @@ impl Builder {
                 },
                 self.boundary_redactor(Some(&review_runtime)),
             );
-            let provider: Arc<dyn crate::approval::reviewer::ReviewProvider> = Arc::new(
+            let provider: Arc<dyn otto_approval::reviewer::ReviewProvider> = Arc::new(
                 crate::runtime::approval_review::SessionReviewer::new(review_agent)
                     .with_usage(self.usage_collector(session, &review_runtime)),
             );
@@ -457,21 +457,21 @@ impl Builder {
         }
         let mut review_context = session
             .handle()
-            .custom_data(crate::approval::reviewer::CONTEXT_CUSTOM_TYPE)
+            .custom_data(otto_approval::reviewer::CONTEXT_CUSTOM_TYPE)
             .and_then(|data| {
-                serde_json::from_str::<crate::approval::reviewer::ReviewContext>(&data).ok()
+                serde_json::from_str::<otto_approval::reviewer::ReviewContext>(&data).ok()
             })
             .unwrap_or_else(|| {
                 let mut constraints = self.review_instruction_snapshot(instructions, &redactor);
                 if !session.messages().is_empty() {
-                    constraints.push(crate::approval::reviewer::INCOMPLETE_EVIDENCE.into());
+                    constraints.push(otto_approval::reviewer::INCOMPLETE_EVIDENCE.into());
                 }
-                crate::approval::reviewer::ReviewContext {
+                otto_approval::reviewer::ReviewContext {
                     instructions: constraints,
                     ..Default::default()
                 }
             });
-        review_context.policy_digest = crate::approval::digest(
+        review_context.policy_digest = otto_approval::digest(
             &serde_json::to_string(&self.config.approval).map_err(|error| error.to_string())?,
         );
         review_context.refresh_digest();

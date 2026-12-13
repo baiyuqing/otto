@@ -222,8 +222,8 @@ async fn sandbox_exclude_config_failure_keeps_the_file_and_has_no_retry_receipt(
 
 #[tokio::test]
 async fn exact_approval_revision_cannot_be_rebound_to_current_state() {
+    use otto_approval::Proposal;
     use otto_core::approval::{ApplicationState, Authority, Kind, State, Subject};
-    use otto_runtime::approval::Proposal;
     let workspace = tempfile::tempdir().unwrap();
     let sessions = tempfile::tempdir().unwrap();
     let (controller, _, _) =

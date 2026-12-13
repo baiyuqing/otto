@@ -1932,6 +1932,7 @@ dependencies = [
  "getrandom 0.3.4",
  "hex",
  "otto-agent",
+ "otto-approval",
  "otto-config",
  "otto-core",
  "otto-fs",
@@ -1983,6 +1984,7 @@ dependencies = [
  "objc2-foundation",
  "otto-acp",
  "otto-agent",
+ "otto-approval",
  "otto-config",
  "otto-config-store",
  "otto-core",
@@ -2016,6 +2018,31 @@ dependencies = [
  "unicode-width",
  "url",
  "zeroize",
+]
+
+[[package]]
+name = "otto-approval"
+version = "0.5.0"
+dependencies = [
+ "async-trait",
+ "chrono",
+ "hex",
+ "libc",
+ "otto-config",
+ "otto-config-store",
+ "otto-core",
+ "otto-process",
+ "otto-session",
+ "otto-storage",
+ "serde",
+ "serde_json",
+ "sha2",
+ "tempfile",
+ "thiserror",
+ "tokio",
+ "tokio-util",
+ "tree-sitter",
+ "tree-sitter-bash",
 ]
 
 [[package]]
@@ -2109,6 +2136,7 @@ dependencies = [
  "axum",
  "chrono",
  "otto-agent",
+ "otto-approval",
  "otto-core",
  "otto-http-transport",
  "otto-runtime",
@@ -2134,6 +2162,7 @@ dependencies = [
  "futures-util",
  "nix",
  "otto-agent",
+ "otto-approval",
  "otto-config",
  "otto-config-store",
  "otto-core",
@@ -2233,6 +2262,7 @@ dependencies = [
  "libc",
  "nix",
  "otto-agent",
+ "otto-approval",
  "otto-config",
  "otto-config-store",
  "otto-core",
@@ -2258,8 +2288,6 @@ dependencies = [
  "tokio",
  "tokio-util",
  "toml",
- "tree-sitter",
- "tree-sitter-bash",
  "url",
 ]
 

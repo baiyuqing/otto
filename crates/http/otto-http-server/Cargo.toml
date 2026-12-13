@@ -10,6 +10,7 @@ workspace = true
 
 [dependencies]
 otto-runtime.workspace = true
+otto-approval.workspace = true
 otto-agent.workspace = true
 otto-config.workspace = true
 otto-config-store.workspace = true

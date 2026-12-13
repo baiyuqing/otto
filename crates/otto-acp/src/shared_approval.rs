@@ -99,7 +99,7 @@ impl Connection {
                 let ctrl = &session.controller;
                 let scope = ctrl.approval_scope();
                 let service = ctrl.approval_service();
-                let fail = |e: otto_runtime::approval::Error| error(INTERNAL_ERROR, e.to_string());
+                let fail = |e: otto_approval::Error| error(INTERNAL_ERROR, e.to_string());
                 match method {
                     "_otto/approvals/list" => {
                         ctrl.approval_snapshot().map_err(fail)?;
@@ -145,7 +145,7 @@ impl Connection {
                                 input.revision,
                                 allow,
                                 &input.feedback,
-                                &otto_runtime::approval::Actor::local("acp-client"),
+                                &otto_approval::Actor::local("acp-client"),
                             )
                             .map_err(fail)?;
                         result(service.finish_decision(decided).await.map_err(fail)?)
@@ -260,7 +260,7 @@ impl Connection {
                     request.revision,
                     allow,
                     feedback,
-                    &otto_runtime::approval::Actor::local("acp-elicitation"),
+                    &otto_approval::Actor::local("acp-elicitation"),
                 ) {
                     let _ = ctrl.approval_service().finish_decision(decided).await;
                 }

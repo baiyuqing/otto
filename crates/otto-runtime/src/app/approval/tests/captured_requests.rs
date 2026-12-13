@@ -15,7 +15,7 @@ async fn stale_callback_allow_or_deny_cannot_decide_reopened_revision() {
             .set_mode(&scope, otto_core::approval::ApprovalMode::Manual)
             .unwrap();
         let request = service
-            .create(crate::approval::Proposal {
+            .create(otto_approval::Proposal {
                 kind: otto_core::approval::Kind::Authorization,
                 authority: otto_core::approval::Authority::Boundary,
                 scope: scope.clone(),

@@ -92,7 +92,7 @@ impl Factory for ServeFactory {
         })
     }
 
-    fn approval_service(&self) -> Option<Arc<otto_runtime::approval::Service>> {
+    fn approval_service(&self) -> Option<Arc<otto_approval::Service>> {
         Some(self.workspaces.startup_host().builder.approvals.clone())
     }
     async fn create(&self, workspace: Option<&str>) -> Result<Controller, String> {

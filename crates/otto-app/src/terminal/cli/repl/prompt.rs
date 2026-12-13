@@ -253,7 +253,7 @@ impl<'a> Repl<'a> {
                                 } else {
                                     service.decide(id, &request.scope, request.revision,
                                         command == "/approve", feedback,
-                                        &otto_runtime::approval::Actor::local("repl"))
+                                        &otto_approval::Actor::local("repl"))
                                 }
                             });
                         match decision {

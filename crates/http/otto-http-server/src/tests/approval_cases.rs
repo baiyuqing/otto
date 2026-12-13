@@ -313,11 +313,11 @@ async fn queued_review_asks_for_the_current_human_revision_without_an_early_prom
         release: CancellationToken,
     }
     #[async_trait::async_trait]
-    impl otto_runtime::approval::reviewer::ReviewProvider for AskReviewer {
+    impl otto_approval::reviewer::ReviewProvider for AskReviewer {
         async fn assess(
             &self,
             _: &otto_core::approval::Request,
-            _: &otto_runtime::approval::reviewer::ReviewContext,
+            _: &otto_approval::reviewer::ReviewContext,
             cancel: &CancellationToken,
         ) -> std::result::Result<otto_core::approval::ReviewAssessment, String> {
             self.started.cancel();
@@ -354,7 +354,7 @@ async fn queued_review_asks_for_the_current_human_revision_without_an_early_prom
         .set_review_context(
             &scope.workspace,
             &scope.session_id,
-            otto_runtime::approval::reviewer::ReviewContext {
+            otto_approval::reviewer::ReviewContext {
                 trusted_user_messages: vec!["Run the exact operation.".into()],
                 evidence_digest: "evidence".into(),
                 policy_digest: "policy".into(),
@@ -363,7 +363,7 @@ async fn queued_review_asks_for_the_current_human_revision_without_an_early_prom
         )
         .unwrap();
     let request = service
-        .create(otto_runtime::approval::Proposal {
+        .create(otto_approval::Proposal {
             kind: otto_core::approval::Kind::Authorization,
             authority: otto_core::approval::Authority::Boundary,
             scope: scope.clone(),
@@ -605,7 +605,7 @@ async fn approval_mode_api_is_session_scoped_and_events_capture_auto_decisions()
     // A bounded authorization is still decided by AUTO without a dialog.
     let request = ctrl
         .approval_service()
-        .create(otto_runtime::approval::Proposal {
+        .create(otto_approval::Proposal {
             kind: otto_core::approval::Kind::Authorization,
             authority: otto_core::approval::Authority::Bounded,
             scope: ctrl.approval_scope(),
@@ -627,7 +627,7 @@ async fn approval_mode_api_is_session_scoped_and_events_capture_auto_decisions()
     // A plan review is a human judgement, so AUTO leaves it pending.
     let review = ctrl
         .approval_service()
-        .create(otto_runtime::approval::Proposal {
+        .create(otto_approval::Proposal {
             kind: otto_core::approval::Kind::Confirmation,
             authority: otto_core::approval::Authority::Consent,
             scope: ctrl.approval_scope(),

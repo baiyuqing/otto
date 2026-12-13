@@ -32,7 +32,7 @@ enum Recovery {
 }
 
 impl Service {
-    pub(crate) fn from_store(store: Arc<dyn ApprovalStore>) -> Result<Self> {
+    pub fn from_store(store: Arc<dyn ApprovalStore>) -> Result<Self> {
         let mut random = [0; 16];
         std::fs::File::open("/dev/urandom")
             .and_then(|mut file| file.read_exact(&mut random))
@@ -337,7 +337,7 @@ impl Service {
 
     /// Creates an approval with a trusted passive-presentation origin.
     /// The origin changes delivery only; scope remains the authority boundary.
-    pub(crate) fn create_with_origin(&self, proposal: Proposal, origin: &str) -> Result<Request> {
+    pub fn create_with_origin(&self, proposal: Proposal, origin: &str) -> Result<Request> {
         if !origin.is_empty() {
             otto_session::origin::Origin::parse(origin)
                 .map_err(|_| Error::Invalid("invalid approval presentation origin"))?;

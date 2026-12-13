@@ -25,7 +25,7 @@ fn shared(root: &Path) -> Arc<Shared> {
 fn shared_with_no_session(root: &Path, no_session: bool) -> Arc<Shared> {
     Arc::new(Shared {
         storage: Arc::new(Default::default()),
-        approvals: Arc::new(crate::approval::Service::in_memory().expect("approval store")),
+        approvals: Arc::new(otto_approval::Service::in_memory().expect("approval store")),
         config_path: root.join("config.toml"),
         config: File::default(),
         environment: HashMap::new(),

@@ -91,7 +91,7 @@ pub(crate) fn tools_with_session(
 pub(crate) struct ScheduledAuthority {
     pub body_digest: String,
     pub source_session: String,
-    pub context: crate::approval::reviewer::ReviewContext,
+    pub context: otto_approval::reviewer::ReviewContext,
 }
 
 fn schedule_definition() -> ToolDefinition {
@@ -207,7 +207,7 @@ impl Tool for ScheduleTool {
         })
         .to_string();
         Ok(Some(ApprovalSpec {
-            version: crate::approval::digest(arguments.get()),
+            version: otto_approval::digest(arguments.get()),
             source: "schedule".into(),
             authority: otto_core::approval::Authority::Durable,
             title,
@@ -246,11 +246,11 @@ impl Tool for ScheduleTool {
             && let Some(session) = &self.1
         {
             let context = session
-                .custom_data(crate::approval::reviewer::CONTEXT_CUSTOM_TYPE)
+                .custom_data(otto_approval::reviewer::CONTEXT_CUSTOM_TYPE)
                 .and_then(|data| serde_json::from_str(&data).ok())
                 .unwrap_or_default();
             let authority = ScheduledAuthority {
-                body_digest: crate::approval::digest(&item.body),
+                body_digest: otto_approval::digest(&item.body),
                 source_session: item.session_id.clone(),
                 context,
             };

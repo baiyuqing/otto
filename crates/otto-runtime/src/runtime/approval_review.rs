@@ -8,9 +8,9 @@ use otto_core::approval::{Request, ReviewAssessment, ReviewOutcome, RiskLevel, U
 use otto_core::tool::ToolExecutor;
 use tokio_util::sync::CancellationToken;
 
-use crate::approval::reviewer::{MAX_INPUT_BYTES, ReviewContext, ReviewProvider};
 use crate::deadline::{Control, Deadline};
 use crate::runtime::builder::{ProviderClient, SharedSession};
+use otto_approval::reviewer::{MAX_INPUT_BYTES, ReviewContext, ReviewProvider};
 
 const MAX_OUTPUT_BYTES: usize = 2048;
 const REVIEW_TIMEOUT: Duration = Duration::from_secs(30);
@@ -75,7 +75,7 @@ impl<T: ToolExecutor + Send + Sync + 'static> ReviewProvider for SessionReviewer
             // Any static `push` word, or `push` anywhere in a command the
             // parser cannot read completely (`$GIT push`, `bash -c '...'`).
             let pushing = details["command"].as_str().is_some_and(|command| {
-                let analysis = crate::approval::shell::analyze(command);
+                let analysis = otto_approval::shell::analyze(command);
                 analysis
                     .segments
                     .iter()

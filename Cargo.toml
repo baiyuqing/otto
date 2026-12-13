@@ -11,6 +11,7 @@ members = [
     "crates/adapters/otto-provider",
     "crates/http/otto-http-transport",
     "crates/storage/otto-storage",
+    "crates/services/otto-approval",
     "crates/otto-herdr",
     "crates/otto-log",
     "crates/otto-faults",
@@ -116,6 +117,7 @@ otto-sandbox = { path = "crates/os/otto-sandbox" }
 otto-provider = { path = "crates/adapters/otto-provider" }
 otto-http-transport = { path = "crates/http/otto-http-transport" }
 otto-storage = { path = "crates/storage/otto-storage" }
+otto-approval = { path = "crates/services/otto-approval" }
 otto-herdr = { path = "crates/otto-herdr" }
 otto-log = { path = "crates/otto-log" }
 otto-faults = { path = "crates/otto-faults" }

@@ -18,7 +18,7 @@ impl Service {
             Ok(true)
         })
     }
-    pub(crate) fn supersede_unstarted(&self, expected: &Request) -> Result<Request> {
+    pub fn supersede_unstarted(&self, expected: &Request) -> Result<Request> {
         self.mutate(&expected.id, &expected.scope, |current| {
             if current == expected
                 && matches!(current.state, State::Pending | State::Approved)
@@ -77,7 +77,7 @@ impl Service {
             Ok(true)
         })
     }
-    pub(in crate::approval) fn mutate(
+    pub(crate) fn mutate(
         &self,
         id: &str,
         scope: &Scope,
@@ -199,7 +199,7 @@ impl Service {
             // is not working: its time does not count against the turn budget.
             let _paused = request
                 .is_human_pending()
-                .then(crate::approval::user_wait::pause)
+                .then(crate::user_wait::pause)
                 .flatten();
             tokio::select! {
                 () = cancel.cancelled() => {

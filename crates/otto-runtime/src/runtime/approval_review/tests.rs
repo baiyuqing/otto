@@ -55,9 +55,9 @@ fn reviewer(reply: &str) -> (SessionReviewer<Registry>, Arc<Fake>) {
     (SessionReviewer::new(agent), fake)
 }
 fn request() -> Request {
-    crate::approval::Service::in_memory()
+    otto_approval::Service::in_memory()
         .unwrap()
-        .create(crate::approval::Proposal {
+        .create(otto_approval::Proposal {
             kind: otto_core::approval::Kind::Authorization,
             authority: otto_core::approval::Authority::Boundary,
             scope: otto_core::approval::Scope {
@@ -161,7 +161,7 @@ async fn append_and_mixed_pipeline_do_not_match_prefix_allow_but_all_enter_revie
                 &[rule],
                 "sandbox",
                 "bash",
-                Some(&crate::approval::shell::analyze(command))
+                Some(&otto_approval::shell::analyze(command))
             ),
             allowed
         );

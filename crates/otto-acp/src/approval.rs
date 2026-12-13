@@ -107,13 +107,13 @@ pub(super) async fn shared_request_permission(
             request.revision,
             decision == Decision::Allow,
             "",
-            &otto_runtime::approval::Actor::local("acp-permission"),
+            &otto_approval::Actor::local("acp-permission"),
         ) {
             Ok(request) if request.state == otto_core::approval::State::Approved => {
                 return Decision::Allow;
             }
             Ok(_) => return Decision::Deny,
-            Err(otto_runtime::approval::Error::Conflict) => continue,
+            Err(otto_approval::Error::Conflict) => continue,
             Err(_) => return Decision::Deny,
         }
     }

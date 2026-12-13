@@ -90,7 +90,7 @@ pub async fn decide(
                 revision,
                 decision == ApprovalDecision::Allow,
                 "",
-                &otto_runtime::approval::Actor::local("http"),
+                &otto_approval::Actor::local("http"),
             )
             .and_then(|request| {
                 session
@@ -271,7 +271,7 @@ pub async fn decide_shared(
                 input.revision,
                 allow,
                 &input.feedback,
-                &otto_runtime::approval::Actor::local("http"),
+                &otto_approval::Actor::local("http"),
             )
         });
     match result {

@@ -219,7 +219,7 @@ fn definitions_lookup_and_tools_preserve_the_input_order() {
 async fn async_approval_subject_is_prepared_and_revalidated() {
     let calls = Arc::new(AtomicUsize::new(0));
     let applied = Arc::new(AtomicUsize::new(0));
-    let service = Arc::new(crate::approval::Service::in_memory().unwrap());
+    let service = Arc::new(otto_approval::Service::in_memory().unwrap());
     let origin = Arc::new(otto_session::origin::TurnOrigin::default());
     origin.set(Some(
         otto_session::origin::Origin::chat("telegram", "42").unwrap(),
@@ -249,7 +249,7 @@ async fn async_approval_subject_is_prepared_and_revalidated() {
 async fn changed_async_approval_subject_never_reaches_effect_boundary() {
     let calls = Arc::new(AtomicUsize::new(0));
     let applied = Arc::new(AtomicUsize::new(0));
-    let service = Arc::new(crate::approval::Service::in_memory().unwrap());
+    let service = Arc::new(otto_approval::Service::in_memory().unwrap());
     let registry = Registry::new(vec![Box::new(AsyncApprovalTool {
         calls: Arc::clone(&calls),
         change_on_second_call: true,

@@ -178,7 +178,7 @@ impl Controller {
         ))
     }
 
-    pub fn approval_service(&self) -> &Arc<crate::approval::Service> {
+    pub fn approval_service(&self) -> &Arc<otto_approval::Service> {
         &self.builder.approvals
     }
 
@@ -192,9 +192,7 @@ impl Controller {
         }
     }
 
-    pub fn approval_snapshot(
-        &self,
-    ) -> Result<otto_core::approval::Snapshot, crate::approval::Error> {
+    pub fn approval_snapshot(&self) -> Result<otto_core::approval::Snapshot, otto_approval::Error> {
         let scope = self.approval_scope();
         self.approval_service().apply_available(&scope.workspace)?;
         self.approval_service()

@@ -150,7 +150,7 @@ impl Presenter for Approval {
 #[derive(Default)]
 pub(crate) struct Approvals {
     requests: Vec<ApprovalRequest>,
-    counts: otto_runtime::approval::ApprovalCounts,
+    counts: otto_approval::ApprovalCounts,
     loaded: bool,
 }
 

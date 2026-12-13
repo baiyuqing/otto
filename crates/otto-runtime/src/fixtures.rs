@@ -152,7 +152,7 @@ pub fn environment() -> HashMap<String, String> {
 pub fn builder(workspace_root: &Path, session_root: &Path) -> Builder {
     let shared = Arc::new(Shared {
         storage: Arc::new(Default::default()),
-        approvals: Arc::new(crate::approval::Service::in_memory().expect("approval store")),
+        approvals: Arc::new(otto_approval::Service::in_memory().expect("approval store")),
         config_path: workspace_root.join("config.toml"),
         config: config(),
         environment: environment(),
@@ -215,7 +215,7 @@ pub fn shared_with_offline_sandbox(root: &Path) -> Arc<Shared> {
     environment.insert("HOME".to_string(), root.to_string_lossy().into_owned());
     Arc::new(Shared {
         storage: Arc::new(Default::default()),
-        approvals: Arc::new(crate::approval::Service::in_memory().expect("approval store")),
+        approvals: Arc::new(otto_approval::Service::in_memory().expect("approval store")),
         config_path: root.join("config.toml"),
         config,
         environment,
@@ -251,7 +251,7 @@ pub fn shared_with_sandbox_driver_override(root: &Path, driver: &str) -> Arc<Sha
     environment.insert("HOME".to_string(), root.to_string_lossy().into_owned());
     Arc::new(Shared {
         storage: Arc::new(Default::default()),
-        approvals: Arc::new(crate::approval::Service::in_memory().expect("approval store")),
+        approvals: Arc::new(otto_approval::Service::in_memory().expect("approval store")),
         config_path: root.join("config.toml"),
         config,
         environment,

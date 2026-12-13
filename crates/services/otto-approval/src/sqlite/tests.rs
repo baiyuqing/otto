@@ -1,5 +1,5 @@
 use super::*;
-use crate::approval::{Actor, Proposal, Service};
+use crate::{Actor, Proposal, Service};
 use otto_core::approval::ApprovalMode;
 use std::sync::Arc;
 
@@ -170,9 +170,8 @@ fn the_commit_fence_rechecks_the_persisted_mode_for_yolo_and_manual() {
     next.review.as_mut().unwrap().settings_revision =
         store.settings(&scope).unwrap().unwrap().revision;
     next.review.as_mut().unwrap().status = ReviewStatus::Completed;
-    next.review.as_mut().unwrap().policy_digest = crate::approval::digest(
-        &serde_json::to_string(&otto_config::ApprovalConfig::default()).unwrap(),
-    );
+    next.review.as_mut().unwrap().policy_digest =
+        crate::digest(&serde_json::to_string(&otto_config::ApprovalConfig::default()).unwrap());
     next.decision = Some(Decision {
         option_id: "approve".into(),
         feedback: "Explicit bypass preset.".into(),

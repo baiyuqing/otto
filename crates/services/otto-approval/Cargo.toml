@@ -1,0 +1,35 @@
+[package]
+name = "otto-approval"
+edition.workspace = true
+version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+# Static shell analysis for approval rules and review facts (`shell`).
+# C grammar, compiled by the build script.
+tree-sitter = "=0.27.1"
+tree-sitter-bash = "=0.25.1"
+otto-config.workspace = true
+otto-config-store.workspace = true
+otto-core.workspace = true
+otto-process.workspace = true
+otto-session.workspace = true
+otto-storage.workspace = true
+async-trait.workspace = true
+chrono = { workspace = true, features = ["clock", "std"] }
+hex.workspace = true
+libc.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+sha2.workspace = true
+thiserror.workspace = true
+tokio = { workspace = true, features = ["sync", "time"] }
+tokio-util.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true
+tokio = { workspace = true, features = ["rt", "macros", "test-util"] }

@@ -425,7 +425,7 @@ pub(super) async fn preview(
             "approval service unavailable",
         );
     };
-    let artifact = otto_runtime::approval::model_change::Artifact::prepare(change, &preview);
+    let artifact = otto_approval::model_change::Artifact::prepare(change, &preview);
     let details = match serde_json::to_string(&artifact) {
         Ok(json) => json,
         Err(_) => {
@@ -436,7 +436,7 @@ pub(super) async fn preview(
             );
         }
     };
-    let approval = match service.create(otto_runtime::approval::Proposal {
+    let approval = match service.create(otto_approval::Proposal {
         kind: otto_core::approval::Kind::Authorization,
         authority: artifact.authority(),
         scope: otto_core::approval::Scope {
@@ -458,7 +458,7 @@ pub(super) async fn preview(
                     );
                 }
             },
-            version: otto_runtime::approval::digest(&details),
+            version: otto_approval::digest(&details),
             details,
         },
         title: format!(
@@ -539,7 +539,7 @@ pub async fn confirm(
         request.revision,
         true,
         "",
-        &otto_runtime::approval::Actor::local("config-confirm"),
+        &otto_approval::Actor::local("config-confirm"),
     ) {
         return error_response(StatusCode::CONFLICT, "approval_failed", &error.to_string());
     }

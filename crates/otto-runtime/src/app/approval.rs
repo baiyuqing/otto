@@ -585,7 +585,7 @@ impl Controller {
                                 && current.scope == request.scope && current.revision == request.revision
                                 && current.subject.version == request.subject.version
                                 && service.decide(&request.id, &request.scope, request.revision,
-                                    decision == ApprovalDecision::Allow, "", &crate::approval::Actor::local("frontend")).is_ok()
+                                    decision == ApprovalDecision::Allow, "", &otto_approval::Actor::local("frontend")).is_ok()
                             {
                                 let _ = service.apply_available(&request.scope.workspace);
                             }

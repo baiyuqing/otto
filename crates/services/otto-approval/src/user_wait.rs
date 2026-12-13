@@ -17,7 +17,7 @@ tokio::task_local! {
 
 /// Runs `future` so that a [`pause`] made while it is polled belongs to
 /// `holder`. Without a holder the future runs unchanged.
-pub(crate) async fn scoped<F: Future>(holder: Option<HolderHandle>, future: F) -> F::Output {
+pub async fn scoped<F: Future>(holder: Option<HolderHandle>, future: F) -> F::Output {
     match holder {
         Some(holder) => HOLDER.scope(holder, future).await,
         None => future.await,

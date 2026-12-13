@@ -122,7 +122,7 @@ impl Client {
     pub async fn approval_activity(
         &self,
         session: &str,
-    ) -> Result<otto_runtime::approval::ApprovalActivity, Error> {
+    ) -> Result<otto_approval::ApprovalActivity, Error> {
         let response = self
             .send(
                 self.http
@@ -139,7 +139,7 @@ impl Client {
             #[serde(default)]
             recent_decisions: Vec<otto_core::approval::Request>,
             #[serde(default)]
-            counts: Option<otto_runtime::approval::ApprovalCounts>,
+            counts: Option<otto_approval::ApprovalCounts>,
         }
         let body: Body = decode(response).await?;
         let requests: Vec<_> = body
@@ -147,14 +147,12 @@ impl Client {
             .into_iter()
             .filter(otto_core::approval::Request::is_human_pending)
             .collect();
-        let counts = body
-            .counts
-            .unwrap_or(otto_runtime::approval::ApprovalCounts {
-                human_pending: requests.len(),
-                reviewing: body.reviewing.len(),
-                application_failed: 0,
-            });
-        Ok(otto_runtime::approval::ApprovalActivity {
+        let counts = body.counts.unwrap_or(otto_approval::ApprovalCounts {
+            human_pending: requests.len(),
+            reviewing: body.reviewing.len(),
+            application_failed: 0,
+        });
+        Ok(otto_approval::ApprovalActivity {
             requests,
             cursor: body.cursor,
             reviewing: body.reviewing,

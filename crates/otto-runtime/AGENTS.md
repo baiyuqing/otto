@@ -35,7 +35,9 @@ and [package contracts](../../docs/development/architecture.md#package-boundarie
   `otto_agent::...`, `otto_config::...` and `otto_serve_protocol::...` and not
   re-exported. Configuration file loading, layered sources, trust and the
   `[sandbox]` table edits live in [otto-config-store](../otto-config-store/AGENTS.md),
-  imported as `otto_config_store::...` and not re-exported.
+  imported as `otto_config_store::...` and not re-exported. The approval service
+  and its SQLite repository live in [otto-approval](../services/otto-approval/AGENTS.md),
+  imported as `otto_approval::...` and not re-exported.
 - `runtime/startup.rs` is the startup composition root; `otto_app::run`
   and `otto serve` call its phases. `runtime` assembles agents;
   `app` owns shared lifecycle.

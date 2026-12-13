@@ -183,7 +183,7 @@ impl<'a> Repl<'a> {
                                 request.revision,
                                 name == "approve",
                                 feedback,
-                                &otto_runtime::approval::Actor::local("repl"),
+                                &otto_approval::Actor::local("repl"),
                             )
                         }
                         .map_err(|error| Error::Command {

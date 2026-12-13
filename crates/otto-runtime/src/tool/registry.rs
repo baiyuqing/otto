@@ -24,7 +24,7 @@ pub struct Registry {
     by_name: HashMap<String, usize>,
     guard: Option<Arc<dyn CallGuard>>,
     approval: Option<(
-        Arc<crate::approval::Service>,
+        Arc<otto_approval::Service>,
         otto_core::approval::Scope,
         Option<Arc<otto_session::origin::TurnOrigin>>,
     )>,
@@ -50,7 +50,7 @@ impl Registry {
 
     pub(crate) fn with_approval(
         self,
-        service: Arc<crate::approval::Service>,
+        service: Arc<otto_approval::Service>,
         scope: otto_core::approval::Scope,
     ) -> Self {
         self.with_approval_origin(service, scope, None)
@@ -58,7 +58,7 @@ impl Registry {
 
     pub(crate) fn with_approval_origin(
         mut self,
-        service: Arc<crate::approval::Service>,
+        service: Arc<otto_approval::Service>,
         scope: otto_core::approval::Scope,
         origin: Option<Arc<otto_session::origin::TurnOrigin>>,
     ) -> Self {
@@ -123,7 +123,7 @@ impl Registry {
     pub(crate) fn approval_binding(
         &self,
     ) -> Option<(
-        Arc<crate::approval::Service>,
+        Arc<otto_approval::Service>,
         otto_core::approval::Scope,
         Option<Arc<otto_session::origin::TurnOrigin>>,
     )> {
@@ -137,7 +137,7 @@ impl Registry {
     ) -> ToolExecution {
         // A wait for a user decision inside this call is not active time of
         // the run's turn budget; see `approval::user_wait`.
-        crate::approval::user_wait::scoped(
+        otto_approval::user_wait::scoped(
             control.holder().cloned(),
             self.execute_within_scope(call, control, scope_override),
         )
@@ -188,7 +188,7 @@ impl Registry {
                 let version = spec.version.clone();
                 let origin = presentation_origin.as_ref().and_then(|origin| origin.get());
                 let mut request = match service.create_with_origin(
-                    crate::approval::Proposal {
+                    otto_approval::Proposal {
                         kind: otto_core::approval::Kind::Authorization,
                         authority: spec.authority,
                         scope: scope.clone(),
@@ -280,7 +280,7 @@ impl Registry {
                         otto_core::approval::ApplicationState::Applying,
                         "",
                     ) {
-                        if matches!(e, crate::approval::Error::Conflict)
+                        if matches!(e, otto_approval::Error::Conflict)
                             && let Ok(current) = service.revalidate_authorization(&request)
                             && current.application
                                 == otto_core::approval::ApplicationState::NotStarted
@@ -355,7 +355,7 @@ impl Registry {
 }
 
 async fn wait_for_authorization(
-    service: &crate::approval::Service,
+    service: &otto_approval::Service,
     request: &otto_core::approval::Request,
     cancel: &tokio_util::sync::CancellationToken,
 ) -> Result<otto_core::approval::Request, String> {

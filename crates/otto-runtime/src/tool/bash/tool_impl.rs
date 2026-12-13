@@ -93,7 +93,7 @@ impl Tool for BashTool {
             String::new()
         };
         let facts = self.review_facts(&args.command);
-        let version=serde_json::json!({"arguments":crate::approval::digest(arguments.get()),"config":config_version,"path":read_path,"facts":crate::approval::digest(&facts.to_string())}).to_string();
+        let version=serde_json::json!({"arguments":otto_approval::digest(arguments.get()),"config":config_version,"path":read_path,"facts":otto_approval::digest(&facts.to_string())}).to_string();
         // One escalation leaves the sandbox for a single command; a read path
         // is a persistent grant outside the workspace; a gated command runs
         // in the sandbox after one approval, and a gated excluded command
@@ -179,7 +179,7 @@ impl Tool for BashTool {
                     details["native_facts"]["git"]["target"] = json!({"unavailable":true});
                     spec.details = details.to_string();
                     spec.version =
-                        crate::approval::digest(&format!("{}:{}", spec.version, spec.details));
+                        otto_approval::digest(&format!("{}:{}", spec.version, spec.details));
                     return Ok(Some(spec));
                 }
             };
@@ -230,7 +230,7 @@ impl Tool for BashTool {
                     name.into(),
                     body.map_or(
                         json!({"unavailable":true}),
-                        |body| json!({"body":body,"sha256":crate::approval::digest(&body)}),
+                        |body| json!({"body":body,"sha256":otto_approval::digest(&body)}),
                     ),
                 );
             }
@@ -241,7 +241,7 @@ impl Tool for BashTool {
             {
                 git.insert(
                     "outgoing_diff".into(),
-                    json!({"sha256":crate::approval::digest(&body),"body":body}),
+                    json!({"sha256":otto_approval::digest(&body),"body":body}),
                 );
                 git.insert("chosen_base".into(), base);
             }
@@ -263,7 +263,7 @@ impl Tool for BashTool {
             }
             details["native_facts"]["git"] = serde_json::Value::Object(git);
             spec.details = details.to_string();
-            spec.version = crate::approval::digest(&format!("{}:{}", spec.version, spec.details));
+            spec.version = otto_approval::digest(&format!("{}:{}", spec.version, spec.details));
         }
         Ok(Some(spec))
     }

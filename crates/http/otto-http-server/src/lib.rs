@@ -284,7 +284,7 @@ pub struct Server {
     config_path: std::path::PathBuf,
     /// One-time, in-memory model-change previews keyed by their capability
     /// token. Tokens expire in the config route before a write can occur.
-    approvals: Option<Arc<otto_runtime::approval::Service>>,
+    approvals: Option<Arc<otto_approval::Service>>,
     token: String,
     /// See [`Options::remote_listener`].
     remote_listener: bool,
@@ -332,7 +332,7 @@ impl Server {
                 .register_domain(
                     &options.info.workspace,
                     "config",
-                    Arc::new(otto_runtime::approval::model_change::Adapter {
+                    Arc::new(otto_approval::model_change::Adapter {
                         path: options.config_path.clone(),
                     }),
                 )

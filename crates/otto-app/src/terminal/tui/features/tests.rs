@@ -11,8 +11,8 @@ use crate::terminal::tui::attach::Remote;
 use crate::terminal::tui::backend::{Command, Reply, Request as BackendRequest};
 use crate::terminal::tui::interaction::{Activation, Focus, Intent, State};
 use crate::terminal::tui::render::plan_line;
+use otto_approval::{ApprovalActivity, ApprovalCounts};
 use otto_runtime::app::Info;
-use otto_runtime::approval::{ApprovalActivity, ApprovalCounts};
 use tokio_util::sync::CancellationToken;
 
 #[test]

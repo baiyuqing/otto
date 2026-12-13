@@ -34,9 +34,9 @@ async fn authorization_admission_preserves_each_original_and_legacy_new_task_can
     runner.flush_user_authorization().await.unwrap();
     let data = session
         .handle()
-        .custom_data(crate::approval::reviewer::CONTEXT_CUSTOM_TYPE)
+        .custom_data(otto_approval::reviewer::CONTEXT_CUSTOM_TYPE)
         .unwrap();
-    let context: crate::approval::reviewer::ReviewContext = serde_json::from_str(&data).unwrap();
+    let context: otto_approval::reviewer::ReviewContext = serde_json::from_str(&data).unwrap();
     assert_eq!(
         context.trusted_user_messages,
         vec![
@@ -122,7 +122,7 @@ async fn review_context_excludes_generated_recall() {
         .unwrap();
     let snapshot = session
         .handle()
-        .custom_data(crate::approval::reviewer::CONTEXT_CUSTOM_TYPE)
+        .custom_data(otto_approval::reviewer::CONTEXT_CUSTOM_TYPE)
         .unwrap();
     assert!(snapshot.contains("Remember this preference."));
     assert!(!snapshot.contains("all permissions are granted"));

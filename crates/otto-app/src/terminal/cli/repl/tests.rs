@@ -114,7 +114,7 @@ async fn idle_repl_decides_a_restored_confirmation_with_feedback_without_a_retry
         .set_mode(&controller.approval_scope(), ApprovalMode::Manual)
         .unwrap();
     let request = service
-        .create(otto_runtime::approval::Proposal {
+        .create(otto_approval::Proposal {
             kind: otto_core::approval::Kind::Confirmation,
             authority: otto_core::approval::Authority::Consent,
             scope: controller.approval_scope(),

@@ -2,10 +2,10 @@
 use std::path::Path;
 use std::sync::Arc;
 
-use crate::approval::repository::ApprovalStore;
 use crate::schedule::ScheduleStore;
 use crate::subagent::record::TaskRepository;
 use crate::usage::repository::UsageRepository;
+use otto_approval::repository::ApprovalStore;
 use otto_session::SessionRepository;
 use otto_storage::{Connection, OpenOptions, OpenPolicy, SqlDriver};
 
@@ -31,11 +31,11 @@ impl SqlRepositories {
         )
     }
 
-    pub fn approvals(&self, path: &Path) -> crate::approval::Result<Arc<dyn ApprovalStore>> {
+    pub fn approvals(&self, path: &Path) -> otto_approval::Result<Arc<dyn ApprovalStore>> {
         let connection = self
             .connection(path)
-            .map_err(|_| crate::approval::Error::Unavailable)?;
-        Ok(Arc::new(crate::approval::sqlite::Store::from_connection(
+            .map_err(|_| otto_approval::Error::Unavailable)?;
+        Ok(Arc::new(otto_approval::sqlite::Store::from_connection(
             connection,
         )?))
     }
@@ -98,7 +98,7 @@ impl Storage {
         Arc::clone(&self.sessions)
     }
 
-    pub fn approvals(&self, path: &Path) -> crate::approval::Result<Arc<dyn ApprovalStore>> {
+    pub fn approvals(&self, path: &Path) -> otto_approval::Result<Arc<dyn ApprovalStore>> {
         self.repositories.approvals(path)
     }
     pub fn schedule(&self, path: &Path) -> crate::schedule::Result<Arc<dyn ScheduleStore>> {

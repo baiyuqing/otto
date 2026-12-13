@@ -24,13 +24,10 @@ fault-injection = ["dep:otto-faults"]
 test-support = ["fault-injection", "otto-session/test-support", "otto-sandbox/test-support", "otto-provider/test-support", "otto-config-store/test-support"]
 
 [dependencies]
-# Static shell analysis for approval rules and review facts (`approval::shell`).
-# C grammar, compiled by the build script.
-tree-sitter = "=0.27.1"
-tree-sitter-bash = "=0.25.1"
 otto-agent.workspace = true
 otto-config.workspace = true
 otto-config-store.workspace = true
+otto-approval.workspace = true
 otto-core.workspace = true
 otto-serve-protocol.workspace = true
 otto-herdr.workspace = true

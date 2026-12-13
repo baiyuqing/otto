@@ -326,7 +326,7 @@ impl Tool for McpTool {
             return Err(error_result("MCP approval would expose credentials").not_started());
         }
         Ok(Some(super::ApprovalSpec {
-            version: crate::approval::digest(arguments.get()),
+            version: otto_approval::digest(arguments.get()),
             source: "mcp".into(),
             authority: otto_core::approval::Authority::Boundary,
             title: format!("Authorize {}?", self.name),

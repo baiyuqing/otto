@@ -11,7 +11,7 @@ impl Runner {
     }
     pub(crate) async fn install_authorization_context(
         &self,
-        mut context: crate::approval::reviewer::ReviewContext,
+        mut context: otto_approval::reviewer::ReviewContext,
     ) -> Result<(), String> {
         let Some((service, scope)) = &self.approvals else {
             return Ok(());
@@ -24,7 +24,7 @@ impl Runner {
         context.refresh_digest();
         self.session()
             .append_custom(
-                crate::approval::reviewer::CONTEXT_CUSTOM_TYPE,
+                otto_approval::reviewer::CONTEXT_CUSTOM_TYPE,
                 &serde_json::to_string(&context).map_err(|error| error.to_string())?,
             )
             .await
@@ -53,15 +53,15 @@ impl Runner {
         if context
             .instructions
             .iter()
-            .any(|instruction| instruction == crate::approval::reviewer::INCOMPLETE_EVIDENCE)
+            .any(|instruction| instruction == otto_approval::reviewer::INCOMPLETE_EVIDENCE)
         {
             context.trusted_user_messages.clear();
-            context.instructions.retain(|instruction| {
-                instruction != crate::approval::reviewer::INCOMPLETE_EVIDENCE
-            });
             context
                 .instructions
-                .push(crate::approval::reviewer::FRESH_EVIDENCE_ONLY.into());
+                .retain(|instruction| instruction != otto_approval::reviewer::INCOMPLETE_EVIDENCE);
+            context
+                .instructions
+                .push(otto_approval::reviewer::FRESH_EVIDENCE_ONLY.into());
         }
         context
             .trusted_user_messages
@@ -70,16 +70,16 @@ impl Runner {
         if serde_json::to_string(&context)
             .map_err(|error| AgentError::Other(error.to_string()))?
             .len()
-            > crate::approval::reviewer::MAX_INPUT_BYTES
+            > otto_approval::reviewer::MAX_INPUT_BYTES
         {
             context.trusted_user_messages.clear();
             context.instructions.clear();
             context
                 .instructions
-                .push(crate::approval::reviewer::INCOMPLETE_EVIDENCE.into());
+                .push(otto_approval::reviewer::INCOMPLETE_EVIDENCE.into());
         }
         context.refresh_digest();
-        let unavailable = crate::approval::reviewer::ReviewContext {
+        let unavailable = otto_approval::reviewer::ReviewContext {
             evidence_digest: context.evidence_digest.clone(),
             policy_digest: "authorization-persistence-pending".into(),
             ..Default::default()
@@ -89,7 +89,7 @@ impl Runner {
             .map_err(|error| AgentError::Other(error.to_string()))?;
         self.session()
             .append_custom(
-                crate::approval::reviewer::CONTEXT_CUSTOM_TYPE,
+                otto_approval::reviewer::CONTEXT_CUSTOM_TYPE,
                 &serde_json::to_string(&context)
                     .map_err(|error| AgentError::Other(error.to_string()))?,
             )
@@ -124,8 +124,8 @@ impl Runner {
             .lock()
             .expect("pending authorization");
         pending.push(self.redact_text(text));
-        let unavailable = crate::approval::reviewer::ReviewContext {
-            evidence_digest: crate::approval::digest(&pending.join("\n")),
+        let unavailable = otto_approval::reviewer::ReviewContext {
+            evidence_digest: otto_approval::digest(&pending.join("\n")),
             policy_digest: "authorization-input-pending".into(),
             ..Default::default()
         };

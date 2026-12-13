@@ -157,7 +157,7 @@ fn router_call_requires_approval_for_the_inner_tool() {
         .expect("router call needs approval");
     assert_eq!(spec.source, "mcp");
     assert_eq!(spec.title, "Authorize mcp__notion__notion-fetch?");
-    assert_eq!(spec.version, crate::approval::digest(r#"{"id":"page-1"}"#));
+    assert_eq!(spec.version, otto_approval::digest(r#"{"id":"page-1"}"#));
     assert!(
         server.seen.lock().unwrap().is_none(),
         "approval must not call the tool"

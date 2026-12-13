@@ -450,7 +450,7 @@ impl TestFactory {
 
 #[async_trait::async_trait]
 impl Factory for TestFactory {
-    fn approval_service(&self) -> Option<Arc<otto_runtime::approval::Service>> {
+    fn approval_service(&self) -> Option<Arc<otto_approval::Service>> {
         Some(self.builder.approvals.clone())
     }
     async fn create(&self, workspace: Option<&str>) -> Result<Controller, String> {

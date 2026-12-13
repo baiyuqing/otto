@@ -9,7 +9,7 @@ pub mod reviewer;
 mod service;
 pub mod shell;
 pub mod sqlite;
-pub(crate) mod user_wait;
+pub mod user_wait;
 pub use contracts::*;
 pub use service::{Service, digest};
 #[cfg(test)]
@@ -18,14 +18,10 @@ mod coordinator_tests;
 // Compatibility constructors; runtime composition supplies ports to services.
 impl Service {
     pub fn open(path: &std::path::Path) -> Result<Self> {
-        Self::from_store(std::sync::Arc::new(crate::approval::sqlite::Store::open(
-            path,
-        )?))
+        Self::from_store(std::sync::Arc::new(crate::sqlite::Store::open(path)?))
     }
     pub fn in_memory() -> Result<Self> {
-        Self::from_store(std::sync::Arc::new(
-            crate::approval::sqlite::Store::in_memory()?,
-        ))
+        Self::from_store(std::sync::Arc::new(crate::sqlite::Store::in_memory()?))
     }
 }
 

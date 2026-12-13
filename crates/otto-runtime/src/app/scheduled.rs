@@ -115,7 +115,7 @@ pub async fn inherit_authority(
     let mut authority: crate::schedule::tools::ScheduledAuthority =
         serde_json::from_str(&authority_json)
             .map_err(|_| "Scheduled creation authorization is invalid.".to_string())?;
-    if authority.body_digest != crate::approval::digest(&item.body)
+    if authority.body_digest != otto_approval::digest(&item.body)
         || authority.source_session != item.session_id
     {
         return Err("Scheduled task changed since it was authorized.".into());
@@ -313,10 +313,9 @@ mod tests {
             .unwrap()
             .session()
             .handle()
-            .custom_data(crate::approval::reviewer::CONTEXT_CUSTOM_TYPE)
+            .custom_data(otto_approval::reviewer::CONTEXT_CUSTOM_TYPE)
             .unwrap();
-        let frozen: crate::approval::reviewer::ReviewContext =
-            serde_json::from_str(&saved).unwrap();
+        let frozen: otto_approval::reviewer::ReviewContext = serde_json::from_str(&saved).unwrap();
         assert_eq!(
             frozen.trusted_user_messages,
             vec!["Check the approved build later; do not publish it."]

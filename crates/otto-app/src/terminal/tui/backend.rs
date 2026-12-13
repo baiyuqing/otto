@@ -140,7 +140,7 @@ pub(crate) enum Reply {
         missing: bool,
     },
     ApprovalSnapshot(otto_core::approval::Snapshot),
-    ApprovalActivity(otto_runtime::approval::ApprovalActivity),
+    ApprovalActivity(otto_approval::ApprovalActivity),
     Steering(Vec<otto_agent::steering::Message>),
     Management(otto_runtime::app::management::Reply),
     Operation {

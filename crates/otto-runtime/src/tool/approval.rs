@@ -1,7 +1,7 @@
 //! Model initiation is discretionary; only admitted user handlers can decide.
 use super::{Tool, definition, error_result, text_result};
-use crate::approval::{Proposal, Service};
 use async_trait::async_trait;
+use otto_approval::{Proposal, Service};
 use otto_core::approval::BatchControl;
 use otto_core::approval::{Authority, Kind, Scope, State, Subject};
 use otto_core::model::ToolDefinition;
@@ -91,7 +91,7 @@ impl Tool for RequestApproval {
                         tool_call_id: call.tool_call_id.into(),
                         source: "conversation".into(),
                         id: call.operation_id.to_string(),
-                        version: crate::approval::digest(&proposal),
+                        version: otto_approval::digest(&proposal),
                         details: proposal,
                     },
                     title: args.title,
@@ -114,7 +114,7 @@ impl Tool for RequestApproval {
                     // canceled, so the model may wait only on a request of its
                     // own session.
                     match foreign(&request.scope, &self.scope) {
-                        Some(refusal) => Err(crate::approval::Error::Invalid(refusal)),
+                        Some(refusal) => Err(otto_approval::Error::Invalid(refusal)),
                         None => Ok(request),
                     }
                 }),
@@ -212,7 +212,7 @@ impl Tool for Control {
                         Err(e) => error_result(e),
                     },
                 },
-                Err(crate::approval::Error::NotFound) => {
+                Err(otto_approval::Error::NotFound) => {
                     if let Some(legacy) = &self.legacy {
                         match legacy.revoke(&self.scope.session_id, &input.id) {
                             Ok(()) => text_result("Approval withdrawn."),
@@ -453,7 +453,7 @@ mod tests {
                 gate.revision,
                 true,
                 "",
-                &crate::approval::Actor::local("test-ui"),
+                &otto_approval::Actor::local("test-ui"),
             )
             .unwrap();
         assert_eq!(decided.state, State::Approved);
@@ -524,7 +524,7 @@ mod tests {
                     request.revision,
                     allow,
                     "Use the narrower scope",
-                    &crate::approval::Actor::local("test-ui"),
+                    &otto_approval::Actor::local("test-ui"),
                 )
                 .unwrap();
             let result = run.await.unwrap();

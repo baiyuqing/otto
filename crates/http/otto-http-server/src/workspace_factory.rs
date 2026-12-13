@@ -22,7 +22,7 @@ pub struct Info {
 /// such capability.
 #[async_trait::async_trait]
 pub trait Factory: Send + Sync {
-    fn approval_service(&self) -> Option<Arc<otto_runtime::approval::Service>> {
+    fn approval_service(&self) -> Option<Arc<otto_approval::Service>> {
         None
     }
     /// A brand new session. `workspace` is the canonical path of an already

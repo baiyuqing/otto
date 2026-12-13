@@ -21,7 +21,7 @@ const SESSION_CRATE = /^crates\/session\//;
 const LIB_CRATES = [
   'application', 'config-store', 'deadline', 'approval', 'tool', 'file-tools', 'shell-tool', 'web-tools', 'session-tools', 'model-tools', 'mcp', 'skill', 'memory', 'plugin',
   'delivery', 'schedule', 'subagent',
-  'fs', 'process', 'random', 'workspace', 'redact', 'model-catalog', 'turn-limits', 'transcript', 'events', 'transcript-view', 'sandbox', 'auth', 'provider',
+  'fs', 'process', 'random', 'workspace', 'redact', 'model-catalog', 'turn-limits', 'transcript', 'context-estimate', 'compaction', 'events', 'transcript-view', 'sandbox', 'auth', 'provider',
   'http-transport', 'log', 'herdr', 'storage', 'usage', 'faults',
   'session', 'http-server', 'acp', 'tui', 'cli',
 ];

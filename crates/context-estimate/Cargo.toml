@@ -1,0 +1,19 @@
+[package]
+name = "otto-context-estimate"
+edition.workspace = true
+version.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "Token size estimates for messages and provider requests"
+repository = "https://github.com/baiyuqing/otto"
+readme = "README.md"
+
+[lints]
+workspace = true
+
+[dependencies]
+otto-core.workspace = true
+otto-transcript.workspace = true
+
+[dev-dependencies]
+serde_json.workspace = true

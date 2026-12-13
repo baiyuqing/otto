@@ -6,6 +6,8 @@ members = [
     "crates/redact",
     "crates/model-catalog",
     "crates/turn-limits",
+    "crates/context-estimate",
+    "crates/compaction",
     "crates/agent",
     "crates/config",
     "crates/config-store",
@@ -138,6 +140,8 @@ otto-transcript = { path = "crates/transcript" }
 otto-redact = { path = "crates/redact" }
 otto-model-catalog = { path = "crates/model-catalog" }
 otto-turn-limits = { path = "crates/turn-limits" }
+otto-context-estimate = { path = "crates/context-estimate" }
+otto-compaction = { path = "crates/compaction" }
 otto-agent = { path = "crates/agent" }
 otto-config = { path = "crates/config" }
 otto-config-store = { path = "crates/config-store" }

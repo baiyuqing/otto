@@ -27,9 +27,7 @@ use tokio_util::sync::CancellationToken;
 mod attempt_failure;
 mod capabilities;
 pub mod compaction;
-pub mod compaction_select;
 pub mod context_cost;
-pub mod context_estimate;
 pub mod context_exclusion;
 pub mod context_report;
 pub mod events;
@@ -49,11 +47,6 @@ mod provider_step;
 mod sent_request;
 pub mod steering;
 mod step_control;
-pub mod summary;
-pub mod summary_details;
-#[cfg(test)]
-mod summary_provenance_tests;
-pub mod summary_validate;
 mod tool_dispatch;
 mod tool_result_usage;
 mod turn_run;
@@ -167,6 +160,24 @@ pub struct Options {
     pub version: String,
     /// Authoritative child registry snapshot: (task ID, is final).
     pub goal_children: Option<GoalChildRegistry>,
+}
+
+impl Options {
+    /// The fields of these options that the compaction functions of
+    /// `otto-compaction` read.
+    pub(crate) fn compaction_request_settings(
+        &self,
+    ) -> otto_compaction::budget::CompactionRequestSettings<'_> {
+        otto_compaction::budget::CompactionRequestSettings {
+            model: &self.model,
+            system_prompt: &self.system_prompt,
+            thinking: &self.thinking,
+            cache_key: &self.cache_key,
+            request_sizer: self.request_sizer.as_deref(),
+            hard_input_window: self.compaction.hard_input_window,
+            reserve_tokens: self.compaction.reserve_tokens,
+        }
+    }
 }
 
 /// The default clock returns the zero time and the default identifier
@@ -320,7 +331,7 @@ impl<P: Provider, T: ToolExecutor, S: Session> Agent<P, T, S> {
             estimate: estimated_total,
             ..
         } = self.build_normal_provider_request(&RunDispatchState::default(), "");
-        let estimate_complete = context_estimate::estimate_complete(&request);
+        let estimate_complete = otto_context_estimate::estimate_complete(&request);
         let memory = self
             .last_memory_context
             .lock()

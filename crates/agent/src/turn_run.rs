@@ -679,7 +679,9 @@ impl<P: Provider, T: ToolExecutor, S: Session> Agent<P, T, S> {
             if assistant.created_at == zero_time() {
                 assistant.created_at = (self.options.now)();
             }
-            if let Err(error) = compaction::validate_provider_response_message(&assistant) {
+            if let Err(error) =
+                otto_compaction::response::validate_provider_response_message(&assistant)
+            {
                 return Err(self.fail(emit, AgentError::InvalidResponse(error)));
             }
 

@@ -25,8 +25,8 @@ use serde_json::value::RawValue;
 use otto_core::model::{BlockType, Message, Role};
 use otto_transcript::{CAPABILITY_UPDATE_CONTEXT_TYPE, CompactionDetails};
 
-use super::summary::SUMMARY_MAXIMUM_BYTES;
-use super::summary_validate::normalize_summary_line_endings;
+use crate::summary::SUMMARY_MAXIMUM_BYTES;
+use crate::summary_validate::normalize_summary_line_endings;
 use otto_redact::redactor::encode_json_string;
 
 /// The largest number of paths the two file blocks may name together.
@@ -302,7 +302,7 @@ fn valid_compaction_block_content(content: &str) -> bool {
 /// `position` may point past the end, which reads the whole summary.
 fn summary_position_inside_fence(summary: &str, position: usize) -> bool {
     let head = &summary[..position.min(summary.len())];
-    let mut fence = super::summary_validate::FenceScanner::default();
+    let mut fence = crate::summary_validate::FenceScanner::default();
     for line in normalize_summary_line_endings(head).split('\n') {
         fence.consume(line);
     }

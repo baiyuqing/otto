@@ -11,9 +11,9 @@ use otto_transcript::{
     ProviderRetryRecord, RequestEstimate, Session,
 };
 
-use super::context_estimate::estimate_message;
 use super::context_report::{SectionKind, sections};
 use super::{Agent, AgentError, ProviderOperationKind};
+use otto_context_estimate::estimate_message;
 use otto_core::provider::Provider;
 use otto_core::tool::ToolExecutor;
 use otto_redact::redactor::Redactor;

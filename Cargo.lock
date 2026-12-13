@@ -1961,6 +1961,8 @@ version = "0.5.0"
 dependencies = [
  "async-trait",
  "chrono",
+ "otto-compaction",
+ "otto-context-estimate",
  "otto-core",
  "otto-provider",
  "otto-redact",
@@ -1987,6 +1989,7 @@ dependencies = [
  "otto-application",
  "otto-approval",
  "otto-auth",
+ "otto-compaction",
  "otto-config",
  "otto-config-store",
  "otto-core",
@@ -2132,6 +2135,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "otto-compaction"
+version = "0.5.0"
+dependencies = [
+ "chrono",
+ "otto-context-estimate",
+ "otto-core",
+ "otto-redact",
+ "otto-transcript",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "otto-config"
 version = "0.5.0"
 dependencies = [
@@ -2165,6 +2181,15 @@ dependencies = [
  "tempfile",
  "thiserror",
  "toml",
+]
+
+[[package]]
+name = "otto-context-estimate"
+version = "0.5.0"
+dependencies = [
+ "otto-core",
+ "otto-transcript",
+ "serde_json",
 ]
 
 [[package]]
@@ -2313,6 +2338,7 @@ dependencies = [
  "otto-agent",
  "otto-application",
  "otto-approval",
+ "otto-compaction",
  "otto-config",
  "otto-config-store",
  "otto-core",

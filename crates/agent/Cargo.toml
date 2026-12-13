@@ -17,6 +17,8 @@ workspace = true
 # Ranges, not exact pins: a git-dependency consumer resolves its own versions;
 # the workspace `Cargo.lock` pins the otto binary.
 [dependencies]
+otto-context-estimate.workspace = true
+otto-compaction.workspace = true
 otto-core.workspace = true
 otto-transcript.workspace = true
 otto-turn-limits.workspace = true

@@ -8,17 +8,18 @@
 //! Nothing here touches the session.
 //!
 //! Errors: every `Err` value is a message the caller wraps in
-//! [`crate::AgentError::InvalidCompactionSummary`].
+//! [`otto_core::agent_error::AgentError::InvalidCompactionSummary`].
 //!
 
 use otto_core::model::{Block, BlockType, Message, Role};
 use otto_core::provider::Request;
 use otto_transcript::CompactionDetails;
 
-use super::Options;
-use super::compaction_select::CompactionSelection;
-use super::context_estimate::estimate_request;
-use super::summary_details::derive_compaction_file_details;
+use otto_context_estimate::estimate_request;
+
+use crate::budget::CompactionRequestSettings;
+use crate::compaction_select::CompactionSelection;
+use crate::summary_details::derive_compaction_file_details;
 use otto_redact::redactor::encode_json_string;
 
 /// The largest focus string a caller may pass to a compaction.
@@ -119,17 +120,17 @@ fn is_compaction_control(character: char) -> bool {
 /// and the turn-prefix mode otherwise.
 ///
 /// The caller wraps every one of them in
-/// [`crate::AgentError::InvalidCompactionSummary`], including the `nothing to compact`
+/// [`otto_core::agent_error::AgentError::InvalidCompactionSummary`], including the `nothing to compact`
 /// case, which is also reported as an invalid summary here.
 pub fn build_summary_request(
-    options: &Options,
+    settings: &CompactionRequestSettings<'_>,
     selection: &CompactionSelection,
     focus: &str,
     retraction_instructions: &str,
     previous_details: &CompactionDetails,
 ) -> Result<SummaryRequest, String> {
     build_cited_summary_request(
-        options,
+        settings,
         selection,
         focus,
         retraction_instructions,
@@ -138,8 +139,8 @@ pub fn build_summary_request(
     )
 }
 
-pub(super) fn build_cited_summary_request(
-    options: &Options,
+pub fn build_cited_summary_request(
+    settings: &CompactionRequestSettings<'_>,
     selection: &CompactionSelection,
     focus: &str,
     retraction_instructions: &str,
@@ -175,7 +176,7 @@ pub(super) fn build_cited_summary_request(
     let mut system_prompt = SUMMARIZATION_SYSTEM_PROMPT.to_owned();
     if citations.is_some() {
         system_prompt.push_str("\n\n");
-        system_prompt.push_str(include_str!("compaction/citation_prompt.txt"));
+        system_prompt.push_str(include_str!("citation_prompt.txt"));
     }
     if !normalized_focus.is_empty() {
         system_prompt.push_str("\n\nAdditional focus:\n");
@@ -187,9 +188,9 @@ pub(super) fn build_cited_summary_request(
     }
     let request = Request {
         cache_key: String::new(),
-        model: options.model.clone(),
+        model: settings.model.to_owned(),
         system_prompt,
-        thinking: options.thinking.clone(),
+        thinking: settings.thinking.to_owned(),
         messages: vec![Message {
             role: Role::User,
             blocks: vec![Block::text(message_text)],
@@ -199,7 +200,7 @@ pub(super) fn build_cited_summary_request(
         ..Request::default()
     };
 
-    let Some(sizer) = options.request_sizer.as_ref() else {
+    let Some(sizer) = settings.request_sizer else {
         return Err("invalid compaction summary request: request sizing is unavailable".into());
     };
     let Ok(serialized_bytes) = sizer.serialized_request_size(&request) else {
@@ -210,9 +211,9 @@ pub(super) fn build_cited_summary_request(
             "compaction summary request exceeds {SUMMARY_REQUEST_MAXIMUM_BYTES} bytes"
         ));
     }
-    if options.compaction.hard_input_window > 0 {
-        let reserve = options.compaction.reserve_tokens.max(0);
-        let budget = options.compaction.hard_input_window - reserve;
+    if settings.hard_input_window > 0 {
+        let reserve = settings.reserve_tokens.max(0);
+        let budget = settings.hard_input_window - reserve;
         if budget <= 0 || estimate_request(&request, None) > budget {
             return Err("compaction summary request exceeds the hard input budget".into());
         }
@@ -377,10 +378,7 @@ mod tests {
             .lines()
             .filter(|line| line.starts_with("##"))
             .collect();
-        assert_eq!(
-            listed,
-            super::super::summary_validate::REQUIRED_SUMMARY_HEADINGS
-        );
+        assert_eq!(listed, crate::summary_validate::REQUIRED_SUMMARY_HEADINGS);
     }
 
     #[test]

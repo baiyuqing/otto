@@ -43,7 +43,7 @@ pub fn estimate_request(request: &Request, latest: Option<&CompactionMetadata>) 
 }
 
 /// Estimates a request whose history has changed since the last usage report.
-pub(super) fn estimate_unanchored_request(request: &Request) -> i64 {
+pub fn estimate_unanchored_request(request: &Request) -> i64 {
     let mut total = REQUEST_FRAMING_TOKENS;
     total = saturating_add(total, estimate_string(&request.system_prompt));
     for message in &request.messages {
@@ -88,16 +88,16 @@ fn estimate_block(block: &Block) -> i64 {
 }
 
 /// Three bytes per token, rounded up, and zero for an empty string.
-pub(crate) fn estimate_string(value: &str) -> i64 {
+pub fn estimate_string(value: &str) -> i64 {
     estimate_bytes(value.len())
 }
 
 /// Shared cumulative byte estimator, saturating before conversion.
-pub(crate) fn estimate_bytes(bytes: usize) -> i64 {
+pub fn estimate_bytes(bytes: usize) -> i64 {
     i64::try_from(bytes.div_ceil(3)).unwrap_or(i64::MAX)
 }
 
-pub(crate) fn estimate_tool_definition(definition: &ToolDefinition) -> i64 {
+pub fn estimate_tool_definition(definition: &ToolDefinition) -> i64 {
     let mut total = TOOL_DEFINITION_FRAMING_TOKENS;
     total = saturating_add(total, estimate_string(&definition.name));
     total = saturating_add(total, estimate_string(&definition.description));

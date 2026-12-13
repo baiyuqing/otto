@@ -112,7 +112,7 @@ impl<P: Provider, T: ToolExecutor, S: Session> Agent<P, T, S> {
             .is_none()
             .then(|| self.session.latest_compaction())
             .flatten();
-        let estimate = context_estimate::estimate_request(&request, latest.as_ref());
+        let estimate = otto_context_estimate::estimate_request(&request, latest.as_ref());
         OrdinaryRequest {
             request,
             estimate,

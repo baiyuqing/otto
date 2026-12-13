@@ -29,11 +29,11 @@ use otto_transcript::context::pi_entry_to_context_messages;
 use otto_transcript::pi::PiEntry;
 use otto_transcript::{PiError, active_context_path, index_context_entries};
 
-use super::context_estimate::estimate_message;
 use super::context_report::{ContextSection, SectionKind, message_label, message_text};
-use super::summary_details::{
+use otto_compaction::summary_details::{
     USER_MESSAGE_MAXIMUM_RUNES, USER_MESSAGE_TRUNCATION_MARKER, compaction_user_messages,
 };
+use otto_context_estimate::estimate_message;
 
 /// The most text, in bytes, that [`NotInRequest::items`] carries together.
 /// Older items give up their text first.
@@ -73,7 +73,7 @@ pub enum ExclusionReason {
     UserMessageTruncated,
     /// A user message the summary's `<user-messages>` block does not carry,
     /// because the block is limited to
-    /// [`super::summary_details::USER_MESSAGES_MAXIMUM_BYTES`].
+    /// [`otto_compaction::summary_details::USER_MESSAGES_MAXIMUM_BYTES`].
     UserMessageDropped,
     /// The message is on the context path, but the request projection changed
     /// or left out its text: a context edit, the historical Bash output

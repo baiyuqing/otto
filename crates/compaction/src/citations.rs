@@ -1,13 +1,13 @@
 //! Optional local evidence annotations. Ordinary summaries remain valid.
 
-use super::*;
+use otto_core::model::Message;
 use otto_transcript::recall::{CitationSources, Claim, MAX_CLAIMS, SourceRef};
 use std::collections::BTreeSet;
 
 /// A dedicated final one-line JSON trailer preserves the existing free-text
 /// summary format and required headings. Drop malformed or unknown citations
 /// without treating unsupported claims as verified evidence.
-pub(super) fn split(summary: &str) -> (&str, Vec<Claim>) {
+pub fn split(summary: &str) -> (&str, Vec<Claim>) {
     let Some((prose, trailer)) = summary.rsplit_once("\nOTTO_SOURCE_CLAIMS: ") else {
         return (summary, Vec::new());
     };
@@ -16,7 +16,7 @@ pub(super) fn split(summary: &str) -> (&str, Vec<Claim>) {
     (prose.trim_end(), claims)
 }
 
-pub(super) fn previous_claims(
+pub fn previous_claims(
     previous: &[Claim],
     sources: &CitationSources,
     redactor: &otto_redact::redactor::Redactor,
@@ -35,7 +35,7 @@ pub(super) fn previous_claims(
         .collect()
 }
 
-pub(super) fn collect(
+pub fn collect(
     old: Vec<Claim>,
     candidates: impl IntoIterator<Item = (Claim, BTreeSet<SourceRef>)>,
     redactor: &otto_redact::redactor::Redactor,
@@ -94,12 +94,12 @@ fn safe_claim(mut claim: Claim, redactor: &otto_redact::redactor::Redactor) -> O
     claim.valid_shape().then_some(claim)
 }
 
-pub(super) fn allowed_for(messages: &[Message], sources: &CitationSources) -> BTreeSet<SourceRef> {
+pub fn allowed_for(messages: &[Message], sources: &CitationSources) -> BTreeSet<SourceRef> {
     messages
         .iter()
         .enumerate()
         .filter_map(|(i, _)| {
-            super::super::summary::cited_source(i, messages, Some(&sources.fresh)).cloned()
+            crate::summary::cited_source(i, messages, Some(&sources.fresh)).cloned()
         })
         .collect()
 }

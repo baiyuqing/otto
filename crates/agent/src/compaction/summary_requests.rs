@@ -112,7 +112,7 @@ impl<P: Provider, T: ToolExecutor, S: Session> Agent<P, T, S> {
             selection
         };
         let prepared = build_cited_summary_request(
-            &self.options,
+            &self.options.compaction_request_settings(),
             request_selection,
             focus,
             retraction_instructions,
@@ -130,7 +130,7 @@ impl<P: Provider, T: ToolExecutor, S: Session> Agent<P, T, S> {
             ..CompactionSelection::default()
         };
         let turn_prepared = build_cited_summary_request(
-            &self.options,
+            &self.options.compaction_request_settings(),
             &turn_selection,
             focus,
             retraction_instructions,

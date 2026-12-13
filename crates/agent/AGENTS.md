@@ -9,10 +9,15 @@ agent loop. Contracts and formats it uses are in
   `std::process`, `std::net`, `std::env`, stdio and `now()` calls outside
   `#[cfg(test)]`. The caller injects the clock, the identifier generator, the
   provider, the tool executor and the session.
-- Dependencies: `otto-core`, `otto-redact`, `otto-transcript`, `otto-turn-limits` and external crates only. Never depend on
+- Dependencies: `otto-compaction`, `otto-context-estimate`, `otto-core`, `otto-redact`, `otto-transcript`, `otto-turn-limits` and external crates only. Never depend on
   `otto-application`, `otto-session` or a crate above them. The loop does not name
   a concrete provider codec in production code. Provider-specific request
   shaping goes through the `Provider` and `RequestSizer` ports.
+- Compaction functions that read no agent state (selection, summary request,
+  summary validation, checkpoint blocks) live in `otto-compaction`, and token
+  estimates in `otto-context-estimate`. This crate keeps the orchestration:
+  hooks, turn budget, provider calls and session writes. Neither lower crate
+  imports this one.
 - A type that a core contract needs (`Session`, `Mailbox`, `Diagnostics`,
   config resolution) lives in `otto-core`, not here. Core never imports this
   crate.

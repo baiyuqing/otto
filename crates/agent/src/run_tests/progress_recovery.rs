@@ -401,7 +401,7 @@ async fn compaction_recovery_resets_the_per_response_byte_bound() {
     let summary = structured_summary();
     let turn = Turn::summary(&summary).with_events(vec![
         StreamEvent::TextDelta {
-            text: "x".repeat(crate::summary::SUMMARY_MAXIMUM_BYTES),
+            text: "x".repeat(otto_compaction::summary::SUMMARY_MAXIMUM_BYTES),
         },
         StreamEvent::Retry {
             attempt: 2,

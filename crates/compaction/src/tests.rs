@@ -1,10 +1,16 @@
-use super::*;
-use crate::CompactionSettings;
-use otto_core::model::Block;
+use crate::budget::{
+    CompactionRequestSettings, compaction_retained_budget, estimate_compacted_context,
+    saturating_token_add,
+};
+use crate::citations;
+use crate::response::validate_raw_summary_response_bound;
+use crate::summary_details::append_compaction_blocks;
+use otto_core::model::{Block, BlockType, Message, Role, ToolDefinition};
+use otto_transcript::CompactionDetails;
 
 #[test]
 fn checkpoint_hints_only_replace_same_scope_and_rebuild_from_validated_sources() {
-    use super::super::summary_details::strip_compaction_blocks;
+    use crate::summary_details::strip_compaction_blocks;
     use otto_redact::redactor::Redactor;
     use otto_transcript::recall::{Claim, ClaimKind, SourceRef};
     let old = SourceRef::for_entry("fixture", "old");
@@ -46,14 +52,11 @@ fn checkpoint_hints_only_replace_same_scope_and_rebuild_from_validated_sources()
 fn the_retained_budget_deducts_fixed_request_overhead() {
     let budget = |hard, reserve, prompt: &str| {
         compaction_retained_budget(
-            &Options {
-                system_prompt: prompt.into(),
-                compaction: CompactionSettings {
-                    hard_input_window: hard,
-                    reserve_tokens: reserve,
-                    ..CompactionSettings::default()
-                },
-                ..Options::default()
+            &CompactionRequestSettings {
+                system_prompt: prompt,
+                hard_input_window: hard,
+                reserve_tokens: reserve,
+                ..CompactionRequestSettings::default()
             },
             &[],
         )
@@ -63,18 +66,16 @@ fn the_retained_budget_deducts_fixed_request_overhead() {
     assert_eq!(budget(100, 100, ""), 1);
     assert_eq!(budget(100, 200, ""), 1);
 
-    let empty_overhead = estimate_compacted_context(&Options::default(), &[], "", &[]);
+    let empty_overhead =
+        estimate_compacted_context(&CompactionRequestSettings::default(), &[], "", &[]);
     assert_eq!(budget(100, 40, ""), 60 - empty_overhead);
     assert_eq!(budget(100, -40, ""), 100 - empty_overhead);
     assert!(budget(100, 40, &"p".repeat(300)) < budget(100, 40, ""));
 
-    let options = Options {
-        compaction: CompactionSettings {
-            hard_input_window: 100,
-            reserve_tokens: 40,
-            ..CompactionSettings::default()
-        },
-        ..Options::default()
+    let options = CompactionRequestSettings {
+        hard_input_window: 100,
+        reserve_tokens: 40,
+        ..CompactionRequestSettings::default()
     };
     let tool = ToolDefinition {
         name: "echo".into(),
@@ -131,7 +132,7 @@ fn the_raw_response_bound_rejects_non_text_and_oversize() {
 
 #[test]
 fn the_compacted_estimate_counts_the_summary_and_the_retained_tail() {
-    let options = Options::default();
+    let options = CompactionRequestSettings::default();
     let retained = [Message {
         role: Role::User,
         blocks: vec![Block::text("kept")],

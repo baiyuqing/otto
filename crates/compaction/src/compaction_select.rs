@@ -8,9 +8,9 @@
 //! Ownership: the selector borrows the transcript and returns owned clones, so
 //! the caller may redact them without touching the session.
 //!
-//! Errors: [`crate::AgentError::NothingToCompact`] when no safe prefix
-//! exists, [`crate::AgentError::CurrentTurnTooLarge`] when what must be
-//! kept already exceeds the budget, and [`crate::AgentError::Other`] for
+//! Errors: [`otto_core::agent_error::AgentError::NothingToCompact`] when no safe prefix
+//! exists, [`otto_core::agent_error::AgentError::CurrentTurnTooLarge`] when what must be
+//! kept already exceeds the budget, and [`otto_core::agent_error::AgentError::Other`] for
 //! a malformed transcript.
 
 use std::collections::HashMap;
@@ -18,9 +18,10 @@ use std::collections::HashMap;
 use otto_core::model::{BlockType, Message, Role};
 use otto_transcript::CompactionMetadata;
 
-use super::AgentError;
-use super::context_estimate::{estimate_message, saturating_add};
-use super::summary_details::{
+use otto_context_estimate::{estimate_message, saturating_add};
+use otto_core::agent_error::AgentError;
+
+use crate::summary_details::{
     compaction_capability_updates, compaction_user_messages, strip_compaction_blocks,
 };
 

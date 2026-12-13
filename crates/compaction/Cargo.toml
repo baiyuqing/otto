@@ -1,0 +1,23 @@
+[package]
+name = "otto-compaction"
+edition.workspace = true
+version.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "Compaction selection, summary request construction and summary validation"
+repository = "https://github.com/baiyuqing/otto"
+readme = "README.md"
+
+[lints]
+workspace = true
+
+[dependencies]
+otto-context-estimate.workspace = true
+otto-core.workspace = true
+otto-redact.workspace = true
+otto-transcript.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+
+[dev-dependencies]
+chrono.workspace = true

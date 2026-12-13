@@ -49,7 +49,7 @@ impl<P: Provider, T: ToolExecutor, S: Session> Agent<P, T, S> {
             .extend(state.memory_record_ids.iter().cloned());
         let mut built = self.build_normal_provider_request(state, system_context);
         let estimate = built.estimate;
-        let estimate_complete = context_estimate::estimate_complete(&built.request);
+        let estimate_complete = otto_context_estimate::estimate_complete(&built.request);
         let triggers = automatic_compaction_triggers(&self.options.compaction);
 
         let proactive_reason = triggers.and_then(|(soft_trigger, _)| {
@@ -80,7 +80,7 @@ impl<P: Provider, T: ToolExecutor, S: Session> Agent<P, T, S> {
                     .await?
                 {
                     built = self.build_normal_provider_request(state, system_context);
-                    if context_estimate::estimate_complete(&built.request)
+                    if otto_context_estimate::estimate_complete(&built.request)
                         && built.estimate > hard_trigger
                     {
                         return Err(automatic_dispatch_error(

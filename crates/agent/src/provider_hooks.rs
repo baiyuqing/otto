@@ -63,7 +63,7 @@ impl HookedRequest {
         let Some((_, hard_trigger)) = automatic_compaction_triggers(settings) else {
             return Ok(());
         };
-        if context_estimate::estimate_unanchored_request(request) <= hard_trigger {
+        if otto_context_estimate::estimate_unanchored_request(request) <= hard_trigger {
             return Ok(());
         }
         Err(automatic_dispatch_error(

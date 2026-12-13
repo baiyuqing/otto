@@ -1,6 +1,6 @@
 //! The summary input keeps each input's origin next to the input text.
 
-use super::summary::serialize_summary_input;
+use crate::summary::serialize_summary_input;
 use otto_core::model::{Block, InputProvenance, InputSource, InputTransport, Message, Role};
 
 fn input(id: &str, text: &str, origin: Option<InputProvenance>) -> Message {

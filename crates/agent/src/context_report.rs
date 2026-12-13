@@ -2,7 +2,7 @@
 //!
 //! [`super::Agent::context_report`] builds the request with the same function
 //! the run loop uses, so the report and the provider call cannot diverge. The
-//! token numbers are [`super::context_estimate`] estimates, not tokenizer
+//! token numbers are [`otto_context_estimate`] estimates, not tokenizer
 //! counts.
 
 use serde::{Deserialize, Serialize};
@@ -11,10 +11,10 @@ use otto_core::model::{BlockType, Message, Role};
 use otto_core::provider::Request;
 use otto_transcript::COMPACTION_CONTEXT_TYPE;
 
-use super::context_estimate::{
+use super::context_exclusion::NotInRequest;
+use otto_context_estimate::{
     estimate_bytes, estimate_message, estimate_string, estimate_tool_definition,
 };
-use super::context_exclusion::NotInRequest;
 
 /// The prefix the native crate gives every MCP tool name.
 const MCP_TOOL_PREFIX: &str = "mcp__";

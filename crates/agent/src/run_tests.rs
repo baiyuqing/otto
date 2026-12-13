@@ -24,9 +24,9 @@ use super::memory::{
     MemoryError, MemoryRecall, RecallRequest, RecallResult, Record, RecordLifecycle, RecordStatus,
     Scope,
 };
-use super::summary::SUMMARIZATION_SYSTEM_PROMPT;
-use super::summary_validate::REQUIRED_SUMMARY_HEADINGS;
 use super::{Agent, AgentError, CompactionSettings, Event, Options};
+use otto_compaction::summary::SUMMARIZATION_SYSTEM_PROMPT;
+use otto_compaction::summary_validate::REQUIRED_SUMMARY_HEADINGS;
 use otto_core::inbox::{Inbox, Notification, NotificationKind};
 use otto_core::progress::StallKind;
 use otto_redact::redactor::Redactor;

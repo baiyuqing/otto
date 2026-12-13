@@ -20,35 +20,38 @@
 //! provider input locally. [`AgentError::CompactionBoundary`] covers a failure
 //! the agent does not own.
 
+use otto_compaction::budget::{compaction_retained_budget, estimate_compacted_context};
+use otto_compaction::citations;
+use otto_compaction::compaction_select::{CompactionSelection, select_compaction};
+use otto_compaction::memory_references::summarized_memory_references;
+use otto_compaction::response::{
+    validate_provider_response_message, validate_raw_summary_response_bound,
+};
+use otto_compaction::summary::{
+    SUMMARY_MAXIMUM_BYTES, SummaryRequest, TURN_SUMMARY_MAXIMUM_BYTES, build_cited_summary_request,
+};
+use otto_compaction::summary_details::{
+    append_compaction_blocks, carry_capability_updates, carry_user_messages,
+};
+use otto_compaction::summary_validate::{
+    combine_summary, validate_structured_summary, validate_turn_summary,
+};
+use otto_context_estimate::estimate_request;
 use otto_core::model::combine_compaction_usage;
 use otto_core::model::{BlockType, Message, Role, ToolDefinition, Usage};
 use otto_core::operation::OperationControl;
 use otto_core::provider::{Provider, RemoteCompactionSupport, Request};
 use otto_core::tool::ToolExecutor;
-use otto_transcript::{CompactionCheckpoint, CompactionDetails, CompactionMetadata, Session};
+use otto_transcript::{CompactionCheckpoint, CompactionDetails, Session};
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 
 use tokio_util::sync::CancellationToken;
 
-use super::compaction_select::{
-    COMPACTION_SUMMARY_DISPLAY_PREFIX, CompactionSelection, select_compaction,
-};
-use super::context_estimate::estimate_request;
 use super::memory_retraction::{render_summary_instructions, retracted_union};
-use super::summary::{
-    SUMMARY_MAXIMUM_BYTES, SummaryRequest, TURN_SUMMARY_MAXIMUM_BYTES, build_cited_summary_request,
-};
-use super::summary_details::{
-    append_compaction_blocks, carry_capability_updates, carry_user_messages,
-};
-use super::summary_validate::{
-    combine_summary, validate_structured_summary, validate_turn_summary,
-};
 use super::{
     Agent, AgentError, CompactionMode, CompactionPlan, CompactionReason, CompactionResult, Event,
-    EventSink, Options,
+    EventSink,
 };
-use memory_references::summarized_memory_references;
 use otto_turn_limits::budget::BudgetScope;
 
 impl<P: Provider, T: ToolExecutor, S: Session> Agent<P, T, S> {
@@ -187,7 +190,7 @@ impl<P: Provider, T: ToolExecutor, S: Session> Agent<P, T, S> {
             &messages,
             latest.as_ref(),
             self.options.compaction.keep_recent_tokens,
-            compaction_retained_budget(&self.options, &tools),
+            compaction_retained_budget(&self.options.compaction_request_settings(), &tools),
         )
         .map_err(|error| {
             if error.is_nothing_to_compact() || matches!(error, AgentError::CurrentTurnTooLarge) {
@@ -302,7 +305,7 @@ impl<P: Provider, T: ToolExecutor, S: Session> Agent<P, T, S> {
                 automatic,
                 tokens_before: Some(tokens_before),
                 estimated_tokens_after: Some(estimate_compacted_context(
-                    &self.options,
+                    &self.options.compaction_request_settings(),
                     &tools,
                     "",
                     &selection.retained,
@@ -398,8 +401,12 @@ impl<P: Provider, T: ToolExecutor, S: Session> Agent<P, T, S> {
         )
         .map_err(AgentError::InvalidCompactionSummary)?;
 
-        let estimated_after =
-            estimate_compacted_context(&self.options, &tools, &final_summary, &selection.retained);
+        let estimated_after = estimate_compacted_context(
+            &self.options.compaction_request_settings(),
+            &tools,
+            &final_summary,
+            &selection.retained,
+        );
         let settings = &self.options.compaction;
         if settings.hard_input_window > 0
             && estimated_after
@@ -468,100 +475,6 @@ impl<P: Provider, T: ToolExecutor, S: Session> Agent<P, T, S> {
     }
 }
 
-/// Rejects a response that carries a block other than text or reasoning, or
-/// whose text blocks add up to more than `maximum_bytes`. It runs before
-/// redaction, on the bytes the provider actually sent.
-pub fn validate_raw_summary_response_bound(
-    message: &Message,
-    maximum_bytes: usize,
-) -> Result<(), String> {
-    let mut total = 0usize;
-    for block in &message.blocks {
-        if block.block_type == BlockType::Reasoning {
-            continue;
-        }
-        if block.block_type != BlockType::Text {
-            return Err("response contains a non-text block".into());
-        }
-        if block.text.len() > maximum_bytes.saturating_sub(total) {
-            return Err("response exceeds its byte bound".into());
-        }
-        total += block.text.len();
-    }
-    Ok(())
-}
-
-/// Reused by both the run loop and the summary path.
-pub(super) fn validate_provider_response_message(message: &Message) -> Result<(), String> {
-    if message.role != Role::Assistant {
-        return Err("assistant role is required".into());
-    }
-    message.validate().map_err(|error| error.to_string())
-}
-
-/// Adds two token counts. A negative operand yields zero and an overflow yields
-/// the maximum.
-pub fn saturating_token_add(left: i64, right: i64) -> i64 {
-    if left < 0 || right < 0 {
-        return 0;
-    }
-    left.saturating_add(right)
-}
-
-/// How many tokens the retained messages of a compaction may occupy. The
-/// fixed post-checkpoint request overhead—the system prompt, tools and the
-/// synthetic summary message—is deducted first. Zero means the model window
-/// is unknown; one means the fixed overhead already consumes the budget.
-pub fn compaction_retained_budget(options: &Options, tools: &[ToolDefinition]) -> i64 {
-    let settings = &options.compaction;
-    if settings.hard_input_window <= 0 {
-        return 0;
-    }
-    let input_budget = settings
-        .hard_input_window
-        .saturating_sub(settings.reserve_tokens.max(0));
-    if input_budget <= 0 {
-        return 1;
-    }
-    let fixed_overhead = estimate_compacted_context(options, tools, "", &[]);
-    input_budget.saturating_sub(fixed_overhead).max(1)
-}
-
-/// Estimates what the transcript will cost after the checkpoint: the summary
-/// as one synthetic context message, then the retained messages.
-///
-/// The estimate runs against an empty active checkpoint, which forces the
-/// content fallback rather than trusting usage recorded on a retained
-/// assistant message from the pre-compaction prompt.
-pub fn estimate_compacted_context(
-    options: &Options,
-    tools: &[ToolDefinition],
-    summary: &str,
-    retained: &[Message],
-) -> i64 {
-    let mut messages = Vec::with_capacity(retained.len() + 1);
-    messages.push(Message {
-        role: Role::Context,
-        context_type: "compaction".into(),
-        display: true,
-        blocks: vec![otto_core::model::Block::text(format!(
-            "{COMPACTION_SUMMARY_DISPLAY_PREFIX}{summary}"
-        ))],
-        ..Message::default()
-    });
-    messages.extend_from_slice(retained);
-    let request = Request {
-        model: options.model.clone(),
-        system_prompt: options.system_prompt.clone(),
-        thinking: options.thinking.clone(),
-        messages,
-        tools: tools.to_vec(),
-        cache_key: options.cache_key.clone(),
-        ..Request::default()
-    };
-    estimate_request(&request, Some(&CompactionMetadata::default()))
-}
-
 fn stopped(control: &dyn OperationControl) -> Result<(), AgentError> {
     if let Some(error) = super::stopped_provider_error(control) {
         return Err(AgentError::Provider(error));
@@ -588,10 +501,6 @@ impl OperationControl for SummaryControl<'_> {
     }
 }
 
-mod citations;
-mod memory_references;
 mod remote;
+mod retractions;
 mod summary_requests;
-
-#[cfg(test)]
-mod tests;

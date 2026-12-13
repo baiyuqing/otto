@@ -217,7 +217,7 @@ test('every tests/*.rs file of the lib crates maps to --test <name>', () => {
   for (const crate of [
     'application', 'config-store', 'deadline', 'approval', 'tool', 'file-tools', 'shell-tool', 'web-tools', 'session-tools', 'model-tools', 'mcp', 'skill', 'memory', 'plugin',
     'delivery', 'schedule', 'subagent',
-    'fs', 'process', 'random', 'workspace', 'sandbox', 'provider',
+    'fs', 'process', 'random', 'workspace', 'sandbox', 'provider', 'context-estimate', 'compaction',
     'http-transport', 'log', 'herdr', 'storage', 'usage', 'faults',
     'session', 'http-server', 'acp', 'cli',
   ]) {

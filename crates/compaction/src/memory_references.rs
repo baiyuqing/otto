@@ -17,7 +17,7 @@ use otto_transcript::{
 /// Coverage is `Complete` only when the previous checkpoint (if any) is
 /// `Complete` and every summarized `Role::User` message has a reference
 /// record. Messages of other roles never need one.
-pub(super) fn summarized_memory_references<'a>(
+pub fn summarized_memory_references<'a>(
     previous: Option<&CompactionDetails>,
     summarized_messages: impl IntoIterator<Item = &'a Message>,
     references: &[TurnMemoryReferences],
@@ -48,45 +48,3 @@ pub(super) fn summarized_memory_references<'a>(
 
 #[cfg(test)]
 mod tests;
-
-impl<
-    P: otto_core::provider::Provider,
-    T: otto_core::tool::ToolExecutor,
-    S: otto_transcript::Session,
-> super::Agent<P, T, S>
-{
-    /// The retired records among `references`, as the notices the summary
-    /// request carries so the summarizer drops statements derived from them.
-    /// Without a memory binding there are none; a lifecycle failure is a
-    /// memory warning and compacts without retractions.
-    pub(super) async fn compaction_retractions(
-        &self,
-        references: &[MemoryRecordRef],
-        emit: super::EventSink<'_>,
-        control: &dyn otto_core::operation::OperationControl,
-    ) -> Vec<crate::memory_retraction::RetractionNotice> {
-        let Some(binding) = &self.options.memory else {
-            return Vec::new();
-        };
-        let ids: Vec<String> = references
-            .iter()
-            .map(|reference| reference.id.clone())
-            .collect::<BTreeSet<_>>()
-            .into_iter()
-            .collect();
-        if ids.is_empty() {
-            return Vec::new();
-        }
-        match binding.lifecycle(&ids, control.cancellation_token()).await {
-            Ok(lifecycle) => {
-                crate::memory_retraction::select_retraction_notices(references, &lifecycle)
-            }
-            Err(error) => {
-                emit(super::Event::MemoryWarning {
-                    message: error.to_string(),
-                });
-                Vec::new()
-            }
-        }
-    }
-}

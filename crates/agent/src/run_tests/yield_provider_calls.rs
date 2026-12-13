@@ -399,7 +399,7 @@ async fn provider_call_record_lists_the_recalled_memory_records() {
     assert!(request.memory_tokens > 0);
     // The memory message is counted once, as memory.
     let user_only =
-        crate::context_estimate::estimate_message(&agent.provider().requests()[0].messages[1]);
+        otto_context_estimate::estimate_message(&agent.provider().requests()[0].messages[1]);
     assert_eq!(request.message_tokens, user_only);
 }
 

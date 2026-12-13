@@ -2,7 +2,7 @@
 
 `otto-agent` is Otto's agent loop: one user message, then provider calls alternating with tool calls until the model stops asking for tools. It wraps the loop in proactive and overflow-triggered compaction, memory recall, inbox notifications, the secret redactor and the tool-result overlay. It uses no filesystem, network, process, environment or wall-clock API. The caller supplies the clock, the identifier generator, the provider transport, the tool executor and the session store through the `Provider`, `ToolExecutor` and `Session` ports of [`otto-core`](../core/README.md).
 
-The crate depends on `otto-core`, `otto-redact` (the `Redactor` and the tool-argument placeholder check), `otto-transcript` (the `Session` port and the `otto.*` records) and `otto-turn-limits` (the budget and the progress guard). The native implementations of the ports live in [`crates/application`](../application/README.md) and the crates above it.
+The crate depends on `otto-core`, `otto-redact` (the `Redactor` and the tool-argument placeholder check), `otto-transcript` (the `Session` port and the `otto.*` records), `otto-turn-limits` (the budget and the progress guard), `otto-compaction` (history selection, summary request and validation) and `otto-context-estimate` (token estimates). The native implementations of the ports live in [`crates/application`](../application/README.md) and the crates above it.
 
 ## Modules
 
@@ -11,12 +11,12 @@ The crate depends on `otto-core`, `otto-redact` (the `Redactor` and the tool-arg
 | `lib.rs` | `Agent<P, T, S>`, `Options`, `Agent::run`, `INIT_PROMPT` |
 | `events` | `Event`, `EventSink`, the compaction and API-status vocabulary |
 | `turn_run`, `provider_step`, `provider_call`, `provider_request`, `provider_hooks`, `tool_dispatch`, `step_control`, `attempt_failure` | One turn: provider calls, tool dispatch, retries and step interrupts |
-| `compaction`, `compaction_select`, `summary`, `summary_details`, `summary_validate`, `overflow`, `context_cost`, `context_estimate`, `context_exclusion`, `context_report` | Compaction planning, summary requests and validation, overflow handling |
+| `compaction` (with `compaction/summary_requests`, `compaction/remote`, `compaction/retractions`), `overflow`, `context_cost`, `context_exclusion`, `context_report` | The compaction orchestration (hooks, turn budget, provider calls, session writes, remote compaction) and overflow handling |
 | `memory`, `memory_step`, `memory_retraction`, `memory_message_evidence` | Memory recall, observation and retraction notices |
 | `steering`, `goals`, `hooks`, `oneshot`, `capabilities`, `image_input`, `sent_request`, `tool_result_usage` | Mid-turn guidance, goal handling, hook ports and one-shot requests |
 | `run_tests`, `tests` | Loop tests that drive an `Agent` with scripted providers, tools and sessions |
 
-The `Session` port and its records are in [`otto-transcript`](../transcript/README.md). Values the loop shares with the session, config and mailbox contracts are in `otto-core` instead: `agent_error::AgentError`, the `Exceeded` and `Stall` outcomes, `inbox` and the other contracts. The budget accounting and the progress guard are in [`otto-turn-limits`](../turn-limits/README.md). The `Redactor` is in [`otto-redact`](../redact/README.md).
+The `Session` port and its records are in [`otto-transcript`](../transcript/README.md). Values the loop shares with the session, config and mailbox contracts are in `otto-core` instead: `agent_error::AgentError`, the `Exceeded` and `Stall` outcomes, `inbox` and the other contracts. The selection of the history to compact, the summary request and its validation, and the checkpoint block format are in [`otto-compaction`](../compaction/README.md), and the token estimates are in [`otto-context-estimate`](../context-estimate/README.md). The budget accounting and the progress guard are in [`otto-turn-limits`](../turn-limits/README.md). The `Redactor` is in [`otto-redact`](../redact/README.md).
 
 ## Example
 

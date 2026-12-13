@@ -98,6 +98,8 @@ fn release_version_is_consistent_across_files() {
         "otto-application",
         "otto-core",
         "otto-agent",
+        "otto-context-estimate",
+        "otto-compaction",
         "otto-config",
         "otto-config-store",
         "otto-deadline",

@@ -7,7 +7,7 @@ use chrono::DateTime;
 
 use super::*;
 use crate::context_report::sections;
-use crate::summary_details::{append_compaction_blocks, carry_user_messages};
+use otto_compaction::summary_details::{append_compaction_blocks, carry_user_messages};
 use otto_core::model::{
     Block, BlockType, FinishReason, InputProvenance, InputSource, Message, Role,
     project_input_provenance,

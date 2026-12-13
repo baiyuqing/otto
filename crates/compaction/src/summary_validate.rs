@@ -8,12 +8,12 @@
 //! Ownership: every function takes borrowed input and returns owned text.
 //!
 //! Errors: the `Err` string is the message the caller surfaces. The caller
-//! wraps it in [`crate::AgentError::InvalidCompactionSummary`].
+//! wraps it in [`otto_core::agent_error::AgentError::InvalidCompactionSummary`].
 //!
 
 use otto_core::model::{BlockType, FinishReason, Message};
 
-use super::summary::{
+use crate::summary::{
     SPLIT_TURN_SUMMARY_SEPARATOR, SUMMARY_MAXIMUM_BYTES, TURN_SUMMARY_MAXIMUM_BYTES,
 };
 

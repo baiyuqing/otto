@@ -224,7 +224,7 @@ async fn close_cancels_active_work_and_seals_a_stale_session_handle() {
 #[tokio::test]
 async fn compaction_retains_completed_status_and_replay_while_blocking_new_activity() {
     const TURNS: usize = 3;
-    let summary_text = otto_agent::summary_validate::REQUIRED_SUMMARY_HEADINGS
+    let summary_text = otto_compaction::summary_validate::REQUIRED_SUMMARY_HEADINGS
         .iter()
         .map(|heading| format!("{heading}\nNone.\n"))
         .collect::<Vec<_>>()

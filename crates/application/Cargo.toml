@@ -82,6 +82,8 @@ tokio-util.workspace = true
 toml = { workspace = true, features = ["display"] }
 
 [dev-dependencies]
+# The summary headings and checkpoint block builders the tests assert on.
+otto-compaction.workspace = true
 reqwest.workspace = true
 # Fault doubles for the unit tests (the optional dependency above is off in a
 # plain `cargo test`).

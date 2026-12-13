@@ -298,6 +298,22 @@ func (c *chat) showApprovals(ctx context.Context, sid string, requests []agent.S
 	}
 }
 
+// waitForApprovalPublication returns after the showApprovals call that is
+// running now, if any, has returned. showApprovals registers a card in
+// c.sharedCards before platform.SendApproval returns the function that edits
+// the card, and stores that function in card.finish afterwards. A button
+// callback can decide the card between the two steps, and finishSharedCard
+// then finds no finish function and leaves the buttons on the message. The
+// decision waits here, so card.finish is set before it ends the card. A call
+// of showApprovals that starts later skips a card with deciding set, so it
+// does not publish again. This is a barrier on approvalViewMu, which
+// showApprovals holds for its whole run, not mutual exclusion: nothing is
+// protected after the lock is released.
+func (c *chat) waitForApprovalPublication() {
+	c.approvalViewMu.Lock()
+	c.approvalViewMu.Unlock()
+}
+
 func (c *chat) decideSharedCard(m Message) bool {
 	c.mu.Lock()
 	var card *sharedCard
@@ -381,8 +397,7 @@ func (c *chat) decideShared(card *sharedCard, allow bool, feedback string) {
 	card.deciding = true
 	c.mu.Unlock()
 	go func() {
-		c.approvalViewMu.Lock()
-		c.approvalViewMu.Unlock()
+		c.waitForApprovalPublication()
 		defer func() { c.mu.Lock(); card.deciding = false; c.mu.Unlock() }()
 		ctx, cancel := context.WithTimeout(c.b.workCtx, 10*time.Second)
 		defer cancel()

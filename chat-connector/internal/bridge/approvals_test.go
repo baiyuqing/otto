@@ -3,6 +3,7 @@ package bridge
 import (
 	"context"
 	"errors"
+	"strings"
 	"testing"
 
 	"github.com/baiyuqing/otto/chat-connector/internal/agent"
@@ -67,4 +68,41 @@ func TestSharedCardRetryKeepsDetailsAndDoesNotCloseAnInFlightDecision(t *testing
 	if len(h.plat.statuses) != 1 {
 		t.Fatal("an externally decided card did not close")
 	}
+}
+
+// A decision on a shared card waits for a showApprovals call that is running,
+// because that call stores the function that edits the card.
+func TestSharedDecisionWaitsForRunningPublication(t *testing.T) {
+	h := newHarness(t, setup{})
+	c := h.b.chat(h.plat, "c1")
+	r := agent.SharedApproval{ID: "request-a", Revision: 1, Title: "Review plan", State: "pending", PresentationOrigin: c.presentationOrigin()}
+	c.showApprovals(context.Background(), "session-a", []agent.SharedApproval{r})
+	c.mu.Lock()
+	card := c.sharedCards[r.ID]
+	c.mu.Unlock()
+	if card == nil || card.finish == nil {
+		t.Fatalf("card = %+v, want a published card", card)
+	}
+	// The chat is bound to another session, so a decision that runs ends with
+	// the notice below and sends nothing to the agent.
+	if err := h.b.opts.Store.SetSession(c.key, "session-b"); err != nil {
+		t.Fatal(err)
+	}
+	c.approvalViewMu.Lock() // a showApprovals call in progress
+	c.decideShared(card, true, "")
+	settle()
+	for _, text := range h.plat.texts() {
+		if strings.Contains(text, "belongs to another session") {
+			t.Fatal("the decision ran while a publication was in progress")
+		}
+	}
+	c.approvalViewMu.Unlock()
+	h.waitFor(func() bool {
+		for _, text := range h.plat.texts() {
+			if strings.Contains(text, "belongs to another session") {
+				return true
+			}
+		}
+		return false
+	}, "decision after the publication")
 }

@@ -183,7 +183,7 @@
 
 | 步骤 | 内容 |
 |---|---|
-| 0 | 平铺：`crates/<分类>/otto-x` 移到 `crates/x`，只改路径，不改代码 |
+| 0 | 平铺：`crates/<分类>/otto-x` 移到 `crates/x`，只改路径，不改代码。已完成，commit 62c821ed |
 | 1 | `workspace` |
 | 2 | `redact` |
 | 3 | otto-core 拆分：`turn-limits`、`model-catalog`、`transcript` |

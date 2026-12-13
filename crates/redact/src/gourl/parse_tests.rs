@@ -345,7 +345,7 @@ fn parse_cases() -> Vec<Case> {
 /// `parse_ip_literal` in `gourl.rs` calls `std::str::from_utf8` first and
 /// returns an error. `urlprivacy::userinfo_forms` takes `&[u8]`, but its
 /// callers (`runtime/boundary.rs`, `sandbox/environment.rs`,
-/// `tool/bash/review.rs`) pass `str::as_bytes()`, which is valid UTF-8, and a
+/// `shell-tool/src/bash/review.rs`) pass `str::as_bytes()`, which is valid UTF-8, and a
 /// percent-escaped zone byte at or above 0x80 is rejected by both Go and Rust
 /// in `unescape(Zone)`; so the difference is not reachable from them.
 #[rustfmt::skip]

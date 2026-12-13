@@ -1,34 +1,23 @@
-//! The `Tool` trait, the `Registry`, and the workspace-confined file tools, plus
-//! `list_models`. Feature tools (`remind`, `schedule`, sub-agents,
-//! delivery, task control, MCP, skills, memory) live in their feature modules.
+//! The tool port: the `Tool` trait, the `Registry` that dispatches calls to
+//! tools, the result and argument helpers every tool shares, the approval
+//! request tool and the project trust guard. The tools themselves live in
+//! `otto-file-tools`, `otto-shell-tool`, `otto-web-tools`,
+//! `otto-session-tools` and `otto-model-tools`, and the feature tools in
+//! their feature crates; this crate depends on none of them.
 //!
-//! Every filesystem tool resolves paths through [`otto_workspace::confined::Workspace`], which
-//! rejects escapes from the selected workspace after canonical-path and symlink
-//! validation, and every tool caps its output and reports failures in band as
-//! an error `ToolResult` rather than as a `Result`, because the text is fed
-//! back to the model.
+//! Every tool caps its output and reports failures in band as an error
+//! `ToolResult` rather than as a `Result`, because the text is fed back to the
+//! model.
 //!
 //! Ownership: a tool borrows its workspace and owns nothing the caller can
 //! observe. Concurrency: [`Tool::execute`] takes `&self` and may run
-//! concurrently; the edit tool serializes writes to one path itself.
-//! Cancellation: long-running tools check the token between filesystem steps
-//! and return the `context canceled` text.
+//! concurrently. Cancellation: long-running tools check the token between
+//! steps and return the `context canceled` text.
 
 pub mod approval;
-pub mod bash;
-pub(crate) mod bash_output;
-pub mod edit;
-pub mod goal;
-pub mod models;
-pub mod plan;
 pub mod project_guard;
-pub mod read;
 pub mod registry;
 pub mod result;
-pub mod session_directory;
-pub mod session_info;
-pub mod web;
-pub mod write;
 
 use otto_core::model::ToolDefinition;
 use otto_core::tool::ToolResult;

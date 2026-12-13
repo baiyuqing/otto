@@ -20,10 +20,10 @@ fault-injection = ["dep:otto-faults"]
 # `otto_faults::http`. It also turns on the test accessors of `otto-session`
 # (`Lease::for_test`, `Store::hold_state_for_test`), of `otto-sandbox`
 # (`seatbelt::driver::skip_seatbelt_test`, `control::FakeSandbox`), of
-# `otto-config-store` (`layered::set_trust`), of `otto-tool` (`testutil`) and of
+# `otto-config-store` (`layered::set_trust`), of `otto-tool` (`testutil`), of `otto-shell-tool` (`BashTool::new`) and of
 # `otto-mcp` (`test_support`), of `otto-extension` (`plugin_package`) and of
 # `otto-usage` (`Store::open_in_memory`).
-test-support = ["fault-injection", "otto-session/test-support", "otto-sandbox/test-support", "otto-provider/test-support", "otto-config-store/test-support", "otto-tool/test-support", "otto-mcp/test-support", "otto-extension/test-support", "otto-usage/test-support", "otto-delivery/test-support", "otto-subagent/test-support"]
+test-support = ["fault-injection", "otto-session/test-support", "otto-sandbox/test-support", "otto-provider/test-support", "otto-config-store/test-support", "otto-tool/test-support", "otto-shell-tool/test-support", "otto-mcp/test-support", "otto-extension/test-support", "otto-usage/test-support", "otto-delivery/test-support", "otto-subagent/test-support"]
 
 [dependencies]
 otto-agent.workspace = true
@@ -54,6 +54,11 @@ otto-usage.workspace = true
 otto-storage.workspace = true
 # Test support; linked only through the `fault-injection` feature.
 otto-faults = { workspace = true, optional = true }
+otto-file-tools.workspace = true
+otto-shell-tool.workspace = true
+otto-web-tools.workspace = true
+otto-session-tools.workspace = true
+otto-model-tools.workspace = true
 async-trait.workspace = true
 futures-util.workspace = true
 url.workspace = true

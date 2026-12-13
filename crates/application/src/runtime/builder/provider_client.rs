@@ -241,14 +241,15 @@ impl ProviderClient {
         max_output: usize,
     ) -> Option<Box<dyn Tool + Send + Sync>> {
         Some(match self {
-            Self::Compat { client, .. } => {
-                Box::new(models::ListModelsTool::new(Arc::clone(client), max_output))
-            }
-            Self::Claude { client, .. } => Box::new(models::ListModelsTool::claude(
+            Self::Compat { client, .. } => Box::new(otto_model_tools::ListModelsTool::new(
                 Arc::clone(client),
                 max_output,
             )),
-            Self::ChatGpt { client, .. } => Box::new(models::ListModelsTool::chatgpt(
+            Self::Claude { client, .. } => Box::new(otto_model_tools::ListModelsTool::claude(
+                Arc::clone(client),
+                max_output,
+            )),
+            Self::ChatGpt { client, .. } => Box::new(otto_model_tools::ListModelsTool::chatgpt(
                 Arc::clone(client),
                 max_output,
             )),

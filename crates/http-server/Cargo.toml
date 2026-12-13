@@ -50,6 +50,8 @@ base64.workspace = true
 otto-tool.workspace = true
 # `otto_application::faults` and `otto_application::fixtures` for the route and listener tests.
 otto-application = { workspace = true, features = ["fault-injection", "test-support"] }
+otto-shell-tool.workspace = true
+otto-session-tools.workspace = true
 # `tokio::time::pause` drives the approval timeout test without real waits.
 tokio = { workspace = true, features = ["test-util"] }
 tempfile.workspace = true

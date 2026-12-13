@@ -354,7 +354,7 @@ impl ToolExecutor for ChildTools {
             .collect();
         if self.permits("session_info") {
             definitions.push(
-                otto_tool::session_info::SessionInfo {
+                otto_session_tools::session_info::SessionInfo {
                     session_id: self.session_id.clone(),
                 }
                 .definition(),
@@ -412,7 +412,7 @@ impl ToolExecutor for ChildTools {
                 return local(error_result(CONTEXT_CANCELED));
             }
             return local(
-                otto_tool::session_info::SessionInfo {
+                otto_session_tools::session_info::SessionInfo {
                     session_id: self.session_id.clone(),
                 }
                 .execute(call.arguments, control.cancellation_token())

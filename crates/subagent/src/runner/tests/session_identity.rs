@@ -58,7 +58,7 @@ async fn session_info_concurrent_children_have_distinct_stable_own_ids() {
         let mut config = test_config(
             &provider,
             &tasks,
-            vec![Box::new(otto_tool::session_info::SessionInfo {
+            vec![Box::new(otto_session_tools::session_info::SessionInfo {
                 session_id: parent_id.into(),
             })],
         );

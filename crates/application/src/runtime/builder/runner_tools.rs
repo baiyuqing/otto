@@ -55,7 +55,7 @@ impl Builder {
         secrets: &[String],
         runtime: Option<&Runtime>,
     ) -> Vec<Box<dyn Tool + Send + Sync>> {
-        otto_tool::web::tools(
+        otto_web_tools::tools(
             &self.web,
             max_output,
             self.web_network_denied(),
@@ -76,6 +76,6 @@ impl Builder {
     pub(crate) fn hosted_search(&self, runtime: Option<&Runtime>) -> bool {
         runtime.is_some_and(|runtime| runtime.provider_type == otto_config::PROVIDER_CHATGPT)
             && !self.web_network_denied()
-            && otto_tool::web::search_is_keyless(&|name| self.environment.get(name).cloned())
+            && otto_web_tools::search_is_keyless(&|name| self.environment.get(name).cloned())
     }
 }

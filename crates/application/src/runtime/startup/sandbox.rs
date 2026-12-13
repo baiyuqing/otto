@@ -129,13 +129,14 @@ pub async fn compose_workspace_sandbox(
         {
             let executor = Arc::new(executor);
             let command_executor: Arc<dyn otto_sandbox::CommandExecutor> = executor.clone();
-            builder.excluded_commands = Some(Arc::new(otto_tool::bash::ExcludedCommands::new(
-                command_executor.clone(),
-                entries.to_vec(),
-                sandbox_settings.excluded_commands.clone(),
-            )));
+            builder.excluded_commands =
+                Some(Arc::new(otto_shell_tool::bash::ExcludedCommands::new(
+                    command_executor.clone(),
+                    entries.to_vec(),
+                    sandbox_settings.excluded_commands.clone(),
+                )));
             if elevate {
-                builder.bash_approvals = Some(Arc::new(otto_tool::bash::BashApprovals::new(
+                builder.bash_approvals = Some(Arc::new(otto_shell_tool::bash::BashApprovals::new(
                     command_executor,
                     entries.to_vec(),
                 )));

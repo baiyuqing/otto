@@ -1992,22 +1992,27 @@ dependencies = [
  "otto-delivery",
  "otto-extension",
  "otto-faults",
+ "otto-file-tools",
  "otto-fs",
  "otto-herdr",
  "otto-log",
  "otto-mcp",
+ "otto-model-tools",
  "otto-process",
  "otto-provider",
  "otto-random",
  "otto-redact",
  "otto-sandbox",
  "otto-session",
+ "otto-session-tools",
+ "otto-shell-tool",
  "otto-storage",
  "otto-subagent",
  "otto-tool",
  "otto-transcript",
  "otto-turn-limits",
  "otto-usage",
+ "otto-web-tools",
  "otto-workspace",
  "reqwest",
  "serde",
@@ -2108,12 +2113,14 @@ dependencies = [
  "otto-redact",
  "otto-sandbox",
  "otto-session",
+ "otto-shell-tool",
  "otto-storage",
  "otto-subagent",
  "otto-tool",
  "otto-transcript",
  "otto-transcript-view",
  "otto-usage",
+ "otto-web-tools",
  "otto-workspace",
  "pulldown-cmark",
  "ratatui",
@@ -2243,6 +2250,7 @@ dependencies = [
  "otto-config",
  "otto-config-store",
  "otto-core",
+ "otto-file-tools",
  "otto-fs",
  "otto-log",
  "otto-mcp",
@@ -2274,6 +2282,26 @@ dependencies = [
  "reqwest",
  "tempfile",
  "tokio",
+]
+
+[[package]]
+name = "otto-file-tools"
+version = "0.5.0"
+dependencies = [
+ "async-trait",
+ "libc",
+ "nix",
+ "otto-core",
+ "otto-faults",
+ "otto-fs",
+ "otto-random",
+ "otto-tool",
+ "otto-workspace",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "tokio",
+ "tokio-util",
 ]
 
 [[package]]
@@ -2349,6 +2377,8 @@ dependencies = [
  "otto-provider",
  "otto-sandbox",
  "otto-session",
+ "otto-session-tools",
+ "otto-shell-tool",
  "otto-subagent",
  "otto-tool",
  "otto-transcript",
@@ -2417,6 +2447,24 @@ dependencies = [
 [[package]]
 name = "otto-model-catalog"
 version = "0.5.0"
+
+[[package]]
+name = "otto-model-tools"
+version = "0.5.0"
+dependencies = [
+ "async-trait",
+ "otto-auth",
+ "otto-config",
+ "otto-core",
+ "otto-faults",
+ "otto-provider",
+ "otto-tool",
+ "serde",
+ "serde_json",
+ "tokio",
+ "tokio-util",
+ "url",
+]
 
 [[package]]
 name = "otto-process"
@@ -2528,6 +2576,46 @@ dependencies = [
 ]
 
 [[package]]
+name = "otto-session-tools"
+version = "0.5.0"
+dependencies = [
+ "async-trait",
+ "nix",
+ "otto-core",
+ "otto-fs",
+ "otto-redact",
+ "otto-tool",
+ "otto-transcript",
+ "serde",
+ "serde_json",
+ "tokio",
+ "tokio-util",
+]
+
+[[package]]
+name = "otto-shell-tool"
+version = "0.5.0"
+dependencies = [
+ "async-trait",
+ "hex",
+ "otto-approval",
+ "otto-config",
+ "otto-config-store",
+ "otto-core",
+ "otto-redact",
+ "otto-sandbox",
+ "otto-tool",
+ "otto-workspace",
+ "serde",
+ "serde_json",
+ "sha2",
+ "tempfile",
+ "thiserror",
+ "tokio",
+ "tokio-util",
+]
+
+[[package]]
 name = "otto-storage"
 version = "0.5.0"
 dependencies = [
@@ -2555,6 +2643,7 @@ dependencies = [
  "otto-deadline",
  "otto-extension",
  "otto-faults",
+ "otto-file-tools",
  "otto-fs",
  "otto-log",
  "otto-process",
@@ -2563,6 +2652,8 @@ dependencies = [
  "otto-redact",
  "otto-sandbox",
  "otto-session",
+ "otto-session-tools",
+ "otto-shell-tool",
  "otto-storage",
  "otto-tool",
  "otto-transcript",
@@ -2584,38 +2675,20 @@ name = "otto-tool"
 version = "0.5.0"
 dependencies = [
  "async-trait",
- "base64",
  "chrono",
- "encoding_rs",
- "hex",
- "htmd",
- "libc",
- "nix",
  "otto-approval",
- "otto-auth",
  "otto-config",
  "otto-config-store",
  "otto-core",
- "otto-faults",
- "otto-fs",
- "otto-http-transport",
- "otto-provider",
- "otto-random",
  "otto-redact",
  "otto-sandbox",
  "otto-session",
- "otto-transcript",
  "otto-workspace",
- "regex",
- "reqwest",
  "serde",
  "serde_json",
- "sha2",
  "tempfile",
- "thiserror",
  "tokio",
  "tokio-util",
- "url",
 ]
 
 [[package]]
@@ -2661,6 +2734,27 @@ dependencies = [
  "otto-storage",
  "serde",
  "tempfile",
+]
+
+[[package]]
+name = "otto-web-tools"
+version = "0.5.0"
+dependencies = [
+ "async-trait",
+ "base64",
+ "encoding_rs",
+ "htmd",
+ "otto-core",
+ "otto-faults",
+ "otto-http-transport",
+ "otto-tool",
+ "regex",
+ "reqwest",
+ "serde",
+ "serde_json",
+ "tokio",
+ "tokio-util",
+ "url",
 ]
 
 [[package]]

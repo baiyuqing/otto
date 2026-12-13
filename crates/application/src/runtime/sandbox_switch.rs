@@ -228,7 +228,7 @@ pub struct SandboxReloader {
     pub(crate) api_key_env: String,
     pub(crate) reopen: OpenOptions,
     pub(crate) cancel: CancellationToken,
-    pub(crate) excluded: Option<Arc<otto_tool::bash::ExcludedCommands>>,
+    pub(crate) excluded: Option<Arc<otto_shell_tool::bash::ExcludedCommands>>,
 }
 
 #[async_trait::async_trait]
@@ -539,8 +539,8 @@ mod tests {
     fn excluded(
         executor: Arc<SandboxSwitch>,
         entries: &[&str],
-    ) -> Arc<otto_tool::bash::ExcludedCommands> {
-        Arc::new(otto_tool::bash::ExcludedCommands::new(
+    ) -> Arc<otto_shell_tool::bash::ExcludedCommands> {
+        Arc::new(otto_shell_tool::bash::ExcludedCommands::new(
             executor,
             Vec::new(),
             entries.iter().map(|entry| entry.to_string()).collect(),

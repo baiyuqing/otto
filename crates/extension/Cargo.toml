@@ -26,6 +26,7 @@ otto-sandbox.workspace = true
 otto-workspace.workspace = true
 otto-session.workspace = true
 otto-tool.workspace = true
+otto-file-tools.workspace = true
 async-trait.workspace = true
 hex.workspace = true
 # Validate custom tool schemas offline, including local references and constraints.

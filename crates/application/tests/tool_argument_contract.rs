@@ -53,6 +53,11 @@ fn every_optional_list_argument_reads_an_empty_list_as_absent() {
     let dirs = [
         manifest.join("../extension/src/tool"),
         manifest.join("../tool/src"),
+        manifest.join("../file-tools/src"),
+        manifest.join("../shell-tool/src"),
+        manifest.join("../web-tools/src"),
+        manifest.join("../session-tools/src"),
+        manifest.join("../model-tools/src"),
     ];
     let mut scanned = 0usize;
     let mut offenders = Vec::new();

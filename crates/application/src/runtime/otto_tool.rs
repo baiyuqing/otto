@@ -2,7 +2,7 @@
 //! or queue behind the pending approval of its own session.
 use otto_core::model::ToolDefinition;
 use otto_core::tool::ToolResult;
-use otto_tool::bash::BashApprovals;
+use otto_shell_tool::bash::BashApprovals;
 use otto_tool::{Tool, definition, error_result, text_result};
 use serde::Deserialize;
 use serde_json::{json, value::RawValue};

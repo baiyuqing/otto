@@ -11,14 +11,14 @@ use otto_core::memory::Operation;
 use otto_core::model::ToolDefinition;
 use otto_extension::tool::memory_service::service_definition;
 use otto_extension::tool::skill::skill_definition;
+use otto_file_tools::edit::edit_definition;
+use otto_file_tools::read::read_definition;
+use otto_file_tools::write::write_definition;
+use otto_model_tools::list_models_definition;
+use otto_shell_tool::bash::bash_definition;
 use otto_subagent::tools::tool_definitions as agent_tool_definitions;
 use otto_tool::Tool;
-use otto_tool::bash::bash_definition;
-use otto_tool::edit::edit_definition;
-use otto_tool::models::list_models_definition;
-use otto_tool::read::read_definition;
-use otto_tool::web::{fetch_definition, search_definition};
-use otto_tool::write::write_definition;
+use otto_web_tools::{fetch_definition, search_definition};
 
 const RECORDED_DEFINITIONS: &str = include_str!("testdata/tool_definitions.jsonl");
 

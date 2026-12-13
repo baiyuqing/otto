@@ -52,6 +52,7 @@ otto-storage.workspace = true
 otto-http-server.workspace = true
 otto-http-client.workspace = true
 otto-acp.workspace = true
+otto-shell-tool.workspace = true
 async-trait.workspace = true
 base64.workspace = true
 chrono = { workspace = true, features = ["clock", "std"] }
@@ -107,6 +108,7 @@ otto-http-transport.workspace = true
 otto-application = { workspace = true, features = ["fault-injection", "test-support"] }
 # The plugin command tests build plugin packages with `plugin_package::Fixture`.
 otto-extension = { workspace = true, features = ["test-support"] }
+otto-web-tools.workspace = true
 # The attach-mode terminal tests call an in-process router.
 axum.workspace = true
 tower.workspace = true

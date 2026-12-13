@@ -10,7 +10,7 @@ use nix::sys::stat::Mode;
 
 use otto_fs::root::Root;
 use otto_fs::{PosixPublish, Publish, PublishMode, publish_file};
-use otto_tool::session_directory::{create_session_directory, session_directory_name};
+use otto_session_tools::session_directory::{create_session_directory, session_directory_name};
 
 #[derive(Default)]
 pub(super) struct Reports {

@@ -127,7 +127,7 @@ impl Builder {
             });
         }
         if runtime.is_some() {
-            definitions.push(models::list_models_definition());
+            definitions.push(otto_model_tools::list_models_definition());
         }
         let dynamic =
             boundary::secret_redactor(&self.boundary_inputs(), runtime).allows_dynamic_content();

@@ -138,12 +138,20 @@ impl Tool for RequestApproval {
     }
 }
 
+/// A store of approvals that predate the approval service and can still be
+/// withdrawn by id. `otto-shell-tool` implements it for its bash approvals, so
+/// this crate does not depend on that tool.
+pub trait RevocableApprovals: Send + Sync {
+    /// Withdraws the pending, ungranted approval `id` of `session_id`.
+    fn revoke(&self, session_id: &str, id: &str) -> Result<(), &'static str>;
+}
+
 pub struct Control {
     pub service: Arc<Service>,
     pub scope: Scope,
     pub revoke: bool,
     pub expected_id: Option<String>,
-    pub legacy: Option<Arc<super::bash::BashApprovals>>,
+    pub legacy: Option<Arc<dyn RevocableApprovals>>,
 }
 pub const APPROVAL_PENDING_RETRY: (&str, otto_core::model::RetrySafety) =
     ("approval_pending", otto_core::model::RetrySafety::ReadOnly);

@@ -18,6 +18,11 @@ members = [
     "crates/auth",
     "crates/provider",
     "crates/tool",
+    "crates/file-tools",
+    "crates/shell-tool",
+    "crates/web-tools",
+    "crates/session-tools",
+    "crates/model-tools",
     "crates/mcp",
     "crates/extension",
     "crates/http-transport",
@@ -141,6 +146,11 @@ otto-sandbox = { path = "crates/sandbox" }
 otto-auth = { path = "crates/auth" }
 otto-provider = { path = "crates/provider" }
 otto-tool = { path = "crates/tool" }
+otto-file-tools = { path = "crates/file-tools" }
+otto-shell-tool = { path = "crates/shell-tool" }
+otto-web-tools = { path = "crates/web-tools" }
+otto-session-tools = { path = "crates/session-tools" }
+otto-model-tools = { path = "crates/model-tools" }
 otto-mcp = { path = "crates/mcp" }
 otto-extension = { path = "crates/extension" }
 otto-http-transport = { path = "crates/http-transport" }

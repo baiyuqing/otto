@@ -96,7 +96,7 @@ fn the_config_environment_carries_the_web_search_keys() {
             .map(|(k, v)| (k.to_string(), v.to_string()))
             .collect();
         let environment = config_environment(&file, &lookup);
-        otto_tool::web::search_is_keyless(&|name| environment.get(name).cloned())
+        otto_web_tools::search_is_keyless(&|name| environment.get(name).cloned())
     };
     assert!(keyless(&[]));
     assert!(!keyless(&[("BRAVE_API_KEY", "brave")]));

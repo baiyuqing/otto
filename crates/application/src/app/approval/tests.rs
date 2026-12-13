@@ -109,7 +109,11 @@ async fn scripted_approval_controller(
     workspace: &std::path::Path,
     sessions: &std::path::Path,
     duplicate: bool,
-) -> (Controller, Arc<otto_tool::bash::BashApprovals>, String) {
+) -> (
+    Controller,
+    Arc<otto_shell_tool::bash::BashApprovals>,
+    String,
+) {
     let (controller, approvals, _) =
         crate::app::controller_with_approvals(workspace, sessions).await;
     let session_id = controller.info().session_id;

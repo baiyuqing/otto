@@ -9,8 +9,8 @@ use otto_application::faults::sandbox::{FaultyDriver, SandboxOp};
 use otto_core::model::EffectCertainty;
 use otto_faults::{Fault, FaultError, FaultPlan, Rule, Trigger};
 use otto_sandbox::{Executor, FilesystemMode, NetworkMode, Policy};
+use otto_shell_tool::bash::BashTool;
 use otto_tool::Tool;
-use otto_tool::bash::BashTool;
 use otto_tool::testutil::run;
 use otto_workspace::confined::Workspace;
 

@@ -3,7 +3,7 @@
 use nix::fcntl::OFlag;
 use nix::sys::stat::Mode;
 use otto_fs::root::Root;
-use otto_tool::session_directory::{create_session_directory, session_directory_name};
+use otto_session_tools::session_directory::{create_session_directory, session_directory_name};
 use std::io::{self, Write};
 use std::path::Path;
 

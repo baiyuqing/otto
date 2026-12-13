@@ -202,11 +202,23 @@ mod tests {
                 expected_digest: None,
                 require_sandbox: false,
             },
-            inner: Box::new(super::super::session_info::SessionInfo {
-                session_id: String::new(),
-            }),
+            inner: Box::new(ReadOnlyTool),
         };
         assert_eq!(tool.retry_safety(), otto_core::model::RetrySafety::ReadOnly);
+    }
+
+    struct ReadOnlyTool;
+    #[async_trait::async_trait]
+    impl Tool for ReadOnlyTool {
+        fn definition(&self) -> ToolDefinition {
+            super::super::definition("read_only", "test", serde_json::json!({"type":"object"}))
+        }
+        fn retry_safety(&self) -> otto_core::model::RetrySafety {
+            otto_core::model::RetrySafety::ReadOnly
+        }
+        async fn execute(&self, _: &RawValue, _: &CancellationToken) -> ToolResult {
+            ToolResult::default()
+        }
     }
 
     struct Echo;

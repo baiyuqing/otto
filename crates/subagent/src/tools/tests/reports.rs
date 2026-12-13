@@ -38,8 +38,8 @@ async fn parent_handoffs_are_bounded_but_the_full_child_result_is_retained() {
 
 #[tokio::test]
 async fn long_final_report_is_readable_after_child_exit_without_another_model_call() {
+    use otto_file_tools::read::ReadTool;
     use otto_fs::root::Root;
-    use otto_tool::read::ReadTool;
     use otto_workspace::confined::Workspace;
     let dir = tempfile::tempdir().unwrap();
     let provider = FakeProvider::new();

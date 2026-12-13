@@ -101,7 +101,7 @@ async fn shell_request(root: &std::path::Path, command: &str) -> Request {
         )
         .unwrap(),
     );
-    let tool = otto_tool::bash::BashTool::new(
+    let tool = otto_shell_tool::bash::BashTool::new(
         &workspace,
         executor.clone(),
         "/bin/sh",
@@ -113,7 +113,7 @@ async fn shell_request(root: &std::path::Path, command: &str) -> Request {
     .unwrap()
     .with_approvals(
         "root",
-        Arc::new(otto_tool::bash::BashApprovals::new(
+        Arc::new(otto_shell_tool::bash::BashApprovals::new(
             executor.clone(),
             Vec::new(),
         )),

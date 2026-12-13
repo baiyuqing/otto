@@ -508,7 +508,7 @@ impl Runner {
         let mut definitions = self.child_registry.definitions();
         // Discovery needs the schema only; no catalog binds a runner identity.
         definitions.push(
-            otto_tool::session_info::SessionInfo {
+            otto_session_tools::session_info::SessionInfo {
                 session_id: String::new(),
             }
             .definition(),

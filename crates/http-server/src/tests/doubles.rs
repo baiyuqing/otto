@@ -246,7 +246,7 @@ impl Provider for ScriptedProvider {
 /// then answers `elevated ok`. The request text matches the real tool's,
 /// so `parse_approval_request` reads it.
 pub(super) struct ElevatedBash {
-    pub(super) approvals: Arc<otto_tool::bash::BashApprovals>,
+    pub(super) approvals: Arc<otto_shell_tool::bash::BashApprovals>,
     pub(super) session_id: String,
 }
 
@@ -399,7 +399,7 @@ impl TestFactory {
                 None => Vec::new(),
             };
         if self.provider.script.plan_call.is_some() {
-            tools.push(Box::new(otto_tool::plan::UpdatePlan::new(
+            tools.push(Box::new(otto_session_tools::plan::UpdatePlan::new(
                 Arc::new(session.clone()),
                 &[],
             )));

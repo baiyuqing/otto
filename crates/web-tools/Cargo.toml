@@ -1,0 +1,33 @@
+[package]
+name = "otto-web-tools"
+edition.workspace = true
+version.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "The web_fetch and web_search tools"
+repository = "https://github.com/baiyuqing/otto"
+readme = "README.md"
+
+[lints]
+workspace = true
+
+[dependencies]
+otto-core.workspace = true
+otto-http-transport.workspace = true
+otto-tool.workspace = true
+async-trait.workspace = true
+base64.workspace = true
+encoding_rs.workspace = true
+htmd.workspace = true
+regex.workspace = true
+reqwest.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+tokio = { workspace = true, features = ["rt-multi-thread", "macros", "net", "time"] }
+tokio-util.workspace = true
+url.workspace = true
+
+[dev-dependencies]
+otto-faults.workspace = true
+otto-tool = { workspace = true, features = ["test-support"] }
+tokio = { workspace = true, features = ["test-util"] }

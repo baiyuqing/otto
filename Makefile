@@ -116,7 +116,7 @@ check-tests: rust-test test-encrypted-sessions connect-check scripts-test test-k
 sandbox-acceptance: ## macOS 26+ outside any sandbox: sandbox tests, failing instead of skipping when Seatbelt cannot run
 	OTTO_REQUIRE_SEATBELT=1 cargo test -p otto-sandbox --lib
 	OTTO_REQUIRE_SEATBELT=1 cargo test -p otto-application --lib runtime::sandbox_
-	OTTO_REQUIRE_SEATBELT=1 cargo test -p otto-tool --lib bash::
+	OTTO_REQUIRE_SEATBELT=1 cargo test -p otto-shell-tool --lib bash::
 	OTTO_REQUIRE_SEATBELT=1 cargo test -p otto-cli --lib load_workspace_seatbelt
 
 check-linux: code-limits rust-fmt rust-lint lint-encrypted-sessions rust-test test-encrypted-sessions connect-check scripts-test test-keychain-acceptance license-check ## Linux gate (code limits included): no Seatbelt, so no sandbox conformance

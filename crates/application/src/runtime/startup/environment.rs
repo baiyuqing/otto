@@ -175,7 +175,7 @@ pub fn config_environment(file: &File, lookup: &EnvironmentLookup) -> HashMap<St
         "OTTO_UI",
         "OTTO_TRACE",
     ];
-    use otto_tool::web::{BRAVE_KEY_ENV, GOOGLE_ENGINE_ENV, GOOGLE_KEY_ENV};
+    use otto_web_tools::{BRAVE_KEY_ENV, GOOGLE_ENGINE_ENV, GOOGLE_KEY_ENV};
     let mut keys: BTreeSet<&str> = FIXED_KEYS.into_iter().collect();
     keys.extend([
         GOOGLE_KEY_ENV,

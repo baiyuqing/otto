@@ -435,7 +435,7 @@ async fn child_bash_approvals_are_keyed_by_the_owning_session() {
     let dir = tempfile::tempdir().expect("temp dir");
     let mut builder = builder(dir.path());
     with_bash(&mut builder, dir.path());
-    let approvals = Arc::new(otto_tool::bash::BashApprovals::new(
+    let approvals = Arc::new(otto_shell_tool::bash::BashApprovals::new(
         builder.command_executor.clone().expect("executor"),
         Vec::new(),
     ));

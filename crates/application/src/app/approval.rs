@@ -61,7 +61,7 @@ pub enum Stop {
 }
 
 struct PendingApprovalCleanup {
-    approvals: Arc<otto_tool::bash::BashApprovals>,
+    approvals: Arc<otto_shell_tool::bash::BashApprovals>,
     session_id: String,
     request_id: String,
     armed: bool,
@@ -69,7 +69,7 @@ struct PendingApprovalCleanup {
 
 impl PendingApprovalCleanup {
     fn new(
-        approvals: Arc<otto_tool::bash::BashApprovals>,
+        approvals: Arc<otto_shell_tool::bash::BashApprovals>,
         session_id: &str,
         request_id: &str,
     ) -> Self {
@@ -333,7 +333,7 @@ impl Controller {
                         ..
                     } = &event
                         && let Some(request) =
-                            otto_tool::bash::parse_approval_request(tool_name, result)
+                            otto_shell_tool::bash::parse_approval_request(tool_name, result)
                     {
                         if let Some(approvals) = &approval_store
                             && !observed_cleanup

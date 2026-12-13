@@ -24,7 +24,7 @@ use serde::de::DeserializeOwned;
 use otto_core::tool::ToolResult;
 
 /// Maximum body bytes returned by read and web_fetch per call.
-pub(crate) const RETRIEVAL_BYTES: usize = 4096;
+pub const RETRIEVAL_BYTES: usize = 4096;
 
 /// The marker used when no dynamic marker was negotiated.
 #[cfg(test)]
@@ -44,7 +44,7 @@ pub struct CappedByteCollector {
 }
 
 impl CappedByteCollector {
-    pub(crate) fn new(limit: usize) -> Self {
+    pub fn new(limit: usize) -> Self {
         Self {
             limit,
             buf: Vec::new(),
@@ -55,7 +55,7 @@ impl CappedByteCollector {
 
     /// Appends as much of `data` as fits, stopping at the first byte that
     /// would split a UTF-8 sequence.
-    pub(crate) fn write(&mut self, data: &[u8]) {
+    pub fn write(&mut self, data: &[u8]) {
         let original = data.len();
         if self.sealed {
             self.discarded += original;
@@ -76,7 +76,7 @@ impl CappedByteCollector {
 
     /// Appends `data` only if all of it fits and is valid UTF-8. Used for the
     /// redaction marker, which must never appear partially written.
-    pub(crate) fn write_atomic(&mut self, data: &[u8]) {
+    pub fn write_atomic(&mut self, data: &[u8]) {
         if self.sealed {
             self.discarded += data.len();
             return;
@@ -149,7 +149,7 @@ fn full_rune(data: &[u8]) -> bool {
 
 /// Returns the longest valid-UTF-8 prefix of `data`, matching
 /// `validUTF8Prefix`.
-pub(crate) fn valid_utf8_prefix(data: &[u8]) -> &[u8] {
+pub fn valid_utf8_prefix(data: &[u8]) -> &[u8] {
     match std::str::from_utf8(data) {
         Ok(_) => data,
         Err(error) => &data[..error.valid_up_to()],
@@ -201,7 +201,7 @@ impl RedactedSink for CappedByteCollector {
 }
 
 impl<C: RedactedSink> RedactingCollector<C> {
-    pub(crate) fn with_collector(collector: C, values: &[String], marker: &str) -> Self {
+    pub fn with_collector(collector: C, values: &[String], marker: &str) -> Self {
         let mut unique: Vec<String> = Vec::with_capacity(values.len());
         for value in values {
             if value.is_empty() || unique.iter().any(|seen| seen == value) {
@@ -218,7 +218,7 @@ impl<C: RedactedSink> RedactingCollector<C> {
         }
     }
 
-    pub(crate) fn write(&mut self, data: &[u8]) {
+    pub fn write(&mut self, data: &[u8]) {
         self.rune_pending.extend_from_slice(data);
         self.normalize(false);
     }
@@ -237,7 +237,7 @@ impl<C: RedactedSink> RedactingCollector<C> {
 
     /// Writes the bytes still held back for redaction and returns the
     /// collector.
-    pub(crate) fn into_collector(mut self) -> C {
+    pub fn into_collector(mut self) -> C {
         self.flush();
         self.collector
     }

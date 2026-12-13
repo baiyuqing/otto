@@ -20,7 +20,7 @@ use serde_json::value::RawValue;
 use tokio_util::sync::CancellationToken;
 
 use crate::skill::{Catalog, Skill, list_files, load, too_large};
-use otto_tool::read::MAX_READ_FILE_BYTES;
+use otto_file_tools::read::MAX_READ_FILE_BYTES;
 use otto_tool::result::capped_text_result;
 use otto_tool::result::decode_strict_json;
 use otto_tool::{CONTEXT_CANCELED, Tool, definition, error_result};

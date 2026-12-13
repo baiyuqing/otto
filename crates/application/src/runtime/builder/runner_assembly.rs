@@ -128,7 +128,7 @@ impl Builder {
         let schedule_origin = Arc::new(otto_session::origin::TurnOrigin::default());
         let presentation_origin = Arc::new(otto_session::origin::TurnOrigin::default());
         let mut tools = self.builtin_file_tools(max_output);
-        tools.push(Box::new(otto_tool::session_info::SessionInfo {
+        tools.push(Box::new(otto_session_tools::session_info::SessionInfo {
             session_id: session.header().id,
         }));
         tools.extend(self.web_tools(max_output, &redaction_values, Some(runtime)));
@@ -327,7 +327,9 @@ impl Builder {
                     scope: self.approval_scope(session),
                     revoke,
                     expected_id: None,
-                    legacy: self.bash_approvals.clone(),
+                    legacy: self.bash_approvals.clone().map(|approvals| {
+                        approvals as Arc<dyn otto_tool::approval::RevocableApprovals>
+                    }),
                 }));
             }
             tools.extend(otto_delivery::schedule::tools::tools_with_session(
@@ -346,11 +348,11 @@ impl Builder {
                 ),
             ));
             // Parent-only: a child's plan would be shown nowhere.
-            tools.push(Box::new(otto_tool::plan::UpdatePlan::new(
+            tools.push(Box::new(otto_session_tools::plan::UpdatePlan::new(
                 Arc::new(session.clone()),
                 &redaction_values,
             )));
-            tools.push(Box::new(otto_tool::goal::ManageGoal::new(
+            tools.push(Box::new(otto_session_tools::goal::ManageGoal::new(
                 Arc::new(session.clone()),
                 &redaction_values,
             )));

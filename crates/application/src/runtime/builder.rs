@@ -39,14 +39,16 @@ use tokio_util::sync::CancellationToken;
 
 use otto_deadline::{Control, Deadline};
 use otto_extension::skill::Catalog;
+use otto_file_tools::{edit, read, write};
 use otto_provider::openaicompat::Client;
 use otto_sandbox::CommandExecutor;
 pub use otto_session::SessionHandle;
 #[cfg(test)]
 use otto_session::Store;
 use otto_session::failover;
+use otto_shell_tool::bash;
+use otto_tool::Tool;
 use otto_tool::registry::Registry;
-use otto_tool::{Tool, bash, edit, models, read, write};
 use otto_workspace::confined::Workspace;
 
 use super::boundary::{self, BoundaryInputs, FixedText};
@@ -434,7 +436,7 @@ pub struct Builder {
     passphrase_transcripts: bool,
     /// Host grants and the HTTP client of the `web_fetch` and `web_search`
     /// tools, shared by every runner built for this workspace.
-    pub web: Arc<otto_tool::web::Runtime>,
+    pub web: Arc<otto_web_tools::Runtime>,
     /// The resolved `[mcp]` configuration. `connect_mcp` reads this at
     /// `build_runner` time; the servers themselves are not connected until
     /// then.
@@ -471,7 +473,7 @@ impl Builder {
     ) -> Builder {
         let sandbox_secrets = shared.sandbox_secrets_baseline.clone();
         let sandbox_secrets_complete = shared.sandbox_secrets_baseline_complete;
-        let web = otto_tool::web::Runtime::new();
+        let web = otto_web_tools::Runtime::new();
         Builder {
             shared,
             web,

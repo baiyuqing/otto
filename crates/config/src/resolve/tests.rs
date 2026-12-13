@@ -2,7 +2,7 @@ use super::*;
 
 mod server_bootstrap;
 use crate::{Agent, CompactionConfig as Compaction, ModelEntry, ProviderEntry};
-use otto_core::progress::{DEFAULT_CONSECUTIVE_FAILURES, DEFAULT_REPEATED_CALLS};
+use otto_turn_limits::progress::{DEFAULT_CONSECUTIVE_FAILURES, DEFAULT_REPEATED_CALLS};
 
 /// One fixture provider with one model.
 struct Fixture {

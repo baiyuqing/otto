@@ -7,14 +7,19 @@
 //! [`RootBudget::enter`] until the guard is dropped, including by an early
 //! return, a cancellation or a panic.
 //!
-//! While a holder blocks on a user decision it holds a [`UserPause`]. A holder
-//! counts as waiting once, however many pauses it holds at the same time (two
-//! tool calls of one batch can both wait). The pause is taken from a
-//! [`HolderHandle`], which the tools of the run reach through
-//! [`crate::operation::OperationControl::holder`].
+//! While a holder blocks on a user decision it holds a
+//! [`UserPause`](otto_core::budget::UserPause). A holder counts as waiting
+//! once, however many pauses it holds at the same time (two tool calls of one
+//! batch can both wait). The pause is taken from a [`HolderHandle`], which the
+//! tools of the run reach through
+//! [`otto_core::operation::OperationControl::holder`]. The handle and the pause
+//! guard are in `otto-core`. This module implements the
+//! [`HolderControl`] they call.
 
 use std::num::NonZeroU32;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+
+use otto_core::budget::{HolderControl, HolderHandle};
 
 use super::RootBudget;
 use super::clock::Change;
@@ -42,6 +47,40 @@ impl HolderShared {
     }
 }
 
+impl HolderControl for HolderShared {
+    fn begin_pause(&self) {
+        let mut phase = self.phase();
+        match *phase {
+            HolderPhase::Running => {
+                *phase = HolderPhase::Waiting {
+                    pauses: NonZeroU32::MIN,
+                };
+                self.root.change_clock(Change::Wait);
+            }
+            HolderPhase::Waiting { pauses } => {
+                *phase = HolderPhase::Waiting {
+                    pauses: pauses.saturating_add(1),
+                };
+            }
+            HolderPhase::Left => {}
+        }
+    }
+
+    fn end_pause(&self) {
+        let mut phase = self.phase();
+        match *phase {
+            HolderPhase::Waiting { pauses } => match NonZeroU32::new(pauses.get() - 1) {
+                Some(pauses) => *phase = HolderPhase::Waiting { pauses },
+                None => {
+                    *phase = HolderPhase::Running;
+                    self.root.change_clock(Change::Resume);
+                }
+            },
+            HolderPhase::Running | HolderPhase::Left => {}
+        }
+    }
+}
+
 /// One running holder of a root. Dropping it ends the holder.
 #[derive(Debug)]
 pub struct Holder(Arc<HolderShared>);
@@ -57,7 +96,7 @@ impl Holder {
 
     /// A handle from which the run's tools take [`UserPause`]s.
     pub fn handle(&self) -> HolderHandle {
-        HolderHandle(Arc::clone(&self.0))
+        HolderHandle::new(Arc::clone(&self.0) as Arc<dyn HolderControl>)
     }
 }
 
@@ -71,52 +110,5 @@ impl Drop for Holder {
         };
         *phase = HolderPhase::Left;
         self.0.root.change_clock(Change::Leave { waiting });
-    }
-}
-
-/// A clonable reference to a [`Holder`] that cannot end it.
-#[derive(Debug, Clone)]
-pub struct HolderHandle(Arc<HolderShared>);
-
-impl HolderHandle {
-    /// Marks the holder as waiting for a user decision until the returned
-    /// guard is dropped. Nothing is counted for a holder that has ended.
-    pub fn pause_for_user(&self) -> UserPause {
-        let mut phase = self.0.phase();
-        match *phase {
-            HolderPhase::Running => {
-                *phase = HolderPhase::Waiting {
-                    pauses: NonZeroU32::MIN,
-                };
-                self.0.root.change_clock(Change::Wait);
-            }
-            HolderPhase::Waiting { pauses } => {
-                *phase = HolderPhase::Waiting {
-                    pauses: pauses.saturating_add(1),
-                };
-            }
-            HolderPhase::Left => {}
-        }
-        UserPause(Arc::clone(&self.0))
-    }
-}
-
-/// A holder waiting for a user decision. Dropping it ends the wait.
-#[derive(Debug)]
-pub struct UserPause(Arc<HolderShared>);
-
-impl Drop for UserPause {
-    fn drop(&mut self) {
-        let mut phase = self.0.phase();
-        match *phase {
-            HolderPhase::Waiting { pauses } => match NonZeroU32::new(pauses.get() - 1) {
-                Some(pauses) => *phase = HolderPhase::Waiting { pauses },
-                None => {
-                    *phase = HolderPhase::Running;
-                    self.0.root.change_clock(Change::Resume);
-                }
-            },
-            HolderPhase::Running | HolderPhase::Left => {}
-        }
     }
 }

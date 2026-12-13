@@ -2,7 +2,7 @@
 //! against `[agent.budget].max_duration`.
 //!
 //! The tool registry runs every tool call of an agent run inside [`scoped`]
-//! with the run's holder (see [`otto_core::budget::Holder`]).
+//! with the run's holder (see [`otto_turn_limits::budget::Holder`]).
 //! [`Service::wait`](super::Service::wait) calls [`pause`] while the request it
 //! waits for needs a human decision. A wait outside a scope (a frontend
 //! waiting for a decision, a test) pauses nothing.

@@ -299,7 +299,7 @@ impl Controller {
         first: Step<'_>,
         runner: &crate::runtime::builder::Runner,
         system_context: &str,
-        budget: &otto_core::budget::TurnBudget,
+        budget: &otto_turn_limits::budget::TurnBudget,
         task_run: &crate::runtime::task_control::Run,
         first_admission: Option<super::Admission<'_>>,
         emit: EventSink<'_>,
@@ -379,7 +379,7 @@ impl Controller {
                                     text,
                                     image,
                                     system_context,
-                                    otto_core::budget::BudgetScope::Shared(budget.clone()),
+                                    otto_turn_limits::budget::BudgetScope::Shared(budget.clone()),
                                     &mut send,
                                     cancel,
                                 )
@@ -397,7 +397,7 @@ impl Controller {
                                     text,
                                     images,
                                     system_context,
-                                    otto_core::budget::BudgetScope::Shared(budget.clone()),
+                                    otto_turn_limits::budget::BudgetScope::Shared(budget.clone()),
                                     &mut send,
                                     cancel,
                                 )

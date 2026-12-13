@@ -1,7 +1,7 @@
 //! Resolve tests: the `[agent.budget]` per-turn limits.
 
 use super::*;
-use otto_core::budget::{BudgetPolicy, Limit};
+use otto_turn_limits::budget::{BudgetPolicy, Limit};
 
 fn resolve_with(file: &File) -> Result<Runtime, ConfigError> {
     resolve(

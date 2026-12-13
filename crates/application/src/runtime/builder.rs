@@ -20,11 +20,9 @@ use otto_agent::{Agent, CompactionResult, CompactionSettings, Event, EventSink, 
 use otto_config::resolve::{Overrides, Runtime, SessionDefaults};
 use otto_config::{ConfigError, File, McpRuntime};
 use otto_core::agent_error::AgentError;
-use otto_core::budget::BudgetScope;
 use otto_core::inbox::NotificationKind;
 use otto_core::model::{Block, Message, OperationStopReason, ToolDefinition, Usage};
 use otto_core::operation::OperationControl;
-use otto_core::progress::ProgressPolicy;
 use otto_core::provider::{
     Provider, ProviderError, ProviderSettlement, Request, RequestSizer, StreamSink,
 };
@@ -34,6 +32,8 @@ use otto_core::session::{
 };
 use otto_core::tool::ToolExecutor;
 use otto_redact::redactor::Redactor;
+use otto_turn_limits::budget::BudgetScope;
+use otto_turn_limits::progress::ProgressPolicy;
 use tokio_util::sync::CancellationToken;
 
 use otto_deadline::{Control, Deadline};
@@ -259,9 +259,9 @@ pub struct Runner {
     pub(crate) presentation_origin: Arc<otto_session::origin::TurnOrigin>,
     /// The session's most recent root turn budget, shared with every runner of
     /// the session (see `session_resources`).
-    pub(crate) budget: Arc<otto_core::budget::SessionBudgetCell>,
+    pub(crate) budget: Arc<otto_turn_limits::budget::SessionBudgetCell>,
     /// The policy a root turn of this runner starts with.
-    pub(crate) budget_policy: otto_core::budget::BudgetPolicy,
+    pub(crate) budget_policy: otto_turn_limits::budget::BudgetPolicy,
 }
 
 /// Everything the composition root builds once per process, independent of

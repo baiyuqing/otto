@@ -9,7 +9,7 @@
 
 use otto_agent::EventSink;
 use otto_core::agent_error::AgentError;
-use otto_core::budget::{BudgetScope, TurnBudget};
+use otto_turn_limits::budget::{BudgetScope, TurnBudget};
 use tokio_util::sync::CancellationToken;
 
 use super::{Admission, CLOSED, Controller};

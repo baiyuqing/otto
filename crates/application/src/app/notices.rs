@@ -146,7 +146,7 @@ impl Controller {
     /// they read.
     pub(super) fn announce_withheld_wake(
         &self,
-        withheld: &otto_core::budget::Withheld,
+        withheld: &otto_turn_limits::budget::Withheld,
         reported: Option<usize>,
     ) {
         let Some(pending) = reported else { return };

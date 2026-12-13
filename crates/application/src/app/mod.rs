@@ -108,10 +108,10 @@ use std::time::Duration;
 use otto_agent::{CompactionResult, EventSink};
 use otto_config::resolve::Runtime;
 use otto_core::agent_error::AgentError;
-use otto_core::budget::{BudgetScope, TurnBudget, WakeGate};
 use otto_core::inbox::NotificationKind;
 use otto_core::model::{Block, Message, Usage};
 use otto_core::session::{ListResult, RuntimeMetadata, Session};
+use otto_turn_limits::budget::{BudgetScope, TurnBudget, WakeGate};
 use tokio_util::sync::CancellationToken;
 
 use crate::runtime::SESSION_OPERATION_UNAVAILABLE;

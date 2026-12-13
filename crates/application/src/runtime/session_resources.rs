@@ -16,8 +16,8 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 
-use otto_core::budget::SessionBudgetCell;
 use otto_core::inbox::Inbox;
+use otto_turn_limits::budget::SessionBudgetCell;
 
 use super::builder::SharedSession;
 use otto_delivery::schedule::remind::Reminders;
@@ -115,7 +115,7 @@ impl SessionResources {
     #[cfg(any(test, feature = "test-support"))]
     pub(crate) fn for_tests_with_clock(
         tasks: Option<Arc<Tasks>>,
-        clock: otto_core::budget::SharedClock,
+        clock: otto_turn_limits::budget::SharedClock,
     ) -> Arc<Self> {
         let notifications = match &tasks {
             Some(tasks) => Arc::clone(tasks.notifications_inbox()),

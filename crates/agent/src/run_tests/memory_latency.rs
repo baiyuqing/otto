@@ -1,7 +1,7 @@
 //! Local memory timing as observed from ordinary Agent::run turns.
 use super::*;
 use crate::memory::{MemoryErrorKind, MemoryOutcome, MemoryStage, MemoryTelemetry};
-use otto_core::budget::MonotonicClock;
+use otto_turn_limits::budget::MonotonicClock;
 use std::time::Duration;
 
 #[derive(Debug, Default)]

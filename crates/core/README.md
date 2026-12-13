@@ -29,7 +29,7 @@ workspace `Cargo.lock` pins only the `otto` binary. The minimum Rust version is
 | --- | --- |
 | `agent_error` | `AgentError`, the error a turn returns |
 | `approval` | Frontend-neutral approval requests, choices and lifecycle values |
-| `budget` | Turn budget policy, limits and holders |
+| `budget` | The turn-limit outcome `Exceeded` (with `BudgetKind`) and the pause handle (`HolderHandle`, `UserPause`, the `HolderControl` trait). The budget policy that counts and decides is in [`otto-turn-limits`](../turn-limits/README.md) |
 | `conformance` | Behavioural checks of the `Session` and `Mailbox` ports (feature `conformance`) |
 | `diagnostics` | Content-free execution observations |
 | `duration_text` | The Go `time.Duration` spelling of an elapsed time (`round_to_seconds`) |
@@ -38,7 +38,7 @@ workspace `Cargo.lock` pins only the `otto` binary. The minimum Rust version is
 | `memory` | Service-neutral long-term memory contracts |
 | `model` | Transcript data model: roles, content blocks, messages, tool definitions, token usage |
 | `operation` | Operation-wide cancellation and deadline state |
-| `progress` | No-progress detection policy for a turn |
+| `progress` | The no-progress outcome `Stall` (with `StallKind`). The guard that detects a stall is in [`otto-turn-limits`](../turn-limits/README.md) |
 | `provider` | The neutral `Provider` contract |
 | `session` | The transcript store contract (`Session`) and an in-memory implementation (`MemorySession`). `session::recall::RecallRedaction` is the trait through which the port asks for redaction of local recall text. [`otto-redact`](../redact/README.md) implements it |
 | `tool` | The `ToolExecutor` contract and the `CallGuard` hook |

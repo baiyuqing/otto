@@ -2,7 +2,8 @@
 
 use super::progress_recovery::every_tool_call_has_its_result;
 use super::*;
-use otto_core::budget::{BudgetKind, BudgetPolicy, BudgetScope, Limit, ManualClock, RootBudget};
+use otto_core::budget::BudgetKind;
+use otto_turn_limits::budget::{BudgetPolicy, BudgetScope, Limit, ManualClock, RootBudget};
 use std::time::Duration;
 
 fn policy(max_seconds: u64) -> BudgetPolicy {

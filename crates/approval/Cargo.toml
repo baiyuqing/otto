@@ -16,6 +16,7 @@ tree-sitter-bash = "=0.25.1"
 otto-config.workspace = true
 otto-config-store.workspace = true
 otto-core.workspace = true
+otto-turn-limits.workspace = true
 otto-process.workspace = true
 otto-session.workspace = true
 otto-storage.workspace = true

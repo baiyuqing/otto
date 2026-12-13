@@ -1,6 +1,6 @@
 # otto-config
 
-`otto-config` holds Otto's configuration schema, TOML parsing, layered merge and resolution. It uses no filesystem or environment access: the caller supplies file text, the home directory, environment values and source trust. The crate `otto-config-store` reads and writes the files, reads the environment and calls this crate for the schema and the resolution logic. It depends on `otto-core` (approval settings, budget and progress policy), `otto-model-catalog` (model limits), `serde`, `serde_json`, `regex`, `thiserror`, `toml` and `url`.
+`otto-config` holds Otto's configuration schema, TOML parsing, layered merge and resolution. It uses no filesystem or environment access: the caller supplies file text, the home directory, environment values and source trust. The crate `otto-config-store` reads and writes the files, reads the environment and calls this crate for the schema and the resolution logic. It depends on `otto-core` (approval settings), `otto-turn-limits` (budget and progress policy), `otto-model-catalog` (model limits), `serde`, `serde_json`, `regex`, `thiserror`, `toml` and `url`.
 
 ## Modules
 

@@ -3,9 +3,9 @@
 use super::*;
 
 fn ok(content: &str) -> ToolExecution {
-    ToolExecution::completed(crate::tool::ToolResult {
+    ToolExecution::completed(otto_core::tool::ToolResult {
         content: content.into(),
-        ..crate::tool::ToolResult::default()
+        ..otto_core::tool::ToolResult::default()
     })
 }
 

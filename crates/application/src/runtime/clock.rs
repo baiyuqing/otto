@@ -3,7 +3,7 @@
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
-use otto_core::budget::{MonotonicClock, SharedClock};
+use otto_turn_limits::budget::{MonotonicClock, SharedClock};
 
 /// Reads the process monotonic clock, counted from the moment it was created.
 /// It never goes back when the wall clock is set.

@@ -151,7 +151,7 @@ pub struct Runtime {
     pub compaction: CompactionRuntime,
     pub resilience: ResilienceRuntime,
     pub progress: ProgressRuntime,
-    pub budget: otto_core::budget::BudgetPolicy,
+    pub budget: otto_turn_limits::budget::BudgetPolicy,
 }
 
 fn env_value(env: &HashMap<String, String>, key: &str) -> String {

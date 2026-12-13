@@ -49,7 +49,7 @@ use super::{
     EventSink, Options,
 };
 use memory_references::summarized_memory_references;
-use otto_core::budget::BudgetScope;
+use otto_turn_limits::budget::BudgetScope;
 
 impl<P: Provider, T: ToolExecutor, S: Session> Agent<P, T, S> {
     /// Creates a manual checkpoint.

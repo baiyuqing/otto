@@ -16,6 +16,7 @@ workspace = true
 # its own versions; the workspace `Cargo.lock` pins the otto binary.
 [dependencies]
 otto-core.workspace = true
+otto-turn-limits.workspace = true
 otto-model-catalog.workspace = true
 regex = "1.13.1"
 serde = { version = "1.0.229", default-features = false, features = ["derive", "std"] }

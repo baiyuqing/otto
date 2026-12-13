@@ -1960,6 +1960,7 @@ dependencies = [
  "otto-core",
  "otto-provider",
  "otto-redact",
+ "otto-turn-limits",
  "serde",
  "serde_json",
  "sha2",
@@ -2000,6 +2001,7 @@ dependencies = [
  "otto-storage",
  "otto-subagent",
  "otto-tool",
+ "otto-turn-limits",
  "otto-usage",
  "otto-workspace",
  "reqwest",
@@ -2028,6 +2030,7 @@ dependencies = [
  "otto-process",
  "otto-session",
  "otto-storage",
+ "otto-turn-limits",
  "serde",
  "serde_json",
  "sha2",
@@ -2107,6 +2110,7 @@ version = "0.5.0"
 dependencies = [
  "otto-core",
  "otto-model-catalog",
+ "otto-turn-limits",
  "regex",
  "serde",
  "serde_json",
@@ -2527,6 +2531,7 @@ dependencies = [
  "otto-session",
  "otto-storage",
  "otto-tool",
+ "otto-turn-limits",
  "otto-usage",
  "otto-workspace",
  "serde",
@@ -2573,6 +2578,14 @@ dependencies = [
  "tokio",
  "tokio-util",
  "url",
+]
+
+[[package]]
+name = "otto-turn-limits"
+version = "0.5.0"
+dependencies = [
+ "otto-core",
+ "serde_json",
 ]
 
 [[package]]

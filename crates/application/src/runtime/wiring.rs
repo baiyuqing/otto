@@ -26,9 +26,9 @@ use otto_config::agents::AgentsRuntime;
 use otto_config::memory::MemoryRuntime;
 use otto_config::{McpAuth, McpTransport, Runtime, resolve_agents, resolve_skills};
 use otto_core::model::ToolDefinition;
-use otto_core::progress::ProgressPolicy;
 use otto_redact::redactor::Redactor;
 use otto_redact::safetext::dynamic_redaction_marker;
+use otto_turn_limits::progress::ProgressPolicy;
 use tokio_util::sync::CancellationToken;
 
 use super::builder::{BuildError, Builder, ProviderClient, SharedSession};

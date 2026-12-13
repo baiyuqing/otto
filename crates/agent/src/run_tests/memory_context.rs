@@ -206,7 +206,7 @@ async fn recall_runs_once_across_the_tool_loop() {
         },
     );
     use crate::memory::live::RecallOutcome;
-    use otto_core::budget::BudgetScope;
+    use otto_turn_limits::budget::BudgetScope;
 
     let mut views = Vec::new();
     agent

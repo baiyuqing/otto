@@ -18,7 +18,7 @@ use otto_core::model::zero_time;
 use otto_core::provider::ProviderError;
 
 use super::{AgentError, CompactionSettings};
-use otto_core::progress::ProgressGuard;
+use otto_turn_limits::progress::ProgressGuard;
 
 /// Proactive compaction failed, but the request still fits under the hard
 /// input limit, so the turn continues uncompacted.

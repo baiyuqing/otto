@@ -1,6 +1,6 @@
 //! Resolution of the `[agent.budget]` per-turn limits.
 
-use otto_core::budget::{
+use otto_turn_limits::budget::{
     BudgetPolicy, DEFAULT_MAX_DURATION_SECS, DEFAULT_MAX_STEPS, DEFAULT_MAX_TOKENS, Limit,
 };
 

@@ -7,7 +7,9 @@
 
 use std::sync::{Mutex, PoisonError};
 
-use super::{BudgetPolicy, Exceeded, RootBudget, SharedClock, TurnBudget};
+use otto_core::budget::Exceeded;
+
+use super::{BudgetPolicy, RootBudget, SharedClock, TurnBudget};
 
 /// Whether the report of a withheld wake still has to be written. One report
 /// is written for each root, not for each skipped attempt.

@@ -113,6 +113,7 @@ fn release_version_is_consistent_across_files() {
         "otto-workspace",
         "otto-redact",
         "otto-model-catalog",
+        "otto-turn-limits",
         "otto-sandbox",
         "otto-provider",
         "otto-http-transport",

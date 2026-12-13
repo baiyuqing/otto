@@ -336,8 +336,8 @@ pub fn test_config(
         workspace_path: std::path::PathBuf::new(),
         workspace: None,
         child_mailbox: None,
-        budget: Arc::new(otto_core::budget::SessionBudgetCell::new(
-            otto_core::budget::untimed(),
+        budget: Arc::new(otto_turn_limits::budget::SessionBudgetCell::new(
+            otto_turn_limits::budget::untimed(),
         )),
     }
 }

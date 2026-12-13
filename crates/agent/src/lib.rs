@@ -93,10 +93,10 @@ use otto_core::session::turn::{
 use otto_core::tool::{ToolCall, ToolExecution, ToolExecutor, ToolResult};
 
 use memory::{DEFAULT_RECALL_LIMIT, DEFAULT_RECALL_TOKEN_BUDGET, MemoryRecall};
-use otto_core::budget::{BudgetPolicy, BudgetScope, TurnBudget};
 use otto_core::mailbox::{InMemoryMailbox, Mailbox};
-use otto_core::progress::{ProgressGuard, ProgressPolicy};
 use otto_redact::redactor::Redactor;
+use otto_turn_limits::budget::{BudgetPolicy, BudgetScope, TurnBudget};
+use otto_turn_limits::progress::{ProgressGuard, ProgressPolicy};
 use overflow::{
     AUTOMATIC_COMPACTION_ATTEMPT_USED_MESSAGE, AUTOMATIC_COMPACTION_HARD_FAILURE_MESSAGE,
     AUTOMATIC_COMPACTION_STILL_TOO_LARGE_MESSAGE, AUTOMATIC_COMPACTION_WARNING_MESSAGE,

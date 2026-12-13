@@ -2,11 +2,12 @@
 //! wake is held, with an injected clock.
 
 use super::*;
-use otto_core::budget::{BudgetKind, BudgetPolicy, Limit, ManualClock};
+use otto_core::budget::BudgetKind;
 use otto_core::model::Usage;
 use otto_subagent::doubles::{
     FakeProvider, RouteStep, assistant_text, assistant_tool_call, match_any,
 };
+use otto_turn_limits::budget::{BudgetPolicy, Limit, ManualClock};
 use std::time::Duration;
 
 const APPROVAL_CALL: &str = r#"{"command":"git push","sandbox_permissions":"require_escalated"}"#;

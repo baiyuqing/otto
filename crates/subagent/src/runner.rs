@@ -47,18 +47,18 @@ use std::time::Duration;
 
 use chrono::{DateTime, Utc};
 use otto_agent::{Agent, CompactionSettings, Event, EventSink, Options};
-use otto_core::budget::BudgetScope;
 use otto_core::inbox::{Inbox, Notification, NotificationKind};
 use otto_core::mailbox::Mailbox;
 use otto_core::model::{Message, OperationStopReason, Role, ToolDefinition};
 use otto_core::operation::OperationControl;
-use otto_core::progress::ProgressPolicy;
 use otto_core::provider::{
     Provider, ProviderError, ProviderSettlement, Request, RequestSizer, StreamSink,
 };
 use otto_core::session::{MemorySession, Session};
 use otto_core::tool::{ToolCall, ToolExecution, ToolExecutor, ToolResult};
 use otto_redact::redactor::Redactor;
+use otto_turn_limits::budget::BudgetScope;
+use otto_turn_limits::progress::ProgressPolicy;
 use serde::{Deserialize, Serialize};
 use serde_json::value::RawValue;
 use tokio::sync::Semaphore;
@@ -143,7 +143,7 @@ pub struct OptionsTemplate {
     pub progress: ProgressPolicy,
     /// The parent's budget policy. A child shares the token budget of the root
     /// turn that started it and counts its own steps under this policy.
-    pub budget: otto_core::budget::BudgetPolicy,
+    pub budget: otto_turn_limits::budget::BudgetPolicy,
     pub request_sizer: Option<Arc<dyn RequestSizer + Send + Sync>>,
     pub provider_timeout: Option<Duration>,
     pub cancellation_grace: Duration,
@@ -167,7 +167,7 @@ impl Default for OptionsTemplate {
             thinking: String::new(),
             compaction: CompactionSettings::default(),
             progress: ProgressPolicy::default(),
-            budget: otto_core::budget::BudgetPolicy::default(),
+            budget: otto_turn_limits::budget::BudgetPolicy::default(),
             request_sizer: None,
             provider_timeout: None,
             cancellation_grace: Duration::from_secs(5),
@@ -255,7 +255,7 @@ pub struct Config {
     pub child_mailbox: Option<ChildMailbox>,
     /// The session's root budget. A child captures the root current when it
     /// starts and every turn of that child charges its tokens.
-    pub budget: Arc<otto_core::budget::SessionBudgetCell>,
+    pub budget: Arc<otto_turn_limits::budget::SessionBudgetCell>,
 }
 
 /// One delegation request.
@@ -299,7 +299,7 @@ struct ChildRun {
     task_id: String,
     prompt: String,
     /// The tokens this child shares with the root turn that started it.
-    budget: otto_core::budget::RootBudget,
+    budget: otto_turn_limits::budget::RootBudget,
     child: Agent<SharedProvider, ChildTools, SharedTranscript>,
     transcript: Transcript,
     snapshot: Vec<Message>,
@@ -466,7 +466,7 @@ impl Runner {
     }
 
     /// The root budget a child started now shares: the session's current root.
-    fn session_root(&self) -> otto_core::budget::RootBudget {
+    fn session_root(&self) -> otto_turn_limits::budget::RootBudget {
         self.config
             .budget
             .current_root(super::new_budget_id, self.config.template.budget)

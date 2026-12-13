@@ -16,7 +16,7 @@ The crate depends on `otto-core` and `otto-redact` (the `Redactor` and the tool-
 | `steering`, `goals`, `hooks`, `oneshot`, `capabilities`, `image_input`, `sent_request`, `tool_result_usage` | Mid-turn guidance, goal handling, hook ports and one-shot requests |
 | `run_tests`, `tests` | Loop tests that drive an `Agent` with scripted providers, tools and sessions |
 
-Values the loop shares with the session, config and mailbox contracts are in `otto-core` instead: `agent_error::AgentError`, `budget`, `progress` and `inbox`. The `Redactor` is in [`otto-redact`](../redact/README.md).
+Values the loop shares with the session, config and mailbox contracts are in `otto-core` instead: `agent_error::AgentError`, the `Exceeded` and `Stall` outcomes, `inbox` and the other contracts. The budget accounting and the progress guard are in [`otto-turn-limits`](../turn-limits/README.md). The `Redactor` is in [`otto-redact`](../redact/README.md).
 
 ## Example
 

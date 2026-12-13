@@ -1,9 +1,10 @@
 //! The turn budget across approval continuations, wake turns and follow-ups.
 
 use super::*;
-use otto_core::budget::{BudgetKind, BudgetPolicy, Limit};
+use otto_core::budget::BudgetKind;
 use otto_core::model::Usage;
 use otto_subagent::doubles::{FakeProvider, assistant_text, assistant_tool_call, match_any};
+use otto_turn_limits::budget::{BudgetPolicy, Limit};
 
 fn policy(max_tokens: u64, max_steps: u64) -> BudgetPolicy {
     BudgetPolicy {

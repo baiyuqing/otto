@@ -18,6 +18,7 @@ test-support = ["dep:futures-util"]
 otto-agent.workspace = true
 otto-approval.workspace = true
 otto-core.workspace = true
+otto-turn-limits.workspace = true
 otto-redact.workspace = true
 otto-deadline.workspace = true
 otto-extension.workspace = true

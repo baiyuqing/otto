@@ -663,7 +663,7 @@ impl<P: Provider, T: ToolExecutor, S: Session> Agent<P, T, S> {
         self.fail(emit, error)
     }
 
-    fn with_budget<R>(&self, f: impl FnOnce(&otto_core::budget::TurnBudget) -> R) -> R {
+    fn with_budget<R>(&self, f: impl FnOnce(&otto_turn_limits::budget::TurnBudget) -> R) -> R {
         f(&self
             .budget
             .lock()
@@ -671,7 +671,7 @@ impl<P: Provider, T: ToolExecutor, S: Session> Agent<P, T, S> {
     }
 
     /// Starts the budget of a run or a manual compaction from its scope.
-    pub(super) fn begin_budget(&self, scope: otto_core::budget::BudgetScope) {
+    pub(super) fn begin_budget(&self, scope: otto_turn_limits::budget::BudgetScope) {
         *self
             .budget
             .lock()
@@ -679,8 +679,8 @@ impl<P: Provider, T: ToolExecutor, S: Session> Agent<P, T, S> {
     }
 
     /// Starts the holder that counts the run in progress on the root's
-    /// active-time clock; see [`otto_core::budget::Holder`].
-    pub(super) fn enter_holder(&self) -> otto_core::budget::Holder {
+    /// active-time clock; see [`otto_turn_limits::budget::Holder`].
+    pub(super) fn enter_holder(&self) -> otto_turn_limits::budget::Holder {
         self.with_budget(|budget| budget.root().enter())
     }
 

@@ -1,7 +1,7 @@
 //! Phases of an input pinned above the composer: queued, sending, uncertain
 //! and delivered.
 use super::*;
-use otto_core::wire::events::{USER_MESSAGE, WireEvent};
+use otto_serve_protocol::events::{USER_MESSAGE, WireEvent};
 
 async fn local() -> (tempfile::TempDir, tempfile::TempDir, Arc<Controller>, App) {
     let workspace = tempfile::tempdir().unwrap();

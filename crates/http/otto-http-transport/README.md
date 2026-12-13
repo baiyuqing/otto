@@ -12,7 +12,7 @@
 
 - Dependencies are `reqwest` and `tokio-rustls` only, no workspace crate. The crate holds no provider, MCP or `otto serve` concept.
 - `otto-http-server` calls `tls_provider::install` to take the same crypto provider for its TLS listener (`src/tls.rs`). That is its only use of this crate. The listener, certificates and routes stay in `otto-http-server`.
-- The `otto serve` frame format (`otto_core::wire::sse`) is a separate encoder and parser and does not live here.
+- The `otto serve` frame format (`otto_serve_protocol::sse`) is a separate encoder and parser and does not live here.
 
 ## Trace a change
 

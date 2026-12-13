@@ -4,8 +4,8 @@
 use serde::{Deserialize, Serialize};
 use serde_json::value::RawValue;
 
-use crate::agent::events::{CompactionPlan, CompactionResult, Event};
-use crate::model::{EffectCertainty, OperationDisposition, OperationStopReason, Usage};
+use otto_core::agent::events::{CompactionPlan, CompactionResult, Event};
+use otto_core::model::{EffectCertainty, OperationDisposition, OperationStopReason, Usage};
 
 fn is_empty(value: &str) -> bool {
     value.is_empty()
@@ -107,7 +107,7 @@ pub struct WireRetry {
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 pub struct WireEvent {
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub approval: Option<crate::approval::Request>,
+    pub approval: Option<otto_core::approval::Request>,
     #[serde(rename = "type")]
     pub event_type: String,
     #[serde(default, skip_serializing_if = "is_empty")]
@@ -143,7 +143,7 @@ pub struct WireEvent {
     /// `plan_updated`: the whole session plan, empty when it was cleared.
     /// Named `steps` because `plan` is the compaction plan.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub steps: Option<Vec<crate::session::PlanStep>>,
+    pub steps: Option<Vec<otto_core::session::PlanStep>>,
     #[serde(default, skip_serializing_if = "is_empty")]
     pub error: String,
     /// `user_message`: an image was attached. The image data is not repeated.
@@ -152,7 +152,7 @@ pub struct WireEvent {
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub input_id: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub input_provenance: Option<crate::model::InputProvenance>,
+    pub input_provenance: Option<otto_core::model::InputProvenance>,
     /// `turn_end`: `ok`, `error`, `canceled` or `interrupted`.
     #[serde(default, skip_serializing_if = "is_empty")]
     pub status: String,
@@ -316,7 +316,7 @@ pub fn to_wire(event: &Event) -> WireEvent {
             wire.cached_input_tokens_present = (*present).then_some(*cached_input_tokens_present);
         }
         Event::Notification {
-            kind: Some(crate::inbox::NotificationKind::UserMessage),
+            kind: Some(otto_core::inbox::NotificationKind::UserMessage),
             text,
             input_id,
             input_provenance,
@@ -419,9 +419,9 @@ pub fn to_wire_plan(plan: &CompactionPlan) -> WirePlan {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::agent::events::{ApiStatus, CompactionMode, CompactionReason};
-    use crate::model::{EffectCertainty, OperationDisposition, OperationId, OperationOutcome};
-    use crate::tool::ToolResult;
+    use otto_core::agent::events::{ApiStatus, CompactionMode, CompactionReason};
+    use otto_core::model::{EffectCertainty, OperationDisposition, OperationId, OperationOutcome};
+    use otto_core::tool::ToolResult;
 
     fn operation_id() -> OperationId {
         OperationId::new("op_test").expect("operation id")
@@ -523,7 +523,7 @@ mod tests {
             json(&Event::Notification {
                 input_id: String::new(),
                 input_provenance: None,
-                kind: Some(crate::inbox::NotificationKind::UserMessage),
+                kind: Some(otto_core::inbox::NotificationKind::UserMessage),
                 task_id: String::new(),
                 text: "我发的 queued input 又看不到了".into(),
                 usage: Usage::default(),
@@ -665,7 +665,7 @@ mod tests {
         assert_eq!(
             json(&Event::ProviderApiCall {
                 operation_id: operation_id(),
-                kind: crate::agent::ProviderOperationKind::Ordinary,
+                kind: otto_core::agent::ProviderOperationKind::Ordinary,
                 provider: "openai-compatible".into(),
                 model: "gpt".into(),
                 duration: std::time::Duration::from_millis(5),

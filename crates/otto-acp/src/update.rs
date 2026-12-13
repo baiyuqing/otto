@@ -12,7 +12,7 @@ use agent_client_protocol_schema::v1::{
 use otto_core::agent::Event;
 use otto_core::model::{BlockType, Message, OperationDisposition, Role};
 use otto_core::session::{PlanStatus, PlanStep};
-use otto_core::wire::events::{WireEvent, to_wire};
+use otto_serve_protocol::events::{WireEvent, to_wire};
 use serde_json::Value;
 
 /// The ACP tool kind of an otto tool name.
@@ -107,7 +107,7 @@ pub fn event_update(event: &WireEvent) -> Option<SessionUpdate> {
             Some(SessionUpdate::AgentMessageChunk(ContentChunk::new(
                 text_block(&format!(
                     "\n\n[{}]\n\n",
-                    otto_core::wire::transcript::INTERRUPTED_OUTPUT_NOTICE
+                    otto_serve_protocol::transcript::INTERRUPTED_OUTPUT_NOTICE
                 )),
             )))
         }
@@ -398,7 +398,7 @@ mod tests {
     #[test]
     fn stopped_operations_are_failed_live_and_after_history_replay() {
         use otto_core::model::ToolResultMetadata;
-        use otto_core::wire::events::WireToolResult;
+        use otto_serve_protocol::events::WireToolResult;
 
         for disposition in [
             OperationDisposition::Cancelled,

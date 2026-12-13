@@ -47,7 +47,7 @@ impl FrameGate {
 }
 
 /// Waits for a paced frame only while one is pending.
-pub(super) fn wire_redraw(event: &otto_core::wire::events::WireEvent) -> Redraw {
+pub(super) fn wire_redraw(event: &otto_serve_protocol::events::WireEvent) -> Redraw {
     match event.event_type.as_str() {
         "text_delta" | "reasoning_delta" => Redraw::Paced,
         _ => Redraw::Immediate,
@@ -87,7 +87,7 @@ mod tests {
 
     #[test]
     fn wire_events_pace_only_streamed_content() {
-        let mut event = otto_core::wire::events::WireEvent {
+        let mut event = otto_serve_protocol::events::WireEvent {
             event_type: "text_delta".into(),
             ..Default::default()
         };

@@ -48,7 +48,7 @@ use agent_client_protocol_schema::v1::{
 };
 use otto_core::config::resolve::Runtime;
 use otto_core::model::Message;
-use otto_core::wire::events::to_wire_compaction;
+use otto_serve_protocol::events::to_wire_compaction;
 use serde::Deserialize;
 use serde_json::{Value, json};
 use tokio::sync::{Notify, mpsc, oneshot};

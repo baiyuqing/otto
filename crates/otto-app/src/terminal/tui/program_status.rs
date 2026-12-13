@@ -1,7 +1,7 @@
 //! OSC 7501 presentation state, owned by the interactive terminal UI only.
 use crate::terminal::osc7501::{Completion, State};
 use base64::{Engine as _, engine::general_purpose::STANDARD as BASE64};
-use otto_core::wire::events::{APPROVAL_DECIDED, APPROVAL_REQUESTED, WireEvent};
+use otto_serve_protocol::events::{APPROVAL_DECIDED, APPROVAL_REQUESTED, WireEvent};
 use std::{
     collections::BTreeSet,
     io::{self, IsTerminal, Write},

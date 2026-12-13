@@ -49,7 +49,7 @@ use crossterm::event::{
 };
 use otto_core::agent::Event;
 use otto_core::agent_error::AgentError;
-use otto_core::wire::events::{WireEvent, to_wire, to_wire_compaction};
+use otto_serve_protocol::events::{WireEvent, to_wire, to_wire_compaction};
 use ratatui::Terminal;
 use ratatui::backend::Backend;
 use tokio::sync::mpsc;

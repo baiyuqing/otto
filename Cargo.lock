@@ -1937,6 +1937,7 @@ dependencies = [
  "otto-http-server",
  "otto-log",
  "otto-runtime",
+ "otto-serve-protocol",
  "otto-session",
  "serde",
  "serde_json",
@@ -1972,6 +1973,7 @@ dependencies = [
  "otto-log",
  "otto-process",
  "otto-runtime",
+ "otto-serve-protocol",
  "otto-session",
  "otto-storage",
  "pulldown-cmark",
@@ -2051,6 +2053,7 @@ dependencies = [
  "otto-core",
  "otto-http-transport",
  "otto-runtime",
+ "otto-serve-protocol",
  "otto-session",
  "reqwest",
  "serde",
@@ -2076,6 +2079,7 @@ dependencies = [
  "otto-log",
  "otto-process",
  "otto-runtime",
+ "otto-serve-protocol",
  "otto-session",
  "rcgen",
  "serde",
@@ -2143,6 +2147,7 @@ dependencies = [
  "otto-log",
  "otto-process",
  "otto-runtime",
+ "otto-serve-protocol",
  "otto-session",
  "otto-storage",
  "regex",
@@ -2161,6 +2166,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "otto-serve-protocol"
+version = "0.5.0"
+dependencies = [
+ "otto-core",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "otto-session"
 version = "0.5.0"
 dependencies = [
@@ -2176,6 +2190,7 @@ dependencies = [
  "otto-faults",
  "otto-fs",
  "otto-process",
+ "otto-serve-protocol",
  "serde",
  "serde_json",
  "sha2",

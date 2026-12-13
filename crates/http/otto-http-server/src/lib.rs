@@ -71,13 +71,12 @@ use axum::routing::post;
 use otto_core::agent::Event;
 use otto_core::model::{Block, MAX_IMAGE_BYTES, Message, Usage};
 use otto_core::session::ListResult;
-use otto_core::wire::sse::format_frame;
+use otto_serve_protocol::sse::format_frame;
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use tokio::sync::watch;
 use tokio_util::sync::CancellationToken;
 
-use otto_core::wire::events::WireEvent;
 pub use otto_log::Logger;
 pub(crate) use otto_log::request_id;
 use otto_runtime::app::{self, ApprovalDecision, ApprovalRequest, Channel, Controller, Step, Stop};
@@ -85,6 +84,7 @@ use otto_runtime::runtime::task_control::DUPLICATE_INPUT;
 use otto_runtime::sandbox::info::SandboxInfo;
 #[cfg(test)]
 use otto_runtime::sandbox::info::{SandboxMode, SandboxNetwork, SandboxReason};
+use otto_serve_protocol::events::WireEvent;
 use turn::{
     EventPage, LoggedTurn, TRIGGER_RECOVERY, TRIGGER_TASK, TRIGGER_USER, Turn, TurnOutcome,
 };

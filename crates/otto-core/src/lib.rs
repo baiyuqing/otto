@@ -29,4 +29,3 @@ pub mod redactor;
 pub mod safetext;
 pub mod session;
 pub mod tool;
-pub mod wire;

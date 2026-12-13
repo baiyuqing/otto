@@ -1,11 +1,11 @@
 use std::os::unix::fs::symlink;
 
-use otto_core::wire::events::TURN_END_INTERRUPTED;
+use otto_serve_protocol::events::TURN_END_INTERRUPTED;
 
 use super::*;
 
 fn interrupted() -> Vec<u8> {
-    serde_json::to_vec(&otto_core::wire::events::WireEvent::turn_end(
+    serde_json::to_vec(&otto_serve_protocol::events::WireEvent::turn_end(
         TURN_END_INTERRUPTED,
         "",
     ))

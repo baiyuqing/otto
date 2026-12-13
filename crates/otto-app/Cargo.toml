@@ -23,6 +23,7 @@ doc = false
 nix.workspace = true
 otto-runtime.workspace = true
 otto-core.workspace = true
+otto-serve-protocol.workspace = true
 otto-herdr.workspace = true
 otto-log.workspace = true
 otto-fs.workspace = true

@@ -507,7 +507,7 @@ fn plan_line_shows_the_session_plan_and_events_update_it() {
     let remote = Arc::new(Remote::offline(Vec::new()));
     let backend = Backend::Attach(&remote);
     let mut app = crate::terminal::tui::app::App::with_catalog(&backend, Catalog::default());
-    app.apply_event(&otto_core::wire::events::to_wire(
+    app.apply_event(&otto_serve_protocol::events::to_wire(
         &otto_core::agent::Event::PlanUpdated {
             steps: vec![
                 PlanStep {
@@ -526,7 +526,7 @@ fn plan_line_shows_the_session_plan_and_events_update_it() {
         Some("Plan 1/2 · write")
     );
 
-    app.apply_event(&otto_core::wire::events::to_wire(
+    app.apply_event(&otto_serve_protocol::events::to_wire(
         &otto_core::agent::Event::PlanUpdated { steps: Vec::new() },
     ));
     assert_eq!(plan_line(&app.info.plan), None);

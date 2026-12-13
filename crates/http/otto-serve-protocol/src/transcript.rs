@@ -7,9 +7,9 @@
 use serde::{Deserialize, Serialize};
 use serde_json::value::RawValue;
 
-use crate::model::{EffectCertainty, OperationDisposition, OperationStopReason};
+use otto_core::model::{EffectCertainty, OperationDisposition, OperationStopReason};
 
-use super::events::WireEvent;
+use crate::events::WireEvent;
 
 /// One rendered transcript entry.
 ///
@@ -114,7 +114,7 @@ pub struct HistoryBlock {
 
 fn message_created_at(message: &HistoryMessage) -> String {
     let created_at = message.created_at.trim();
-    if created_at.is_empty() || created_at == crate::model::zero_time().to_rfc3339() {
+    if created_at.is_empty() || created_at == otto_core::model::zero_time().to_rfc3339() {
         String::new()
     } else {
         created_at.to_string()
@@ -600,7 +600,7 @@ pub fn reduce(items: &[Item], event: &WireEvent) -> Vec<Item> {
                 .decision
                 .as_ref()
                 .is_some_and(|d| d.transport == "auto-mode");
-            let text = if request.state == crate::approval::State::Pending {
+            let text = if request.state == otto_core::approval::State::Pending {
                 format!(
                     "Approval requested: {} ({})\n{}\nReason: {}",
                     request.title, request.id, request.subject.details, request.reason

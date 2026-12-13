@@ -11,6 +11,7 @@ members = [
     "crates/otto-faults",
     "crates/storage/otto-session",
     "crates/otto-runtime",
+    "crates/http/otto-serve-protocol",
     "crates/http/otto-http-client",
     "crates/http/otto-http-server",
     "crates/otto-acp",
@@ -110,6 +111,7 @@ otto-log = { path = "crates/otto-log" }
 otto-faults = { path = "crates/otto-faults" }
 otto-session = { path = "crates/storage/otto-session" }
 otto-runtime = { path = "crates/otto-runtime" }
+otto-serve-protocol = { path = "crates/http/otto-serve-protocol" }
 otto-http-client = { path = "crates/http/otto-http-client" }
 otto-http-server = { path = "crates/http/otto-http-server" }
 otto-acp = { path = "crates/otto-acp" }

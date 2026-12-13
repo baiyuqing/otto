@@ -8,8 +8,8 @@
 
 use std::io::SeekFrom;
 
-use otto_core::wire::events::{TURN_END_INTERRUPTED, WireEvent};
 use otto_fs::files::{FileRoot, JournalFile, JournalOpen};
+use otto_serve_protocol::events::{TURN_END_INTERRUPTED, WireEvent};
 
 use super::error::EventLogError;
 use super::scan::{complete_end, is_turn_end};

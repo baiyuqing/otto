@@ -33,7 +33,7 @@ use std::path::Path;
 
 use otto_core::agent::context_report::ContextReport;
 use otto_core::model::{Block, Message, Usage};
-use otto_core::wire::events::{WireCompaction, WireEvent};
+use otto_serve_protocol::events::{WireCompaction, WireEvent};
 use reqwest::header::CONTENT_TYPE;
 use serde::Deserialize;
 use serde_json::{Value, json};

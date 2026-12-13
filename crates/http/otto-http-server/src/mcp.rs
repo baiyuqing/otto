@@ -11,7 +11,7 @@ use axum::response::Response;
 use serde::Serialize;
 
 use super::{Server, json_response, not_found};
-use otto_core::wire::mcp::McpServer;
+use otto_serve_protocol::mcp::McpServer;
 
 #[derive(Debug, Serialize)]
 struct McpServerList {

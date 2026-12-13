@@ -11,7 +11,7 @@ use axum::extract::{Path, State};
 use axum::http::StatusCode;
 use axum::response::Response;
 use otto_core::agent_error::AgentError;
-use otto_core::wire::events::to_wire_compaction;
+use otto_serve_protocol::events::to_wire_compaction;
 use serde::Deserialize;
 
 use super::{Server, bad_request, error_response, json_response, not_found, turn_active};

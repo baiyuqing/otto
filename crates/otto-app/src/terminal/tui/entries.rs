@@ -1,7 +1,7 @@
 //! The transcript reducer: turns session history into renderable entries.
 //!
 //! It operates on the native `otto_core::model::{Message, Block}` types rather
-//! than the JSON-wire transcript in `otto_core::wire`, because that is what
+//! than the JSON-wire transcript in `otto_serve_protocol`, because that is what
 //! `Controller::history()` returns and what a live turn's `Event` stream
 //! describes incrementally.
 //!
@@ -98,7 +98,7 @@ impl Entry {
 #[cfg(test)]
 pub(crate) fn reduce_tool_event(
     entries: &mut Vec<Entry>,
-    event: &otto_core::wire::events::WireEvent,
+    event: &otto_serve_protocol::events::WireEvent,
 ) {
     reduce_tool_event_at(entries, event, Some(Instant::now()));
 }
@@ -107,7 +107,7 @@ pub(crate) fn reduce_tool_event(
 /// delivery intervals cannot establish tool execution duration.
 pub(crate) fn reduce_tool_event_at(
     entries: &mut Vec<Entry>,
-    event: &otto_core::wire::events::WireEvent,
+    event: &otto_serve_protocol::events::WireEvent,
     now: Option<Instant>,
 ) {
     if event.operation_id.is_empty() {

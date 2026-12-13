@@ -1,7 +1,7 @@
 //! Session MCP server status call.
 
 use super::*;
-use otto_core::wire::mcp::McpServer;
+use otto_serve_protocol::mcp::McpServer;
 
 impl Client {
     /// `GET /v1/sessions/{id}/mcp`: the configured MCP servers and states.

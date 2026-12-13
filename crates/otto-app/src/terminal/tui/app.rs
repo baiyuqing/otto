@@ -15,14 +15,14 @@ use interaction::composer::{Composer, Edit};
 use otto_core::{
     model::{Message, Usage},
     tool::ToolResult,
-    wire::{
-        events::{APPROVAL_DECIDED, APPROVAL_REQUESTED, USER_MESSAGE, WireEvent},
-        transcript,
-    },
 };
 use otto_runtime::{
     app::{Controller, Info},
     subagent::tasks::Task,
+};
+use otto_serve_protocol::{
+    events::{APPROVAL_DECIDED, APPROVAL_REQUESTED, USER_MESSAGE, WireEvent},
+    transcript,
 };
 use std::{
     collections::{HashMap, HashSet, VecDeque},
@@ -403,7 +403,7 @@ fn operation_receipt(reply: &Reply) -> Option<OperationReceipt> {
         _ => None,
     }
 }
-pub(crate) fn compaction_line(result: &otto_core::wire::events::WireCompaction) -> String {
+pub(crate) fn compaction_line(result: &otto_serve_protocol::events::WireCompaction) -> String {
     if result.noop {
         return "[context] no-op".into();
     }

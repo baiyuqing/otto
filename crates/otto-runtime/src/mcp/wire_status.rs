@@ -2,7 +2,7 @@
 //! record [`McpServer`]. The server converts status to wire; the attached TUI
 //! converts wire back to status.
 
-use otto_core::wire::mcp::McpServer;
+use otto_serve_protocol::mcp::McpServer;
 
 use super::{Era, MODERN_VERSION, ServerState, ServerStatus};
 

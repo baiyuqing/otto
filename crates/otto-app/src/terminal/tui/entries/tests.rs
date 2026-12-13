@@ -259,7 +259,7 @@ fn usage_accumulates_across_messages_and_ignores_missing_usage() {
 }
 #[test]
 fn execution_clock_updates_freezes_and_preserves_identity_on_replay() {
-    use otto_core::wire::events::{WireEvent, WireToolResult};
+    use otto_serve_protocol::events::{WireEvent, WireToolResult};
     let start = Instant::now();
     for disposition in [
         OperationDisposition::Succeeded,
@@ -318,7 +318,7 @@ fn execution_clock_updates_freezes_and_preserves_identity_on_replay() {
 
 #[test]
 fn replay_and_unmatched_finish_do_not_invent_execution_time() {
-    use otto_core::wire::events::{WireEvent, WireToolResult};
+    use otto_serve_protocol::events::{WireEvent, WireToolResult};
     let mut entries = Vec::new();
     let mut event = WireEvent {
         event_type: "tool_call_started".into(),
@@ -350,7 +350,7 @@ fn replay_and_unmatched_finish_do_not_invent_execution_time() {
 
 #[test]
 fn invocation_replay_dedupes_without_merging_identical_real_calls() {
-    use otto_core::wire::events::{WireEvent, WireToolResult};
+    use otto_serve_protocol::events::{WireEvent, WireToolResult};
     let mut entries = Vec::new();
     let mut event = WireEvent {
         event_type: "tool_call_started".into(),
@@ -358,7 +358,7 @@ fn invocation_replay_dedupes_without_merging_identical_real_calls() {
         tool_call_id: "reused-provider-id".into(),
         tool_name: "bash".into(),
         attempt: Some(1),
-        tool_args: otto_core::wire::events::tool_args_raw(r#"{"command":"echo same"}"#),
+        tool_args: otto_serve_protocol::events::tool_args_raw(r#"{"command":"echo same"}"#),
         ..WireEvent::default()
     };
     reduce_tool_event(&mut entries, &event);
@@ -415,7 +415,7 @@ fn running_history_identity_matches_live_replay() {
     }];
     let (mut entries, _) = entries_from_history(&history);
     assert_eq!(entries[0].id, "operation:op_running");
-    let event = otto_core::wire::events::WireEvent {
+    let event = otto_serve_protocol::events::WireEvent {
         event_type: "tool_call_started".into(),
         operation_id: "op_running".into(),
         tool_call_id: "c1".into(),

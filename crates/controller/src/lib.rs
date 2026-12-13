@@ -85,6 +85,7 @@ mod local_commands;
 pub mod management;
 pub mod task_control;
 pub mod turn_queue;
+pub mod turn_scheduler;
 
 mod encrypted_transcripts;
 mod inspection;
@@ -138,6 +139,10 @@ use otto_sandbox::control::SandboxControl;
 pub use steering::WithheldWake;
 pub(crate) use tasks::TaskView;
 pub use tasks::{Task, TaskStatus};
+pub use turn_scheduler::{
+    Claim, ClaimKind, ClaimRequest, Discard, Enqueued, JournalError, QueueRequest, Queued,
+    RunResult, RunningKind, RunningSnapshot, ScheduleError, Snapshot, TurnHost, TurnScheduler,
+};
 pub use wake::WakeOperation;
 
 pub(crate) const PERSISTENCE_DISABLED: &str = "session persistence is disabled";

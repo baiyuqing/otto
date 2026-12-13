@@ -21,6 +21,9 @@ pub struct WakeOperation<'a> {
     /// The session's root with a step counter for this wake turn, decided when
     /// the claim was made.
     budget: TurnBudget,
+    /// Whether this wake resumes the interrupted turn of the session, decided
+    /// when the claim was made.
+    resumes: bool,
 }
 
 impl<'a> WakeOperation<'a> {
@@ -29,11 +32,28 @@ impl<'a> WakeOperation<'a> {
         admission: Admission<'a>,
         budget: TurnBudget,
     ) -> Self {
+        // Decided before the turn runs: running it records a new turn. A wake
+        // inside `run_with_channel` already has a task that adopted the
+        // follow-ups and runs them itself.
+        let resumes = controller.resumable_interrupted_turn()
+            && controller
+                .runner()
+                .is_ok_and(|runner| !runner.task_control().is_active());
         Self {
             controller,
             admission: Some(admission),
             budget,
+            resumes,
         }
+    }
+
+    /// Whether this wake turn resumes a turn that process loss interrupted and
+    /// still has its automatic resume. It is false when the session's resumes
+    /// are used up, and when a task is already active and runs the follow-ups
+    /// itself. The value is fixed when the claim is made, and [`Self::run`]
+    /// uses the same value.
+    pub fn resumes_interrupted_turn(&self) -> bool {
+        self.resumes
     }
 
     /// The budget this wake turn runs under; an approval continuation of the
@@ -63,11 +83,7 @@ impl<'a> WakeOperation<'a> {
                 return Err(AgentError::Other(message));
             }
         };
-        // Decided before the turn runs: running it records a new turn. A wake
-        // inside `run_with_channel` already has a task that adopted the
-        // follow-ups and runs them itself.
-        let resumes =
-            self.controller.resumable_interrupted_turn() && !runner.task_control().is_active();
+        let resumes = self.resumes;
         let mut result = runner
             .run_with_system_context(
                 "",

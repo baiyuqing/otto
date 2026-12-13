@@ -79,3 +79,39 @@ async fn a_pending_notification_claims_a_wake_turn() {
     wake.cancel();
     controller.begin_operation().expect("admit");
 }
+
+/// A wake turn resumes an interrupted turn only while its automatic resume is
+/// unused, and the value is the one `run` uses.
+#[tokio::test]
+async fn a_wake_resumes_an_interrupted_turn_only_while_its_resume_is_unused() {
+    use otto_transcript::{Session, TURN_CUSTOM_TYPE, TurnRecord, TurnTrigger, encode_turn_record};
+
+    for (attempt, resumes) in [(1, true), (2, false)] {
+        let workspace = tempfile::tempdir().expect("workspace");
+        let sessions = tempfile::tempdir().expect("sessions");
+        let controller = controller(workspace.path(), sessions.path()).await;
+        let record = TurnRecord::started("t1", TurnTrigger::User, attempt, None);
+        controller
+            .current_session()
+            .append_custom(TURN_CUSTOM_TYPE, &encode_turn_record(&record))
+            .await
+            .expect("interrupted turn record");
+        controller
+            .notification_mailbox()
+            .expect("mailbox")
+            .push(otto_core::inbox::Notification {
+                text: "pending".to_string(),
+                ..otto_core::inbox::Notification::default()
+            });
+        let wake = controller.prepare_wake().expect("prepare").expect("wake");
+        assert_eq!(
+            wake.resumes_interrupted_turn(),
+            resumes,
+            "attempt {attempt}"
+        );
+        assert!(
+            controller.resumes_interrupted_turn(),
+            "the session was interrupted"
+        );
+    }
+}

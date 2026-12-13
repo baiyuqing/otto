@@ -130,7 +130,10 @@ impl<'key> Journal<'key> {
         let mut writer = make_writer()?;
         let header = writer.prepare_header()?;
         let len = header.as_bytes().len();
-        let tmp = format!("{}.enc.tmp", crate::random::random_id().map_err(access)?);
+        let tmp = format!(
+            "{}.enc.tmp",
+            crate::random::random_hex::<16>().map_err(access)?
+        );
         let mut file = root
             .open_journal(&tmp, JournalOpen::CreateNew)
             .map_err(access)?;

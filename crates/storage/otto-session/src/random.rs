@@ -13,8 +13,3 @@ pub(crate) fn random_bytes<const N: usize>() -> io::Result<[u8; N]> {
 pub(crate) fn random_hex<const N: usize>() -> io::Result<String> {
     Ok(hex::encode(random_bytes::<N>()?))
 }
-
-/// 16 random bytes, lowercase hex encoded.
-pub(crate) fn random_id() -> io::Result<String> {
-    random_hex::<16>()
-}

@@ -44,6 +44,7 @@ members = [
     "crates/http-client",
     "crates/http-server",
     "crates/acp",
+    "crates/tui",
     "crates/cli",
 ]
 
@@ -175,6 +176,7 @@ otto-transcript-view = { path = "crates/transcript-view" }
 otto-http-client = { path = "crates/http-client" }
 otto-http-server = { path = "crates/http-server" }
 otto-acp = { path = "crates/acp" }
+otto-tui = { path = "crates/tui" }
 
 # Release binary size. Measured 2026-10-25 on macOS arm64 with Rust 1.99.0:
 # the default release profile produced a 65,633,504-byte `otto` (52,751,472

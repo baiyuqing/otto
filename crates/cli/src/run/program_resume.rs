@@ -2,7 +2,7 @@
 
 use std::path::PathBuf;
 
-use crate::terminal::program_resume::{Launch, Program, ProgramResume};
+use otto_tui::program_resume::{Launch, Program, ProgramResume};
 
 /// The reporter for a local TUI or REPL, or a disabled one.
 ///

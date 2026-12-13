@@ -3,8 +3,8 @@
 //!
 //! The composition root lives here rather than in `main.rs` so the whole
 //! startup path is reachable from integration tests without spawning a process.
-//! The terminal frontend (`terminal::tui`, `terminal::cli::repl`,
-//! `terminal::cli::login`) lives in this crate under [`terminal`].
+//! The terminal frontend (`otto_tui::tui`, `otto_tui::cli::repl`,
+//! `otto_tui::cli::login`) lives in the `otto-tui` crate.
 
 pub mod acp;
 pub mod config_command;
@@ -19,7 +19,6 @@ pub mod serve;
 mod session_retention;
 pub mod setup;
 pub mod storage;
-pub mod terminal;
 pub mod terminate;
 pub mod trust;
 pub mod workspace_command;

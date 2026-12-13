@@ -46,13 +46,13 @@ pub(super) async fn run_attach(
         .await;
     }
     let start = if options.continue_last {
-        crate::terminal::tui::attach::Start::Continue
+        otto_tui::tui::attach::Start::Continue
     } else if !options.resume_path.is_empty() {
-        crate::terminal::tui::attach::Start::Resume(options.resume_path.clone())
+        otto_tui::tui::attach::Start::Resume(options.resume_path.clone())
     } else {
-        crate::terminal::tui::attach::Start::New
+        otto_tui::tui::attach::Start::New
     };
-    crate::terminal::tui::attach::run_with_observer_bindings(
+    otto_tui::tui::attach::run_with_observer_bindings(
         &socket,
         workspace_path,
         start,

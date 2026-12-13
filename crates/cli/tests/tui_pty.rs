@@ -39,7 +39,7 @@ use binary_harness::pty::{
 use otto_application::fixtures::scripted_provider;
 
 /// The end of the composer action hint while a turn runs (`composer_title` in
-/// `crates/cli/src/terminal/tui/render.rs`): "Enter no action · Esc cancels
+/// `crates/tui/src/tui/render.rs`): "Enter no action · Esc cancels
 /// turn". Match it on the parsed screen only. The terminal backend writes
 /// only the cells that changed, so the raw bytes of a busy frame drawn over
 /// an idle one hold fragments of the text separated by cursor movements.

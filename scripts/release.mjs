@@ -72,7 +72,7 @@ export const FILES = [
       'otto-file-tools', 'otto-shell-tool', 'otto-web-tools', 'otto-session-tools', 'otto-model-tools',
       'otto-fs', 'otto-process', 'otto-random', 'otto-workspace', 'otto-redact', 'otto-model-catalog', 'otto-turn-limits', 'otto-transcript', 'otto-events', 'otto-transcript-view', 'otto-sandbox',
       'otto-auth', 'otto-provider', 'otto-http-transport', 'otto-log', 'otto-herdr', 'otto-storage', 'otto-usage', 'otto-faults', 'otto-session',
-      'otto-http-client', 'otto-http-server', 'otto-acp', 'otto-cli',
+      'otto-http-client', 'otto-http-server', 'otto-acp', 'otto-tui', 'otto-cli',
     ], v),
   ],
 ];

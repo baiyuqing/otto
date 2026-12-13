@@ -23,7 +23,7 @@ const LIB_CRATES = [
   'delivery', 'schedule', 'subagent',
   'fs', 'process', 'random', 'workspace', 'redact', 'model-catalog', 'turn-limits', 'transcript', 'events', 'transcript-view', 'sandbox', 'auth', 'provider',
   'http-transport', 'log', 'herdr', 'storage', 'usage', 'faults',
-  'session', 'http-server', 'acp', 'cli',
+  'session', 'http-server', 'acp', 'tui', 'cli',
 ];
 const MODULE_PATH = new RegExp(`^crates/(?:${LIB_CRATES.join('|')})/src/([^/.]+)(?:/|\\.rs$)`);
 const TEST_PATH = new RegExp(`^crates/(?:${LIB_CRATES.join('|')})/tests/([^/]+)\\.rs$`);

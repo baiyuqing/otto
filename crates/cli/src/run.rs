@@ -13,7 +13,7 @@
 //! unported.
 //!
 //! The TUI (`--ui tui`, or `--ui auto` on a terminal) dispatches to
-//! [`crate::terminal::tui::run`].
+//! [`otto_tui::tui::run`].
 //!
 //! Safety: every diagnostic that could carry a host path, an environment name
 //! or a provider URL goes through the redaction boundary before it is written.
@@ -36,13 +36,13 @@ use super::flags::{CliOptions, ParseFailure, Parsed, parse_flags};
 use super::serve;
 use otto_application::app::{Controller, PROMPT_ACTIVE};
 
-use crate::terminal::cli::repl::{self, Repl};
 use otto_application::runtime::SESSION_OPERATION_UNAVAILABLE;
 use otto_application::runtime::boundary;
 use otto_application::runtime::builder::{Builder, RunnerBuild, SharedSession};
 use otto_application::runtime::startup::{
     self, EnvironmentLookup, capture_environment, environment_lookup, redact_with,
 };
+use otto_tui::cli::repl::{self, Repl};
 // Helpers other `cli` modules and `plugin` call through this path.
 pub(crate) use otto_application::runtime::startup::{
     config_environment, load_config_for, resolve_home, sandbox_provider_environment_names,

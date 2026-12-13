@@ -29,5 +29,5 @@ pub fn install() {
 
 fn cleanup(children: &Children) {
     children.kill_all_without_blocking();
-    crate::terminal::tui::reset_terminal_input_modes_after_panic();
+    otto_tui::tui::reset_terminal_input_modes_after_panic();
 }

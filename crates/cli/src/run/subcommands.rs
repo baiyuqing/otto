@@ -96,8 +96,7 @@ pub(super) async fn run_subcommand(
             Err(message) => return Some(fail(stderr, &message)),
         };
         return Some(
-            crate::terminal::cli::login::run_auth_command(args, stdout, stderr, &home, cancel)
-                .await,
+            otto_tui::cli::login::run_auth_command(args, stdout, stderr, &home, cancel).await,
         );
     }
     if let Some(first) = args.first()

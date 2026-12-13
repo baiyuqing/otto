@@ -20,15 +20,12 @@ path = "src/main.rs"
 doc = false
 
 [dependencies]
-nix.workspace = true
 otto-application.workspace = true
 otto-approval.workspace = true
 otto-tool.workspace = true
 otto-mcp.workspace = true
-otto-skill.workspace = true
 otto-memory.workspace = true
 otto-plugin.workspace = true
-otto-agent.workspace = true
 otto-config.workspace = true
 otto-config-store.workspace = true
 otto-core.workspace = true
@@ -36,14 +33,11 @@ otto-transcript.workspace = true
 otto-redact.workspace = true
 otto-delivery.workspace = true
 otto-schedule.workspace = true
-otto-events.workspace = true
-otto-transcript-view.workspace = true
 otto-herdr.workspace = true
 otto-log.workspace = true
 otto-fs.workspace = true
 otto-process.workspace = true
 otto-random.workspace = true
-hex.workspace = true
 otto-auth.workspace = true
 otto-sandbox.workspace = true
 otto-workspace.workspace = true
@@ -53,17 +47,13 @@ otto-usage.workspace = true
 zeroize.workspace = true
 otto-storage.workspace = true
 otto-http-server.workspace = true
-otto-http-client.workspace = true
 otto-acp.workspace = true
-otto-shell-tool.workspace = true
+otto-tui.workspace = true
 async-trait.workspace = true
-base64.workspace = true
 chrono = { workspace = true, features = ["clock", "std"] }
 libc.workspace = true
-regex.workspace = true
 serde.workspace = true
 serde_json.workspace = true
-sha2.workspace = true
 tempfile.workspace = true
 tokio = { workspace = true, features = ["rt-multi-thread", "macros", "process", "io-util", "time", "sync", "fs", "signal", "net"] }
 tokio-util.workspace = true
@@ -71,50 +61,21 @@ tokio-util.workspace = true
 # otto-core's parse-only feature set.
 toml = { workspace = true, features = ["display"] }
 url.workspace = true
-# The terminal frontend (`terminal`); only this crate uses them, so they are
-# not workspace dependencies.
-pulldown-cmark = { version = "=0.13.6", default-features = false }
-# `all-widgets`/`macros`/`underline-color` are dropped: this TUI uses only the
-# widgets ratatui-widgets ships unconditionally (Paragraph, Block, List,
-# Table, Scrollbar), not the calendar widget or the `layout!` macro.
-# `unstable-rendered-line-info` gives `Paragraph::line_count`, used to
-# auto-scroll the transcript to its last wrapped line;
-# safe to depend on here since the version is pinned exactly, so it cannot
-# change under us.
-ratatui = { version = "=0.30.2", default-features = false, features = ["crossterm", "unstable-rendered-line-info"] }
-crossterm = "=0.29.0"
-# The composer wraps and places its caret by display width (see
-# `terminal::tui::render::composer_lines`), and the PTY harness measures
-# rendered columns by display width. Already in the tree as ratatui's own
-# width source; depending on it directly keeps the two in agreement.
-unicode-width = "=0.2.3"
-# Only the explicit image attachment boundary uses these codecs. Disable the
-# default format/rayon set (including AVIF and native tooling).
-image = { version = "=0.25.10", default-features = false, features = ["png", "jpeg"] }
-
-[target.'cfg(target_os = "macos")'.dependencies]
-# Read native image pasteboard data, never text/URLs or NSImage file loading.
-# The objc2 bindings are MIT (AppKit also offers Apache-2.0/Zlib).
-objc2-app-kit = { version = "=0.3.2", default-features = false, features = ["std", "NSPasteboard"] }
-objc2-foundation = { version = "=0.3.2", default-features = false, features = ["std", "NSData"] }
-# macOS screenshots commonly expose TIFF instead of PNG.
-image = { version = "=0.25.10", default-features = false, features = ["tiff"] }
 
 [dev-dependencies]
 # `Service::with_flow` stubs the sign-in flow in the login tests.
 otto-auth = { workspace = true, features = ["test-support"] }
-# The scripted HTTP origin server for the binary tests.
-otto-faults.workspace = true
 otto-http-transport.workspace = true
-# `otto_application::faults` and `otto_application::fixtures` for the command,
-# terminal and binary tests.
+# `otto_application::faults` and `otto_application::fixtures` for the command
+# and binary tests.
 otto-application = { workspace = true, features = ["fault-injection", "test-support"] }
 # The plugin command tests build plugin packages with `plugin_package::Fixture`.
 otto-plugin = { workspace = true, features = ["test-support"] }
 otto-web-tools.workspace = true
-# The attach-mode terminal tests call an in-process router.
-axum.workspace = true
-tower.workspace = true
+# The PTY harness in tests/binary_harness measures rendered columns by display
+# width.
+unicode-width = "=0.2.3"
+base64.workspace = true
 # `pty` for the TUI's PTY smoke test (tests/tui_pty.rs).
 nix = { workspace = true, features = ["term"] }
 # `start_paused` drives the bash timeout deterministically without real waits.

@@ -127,7 +127,7 @@ pub(super) async fn run(
             console.with_program_resume(resume).run(stdin, cancel).await
         }
         Frontend::Tui => {
-            crate::terminal::tui::run_with_observer_bindings(
+            otto_tui::tui::run_with_observer_bindings(
                 &controller,
                 cancel,
                 observer,

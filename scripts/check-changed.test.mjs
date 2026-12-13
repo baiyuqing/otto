@@ -72,9 +72,9 @@ test('modules of the frontend crates map to --lib filters by module name', () =>
   assert.deepEqual(steps, [FMT, CLIPPY, 'cargo test --workspace --lib -- run:: stdio:: turn_routes::']);
 });
 
-test('terminal modules of otto-cli map to one --lib filter and otto-http-client selects full tests', () => {
-  const { steps } = plan(['crates/cli/src/terminal/tui/app.rs', 'crates/cli/src/terminal/cli/repl.rs']);
-  assert.deepEqual(steps, [FMT, CLIPPY, 'cargo test --workspace --lib -- terminal::']);
+test('modules of otto-tui map to --lib filters and otto-http-client selects full tests', () => {
+  const { steps } = plan(['crates/tui/src/tui/app.rs', 'crates/tui/src/repl/repl.rs']);
+  assert.deepEqual(steps, [FMT, CLIPPY, 'cargo test --workspace --lib -- repl:: tui::']);
   assert.ok(plan(['crates/http-client/src/sessions.rs']).steps.includes(FULL));
 });
 

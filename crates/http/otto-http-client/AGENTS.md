@@ -1,8 +1,8 @@
 # The otto-http-client crate
 
-The [repository rules](../../AGENTS.md) apply. Use the
-[ownership map](../../docs/code-organization.md#repository-map) and
-[package contracts](../../docs/development/architecture.md#package-boundaries).
+The [repository rules](../../../AGENTS.md) apply. Use the
+[ownership map](../../../docs/code-organization.md#repository-map) and
+[package contracts](../../../docs/development/architecture.md#package-boundaries).
 
 - Scope: the HTTP client of `otto serve` over its Unix socket
   (`otto_http_client::Client`, `Error`, `TurnStream`, `StatusStream`). One module

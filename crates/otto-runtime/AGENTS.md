@@ -9,16 +9,16 @@ and [package contracts](../../docs/development/architecture.md#package-boundarie
   platform modules) live in
   [otto-platform](../otto-platform/AGENTS.md), which `otto-runtime` imports as
   `otto_platform::...` and does not re-export. The SQL layer and its SQLite
-  driver live in [otto-storage](../otto-storage/AGENTS.md), imported as
+  driver live in [otto-storage](../storage/otto-storage/AGENTS.md), imported as
   `otto_storage::...` and not re-exported; domain schemas and repositories stay
   in each domain's `sqlite.rs`. Session files, the writer lease and the workspace
-  identity live in [otto-session](../otto-session/AGENTS.md), imported as
+  identity live in [otto-session](../storage/otto-session/AGENTS.md), imported as
   `otto_session::...` and not re-exported. The fault vocabulary and the doubles that need
   no `otto-runtime` module live in [otto-faults](../otto-faults/AGENTS.md), imported as
   `otto_faults::...`; only `faults/mcp.rs` and `faults/sandbox.rs` stay here. The
   `otto serve` client, the HTTP server, the ACP frontends, the terminal UI
-  and the `otto` binary live in [otto-http-client](../otto-http-client/AGENTS.md),
-  [otto-http-server](../otto-http-server/AGENTS.md), [otto-acp](../otto-acp/AGENTS.md)
+  and the `otto` binary live in [otto-http-client](../http/otto-http-client/AGENTS.md),
+  [otto-http-server](../http/otto-http-server/AGENTS.md), [otto-acp](../otto-acp/AGENTS.md)
   and [otto-app](../otto-app/AGENTS.md); dependencies run one way and none of
   them is imported by `otto-runtime`.
 - `runtime/startup.rs` is the startup composition root; `otto_app::run`

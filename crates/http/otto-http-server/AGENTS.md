@@ -1,8 +1,8 @@
 # HTTP serve frontend
 
-The [repository rules](../../AGENTS.md) apply. Use the
-[ownership map](../../docs/code-organization.md#repository-map) and
-[package contracts](../../docs/development/architecture.md#package-boundaries).
+The [repository rules](../../../AGENTS.md) apply. Use the
+[ownership map](../../../docs/code-organization.md#repository-map) and
+[package contracts](../../../docs/development/architecture.md#package-boundaries).
 
 - Scope: the `otto serve` HTTP/SSE frontend: routes, listeners, TLS,
   authentication middleware, workspaces, tasks, timers and

@@ -113,7 +113,7 @@ const REMEMBERED_EVICTIONS: usize = 1024;
 /// web UI's wire types cannot drift.
 pub const OPENAPI_YAML: &[u8] = include_bytes!(concat!(
     env!("CARGO_MANIFEST_DIR"),
-    "/../../testdata/server/openapi.yaml"
+    "/../../../testdata/server/openapi.yaml"
 ));
 
 /// Configures a [`Server`].

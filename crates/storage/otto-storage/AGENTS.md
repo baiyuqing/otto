@@ -1,8 +1,8 @@
 # The otto-storage crate
 
-The [repository rules](../../AGENTS.md) apply. Use the
-[ownership map](../../docs/code-organization.md#repository-map) and
-[package contracts](../../docs/development/architecture.md#package-boundaries).
+The [repository rules](../../../AGENTS.md) apply. Use the
+[ownership map](../../../docs/code-organization.md#repository-map) and
+[package contracts](../../../docs/development/architecture.md#package-boundaries).
 
 - Scope: the SQL layer over SQLite. `lib.rs` holds `Connection`, `Statement`,
   `Rows`, `Transaction`, `OptionalExtension` and the `params!` macro; `sql.rs`

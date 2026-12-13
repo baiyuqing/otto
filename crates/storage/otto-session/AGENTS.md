@@ -1,8 +1,8 @@
 # The otto-session crate
 
-The [repository rules](../../AGENTS.md) apply. Use the
-[ownership map](../../docs/code-organization.md#repository-map) and
-[package contracts](../../docs/development/architecture.md#package-boundaries).
+The [repository rules](../../../AGENTS.md) apply. Use the
+[ownership map](../../../docs/code-organization.md#repository-map) and
+[package contracts](../../../docs/development/architecture.md#package-boundaries).
 
 - Scope: session files and workspace identity (not the confined `Workspace`,
   which is `otto_runtime::workspace`). The crate root (`src/lib.rs`)

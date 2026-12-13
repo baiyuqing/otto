@@ -10,5 +10,5 @@ publish = false
 [dependencies]
 otto-core = { path = "../../crates/otto-core" }
 otto-platform = { path = "../../crates/otto-platform" }
-otto-session = { path = "../../crates/otto-session" }
-otto-storage = { path = "../../crates/otto-storage" }
+otto-session = { path = "../../crates/storage/otto-session" }
+otto-storage = { path = "../../crates/storage/otto-storage" }

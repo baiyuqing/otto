@@ -3,12 +3,12 @@ resolver = "3"
 members = [
     "crates/otto-core",
     "crates/otto-platform",
-    "crates/otto-storage",
+    "crates/storage/otto-storage",
     "crates/otto-faults",
-    "crates/otto-session",
+    "crates/storage/otto-session",
     "crates/otto-runtime",
-    "crates/otto-http-client",
-    "crates/otto-http-server",
+    "crates/http/otto-http-client",
+    "crates/http/otto-http-server",
     "crates/otto-acp",
     "crates/otto-app",
 ]
@@ -98,12 +98,12 @@ tokio-rustls = { version = "=0.26.6", default-features = false, features = ["rin
 rusqlite = { version = "=0.43.0", default-features = false, features = ["bundled", "cache"] }
 otto-core = { path = "crates/otto-core" }
 otto-platform = { path = "crates/otto-platform" }
-otto-storage = { path = "crates/otto-storage" }
+otto-storage = { path = "crates/storage/otto-storage" }
 otto-faults = { path = "crates/otto-faults" }
-otto-session = { path = "crates/otto-session" }
+otto-session = { path = "crates/storage/otto-session" }
 otto-runtime = { path = "crates/otto-runtime" }
-otto-http-client = { path = "crates/otto-http-client" }
-otto-http-server = { path = "crates/otto-http-server" }
+otto-http-client = { path = "crates/http/otto-http-client" }
+otto-http-server = { path = "crates/http/otto-http-server" }
 otto-acp = { path = "crates/otto-acp" }
 
 # Release binary size. Measured 2026-10-25 on macOS arm64 with Rust 1.99.0:

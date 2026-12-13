@@ -191,4 +191,4 @@ includes fault-double coverage and storage-boundary checks; see
 [`Cargo.toml`](Cargo.toml) for the `test-support` feature, which exposes test-only
 accessors and is off in shipped builds. For full suite runs in a confined
 workspace, keep the host `TMPDIR` outside every admitted checkout as described
-in the [local verification guide](../../docs/development/workflow.md#local-verification).
+in the [local verification guide](../../../docs/development/workflow.md#local-verification).

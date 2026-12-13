@@ -64,6 +64,9 @@ See the [user manual](docs/user-manual.md) for current behavior and the
     32-character id that is not listed used to be loaded when the workspace had
     it. Otto lists the newest 20 sessions of the workspace, so an older session
     cannot be bound to a chat by id.
+  - The connector keeps at most 1 MiB of reply text per turn. It used to hold
+    the whole reply in memory. A longer reply is cut at 1 MiB and ends with
+    "Reply truncated at 1 MiB."
   - The lines that `otto acp` writes to stderr are logged at debug level, not
     info, so they are not in the connector log by default. They can hold paths
     and prompt fragments. The last 20 lines are still logged at warn level when

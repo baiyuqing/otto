@@ -23,6 +23,8 @@
 //	             concurrently, b only after Release, and logs
 //	             permpair:<title>:<outcome> for each; with cancelb the agent
 //	             cancels request b 200 ms after sending it
+//	big:<n>      sends n reply chunks of 1 KiB ("x" repeated), the last one
+//	             followed by a chunk of 3-byte characters, then ends
 //	flood:<n>    sends n reply chunks "0,", "1,", ... without pausing, then ends
 //	floodperm:<n>:<title>
 //	             sends n chunks as flood: does, then requests permission for a
@@ -469,6 +471,14 @@ func (a *agent) Prompt(ctx context.Context, p acp.PromptRequest) (acp.PromptResp
 			request(reqCtx, parts[1])
 		}()
 		wg.Wait()
+	case strings.HasPrefix(text, "big:"):
+		n, _ := strconv.Atoi(strings.TrimPrefix(text, "big:"))
+		kib := strings.Repeat("x", 1024)
+		for i := 0; i < n; i++ {
+			a.chunk(ctx, p.SessionId, kib)
+		}
+		a.chunk(ctx, p.SessionId, strings.Repeat("\u20ac", 1000))
+		a.chunk(ctx, p.SessionId, "tail")
 	case strings.HasPrefix(text, "flood:"):
 		n, _ := strconv.Atoi(strings.TrimPrefix(text, "flood:"))
 		for i := 0; i < n; i++ {

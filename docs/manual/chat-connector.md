@@ -255,7 +255,9 @@ delivers only such messages to the bot.
   are not sent, and text before and after a tool call is separated by a
   blank line. Telegram replies are plain text, split at line boundaries into
   parts of at most 4096 characters, and the chat shows "typing" while the
-  turn runs.
+  turn runs. The connector keeps at most 1 MiB (1,048,576 bytes) of reply text
+  per turn. It drops the text after that and ends the reply with "Reply
+  truncated at 1 MiB."
 - Only text is sent to Otto. A photo, file, or other attachment gets
   "Attachments are not supported and were ignored."; a Telegram caption is
   sent as the prompt.

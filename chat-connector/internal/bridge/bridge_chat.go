@@ -9,6 +9,7 @@ import (
 	"strings"
 	"sync"
 	"time"
+	"unicode/utf8"
 
 	"github.com/baiyuqing/otto/chat-connector/internal/agent"
 	"github.com/coder/acp-go-sdk"
@@ -37,6 +38,7 @@ type chat struct {
 	perm               *permission   // the permission request that is shown and decides /allow, /deny and its buttons
 	permQueue          []*permission // requests that arrived while perm was pending, in arrival order, not shown yet
 	reply              strings.Builder
+	replyTruncated     bool // the turn's reply passed maxReplyBytes and the rest was dropped
 	brk                bool // a tool call followed text; the next text starts a paragraph
 	manageMu           sync.Mutex
 	change             *pendingChange // one connector-bound config confirmation
@@ -348,6 +350,7 @@ func (c *chat) turn(m Message) {
 		c.cancelReboundApprovalDialogueLocked()
 		task = c.beginTaskControlLocked(ctx, sid)
 		c.reply.Reset()
+		c.replyTruncated = false
 		c.brk = false
 		c.mu.Unlock()
 		c.b.mu.Lock()
@@ -371,7 +374,9 @@ func (c *chat) turn(m Message) {
 	c.sid = ""
 	c.cancelReboundApprovalDialogueLocked()
 	text := strings.TrimSpace(c.reply.String())
+	truncated := c.replyTruncated
 	c.reply.Reset()
+	c.replyTruncated = false
 	c.mu.Unlock()
 	if ctx.Err() != nil {
 		return
@@ -383,8 +388,11 @@ func (c *chat) turn(m Message) {
 		c.b.opts.Metrics.Turn(m.Platform, "error", elapsed)
 	} else {
 		slog.Info("turn_finished", "request_id", m.RequestID, "platform", m.Platform, "chat_id", m.ChatID, "session_id", sid,
-			"stop_reason", string(stop), "duration_ms", elapsed.Milliseconds(), "reply_bytes", len(text))
+			"stop_reason", string(stop), "duration_ms", elapsed.Milliseconds(), "reply_bytes", len(text), "reply_truncated", truncated)
 		c.b.opts.Metrics.Turn(m.Platform, string(stop), elapsed)
+	}
+	if truncated {
+		text += "\n\n" + replyTruncatedNotice
 	}
 	switch {
 	case err != nil:
@@ -502,6 +510,13 @@ func (c *chat) typing(ctx context.Context, done <-chan struct{}) {
 	}
 }
 
+const (
+	// maxReplyBytes bounds the reply text collected during one turn. Text
+	// beyond it is dropped and the sent reply ends with replyTruncatedNotice.
+	maxReplyBytes        = 1 << 20
+	replyTruncatedNotice = "Reply truncated at 1 MiB."
+)
+
 // collect adds one session update to the running turn's reply.
 func (c *chat) collect(u acp.SessionUpdate) {
 	c.mu.Lock()
@@ -517,6 +532,18 @@ func (c *chat) collect(u acp.SessionUpdate) {
 			c.reply.Reset()
 			c.reply.WriteString(s + "\n\n")
 			c.brk = false
+		}
+		room := maxReplyBytes - c.reply.Len()
+		if len(t.Text) > room {
+			// Keep the part that fits, cut at a character boundary, and drop
+			// the rest of the turn's text.
+			cut := max(room, 0)
+			for cut > 0 && !utf8.RuneStart(t.Text[cut]) {
+				cut--
+			}
+			c.reply.WriteString(t.Text[:cut])
+			c.replyTruncated = true
+			return
 		}
 		c.reply.WriteString(t.Text)
 	case u.ToolCall != nil:

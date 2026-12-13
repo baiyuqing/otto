@@ -31,6 +31,7 @@ use std::future::Future;
 use std::pin::Pin;
 use std::sync::{Arc, Mutex, MutexGuard};
 
+use otto_core::mailbox::MailboxError;
 use otto_core::model::{Block, InputDelivery, InputProvenance};
 use otto_session::origin::Origin;
 use tokio::sync::{Notify, watch};
@@ -191,11 +192,27 @@ impl<Handle: std::fmt::Debug> std::error::Error for ScheduleError<Handle> {}
 
 /// A journal write failed. The text is already redacted.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct JournalError(pub String);
+pub struct JournalError {
+    message: String,
+    commit_unknown: bool,
+}
+
+impl JournalError {
+    /// The redacted error text.
+    pub fn message(&self) -> &str {
+        &self.message
+    }
+
+    /// Whether the outcome of the write is unknown: the change may or may not
+    /// be durable. `false` means it definitely did not happen.
+    pub fn commit_unknown(&self) -> bool {
+        self.commit_unknown
+    }
+}
 
 impl std::fmt::Display for JournalError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.write_str(&self.0)
+        f.write_str(&self.message)
     }
 }
 
@@ -329,8 +346,11 @@ impl<H: TurnHost> Inner<H> {
         self.host.changed();
     }
 
-    fn journal_error(&self, message: &str) -> JournalError {
-        JournalError(self.controller.redact_error(message))
+    fn journal_error(&self, error: &MailboxError) -> JournalError {
+        JournalError {
+            message: self.controller.redact_error(&error.to_string()),
+            commit_unknown: error.commit_unknown(),
+        }
     }
 
     fn close(&self) {
@@ -603,7 +623,7 @@ impl<H: TurnHost> TurnScheduler<H> {
                 && let Some(journal) = inner.controller.turn_queue()
                 && let Err(error) = journal.forget(key)
             {
-                return Err(inner.journal_error(&error.to_string()));
+                return Err(inner.journal_error(&error));
             }
             let item = match (waiting, held) {
                 (Some(index), _) => state.waiting.remove(index),
@@ -643,7 +663,7 @@ impl<H: TurnHost> TurnScheduler<H> {
             if let Some(running) = &state.running {
                 running.token.cancel();
             }
-            return Err(inner.journal_error(&error.to_string()));
+            return Err(inner.journal_error(&error));
         }
         if let Some(running) = &state.running {
             running.token.cancel();

@@ -401,6 +401,32 @@ async fn cancel_item_changes_nothing_when_the_journal_cannot_be_updated() {
 }
 
 #[tokio::test]
+async fn journal_errors_tell_whether_the_outcome_is_unknown() {
+    let world = world().await;
+    let (scheduler, _host, _events) = world.open();
+    let _claim = scheduler
+        .claim(claim_request(ClaimKind::Turn))
+        .expect("idle");
+    scheduler.enqueue(request("a")).expect("queued");
+
+    world.persist.store(PERSIST_FAILS, Ordering::SeqCst);
+    let failed = scheduler.cancel_item("a").expect_err("the write fails");
+    assert!(!failed.commit_unknown());
+    assert!(failed.message().contains("disk full"));
+    let failed = scheduler.cancel_all().expect_err("the write fails");
+    assert!(!failed.commit_unknown());
+
+    world.persist.store(PERSIST_UNKNOWN, Ordering::SeqCst);
+    let unknown = scheduler
+        .cancel_item("a")
+        .expect_err("the outcome is unknown");
+    assert!(unknown.commit_unknown());
+    assert!(unknown.message().contains("directory sync"));
+    let unknown = scheduler.cancel_all().expect_err("the outcome is unknown");
+    assert!(unknown.commit_unknown());
+}
+
+#[tokio::test]
 async fn cancel_all_keeps_the_queue_when_the_journal_cannot_be_cleared_but_cancels_what_runs() {
     let world = world().await;
     let (scheduler, _host, mut events) = world.open();

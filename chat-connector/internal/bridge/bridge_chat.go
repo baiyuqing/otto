@@ -58,6 +58,9 @@ type controlItem struct {
 type permission struct {
 	id      string
 	decided chan decision // buffered 1
+	// always is true when /allow selects an allow_always option, which
+	// persists the approval.
+	always bool
 }
 
 type decision int

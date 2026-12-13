@@ -113,7 +113,11 @@ func (c *chat) cmdDecide(m Message, ok bool) {
 	}
 	if ok {
 		perm.decided <- allow
-		c.notify(m.MessageID, "Allowed.")
+		if perm.always {
+			c.notify(m.MessageID, "Allowed always (permanent).")
+		} else {
+			c.notify(m.MessageID, "Allowed.")
+		}
 	} else {
 		perm.decided <- deny
 		c.notify(m.MessageID, "Denied.")
@@ -122,19 +126,25 @@ func (c *chat) cmdDecide(m Message, ok bool) {
 
 func (c *chat) askPermission(ctx context.Context, req acp.RequestPermissionRequest) acp.RequestPermissionResponse {
 	cancelled := acp.RequestPermissionResponse{Outcome: acp.NewRequestPermissionOutcomeCancelled()}
-	pick := func(kind acp.PermissionOptionKind) (acp.PermissionOptionId, bool) {
+	pick := func(kind acp.PermissionOptionKind) (acp.PermissionOption, bool) {
 		for _, o := range req.Options {
 			if o.Kind == kind {
-				return o.OptionId, true
+				return o, true
 			}
 		}
-		return "", false
+		return acp.PermissionOption{}, false
 	}
-	allowID, okA := pick(acp.PermissionOptionKindAllowOnce)
+	// /allow and the Approve button choose allow_once. Otto's sandbox read
+	// request offers only allow_always, which is then the choice, and the card
+	// says that the approval is permanent.
+	allowOpt, okA := pick(acp.PermissionOptionKindAllowOnce)
 	if !okA {
-		allowID, okA = pick(acp.PermissionOptionKindAllowAlways)
+		allowOpt, okA = pick(acp.PermissionOptionKindAllowAlways)
 	}
-	denyID, okD := pick(acp.PermissionOptionKindRejectOnce)
+	allowID := allowOpt.OptionId
+	always := okA && allowOpt.Kind == acp.PermissionOptionKindAllowAlways
+	denyOpt, okD := pick(acp.PermissionOptionKindRejectOnce)
+	denyID := denyOpt.OptionId
 	if !okA || !okD {
 		slog.Warn("permission request lacks allow or reject_once option", "chat", c.key)
 		return cancelled
@@ -149,7 +159,7 @@ func (c *chat) askPermission(ctx context.Context, req acp.RequestPermissionReque
 		c.mu.Unlock()
 		return cancelled
 	}
-	perm := &permission{id: hex.EncodeToString(nonce[:]), decided: make(chan decision, 1)}
+	perm := &permission{id: hex.EncodeToString(nonce[:]), decided: make(chan decision, 1), always: always}
 	c.perm = perm
 	c.mu.Unlock()
 
@@ -157,10 +167,16 @@ func (c *chat) askPermission(ctx context.Context, req acp.RequestPermissionReque
 	if req.ToolCall.Title != nil {
 		title = *req.ToolCall.Title
 	}
-	text := title + "\n\nReply /allow or /deny"
+	text := title
+	approveLabel, approvedStatus := "Approve", "Approved."
+	if always {
+		approveLabel, approvedStatus = "Allow always", "Approved (always)."
+		text += fmt.Sprintf("\n\nThis approval is permanent. Allow always selects the option %q.", allowOpt.Name)
+	}
+	text += "\n\nReply /allow or /deny"
 	status := "Denied / expired."
 	if p, ok := c.p.(ApprovalPlatform); ok {
-		finish, err := p.SendApproval(ctx, c.id, perm.id, text)
+		finish, err := p.SendApproval(ctx, c.id, perm.id, text, approveLabel)
 		if err != nil {
 			slog.Warn("approval card send failed", "chat", c.key, "error", err)
 			c.send(ctx, "", text)
@@ -183,7 +199,7 @@ func (c *chat) askPermission(ctx context.Context, req acp.RequestPermissionReque
 	case d := <-perm.decided:
 		switch d {
 		case allow:
-			status = "Approved."
+			status = approvedStatus
 			return acp.RequestPermissionResponse{Outcome: acp.NewRequestPermissionOutcomeSelected(allowID)}
 		case deny:
 			status = "Denied."
@@ -205,7 +221,7 @@ func (c *chat) askPermission(ctx context.Context, req acp.RequestPermissionReque
 	if taken {
 		switch <-perm.decided {
 		case allow:
-			status = "Approved."
+			status = approvedStatus
 			return acp.RequestPermissionResponse{Outcome: acp.NewRequestPermissionOutcomeSelected(allowID)}
 		case cancel:
 			status = "Cancelled."

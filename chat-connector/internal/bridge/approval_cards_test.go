@@ -82,6 +82,17 @@ func TestPersistentReadPermissionUsesExistingCards(t *testing.T) {
 			if !strings.Contains(got[0], "Permanently allow reading /fixture") {
 				t.Fatalf("card = %q", got[0])
 			}
+			// The only allow option is allow_always, so the card says so and
+			// names the option's own title.
+			if !strings.Contains(got[0], "This approval is permanent.") || !strings.Contains(got[0], `"Save read access"`) {
+				t.Fatalf("card does not say the approval is permanent: %q", got[0])
+			}
+			h.plat.mu.Lock()
+			labels := append([]string(nil), h.plat.approveLabels...)
+			h.plat.mu.Unlock()
+			if len(labels) != 1 || labels[0] != "Allow always" {
+				t.Fatalf("approve button labels = %q, want [Allow always]", labels)
+			}
 			id := h.plat.approvalID()
 			msg := h.msg("c1", "u1", tc.reply)
 			msg.ApprovalID = id
@@ -91,6 +102,46 @@ func TestPersistentReadPermissionUsesExistingCards(t *testing.T) {
 				t.Fatalf("agent outcomes = %q", got)
 			}
 			h.waitFor(func() bool { h.plat.mu.Lock(); defer h.plat.mu.Unlock(); return len(h.plat.statuses) == 1 }, "read card resolved")
+			wantStatus := map[string]string{"allow": "Approved (always).", "deny": "Denied."}[tc.name]
+			h.plat.mu.Lock()
+			status := h.plat.statuses[0]
+			h.plat.mu.Unlock()
+			if status != wantStatus {
+				t.Fatalf("status = %q, want %q", status, wantStatus)
+			}
 		})
+	}
+}
+
+// With an allow_once option offered, the card does not claim to be permanent
+// and the button is labelled Approve.
+func TestAllowOnceCardIsNotLabelledPermanent(t *testing.T) {
+	t.Parallel()
+	h := newHarness(t, setup{})
+	h.say("perm:ls")
+	got := h.waitSent(1)
+	if strings.Contains(got[0], "permanent") {
+		t.Fatalf("allow_once card says permanent: %q", got[0])
+	}
+	h.plat.mu.Lock()
+	labels := append([]string(nil), h.plat.approveLabels...)
+	h.plat.mu.Unlock()
+	if len(labels) != 1 || labels[0] != "Approve" {
+		t.Fatalf("approve button labels = %q, want [Approve]", labels)
+	}
+}
+
+// /allow in the chat on an allow_always-only request says the approval is
+// permanent in its reply.
+func TestAllowCommandOnAlwaysOnlyRequestSaysPermanent(t *testing.T) {
+	t.Parallel()
+	h := newHarness(t, setup{})
+	h.say("permread:Permanently allow reading /fixture")
+	h.waitSent(1)
+	h.say("/allow")
+	h.waitCall("perm:")
+	h.waitFor(func() bool { return strings.Contains(strings.Join(h.plat.texts(), "|"), "Allowed always (permanent).") }, "permanent allow reply")
+	if got := h.calls("perm:"); len(got) != 1 || got[0] != "perm:read_grant" {
+		t.Fatalf("agent outcomes = %q", got)
 	}
 }

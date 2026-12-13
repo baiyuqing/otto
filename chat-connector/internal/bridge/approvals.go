@@ -276,7 +276,7 @@ func (c *chat) showApprovals(ctx context.Context, sid string, requests []agent.S
 			c.sharedCards[r.ID] = card
 			c.mu.Unlock()
 		}
-		finish, err := platform.SendApproval(ctx, c.id, card.token, text)
+		finish, err := platform.SendApproval(ctx, c.id, card.token, text, "Approve")
 		if err != nil {
 			continue
 		}

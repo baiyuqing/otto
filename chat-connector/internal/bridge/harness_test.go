@@ -32,18 +32,19 @@ type sent struct {
 // fakePlatform records what the bridge sends and lets the test deliver
 // messages.
 type fakePlatform struct {
-	name        string
-	mu          sync.Mutex
-	deliver     func(Message)
-	started     chan struct{}
-	sent        []sent
-	typing      int
-	approvals   []string
-	statuses    []string
-	cardErr     error
-	sendErr     error
-	choicesErr  error
-	choiceCalls []choicesCall
+	name          string
+	mu            sync.Mutex
+	deliver       func(Message)
+	started       chan struct{}
+	sent          []sent
+	typing        int
+	approveLabels []string
+	approvals     []string
+	statuses      []string
+	cardErr       error
+	sendErr       error
+	choicesErr    error
+	choiceCalls   []choicesCall
 }
 
 // choicesCall is one SendChoices invocation.
@@ -293,9 +294,10 @@ func newStore(t *testing.T) *state.Store {
 	return s
 }
 
-func (p *fakePlatform) SendApproval(ctx context.Context, chat, id, text string) (func(context.Context, string) error, error) {
+func (p *fakePlatform) SendApproval(ctx context.Context, chat, id, text, label string) (func(context.Context, string) error, error) {
 	p.mu.Lock()
 	p.approvals = append(p.approvals, id)
+	p.approveLabels = append(p.approveLabels, label)
 	err := p.cardErr
 	p.mu.Unlock()
 	if err != nil {

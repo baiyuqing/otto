@@ -50,8 +50,9 @@ type Platform interface {
 	Typing(ctx context.Context, chatID string) error
 }
 
-// ApprovalPlatform sends buttons bound to one permission request. finish replaces
-// them with the final status; it is called once, including on cancellation.
+// ApprovalPlatform sends buttons bound to one permission request. The allow
+// button is labelled approveLabel. finish replaces the buttons with the final
+// status; it is called once, including on cancellation.
 type ApprovalPlatform interface {
-	SendApproval(ctx context.Context, chatID, requestID, text string) (finish func(context.Context, string) error, err error)
+	SendApproval(ctx context.Context, chatID, requestID, text, approveLabel string) (finish func(context.Context, string) error, err error)
 }

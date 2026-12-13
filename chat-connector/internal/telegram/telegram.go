@@ -622,7 +622,7 @@ func normalizeCallback(q *callbackQuery) (bridge.Message, bool) {
 	return bridge.Message{Platform: "telegram", ChatID: strconv.FormatInt(q.Message.Chat.ID, 10), SenderID: strconv.FormatInt(q.From.ID, 10), ApprovalID: id, Text: text, Time: time.Now()}, true
 }
 
-func (b *Bot) SendApproval(ctx context.Context, chatID, requestID, text string) (func(context.Context, string) error, error) {
+func (b *Bot) SendApproval(ctx context.Context, chatID, requestID, text, approveLabel string) (func(context.Context, string) error, error) {
 	parts := splitText(text, maxUnits-64)
 	if len(parts) > 1 {
 		if err := b.Send(ctx, chatID, "", strings.Join(parts[:len(parts)-1], "\n"), false); err != nil {
@@ -634,7 +634,7 @@ func (b *Bot) SendApproval(ctx context.Context, chatID, requestID, text string) 
 		"chat_id": chatParam(chatID),
 		"text":    parts[len(parts)-1],
 		"reply_markup": map[string]any{"inline_keyboard": [][]any{{
-			map[string]any{"text": "Approve", "callback_data": "approve:" + requestID},
+			map[string]any{"text": approveLabel, "callback_data": "approve:" + requestID},
 			map[string]any{"text": "Deny", "callback_data": "deny:" + requestID},
 		}}},
 	}, &sent)

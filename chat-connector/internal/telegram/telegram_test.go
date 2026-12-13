@@ -465,12 +465,15 @@ func TestApprovalButtonsLifecycle(t *testing.T) {
 	api := newAPI(t, func(method string, body map[string]any) resp { return okR(map[string]any{"message_id": 42}) })
 	b := New(testToken, nil)
 	b.APIBase = api.srv.URL
-	finish, err := b.SendApproval(context.Background(), "123", id, strings.Repeat("x", 4000))
+	finish, err := b.SendApproval(context.Background(), "123", id, strings.Repeat("x", 4000), "Allow always")
 	if err != nil {
 		t.Fatal(err)
 	}
 	calls := api.byMethod("sendMessage")
 	buttons := calls[0].body["reply_markup"].(map[string]any)["inline_keyboard"].([]any)[0].([]any)
+	if buttons[0].(map[string]any)["text"] != "Allow always" || buttons[1].(map[string]any)["text"] != "Deny" {
+		t.Fatalf("button labels = %v", buttons)
+	}
 	for i, action := range []string{"approve", "deny"} {
 		button := buttons[i].(map[string]any)
 		q := &callbackQuery{ID: "q1", From: &user{ID: 7}, Message: &message{}, Data: button["callback_data"].(string)}

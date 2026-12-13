@@ -295,7 +295,7 @@ var Commands = []Command{
 	{"queue", "Run a separate follow-up: /queue <prompt>", false},
 	{"stop", "Cancel the running turn and clear the queue", false},
 	{"permissions", "Approval mode and policy: /permissions [manual|auto]", false},
-	{"allow", "Allow the pending permission request once", false},
+	{"allow", "Allow the pending permission request (permanent when it offers only an always option)", false},
 	{"deny", "Deny the pending permission request", false},
 	{"new", "Start a new session on the next message", false},
 	{"sessions", "List the newest sessions", false},

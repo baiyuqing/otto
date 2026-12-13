@@ -134,7 +134,7 @@ func (c *chat) runApprovalDialogue(dialogue *approvalDialogue) {
 			queue = true
 			response = "This agent queues messages while waiting for approval; use /deny or /stop to cancel."
 		} else if err != nil {
-			response = "Could not handle the approval message; use /deny to reject or /stop to cancel. " + err.Error()
+			response = "Could not handle the approval message; use /deny to reject or /stop to cancel. " + c.errorDetail("approval message", err)
 		} else {
 			queue = reply == nil || reply.Queued
 			if reply != nil && reply.Text != "" {

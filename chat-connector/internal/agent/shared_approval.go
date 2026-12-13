@@ -83,6 +83,15 @@ func (a *Agent) SharedApprovals(ctx context.Context, sid string) (*ApprovalSnaps
 	err = json.Unmarshal(raw, &page)
 	return &page, err
 }
+
+// DecisionError reports that Otto recorded an approval decision but did not
+// apply it. Detail is the application error text Otto returned.
+type DecisionError struct{ State, Application, Detail string }
+
+func (e *DecisionError) Error() string {
+	return fmt.Sprintf("Approval decision recorded as %s; application %s: %s", e.State, e.Application, e.Detail)
+}
+
 func (a *Agent) DecideSharedApproval(ctx context.Context, sid string, r SharedApproval, option, feedback string) error {
 	p, err := a.process(ctx)
 	if err != nil {
@@ -103,7 +112,7 @@ func (a *Agent) DecideSharedApproval(ctx context.Context, sid string, r SharedAp
 		return err
 	}
 	if decided.Application == "failed" || decided.Application == "unknown" {
-		return fmt.Errorf("Approval decision recorded as %s; application %s: %s", decided.State, decided.Application, decided.ApplicationError)
+		return &DecisionError{State: decided.State, Application: decided.Application, Detail: decided.ApplicationError}
 	}
 	return nil
 }

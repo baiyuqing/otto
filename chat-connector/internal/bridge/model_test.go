@@ -102,7 +102,7 @@ func TestModelSourceFailureIsReportedAndNotForwarded(t *testing.T) {
 	h := newHarness(t, setup{models: staticModels{err: errors.New("permission denied")}})
 	h.say("/model")
 	sent := h.waitSent(1)
-	if !strings.Contains(sent[0], "Could not read the local Otto configuration: permission denied") {
+	if !strings.Contains(sent[0], "Could not read the local Otto configuration. Details are in the connector log.") || strings.Contains(sent[0], "permission denied") {
 		t.Errorf("sent = %q", sent[0])
 	}
 	settle()

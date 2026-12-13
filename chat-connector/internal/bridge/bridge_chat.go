@@ -238,7 +238,7 @@ func (c *chat) taskControlDialogue(worker *controlWorker) {
 			case errors.Is(err, agent.ErrSteerRejected):
 				response = "The active task rejected this guidance."
 			default:
-				response = "Could not confirm guidance acceptance: " + err.Error()
+				response = "Could not confirm guidance acceptance: " + c.errorDetail("steer", err)
 			}
 		} else {
 			switch {
@@ -381,11 +381,12 @@ func (c *chat) turn(m Message) {
 	}
 	switch {
 	case err != nil:
+		detail := c.errorDetail("prompt", err)
 		var ee *agent.ExitError
 		if errors.As(err, &ee) {
-			c.send(ctx, m.MessageID, ee.Error())
+			c.send(ctx, m.MessageID, detail)
 		} else {
-			c.send(ctx, m.MessageID, "Error: "+err.Error())
+			c.send(ctx, m.MessageID, "Error: "+detail)
 		}
 	case stop == acp.StopReasonCancelled:
 		c.send(ctx, m.MessageID, "Stopped.")

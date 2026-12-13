@@ -2,6 +2,7 @@ package bridge
 
 import (
 	"context"
+	"log/slog"
 	"strings"
 	"time"
 )
@@ -84,8 +85,9 @@ func (c *chat) showModels(m Message) {
 	defer stop()
 	snapshot, err := c.b.opts.Models.Models()
 	if err != nil {
-		c.send(ctx, m.MessageID, "Could not read the local Otto configuration: "+err.Error()+
-			". Switch with /model <provider>/<model_id>.")
+		slog.Warn("chat_error", "platform", c.p.Name(), "chat_id", c.id, "action", "read local Otto configuration", "error", err)
+		c.send(ctx, m.MessageID, "Could not read the local Otto configuration. Details are in the connector log."+
+			" Switch with /model <provider>/<model_id>.")
 		return
 	}
 	if len(snapshot.Models) == 0 {

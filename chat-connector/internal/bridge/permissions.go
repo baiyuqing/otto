@@ -60,7 +60,7 @@ func (c *chat) cmdPermissions(m Message, arg string) {
 			err = c.b.load(ctx, sid)
 		}
 		if err != nil {
-			c.send(ctx, m.MessageID, "Could not load the session: "+err.Error())
+			c.send(ctx, m.MessageID, "Could not load the session: "+c.errorDetail("load session", err))
 			return
 		}
 		policy, err := c.b.opts.Agent.ApprovalPolicy(ctx, sid)
@@ -82,7 +82,7 @@ func (c *chat) cmdPermissions(m Message, arg string) {
 			}
 		}
 		if err != nil {
-			c.send(ctx, m.MessageID, "Could not configure approval policy: "+err.Error())
+			c.send(ctx, m.MessageID, "Could not configure approval policy: "+c.errorDetail("configure approval policy", err))
 			return
 		}
 		c.startApprovalWatch(sid)

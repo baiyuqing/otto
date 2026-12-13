@@ -50,7 +50,12 @@ func (c *chat) manager(m Message) (*manage.Client, bool) {
 func (c *chat) manageContext() (context.Context, context.CancelFunc) {
 	return context.WithTimeout(c.b.workCtx, manageTimeout)
 }
-func manageError(err error) string {
+
+// manageError returns the chat text for a failed management request. The
+// code and message of an error that otto serve returned are shown, and
+// anything else (transport errors, local errors) is replaced with a fixed
+// text and logged.
+func (c *chat) manageError(err error) string {
 	if api, ok := err.(*manage.APIError); ok {
 		switch api.Code {
 		case "models_unsupported":
@@ -67,7 +72,11 @@ func manageError(err error) string {
 			return "Configuration changed since the preview. Submit the change again."
 		}
 	}
-	return "Management request failed: " + err.Error()
+	if api, ok := err.(*manage.APIError); ok {
+		return "Management request failed: " + api.Error()
+	}
+	slog.Warn("chat_error", "platform", c.p.Name(), "chat_id", c.id, "action", "management request", "error", err)
+	return "Management request failed. Details are in the connector log."
 }
 
 // validProviderName reports whether name is a provider name: ASCII letters,
@@ -103,7 +112,7 @@ func (c *chat) models(m Message, name string) {
 		defer cancel()
 		ids, err := client.Models(ctx, name)
 		if err != nil {
-			c.notify(m.MessageID, manageError(err))
+			c.notify(m.MessageID, c.manageError(err))
 			return
 		}
 		if len(ids) == 0 {
@@ -173,7 +182,7 @@ func (c *chat) config(m Message, args []string) {
 		case "models":
 			all, err := client.Providers(ctx)
 			if err != nil {
-				c.notify(m.MessageID, manageError(err))
+				c.notify(m.MessageID, c.manageError(err))
 				return
 			}
 			c.notify(m.MessageID, renderConfiguredModels(all))
@@ -184,7 +193,7 @@ func (c *chat) config(m Message, args []string) {
 			}
 			p, err := client.Provider(ctx, args[1])
 			if err != nil {
-				c.notify(m.MessageID, manageError(err))
+				c.notify(m.MessageID, c.manageError(err))
 				return
 			}
 			c.notify(m.MessageID, renderProvider(p))
@@ -271,7 +280,7 @@ func (c *chat) previewChange(m Message, client *manage.Client, change any) {
 	preview, err := client.Preview(ctx, change)
 	if err != nil {
 		slog.Warn("management_failed", "request_id", requestID, "platform", m.Platform, "chat_id", m.ChatID, "command", "config", "error", err)
-		c.notify(m.MessageID, manageError(err)+" (request_id="+requestID+")")
+		c.notify(m.MessageID, c.manageError(err)+" (request_id="+requestID+")")
 		return
 	}
 	c.manageMu.Lock()
@@ -301,7 +310,7 @@ func (c *chat) confirmChange(m Message, client *manage.Client, args []string) {
 	ctx = manage.WithRequestID(ctx, requestID)
 	if err := client.Confirm(ctx, change.id); err != nil {
 		slog.Warn("management_failed", "request_id", requestID, "platform", m.Platform, "chat_id", m.ChatID, "command", "config", "error", err)
-		c.notify(m.MessageID, manageError(err)+" (request_id="+requestID+")")
+		c.notify(m.MessageID, c.manageError(err)+" (request_id="+requestID+")")
 		return
 	}
 	c.manageMu.Lock()
@@ -326,7 +335,7 @@ func (c *chat) cancelChange(m Message, client *manage.Client, args []string) {
 	ctx, cancel := c.manageContext()
 	defer cancel()
 	if err := client.Cancel(ctx, change.id); err != nil {
-		c.notify(m.MessageID, manageError(err))
+		c.notify(m.MessageID, c.manageError(err))
 		return
 	}
 	c.notify(m.MessageID, "Configuration preview cancelled.")

@@ -140,6 +140,9 @@ func TestRestartBackoffAndExitError(t *testing.T) {
 		if ee.Status != "exit status 7" || strings.Join(ee.Stderr, "|") != "line1|line2" {
 			t.Fatalf("call %d: ExitError = %+v", i, ee)
 		}
+		if ee.Error() != "agent process exited (exit status 7)" {
+			t.Fatalf("call %d: Error() = %q, want the status only", i, ee.Error())
+		}
 	}
 	want := []time.Duration{time.Second, 2 * time.Second, 4 * time.Second}
 	if len(slept) != len(want) {

@@ -349,8 +349,8 @@ func TestAgentExitMidPromptThenRestart(t *testing.T) {
 	if got = h.plat.texts(); len(got) != 2 {
 		t.Fatalf("sent = %q, want exactly one error message", got)
 	}
-	if !strings.Contains(got[1], "exit status 3") || !strings.Contains(got[1], "fatal: boom") {
-		t.Fatalf("error message = %q", got[1])
+	if want := "The agent process exited (exit status 3). Details are in the connector log."; got[1] != want {
+		t.Fatalf("error message = %q, want %q (no stderr)", got[1], want)
 	}
 	h.say("b")
 	got = h.waitSent(3)

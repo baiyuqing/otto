@@ -44,7 +44,7 @@ func (c *chat) cmdAuto(m Message, arg string) {
 			err = c.b.load(ctx, sid)
 		}
 		if err != nil {
-			c.send(ctx, m.MessageID, "Could not load the session: "+err.Error())
+			c.send(ctx, m.MessageID, "Could not load the session: "+c.errorDetail("load session", err))
 			return
 		}
 		c.startApprovalWatch(sid)
@@ -55,13 +55,13 @@ func (c *chat) cmdAuto(m Message, arg string) {
 			}
 			_, err = c.b.opts.Agent.ApprovalMode(ctx, sid, automatic)
 			if err != nil {
-				c.send(ctx, m.MessageID, "Could not configure approval mode: "+err.Error())
+				c.send(ctx, m.MessageID, "Could not configure approval mode: "+c.errorDetail("configure approval mode", err))
 				return
 			}
 		}
 		policy, err := c.b.opts.Agent.ApprovalPolicy(ctx, sid)
 		if err != nil {
-			c.send(ctx, m.MessageID, "Could not configure approval mode: "+err.Error())
+			c.send(ctx, m.MessageID, "Could not configure approval mode: "+c.errorDetail("configure approval mode", err))
 			return
 		}
 		mode := policy.Mode

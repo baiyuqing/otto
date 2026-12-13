@@ -372,7 +372,12 @@ request."
 ### Agent process exits
 
 If `otto acp` exits, each running turn ends and its chat gets one message
-with the exit status and the last 20 lines of the agent's stderr. The next
+with the exit status only ("The agent process exited (exit status 1).
+Details are in the connector log."). The last 20 lines of the agent's stderr
+go to the connector log at warn level (`chat_agent_exited`) with the chat id,
+never to the chat. The same rule applies to other command errors: the chat
+shows the message of an error that Otto returned, and any other error is
+replaced with a fixed text and logged. The next
 message starts the agent again. After consecutive exits within 60 s of a
 start, the restart waits 1 s, then 2 s, 4 s, and so on up to 60 s.
 

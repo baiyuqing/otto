@@ -395,7 +395,7 @@ func (c *chat) decideShared(card *sharedCard, allow bool, feedback string) {
 			option, status = "approve", "Approved."
 		}
 		if err := c.b.opts.Agent.DecideSharedApproval(ctx, card.session, card.request, option, feedback); err != nil {
-			c.send(ctx, "", err.Error())
+			c.send(ctx, "", "Could not apply the approval decision: "+c.errorDetail("decide shared approval", err))
 			return
 		}
 		c.mu.Lock()

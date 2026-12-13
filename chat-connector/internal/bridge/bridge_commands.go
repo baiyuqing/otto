@@ -237,7 +237,7 @@ func (c *chat) cmdSessions(m Message) {
 		defer stop()
 		list, err := c.b.opts.Agent.List(ctx)
 		if err != nil {
-			c.send(c.b.workCtx, m.MessageID, "Error: session/list failed: "+err.Error())
+			c.send(c.b.workCtx, m.MessageID, "Error: session/list failed: "+c.errorDetail("session/list", err))
 			return
 		}
 		if len(list) == 0 {
@@ -315,7 +315,7 @@ func (c *chat) cmdUse(m Message, arg string) {
 		defer stop()
 		list, err := c.b.opts.Agent.List(ctx)
 		if err != nil {
-			reply("Error: session/list failed: " + err.Error())
+			reply("Error: session/list failed: " + c.errorDetail("session/list", err))
 			return
 		}
 		var found []acp.SessionInfo
@@ -337,7 +337,7 @@ func (c *chat) cmdUse(m Message, arg string) {
 			return
 		}
 		if err := c.b.load(ctx, id); err != nil {
-			reply("Error: could not load session " + id + ": " + err.Error())
+			reply("Error: could not load session " + id + ": " + c.errorDetail("load session", err))
 			return
 		}
 		c.mu.Lock()

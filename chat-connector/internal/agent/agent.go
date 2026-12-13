@@ -8,7 +8,6 @@ import (
 	"errors"
 	"log/slog"
 	"slices"
-	"strings"
 	"sync"
 	"time"
 
@@ -39,18 +38,16 @@ var ErrNotOpen = errors.New("session is not open in the agent process")
 var ErrClosed = errors.New("agent is closed")
 
 // ExitError reports that the agent process exited while a call was in
-// flight (or before it could start). Stderr holds the last 20 lines.
+// flight (or before it could start). Stderr holds the last 20 lines. Error
+// returns the status only: stderr can hold paths and provider error bodies,
+// so callers log Stderr and never put it in a message for a chat.
 type ExitError struct {
 	Status string
 	Stderr []string
 }
 
 func (e *ExitError) Error() string {
-	s := "agent process exited (" + e.Status + ")"
-	if len(e.Stderr) > 0 {
-		s += "; last stderr lines:\n" + strings.Join(e.Stderr, "\n")
-	}
-	return s
+	return "agent process exited (" + e.Status + ")"
 }
 
 // Handler receives what the agent sends for a session. Update must not

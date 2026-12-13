@@ -12,12 +12,12 @@ use crate::terminal::tui::backend::{Command, Reply, Request as BackendRequest};
 use crate::terminal::tui::interaction::{Activation, Focus, Intent, State};
 use crate::terminal::tui::render::plan_line;
 use otto_approval::{ApprovalActivity, ApprovalCounts};
-use otto_runtime::app::Info;
+use otto_application::app::Info;
 use tokio_util::sync::CancellationToken;
 
 #[test]
 fn skill_manager_command_is_available_locally_and_attached_and_keeps_text_forms() {
-    use otto_runtime::app::management::Request as M;
+    use otto_application::app::management::Request as M;
     let catalog = Catalog::default();
     for attached in [false, true] {
         let Transition::Push(mut presenter) =
@@ -251,7 +251,7 @@ fn agent_collection_selection_tracks_the_row_id_after_refresh_reorders_rows() {
 #[test]
 fn sandbox_document_shows_effective_exclusions_and_path_notes() {
     let mut sandbox =
-        otto_runtime::fixtures::seatbelt_info(otto_sandbox::info::SandboxNetwork::Denied);
+        otto_application::fixtures::seatbelt_info(otto_sandbox::info::SandboxNetwork::Denied);
     sandbox.excluded_commands = Some(vec!["acme status".into()]);
     sandbox.skipped_deny_paths = vec!["~/synthetic".into()];
     let info = Info {
@@ -555,7 +555,7 @@ fn tasks_alias_dispatches_without_appearing_in_help() {
             matches!(
                 presenter.start(),
                 Some(BackendRequest::Management(
-                    otto_runtime::app::management::Request::Tasks
+                    otto_application::app::management::Request::Tasks
                 ))
             ),
             "{line} should request the task list"

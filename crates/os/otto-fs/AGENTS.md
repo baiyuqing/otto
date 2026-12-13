@@ -12,7 +12,7 @@ The [repository rules](../../../AGENTS.md) apply. Use the
   operations" in the repository rules).
 - Dependencies: external crates only (`libc`, `nix`). This crate never imports
   another Otto crate. A new item here must not name a domain concept of
-  `otto-session` or `otto-runtime` (session, workspace, tool, memory).
+  `otto-session` or `otto-application` (session, workspace, tool, memory).
 - Callers import items as `otto_fs::<item>` or `otto_fs::<module>::<item>`.
   Neither this crate nor its callers re-export them. The `pub(crate) use
   otto_fs::*` in `otto-session/src/fsops.rs` is the one existing glob import

@@ -11,7 +11,7 @@ use std::thread;
 
 mod binary_harness;
 use binary_harness::pty::{wait_for_screen_text, wait_for_screen_text_gone, wait_until};
-use otto_runtime::fixtures::scripted_provider;
+use otto_application::fixtures::scripted_provider;
 
 const PROMPT_ONE: &str = "first prompt text";
 const QUEUED_TEXT: &str = "queued follow up question";

@@ -7,7 +7,7 @@ use std::sync::atomic::AtomicUsize;
 
 mod binary_harness;
 use binary_harness::pty::wait_for_screen_text;
-use otto_runtime::fixtures::scripted_provider::{self, Script};
+use otto_application::fixtures::scripted_provider::{self, Script};
 
 #[test]
 fn compact_rows_show_actual_tool_results_and_ctrl_o_restores_details() {

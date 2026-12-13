@@ -38,7 +38,7 @@ impl App {
         if t.workspace != self.info.workspace || t.session != self.info.session_id {
             if mutation {
                 match completion.result {
-                    Err(error) if error == otto_runtime::app::PROMPT_ACTIVE => {}
+                    Err(error) if error == otto_application::app::PROMPT_ACTIVE => {}
                     Err(error) => self.push_system(format!(
                         "Previous session operation ({}): {error}",
                         t.session
@@ -51,7 +51,7 @@ impl App {
                     Ok(Reply::Management(reply)) => self.push_system(format!(
                         "Previous session operation ({}): {}",
                         t.session,
-                        otto_runtime::app::management::format_management_reply(&reply)
+                        otto_application::app::management::format_management_reply(&reply)
                     )),
                     // A steering read of a session that is no longer open says
                     // nothing the user needs a line for.
@@ -145,7 +145,7 @@ impl App {
         let management_notice = if mutation {
             match &completion.result {
                 Ok(Reply::Management(reply)) => Some(
-                    otto_runtime::app::management::format_management_reply(reply),
+                    otto_application::app::management::format_management_reply(reply),
                 ),
                 _ => None,
             }

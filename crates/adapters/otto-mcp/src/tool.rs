@@ -143,7 +143,7 @@ impl McpTool {
     }
 
     /// The tool's name as advertised by the server, before prefixing. Used by
-    /// `otto_runtime::runtime::wiring`'s cross-server collision warning, which needs the
+    /// `otto_application::runtime::wiring`'s cross-server collision warning, which needs the
     /// remote name for its message even though the registered name is
     /// [`Self::name`]'s sanitized, server-prefixed form.
     pub fn remote_name(&self) -> &str {

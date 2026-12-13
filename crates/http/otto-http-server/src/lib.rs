@@ -79,8 +79,8 @@ use tokio_util::sync::CancellationToken;
 
 pub use otto_log::Logger;
 pub(crate) use otto_log::request_id;
-use otto_runtime::app::{self, ApprovalDecision, ApprovalRequest, Channel, Controller, Step, Stop};
-use otto_runtime::runtime::task_control::DUPLICATE_INPUT;
+use otto_application::app::{self, ApprovalDecision, ApprovalRequest, Channel, Controller, Step, Stop};
+use otto_application::runtime::task_control::DUPLICATE_INPUT;
 use otto_sandbox::info::SandboxInfo;
 #[cfg(test)]
 use otto_sandbox::info::{SandboxMode, SandboxNetwork, SandboxReason};

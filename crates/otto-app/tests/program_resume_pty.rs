@@ -15,7 +15,7 @@ use std::time::Duration;
 
 use base64::Engine as _;
 use otto_app::terminal::osc7577::{Command as Resume, Moment, Token, encode_clear, encode_report};
-use otto_runtime::fixtures::scripted_provider::{Script, serve, text_reply, tool_call_reply};
+use otto_application::fixtures::scripted_provider::{Script, serve, text_reply, tool_call_reply};
 
 mod binary_harness;
 use binary_harness::pty::{Shared, raw_contains, wait_for_screen_text, wait_until};

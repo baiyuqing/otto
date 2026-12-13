@@ -10,10 +10,10 @@
 
 ## Boundaries
 
-- Dependencies: `otto-core`, `otto-agent`, `otto-storage`, `chrono`, `serde`. It never imports `otto-runtime`, a frontend or another service crate.
-- Dependents: `otto-runtime` (creates the store and the `Collector`), `otto-subagent` (sub-agent runs report through a `Collector`), `otto-http-server`, `otto-http-client` and `otto-app` (display and serve the aggregates).
+- Dependencies: `otto-core`, `otto-agent`, `otto-storage`, `chrono`, `serde`. It never imports `otto-application`, a frontend or another service crate.
+- Dependents: `otto-application` (creates the store and the `Collector`), `otto-subagent` (sub-agent runs report through a `Collector`), `otto-http-server`, `otto-http-client` and `otto-app` (display and serve the aggregates).
 - A storage failure is the unit type `Error`. It carries no database text, path or row value.
-- Only `src/sqlite.rs` and `src/sqlite/` hold SQL. `crates/otto-runtime/tests/storage_boundary.rs` checks this.
+- Only `src/sqlite.rs` and `src/sqlite/` hold SQL. `crates/otto-application/tests/storage_boundary.rs` checks this.
 
 ## Verification
 

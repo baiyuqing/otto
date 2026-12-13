@@ -1,7 +1,7 @@
 //! The MCP server status route.
 //!
 //! Modeled on `tasks::list`: one read-only endpoint over
-//! `otto_runtime::app::Controller::mcp`, no per-server detail route.
+//! `otto_application::app::Controller::mcp`, no per-server detail route.
 
 use std::sync::Arc;
 

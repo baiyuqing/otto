@@ -50,9 +50,9 @@ async fn reloading_a_session_rebinds_notices_to_the_current_controller() {
     let workspace = tempfile::tempdir().unwrap();
     let sessions = tempfile::tempdir().unwrap();
     let first =
-        Arc::new(otto_runtime::fixtures::controller(workspace.path(), sessions.path()).await);
+        Arc::new(otto_application::fixtures::controller(workspace.path(), sessions.path()).await);
     let second =
-        Arc::new(otto_runtime::fixtures::controller(workspace.path(), sessions.path()).await);
+        Arc::new(otto_application::fixtures::controller(workspace.path(), sessions.path()).await);
     let id = first.info().session_id;
     let builder = Arc::clone(first.builder());
     let (out, mut frames) = mpsc::unbounded_channel();
@@ -60,7 +60,7 @@ async fn reloading_a_session_rebinds_notices_to_the_current_controller() {
         workspace: workspace.path().to_path_buf(),
         backend: Backend::Local(Box::new(Local {
             config: Config {
-                runtime: otto_runtime::fixtures::initial_runtime(&builder),
+                runtime: otto_application::fixtures::initial_runtime(&builder),
                 builder,
                 workspace: workspace.path().to_path_buf(),
                 sandbox: None,
@@ -146,7 +146,7 @@ async fn reloading_a_session_rebinds_notices_to_the_current_controller() {
 async fn idle_wake_checks_do_not_signal_slot_release() {
     let workspace = tempfile::tempdir().unwrap();
     let sessions = tempfile::tempdir().unwrap();
-    let controller = otto_runtime::fixtures::controller(workspace.path(), sessions.path()).await;
+    let controller = otto_application::fixtures::controller(workspace.path(), sessions.path()).await;
     let session = Session {
         controller: Arc::new(controller),
         prompt: Arc::new(PromptSlot::default()),
@@ -176,7 +176,7 @@ async fn a_wake_withheld_by_the_token_budget_does_not_signal_slot_release() {
     // check must come before the claim.
     let workspace = tempfile::tempdir().unwrap();
     let sessions = tempfile::tempdir().unwrap();
-    let controller = otto_runtime::fixtures::controller(workspace.path(), sessions.path()).await;
+    let controller = otto_application::fixtures::controller(workspace.path(), sessions.path()).await;
     let session = Session {
         controller: Arc::new(controller),
         prompt: Arc::new(PromptSlot::default()),
@@ -213,7 +213,7 @@ async fn a_withheld_wake_reaches_the_acp_client_as_one_message_per_root() {
     let workspace = tempfile::tempdir().unwrap();
     let sessions = tempfile::tempdir().unwrap();
     let controller =
-        Arc::new(otto_runtime::fixtures::controller(workspace.path(), sessions.path()).await);
+        Arc::new(otto_application::fixtures::controller(workspace.path(), sessions.path()).await);
     let id = controller.info().session_id;
     let builder = Arc::clone(controller.builder());
     let session = Arc::new(Session {
@@ -225,7 +225,7 @@ async fn a_withheld_wake_reaches_the_acp_client_as_one_message_per_root() {
         workspace: workspace.path().to_path_buf(),
         backend: Backend::Local(Box::new(Local {
             config: Config {
-                runtime: otto_runtime::fixtures::initial_runtime(&builder),
+                runtime: otto_application::fixtures::initial_runtime(&builder),
                 builder,
                 workspace: workspace.path().to_path_buf(),
                 sandbox: None,
@@ -399,7 +399,7 @@ fn local_test_connection(
         workspace: workspace.to_path_buf(),
         backend: Backend::Local(Box::new(Local {
             config: Config {
-                runtime: otto_runtime::fixtures::initial_runtime(&builder),
+                runtime: otto_application::fixtures::initial_runtime(&builder),
                 builder,
                 workspace: workspace.to_path_buf(),
                 sandbox: None,
@@ -430,7 +430,7 @@ async fn memory_command_append_failure_is_protocol_error_without_stale_receipt_r
     let workspace = tempfile::tempdir().unwrap();
     let sessions = tempfile::tempdir().unwrap();
     let controller =
-        Arc::new(otto_runtime::fixtures::controller(workspace.path(), sessions.path()).await);
+        Arc::new(otto_application::fixtures::controller(workspace.path(), sessions.path()).await);
     assert!(
         controller
             .memory_command("remember", "earlier text")
@@ -498,12 +498,12 @@ async fn drain_skips_a_queued_prompt_whose_input_id_is_in_the_session() {
     let workspace = tempfile::tempdir().unwrap();
     let sessions = tempfile::tempdir().unwrap();
     let controller =
-        Arc::new(otto_runtime::fixtures::controller(workspace.path(), sessions.path()).await);
+        Arc::new(otto_application::fixtures::controller(workspace.path(), sessions.path()).await);
     let (connection, slot, session_id) = local_test_connection(workspace.path(), &controller);
     otto_core::session::Session::append_input_if_absent(
         &controller.current_session(),
         "in_done",
-        otto_runtime::fixtures::user("already delivered"),
+        otto_application::fixtures::user("already delivered"),
     )
     .await
     .unwrap();
@@ -531,7 +531,7 @@ async fn canceled_queue_releases_admission_when_its_worker_finishes() {
     let workspace = tempfile::tempdir().unwrap();
     let sessions = tempfile::tempdir().unwrap();
     let controller =
-        Arc::new(otto_runtime::fixtures::controller(workspace.path(), sessions.path()).await);
+        Arc::new(otto_application::fixtures::controller(workspace.path(), sessions.path()).await);
     let (connection, slot, session_id) = local_test_connection(workspace.path(), &controller);
     let parent = CancellationToken::new();
     assert_eq!(
@@ -564,7 +564,7 @@ async fn cancel_read_right_after_a_prompt_finds_its_token() {
     let workspace = tempfile::tempdir().unwrap();
     let sessions = tempfile::tempdir().unwrap();
     let controller =
-        Arc::new(otto_runtime::fixtures::controller(workspace.path(), sessions.path()).await);
+        Arc::new(otto_application::fixtures::controller(workspace.path(), sessions.path()).await);
     let (connection, slot, session_id) = local_test_connection(workspace.path(), &controller);
     let mut dispatcher = Dispatcher {
         connection,

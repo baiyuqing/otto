@@ -8,9 +8,9 @@
 
 ## Boundaries
 
-- Dependencies: `otto-core` (the `OperationControl` trait and `OperationStopReason`), `tokio` (time driver only) and `tokio-util`. It never imports `otto-runtime`.
-- Dependents: `otto-runtime` (turn deadline, approval review), `otto-subagent` (child run budgets).
-- It is a separate crate because `otto-core` and `otto-agent` take no `tokio` runtime dependency, and both `otto-runtime` and `otto-subagent` need `Control` and `Deadline`.
+- Dependencies: `otto-core` (the `OperationControl` trait and `OperationStopReason`), `tokio` (time driver only) and `tokio-util`. It never imports `otto-application`.
+- Dependents: `otto-application` (turn deadline, approval review), `otto-subagent` (child run budgets).
+- It is a separate crate because `otto-core` and `otto-agent` take no `tokio` runtime dependency, and both `otto-application` and `otto-subagent` need `Control` and `Deadline`.
 - The Go-style spelling of elapsed times (`round_to_seconds`) is in `otto_core::duration_text`, not here.
 
 ## Verification

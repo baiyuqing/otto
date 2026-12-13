@@ -11,12 +11,12 @@
 
 - Inert unless Herdr started the process: without the three environment variables there is no socket, no task and no work. A missing socket or refused connection is dropped, so Otto behaves the same with and without Herdr.
 - Reports carry no prompt, tool argument, path (other than the session file path Herdr restores) or approval text.
-- `otto-app` creates the `Reporter` (`run/process/terminal.rs`). `otto-runtime` holds it in the session controller (`app/reporting.rs`, `app/prompt.rs`) and fills `SessionRef` and `Metadata`.
+- `otto-app` creates the `Reporter` (`run/process/terminal.rs`). `otto-application` holds it in the session controller (`app/reporting.rs`, `app/prompt.rs`) and fills `SessionRef` and `Metadata`.
 
 ## Trace a change
 
-For a state that does not appear in the Herdr sidebar, start at `observing` and the `report_loop` in `src/lib.rs`, then the controller call sites in `otto-runtime/src/app/`. A new reported field changes `Metadata` or `SessionRef` and the callers that build them.
+For a state that does not appear in the Herdr sidebar, start at `observing` and the `report_loop` in `src/lib.rs`, then the controller call sites in `otto-application/src/app/`. A new reported field changes `Metadata` or `SessionRef` and the callers that build them.
 
 ## Verification
 
-Run `cargo test -p otto-herdr`. The report round trip against a fake Herdr socket is also covered by `cargo test -p otto-runtime --test herdr_report`. Follow [local verification](../../docs/development/workflow.md#local-verification) for the wider checks.
+Run `cargo test -p otto-herdr`. The report round trip against a fake Herdr socket is also covered by `cargo test -p otto-application --test herdr_report`. Follow [local verification](../../docs/development/workflow.md#local-verification) for the wider checks.

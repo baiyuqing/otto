@@ -6,7 +6,7 @@ use ratatui::backend::{Backend, TestBackend};
 use super::*;
 use crate::terminal::tui::entries::{Entry, EntryKind};
 use crate::terminal::tui::wire_frame;
-use otto_runtime::fixtures;
+use otto_application::fixtures;
 
 async fn app_fixture() -> (tempfile::TempDir, tempfile::TempDir, App) {
     let workspace = tempfile::tempdir().expect("workspace");

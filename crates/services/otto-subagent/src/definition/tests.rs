@@ -194,7 +194,7 @@ fn write_policy_frontmatter_is_loaded() {
     write_agent(
         root.path(),
         "executor",
-        "write_policy: owned_paths\nwrite_paths: crates/otto-runtime/**, docs/*.md\n",
+        "write_policy: owned_paths\nwrite_paths: crates/otto-application/**, docs/*.md\n",
         "body\n",
     );
     write_agent(
@@ -211,7 +211,7 @@ fn write_policy_frontmatter_is_loaded() {
     assert_eq!(executor.write_policy, WritePolicy::OwnedPaths);
     assert_eq!(
         executor.write_paths,
-        ["crates/otto-runtime/**", "docs/*.md"]
+        ["crates/otto-application/**", "docs/*.md"]
     );
     let planner = catalog.lookup("planner").expect("planner");
     assert_eq!(planner.write_policy, WritePolicy::ProposeOnly);

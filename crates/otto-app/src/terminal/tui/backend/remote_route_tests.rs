@@ -135,13 +135,13 @@ async fn run(remote: &Arc<Remote>, request: Request) -> Result<Reply, String> {
     remote_request(remote.clone(), &ticket(), request).await
 }
 
-fn management(request: otto_runtime::app::management::Request) -> Request {
+fn management(request: otto_application::app::management::Request) -> Request {
     Request::Management(request)
 }
 
 #[tokio::test]
 async fn attached_tasks_list_and_detail_return_wire_records() {
-    use otto_runtime::app::management::{Reply as Managed, Request as Asked};
+    use otto_application::app::management::{Reply as Managed, Request as Asked};
     let (remote, _log, _dir) = serve_stand_in();
     let Reply::Management(Managed::Tasks(tasks)) =
         run(&remote, management(Asked::Tasks)).await.unwrap()
@@ -164,7 +164,7 @@ async fn attached_tasks_list_and_detail_return_wire_records() {
 
 #[tokio::test]
 async fn attached_task_cancel_reports_the_id_and_the_server_conflict_text() {
-    use otto_runtime::app::management::{Reply as Managed, Request as Asked};
+    use otto_application::app::management::{Reply as Managed, Request as Asked};
     let (remote, log, _dir) = serve_stand_in();
     let reply = run(&remote, management(Asked::TaskCancel("a1".into())))
         .await
@@ -182,7 +182,7 @@ async fn attached_task_cancel_reports_the_id_and_the_server_conflict_text() {
 
 #[tokio::test]
 async fn attached_timers_list_and_cancel() {
-    use otto_runtime::app::management::{Reply as Managed, Request as Asked};
+    use otto_application::app::management::{Reply as Managed, Request as Asked};
     let (remote, _log, _dir) = serve_stand_in();
     let Reply::Management(Managed::Timers(timers)) =
         run(&remote, management(Asked::Timers)).await.unwrap()
@@ -203,7 +203,7 @@ async fn attached_timers_list_and_cancel() {
 #[tokio::test]
 async fn attached_mcp_status_converts_wire_rows_to_server_status() {
     use otto_mcp::{Era, ServerState};
-    use otto_runtime::app::management::{Reply as Managed, Request as Asked};
+    use otto_application::app::management::{Reply as Managed, Request as Asked};
     let (remote, _log, _dir) = serve_stand_in();
     let Reply::Management(Managed::McpStatus(rows)) =
         run(&remote, management(Asked::McpStatus)).await.unwrap()

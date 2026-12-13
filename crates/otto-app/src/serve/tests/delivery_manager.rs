@@ -4,7 +4,7 @@ use super::*;
 
 #[tokio::test]
 async fn delivery_factory_preflight_and_apply_bind_source_before_effect_capability() {
-    use otto_runtime::runtime::builder::ParentToolFactory;
+    use otto_application::runtime::builder::ParentToolFactory;
 
     struct GitReplies(Mutex<Vec<String>>);
     #[async_trait]
@@ -39,8 +39,8 @@ async fn delivery_factory_preflight_and_apply_bind_source_before_effect_capabili
         git_text,
         head,
     ])));
-    let shared = otto_runtime::fixtures::shared_with_offline_sandbox(home.path());
-    let mut builder = otto_runtime::fixtures::builder(&target_path, home.path());
+    let shared = otto_application::fixtures::shared_with_offline_sandbox(home.path());
+    let mut builder = otto_application::fixtures::builder(&target_path, home.path());
     builder.command_executor = Some(replies as Arc<dyn otto_sandbox::CommandExecutor>);
     builder.sandbox_environment = Some(Vec::new());
     let host = Arc::new(WorkspaceHost {
@@ -69,12 +69,12 @@ async fn delivery_factory_preflight_and_apply_bind_source_before_effect_capabili
     manager.attach_workspaces(&workspaces);
     let factory = DeliveryToolFactory::new(Arc::clone(&manager));
     let source =
-        otto_runtime::runtime::builder::SharedSession::memory(otto_core::session::Header {
+        otto_application::runtime::builder::SharedSession::memory(otto_core::session::Header {
             id: "source-session".into(),
             workspace: "/source".into(),
             ..otto_core::session::Header::default()
         });
-    let context = otto_runtime::runtime::builder::ParentToolContext {
+    let context = otto_application::runtime::builder::ParentToolContext {
         workspace: "/source".into(),
         session_id: "source-session".into(),
         source_session: source,
@@ -140,7 +140,7 @@ async fn delivery_manager_owns_private_receipts_status_and_shutdown() {
     .expect("manager");
     manager.attach_workspaces(&workspaces);
     let source =
-        otto_runtime::runtime::builder::SharedSession::memory(otto_core::session::Header {
+        otto_application::runtime::builder::SharedSession::memory(otto_core::session::Header {
             id: "source-session".into(),
             workspace: "/source".into(),
             ..otto_core::session::Header::default()

@@ -13,8 +13,8 @@ use otto_core::provider::{
     StreamSink,
 };
 use otto_core::session::{CURRENT_VERSION, Header, ListResult, Session, SessionInfo};
-use otto_runtime::fixtures;
-use otto_runtime::runtime::builder::{Builder, Runner, RuntimeInfo, SharedSession};
+use otto_application::fixtures;
+use otto_application::runtime::builder::{Builder, Runner, RuntimeInfo, SharedSession};
 use otto_serve_protocol::sse::{Frame, parse_frames};
 use serde_json::Value;
 use std::sync::atomic::{AtomicUsize, Ordering};

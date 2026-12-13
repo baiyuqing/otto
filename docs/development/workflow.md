@@ -31,7 +31,7 @@ Seatbelt-backed tests print `SKIP` and pass when `/usr/bin/sandbox-exec` is
 absent or cannot run, as in a nested sandbox. Before merging a sandbox change,
 run `make sandbox-acceptance` on macOS 26+ outside any sandbox. It sets
 `OTTO_REQUIRE_SEATBELT=1`, which makes every such skip a panic carrying the
-skip reason, and runs only the sandbox tests (all of `otto-sandbox`, and in `otto-runtime`
+skip reason, and runs only the sandbox tests (all of `otto-sandbox`, and in `otto-application`
 `runtime::sandbox_`, and in `otto-tool` `bash::`, and the `otto-app` Seatbelt
 workspace-load test).
 
@@ -85,7 +85,7 @@ The repository has no CI; no gate runs automatically on a PR. Run full
 run `cargo fmt --all` and tests covering the changed behavior, for example:
 
 ```bash
-cargo test -p otto-runtime --test storage_boundary
+cargo test -p otto-application --test storage_boundary
 cargo test -p otto-approval
 cargo test -p otto-fs
 cargo test -p otto-storage --lib
@@ -195,7 +195,7 @@ Weeks start on Monday. Git and release tags retain the full history.
 
 ## Releases
 
-`[workspace.package] version` in `Cargo.toml` is shared by `otto-runtime`, `otto-core`,
+`[workspace.package] version` in `Cargo.toml` is shared by `otto-application`, `otto-core`,
 `otto-fs`, `otto-process`, `otto-http-transport`, `otto-log`, `otto-herdr`,
 `otto-storage`, `otto-faults`, `otto-session`,
 `otto-http-client`, `otto-http-server`, `otto-acp` and `otto-app`; their `Cargo.lock` entries must match
@@ -218,7 +218,7 @@ curated changelog, especially migration instructions.
 
 ### Build metadata
 
-`crates/otto-runtime/build.rs` embeds the 12-character commit plus `.dirty` for tracked
+`crates/otto-application/build.rs` embeds the 12-character commit plus `.dirty` for tracked
 changes when the build script runs. Without Git it falls back to `OTTO_GIT_HASH`,
-then `unknown`. `otto_runtime::VERSION` is shown by `--version`, ACP agent info and MCP
+then `unknown`. `otto_application::VERSION` is shown by `--version`, ACP agent info and MCP
 client info. Build metadata is not a release version bump.

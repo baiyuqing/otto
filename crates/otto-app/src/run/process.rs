@@ -71,13 +71,13 @@ pub async fn run_process(
     };
     let resume_encrypted = options.resume_path.ends_with(encrypted::SUFFIX);
     if resume_encrypted && !encrypted {
-        return fail(stderr, otto_runtime::app::ENCRYPTED_RESUME_REQUIRES_KEY);
+        return fail(stderr, otto_application::app::ENCRYPTED_RESUME_REQUIRES_KEY);
     }
     if encrypted && (options.attach || options.serve || options.acp) {
         return fail(stderr, encrypted::UNSUPPORTED);
     }
     if encrypted && !options.resume_path.is_empty() && !resume_encrypted {
-        return fail(stderr, otto_runtime::app::ENCRYPTED_RESUME_TARGET);
+        return fail(stderr, otto_application::app::ENCRYPTED_RESUME_TARGET);
     }
     for warning in options.deprecation_warnings() {
         let _ = stderr.write_all(warning.as_bytes());
@@ -106,7 +106,7 @@ pub async fn run_process(
         Err(message) => return fail(stderr, &message),
     };
     startup_trace.mark("config/load");
-    let storage = Arc::new(otto_runtime::runtime::storage::Storage::default());
+    let storage = Arc::new(otto_application::runtime::storage::Storage::default());
     let configured = match startup::configure(
         &mut loaded,
         &host_entries,

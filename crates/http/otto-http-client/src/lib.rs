@@ -39,7 +39,7 @@ use serde::Deserialize;
 use serde_json::{Value, json};
 
 use otto_http_transport::sse::SseParser;
-use otto_runtime::app::{ActiveInputAdmission, Channel};
+use otto_application::app::{ActiveInputAdmission, Channel};
 use otto_sandbox::info::{SandboxMode, SandboxNetwork};
 use otto_session::origin::Origin;
 use otto_subagent::record::{ListQuery, ListResult, TaskRow};
@@ -311,7 +311,7 @@ async fn decode<T: for<'de> Deserialize<'de>>(response: reqwest::Response) -> Re
         .map_err(|error| unreachable_text(format!("decode response: {error}")))
 }
 
-/// The `GET /v1/sessions/{id}` body, the fields [`otto_runtime::app::Info`] reads.
+/// The `GET /v1/sessions/{id}` body, the fields [`otto_application::app::Info`] reads.
 #[derive(Deserialize)]
 struct SessionWire {
     id: String,
@@ -347,7 +347,7 @@ struct SessionWire {
     #[serde(default)]
     approval_settings: Option<otto_core::approval::ApprovalSettings>,
     #[serde(default)]
-    forked_from: Option<otto_runtime::app::ForkedFrom>,
+    forked_from: Option<otto_application::app::ForkedFrom>,
     #[serde(default)]
     plan: Vec<otto_core::session::PlanStep>,
     #[serde(default)]
@@ -370,7 +370,7 @@ struct SandboxWireIn {
 }
 
 impl SessionWire {
-    fn into_info(self) -> otto_runtime::app::Info {
+    fn into_info(self) -> otto_application::app::Info {
         // An unknown string maps to the enum's default, the most restrictive
         // reading ("unavailable", "unconfined").
         let mode = match self.sandbox.mode.as_str() {
@@ -383,7 +383,7 @@ impl SessionWire {
             "denied" => SandboxNetwork::Denied,
             _ => SandboxNetwork::default(),
         };
-        otto_runtime::app::Info {
+        otto_application::app::Info {
             approval_settings: self.approval_settings.unwrap_or_else(|| {
                 otto_core::approval::ApprovalSettings::from_mode(self.approval_mode.unwrap_or(
                     if self.auto_mode {

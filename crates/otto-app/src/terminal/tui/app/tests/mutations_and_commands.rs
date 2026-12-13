@@ -24,7 +24,7 @@ fn prompt_busy_command_failure_is_transient_and_unlocks_the_surface() {
     app.apply_completion(Completion {
         mutation: true,
         ticket,
-        result: Err(otto_runtime::app::PROMPT_ACTIVE.into()),
+        result: Err(otto_application::app::PROMPT_ACTIVE.into()),
     });
 
     let surface = app.surfaces.top().unwrap();
@@ -32,7 +32,7 @@ fn prompt_busy_command_failure_is_transient_and_unlocks_the_surface() {
     assert!(surface.state.error.is_none());
     assert_eq!(
         app.composer_notice_lines(),
-        [otto_runtime::app::PROMPT_ACTIVE]
+        [otto_application::app::PROMPT_ACTIVE]
     );
     assert_eq!(app.entries.len(), entries);
 }
@@ -96,7 +96,7 @@ async fn model_selection_closes_the_nested_picker_and_shows_a_temporary_receipt(
     app.apply_completion(Completion {
         mutation: false,
         ticket: profiles_ticket,
-        result: Ok(Reply::Models(vec![otto_runtime::app::ModelSummary {
+        result: Ok(Reply::Models(vec![otto_application::app::ModelSummary {
             selector: "chatgpt/gpt-terra".into(),
             provider: "chatgpt".into(),
             provider_type: "chatgpt".into(),

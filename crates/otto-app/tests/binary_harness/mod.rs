@@ -1,6 +1,6 @@
 //! Helpers shared by the tests that drive the built `otto` binary: the PTY
 //! screen scraper and the ACP tool-call assertion. The scripted provider they
-//! talk to is `otto_runtime::fixtures::scripted_provider`.
+//! talk to is `otto_application::fixtures::scripted_provider`.
 
 // Each test binary compiles its own copy, so some helpers are unused in some.
 #![allow(dead_code)]

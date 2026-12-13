@@ -32,18 +32,18 @@ async fn write(tools: &ChildTools, path: &str) -> ToolExecution {
 async fn owned_paths_match_the_resolved_path_not_the_argument_text() {
     let temp = tempfile::tempdir().unwrap();
     let root = std::fs::canonicalize(temp.path()).unwrap();
-    for directory in ["docs", "crates/otto-runtime/src", "outside-target"] {
+    for directory in ["docs", "crates/otto-application/src", "outside-target"] {
         std::fs::create_dir_all(root.join(directory)).unwrap();
     }
-    std::fs::write(root.join("crates/otto-runtime/src/lib.rs"), "x").unwrap();
+    std::fs::write(root.join("crates/otto-application/src/lib.rs"), "x").unwrap();
     std::os::unix::fs::symlink(root.join("outside-target"), root.join("docs/link")).unwrap();
-    let tools = owned_tools(&root, &["crates/otto-runtime/**", "docs/*.md"]);
+    let tools = owned_tools(&root, &["crates/otto-application/**", "docs/*.md"]);
 
     for allowed in [
-        "crates/otto-runtime/src/lib.rs".to_string(),
+        "crates/otto-application/src/lib.rs".to_string(),
         "docs/guide.md".to_string(),
         root.join("docs/absolute.md").display().to_string(),
-        "docs/../crates/otto-runtime/src/lib.rs".to_string(),
+        "docs/../crates/otto-application/src/lib.rs".to_string(),
     ] {
         let result = write(&tools, &allowed).await;
         assert!(!result.result.is_error, "{allowed}: {result:?}");
@@ -73,7 +73,7 @@ async fn owned_paths_match_the_resolved_path_not_the_argument_text() {
     let any_depth = owned_tools(&root, &["docs/**"]);
     assert!(!write(&any_depth, "docs/sub/new.md").await.result.is_error);
     for denied in [
-        "docs/../crates/otto-runtime/src/lib.rs",
+        "docs/../crates/otto-application/src/lib.rs",
         "docs/link/escape.md",
         "docs/external/x.md",
     ] {

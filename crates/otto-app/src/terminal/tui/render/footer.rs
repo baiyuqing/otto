@@ -1,5 +1,5 @@
 //! Draws up to two rows of session status, cumulative usage and discovery.
-use otto_runtime::app::Info;
+use otto_application::app::Info;
 use ratatui::buffer::Buffer;
 use ratatui::layout::Rect;
 use ratatui::style::{Color, Color::Rgb, Modifier, Style};

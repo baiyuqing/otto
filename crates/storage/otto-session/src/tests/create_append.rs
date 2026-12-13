@@ -7,7 +7,7 @@ use super::*;
 // ---------------------------------------------------------------------------
 
 #[test]
-fn create_writes_pi_v3_header_and_otto_runtime_entry() {
+fn create_writes_pi_v3_header_and_otto_application_entry() {
     let temp = TempDir::new();
     let (store, _) = new_store(&temp);
     let lines = json_lines(Path::new(&store.path()));
@@ -250,7 +250,7 @@ fn create_rejects_timestamp_outside_rfc3339_nano_range() {
 }
 
 #[test]
-fn read_header_derives_otto_runtime_metadata() {
+fn read_header_derives_otto_application_metadata() {
     let temp = TempDir::new();
     let (store, _) = new_store(&temp);
     store
@@ -377,7 +377,7 @@ fn store_round_trips_pi_messages_and_parent_chain() {
 
 #[test]
 fn append_custom_entry_is_excluded_from_messages() {
-    // otto.task_spec and otto.task_result (crates/otto-runtime/src/subagent/runner.rs)
+    // otto.task_spec and otto.task_result (crates/otto-application/src/subagent/runner.rs)
     // are custom entries, the same mechanism as otto.runtime. This asserts
     // that mechanism keeps them out of messages() the same way it already
     // keeps otto.runtime out, so a reader building context over a child

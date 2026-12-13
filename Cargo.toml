@@ -23,7 +23,7 @@ members = [
     "crates/otto-log",
     "crates/otto-faults",
     "crates/storage/otto-session",
-    "crates/otto-runtime",
+    "crates/otto-application",
     "crates/http/otto-serve-protocol",
     "crates/http/otto-http-client",
     "crates/http/otto-http-server",
@@ -136,7 +136,7 @@ otto-herdr = { path = "crates/otto-herdr" }
 otto-log = { path = "crates/otto-log" }
 otto-faults = { path = "crates/otto-faults" }
 otto-session = { path = "crates/storage/otto-session" }
-otto-runtime = { path = "crates/otto-runtime" }
+otto-application = { path = "crates/otto-application" }
 otto-serve-protocol = { path = "crates/http/otto-serve-protocol" }
 otto-http-client = { path = "crates/http/otto-http-client" }
 otto-http-server = { path = "crates/http/otto-http-server" }
@@ -162,7 +162,7 @@ strip = "symbols"
 # Dev-profile debuginfo. Measured 2026-11-01 on macOS arm64 with Rust 1.99.1
 # (`cargo build --timings`, 10 cores): a clean dev build took 58.1 s with the
 # default `debug = 2` and 52.2 s with line tables only; a one-line body edit in
-# crates/otto-runtime/src/cli/acp.rs rebuilt in 8.5 s (otto codegen 3.4 s, bin link
+# crates/otto-application/src/cli/acp.rs rebuilt in 8.5 s (otto codegen 3.4 s, bin link
 # 1.7 s) against 6.1 s (1.8 s, 0.8 s). Backtraces and panic locations keep
 # file:line; a debugger shows no local variables or types. A developer who
 # needs them sets `[profile.dev] debug = 2` in `~/.cargo/config.toml`, which

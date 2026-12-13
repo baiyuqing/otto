@@ -12,7 +12,7 @@ schema or description follow
   features.
 - Dependencies: `otto-core`, `otto-config`, `otto-config-store`,
   `otto-approval`, `otto-sandbox`, `otto-session`, `otto-provider`, `otto-fs`,
-  `otto-http-transport` and external crates. Never depend on `otto-runtime`,
+  `otto-http-transport` and external crates. Never depend on `otto-application`,
   `otto-mcp`, `otto-extension` or a frontend crate. When a tool needs
   something from a feature, move the needed type or constant down into this
   crate instead of importing up (for example `registry::MCP_NAME_PREFIX`).
@@ -22,9 +22,9 @@ schema or description follow
   Bash runs through `otto_sandbox`. Tools cap their output and report
   failures in band as an error `ToolResult`.
 - Every `impl Tool` declares `retry_safety` explicitly. The scan in
-  `otto-runtime/src/runtime/retry_safety.rs` checks this for all native tools.
+  `otto-application/src/runtime/retry_safety.rs` checks this for all native tools.
 - An optional list argument deserializes with `empty_as_none`;
-  `otto-runtime/tests/tool_argument_contract.rs` checks it.
+  `otto-application/tests/tool_argument_contract.rs` checks it.
 - A test-only item that a dependent crate's tests need is `pub` and gated
   `#[cfg(any(test, feature = "test-support"))]`.
 - Unit tests sit next to the code. Run them with `cargo test -p otto-tool`.

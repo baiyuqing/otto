@@ -1,6 +1,6 @@
 use super::commands::CommandGroup;
 use super::{Catalog, Transition};
-use otto_runtime::app::Info;
+use otto_application::app::Info;
 
 #[test]
 fn catalog_lists_commands_by_workflow_group() {

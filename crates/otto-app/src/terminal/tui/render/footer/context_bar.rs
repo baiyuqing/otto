@@ -1,5 +1,5 @@
 //! The context-use indicator of the footer: a labeled count/window/percentage and optional bar.
-use otto_runtime::app::Info;
+use otto_application::app::Info;
 use ratatui::style::{Color, Style};
 
 use super::{Segment, dim};

@@ -11,7 +11,7 @@ use std::sync::{Arc, Mutex};
 
 mod binary_harness;
 
-use otto_runtime::fixtures::scripted_provider::{Script, serve, text_reply, tool_call_reply};
+use otto_application::fixtures::scripted_provider::{Script, serve, text_reply, tool_call_reply};
 
 const FIRST_PROMPT: &str = "first turn synthetic plaintext marker";
 const FIRST_REPLY: &str = "first answer synthetic plaintext marker";

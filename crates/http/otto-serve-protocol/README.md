@@ -16,7 +16,7 @@ The crate is I/O-free: no clock, filesystem, network, process or environment acc
 ## Boundaries
 
 - `otto-http-server` serializes these types and `otto-http-client` deserializes them. Neither depends on the other: the client cannot name a server-internal type because only this crate is shared.
-- `otto-session` reads `events::TURN_END`, `TURN_END_INTERRUPTED` and `WireEvent` to scan and recover the turn event log. `otto-runtime`, `otto-acp` and `otto-app` read the same types.
+- `otto-session` reads `events::TURN_END`, `TURN_END_INTERRUPTED` and `WireEvent` to scan and recover the turn event log. `otto-application`, `otto-acp` and `otto-app` read the same types.
 - Outbound provider SSE (model streaming) is a different parser in [`otto-http-transport`](../otto-http-transport/README.md).
 - A wire-format change is a compatibility change for session event logs, the HTTP client and browser assets. Keep the serialized form stable unless the change is intended and documented.
 

@@ -1,5 +1,5 @@
 use super::*;
-use otto_runtime::fixtures;
+use otto_application::fixtures;
 use otto_subagent::tasks::{Task, TaskStatus};
 use tokio_util::sync::CancellationToken;
 mod mcp_commands;

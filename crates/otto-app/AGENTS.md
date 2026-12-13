@@ -15,8 +15,8 @@ The [repository rules](../../AGENTS.md) apply. Use the
   `terminal::tui::run_with_observer_bindings`, `terminal::tui::attach`,
   `terminal::cli::repl`, `terminal::cli::login`.
 - Dependencies are one-way: this crate is last. It imports `otto-core`,
-  `otto-agent`, `otto-config`, `otto-serve-protocol`, `otto-runtime`, `otto-http-client`, `otto-http-server` and `otto-acp`. No other crate imports it.
-- Domain behavior belongs in `otto-runtime` (`app` is the shared lifecycle),
+  `otto-agent`, `otto-config`, `otto-serve-protocol`, `otto-application`, `otto-http-client`, `otto-http-server` and `otto-acp`. No other crate imports it.
+- Domain behavior belongs in `otto-application` (`app` is the shared lifecycle),
   HTTP in `otto-http-server` and `otto-http-client`, ACP in `otto-acp`. A
   command module, TUI presenter or REPL command calls them and does not
   reimplement them. Keep the dependency directions inside `terminal::tui`
@@ -28,10 +28,10 @@ The [repository rules](../../AGENTS.md) apply. Use the
   `cargo test -p otto-app --test <name>`. The terminal PTY tests are
   `tui_pty` and `tui_attach_pty` (`make test-tui` runs both) and the TUI
   dependency boundary is `tui_boundary`.
-- `tests/version.rs` checks the shared version in `Cargo.lock` for `otto-runtime`,
+- `tests/version.rs` checks the shared version in `Cargo.lock` for `otto-application`,
   `otto-core`, `otto-agent`, `otto-config`, `otto-serve-protocol`, `otto-http-client`, `otto-http-server`, `otto-acp` and `otto-app`.
-- Scaffolding comes from `otto_runtime::fixtures` through the `test-support`
-  dev-dependency. A test-only item in `otto-runtime` that this crate needs is public
+- Scaffolding comes from `otto_application::fixtures` through the `test-support`
+  dev-dependency. A test-only item in `otto-application` that this crate needs is public
   and gated `#[cfg(any(test, feature = "test-support"))]`.
 - Build with `cargo build -p otto-app` or `cargo build`.
 - Under `src/terminal/`, code files stay at 800 lines and 200 characters per

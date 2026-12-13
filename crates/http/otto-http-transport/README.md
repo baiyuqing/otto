@@ -5,7 +5,7 @@
 ## Scope and entry points
 
 - [`src/tls_provider.rs`](src/tls_provider.rs): `install` (installs `ring` as the process default provider and returns it), `http_client_builder` and `http_client`. `reqwest` is built with `rustls-no-provider` and panics in `ClientBuilder::build` when no provider is installed, so every `reqwest` client in the workspace is built through these functions.
-- [`src/sse.rs`](src/sse.rs): `SseParser` and `SseEvent`, the WHATWG Server-Sent Events parser. `otto-runtime` uses it for MCP HTTP responses (`mcp/http.rs`) and `otto-http-client` uses it to read `otto serve` event streams.
+- [`src/sse.rs`](src/sse.rs): `SseParser` and `SseEvent`, the WHATWG Server-Sent Events parser. `otto-application` uses it for MCP HTTP responses (`mcp/http.rs`) and `otto-http-client` uses it to read `otto serve` event streams.
 - [`src/lib.rs`](src/lib.rs): the two `pub mod` declarations. Callers import `otto_http_transport::tls_provider::...` and `otto_http_transport::sse::...`.
 
 ## Boundaries
@@ -16,7 +16,7 @@
 
 ## Trace a change
 
-For a TLS failure or a client built without a provider, start at `tls_provider.rs` and then at the caller's `http_client_builder` call (`otto-provider`: `endpoint_dns.rs`, `auth/oauth.rs`; `otto-runtime`: `mcp/http.rs`, `tool/web/client.rs`). For a streaming parse fault, start at `sse.rs`, then the stream reader in the caller.
+For a TLS failure or a client built without a provider, start at `tls_provider.rs` and then at the caller's `http_client_builder` call (`otto-provider`: `endpoint_dns.rs`, `auth/oauth.rs`; `otto-application`: `mcp/http.rs`, `tool/web/client.rs`). For a streaming parse fault, start at `sse.rs`, then the stream reader in the caller.
 
 ## Verification
 

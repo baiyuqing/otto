@@ -458,14 +458,14 @@ async fn writes_back_after_prompt(meta: Value) -> bool {
         .claim_deliveries(&Scope::Any, Duration::from_secs(60), 10, now)
         .unwrap();
     assert!(store.delivered(item.id, item.due_at, now).unwrap());
-    let mut builder = otto_runtime::fixtures::builder(workspace.path(), sessions.path());
+    let mut builder = otto_application::fixtures::builder(workspace.path(), sessions.path());
     builder.shared_mut().schedule = Some(store);
     let builder = Arc::new(builder);
-    let runtime = otto_runtime::fixtures::initial_runtime(&builder);
-    let controller = otto_runtime::app::Controller::create(Arc::clone(&builder), &runtime)
+    let runtime = otto_application::fixtures::initial_runtime(&builder);
+    let controller = otto_application::app::Controller::create(Arc::clone(&builder), &runtime)
         .await
         .unwrap();
-    let runner = otto_runtime::runtime::builder::Runner::scripted(
+    let runner = otto_application::runtime::builder::Runner::scripted(
         controller.current_session(),
         Arc::new(OkProvider),
         Arc::new(otto_subagent::tasks::Tasks::new()),

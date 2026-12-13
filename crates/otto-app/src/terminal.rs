@@ -1,5 +1,5 @@
 //! The terminal frontend: the full-screen TUI (`tui`) and the line REPL,
-//! login and slash-command code it uses (`cli`). It builds on `otto_runtime`
+//! login and slash-command code it uses (`cli`). It builds on `otto_application`
 //! for the runtime and on `otto_http_client` for the `--attach` mode.
 
 pub mod cli;

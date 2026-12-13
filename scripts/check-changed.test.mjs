@@ -52,18 +52,18 @@ test('check-fast runs the selector directly without a worktree lock utility', ()
 });
 
 test('two modules share one --lib step, no full test', () => {
-  const { steps, unchecked } = plan(['crates/otto-runtime/src/memory/store.rs', 'crates/otto-runtime/src/app/mod.rs', 'crates/otto-runtime/src/memory/x.rs']);
+  const { steps, unchecked } = plan(['crates/otto-application/src/memory/store.rs', 'crates/otto-application/src/app/mod.rs', 'crates/otto-application/src/memory/x.rs']);
   assert.deepEqual(steps, [FMT, CLIPPY, 'cargo test --workspace --lib -- app:: memory::']);
   assert.deepEqual(unchecked, []);
 });
 
 test('otto-core change selects full tests, not --lib', () => {
-  const { steps } = plan(['crates/otto-core/src/lib.rs', 'crates/otto-runtime/src/memory/store.rs']);
+  const { steps } = plan(['crates/otto-core/src/lib.rs', 'crates/otto-application/src/memory/store.rs']);
   assert.deepEqual(steps, [FMT, CLIPPY, ENCRYPTED_LINT, FULL, ENCRYPTED_TEST]);
 });
 
 test('top-level integration test files map to --test', () => {
-  const { steps } = plan(['crates/otto-runtime/tests/b.rs', 'crates/otto-app/tests/a.rs']);
+  const { steps } = plan(['crates/otto-application/tests/b.rs', 'crates/otto-app/tests/a.rs']);
   assert.deepEqual(steps, [FMT, CLIPPY, 'cargo test --workspace --test a --test b']);
 });
 
@@ -101,20 +101,20 @@ test('otto-session modules run focused feature checks without native acceptance'
 });
 
 test('module and integration test steps run in that order', () => {
-  const { steps } = plan(['crates/otto-runtime/tests/a.rs', 'crates/otto-runtime/src/skill/mod.rs']);
+  const { steps } = plan(['crates/otto-application/tests/a.rs', 'crates/otto-application/src/skill/mod.rs']);
   assert.deepEqual(steps.slice(2), ['cargo test --workspace --lib -- skill::', 'cargo test --workspace --test a']);
 });
 
 test('test support directories and crate entry files select full tests', () => {
   for (const p of [
-    'crates/otto-runtime/tests/binary_harness/mod.rs',
-    'crates/otto-runtime/tests/fixtures/x.json',
+    'crates/otto-application/tests/binary_harness/mod.rs',
+    'crates/otto-application/tests/fixtures/x.json',
     'crates/otto-app/tests/acp_attach/commands.rs',
-    'crates/otto-runtime/src/fixtures.rs',
-    'crates/otto-runtime/src/fixtures/scripted_provider.rs',
-    'crates/otto-runtime/src/lib.rs',
-    'crates/otto-runtime/build.rs',
-    'crates/otto-runtime/Cargo.toml',
+    'crates/otto-application/src/fixtures.rs',
+    'crates/otto-application/src/fixtures/scripted_provider.rs',
+    'crates/otto-application/src/lib.rs',
+    'crates/otto-application/build.rs',
+    'crates/otto-application/Cargo.toml',
     'crates/http/otto-http-server/src/lib.rs',
     'crates/otto-acp/Cargo.toml',
     'crates/otto-app/src/main.rs',
@@ -142,7 +142,7 @@ test('CI config and unknown directories are unchecked, sorted', () => {
 });
 
 test('markdown fixture under crates follows the module rule', () => {
-  assert.deepEqual(plan(['crates/otto-runtime/src/skill/x/SKILL.md']).steps, [CLIPPY, 'cargo test --workspace --lib -- skill::']);
+  assert.deepEqual(plan(['crates/otto-application/src/skill/x/SKILL.md']).steps, [CLIPPY, 'cargo test --workspace --lib -- skill::']);
 });
 
 test('connect and scripts paths', () => {
@@ -181,7 +181,7 @@ test('only acceptance directory inputs select the native acceptance gate', () =>
 
 test('broad workspace and otto-session paths retain feature gates without native acceptance', () => {
   for (const path of ['Cargo.toml', 'Cargo.lock', 'rust-toolchain.toml', 'testdata/x.json',
-    'crates/otto-core/src/x.rs', 'crates/otto-runtime/src/fixtures.rs', 'crates/otto-app/src/main.rs',
+    'crates/otto-core/src/x.rs', 'crates/otto-application/src/fixtures.rs', 'crates/otto-app/src/main.rs',
     'crates/storage/otto-session/Cargo.toml']) {
     const { steps, unchecked } = plan([path]);
     assert.ok(steps.includes(FULL), path);
@@ -194,10 +194,10 @@ test('broad workspace and otto-session paths retain feature gates without native
 });
 
 test('license check runs for manifests and lock files only', () => {
-  for (const p of ['Cargo.lock', 'Cargo.toml', 'crates/otto-runtime/Cargo.toml', 'scripts/license-check.mjs']) {
+  for (const p of ['Cargo.lock', 'Cargo.toml', 'crates/otto-application/Cargo.toml', 'scripts/license-check.mjs']) {
     assert.ok(plan([p]).steps.includes(LICENSE), p);
   }
-  for (const p of ['crates/otto-runtime/src/tool/x.rs', 'scripts/a.mjs']) assert.ok(!plan([p]).steps.includes(LICENSE), p);
+  for (const p of ['crates/otto-application/src/tool/x.rs', 'scripts/a.mjs']) assert.ok(!plan([p]).steps.includes(LICENSE), p);
 });
 
 test('mixed change keeps the documented order and acceptance follows only its inputs', () => {
@@ -215,7 +215,7 @@ test('every tests/*.rs file of the lib crates maps to --test <name>', () => {
   const members = [...readFileSync(join(root, 'Cargo.toml'), 'utf8').match(/members\s*=\s*\[([^\]]*)\]/)[1].matchAll(/"([^"]+)"/g)].map((m) => m[1]);
   let seen = 0;
   for (const crate of [
-    'otto-runtime', 'otto-config-store', 'otto-deadline', 'otto-approval', 'otto-tool', 'otto-mcp', 'otto-extension', 'otto-delivery', 'otto-subagent',
+    'otto-application', 'otto-config-store', 'otto-deadline', 'otto-approval', 'otto-tool', 'otto-mcp', 'otto-extension', 'otto-delivery', 'otto-subagent',
     'otto-fs', 'otto-process', 'otto-sandbox', 'otto-provider',
     'otto-http-transport', 'otto-log', 'otto-herdr', 'otto-storage', 'otto-usage', 'otto-faults',
     'otto-session', 'otto-http-server', 'otto-acp', 'otto-app',

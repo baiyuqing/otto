@@ -9,7 +9,7 @@ use axum::response::Response;
 use serde::Deserialize;
 
 use super::{Server, bad_request, error_response, json_response, not_found};
-use otto_runtime::app::Channel;
+use otto_application::app::Channel;
 
 const MAX_TEXT_BYTES: usize = 32_000;
 
@@ -153,31 +153,31 @@ pub async fn steer(
 /// `503 input_commit_unknown` when it may have committed, `409 duplicate_input`
 /// for a retry of a delivered input, otherwise `409` with `code`.
 fn input_error(message: &str, code: &str) -> Response {
-    if message == otto_runtime::runtime::task_control::INPUT_NOT_PERSISTED {
+    if message == otto_application::runtime::task_control::INPUT_NOT_PERSISTED {
         error_response(
             StatusCode::SERVICE_UNAVAILABLE,
             "input_not_persisted",
             message,
         )
-    } else if message == otto_runtime::runtime::task_control::INPUT_COMMIT_UNKNOWN {
+    } else if message == otto_application::runtime::task_control::INPUT_COMMIT_UNKNOWN {
         error_response(
             StatusCode::SERVICE_UNAVAILABLE,
             "input_commit_unknown",
             message,
         )
-    } else if message == otto_runtime::runtime::task_control::WITHDRAW_NOT_PERSISTED {
+    } else if message == otto_application::runtime::task_control::WITHDRAW_NOT_PERSISTED {
         error_response(
             StatusCode::SERVICE_UNAVAILABLE,
             "input_withdraw_not_persisted",
             message,
         )
-    } else if message == otto_runtime::runtime::task_control::WITHDRAW_COMMIT_UNKNOWN {
+    } else if message == otto_application::runtime::task_control::WITHDRAW_COMMIT_UNKNOWN {
         error_response(
             StatusCode::SERVICE_UNAVAILABLE,
             "input_withdraw_commit_unknown",
             message,
         )
-    } else if message == otto_runtime::runtime::task_control::DUPLICATE_INPUT {
+    } else if message == otto_application::runtime::task_control::DUPLICATE_INPUT {
         error_response(StatusCode::CONFLICT, "duplicate_input", message)
     } else {
         error_response(StatusCode::CONFLICT, code, message)
@@ -252,18 +252,18 @@ mod tests {
     #[test]
     fn an_unsaved_input_answers_503_and_other_failures_409() {
         let unsaved = input_error(
-            otto_runtime::runtime::task_control::INPUT_NOT_PERSISTED,
+            otto_application::runtime::task_control::INPUT_NOT_PERSISTED,
             "input_admission_failed",
         );
         assert_eq!(unsaved.status(), StatusCode::SERVICE_UNAVAILABLE);
         let uncertain = input_error(
-            otto_runtime::runtime::task_control::INPUT_COMMIT_UNKNOWN,
+            otto_application::runtime::task_control::INPUT_COMMIT_UNKNOWN,
             "input_admission_failed",
         );
         assert_eq!(uncertain.status(), StatusCode::SERVICE_UNAVAILABLE);
         for message in [
-            otto_runtime::runtime::task_control::WITHDRAW_NOT_PERSISTED,
-            otto_runtime::runtime::task_control::WITHDRAW_COMMIT_UNKNOWN,
+            otto_application::runtime::task_control::WITHDRAW_NOT_PERSISTED,
+            otto_application::runtime::task_control::WITHDRAW_COMMIT_UNKNOWN,
         ] {
             assert_eq!(
                 input_error(message, "task_steer_withdraw_failed").status(),

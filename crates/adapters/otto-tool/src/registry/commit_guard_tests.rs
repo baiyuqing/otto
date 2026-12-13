@@ -1,6 +1,6 @@
 //! The commit guard of a lease-managed session settles a registry call that
 //! it refuses or cannot sync. The guard is in `otto_session::failover` and the
-//! registry is here, so these tests sit in `otto-runtime`.
+//! registry is here, so these tests sit in `otto-application`.
 
 use super::*;
 use crate::{Tool, definition, text_result};

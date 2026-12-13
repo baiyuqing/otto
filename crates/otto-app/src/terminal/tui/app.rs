@@ -16,7 +16,7 @@ use otto_core::{
     model::{Message, Usage},
     tool::ToolResult,
 };
-use otto_runtime::app::{Controller, Info};
+use otto_application::app::{Controller, Info};
 use otto_serve_protocol::{
     events::{APPROVAL_DECIDED, APPROVAL_REQUESTED, USER_MESSAGE, WireEvent},
     transcript,
@@ -216,7 +216,7 @@ impl App {
 
     /// Route only the canonical admission rejection away from the transcript.
     pub(super) fn show_prompt_busy(&mut self, message: &str) -> bool {
-        if message != otto_runtime::app::PROMPT_ACTIVE {
+        if message != otto_application::app::PROMPT_ACTIVE {
             return false;
         }
         self.set_composer_notice("◆ BUSY  ", message);

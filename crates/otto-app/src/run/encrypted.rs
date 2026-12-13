@@ -29,10 +29,10 @@ pub unsafe fn take() -> Option<zeroize::Zeroizing<Vec<u8>>> {
 pub(super) fn storage(
     workspace: &str,
     key: zeroize::Zeroizing<Vec<u8>>,
-) -> Result<otto_runtime::runtime::storage::Storage, &'static str> {
+) -> Result<otto_application::runtime::storage::Storage, &'static str> {
     let repository = otto_session::PassphraseSessionRepository::new(workspace, key)
         .map_err(|_| "cannot resolve encrypted transcript workspace identity")?;
-    Ok(otto_runtime::runtime::storage::Storage::with_sessions(
+    Ok(otto_application::runtime::storage::Storage::with_sessions(
         std::sync::Arc::new(repository),
     ))
 }

@@ -9,7 +9,7 @@ publish.workspace = true
 workspace = true
 
 [dependencies]
-otto-runtime.workspace = true
+otto-application.workspace = true
 otto-approval.workspace = true
 otto-agent.workspace = true
 otto-core.workspace = true
@@ -29,7 +29,7 @@ serde_json.workspace = true
 tokio = { workspace = true, features = ["net"] }
 
 [dev-dependencies]
-otto-runtime = { workspace = true, features = ["test-support"] }
+otto-application = { workspace = true, features = ["test-support"] }
 chrono = { workspace = true, features = ["clock", "std"] }
 tokio = { workspace = true, features = ["rt", "macros", "net"] }
 tempfile.workspace = true

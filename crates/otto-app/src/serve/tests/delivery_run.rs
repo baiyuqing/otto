@@ -56,7 +56,7 @@ async fn controlled_delivery_run_persists_notifies_and_closes() {
     );
     manager.attach_workspaces(&workspaces);
     let source =
-        otto_runtime::runtime::builder::SharedSession::memory(otto_core::session::Header {
+        otto_application::runtime::builder::SharedSession::memory(otto_core::session::Header {
             id: "source-session".into(),
             workspace: "/source".into(),
             ..otto_core::session::Header::default()
@@ -182,7 +182,7 @@ async fn delivery_source_notification_is_once_only_and_capability_free() {
     );
     manager.attach_workspaces(&workspaces);
     let source =
-        otto_runtime::runtime::builder::SharedSession::memory(otto_core::session::Header {
+        otto_application::runtime::builder::SharedSession::memory(otto_core::session::Header {
             id: "source-session".into(),
             workspace: "/source".into(),
             ..otto_core::session::Header::default()
@@ -237,7 +237,7 @@ async fn delivery_source_notification_is_once_only_and_capability_free() {
 
 #[tokio::test]
 async fn delivery_tool_factory_is_fresh_and_unadmitted_preflight_has_no_source_binding() {
-    use otto_runtime::runtime::builder::ParentToolFactory;
+    use otto_application::runtime::builder::ParentToolFactory;
 
     let home = tempfile::tempdir().expect("home");
     let startup = tempfile::tempdir().expect("startup");
@@ -263,12 +263,12 @@ async fn delivery_tool_factory_is_fresh_and_unadmitted_preflight_has_no_source_b
     manager.attach_workspaces(&workspaces);
     let factory = DeliveryToolFactory::new(Arc::clone(&manager));
     let source =
-        otto_runtime::runtime::builder::SharedSession::memory(otto_core::session::Header {
+        otto_application::runtime::builder::SharedSession::memory(otto_core::session::Header {
             id: "source-session".into(),
             workspace: "/source".into(),
             ..otto_core::session::Header::default()
         });
-    let context = otto_runtime::runtime::builder::ParentToolContext {
+    let context = otto_application::runtime::builder::ParentToolContext {
         workspace: "/source".into(),
         session_id: "source-session".into(),
         source_session: source,
@@ -300,7 +300,7 @@ async fn delivery_tool_factory_is_fresh_and_unadmitted_preflight_has_no_source_b
 
 #[tokio::test]
 async fn delivery_factory_complete_controlled_flow_persists_status_notifies_and_closes() {
-    use otto_runtime::runtime::builder::ParentToolFactory;
+    use otto_application::runtime::builder::ParentToolFactory;
 
     struct GitReplies(Mutex<Vec<String>>);
     #[async_trait]
@@ -361,8 +361,8 @@ async fn delivery_factory_complete_controlled_flow_persists_status_notifies_and_
         git_text,
         head,
     ])));
-    let shared = otto_runtime::fixtures::shared_with_offline_sandbox(home.path());
-    let mut builder = otto_runtime::fixtures::builder(&target_path, home.path());
+    let shared = otto_application::fixtures::shared_with_offline_sandbox(home.path());
+    let mut builder = otto_application::fixtures::builder(&target_path, home.path());
     builder.command_executor = Some(replies as Arc<dyn otto_sandbox::CommandExecutor>);
     builder.sandbox_environment = Some(Vec::new());
     let host = Arc::new(WorkspaceHost {
@@ -391,12 +391,12 @@ async fn delivery_factory_complete_controlled_flow_persists_status_notifies_and_
     manager.attach_workspaces(&workspaces);
     let factory = DeliveryToolFactory::new(Arc::clone(&manager));
     let source =
-        otto_runtime::runtime::builder::SharedSession::memory(otto_core::session::Header {
+        otto_application::runtime::builder::SharedSession::memory(otto_core::session::Header {
             id: "source-session".into(),
             workspace: "/source".into(),
             ..otto_core::session::Header::default()
         });
-    let context = otto_runtime::runtime::builder::ParentToolContext {
+    let context = otto_application::runtime::builder::ParentToolContext {
         workspace: "/source".into(),
         session_id: "source-session".into(),
         source_session: source.clone(),
@@ -518,7 +518,7 @@ async fn delivery_start_error_releases_source_session_and_closes_registered_runt
     )
     .expect("manager");
     let source =
-        otto_runtime::runtime::builder::SharedSession::memory(otto_core::session::Header {
+        otto_application::runtime::builder::SharedSession::memory(otto_core::session::Header {
             id: "source-session".into(),
             workspace: "/source".into(),
             ..otto_core::session::Header::default()

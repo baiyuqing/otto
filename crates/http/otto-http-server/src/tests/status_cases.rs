@@ -6,8 +6,8 @@ use super::*;
 
 /// A child transcript at `<parent without .jsonl>/<task_id>-child.jsonl`,
 /// matching the file `subagent::runner::spawn` creates. Duplicated from
-/// [`otto_runtime::app::tests::child_store`] and
-/// [`otto_runtime::runtime::builder::tests::child_store`]: each is
+/// [`otto_application::app::tests::child_store`] and
+/// [`otto_application::runtime::builder::tests::child_store`]: each is
 /// `#[cfg(test)]`-private to its own module, and the fixture is 12
 /// lines.
 pub(super) fn child_store(
@@ -34,7 +34,7 @@ pub(super) fn child_store(
 
 /// Reads a lease's fixed-size heartbeat file and reports whether its
 /// `released` field is `true`. Duplicated from
-/// [`otto_runtime::app::tests::heartbeat_released`] for the same reason as
+/// [`otto_application::app::tests::heartbeat_released`] for the same reason as
 /// `child_store` above.
 pub(super) fn heartbeat_released(session_path: &str) -> bool {
     let heartbeat = std::path::Path::new(session_path)

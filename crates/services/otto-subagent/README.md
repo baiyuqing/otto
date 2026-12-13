@@ -15,12 +15,12 @@
 
 ## Boundaries
 
-- Dependencies: `otto-tool` (the `Tool` trait and registry), `otto-extension` (skills), `otto-approval`, `otto-sandbox`, `otto-session`, `otto-usage` (the `Collector` that records child usage), `otto-deadline`, `otto-serve-protocol`, `otto-agent`, `otto-core` and the lower crates. It never imports `otto-runtime` or a frontend crate.
-- Dependents: `otto-runtime` (assembles the `Runner`, the registry and the tools for a session), `otto-http-server`, `otto-http-client`, `otto-acp`, `otto-app`.
-- The runtime composition is in `otto-runtime` (`runtime::wiring`, `runtime::session_resources`). This crate takes everything it needs from `Config`: the provider, the parent tools, the session and mailbox builders as closures (`ChildSession`, `ChildMailbox`, `ParentFork`, `PromptFor`) and the shared `SessionBudgetCell`. The sidecar-backed child mailbox, `runtime::wiring::child_mailbox`, is built by `otto-runtime` and has its tests there.
+- Dependencies: `otto-tool` (the `Tool` trait and registry), `otto-extension` (skills), `otto-approval`, `otto-sandbox`, `otto-session`, `otto-usage` (the `Collector` that records child usage), `otto-deadline`, `otto-serve-protocol`, `otto-agent`, `otto-core` and the lower crates. It never imports `otto-application` or a frontend crate.
+- Dependents: `otto-application` (assembles the `Runner`, the registry and the tools for a session), `otto-http-server`, `otto-http-client`, `otto-acp`, `otto-app`.
+- The runtime composition is in `otto-application` (`runtime::wiring`, `runtime::session_resources`). This crate takes everything it needs from `Config`: the provider, the parent tools, the session and mailbox builders as closures (`ChildSession`, `ChildMailbox`, `ParentFork`, `PromptFor`) and the shared `SessionBudgetCell`. The sidecar-backed child mailbox, `runtime::wiring::child_mailbox`, is built by `otto-application` and has its tests there.
 - An `AGENT.md` body is untrusted. It is appended to the child's system prompt under a fixed heading and can never widen the child's tool set beyond the parent's or reach the memory tools.
-- SQL is confined to `src/sqlite.rs`. `otto-runtime/tests/storage_boundary.rs` checks this.
-- A test-only item that a dependent crate needs is `pub` and gated `#[cfg(any(test, feature = "test-support"))]`. `otto-runtime`'s `test-support` feature enables this crate's.
+- SQL is confined to `src/sqlite.rs`. `otto-application/tests/storage_boundary.rs` checks this.
+- A test-only item that a dependent crate needs is `pub` and gated `#[cfg(any(test, feature = "test-support"))]`. `otto-application`'s `test-support` feature enables this crate's.
 
 ## Verification
 

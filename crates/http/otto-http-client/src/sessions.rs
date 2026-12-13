@@ -168,7 +168,7 @@ impl Client {
 
     /// `GET /v1/sessions/{id}`. `session_path` is empty, `reason` is the
     /// default and `pending` is false: the wire carries none of them.
-    pub async fn session(&self, session_id: &str) -> Result<otto_runtime::app::Info, Error> {
+    pub async fn session(&self, session_id: &str) -> Result<otto_application::app::Info, Error> {
         let response = self
             .send(self.http.get(format!("{BASE}/v1/sessions/{session_id}")))
             .await?;
@@ -183,7 +183,7 @@ impl Client {
         &self,
         session_id: &str,
         model: &str,
-    ) -> Result<otto_runtime::app::Info, Error> {
+    ) -> Result<otto_application::app::Info, Error> {
         let response = self
             .send(self.post(
                 &format!("{BASE}/v1/sessions/{session_id}/model"),
@@ -201,7 +201,7 @@ impl Client {
         &self,
         session_id: &str,
         thinking: &str,
-    ) -> Result<otto_runtime::app::Info, Error> {
+    ) -> Result<otto_application::app::Info, Error> {
         let response = self
             .send(self.post(
                 &format!("{BASE}/v1/sessions/{session_id}/thinking"),
@@ -214,7 +214,7 @@ impl Client {
 
     /// `GET /v1/config/providers`: the configured models with their provider,
     /// provider type and thinking level, sorted by selector.
-    pub async fn model_summaries(&self) -> Result<Vec<otto_runtime::app::ModelSummary>, Error> {
+    pub async fn model_summaries(&self) -> Result<Vec<otto_application::app::ModelSummary>, Error> {
         #[derive(Deserialize)]
         struct Model {
             selector: String,
@@ -237,7 +237,7 @@ impl Client {
         let response = self
             .send(self.http.get(format!("{BASE}/v1/config/providers")))
             .await?;
-        let mut summaries: Vec<otto_runtime::app::ModelSummary> = decode::<Reply>(response)
+        let mut summaries: Vec<otto_application::app::ModelSummary> = decode::<Reply>(response)
             .await?
             .providers
             .into_iter()
@@ -249,7 +249,7 @@ impl Client {
                 } = provider;
                 models
                     .into_iter()
-                    .map(move |model| otto_runtime::app::ModelSummary {
+                    .map(move |model| otto_application::app::ModelSummary {
                         selector: model.selector,
                         provider: name.clone(),
                         provider_type: provider_type.clone(),

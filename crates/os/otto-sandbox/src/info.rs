@@ -1,6 +1,6 @@
 //! The sandbox status a frontend and the system prompt both read.
 //!
-//! It lives here rather than beside the session lifecycle in `otto-runtime`
+//! It lives here rather than beside the session lifecycle in `otto-application`
 //! because the system prompt and the REPL status line both need it, and it is
 //! a plain value with no dependency on that lifecycle.
 

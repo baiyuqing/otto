@@ -163,7 +163,7 @@ async fn load_builds_the_workspace_once_under_concurrent_callers() {
     let workspace = tempfile::tempdir().expect("workspace");
     let sessions = tempfile::tempdir().expect("sessions");
     let canonical = canonical_directory(workspace.path()).expect("canonical");
-    let shared = otto_runtime::fixtures::shared_with_offline_sandbox(shared_root.path());
+    let shared = otto_application::fixtures::shared_with_offline_sandbox(shared_root.path());
     let workspaces = Arc::new(Workspaces {
         startup: shared.home.clone(),
         startup_host: dummy_host(Path::new(&shared.home), sessions.path()),
@@ -226,7 +226,7 @@ async fn a_slow_workspace_build_does_not_block_registry_reads() {
     let home = tempfile::tempdir().unwrap();
     let workspace = tempfile::tempdir().unwrap();
     let canonical = canonical_directory(workspace.path()).unwrap();
-    let shared = otto_runtime::fixtures::shared_with_offline_sandbox(home.path());
+    let shared = otto_application::fixtures::shared_with_offline_sandbox(home.path());
     let host = dummy_host(home.path(), home.path());
     let ws = Arc::new(Workspaces {
         startup: shared.home.clone(),
@@ -274,7 +274,7 @@ async fn a_failed_load_leaves_the_registry_unchanged() {
     let shared_root = tempfile::tempdir().expect("shared root");
     let sessions = tempfile::tempdir().expect("sessions");
     let missing = shared_root.path().join("does-not-exist");
-    let shared = otto_runtime::fixtures::shared_with_offline_sandbox(shared_root.path());
+    let shared = otto_application::fixtures::shared_with_offline_sandbox(shared_root.path());
     let workspaces = Workspaces {
         startup: shared.home.clone(),
         startup_host: dummy_host(Path::new(&shared.home), sessions.path()),
@@ -317,7 +317,7 @@ async fn create_in_a_named_workspace_uses_that_workspaces_builder() {
     let other = tempfile::tempdir().expect("other workspace");
     let other_path = canonical_directory(other.path()).expect("canonical");
     let other_sessions = tempfile::tempdir().expect("other sessions");
-    let shared = otto_runtime::fixtures::shared_with_offline_sandbox(other_sessions.path());
+    let shared = otto_application::fixtures::shared_with_offline_sandbox(other_sessions.path());
     std::fs::write(&shared.config_path, "[sandbox]\ndriver='off'\n").expect("config");
     let (mut builder, sandbox) = load_workspace(
         shared,
@@ -358,7 +358,7 @@ async fn create_in_a_named_workspace_uses_that_workspaces_builder() {
         other_path.to_string_lossy().into_owned(),
         Arc::clone(&other_host),
     );
-    let runtime = otto_runtime::fixtures::initial_runtime(&startup_host.builder);
+    let runtime = otto_application::fixtures::initial_runtime(&startup_host.builder);
     let factory = ServeFactory {
         workspaces: Arc::new(Workspaces {
             startup: startup_path.to_string_lossy().into_owned(),
@@ -406,12 +406,12 @@ async fn opening_by_id_finds_a_session_outside_the_newest_listing_window() {
     let (factory, host) = factory_over(&workspace_path, sessions.path());
 
     use otto_core::session::Session;
-    let runtime = otto_runtime::fixtures::initial_runtime(&host.builder);
+    let runtime = otto_application::fixtures::initial_runtime(&host.builder);
     let mut oldest = String::new();
     for index in 0..=MAX_LIST_SESSIONS {
         let session = host.builder.create_session(&runtime).expect("session");
         session
-            .append(otto_runtime::fixtures::user("hello"))
+            .append(otto_application::fixtures::user("hello"))
             .await
             .expect("persist the first message");
         let path = PathBuf::from(session.path());

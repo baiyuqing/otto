@@ -5,7 +5,7 @@ async fn local() -> (tempfile::TempDir, tempfile::TempDir, Arc<Controller>, App)
     let workspace = tempfile::tempdir().unwrap();
     let sessions = tempfile::tempdir().unwrap();
     let controller =
-        Arc::new(otto_runtime::fixtures::controller(workspace.path(), sessions.path()).await);
+        Arc::new(otto_application::fixtures::controller(workspace.path(), sessions.path()).await);
     let app = App::new(&Backend::Local(&controller));
     (workspace, sessions, controller, app)
 }
@@ -254,7 +254,7 @@ async fn process_restart_restores_uncertain_intent_only_not_an_action() {
         .unwrap();
     let path = controller.info().session_path;
     controller.close().unwrap();
-    let restarted = otto_runtime::fixtures::controller(workspace.path(), sessions.path()).await;
+    let restarted = otto_application::fixtures::controller(workspace.path(), sessions.path()).await;
     restarted.resume_session(&path).await.unwrap();
     let mut restored = App::new(&Backend::Local(&restarted));
     restored.refresh_tasks(&Backend::Local(&restarted));
@@ -286,13 +286,13 @@ fn no_session_input_events_live_only_in_the_handle() {
         id: "memory-session".into(),
         ..Default::default()
     };
-    let memory = otto_runtime::runtime::builder::MemoryHandle::new(header.clone());
+    let memory = otto_application::runtime::builder::MemoryHandle::new(header.clone());
     memory
         .append_input_submissions("recoverable during process lifetime")
         .unwrap();
     assert!(memory.path().is_empty());
     assert_eq!(memory.input_submission_events().unwrap().len(), 1);
-    let restarted = otto_runtime::runtime::builder::MemoryHandle::new(header);
+    let restarted = otto_application::runtime::builder::MemoryHandle::new(header);
     assert!(restarted.input_submission_events().unwrap().is_empty());
 }
 
@@ -318,12 +318,12 @@ async fn active_enter_steers_the_same_turn_with_original_id_and_source() {
             })
         }
     }));
-    otto_runtime::runtime::builder::TEST_PROVIDERS
+    otto_application::runtime::builder::TEST_PROVIDERS
         .lock()
         .unwrap()
         .push((workspace.path().to_string_lossy().into_owned(), provider));
     let controller =
-        Arc::new(otto_runtime::fixtures::controller(workspace.path(), sessions.path()).await);
+        Arc::new(otto_application::fixtures::controller(workspace.path(), sessions.path()).await);
     let running = tokio::spawn({
         let controller = controller.clone();
         async move {

@@ -6,9 +6,9 @@ use std::sync::Arc;
 use otto_config::{resolve::Runtime, ui::ObserverBindings};
 use otto_core::redactor::Redactor;
 use otto_extension::memory::client::Client;
-use otto_runtime::app::Controller;
-use otto_runtime::runtime::sandbox_switch::SandboxSwitch;
-use otto_runtime::runtime::startup::{EnvironmentLookup, redact_with};
+use otto_application::app::Controller;
+use otto_application::runtime::sandbox_switch::SandboxSwitch;
+use otto_application::runtime::startup::{EnvironmentLookup, redact_with};
 use otto_sandbox::Executor;
 use tokio_util::sync::CancellationToken;
 
@@ -73,13 +73,13 @@ pub(super) async fn run(
                     scope: otto_delivery::schedule::Scope::Terminal,
                     workspace: Some(controller.builder().workspace_path.clone()),
                     admit: None,
-                    runner: Arc::new(otto_runtime::app::scheduled::ControllerRunner(Arc::clone(
+                    runner: Arc::new(otto_application::app::scheduled::ControllerRunner(Arc::clone(
                         &controller,
                     ))),
                 }),
                 deliver: Some(otto_delivery::schedule::worker::DeliverRole {
                     scope: otto_delivery::schedule::Scope::Terminal,
-                    sink: Arc::new(otto_runtime::app::scheduled::NoticeSink(Arc::clone(
+                    sink: Arc::new(otto_application::app::scheduled::NoticeSink(Arc::clone(
                         &controller,
                     ))),
                 }),

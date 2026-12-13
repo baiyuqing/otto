@@ -1,6 +1,6 @@
 # `otto-tool`
 
-`otto-tool` holds the `Tool` trait, the tool `Registry` that implements `otto_core::tool::ToolExecutor`, and the built-in tools the model calls: file read, write and edit, bash, web fetch and search, model listing, plan and goal updates, approval requests and session information. Tool names, input schemas and descriptions are the contract with the model, pinned by `otto-runtime/tests/definition_parity.rs` against `testdata/tool_definitions.jsonl`.
+`otto-tool` holds the `Tool` trait, the tool `Registry` that implements `otto_core::tool::ToolExecutor`, and the built-in tools the model calls: file read, write and edit, bash, web fetch and search, model listing, plan and goal updates, approval requests and session information. Tool names, input schemas and descriptions are the contract with the model, pinned by `otto-application/tests/definition_parity.rs` against `testdata/tool_definitions.jsonl`.
 
 ## Scope and entry points
 
@@ -15,9 +15,9 @@
 
 ## Boundaries
 
-- Tools that belong to a feature stay in that feature: the MCP tool adapter in `otto-mcp`, the `skill` tool and the memory tools in `otto-extension` (`tool::skill`, `tool::memory_service`), the approval control tools in `otto-runtime` (`runtime::otto_tool`), the scheduling and delivery tools in `otto-delivery`, the sub-agent tools in `otto-subagent`, and the task control tools in `otto-runtime`.
-- Dependencies: `otto-core`, `otto-config`, `otto-config-store`, `otto-approval`, `otto-sandbox`, `otto-session`, `otto-provider`, `otto-fs`, `otto-http-transport` and external crates (`reqwest`, `htmd`, `encoding_rs`, `url`, `regex`, `nix`). It never imports `otto-runtime`.
-- Dependents: `otto-runtime`, `otto-app` and, in tests, `otto-http-server`.
+- Tools that belong to a feature stay in that feature: the MCP tool adapter in `otto-mcp`, the `skill` tool and the memory tools in `otto-extension` (`tool::skill`, `tool::memory_service`), the approval control tools in `otto-application` (`runtime::otto_tool`), the scheduling and delivery tools in `otto-delivery`, the sub-agent tools in `otto-subagent`, and the task control tools in `otto-application`.
+- Dependencies: `otto-core`, `otto-config`, `otto-config-store`, `otto-approval`, `otto-sandbox`, `otto-session`, `otto-provider`, `otto-fs`, `otto-http-transport` and external crates (`reqwest`, `htmd`, `encoding_rs`, `url`, `regex`, `nix`). It never imports `otto-application`.
+- Dependents: `otto-application`, `otto-app` and, in tests, `otto-http-server`.
 - The `test-support` feature exposes `testutil` and the test-only `BashTool::new`. It is off in shipped builds.
 
 ## Trace a change
@@ -26,4 +26,4 @@ For a change to what the model sees, start at the tool's `*_definition` function
 
 ## Verification
 
-Run `cargo test -p otto-tool`, then `cargo test -p otto-runtime --test definition_parity --test tool_argument_contract`. Follow [local verification](../../../docs/development/workflow.md#local-verification) for the wider checks.
+Run `cargo test -p otto-tool`, then `cargo test -p otto-application --test definition_parity --test tool_argument_contract`. Follow [local verification](../../../docs/development/workflow.md#local-verification) for the wider checks.

@@ -147,7 +147,7 @@ pub fn parse_flags(args: &[String], stdout: &mut dyn Write) -> Result<Parsed, Pa
         return Ok(Parsed::Help);
     }
     if set.bool_value("version") || set.bool_value("V") {
-        let _ = writeln!(stdout, "otto {}", otto_runtime::VERSION);
+        let _ = writeln!(stdout, "otto {}", otto_application::VERSION);
         return Ok(Parsed::Version);
     }
     if !scan.is_empty() {

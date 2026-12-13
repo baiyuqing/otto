@@ -225,7 +225,7 @@ fn kernel_offenses(source: &str) -> Vec<String> {
                 ("ratatui", "terminal rendering"),
                 ("crossterm", "terminal events"),
                 ("::backend", "TUI backend"),
-                ("otto_runtime::app", "application service"),
+                ("otto_application::app", "application service"),
                 ("Controller", "controller handle"),
                 ("Remote", "remote handle"),
             ],
@@ -284,10 +284,10 @@ fn rendering_offenses(source: &str) -> Vec<String> {
 fn boundary_helpers_reject_forbidden_code_and_ignore_tests_and_comments() {
     assert!(kernel_offenses("use crossterm::event::KeyCode;").contains(&"terminal events".into()));
     assert!(
-        kernel_offenses("use otto_runtime::app::Info;").contains(&"application service".into())
+        kernel_offenses("use otto_application::app::Info;").contains(&"application service".into())
     );
     assert!(
-        feature_offenses("use otto_runtime::app::Controller; fn f() { let _: KeyCode; }").len()
+        feature_offenses("use otto_application::app::Controller; fn f() { let _: KeyCode; }").len()
             >= 2
     );
     assert!(rendering_offenses("use std::fs::File; fn f() { File::open(\"x\"); }").len() >= 2);
@@ -297,7 +297,7 @@ fn boundary_helpers_reject_forbidden_code_and_ignore_tests_and_comments() {
     );
     assert!(feature_offenses("// Controller KeyEvent\nlet title = \"Remote\";").is_empty());
     assert!(
-        feature_offenses("use otto_runtime::app::Info; use super::backend::{Request, Reply};")
+        feature_offenses("use otto_application::app::Info; use super::backend::{Request, Reply};")
             .is_empty()
     );
     assert!(

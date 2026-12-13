@@ -9,7 +9,7 @@ The [repository rules](../../../AGENTS.md) apply. Use the
   `tests/io_boundary.rs` fails on `std::fs`, `std::process`, `std::net`,
   `std::env`, stdio and `now()` calls outside `#[cfg(test)]`.
 - Dependencies: `otto-core`, `serde` and `serde_json`. Never depend on
-  `otto-http-server`, `otto-http-client`, `otto-runtime` or a crate above them.
+  `otto-http-server`, `otto-http-client`, `otto-application` or a crate above them.
   The server and the client share only this crate.
 - Callers import `otto_serve_protocol::<module>::<item>`. Neither this crate
   nor its callers re-export it.

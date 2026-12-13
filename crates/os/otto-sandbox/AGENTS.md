@@ -10,9 +10,9 @@ The [repository rules](../../../AGENTS.md) apply. Use the
   with the `.git` read-only guard (`src/workspace/`).
 - Dependencies: `otto-core`, `otto-fs`, `otto-process` and `otto-session`
   (`workspace::git_read_only` reads `otto_session::workspace::READ_ONLY_PATHS`).
-  This crate never imports `otto-runtime` or a frontend crate. Configuration
+  This crate never imports `otto-application` or a frontend crate. Configuration
   file editing is in `otto-config-store`. Executor construction from
-  configuration and the reload switch stay in `otto-runtime`.
+  configuration and the reload switch stay in `otto-application`.
 - Callers import `otto_sandbox::<item>` and `otto_sandbox::workspace::...`. Neither
   this crate nor its callers re-export them.
 - Error values carry no host paths or environment values, so a sandbox failure

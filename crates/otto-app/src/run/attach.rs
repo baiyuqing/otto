@@ -8,7 +8,7 @@ pub(super) async fn run_attach(
     options: &CliOptions,
     loaded: &startup::Loaded,
     configured: &startup::Configured,
-    storage: &otto_runtime::runtime::storage::Storage,
+    storage: &otto_application::runtime::storage::Storage,
     workspace_path: &str,
     terminal: bool,
     stdin: Box<dyn BufRead + Send + 'static>,

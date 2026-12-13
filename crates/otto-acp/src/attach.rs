@@ -41,8 +41,8 @@ use super::{
 };
 use otto_http_client::{Client, Error as ClientError};
 use otto_http_server::authorization::Principal;
-use otto_runtime::app::ApprovalDecision;
-use otto_runtime::app::Channel;
+use otto_application::app::ApprovalDecision;
+use otto_application::app::Channel;
 use otto_session::origin::Origin;
 
 const LOST: &str = "connection to otto serve lost";

@@ -1,5 +1,5 @@
 //! The `otto` binary: flag parsing, process lifecycle, and the composition of
-//! the frontends over [`otto_runtime::runtime`], [`otto_http_server`] and [`otto_acp`].
+//! the frontends over [`otto_application::runtime`], [`otto_http_server`] and [`otto_acp`].
 //!
 //! The composition root lives here rather than in `main.rs` so the whole
 //! startup path is reachable from integration tests without spawning a process.

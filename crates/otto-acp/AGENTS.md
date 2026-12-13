@@ -6,19 +6,19 @@ The [repository rules](../../AGENTS.md) apply. Use the
 
 - Scope: ACP v1 over stdio and TCP (`serve`) and the `--attach` relay to a
   running `otto serve` (`attach.rs`). Entry point: `src/lib.rs`.
-- Dependencies are one-way: `otto-core` <- `otto-runtime` <- `otto-http-server`, and
-  `otto-runtime` <- `otto-http-client`, both <- `otto-acp`. This crate imports `otto-runtime`,
+- Dependencies are one-way: `otto-core` <- `otto-application` <- `otto-http-server`, and
+  `otto-application` <- `otto-http-client`, both <- `otto-acp`. This crate imports `otto-application`,
   `otto-http-server`, `otto-http-client`, `otto-core`, `otto-agent`, `otto-config` and
   `otto-serve-protocol`. It never imports `otto-app`.
   Command-line parsing and process lifecycle belong
   in `otto-app`.
 - Session lifecycle, approvals, task control and notices come from
-  `otto_runtime::app`; the attach relay talks to `otto serve` through `otto_http_client`.
+  `otto_application::app`; the attach relay talks to `otto serve` through `otto_http_client`.
   Do not reimplement them here.
 - Tests live beside the sources (`channel_tests.rs` and others). Run them with
-  `cargo test -p otto-acp`. Scaffolding comes from `otto_runtime::fixtures` through
+  `cargo test -p otto-acp`. Scaffolding comes from `otto_application::fixtures` through
   the `test-support` dev-dependency.
-- A test-only item in `otto-runtime` that this crate needs is public and gated
+- A test-only item in `otto-application` that this crate needs is public and gated
   `#[cfg(any(test, feature = "test-support"))]`.
 - The stdio and attach process tests are in `crates/otto-app/tests/`
   (`acp_stdio`, `acp_attach`); add cases to the scenario module that owns

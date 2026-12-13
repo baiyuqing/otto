@@ -10,7 +10,7 @@ use unicode_width::UnicodeWidthStr;
 async fn clicking_a_real_tool_hint_expands_and_collapses_but_lookalikes_do_not() {
     let workspace = tempfile::tempdir().unwrap();
     let sessions = tempfile::tempdir().unwrap();
-    let controller = otto_runtime::fixtures::controller(workspace.path(), sessions.path()).await;
+    let controller = otto_application::fixtures::controller(workspace.path(), sessions.path()).await;
     let backend = app::Backend::Local(&controller);
     let mut app = App::new(&backend);
     app.entries = vec![
@@ -73,7 +73,7 @@ async fn clicking_a_real_tool_hint_expands_and_collapses_but_lookalikes_do_not()
 async fn stationary_transcript_drag_ticks_copy_offscreen_and_stop() {
     let workspace = tempfile::tempdir().unwrap();
     let sessions = tempfile::tempdir().unwrap();
-    let controller = otto_runtime::fixtures::controller(workspace.path(), sessions.path()).await;
+    let controller = otto_application::fixtures::controller(workspace.path(), sessions.path()).await;
     let mut app = App::new(&app::Backend::Local(&controller));
     app.entries = vec![entries::Entry {
         kind: Some(entries::EntryKind::User),
@@ -161,7 +161,7 @@ async fn stationary_transcript_drag_ticks_copy_offscreen_and_stop() {
 async fn drag_in_multiline_draft_copies_text_and_a_plain_click_copies_nothing() {
     let workspace = tempfile::tempdir().unwrap();
     let sessions = tempfile::tempdir().unwrap();
-    let controller = otto_runtime::fixtures::controller(workspace.path(), sessions.path()).await;
+    let controller = otto_application::fixtures::controller(workspace.path(), sessions.path()).await;
     let mut app = App::new(&app::Backend::Local(&controller));
     app.composer.set_input("line one\ncopy me");
     let mut terminal = Terminal::new(TestBackend::new(40, 8)).unwrap();
@@ -189,7 +189,7 @@ async fn drag_in_multiline_draft_copies_text_and_a_plain_click_copies_nothing() 
 async fn transcript_drag_clamps_and_keys_cancel() {
     let workspace = tempfile::tempdir().unwrap();
     let sessions = tempfile::tempdir().unwrap();
-    let controller = otto_runtime::fixtures::controller(workspace.path(), sessions.path()).await;
+    let controller = otto_application::fixtures::controller(workspace.path(), sessions.path()).await;
     let backend = app::Backend::Local(&controller);
     let mut app = App::new(&backend);
     app.entries = vec![entries::Entry {

@@ -1,8 +1,8 @@
 //! The sub-agent task routes.
 //!
-//! The wire record itself lives in [`otto_runtime::app::tasks::Task`].
+//! The wire record itself lives in [`otto_application::app::tasks::Task`].
 //!
-//! [`otto_runtime::app::tasks::task_view`] answers `None` for a runner that tracks no
+//! [`otto_application::app::tasks::task_view`] answers `None` for a runner that tracks no
 //! tasks, in which case `GET .../tasks` returns an empty list and the two
 //! per-task routes answer 404.
 
@@ -15,7 +15,7 @@ use otto_core::model::Message;
 use serde::Serialize;
 
 use super::{Server, error_response, json_response, not_found};
-use otto_runtime::app::tasks::{TASK_FINISHED, Task};
+use otto_application::app::tasks::{TASK_FINISHED, Task};
 
 #[derive(Debug, Serialize)]
 struct TaskListResponse {

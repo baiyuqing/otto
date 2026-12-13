@@ -4,7 +4,7 @@ use super::*;
 
 /// One line per configured server, in configuration order.
 pub(crate) fn mcp_report(controller: &Controller) -> String {
-    use otto_runtime::app::management::{Reply, Request};
+    use otto_application::app::management::{Reply, Request};
     match controller.management(Request::parse("mcp", "").expect("valid MCP status request")) {
         Ok(Reply::McpStatus(rows)) => format_mcp_report(&rows),
         Err(error) => format!("/mcp: {error}"),

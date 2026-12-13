@@ -15,8 +15,8 @@ use otto_core::provider::{
 };
 use otto_core::session::Session;
 use otto_core::tool::ToolResult;
-use otto_runtime::fixtures::{self, controller, user};
-use otto_runtime::runtime::builder::Runner;
+use otto_application::fixtures::{self, controller, user};
+use otto_application::runtime::builder::Runner;
 use otto_sandbox::info::SandboxNetwork;
 use otto_subagent::tasks::Tasks;
 use std::io::{Cursor, Read};
@@ -402,8 +402,8 @@ fn scripted_controller(
     provider: Arc<ScriptedProvider>,
     tasks: Arc<Tasks>,
 ) -> Controller {
-    let builder = otto_runtime::fixtures::builder(workspace_root, session_root);
-    let runtime = otto_runtime::fixtures::initial_runtime(&builder);
+    let builder = otto_application::fixtures::builder(workspace_root, session_root);
+    let runtime = otto_application::fixtures::initial_runtime(&builder);
     let session = builder.create_session(&runtime).expect("session");
     let info = builder.runtime_info(&runtime);
     let runner = Runner::scripted(

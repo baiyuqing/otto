@@ -26,7 +26,7 @@ impl Connection {
                 if let Some(input_id) = input_id {
                     if session.controller.has_input(input_id) {
                         return Err(invalid_params(
-                            otto_runtime::runtime::task_control::DUPLICATE_INPUT,
+                            otto_application::runtime::task_control::DUPLICATE_INPUT,
                         ));
                     }
                     session

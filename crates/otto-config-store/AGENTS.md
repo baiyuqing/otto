@@ -9,7 +9,7 @@ Otto's configuration files. The schema and parsing are in
   `[sandbox]` table edits, and model change preview and commit.
 - Dependencies: `otto-config`, `otto-fs`, `otto-sandbox` (the confined
   `Workspace` that reads project files) and external crates. Never depend on
-  `otto-runtime` or a crate above it.
+  `otto-application` or a crate above it.
 - Callers import `otto_config_store::<item>`. Neither this crate nor its
   callers re-export it.
 - Every write goes through `write_bytes`: lock file, backup of the replaced

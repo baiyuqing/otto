@@ -1,6 +1,6 @@
 # `otto-fs`
 
-`otto-fs` provides pinned, no-follow POSIX filesystem operations and atomic file publishing. It has no Otto domain knowledge and depends only on `libc` and `nix` (no workspace crate). `otto-session`, `otto-log`, `otto-runtime` and the frontend crates call it as `otto_fs::<item>`.
+`otto-fs` provides pinned, no-follow POSIX filesystem operations and atomic file publishing. It has no Otto domain knowledge and depends only on `libc` and `nix` (no workspace crate). `otto-session`, `otto-log`, `otto-application` and the frontend crates call it as `otto_fs::<item>`.
 
 ## Scope and entry points
 

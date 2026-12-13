@@ -88,7 +88,7 @@ creation order. Esc leaves a request pending and `/approve` reopens it.
 
 ### Agent self-help and approval conversations
 
-`runtime/otto_tool.rs` in `otto-runtime` serves the embedded canonical manual and actual runner definitions.
+`runtime/otto_tool.rs` in `otto-application` serves the embedded canonical manual and actual runner definitions.
 `app::approval_control` uses an isolated transcript with only help/query/
 withdraw/queue tools while the original request waits. It cannot grant or run
 task tools. The original runner alone writes dialogue from its inbox. Bind the

@@ -45,7 +45,7 @@ const LAYERS: &[(&str, u8)] = &[
     ("otto-delivery", 8),
     ("otto-extension", 9),
     ("otto-subagent", 10),
-    ("otto-runtime", 11),
+    ("otto-application", 11),
     ("otto-http-client", 12),
     ("otto-http-server", 12),
     ("otto-acp", 13),
@@ -60,7 +60,7 @@ const FAULTS_MAX_DEPENDENCY_LAYER: u8 = 1;
 
 /// Crates that may depend on `otto-faults` in a production section, and the
 /// only features of that crate that may enable the optional dependency.
-const FAULTS_FEATURES: &[(&str, &[&str])] = &[("otto-runtime", &["fault-injection"])];
+const FAULTS_FEATURES: &[(&str, &[&str])] = &[("otto-application", &["fault-injection"])];
 
 const DEPENDENCY_TABLES: &[&str] = &["dependencies", "build-dependencies"];
 

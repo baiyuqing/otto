@@ -322,7 +322,7 @@ async fn observer_terminal_input_dispatch_ignores_paste_and_does_not_select_main
 async fn observer_accepts_controller_snapshot_rows_without_workspace() {
     let workspace = tempfile::tempdir().unwrap();
     let sessions = tempfile::tempdir().unwrap();
-    let controller = otto_runtime::fixtures::controller(workspace.path(), sessions.path()).await;
+    let controller = otto_application::fixtures::controller(workspace.path(), sessions.path()).await;
     let registry = controller.subagent_tasks().expect("registry");
     let task = registry
         .add(otto_subagent::tasks::Task::default(), None, None)

@@ -37,7 +37,7 @@ use crate::terminal::cli::repl::Error as ReplError;
 use otto_delivery::schedule::Scope;
 use otto_delivery::schedule::worker::{DeliverRole, Sink, Worker};
 use otto_http_client::{Client, Error, StatusRow, StatusStream, TurnStream};
-use otto_runtime::app::Info;
+use otto_application::app::Info;
 use otto_session::origin::Origin;
 
 mod event_loop;

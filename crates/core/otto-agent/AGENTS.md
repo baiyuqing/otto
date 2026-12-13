@@ -3,14 +3,14 @@
 The [repository rules](../../../AGENTS.md) apply. This crate holds the I/O-free
 agent loop. Contracts and formats it uses are in
 [otto-core](../otto-core/AGENTS.md), their implementations in
-[otto-runtime](../../otto-runtime/AGENTS.md).
+[otto-application](../../otto-application/AGENTS.md).
 
 - The crate performs no I/O. `tests/io_boundary.rs` fails on `std::fs`,
   `std::process`, `std::net`, `std::env`, stdio and `now()` calls outside
   `#[cfg(test)]`. The caller injects the clock, the identifier generator, the
   provider, the tool executor and the session.
 - Dependencies: `otto-core` and external crates only. Never depend on
-  `otto-runtime`, `otto-session` or a crate above them. The loop does not name
+  `otto-application`, `otto-session` or a crate above them. The loop does not name
   a concrete provider codec in production code. Provider-specific request
   shaping goes through the `Provider` and `RequestSizer` ports.
 - A type that a core contract needs (`Session`, `Mailbox`, `Diagnostics`,

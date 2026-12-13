@@ -31,12 +31,12 @@ pub(super) async fn execute(
         let (output, error) = match result {
             Ok(reply) => {
                 let error = matches!(&reply,
-                    otto_runtime::app::management::Reply::MemoryServiceResult {
+                    otto_application::app::management::Reply::MemoryServiceResult {
                         status: otto_core::session::local_command::LocalCommandStatus::Error, ..
                     });
-                (otto_runtime::app::management::format_management_reply(&reply), error)
+                (otto_application::app::management::format_management_reply(&reply), error)
             }
-            Err(error) if error.kind == otto_runtime::app::management::ManagementErrorKind::Internal => {
+            Err(error) if error.kind == otto_application::app::management::ManagementErrorKind::Internal => {
                 return Err(error.message);
             }
             Err(error) => (error.message, true),

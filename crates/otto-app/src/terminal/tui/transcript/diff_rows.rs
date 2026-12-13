@@ -1,6 +1,6 @@
 //! Numbered rows of the unified diff that `edit` and `write` return.
 //!
-//! The diff format is the one of `otto-runtime`'s `edit/diff.rs` and
+//! The diff format is the one of `otto-application`'s `edit/diff.rs` and
 //! `write.rs::replacement_diff`: `@@ -a,b +c,d @@` headers, then rows that
 //! start with a space (context), `-` (removed) or `+` (added). The text
 //! after the diff, such as a note or the truncation line, is kept as note

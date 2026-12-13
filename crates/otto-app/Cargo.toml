@@ -21,7 +21,7 @@ doc = false
 
 [dependencies]
 nix.workspace = true
-otto-runtime.workspace = true
+otto-application.workspace = true
 otto-approval.workspace = true
 otto-tool.workspace = true
 otto-mcp.workspace = true
@@ -96,9 +96,9 @@ image = { version = "=0.25.10", default-features = false, features = ["tiff"] }
 # The scripted HTTP origin server for the binary tests.
 otto-faults.workspace = true
 otto-http-transport.workspace = true
-# `otto_runtime::faults` and `otto_runtime::fixtures` for the command,
+# `otto_application::faults` and `otto_application::fixtures` for the command,
 # terminal and binary tests.
-otto-runtime = { workspace = true, features = ["fault-injection", "test-support"] }
+otto-application = { workspace = true, features = ["fault-injection", "test-support"] }
 # The plugin command tests build plugin packages with `plugin_package::Fixture`.
 otto-extension = { workspace = true, features = ["test-support"] }
 # The attach-mode terminal tests call an in-process router.

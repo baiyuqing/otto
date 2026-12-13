@@ -13,7 +13,7 @@ use std::time::{Duration, Instant};
 
 mod binary_harness;
 use binary_harness::assert_terminal_tool_update;
-use otto_runtime::fixtures::scripted_provider::{
+use otto_application::fixtures::scripted_provider::{
     Script, serve, summary_reply, text_reply, tool_call_reply,
 };
 

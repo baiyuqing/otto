@@ -103,7 +103,7 @@ async fn releasing_a_drag_copies_the_text_that_is_on_screen() {
 
     let workspace = tempfile::tempdir().expect("workspace");
     let sessions = tempfile::tempdir().expect("sessions");
-    let controller = otto_runtime::fixtures::controller(workspace.path(), sessions.path()).await;
+    let controller = otto_application::fixtures::controller(workspace.path(), sessions.path()).await;
     let mut app = App::new(&app::Backend::Local(&controller));
     app.push_system(NEEDLE.to_string());
 
@@ -163,7 +163,7 @@ async fn releasing_a_drag_copies_the_text_that_is_on_screen() {
 async fn a_click_without_a_drag_clears_the_selection_and_copies_nothing() {
     let workspace = tempfile::tempdir().expect("workspace");
     let sessions = tempfile::tempdir().expect("sessions");
-    let controller = otto_runtime::fixtures::controller(workspace.path(), sessions.path()).await;
+    let controller = otto_application::fixtures::controller(workspace.path(), sessions.path()).await;
     let mut app = App::new(&app::Backend::Local(&controller));
     app.selection = Some(Selection::new(1, 1));
     let mut terminal = Terminal::new(ratatui::backend::TestBackend::new(40, 10)).expect("terminal");
@@ -257,7 +257,7 @@ fn mouse_wheel_scrolls_without_becoming_a_composer_key() {
 async fn a_turn_scrolls_on_the_wheel_and_still_cancels_on_esc() {
     let workspace = tempfile::tempdir().expect("workspace");
     let sessions = tempfile::tempdir().expect("sessions");
-    let controller = otto_runtime::fixtures::controller(workspace.path(), sessions.path()).await;
+    let controller = otto_application::fixtures::controller(workspace.path(), sessions.path()).await;
     let mut app = App::new(&app::Backend::Local(&controller));
     app.max_scroll = 10;
     app.start_turn();
@@ -298,7 +298,7 @@ async fn a_turn_scrolls_on_the_wheel_and_still_cancels_on_esc() {
 async fn local_prompt_busy_does_not_append_to_the_transcript() {
     let workspace = tempfile::tempdir().expect("workspace");
     let sessions = tempfile::tempdir().expect("sessions");
-    let controller = otto_runtime::fixtures::controller(workspace.path(), sessions.path()).await;
+    let controller = otto_application::fixtures::controller(workspace.path(), sessions.path()).await;
     let mut app = App::new(&app::Backend::Local(&controller));
     let entries = app.entries.len();
     let _active = controller.begin_operation().expect("hold prompt admission");
@@ -322,7 +322,7 @@ async fn local_prompt_busy_does_not_append_to_the_transcript() {
         assert!(!app.busy());
         assert_eq!(
             app.composer_notice_lines(),
-            [otto_runtime::app::PROMPT_ACTIVE]
+            [otto_application::app::PROMPT_ACTIVE]
         );
         assert_eq!(app.entries.len(), entries);
     }
@@ -332,7 +332,7 @@ async fn local_prompt_busy_does_not_append_to_the_transcript() {
 async fn active_turn_commands_remain_queued_after_canceling_the_turn() {
     let workspace = tempfile::tempdir().expect("workspace");
     let sessions = tempfile::tempdir().expect("sessions");
-    let controller = otto_runtime::fixtures::controller(workspace.path(), sessions.path()).await;
+    let controller = otto_application::fixtures::controller(workspace.path(), sessions.path()).await;
     let backend = app::Backend::Local(&controller);
     let mut terminal = Terminal::new(ratatui::backend::TestBackend::new(40, 10)).expect("terminal");
 
@@ -481,15 +481,15 @@ async fn the_idle_loop_wakes_only_when_a_notification_is_pending() {
     use otto_core::provider::Provider;
     use ratatui::backend::TestBackend;
 
-    use otto_runtime::runtime::builder::Runner;
+    use otto_application::runtime::builder::Runner;
     use otto_subagent::tasks::Tasks;
 
     let workspace = tempfile::tempdir().expect("workspace");
     let sessions = tempfile::tempdir().expect("sessions");
     let tasks = Arc::new(Tasks::new());
     let provider = ScriptedProvider::new(|_| Ok("woke up".to_string()));
-    let builder = otto_runtime::fixtures::builder(workspace.path(), sessions.path());
-    let runtime = otto_runtime::fixtures::initial_runtime(&builder);
+    let builder = otto_application::fixtures::builder(workspace.path(), sessions.path());
+    let runtime = otto_application::fixtures::initial_runtime(&builder);
     let session = builder.create_session(&runtime).expect("session");
     let info = builder.runtime_info(&runtime);
     let runner = Runner::scripted(
@@ -560,15 +560,15 @@ async fn the_idle_loop_shows_one_notice_for_a_withheld_wake() {
     use otto_core::provider::Provider;
     use ratatui::backend::TestBackend;
 
-    use otto_runtime::runtime::builder::Runner;
+    use otto_application::runtime::builder::Runner;
     use otto_subagent::tasks::Tasks;
 
     let workspace = tempfile::tempdir().expect("workspace");
     let sessions = tempfile::tempdir().expect("sessions");
     let tasks = Arc::new(Tasks::new());
     let provider = ScriptedProvider::new(|_| Ok("woke up".to_string()));
-    let builder = otto_runtime::fixtures::builder(workspace.path(), sessions.path());
-    let runtime = otto_runtime::fixtures::initial_runtime(&builder);
+    let builder = otto_application::fixtures::builder(workspace.path(), sessions.path());
+    let runtime = otto_application::fixtures::initial_runtime(&builder);
     let session = builder.create_session(&runtime).expect("session");
     let info = builder.runtime_info(&runtime);
     let runner = Runner::scripted(
@@ -638,15 +638,15 @@ async fn saved_queued_prompts_run_in_order_when_the_tui_opens_the_session() {
     use otto_core::provider::Provider;
     use ratatui::backend::TestBackend;
 
-    use otto_runtime::runtime::builder::Runner;
+    use otto_application::runtime::builder::Runner;
     use otto_subagent::tasks::Tasks;
 
     let workspace = tempfile::tempdir().expect("workspace");
     let sessions = tempfile::tempdir().expect("sessions");
     let tasks = Arc::new(Tasks::new());
     let provider = ScriptedProvider::new(|call| Ok(format!("answer {call}")));
-    let builder = otto_runtime::fixtures::builder(workspace.path(), sessions.path());
-    let runtime = otto_runtime::fixtures::initial_runtime(&builder);
+    let builder = otto_application::fixtures::builder(workspace.path(), sessions.path());
+    let runtime = otto_application::fixtures::initial_runtime(&builder);
     let session = builder.create_session(&runtime).expect("session");
     let info = builder.runtime_info(&runtime);
     let runner = Runner::scripted(
@@ -661,7 +661,7 @@ async fn saved_queued_prompts_run_in_order_when_the_tui_opens_the_session() {
     let journal = controller.turn_queue().expect("journal");
     for (input_id, text) in [("in-1", "first saved"), ("in-2", "second saved")] {
         journal
-            .save(&otto_runtime::app::turn_queue::QueuedPrompt {
+            .save(&otto_application::app::turn_queue::QueuedPrompt {
                 input_provenance: None,
                 input_id: input_id.into(),
                 turn_id: String::new(),

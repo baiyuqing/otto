@@ -2,7 +2,7 @@
 //!
 //! ponytail: these types mirror `otto_sandbox`'s own `DriverMode`,
 //! `NetworkMode` and `Settings` field for field rather than reusing them,
-//! because otto-core cannot depend on the native `otto-runtime` crate that owns the
+//! because otto-core cannot depend on the native `otto-application` crate that owns the
 //! sandbox executor. The native layer converts a [`SandboxSettings`] into its
 //! own `sandbox::Settings` at the call site.
 

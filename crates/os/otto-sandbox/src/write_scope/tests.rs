@@ -39,8 +39,8 @@ fn any_depth_matches_whole_segments_including_none() {
     }
     let nested = pattern("crates/**/tests/*.rs");
     assert!(nested.matches("crates/tests/a.rs"));
-    assert!(nested.matches("crates/otto-runtime/src/tests/a.rs"));
-    assert!(!nested.matches("crates/otto-runtime/src/tests/sub/a.rs"));
+    assert!(nested.matches("crates/otto-application/src/tests/a.rs"));
+    assert!(!nested.matches("crates/otto-application/src/tests/sub/a.rs"));
     assert!(pattern("**").matches("any/depth/file"));
 }
 
@@ -53,8 +53,8 @@ fn a_star_matches_within_one_segment_only() {
     assert!(!markdown.matches("docs/a.mdx"));
     assert!(!markdown.matches("docs"));
     let middle = pattern("crates/*/Cargo.toml");
-    assert!(middle.matches("crates/otto-runtime/Cargo.toml"));
-    assert!(!middle.matches("crates/otto-runtime/sub/Cargo.toml"));
+    assert!(middle.matches("crates/otto-application/Cargo.toml"));
+    assert!(!middle.matches("crates/otto-application/sub/Cargo.toml"));
     let literal = pattern("README.md");
     assert!(literal.matches("README.md"));
     assert!(!literal.matches("README.mdx"));

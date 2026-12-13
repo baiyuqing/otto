@@ -301,14 +301,14 @@ async fn remote_call(remote: &Remote, ticket: &Ticket, request: Request) -> Resu
                     .await
                     .map_err(mutation_error)?
                 {
-                    otto_runtime::app::ActiveInputAdmission::Steered => format!(
+                    otto_application::app::ActiveInputAdmission::Steered => format!(
                         "Guidance queued for the active task: {text}\nIt will be delivered at the next safe boundary."
                     ),
-                    otto_runtime::app::ActiveInputAdmission::Idle => {
+                    otto_application::app::ActiveInputAdmission::Idle => {
                         prompt = Some(text);
                         String::new()
                     }
-                    otto_runtime::app::ActiveInputAdmission::ApprovalPending => {
+                    otto_application::app::ActiveInputAdmission::ApprovalPending => {
                         "The task is waiting for approval; respond to that approval before steering it.".into()
                     }
                 },
@@ -376,7 +376,7 @@ async fn retired_current_session(
     Ok(true)
 }
 
-fn switched_model_message(info: &otto_runtime::app::Info) -> String {
+fn switched_model_message(info: &otto_application::app::Info) -> String {
     format!(
         "Switched to model {} (type {}).",
         info.model_selector, info.provider_type
@@ -416,12 +416,12 @@ fn sandbox_change_message(outcome: &otto_http_client::SandboxChangeOutcome) -> S
 
 pub(in crate::terminal::tui) fn is_remote_prompt_busy(error: &otto_http_client::Error) -> bool {
     matches!(error, otto_http_client::Error::Http { status: 409, code, message }
-        if code == "turn_active" || message == otto_runtime::app::PROMPT_ACTIVE)
+        if code == "turn_active" || message == otto_application::app::PROMPT_ACTIVE)
 }
 
 fn mutation_error(error: otto_http_client::Error) -> String {
     if is_remote_prompt_busy(&error) {
-        return otto_runtime::app::PROMPT_ACTIVE.to_owned();
+        return otto_application::app::PROMPT_ACTIVE.to_owned();
     }
     match error {
         otto_http_client::Error::Unreachable(_) => {
@@ -434,9 +434,9 @@ fn mutation_error(error: otto_http_client::Error) -> String {
 async fn remote_management(
     remote: &Remote,
     session: &str,
-    request: otto_runtime::app::management::Request,
+    request: otto_application::app::management::Request,
 ) -> Result<Reply, String> {
-    use otto_runtime::app::management::{Reply as ManagementReply, Request};
+    use otto_application::app::management::{Reply as ManagementReply, Request};
     let reply = match request {
         Request::SkillManager => ManagementReply::SkillManager(
             remote

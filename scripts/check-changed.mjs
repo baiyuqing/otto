@@ -12,7 +12,7 @@ const ROOT_RUST = ['Cargo.toml', 'Cargo.lock', 'rust-toolchain.toml'];
 // `CRATE_DIRS` matches one or more directory levels.
 const CRATE_DIRS = String.raw`(?:[^/]+/)+`;
 const CRATE_ENTRY = new RegExp(String.raw`^crates/${CRATE_DIRS}(?:Cargo\.toml|build\.rs|src/lib\.rs|src/main\.rs)$`);
-const FIXTURES = /^crates\/(?:[^/]+\/)*otto-runtime\/src\/fixtures(?:\/|\.rs$)/;
+const FIXTURES = /^crates\/(?:[^/]+\/)*otto-application\/src\/fixtures(?:\/|\.rs$)/;
 const CORE_CRATE = /^crates\/(?:[^/]+\/)*otto-core\//;
 const SESSION_CRATE = /^crates\/(?:[^/]+\/)*otto-session\//;
 // Lib crates whose `src/<module>` paths map to a `--lib -- <module>::` filter;
@@ -20,7 +20,7 @@ const SESSION_CRATE = /^crates\/(?:[^/]+\/)*otto-session\//;
 // `otto-http-client` is not listed: its tests sit in one `tests` module, so a module
 // filter would miss them, and any change there selects the full test run.
 const LIB_CRATES = [
-  'otto-runtime', 'otto-config-store', 'otto-deadline', 'otto-approval', 'otto-tool', 'otto-mcp', 'otto-extension', 'otto-delivery', 'otto-subagent',
+  'otto-application', 'otto-config-store', 'otto-deadline', 'otto-approval', 'otto-tool', 'otto-mcp', 'otto-extension', 'otto-delivery', 'otto-subagent',
   'otto-fs', 'otto-process', 'otto-sandbox', 'otto-provider',
   'otto-http-transport', 'otto-log', 'otto-herdr', 'otto-storage', 'otto-usage', 'otto-faults',
   'otto-session', 'otto-http-server', 'otto-acp', 'otto-app',
@@ -46,7 +46,7 @@ export function plan(paths) {
       SELECTOR_INPUTS.has(p) || p === 'LICENSE' || p.endsWith('.md');
     if (!known) unchecked.push(p);
     if (ROOT_RUST.includes(p) || p.startsWith('testdata/') || CORE_CRATE.test(p) || CRATE_ENTRY.test(p)) full = true;
-    else if (FIXTURES.test(p)) full = true; // `otto_runtime::fixtures` backs tests in every crate
+    else if (FIXTURES.test(p)) full = true; // `otto_application::fixtures` backs tests in every crate
     else if (inRust) {
       const mod = p.match(MODULE_PATH);
       const test = p.match(TEST_PATH);

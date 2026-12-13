@@ -9,7 +9,7 @@ publish.workspace = true
 workspace = true
 
 [dependencies]
-otto-runtime.workspace = true
+otto-application.workspace = true
 otto-extension.workspace = true
 otto-approval.workspace = true
 otto-agent.workspace = true
@@ -46,8 +46,8 @@ url.workspace = true
 base64.workspace = true
 # Tool doubles for the approval route tests.
 otto-tool.workspace = true
-# `otto_runtime::faults` and `otto_runtime::fixtures` for the route and listener tests.
-otto-runtime = { workspace = true, features = ["fault-injection", "test-support"] }
+# `otto_application::faults` and `otto_application::fixtures` for the route and listener tests.
+otto-application = { workspace = true, features = ["fault-injection", "test-support"] }
 # `tokio::time::pause` drives the approval timeout test without real waits.
 tokio = { workspace = true, features = ["test-util"] }
 tempfile.workspace = true

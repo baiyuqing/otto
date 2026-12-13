@@ -320,7 +320,7 @@ impl Dispatcher {
                         let saved_id = input_id.clone().unwrap_or_else(|| {
                             format!(
                                 "queued:{}",
-                                otto_runtime::runtime::sidecar_mailbox::new_input_id()
+                                otto_application::runtime::sidecar_mailbox::new_input_id()
                             )
                         });
                         let journal = connection
@@ -328,7 +328,7 @@ impl Dispatcher {
                             .and_then(|controller| controller.turn_queue());
                         if let Some(journal) = &journal
                             && let Err(message) =
-                                journal.save(&otto_runtime::app::turn_queue::QueuedPrompt {
+                                journal.save(&otto_application::app::turn_queue::QueuedPrompt {
                                     input_id: saved_id.clone(),
                                     turn_id: String::new(),
                                     text: prompt.clone(),

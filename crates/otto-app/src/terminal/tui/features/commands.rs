@@ -5,7 +5,7 @@ use super::choice::{Choice, ChoiceKind};
 use super::collection::Agents;
 use super::context::Context;
 use super::{Document, Presenter, Run, Transition};
-use otto_runtime::app::{Info, parse_permissions_command};
+use otto_application::app::{Info, parse_permissions_command};
 use otto_sandbox::info::SandboxReason;
 
 type Factory = fn(&str, &Info, &Catalog) -> Result<Transition, String>;
@@ -540,7 +540,7 @@ fn management(name: &str, args: &str) -> Result<Transition, String> {
             }),
         );
     }
-    use otto_runtime::app::management::Request as M;
+    use otto_application::app::management::Request as M;
     let request = M::parse(name, args)?;
     let mutation = matches!(
         request,
@@ -589,7 +589,7 @@ impl Presenter for RequestPresenter {
         self.text = match reply {
             Reply::Operation { message, .. } => message,
             Reply::Management(reply) => {
-                otto_runtime::app::management::format_management_reply(&reply)
+                otto_application::app::management::format_management_reply(&reply)
             }
             Reply::AgentDetail {
                 row,

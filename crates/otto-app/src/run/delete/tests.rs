@@ -52,7 +52,7 @@ struct Fixture {
     temp: tempfile::TempDir,
     root: PathBuf,
     workspace: String,
-    storage: otto_runtime::runtime::storage::Storage,
+    storage: otto_application::runtime::storage::Storage,
 }
 
 impl Fixture {

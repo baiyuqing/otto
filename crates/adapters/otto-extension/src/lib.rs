@@ -7,7 +7,7 @@
 //! the skill catalog and loader, the memory service wire client and guard,
 //! and the `skill` and memory tools in [`tool`]. The runtime composition that
 //! connects plugin MCP servers and wires these tools into a session is in
-//! `otto-runtime`.
+//! `otto-application`.
 
 pub mod memory;
 pub mod plugin;

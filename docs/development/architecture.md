@@ -18,7 +18,7 @@
   configuration schema, parsing, layered merge and resolution, and depends on
   `otto-core` only. `otto-serve-protocol` owns the `otto serve` wire format
   (`WireEvent`, SSE frames, transcript reducers); `otto-http-server`,
-  `otto-http-client`, `otto-session` (event log), `otto-runtime`, `otto-acp`
+  `otto-http-client`, `otto-session` (event log), `otto-application`, `otto-acp`
   and `otto-app` import it, and the server and the client do not import each
   other. Callers import `otto_agent::...`, `otto_config::...` and
   `otto_serve_protocol::...`; no crate re-exports them.
@@ -33,40 +33,40 @@
   the diagnostics file. `otto-herdr` holds the Herdr pane reporting. They have
   no domain knowledge. `otto-fs`, `otto-process` and `otto-http-transport`
   depend on no workspace crate, `otto-herdr` on `otto-agent` and `otto-core`, and `otto-log` on
-  `otto-core` and `otto-fs`. `otto-runtime` and the frontend crates import them
+  `otto-core` and `otto-fs`. `otto-application` and the frontend crates import them
   as `otto_fs::...`, `otto_process::...`, `otto_http_transport::...`,
-  `otto_log::...` and `otto_herdr::...`; `otto-runtime` does not re-export them.
+  `otto_log::...` and `otto_herdr::...`; `otto-application` does not re-export them.
   A module that exactly one crate calls lives in that crate.
 - `otto-storage` holds the SQL layer over SQLite: `Connection`, `Statement`,
   `Rows` and `Transaction`, value conversion (`IntoValue`, `Params`), the
   `SqlDriver`, `SqlConnection`, `SqlStatement` and `SqlRows` traits, the
   bounded `worker::Worker` and the SQLite driver (`drivers::sqlite`). It
   depends on no workspace crate. Domain schemas and repositories stay in the
-  domain modules of `otto-runtime`. `otto-runtime` and the crates above it import it as
-  `otto_storage::...`; `otto-runtime` does not re-export it.
+  domain modules of `otto-application`. `otto-application` and the crates above it import it as
+  `otto_storage::...`; `otto-application` does not re-export it.
 - `otto-session` holds session files and workspace identity: the JSONL session
   `Store`, its writer lease, prepared sessions, listing, fork, archive and
   delete, the `SessionRepository` contract with the POSIX implementation, the
   `Origin` of a turn, `workspace` (identity marker, move history and
   admission) and `failover` (the commit guard that enforces the lease at tool
   calls, and the process-wide writer registry). It depends on `otto-config`, `otto-core`, `otto-fs`, `otto-process`
-  and `otto-serve-protocol` (tests also on `otto-faults`) and never on `otto-runtime`; its `test-support`
-  feature adds test accessors. `otto-runtime` and the crates above it import it as
-  `otto_session::...`; `otto-runtime` does not re-export it.
+  and `otto-serve-protocol` (tests also on `otto-faults`) and never on `otto-application`; its `test-support`
+  feature adds test accessors. `otto-application` and the crates above it import it as
+  `otto_session::...`; `otto-application` does not re-export it.
 - `otto-sandbox` restricts what tools and child processes can access: the
   Seatbelt driver, the unconfined driver, process-group control, environment
   filtering, the read denylist and write scopes, and the confined `Workspace`
   with the `.git` read-only guard (`workspace`). It depends on `otto-core`,
   `otto-fs`, `otto-process` and `otto-session` (the read-only guard reads
-  `otto_session::workspace::READ_ONLY_PATHS`) and never on `otto-runtime`.
+  `otto_session::workspace::READ_ONLY_PATHS`) and never on `otto-application`.
   Editing the `[sandbox]` table of the configuration file is in `otto-config-store`
-  (`sandbox_edit`). `otto-runtime` and the crates above it import it
-  as `otto_sandbox::...`; `otto-runtime` does not re-export it.
+  (`sandbox_edit`). `otto-application` and the crates above it import it
+  as `otto_sandbox::...`; `otto-application` does not re-export it.
 - `otto-config-store` loads and writes configuration files: layered source
   discovery with content-bound executable trust (`layered`), the
   compare-and-swap writer, the `[sandbox]` table edits (`sandbox_edit`) and the
   model change and model listing helpers. It depends on `otto-config`,
-  `otto-fs` and `otto-sandbox`, and never on `otto-runtime`. Callers import
+  `otto-fs` and `otto-sandbox`, and never on `otto-application`. Callers import
   `otto_config_store::...`; no crate re-exports it. Its `test-support` feature
   exposes `layered::set_trust`.
 - `otto-approval` holds the durable approval authority: `Service`, policy, the
@@ -86,19 +86,19 @@
   depends on `otto-tool` and never on `otto-extension`: the registry knows the
   tool name prefix as `otto_tool::registry::MCP_NAME_PREFIX`. Callers import
   `otto_mcp::...`. The composition `runtime::wiring::mcp_connect` stays in
-  `otto-runtime`.
+  `otto-application`.
 - `otto-extension` holds plugins, skills and the memory service client, and the
   `skill` and memory tools. It depends on `otto-tool`, `otto-mcp`,
   `otto-config-store` and the lower crates. Callers import
   `otto_extension::...`. Its `test-support` feature exposes
   `plugin_package::Fixture`. Tests that need the runtime composition stay in
-  `otto-runtime`.
+  `otto-application`.
 - `otto-provider` connects Otto to model providers: the Claude, OpenAI-compatible
   and OpenAI Responses wire codecs (`codec`), the HTTP clients, the model
   catalog, retry arithmetic, and ChatGPT credential storage and login (`auth`).
   It depends on `otto-config`, `otto-core` and `otto-http-transport` and never
-  on `otto-runtime`. `otto-runtime` and the crates above it import it as
-  `otto_provider::...`; `otto-runtime` does not re-export it.
+  on `otto-application`. `otto-application` and the crates above it import it as
+  `otto_provider::...`; `otto-application` does not re-export it.
 - `otto-usage` holds usage collection (`Collector`, `Sink`, the usage records)
   and the SQLite usage store with its aggregate queries (`UsageRepository`). It
   depends on `otto-core`, `otto-agent` and `otto-storage`. Callers import
@@ -106,13 +106,13 @@
 - `otto-deadline` holds `Deadline` and `Control` (the `OperationControl` of one
   invocation). It depends on `otto-core` and `tokio` (time driver). It is a
   crate of its own because `otto-core` and `otto-agent` take no `tokio` runtime
-  dependency and both `otto-runtime` and `otto-subagent` need it. The Go-style
+  dependency and both `otto-application` and `otto-subagent` need it. The Go-style
   spelling of elapsed times, `round_to_seconds`, is `otto_core::duration_text`.
 - `otto-delivery` holds cross-workspace delivery (receipts, worktree plan, the
   `start_delivery_task` tool) and scheduled delivery (`schedule`: time rules,
   the SQLite store, the `schedule` and timer tools, the worker). It depends on
   `otto-tool`, `otto-approval`, `otto-sandbox`, `otto-session` and the lower
-  crates, and never on `otto-runtime`: the worker takes a `PromptRunner` and a
+  crates, and never on `otto-application`: the worker takes a `PromptRunner` and a
   `Sink`, and `Reminders` takes the session mailbox, from the caller. Callers
   import `otto_delivery::...` and `otto_delivery::schedule::...`. Its
   `test-support` feature exposes test-only helpers of `Reminders` and the
@@ -120,7 +120,7 @@
 - `otto-subagent` holds sub-agents: definitions and the catalog, the runner, the
   task registry, the `agent` tools, the SQLite task ledger and crash recovery.
   It depends on `otto-tool`, `otto-extension`, `otto-usage`, `otto-deadline` and
-  the lower crates, and never on `otto-runtime`: the session, mailbox and
+  the lower crates, and never on `otto-application`: the session, mailbox and
   parent-fork builders, the provider, the parent tools and the shared budget
   cell are fields of `runner::Config`, which `runtime::wiring` fills. Callers
   import `otto_subagent::...`. Its `test-support` feature exposes `doubles`
@@ -128,11 +128,11 @@
 - `otto-faults` is test support: the fault vocabulary (`FaultPlan`, `Fault`,
   `Rule`), the file, publish, SQL and crash doubles over `otto-fs` and
   `otto-storage`, and the scripted HTTP origin server. It depends on
-  `otto-fs` and `otto-storage` (and on `otto-http-transport` in its tests) and never on `otto-runtime`. `otto-runtime` links it only
+  `otto-fs` and `otto-storage` (and on `otto-http-transport` in its tests) and never on `otto-application`. `otto-application` links it only
   through its `fault-injection` feature and as a dev-dependency, the frontend
-  crates as dev-dependencies, so no shipped build contains it. `otto-runtime` does not
+  crates as dev-dependencies, so no shipped build contains it. `otto-application` does not
   re-export it.
-- `otto-runtime` is a library. It owns the runtime assembly of agents and the
+- `otto-application` is a library. It owns the runtime assembly of agents and the
   composition that connects `otto-delivery`, `otto-subagent` and `otto-usage` to a
   session. `app` owns shared use cases; frontends adapt presentation and transport rather than
   reimplementing domain behavior.
@@ -142,21 +142,21 @@
   the REPL) are separate packages. Dependencies are one-way:
   `otto-core` <- `otto-agent`, `otto-config`,
   `otto-agent` <- `otto-serve-protocol`,
-  `otto-config` and `otto-serve-protocol` and `otto-core` and `otto-fs` and `otto-process` <- `otto-session` <- `otto-sandbox` <- `otto-config-store` <- `otto-approval` <- `otto-tool` <- `otto-mcp`, `otto-delivery` <- `otto-extension` <- `otto-subagent` <- `otto-runtime`,
-  `otto-agent` and `otto-core` and `otto-storage` <- `otto-usage` <- `otto-subagent`, `otto-runtime`,
-  `otto-core` <- `otto-deadline` <- `otto-subagent`, `otto-runtime`,
-  `otto-core` and `otto-fs` <- `otto-log` <- `otto-runtime`,
-  `otto-agent` and `otto-core` <- `otto-herdr` <- `otto-runtime`,
-  `otto-http-transport` and `otto-process` and `otto-storage` <- `otto-runtime`,
-  `otto-fs` and `otto-storage` <- `otto-faults` <- `otto-runtime` (feature and tests only), and
-  `otto-runtime` <- {`otto-http-client`, `otto-http-server`};
-  `otto-runtime`, `otto-http-server` and `otto-http-client` <- `otto-acp`;
+  `otto-config` and `otto-serve-protocol` and `otto-core` and `otto-fs` and `otto-process` <- `otto-session` <- `otto-sandbox` <- `otto-config-store` <- `otto-approval` <- `otto-tool` <- `otto-mcp`, `otto-delivery` <- `otto-extension` <- `otto-subagent` <- `otto-application`,
+  `otto-agent` and `otto-core` and `otto-storage` <- `otto-usage` <- `otto-subagent`, `otto-application`,
+  `otto-core` <- `otto-deadline` <- `otto-subagent`, `otto-application`,
+  `otto-core` and `otto-fs` <- `otto-log` <- `otto-application`,
+  `otto-agent` and `otto-core` <- `otto-herdr` <- `otto-application`,
+  `otto-http-transport` and `otto-process` and `otto-storage` <- `otto-application`,
+  `otto-fs` and `otto-storage` <- `otto-faults` <- `otto-application` (feature and tests only), and
+  `otto-application` <- {`otto-http-client`, `otto-http-server`};
+  `otto-application`, `otto-http-server` and `otto-http-client` <- `otto-acp`;
   every crate <- `otto-app`. A crate never imports one that
   depends on it. `otto-http-client` does not import `otto-http-server`,
   `otto-acp` or `otto-app`, and `otto-http-server` does not import `otto-acp`
   or `otto-app`. A one-line
   change in a frontend crate rebuilds and retests only that crate and the
-  crates that import it, not the `otto-runtime` library test binary.
+  crates that import it, not the `otto-application` library test binary.
 - External Rust projects can depend directly on the foundation crates without
   linking the CLI or starting a server. Use a Cargo `path` dependency on a
   checkout, or a `git` dependency pinned to a revision; these packages are
@@ -165,25 +165,25 @@
   and `otto-storage`. Run `make test-foundation-consumer`
   from the repository root. This checks source-level reuse at this revision,
   not API stability across revisions.
-- The `otto-runtime` public API is what the frontend crates need. Widening an item
+- The `otto-application` public API is what the frontend crates need. Widening an item
   from `pub(crate)` to `pub` is how a frontend crate reaches it; new frontend
-  code goes into the frontend crates, not into `otto-runtime`.
+  code goes into the frontend crates, not into `otto-application`.
 - Test-only items that a dependent crate's tests need are public and gated
   `#[cfg(any(test, feature = "test-support"))]`, not `#[cfg(test)]`. Dependent
   crates enable `otto/test-support` in `[dev-dependencies]` and take
-  scaffolding from `otto_runtime::fixtures`.
+  scaffolding from `otto_application::fixtures`.
 - `runtime/startup.rs` is the shared composition root for the CLI and serve.
   Inject domain ports there. CLI-only flag/frontend steps stay in
   `otto_app::run`.
 - `chat-connector/` is an independent Go ACP client; it links no Otto runtime
   code.
 
-### Layers inside `otto-runtime`
+### Layers inside `otto-application`
 
-Each top-level module of `crates/otto-runtime/src` belongs to one layer. A module
+Each top-level module of `crates/otto-application/src` belongs to one layer. A module
 imports only modules in its own layer or in a lower layer, and the imports
 between modules of one layer contain no cycle. `otto-core`, `otto-agent`, `otto-config`, `otto-serve-protocol`, `otto-fs`, `otto-process`,
-`otto-http-transport`, `otto-log`, `otto-herdr`, `otto-storage`, `otto-usage`, `otto-deadline`, `otto-session`, `otto-sandbox`, `otto-config-store`, `otto-approval`, `otto-tool`, `otto-mcp`, `otto-delivery`, `otto-extension`, `otto-subagent`, `otto-provider` and `otto-faults` are below every layer and are not part of this table; `otto-runtime`
+`otto-http-transport`, `otto-log`, `otto-herdr`, `otto-storage`, `otto-usage`, `otto-deadline`, `otto-session`, `otto-sandbox`, `otto-config-store`, `otto-approval`, `otto-tool`, `otto-mcp`, `otto-delivery`, `otto-extension`, `otto-subagent`, `otto-provider` and `otto-faults` are below every layer and are not part of this table; `otto-application`
 modules import them as `otto_fs::...`, `otto_storage::...`, `otto_usage::...`, `otto_deadline::...`, `otto_session::...`, `otto_sandbox::...`, `otto_config_store::...`, `otto_approval::...`, `otto_tool::...`, `otto_mcp::...`, `otto_delivery::...`, `otto_extension::...`, `otto_subagent::...` and `otto_provider::...`. The frontend crates (`otto-http-client`,
 `otto-http-server`, `otto-acp`, `otto-app`) are above it and are
 not part of this table.
@@ -193,9 +193,9 @@ not part of this table.
 | persistence | `random` | Random identifiers |
 | assembly | `runtime` | Building one runnable agent from resolved configuration |
 | application | `app` | Session lifecycle shared by every frontend |
-| test support | `fixtures`, `faults` | Compiled only for tests or the `fault-injection` feature; production code never imports them. `faults` holds the doubles that need `otto-runtime` modules (`mcp`, `sandbox`: the fault decorators over `otto_mcp::Transport` and the sandbox driver); the rest is the `otto-faults` crate |
+| test support | `fixtures`, `faults` | Compiled only for tests or the `fault-injection` feature; production code never imports them. `faults` holds the doubles that need `otto-application` modules (`mcp`, `sandbox`: the fault decorators over `otto_mcp::Transport` and the sandbox driver); the rest is the `otto-faults` crate |
 
-`crates/otto-runtime/tests/layer_boundary.rs` holds this table and checks the
+`crates/otto-application/tests/layer_boundary.rs` holds this table and checks the
 non-test source of every module. Rules:
 
 - A new top-level module is added to the table in the same PR; the test fails
@@ -207,7 +207,7 @@ non-test source of every module. Rules:
 - The `Tool` trait, the `Registry` and the built-in tools are in `otto-tool`.
   A tool that belongs to a feature lives in that feature's crate or module and
   is registered by `runtime`: scheduling and delivery in `otto-delivery`,
-  sub-agents in `otto-subagent`, task control in `otto-runtime`.
+  sub-agents in `otto-subagent`, task control in `otto-application`.
   `otto-tool` imports neither `otto-mcp` nor `otto-extension`. The MCP tool
   adapter (`otto_mcp::tool`) and the skill and memory tools
   (`otto_extension::tool`) implement the trait from above it.
@@ -259,7 +259,7 @@ guarantees; drivers implement I/O (the SQLite driver is in
 `otto-storage/src/drivers/`, the POSIX driver is `otto-fs/src/posix.rs`);
 each domain's repository implementation (schema, SQL and row mappings) is in
 its domain module as `sqlite.rs` or `sqlite/` (for example
-`otto-approval/src/sqlite.rs`, `otto-usage/src/sqlite.rs`); `otto-storage` cannot import any `otto-runtime` module because it does not depend on `otto-runtime`.
+`otto-approval/src/sqlite.rs`, `otto-usage/src/sqlite.rs`); `otto-storage` cannot import any `otto-application` module because it does not depend on `otto-application`.
 The session store (the `otto-session` crate) is the POSIX counterpart.
 `runtime/storage.rs` opens
 repositories at their local paths and injects domain-owned ports. Storage is

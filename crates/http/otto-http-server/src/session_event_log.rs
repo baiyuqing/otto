@@ -25,7 +25,7 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, Weak};
 use std::time::Duration;
 
-use otto_runtime::app::Controller;
+use otto_application::app::Controller;
 use otto_session::WriterOwnership;
 use otto_session::event_log::{EventLog, EventLogError};
 use tokio::sync::watch;

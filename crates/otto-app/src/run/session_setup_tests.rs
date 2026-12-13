@@ -5,7 +5,7 @@
 //! expected workspace directory. That open fails in path validation, before
 //! it acquires the lease, while the notice query reads the real lease
 //! directory of the same path. The wait itself is covered by the lease tests
-//! in `otto-runtime`.
+//! in `otto-application`.
 
 use super::*;
 use otto_session::lease::{Lease, create_lease_dir};
@@ -19,7 +19,7 @@ fn held_session(dir: &Path, lease_seconds: u64) -> (PathBuf, Arc<Lease>) {
 }
 
 fn open_listed(path: &Path, workspace: &Path) -> (String, std::time::Duration) {
-    let storage = otto_runtime::runtime::storage::Storage::default();
+    let storage = otto_application::runtime::storage::Storage::default();
     let mut stderr = Vec::new();
     let started = Instant::now();
     let result = prepare_session_backend(

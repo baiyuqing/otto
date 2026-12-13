@@ -104,7 +104,7 @@ impl Factory for ServeFactory {
                 .ok_or_else(|| format!("workspace not loaded: {path}"))?,
             None => Arc::clone(self.workspaces.startup_host()),
         };
-        let runtime = otto_runtime::runtime::builder::resolve_initial_runtime(
+        let runtime = otto_application::runtime::builder::resolve_initial_runtime(
             &host.builder.config,
             &host.builder.environment,
             &host.builder.overrides,
@@ -128,7 +128,7 @@ impl Factory for ServeFactory {
                 .ok_or_else(|| format!("workspace not loaded: {path}"))?,
             None => Arc::clone(self.workspaces.startup_host()),
         };
-        let runtime = otto_runtime::runtime::builder::resolve_initial_runtime(
+        let runtime = otto_application::runtime::builder::resolve_initial_runtime(
             &host.builder.config,
             &host.builder.environment,
             &host.builder.overrides,

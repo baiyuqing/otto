@@ -15,7 +15,7 @@ use otto_serve_protocol::events::to_wire_compaction;
 use serde::Deserialize;
 
 use super::{Server, bad_request, error_response, json_response, not_found, turn_active};
-use otto_runtime::app;
+use otto_application::app;
 
 #[derive(Debug, Default, Deserialize)]
 struct CompactBody {

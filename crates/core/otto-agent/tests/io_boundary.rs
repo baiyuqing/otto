@@ -1,7 +1,7 @@
 //! Source guard: otto-agent performs no I/O.
 //!
 //! otto-agent holds the I/O-free agent loop. Filesystem,
-//! process, network, environment, stdio and clock access live in `crates/otto-runtime`.
+//! process, network, environment, stdio and clock access live in `crates/otto-application`.
 
 use std::path::{Path, PathBuf};
 
@@ -83,7 +83,7 @@ fn out_of_line_test_files(files: &[PathBuf]) -> Vec<PathBuf> {
 }
 
 // `brace_balance`, `non_test` and `without_line_comments` mirror
-// `crates/otto-runtime/tests/storage_boundary.rs`; test crates cannot share a module.
+// `crates/otto-application/tests/storage_boundary.rs`; test crates cannot share a module.
 
 /// Net `{` minus `}` on one line, ignoring braces inside string and char
 /// literals (format strings hold `{{` and `}}`).
@@ -223,7 +223,7 @@ fn core_source_performs_no_io() {
     assert!(
         problems.is_empty(),
         "otto-agent must perform no I/O (filesystem, process, network, environment, stdio, \
-         clock); native I/O belongs in crates/otto-runtime:\n{}",
+         clock); native I/O belongs in crates/otto-application:\n{}",
         problems.join("\n")
     );
 }

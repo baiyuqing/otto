@@ -7,7 +7,7 @@ The [repository rules](../../AGENTS.md) apply. Use the
 - Scope: the process log (`Logger`, `request_id`) and the content-free
   diagnostics file (`diagnostics`).
 - Dependencies: `otto-core` and `otto-fs` only. This crate never imports
-  `otto-runtime`, `otto-session` or a crate above them. All file access under
+  `otto-application`, `otto-session` or a crate above them. All file access under
   the diagnostics directory goes through `otto_fs` (pinned, no-follow).
 - Diagnostics records carry no transcript content. A new field passes through
   the `Redactor` or holds only counts, durations, names and identifiers.

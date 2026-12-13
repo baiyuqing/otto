@@ -11,7 +11,7 @@ use tokio_util::sync::CancellationToken;
 
 use super::attach::Remote;
 use otto_config_store::sandbox_edit::SandboxChange;
-use otto_runtime::app::{Controller, Info, ModelSummary};
+use otto_application::app::{Controller, Info, ModelSummary};
 use otto_subagent::record::{ListQuery, ListResult, TaskRow};
 
 mod local;
@@ -56,7 +56,7 @@ pub(crate) enum Request {
     },
     ApprovalSnapshot,
     ApprovalActivity,
-    Management(otto_runtime::app::management::Request),
+    Management(otto_application::app::management::Request),
     Command(Command),
 }
 
@@ -111,7 +111,7 @@ pub(crate) enum Command {
     WithdrawSteer(u64),
     /// Stop the running step and deliver the queued guidance in the same turn.
     InterruptStep,
-    Management(otto_runtime::app::management::Request),
+    Management(otto_application::app::management::Request),
     Logout,
 }
 
@@ -142,7 +142,7 @@ pub(crate) enum Reply {
     ApprovalSnapshot(otto_core::approval::Snapshot),
     ApprovalActivity(otto_approval::ApprovalActivity),
     Steering(Vec<otto_agent::steering::Message>),
-    Management(otto_runtime::app::management::Reply),
+    Management(otto_application::app::management::Reply),
     Operation {
         message: String,
         info: Info,

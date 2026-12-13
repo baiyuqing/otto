@@ -99,7 +99,7 @@ impl Client {
     pub async fn skill_manager(
         &self,
         session: &str,
-    ) -> Result<otto_runtime::app::management::SkillManager, Error> {
+    ) -> Result<otto_application::app::management::SkillManager, Error> {
         let mut url = reqwest::Url::parse(BASE).expect("static base");
         url.path_segments_mut().expect("base URL").extend([
             "v1",
@@ -114,7 +114,7 @@ impl Client {
         &self,
         session: &str,
         name: &str,
-    ) -> Result<otto_runtime::app::management::SkillInfo, Error> {
+    ) -> Result<otto_application::app::management::SkillInfo, Error> {
         let mut url = reqwest::Url::parse(BASE).expect("static base");
         url.path_segments_mut().expect("base URL").extend([
             "v1",

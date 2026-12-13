@@ -126,7 +126,7 @@ fn resuming_another_session_recalls_its_prompts() {
         OperationReceipt {
             message: String::new(),
             info,
-            history: Some(vec![otto_runtime::fixtures::user("resumed prompt")]),
+            history: Some(vec![otto_application::fixtures::user("resumed prompt")]),
             prompt: None,
             draft: None,
         },

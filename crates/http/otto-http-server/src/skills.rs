@@ -65,9 +65,9 @@ pub async fn info(
     };
     match session
         .ctrl
-        .management(otto_runtime::app::management::Request::SkillInfo(name))
+        .management(otto_application::app::management::Request::SkillInfo(name))
     {
-        Ok(otto_runtime::app::management::Reply::SkillInfo(info)) => {
+        Ok(otto_application::app::management::Reply::SkillInfo(info)) => {
             json_response(StatusCode::OK, &info)
         }
         Err(error) => super::error_response(StatusCode::BAD_REQUEST, "skill_read_failed", &error),

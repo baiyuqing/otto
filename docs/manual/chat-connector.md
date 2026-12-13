@@ -198,8 +198,10 @@ delivers only such messages to the bot.
   except inside inline code. Bold, italic, strikethrough, inline code, links, block quotes, and
   fenced or indented code blocks (with the language of the fence) keep their
   formatting. Headings are bold lines. Images become a link on their alt
-  text. A link or image whose destination is not an `http://`, `https://`, or
-  `tg://` URL, such as a relative file path, keeps only its text. Bullet and numbered lists are written as "•" and "N." lines, nested
+  text. When the visible text of a link or image differs from its URL, the URL
+  follows it in parentheses, so the destination is readable. A link or image
+  whose destination is not an `http://` or `https://` URL keeps only its text.
+  That covers relative file paths and `tg://` deep links. Bullet and numbered lists are written as "•" and "N." lines, nested
   two spaces per level. Tables are sent as monospace blocks with padded
   columns; the padding counts characters, so East Asian wide characters do
   not align. Raw HTML such as `<id>` is shown as written. Messages from the

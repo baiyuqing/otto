@@ -231,6 +231,7 @@ func (r *renderer) inline(n ast.Node) {
 			return
 		}
 		r.span(entity{Type: "text_link", URL: string(n.Destination)}, func() { r.inlines(n) })
+		r.showDestination(r.plain(n), n.Destination)
 	case *ast.Image:
 		alt := r.plain(n)
 		if alt == "" {
@@ -241,6 +242,7 @@ func (r *renderer) inline(n ast.Node) {
 			return
 		}
 		r.span(entity{Type: "text_link", URL: string(n.Destination)}, func() { r.write(alt) })
+		r.showDestination(alt, n.Destination)
 	case *ast.AutoLink:
 		r.write(string(n.Label(r.src)))
 	case *ast.RawHTML:
@@ -250,12 +252,22 @@ func (r *renderer) inline(n ast.Node) {
 	}
 }
 
-// linkable reports whether url is absolute with a scheme Telegram opens from a
-// text_link entity. Other destinations, such as the relative paths models
-// write for repository files, keep only the link text.
+// showDestination writes " (url)" after a link whose visible text is not the
+// URL, so the reader sees where it leads. Model output can be influenced by
+// tool results and web content, and a text_link entity alone hides the target.
+func (r *renderer) showDestination(visible string, url []byte) {
+	if visible != string(url) {
+		r.write(" (" + string(url) + ")")
+	}
+}
+
+// linkable reports whether url is an http or https URL, which a text_link
+// entity may carry. Other destinations keep only the link text: relative
+// paths, which models write for repository files, and tg:// deep links, which
+// can join chats or open users and have no place in model output.
 func linkable(url []byte) bool {
 	s := strings.ToLower(string(url))
-	return strings.HasPrefix(s, "http://") || strings.HasPrefix(s, "https://") || strings.HasPrefix(s, "tg://")
+	return strings.HasPrefix(s, "http://") || strings.HasPrefix(s, "https://")
 }
 
 // text is the text of n with backslash escapes and entity references

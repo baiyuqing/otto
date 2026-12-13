@@ -25,6 +25,7 @@ use std::path::{Path, PathBuf};
 const LAYERS: &[(&str, u8)] = &[
     ("otto-core", 0),
     ("otto-fs", 1),
+    ("otto-http-transport", 1),
     ("otto-process", 1),
     ("otto-storage", 1),
     ("otto-platform", 2),

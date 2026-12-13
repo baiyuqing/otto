@@ -18,5 +18,5 @@ tempfile.workspace = true
 tokio = { workspace = true, features = ["net", "io-util", "time", "sync"] }
 
 [dev-dependencies]
-otto-platform.workspace = true
+otto-http-transport.workspace = true
 tokio = { workspace = true, features = ["rt", "macros", "test-util"] }

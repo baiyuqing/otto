@@ -14,6 +14,7 @@ otto-core.workspace = true
 otto-platform.workspace = true
 otto-fs.workspace = true
 otto-process.workspace = true
+otto-http-transport.workspace = true
 otto-session.workspace = true
 async-trait.workspace = true
 axum.workspace = true

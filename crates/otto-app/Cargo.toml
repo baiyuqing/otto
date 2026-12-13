@@ -81,6 +81,7 @@ image = { version = "=0.25.10", default-features = false, features = ["tiff"] }
 [dev-dependencies]
 # The scripted HTTP origin server for the binary tests.
 otto-faults.workspace = true
+otto-http-transport.workspace = true
 # `otto_runtime::faults` and `otto_runtime::fixtures` for the command,
 # terminal and binary tests.
 otto-runtime = { workspace = true, features = ["fault-injection", "test-support"] }

@@ -1967,6 +1967,7 @@ dependencies = [
  "otto-fs",
  "otto-http-client",
  "otto-http-server",
+ "otto-http-transport",
  "otto-platform",
  "otto-process",
  "otto-runtime",
@@ -2015,7 +2016,7 @@ version = "0.5.0"
 dependencies = [
  "libc",
  "otto-fs",
- "otto-platform",
+ "otto-http-transport",
  "otto-storage",
  "reqwest",
  "tempfile",
@@ -2038,7 +2039,7 @@ dependencies = [
  "axum",
  "chrono",
  "otto-core",
- "otto-platform",
+ "otto-http-transport",
  "otto-runtime",
  "otto-session",
  "reqwest",
@@ -2061,6 +2062,7 @@ dependencies = [
  "nix",
  "otto-core",
  "otto-fs",
+ "otto-http-transport",
  "otto-platform",
  "otto-process",
  "otto-runtime",
@@ -2078,6 +2080,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "otto-http-transport"
+version = "0.5.0"
+dependencies = [
+ "reqwest",
+ "tokio-rustls",
+]
+
+[[package]]
 name = "otto-platform"
 version = "0.5.0"
 dependencies = [
@@ -2088,11 +2098,9 @@ dependencies = [
  "nix",
  "otto-core",
  "otto-fs",
- "reqwest",
  "serde_json",
  "tempfile",
  "tokio",
- "tokio-rustls",
 ]
 
 [[package]]
@@ -2122,6 +2130,7 @@ dependencies = [
  "otto-core",
  "otto-faults",
  "otto-fs",
+ "otto-http-transport",
  "otto-platform",
  "otto-process",
  "otto-runtime",

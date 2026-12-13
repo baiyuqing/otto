@@ -25,7 +25,7 @@ use tokio_util::sync::CancellationToken;
 
 use crate::mcp::jsonrpc::{self, Incoming, Notification, Request, RpcError};
 use crate::mcp::{BearerSource, CallError, Era, MODERN_VERSION, Outbound, Transport};
-use otto_platform::sse::SseParser;
+use otto_http_transport::sse::SseParser;
 
 /// SSE event size cap: matches the stdio transport's frame cap.
 const MAX_SSE_EVENT_BYTES: usize = 16 * 1024 * 1024;
@@ -63,7 +63,7 @@ impl HttpTransport {
         bearer: Option<Arc<dyn BearerSource>>,
         request_timeout: Duration,
     ) -> Result<Self, CallError> {
-        let client = otto_platform::tls_provider::http_client_builder()
+        let client = otto_http_transport::tls_provider::http_client_builder()
             .redirect(reqwest::redirect::Policy::none())
             .timeout(request_timeout)
             .build()

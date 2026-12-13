@@ -38,7 +38,7 @@ use reqwest::header::CONTENT_TYPE;
 use serde::Deserialize;
 use serde_json::{Value, json};
 
-use otto_platform::sse::SseParser;
+use otto_http_transport::sse::SseParser;
 use otto_runtime::app::{ActiveInputAdmission, Channel};
 use otto_runtime::sandbox::info::{SandboxMode, SandboxNetwork};
 use otto_runtime::subagent::record::{ListQuery, ListResult, TaskRow};
@@ -170,7 +170,7 @@ impl Client {
     }
     #[cfg(unix)]
     pub fn new(socket: &Path) -> Result<Self, Error> {
-        let http = otto_platform::tls_provider::http_client_builder()
+        let http = otto_http_transport::tls_provider::http_client_builder()
             .unix_socket(socket)
             .no_proxy()
             .build()
@@ -186,7 +186,7 @@ impl Client {
     /// Dispatch against the same serve router without a socket or extra process.
     pub fn in_process(router: axum::Router) -> Self {
         Self {
-            http: otto_platform::tls_provider::http_client(),
+            http: otto_http_transport::tls_provider::http_client(),
             router: Some(router),
             client_source: None,
             queued_input: false,

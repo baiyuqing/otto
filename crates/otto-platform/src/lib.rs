@@ -5,5 +5,3 @@
 
 pub mod herdr;
 pub mod log;
-pub mod sse;
-pub mod tls_provider;

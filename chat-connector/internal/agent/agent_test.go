@@ -6,6 +6,7 @@ import (
 	"errors"
 	"os"
 	"slices"
+	"strconv"
 	"strings"
 	"sync"
 	"testing"
@@ -41,6 +42,14 @@ func (r *recorder) count() int {
 
 func (r *recorder) Permission(context.Context, string, acp.RequestPermissionRequest) acp.RequestPermissionResponse {
 	return acp.RequestPermissionResponse{Outcome: acp.NewRequestPermissionOutcomeCancelled()}
+}
+
+// loadingClient returns a client whose process is loading session "s1" and
+// delivers updates to rec through an update queue.
+func loadingClient(rec Handler) *client {
+	p := &process{loading: map[string]bool{"s1": true}, updates: newUpdateQueue(rec)}
+	go p.updates.run()
+	return &client{p: p, handler: rec}
 }
 
 func fakeAgent(t *testing.T, extra ...string) (*Agent, *recorder, string) {
@@ -81,8 +90,7 @@ func TestDeliveryMetadataPreservesExactAndEmptyDeclarations(t *testing.T) {
 
 func TestSessionUpdateSuppressesLoadReplay(t *testing.T) {
 	rec := &recorder{}
-	p := &process{loading: map[string]bool{"s1": true}}
-	c := &client{p: p, handler: rec}
+	c := loadingClient(rec)
 	send := func(update acp.SessionUpdate) {
 		if err := c.SessionUpdate(context.Background(), acp.SessionNotification{
 			SessionId: acp.SessionId("s1"),
@@ -93,6 +101,7 @@ func TestSessionUpdateSuppressesLoadReplay(t *testing.T) {
 	}
 
 	send(acp.UpdateAgentMessageText("history"))
+	c.p.awaitUpdates(context.Background())
 	if rec.count() != 0 {
 		t.Fatalf("ordinary load replay was delivered")
 	}
@@ -482,14 +491,122 @@ func TestWakeReplyShape(t *testing.T) {
 
 func TestSessionUpdateDeliversWakeReplyDuringLoad(t *testing.T) {
 	rec := &recorder{}
-	c := &client{p: &process{loading: map[string]bool{"s1": true}}, handler: rec}
+	c := loadingClient(rec)
 	u := wakeChunk(map[string]any{"otto": map[string]any{"wakeReply": true, "replyId": float64(1)}}, acp.TextBlock("timer"))
 	if err := c.SessionUpdate(context.Background(), acp.SessionNotification{SessionId: "s1", Update: u}); err != nil {
 		t.Fatal(err)
 	}
 	u.AgentMessageChunk.Meta = map[string]any{"otto": map[string]any{"wakeReply": true, "replyId": float64(0)}}
 	_ = c.SessionUpdate(context.Background(), acp.SessionNotification{SessionId: "s1", Update: u})
+	c.p.awaitUpdates(context.Background())
 	if rec.count() != 1 {
 		t.Fatalf("delivered %d updates, want only the valid wake reply", rec.count())
+	}
+}
+
+// gatedRecorder blocks every Update until release is closed and records
+// the chunk texts in delivery order.
+type gatedRecorder struct {
+	release chan struct{}
+	mu      sync.Mutex
+	texts   []string
+	// atPermission is the number of updates delivered when Permission ran.
+	atPermission int
+}
+
+func (g *gatedRecorder) Update(_ string, u acp.SessionUpdate) {
+	<-g.release
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	if m := u.AgentMessageChunk; m != nil && m.Content.Text != nil {
+		g.texts = append(g.texts, m.Content.Text.Text)
+	}
+}
+
+func (g *gatedRecorder) Permission(context.Context, string, acp.RequestPermissionRequest) acp.RequestPermissionResponse {
+	g.mu.Lock()
+	g.atPermission = len(g.texts)
+	g.mu.Unlock()
+	return acp.RequestPermissionResponse{Outcome: acp.NewRequestPermissionOutcomeSelected("allow_once")}
+}
+
+func waitCall(t *testing.T, dir, call string) {
+	t.Helper()
+	for deadline := time.Now().Add(20 * time.Second); time.Now().Before(deadline); time.Sleep(5 * time.Millisecond) {
+		if slices.Contains(fake.Calls(dir), call) {
+			return
+		}
+	}
+	t.Fatalf("agent never logged %q: %v", call, fake.Calls(dir))
+}
+
+// A handler that is slower than the agent must not close the connection: the
+// SDK queues 1024 notifications and closes the connection on the next one.
+// 3000 updates arrive while the handler is blocked on the first.
+func TestSlowHandlerDoesNotCloseConnection(t *testing.T) {
+	const n = 3000
+	a, _, dir := fakeAgent(t)
+	g := &gatedRecorder{release: make(chan struct{})}
+	a.SetHandler(g)
+	ctx := context.Background()
+	id, err := a.New(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	type result struct {
+		stop acp.StopReason
+		err  error
+	}
+	done := make(chan result, 1)
+	go func() {
+		stop, err := a.Prompt(ctx, id, "flood:3000")
+		done <- result{stop, err}
+	}()
+	waitCall(t, dir, "end:flood:3000")
+	select {
+	case r := <-done:
+		t.Fatalf("Prompt returned before the handler took the updates: %v %v", r.stop, r.err)
+	case <-time.After(50 * time.Millisecond):
+	}
+	close(g.release)
+	r := <-done
+	if r.err != nil || r.stop != acp.StopReasonEndTurn {
+		t.Fatalf("Prompt = %v, %v", r.stop, r.err)
+	}
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	if len(g.texts) != n {
+		t.Fatalf("delivered %d updates, want %d", len(g.texts), n)
+	}
+	for i, text := range g.texts {
+		if want := strconv.Itoa(i) + ","; text != want {
+			t.Fatalf("update %d = %q, want %q", i, text, want)
+		}
+	}
+	if got := len(slices.DeleteFunc(fake.Calls(dir), func(c string) bool { return !strings.HasPrefix(c, "init:") })); got != 1 {
+		t.Fatalf("agent started %d times, want 1", got)
+	}
+}
+
+// A permission request runs after the handler took every update the agent
+// sent before it.
+func TestPermissionWaitsForEarlierUpdates(t *testing.T) {
+	const n = 2000
+	a, _, _ := fakeAgent(t)
+	g := &gatedRecorder{release: make(chan struct{})}
+	a.SetHandler(g)
+	ctx := context.Background()
+	id, err := a.New(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	time.AfterFunc(300*time.Millisecond, func() { close(g.release) })
+	if _, err := a.Prompt(ctx, id, "floodperm:2000:rm"); err != nil {
+		t.Fatal(err)
+	}
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	if g.atPermission != n {
+		t.Fatalf("Permission ran after %d updates, want %d", g.atPermission, n)
 	}
 }

@@ -59,7 +59,7 @@ func TestSessionNoticeShape(t *testing.T) {
 
 func TestSessionUpdateDeliversSessionNoticeDuringLoad(t *testing.T) {
 	rec := &recorder{}
-	c := &client{p: &process{loading: map[string]bool{"s1": true}}, handler: rec}
+	c := loadingClient(rec)
 	send := func(update acp.SessionUpdate) {
 		t.Helper()
 		if err := c.SessionUpdate(context.Background(), acp.SessionNotification{SessionId: "s1", Update: update}); err != nil {
@@ -69,10 +69,12 @@ func TestSessionUpdateDeliversSessionNoticeDuringLoad(t *testing.T) {
 	send(acp.UpdateAgentMessageText("history"))
 	send(noticeChunk(map[string]any{"reflectionNotice": true, "noticeId": float64(1), "presentationOrigin": "chat:fake:c1"}))
 	send(noticeChunk(map[string]any{"sessionNotice": true, "noticeId": float64(0), "presentationOrigin": "chat:fake:c1"}))
+	c.p.awaitUpdates(context.Background())
 	if rec.count() != 0 {
 		t.Fatal("invalid notice or ordinary history replay delivered")
 	}
 	send(noticeChunk(map[string]any{"sessionNotice": true, "noticeId": float64(1), "presentationOrigin": "chat:fake:c1"}))
+	c.p.awaitUpdates(context.Background())
 	if rec.count() != 1 {
 		t.Fatalf("delivered %d updates, want the valid session notice", rec.count())
 	}

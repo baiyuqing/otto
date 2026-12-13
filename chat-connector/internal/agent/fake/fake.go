@@ -18,6 +18,10 @@
 //	permcancel:<title>
 //	             like perm:, but the agent cancels its permission request
 //	             after 200 ms, which sends $/cancel_request
+//	flood:<n>    sends n reply chunks "0,", "1,", ... without pausing, then ends
+//	floodperm:<n>:<title>
+//	             sends n chunks as flood: does, then requests permission for a
+//	             tool call titled <title> and logs perm:<option id>
 //	exit         writes "fatal: boom" to stderr and exits with status 3
 //	other        replies "echo: <text>"
 //
@@ -406,6 +410,30 @@ func (a *agent) Prompt(ctx context.Context, p acp.PromptRequest) (acp.PromptResp
 			return acp.PromptResponse{StopReason: acp.StopReasonCancelled}, nil
 		}
 		a.chunk(ctx, p.SessionId, "outcome="+outcome)
+	case strings.HasPrefix(text, "flood:"):
+		n, _ := strconv.Atoi(strings.TrimPrefix(text, "flood:"))
+		for i := 0; i < n; i++ {
+			a.chunk(ctx, p.SessionId, strconv.Itoa(i)+",")
+		}
+	case strings.HasPrefix(text, "floodperm:"):
+		count, title, _ := strings.Cut(strings.TrimPrefix(text, "floodperm:"), ":")
+		n, _ := strconv.Atoi(count)
+		for i := 0; i < n; i++ {
+			a.chunk(ctx, p.SessionId, strconv.Itoa(i)+",")
+		}
+		resp, err := a.conn.Load().RequestPermission(ctx, acp.RequestPermissionRequest{
+			SessionId: p.SessionId,
+			ToolCall:  acp.ToolCallUpdate{ToolCallId: "t1", Title: &title},
+			Options: []acp.PermissionOption{
+				{Kind: acp.PermissionOptionKindAllowOnce, Name: "Allow once", OptionId: "allow_once"},
+				{Kind: acp.PermissionOptionKindRejectOnce, Name: "Deny", OptionId: "reject_once"},
+			},
+		})
+		outcome := "cancelled"
+		if err == nil && resp.Outcome.Selected != nil {
+			outcome = string(resp.Outcome.Selected.OptionId)
+		}
+		a.log("perm:%s", outcome)
 	case strings.HasPrefix(text, "ext:"):
 		// ext:<method> <json params> calls an agent-to-client method and
 		// logs ext_result:<error or result>.

@@ -65,6 +65,9 @@ type process struct {
 	endedAt time.Time
 	waitErr error
 
+	// updates carries session updates to the handler; nil without a handler.
+	updates *updateQueue
+
 	mu      sync.Mutex
 	open    map[string]bool
 	loading map[string]bool
@@ -195,6 +198,7 @@ func (a *Agent) start(ctx context.Context) (*process, error) {
 	// No SetLogger: the receive goroutine reads the logger as soon as the
 	// connection exists, and the SDK's default is slog.Default().
 	p.conn = acp.NewClientSideConnection(&client{a: a, p: p, handler: a.handler}, &stdinWriter{p: p}, stdoutR)
+	p.startUpdates(a.handler)
 	go func() {
 		<-p.conn.Done()
 		stdoutR.Close()
@@ -293,7 +297,9 @@ func (c *client) SessionUpdate(_ context.Context, n acp.SessionNotification) err
 			return nil
 		}
 	}
-	c.handler.Update(string(n.SessionId), n.Update)
+	// Only queue: the SDK closes the connection when its notification
+	// queue overflows behind a slow handler.
+	c.p.updates.push(string(n.SessionId), n.Update)
 	return nil
 }
 
@@ -344,6 +350,7 @@ func (c *client) RequestPermission(ctx context.Context, r acp.RequestPermissionR
 	if c.handler == nil {
 		return acp.RequestPermissionResponse{Outcome: acp.NewRequestPermissionOutcomeCancelled()}, nil
 	}
+	c.p.awaitUpdates(ctx)
 	return c.handler.Permission(ctx, string(r.SessionId), r), nil
 }
 
@@ -355,6 +362,7 @@ type ExtensionHandler interface {
 
 // HandleExtensionMethod implements acp.ExtensionMethodHandler.
 func (c *client) HandleExtensionMethod(ctx context.Context, method string, params json.RawMessage) (any, error) {
+	c.p.awaitUpdates(ctx)
 	if method == "_otto/local_commands/update" {
 		var update struct {
 			SessionID string `json:"sessionId"`

@@ -43,6 +43,12 @@ See the [user manual](docs/user-manual.md) for current behavior and the
     deadlocks after a lost cancel and with nested requests are closed. The data
     race on the connection logger is fixed. Decoding of unknown values follows
     the schema's default-on-error hints.
+  - A long reply or a long history replay no longer makes the connector stop the
+    agent. The ACP library closes its connection when 1024 notifications wait
+    for the handler, and the chat then saw "The agent process exited (signal:
+    killed)". The connector now takes each update at once, queues it without a
+    bound and hands it to the chat in the order sent. A permission request and
+    the end of a turn still wait for the updates sent before them.
 - ACP: queued prompts that `session/load` restores now run when the token
   budget withholds the wake turn. They used to wait indefinitely.
 - ACP: `session/load` restores every saved queued prompt. Before, prompts

@@ -50,10 +50,14 @@ func (e *ExitError) Error() string {
 	return "agent process exited (" + e.Status + ")"
 }
 
-// Handler receives what the agent sends for a session. Update must not
-// block: the SDK delivers notifications on one goroutine with a 1024-entry
-// queue and closes the connection when it overflows. Permission may block;
-// the SDK runs each request on its own goroutine.
+// Handler receives what the agent sends for a session. Update is called on
+// one goroutine per process, in the order the agent sent the updates, after
+// SessionUpdate queued them in an unbounded queue (updates.go), so a slow
+// Update delays later updates, the end of Prompt and Load, and the start of
+// Permission and extension calls that arrived after them, but never closes
+// the connection. Permission may block; the SDK runs each request on its own
+// goroutine, and it starts after Update returned for every update the agent
+// sent before the request.
 type Handler interface {
 	Update(sessionID string, u acp.SessionUpdate)
 	Permission(ctx context.Context, sessionID string, req acp.RequestPermissionRequest) acp.RequestPermissionResponse
@@ -187,6 +191,7 @@ func (a *Agent) Load(ctx context.Context, id string) error {
 	// The SDK returns the response after all earlier notifications went
 	// through SessionUpdate, so no replayed update arrives after this.
 	_, err = p.conn.LoadSession(ctx, acp.LoadSessionRequest{SessionId: acp.SessionId(id), Cwd: a.opts.Dir, McpServers: []acp.McpServer{}})
+	p.awaitUpdates(ctx)
 	p.endLoad(id, err == nil)
 	return p.wrap(err)
 }
@@ -245,6 +250,9 @@ func (a *Agent) PromptWithChannel(ctx context.Context, id, text, channel, chat, 
 		request.Meta = map[string]any{"otto": meta}
 	}
 	resp, err := p.conn.Prompt(ctx, request)
+	// The reply chunks of the turn are in the update queue; the caller reads
+	// the reply when Prompt returns.
+	p.awaitUpdates(ctx)
 	if err != nil {
 		return "", p.wrap(err)
 	}

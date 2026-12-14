@@ -20,7 +20,11 @@ pub async fn run_process(
 ) -> i32 {
     let encrypted = passphrase.is_some();
     if passphrase.as_ref().is_some_and(|key| key.is_empty()) {
-        return fail(stderr, "OTTO_TRANSCRIPT_KEY must not be empty");
+        return fail(
+            stderr,
+            "OTTO_TRANSCRIPT_KEY must not be empty\n\
+             hint: Supply a non-empty passphrase for local encrypted sessions. If you do not need encryption, retry with `env -u OTTO_TRANSCRIPT_KEY otto ...` and your original arguments.",
+        );
     }
     if environment_entries
         .iter()
@@ -28,7 +32,8 @@ pub async fn run_process(
     {
         return fail(
             stderr,
-            "transcript passphrase must be consumed by the Otto binary",
+            "transcript passphrase must be consumed by the Otto binary\n\
+             hint: Launch the local `otto` binary directly for encrypted sessions. If you do not need encryption, remove OTTO_TRANSCRIPT_KEY from the invocation's environment.",
         );
     }
     // Subcommands such as `mcp` do not run a transcript

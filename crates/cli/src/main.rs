@@ -25,7 +25,9 @@ fn main() -> std::process::ExitCode {
         && std::env::var_os(otto_cli::run::encrypted::ENV).is_some()
     {
         eprintln!(
-            "otto: transcript encryption is not available in this build; refusing to write plaintext"
+            "otto: transcript encryption is not available in this build; refusing to write plaintext\n\
+             hint: Use an Otto build with `env-encrypted-transcripts` for encrypted sessions.\n\
+             If you do not need encryption, retry with `env -u OTTO_TRANSCRIPT_KEY otto ...` and your original arguments."
         );
         return std::process::ExitCode::from(1);
     }

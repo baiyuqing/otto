@@ -78,6 +78,13 @@ Requires [Bun](https://bun.sh) and the `otto` CLI.
 plugins/markdown-memory/install.sh
 ```
 
+If the installer reports that `OTTO_TRANSCRIPT_KEY` is set, retry without it
+for this invocation only:
+
+```sh
+env -u OTTO_TRANSCRIPT_KEY sh plugins/markdown-memory/install.sh
+```
+
 The script builds `bin/memory`, installs the package, shows it with `otto plugin inspect` and then runs `otto plugin trust markdown-memory`. Trust is bound to the package digest, so after a rebuild the script removes and reinstalls the package. Then add to `~/.config/otto/config.toml` and start a new session:
 
 ```toml

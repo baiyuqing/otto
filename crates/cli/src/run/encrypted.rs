@@ -3,8 +3,8 @@
 
 pub const ENV: &str = "OTTO_TRANSCRIPT_KEY";
 pub(super) const SUFFIX: &str = otto_session::PASSPHRASE_TRANSCRIPT_SUFFIX;
-pub(super) const UNSUPPORTED: &str =
-    "encrypted transcripts are unavailable for serve, ACP, remote attach and subcommands";
+pub(super) const UNSUPPORTED: &str = "encrypted transcripts are unavailable for serve, ACP, remote attach and subcommands\n\
+    hint: Retry the same command with `env -u OTTO_TRANSCRIPT_KEY otto ...`, replacing `...` with your original arguments. This only affects that invocation.";
 
 /// Consumes the passphrase before Otto captures the environment. Call only at
 /// the real binary entry point, before starting threads or children.

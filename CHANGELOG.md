@@ -6,6 +6,11 @@ See the [user manual](docs/user-manual.md) for current behavior and the
 
 ## Unreleased
 
+- Added recovery hints when `OTTO_TRANSCRIPT_KEY` is empty, reaches an
+  unsupported command or build, or does not match the requested transcript
+  type. The Markdown memory installer now reports how to retry before building
+  or changing the installed plugin.
+
 - Added the bundled `plugins/markdown-memory/` memory plugin, which stores
   memories as Markdown files in `~/.otto/memory` and `<workspace>/.otto/memory`.
   To let it write there, the `memory` command of the package selected by

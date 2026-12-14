@@ -38,6 +38,61 @@ fn base_command(home: &Path, key: Option<&str>) -> Command {
     command
 }
 
+#[test]
+fn transcript_key_startup_errors_explain_how_to_retry() {
+    let home = tempfile::tempdir().expect("temporary home");
+    for (key, args, hint) in [
+        (
+            PASSPHRASE,
+            &["plugin", "list"][..],
+            "with your original arguments",
+        ),
+        (PASSPHRASE, &["serve"], "original arguments"),
+        (PASSPHRASE, &["acp"], "original arguments"),
+        (PASSPHRASE, &["--attach"], "original arguments"),
+        (
+            PASSPHRASE,
+            &["--resume", "sample.jsonl"],
+            "to open a plaintext transcript",
+        ),
+        (
+            "",
+            &["--prompt", FIRST_PROMPT],
+            "Supply a non-empty passphrase",
+        ),
+    ] {
+        let output = base_command(home.path(), Some(key))
+            .args(args)
+            .output()
+            .expect("start otto");
+        assert_eq!(output.status.code(), Some(1), "arguments: {args:?}");
+        let stderr = String::from_utf8_lossy(&output.stderr);
+        assert!(
+            stderr.contains("hint:") && stderr.contains(hint),
+            "arguments: {args:?}: {stderr}"
+        );
+        assert!(stderr.contains("env -u OTTO_TRANSCRIPT_KEY otto"));
+        assert!(!stderr.contains(PASSPHRASE));
+        assert!(output.stdout.is_empty());
+    }
+    let missing_key = base_command(home.path(), None)
+        .args(["--resume", "sample.jsonl.ottoenc"])
+        .output()
+        .expect("start otto without a passphrase");
+    assert_eq!(missing_key.status.code(), Some(1));
+    let stderr = String::from_utf8_lossy(&missing_key.stderr);
+    assert!(stderr.contains("hint:") && stderr.contains("original passphrase"));
+    assert!(!stderr.contains("env -u"));
+    assert!(missing_key.stdout.is_empty());
+    assert!(
+        home.path()
+            .read_dir()
+            .expect("inspect home")
+            .next()
+            .is_none()
+    );
+}
+
 fn command(home: &Path, workspace: &Path, key: Option<&str>, resume: Option<&Path>) -> Command {
     let mut command = base_command(home, key);
     command.arg("--cwd").arg(workspace);
@@ -280,6 +335,10 @@ fn encrypted_repl_appends_context_and_rejects_resume_without_the_correct_key() {
             stderr.contains(diagnostic),
             "missing encrypted resume diagnostic"
         );
+        if key.is_none() {
+            assert!(stderr.contains("hint:") && stderr.contains("original passphrase"));
+            assert!(!stderr.contains("env -u"));
+        }
         assert!(
             rejected.stdout.is_empty(),
             "a rejected resume started the REPL"

@@ -386,9 +386,18 @@ macOS, or `wl-copy`, `xclip` or `xsel`), so the clipboard holds plaintext that
 the transcript encryption does not protect. Clipboard managers can keep a
 history of it, and macOS Universal Clipboard can send it to other devices.
 
-`serve`, ACP, remote attach and other subcommands do not support encrypted
-transcripts, and resuming a plaintext `.jsonl` session is refused in this
-mode. Start a new process to change the encryption setting.
+`serve`, ACP, remote attach and subcommands such as `otto plugin` do not
+support encrypted transcripts. If they inherit `OTTO_TRANSCRIPT_KEY`, run
+that command without the variable, for example:
+
+```sh
+env -u OTTO_TRANSCRIPT_KEY otto plugin list
+```
+
+This leaves the variable in your shell unchanged. An encrypted local process
+also refuses to resume a plaintext `.jsonl` session. To open one, start a
+separate local process without the variable; to resume a `.jsonl.ottoenc`
+transcript, keep using the original passphrase.
 
 ## Frontends
 

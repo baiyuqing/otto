@@ -30,6 +30,7 @@ use std::mem;
 use pulldown_cmark::{Alignment, CodeBlockKind, Event, HeadingLevel, Options, Parser, Tag, TagEnd};
 use ratatui::style::{Color, Modifier, Style};
 use ratatui::text::{Line, Span, Text};
+use unicode_width::UnicodeWidthStr;
 
 use super::layout::{escape_plain_text, escape_single_line_text};
 
@@ -459,11 +460,27 @@ impl Renderer {
         let mut widths = vec![0usize; columns];
         for row in &table.rows {
             for (index, cell) in row.iter().enumerate() {
-                widths[index] = widths[index].max(cell.chars().count());
+                widths[index] = widths[index].max(cell.width());
             }
         }
+        let border = |left: char, join: &str, right: char| {
+            let segments = widths
+                .iter()
+                .map(|width| "─".repeat(width + 2))
+                .collect::<Vec<_>>();
+            Line::styled(
+                format!("{left}{}{right}", segments.join(join)),
+                Style::new().fg(Color::DarkGray),
+            )
+        };
+        self.lines.push(border('┌', "┬", '┐'));
         for (row_index, row) in table.rows.iter().enumerate() {
-            let mut spans = Vec::with_capacity(columns * 2);
+            let mut spans = vec![Span::raw("│ ")];
+            let style = if row_index == 0 {
+                Style::new().add_modifier(Modifier::BOLD)
+            } else {
+                Style::new()
+            };
             for (index, width) in widths.iter().enumerate() {
                 let cell = row.get(index).map(String::as_str).unwrap_or("");
                 let alignment = table
@@ -471,24 +488,19 @@ impl Renderer {
                     .get(index)
                     .copied()
                     .unwrap_or(Alignment::None);
-                spans.push(Span::raw(pad_cell(cell, *width, alignment)));
-                if index + 1 < columns {
-                    spans.push(Span::raw(" | "));
-                }
+                spans.push(Span::styled(pad_cell(cell, *width, alignment), style));
+                spans.push(Span::raw(if index + 1 < columns {
+                    " │ "
+                } else {
+                    " │"
+                }));
             }
             self.lines.push(Line::from(spans));
             if row_index == 0 {
-                let separator = widths
-                    .iter()
-                    .map(|width| "-".repeat(*width))
-                    .collect::<Vec<_>>()
-                    .join("-+-");
-                self.lines.push(Line::styled(
-                    separator,
-                    Style::new().add_modifier(Modifier::DIM),
-                ));
+                self.lines.push(border('├', "┼", '┤'));
             }
         }
+        self.lines.push(border('└', "┴", '┘'));
         self.blank_line();
     }
 
@@ -567,7 +579,7 @@ fn code_style() -> Style {
 }
 
 fn pad_cell(content: &str, width: usize, alignment: Alignment) -> String {
-    let pad = width.saturating_sub(content.chars().count());
+    let pad = width.saturating_sub(content.width());
     match alignment {
         Alignment::Right => format!("{}{content}", " ".repeat(pad)),
         Alignment::Center => {

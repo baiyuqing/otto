@@ -5,7 +5,9 @@
 The transcript renders Markdown with styled headings, indented nested lists,
 vertical quote bars, and code-block boundaries labelled with the source language.
 Code indentation and empty source lines are preserved; inline code has a distinct
-background. Fenced code uses a single text color, not syntax highlighting.
+background. Tables use box-drawing borders, bold headers and terminal display
+width for CJK column alignment. Tables wider than the viewport still wrap with
+the transcript. Fenced code uses a single text color, not syntax highlighting.
 
 ## Boundaries
 

@@ -266,9 +266,50 @@ fn a_table_renders_a_header_separator_and_aligned_body() {
         .collect();
     assert_eq!(
         rows,
-        ["a | bb", "--+---", "1 |  2"],
+        [
+            "┌───┬────┐",
+            "│ a │ bb │",
+            "├───┼────┤",
+            "│ 1 │  2 │",
+            "└───┴────┘"
+        ],
         "table separator and alignment must be visible"
     );
+}
+
+#[test]
+fn cjk_table_columns_use_display_width_and_bold_headers() {
+    let text = render(
+        "| 元素 | effect |\n|---|---:|\n| 标题 | 中文 |\n| inline | ok |\n| 行内代码 | code |",
+    );
+    let lines = rows(&text);
+    let width = lines[0].width();
+    assert!(lines.iter().all(|line| line.width() == width), "{lines:?}");
+    let positions: Vec<Vec<usize>> = lines
+        .iter()
+        .filter(|line| line.starts_with('│'))
+        .map(|line| {
+            line.char_indices()
+                .filter(|(_, ch)| *ch == '│')
+                .map(|(index, _)| line[..index].width())
+                .collect()
+        })
+        .collect();
+    assert!(
+        positions
+            .iter()
+            .all(|positions| positions == &vec![0, 11, 20]),
+        "{positions:?}"
+    );
+    assert!(
+        text.lines[1]
+            .spans
+            .iter()
+            .any(|span| span.content.contains("元素")
+                && span.style.add_modifier.contains(Modifier::BOLD))
+    );
+    assert_eq!(pad_cell("中文", 6, Alignment::Center), " 中文 ");
+    assert_eq!(pad_cell("中文", 6, Alignment::Right), "  中文");
 }
 
 #[test]

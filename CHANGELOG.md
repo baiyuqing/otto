@@ -8,6 +8,10 @@ See the [user manual](docs/user-manual.md) for current behavior and the
 
 ### Week of 2026-12-07
 
+- TUI Markdown tables use terminal display width rather than character count
+  to align Chinese and other wide text. Tables now have box-drawing borders
+  and bold headers instead of ASCII pipe/plus separators.
+
 - The full-screen TUI gives code blocks visible opening/closing boundaries,
   preserves consecutive blank lines inside them, and distinguishes inline code
   with a background color. Blockquotes use a vertical bar rather than a literal

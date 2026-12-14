@@ -49,7 +49,6 @@ test('turns otto.env settings into the matching Otto options', (t) => {
 OTTO_API_KEY=synthetic-launcher-key
 OTTO_PROVIDER=openai-compatible
 OTTO_MODEL=example-model
-OTTO_PROFILE=work
 OTTO_BASE_URL=https://example.invalid/v1
 OTTO_CWD=/tmp/example-workspace
 OTTO_UI=tui
@@ -63,7 +62,6 @@ OTTO_MAX_OUTPUT_BYTES=65536
   assert.deepEqual(read().argv, [
     '--provider', 'openai-compatible',
     '--model', 'example-model',
-    '--profile', 'work',
     '--base-url', 'https://example.invalid/v1',
     '--cwd', '/tmp/example-workspace',
     '--ui', 'tui',

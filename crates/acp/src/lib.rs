@@ -391,7 +391,7 @@ pub async fn serve(
         config,
         sessions: Mutex::new(HashMap::new()),
     };
-    let controllers = drive(
+    drive(
         workspace,
         Backend::Local(Box::new(local)),
         stdin,
@@ -409,8 +409,7 @@ pub async fn serve(
             Backend::Attach(_) => Vec::new(),
         },
     )
-    .await;
-    controllers
+    .await
 }
 
 /// Runs one connection until stdin ends, `cancel` fires or `lost` fires, and

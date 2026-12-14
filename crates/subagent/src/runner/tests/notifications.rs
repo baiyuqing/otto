@@ -208,7 +208,7 @@ fn completion_text_renders_every_status() {
             "succeeded",
             Task {
                 created_at: Some(base()),
-                usage: split_usage.clone(),
+                usage: split_usage,
                 result: "the full report".into(),
                 ..task("t1", TaskStatus::Succeeded, 42, 7, 0)
             },
@@ -262,7 +262,7 @@ fn completion_text_renders_every_status() {
             "succeeded with model",
             Task {
                 model: "gpt-4o-mini".into(),
-                usage: split_usage.clone(),
+                usage: split_usage,
                 result: "the full report".into(),
                 ..task("t1", TaskStatus::Succeeded, 42, 7, 0)
             },

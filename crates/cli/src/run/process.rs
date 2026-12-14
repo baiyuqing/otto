@@ -482,7 +482,6 @@ pub async fn run_process(
                 connect_mcp: !background_mcp,
                 trace: trace_runner_build,
                 warnings: Some(&mut build_warnings),
-                ..RunnerBuild::default()
             },
         )
         .await;

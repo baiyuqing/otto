@@ -226,10 +226,7 @@ impl Catalog {
     /// A catalog holding exactly `definitions`. Tests build one directly.
     #[cfg(test)]
     pub(crate) fn from_definitions(definitions: Vec<Definition>) -> Self {
-        Self {
-            definitions,
-            ..Self::default()
-        }
+        Self { definitions }
     }
 
     /// The definition with this name, if any.

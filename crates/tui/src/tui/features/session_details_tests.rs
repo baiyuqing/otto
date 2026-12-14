@@ -125,7 +125,6 @@ fn session_details_preserve_recorded_scopes_and_honest_cache_completeness() {
                 output: 4,
             },
             cached_input_tokens: Some(0),
-            ..Default::default()
         }),
         ..Default::default()
     };

@@ -6,6 +6,10 @@ See the [user manual](docs/user-manual.md) for current behavior and the
 
 ## Unreleased
 
+- The TUI rewrites every terminal cell once after each turn ends, which
+  removes stale one-column background stripes that could remain in the
+  transcript after a streamed reply (seen in Ghostty).
+
 - Added recovery hints when `OTTO_TRANSCRIPT_KEY` is empty, reaches an
   unsupported command or build, or does not match the requested transcript
   type. The Markdown memory installer now reports how to retry before building

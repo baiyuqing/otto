@@ -149,6 +149,7 @@ impl App {
         close_streams(&mut self.entries);
         self.invalidate_local_status();
         self.busy_since = None;
+        self.full_repaint = true;
         self.finish_steering();
     }
     pub(crate) fn finish_turn(&mut self, completion: crate::osc7501::Completion) {

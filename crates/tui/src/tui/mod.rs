@@ -18,6 +18,8 @@ mod commands;
 mod entries;
 mod features;
 mod frame_gate;
+#[cfg(test)]
+mod full_repaint_tests;
 pub(crate) mod gutter;
 mod image_input;
 mod input;
@@ -196,10 +198,31 @@ enum IdleEvent {
 /// Draws only the current UI snapshot. Backend reads run independently.
 fn redraw<B: Backend>(terminal: &mut Terminal<B>, app: &mut App) -> Result<(), ReplError> {
     app.program_status.flush_stdout();
+    let full_repaint = std::mem::take(&mut app.full_repaint);
     terminal
-        .draw(|frame| render::draw(frame, app))
+        .draw(|frame| {
+            render::draw(frame, app);
+            if full_repaint {
+                force_every_cell(frame.buffer_mut());
+            }
+        })
         .map(|_| ())
         .map_err(draw_error)
+}
+
+/// Marks every cell of the frame as always updated, so the diff writes blank
+/// cells too and overwrites terminal cells that went stale after a turn.
+/// `Terminal::clear` is not used: it queries the cursor position and clears
+/// the screen visibly. `diff_option` takes part in `Cell` equality, so the
+/// following frame is also written in full once, which is accepted. `Skip` and
+/// `ForcedWidth` cells keep their option.
+fn force_every_cell(buffer: &mut ratatui::buffer::Buffer) {
+    use ratatui::buffer::CellDiffOption;
+    for cell in &mut buffer.content {
+        if cell.diff_option == CellDiffOption::None {
+            cell.set_diff_option(CellDiffOption::AlwaysUpdate);
+        }
+    }
 }
 
 async fn run_app<B: Backend>(

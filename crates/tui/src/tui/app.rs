@@ -127,6 +127,10 @@ pub(crate) struct App {
     /// IDs already represented by a delivery notification in this lifecycle.
     delivered_steers: HashSet<u64>,
     pub new_messages: bool,
+    /// Set when a turn ends. The next `redraw` writes every cell instead of
+    /// only the changed ones, so terminal cells that differ from ratatui's
+    /// previous buffer are overwritten.
+    pub(crate) full_repaint: bool,
     /// Guidance Ctrl+U asked the runtime to withdraw. Its text returns to an
     /// empty composer only after the runtime reports it as withdrawn.
     recalling_steer: Option<otto_agent::steering::Message>,
@@ -314,6 +318,7 @@ impl App {
             approval_snapshot: Vec::new(),
             deferred_approvals: Vec::new(),
             program_status: super::program_status::Status::default(),
+            full_repaint: false,
             program_resume: Default::default(),
         };
         app.refresh_tasks(backend);

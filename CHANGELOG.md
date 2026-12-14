@@ -6,6 +6,10 @@ See the [user manual](docs/user-manual.md) for current behavior and the
 
 ## Unreleased
 
+- Up/Down in TUI popup choice lists now wraps between the first and last
+  choice, including vertical action menus while skipping disabled actions.
+  Page navigation, document scrolling and input history keep their behavior.
+
 - The TUI uses pinned `tui-markdown` for Markdown layout, with viewport-aware
   tables and decoded-control escaping. Code fences now use symmetric `──`
   boundaries; nested lists retain the library's four-column indentation.

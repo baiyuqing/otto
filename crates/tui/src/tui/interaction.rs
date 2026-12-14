@@ -254,21 +254,21 @@ impl State {
             Intent::NextFocus => self.step_focus(view, 1),
             Intent::PreviousFocus => self.step_focus(view, -1),
             Intent::Move(delta) => match focus {
-                Focus::Rows => self.move_row(view, delta),
-                Focus::Actions if !view.rows.is_empty() => self.move_row(view, delta),
-                Focus::Actions if view.vertical_actions => self.move_action(view, delta),
+                Focus::Rows => self.move_row(view, delta, true),
+                Focus::Actions if !view.rows.is_empty() => self.move_row(view, delta, true),
+                Focus::Actions if view.vertical_actions => self.move_action(view, delta, true),
                 Focus::Actions => self.scroll_document(delta),
                 Focus::Field(id) => self.move_cursor(&id, &Intent::Move(delta)),
             },
             Intent::MoveAction(delta) => {
                 self.focus = Focus::Actions;
-                self.move_action(view, delta);
+                self.move_action(view, delta, false);
             }
             Intent::Page(delta) => {
                 let amount = delta.signum() * self.page_rows.max(1) as isize;
                 match focus {
-                    Focus::Rows => self.move_row(view, amount),
-                    Focus::Actions if !view.rows.is_empty() => self.move_row(view, amount),
+                    Focus::Rows => self.move_row(view, amount, false),
+                    Focus::Actions if !view.rows.is_empty() => self.move_row(view, amount, false),
                     Focus::Actions => self.scroll_document(amount),
                     Focus::Field(id) => self.move_cursor(&id, &Intent::Move(amount)),
                 }
@@ -336,7 +336,7 @@ impl State {
             .saturating_add_signed(delta.clamp(i16::MIN as isize, i16::MAX as isize) as i16);
     }
 
-    fn move_row(&mut self, view: &View, delta: isize) {
+    fn move_row(&mut self, view: &View, delta: isize, wrap: bool) {
         if view.rows.is_empty() {
             return;
         }
@@ -345,8 +345,11 @@ impl State {
             .as_ref()
             .and_then(|id| view.rows.iter().position(|row| &row.id == id))
             .unwrap_or(0);
-        self.row_position =
-            (index as isize + delta).clamp(0, view.rows.len() as isize - 1) as usize;
+        self.row_position = if wrap {
+            (index as isize + delta).rem_euclid(view.rows.len() as isize) as usize
+        } else {
+            (index as isize + delta).clamp(0, view.rows.len() as isize - 1) as usize
+        };
         let next = Some(view.rows[self.row_position].id.clone());
         if self.selected_row != next {
             self.scroll = 0;
@@ -354,7 +357,7 @@ impl State {
         self.selected_row = next;
     }
 
-    fn move_action(&mut self, view: &View, delta: isize) {
+    fn move_action(&mut self, view: &View, delta: isize, wrap: bool) {
         let enabled: Vec<_> = view
             .actions
             .iter()
@@ -368,7 +371,11 @@ impl State {
             .as_ref()
             .and_then(|id| enabled.iter().position(|action| &action.id == id))
             .unwrap_or(0);
-        let index = (index as isize + delta).clamp(0, enabled.len() as isize - 1) as usize;
+        let index = if wrap {
+            (index as isize + delta).rem_euclid(enabled.len() as isize) as usize
+        } else {
+            (index as isize + delta).clamp(0, enabled.len() as isize - 1) as usize
+        };
         self.selected_action = Some(enabled[index].id.clone());
     }
 

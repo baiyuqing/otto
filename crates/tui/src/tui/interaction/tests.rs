@@ -1,5 +1,85 @@
 use super::*;
 
+#[test]
+fn arrow_keys_wrap_popup_rows_but_page_keys_stay_at_edges() {
+    use crossterm::event::{KeyCode, KeyEvent};
+    let view = View {
+        rows: vec![row("a"), row("b"), row("c")],
+        ..Default::default()
+    };
+    let mut state = State::new(&view);
+    state.scroll = 5;
+    for (key, expected) in [(KeyCode::Up, "c"), (KeyCode::Down, "a")] {
+        let intent = crate::tui::input::surface_intent(KeyEvent::from(key), &state).unwrap();
+        state.handle(&view, intent);
+        assert_eq!(state.selected_row.as_deref(), Some(expected));
+        assert_eq!(state.scroll, 0);
+    }
+    state.handle(&view, Intent::Page(-1));
+    assert_eq!(state.selected_row.as_deref(), Some("a"));
+    state.handle(&view, Intent::Page(1));
+    state.handle(&view, Intent::Page(1));
+    assert_eq!(state.selected_row.as_deref(), Some("c"));
+}
+
+#[test]
+fn vertical_actions_wrap_and_skip_disabled_choices() {
+    let mut disabled = action("disabled");
+    disabled.enabled = false;
+    let view = View {
+        actions: vec![action("first"), disabled, action("last")],
+        vertical_actions: true,
+        ..Default::default()
+    };
+    let mut state = State::new(&view);
+    state.focus = Focus::Actions;
+    state.handle(&view, Intent::Move(-1));
+    assert_eq!(state.selected_action.as_deref(), Some("last"));
+    state.handle(&view, Intent::Move(1));
+    assert_eq!(state.selected_action.as_deref(), Some("first"));
+    state.handle(&view, Intent::Move(1));
+    assert_eq!(state.selected_action.as_deref(), Some("last"));
+}
+
+#[test]
+fn empty_and_single_choice_lists_are_safe_to_wrap() {
+    for rows in [vec![], vec![row("only")]] {
+        let view = View {
+            rows,
+            ..Default::default()
+        };
+        let mut state = State::new(&view);
+        for delta in [-1, 1] {
+            state.handle(&view, Intent::Move(delta));
+        }
+        assert_eq!(
+            state.selected_row.as_deref(),
+            view.rows.first().map(|row| row.id.as_str())
+        );
+    }
+    let mut disabled = action("disabled");
+    disabled.enabled = false;
+    for actions in [vec![], vec![disabled], vec![action("only")]] {
+        let view = View {
+            actions,
+            vertical_actions: true,
+            ..Default::default()
+        };
+        let mut state = State::new(&view);
+        state.focus = Focus::Actions;
+        for delta in [-1, 1] {
+            state.handle(&view, Intent::Move(delta));
+        }
+        assert_eq!(
+            state.selected_action.as_deref(),
+            view.actions
+                .iter()
+                .find(|a| a.enabled)
+                .map(|a| a.id.as_str())
+        );
+    }
+}
+
 fn row(id: &str) -> Row {
     Row {
         id: id.into(),

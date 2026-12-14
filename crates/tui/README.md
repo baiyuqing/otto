@@ -14,6 +14,10 @@ parser events before layout and checks final spans, preserves literal CJK strong
 delimiters inside links/images/tables/code, and owns output for the width-keyed
 transcript cache. No parallel general-purpose Markdown renderer is retained.
 
+Popup choice lists and vertical action menus wrap on Up/Down at either end;
+disabled actions are skipped. Page navigation still stops at list boundaries,
+and document scrolling and composer history do not wrap.
+
 ## Boundaries
 
 - Dependencies: `otto-controller` (the session controller and fixtures), `otto-assembly` (runtime and fixtures), `otto-http-client` (`--attach`), `otto-core`, `otto-transcript`, `otto-agent`, `otto-events`, `otto-transcript-view`, `otto-config`, `otto-config-store`, `otto-session`, `otto-sandbox`, `otto-subagent`, `otto-approval`, `otto-auth`, `otto-mcp`, `otto-schedule`, `otto-shell-tool`, `otto-fs`, `otto-log` and the terminal libraries `ratatui`, `crossterm`, `unicode-width`, `pulldown-cmark`, `tui-markdown` and `image`. Never depend on `otto-cli`. No other crate imports it except `otto-cli`.

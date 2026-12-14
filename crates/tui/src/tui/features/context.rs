@@ -11,6 +11,9 @@ use otto_agent::context_cost::ContextCostBreakdown;
 use otto_agent::context_exclusion::NotInRequest;
 use otto_agent::context_report::{ContextItem, ContextReport, ContextSection, SectionKind};
 
+#[path = "context_hierarchy.rs"]
+mod hierarchy;
+
 use super::context_excluded as excluded;
 use super::{Document, Presenter, Transition};
 use crate::tui::backend::{Reply, Request};
@@ -39,6 +42,7 @@ pub(super) enum Expanded {
     Section(usize),
     /// The session messages that are not in the next request.
     NotInRequest,
+    Hierarchy(usize),
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -73,6 +77,7 @@ pub(super) enum Mode {
 pub(crate) struct Context {
     pub(super) report: Option<ContextReport>,
     basis: Basis,
+    legacy_inspector: bool,
     pub(super) mode: Mode,
 }
 
@@ -89,9 +94,17 @@ impl Context {
         Self {
             report: None,
             basis: Basis::Next,
+            legacy_inspector: false,
             mode: Mode::Browse(Layout::BySection {
                 expanded: Expanded::Nothing,
             }),
+        }
+    }
+
+    pub(super) fn for_inspector() -> Self {
+        Self {
+            legacy_inspector: true,
+            ..Self::new()
         }
     }
 
@@ -416,15 +429,35 @@ impl Presenter for Context {
         };
         let frame = View {
             collection: true,
-            title: Self::title(report),
-            notice: Some(self.notice(report)),
+            title: if self.legacy_inspector {
+                Self::title(report)
+            } else {
+                self.hierarchy_title(report)
+            },
+            notice: Some(if self.legacy_inspector {
+                self.notice(report)
+            } else {
+                self.hierarchy_notice(report)
+            }),
             ..View::default()
         };
         match &self.mode {
             Mode::Browse(Layout::BySection { expanded }) => View {
-                description: "Section estimates · not provider usage · Enter expands sections"
-                    .into(),
-                rows: self.section_rows(*expanded),
+                columns: if self.legacy_inspector {
+                    Vec::new()
+                } else {
+                    vec!["Component".into(), "~Tokens".into(), "% request".into()]
+                },
+                description: if self.legacy_inspector {
+                    "Section estimates · not provider usage · Enter expands sections".into()
+                } else {
+                    "One additive request hierarchy · ▸/▾ Enter expands/collapses · ↗ Enter views detail · references and excluded history are outside total".into()
+                },
+                rows: if self.legacy_inspector {
+                    self.section_rows(*expanded)
+                } else {
+                    self.hierarchy_rows(*expanded)
+                },
                 actions: self.actions(report),
                 ..frame
             },
@@ -536,6 +569,28 @@ impl Context {
             return Transition::Stay;
         };
         match key.0.as_str() {
+            "group" => {
+                self.toggle_hierarchy(key.1);
+                Transition::Stay
+            }
+            "unavailable" if !self.legacy_inspector => {
+                let Some(section) = self.sections().get(key.1) else {
+                    return Transition::Stay;
+                };
+                Transition::Push(Box::new(Document {
+                    key: format!("context:{id}"),
+                    title: "Content unavailable".into(),
+                    text: format!(
+                        concat!(
+                            "What: {}\nWhy: this request section is present, but its original content ",
+                            "is unavailable in the report.\nTokens: ~{} for the section (estimate, not provider usage).",
+                            "\n\nOriginal body / schema unavailable; no content has been inferred."
+                        ),
+                        section_name(section.kind, section.items.len(), self.basis),
+                        format_token_count(section.tokens)
+                    ),
+                }))
+            }
             "section" => {
                 self.toggle(Expanded::Section(key.1));
                 Transition::Stay
@@ -551,7 +606,11 @@ impl Context {
                 else {
                     return Transition::Stay;
                 };
-                Transition::Push(Box::new(excluded::document(key.1, item)))
+                Transition::Push(Box::new(if self.legacy_inspector {
+                    excluded::document(key.1, item)
+                } else {
+                    hierarchy::excluded_document(key.1, item)
+                }))
             }
             _ => {
                 let Some(item) = key
@@ -567,7 +626,11 @@ impl Context {
                         item.label,
                         format_token_count(item.tokens)
                     ),
-                    text: item.text.clone(),
+                    text: if self.legacy_inspector {
+                        item.text.clone()
+                    } else {
+                        self.explanation(key.1, item)
+                    },
                 }))
             }
         }

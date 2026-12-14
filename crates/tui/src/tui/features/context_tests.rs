@@ -77,7 +77,8 @@ fn report(with_sent: bool) -> ContextReport {
 }
 
 fn open(report: ContextReport) -> Context {
-    let mut context = Context::new();
+    // Preserve the legacy presenter contract used by F5 Inspector.
+    let mut context = Context::for_inspector();
     context.receive(Reply::Context(report));
     context
 }

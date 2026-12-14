@@ -6,6 +6,11 @@ See the [user manual](docs/user-manual.md) for current behavior and the
 
 ## Unreleased
 
+- The TUI `/context` panel presents request costs as a single expandable
+  hierarchy, with explicit group/detail actions and explanatory item details.
+  Estimated totals and excluded history are separated from request composition;
+  duplicate cost-summary rows are removed. The F5 Session Inspector is unchanged.
+
 - TUI transcripts hide automatically approved (`auto-mode`) approval cards,
   without moving a scrolled transcript. Approval records and explicit approval
   inspection are unchanged; failed or unknown application status stays visible.

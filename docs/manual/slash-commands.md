@@ -196,24 +196,24 @@ TUI-only commands:
   recall for the next turn yet, and it lists the previous turn's recall and
   [retraction notices](memory-and-extensions.md#retraction-notices) as a
   separate item without a position. After `/compact` the last sent request is
-  still the one sent before the checkpoint, so compare its send time. The title shows the model, the estimated total
-  of the next request against the context window, the last provider-reported
-  input tokens, and the automatic compaction threshold. Token numbers are
-  estimates (about 3 bytes per token), not tokenizer counts. The report is
-  taken when the panel opens. Grouped-by-section view also shows aggregate
-  prompt costs in scrollable rows for Core instructions, Workspace instructions
-  (including environment), Capability context and Other prompt (unattributed
-  prompt text), plus up to five ranked tool schema costs. The section sum is marked partial
-  when an opaque provider prefix prevents a complete estimate. The rows fit
-  the 88-column panel and the Session Inspector's narrower list; select and
-  scroll to reach lower ranks. This summary withholds tool/server names, paths and prompt text;
-  existing request inspection and search still contain sensitive request data.
-  Its Section sum is the sum of section estimates, not the usage-anchored title
-  estimate; the projected total includes the previous recall shown in the panel.
+  still the one sent before the checkpoint, so compare its send time.
+  The selected request's section-estimate total and statistical basis appear
+  outside the selectable rows. Token numbers are estimates (about 3 bytes per
+  token), not tokenizer counts or provider-reported usage. An opaque provider
+  prefix makes the estimate partial. The report is taken when the panel opens.
+  Grouped view presents one request-composition hierarchy: system prompt parts
+  belong to prompt categories; built-in and MCP schemas belong to tool
+  definitions; summaries, request-local memory and messages keep their own
+  groups. Parent totals come from their children, rather than adding duplicate
+  prompt aggregates or a second tool-cost ranking to the list.
   Prompt attribution preserves the unsplit prompt estimate (rounding is assigned
   in request order). If a provider hook replaces the prompt, unmatched content
-  remains unattributed rather than guessed. No settings, credentials or new
-  permissions are required. Reopen `/context` to refresh.
+  remains unattributed rather than guessed. Group rows indicate expansion;
+  leaf rows open details explaining their role, estimate and original text or
+  schema, or why content is unavailable. Request inspection and search can
+  contain sensitive request data. This redesign applies to `/context`, not the
+  F5 Session Inspector. No settings, credentials or new permissions are
+  required. Reopen `/context` to refresh.
   Keys: `↑`/`↓` select; `Enter` expands a section or opens an item's full text
   (`↑`/`↓`/`PgUp`/`PgDn` scroll it); `r` switches the basis; `o` switches between
   grouping by section and request order; `/` starts a search; `Esc` returns
@@ -227,9 +227,10 @@ TUI-only commands:
   leaves it; `Esc` closes the panel. The search takes typed characters; pasted
   text is not inserted.
 
-  After the sections, grouped by section shows `Not in next request (N)`: the
+  Separate from the request-composition groups, excluded history shows the
   session messages on the active path whose text the next request does not
-  contain, with their estimated tokens and no share of the request. `Enter`
+  contain. Its estimates are not added to the selected request's total and
+  have no share of the request. `Enter`
   lists them with label, tokens and reason, and `Enter` on one opens its text.
   The reasons are: `replaced by the compaction summary`; `user message cut at
   2,000 characters in the summary` and `user message dropped from the summary

@@ -13,6 +13,8 @@ mod inspector_tests;
 pub(crate) use inspector::Inspector;
 mod context_excluded;
 #[cfg(test)]
+mod context_hierarchy_tests;
+#[cfg(test)]
 mod context_tests;
 #[cfg(test)]
 mod delete_tests;

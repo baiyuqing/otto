@@ -39,11 +39,17 @@ The entry points `otto-cli` calls are `otto_tui::tui::run_with_observer_bindings
 
 For a user action in the terminal, trace terminal input, interaction and app state, backend or `otto-controller` controller, events and state, then presenter and rendering. For attach mode, follow the backend into the attach transport and then back into the same UI interaction and render path.
 
-## Session Inspector
+## Context inspection
+
+`/context` presents an expandable request-composition hierarchy with explicit
+expand/detail actions, explanatory leaf documents, and estimated totals outside
+selectable rows. Excluded history is separate from request totals. Search and
+request-order views use the same selected request basis. The canonical behavior
+and keys are documented in [slash commands](../../docs/manual/slash-commands.md).
 
 F5 opens and closes the read-only Session Inspector from Chat without touching the composer draft or images. Tab and Shift+Tab switch Context and Timeline, arrows select, Enter expands a section or opens a scrollable detail document, and Esc returns. F5 also closes nested inspector details, but never covers an existing modal or observer. `/help` includes these bindings, and `/context` remains unchanged.
 
-[`src/tui/features/inspector.rs`](src/tui/features/inspector.rs) reuses the Context presenter's report, basis, search, order and excluded-item behavior. Its segmented bar shows selected-basis section estimates, not provider usage or capacity. [`src/tui/render/inspector_view.rs`](src/tui/render/inspector_view.rs) adds foreground-only selection, tabs and a split detail preview at 100 inner columns, and narrower views use Enter drilldown. Timeline is rebuilt from the current TUI transcript, grouping entries by user turn and showing tools and results. It is not a historical provider request archive. Folded tool results are adjacent to their call, not independently timestamped events. Reopen to fetch a fresh Context report, and Timeline updates live. The inspector adds no runtime configuration, dependencies, persistence format or backend API.
+[`src/tui/features/inspector.rs`](src/tui/features/inspector.rs) retains the Context presenter's original section-list projection, cost-summary rows and raw previews, sharing its report, basis, search, order and excluded-item behavior. Its segmented bar shows selected-basis section estimates, not provider usage or capacity. [`src/tui/render/inspector_view.rs`](src/tui/render/inspector_view.rs) adds foreground-only selection, tabs and a split detail preview at 100 inner columns, and narrower views use Enter drilldown. Timeline is rebuilt from the current TUI transcript, grouping entries by user turn and showing tools and results. It is not a historical provider request archive. Folded tool results are adjacent to their call, not independently timestamped events. Reopen to fetch a fresh Context report, and Timeline updates live. The inspector adds no runtime configuration, dependencies, persistence format or backend API.
 
 ## Verification
 

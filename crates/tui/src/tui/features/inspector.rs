@@ -13,7 +13,7 @@ pub(crate) struct Inspector {
 impl Inspector {
     pub(crate) fn new(entries: &[Entry]) -> Self {
         let mut inspector = Self {
-            context: Context::new(),
+            context: Context::for_inspector(),
             timeline: false,
             rows: Vec::new(),
         };

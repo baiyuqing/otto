@@ -12,28 +12,9 @@ impl App {
     ) -> Option<Action> {
         self.composer_notice = None;
         if line.starts_with('/') {
-            let (name, args) = line
-                .trim()
-                .split_once(char::is_whitespace)
-                .map(|(name, args)| (name, args.trim()))
-                .unwrap_or((line.trim(), ""));
             if !self.connected {
                 self.push_system("TUI disconnected");
                 return None;
-            }
-            if name == "/memory-trend" && !self.attached {
-                match self.memory_trend.display(args) {
-                    Ok(text) => self.transition(
-                        0,
-                        Transition::Push(Box::new(features::Document {
-                            key: "memory-trend".into(),
-                            title: "Memory trend".into(),
-                            text,
-                        })),
-                    ),
-                    Err(error) => self.push_system(error),
-                }
-                return self.actions.pop_front();
             }
             if line.trim() == "/help" {
                 if let Ok(Transition::Push(help)) =

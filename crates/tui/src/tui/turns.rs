@@ -173,7 +173,7 @@ pub(super) async fn drive_local_turn<B: Backend, T, E>(
     future: impl Future<Output = Result<T, E>>,
     apply: impl FnMut(&mut App, &WireEvent),
 ) -> Result<T, E> {
-    let result = drive_turn(
+    drive_turn(
         app,
         terminal,
         keys,
@@ -183,9 +183,7 @@ pub(super) async fn drive_local_turn<B: Backend, T, E>(
         future,
         apply,
     )
-    .await;
-    app.memory_trend.record(controller, app.entries.len());
-    result
+    .await
 }
 
 pub(super) async fn apply_turn_key<B: Backend>(
@@ -344,7 +342,6 @@ pub(super) async fn run_turn<B: Backend>(
         )
         .await
     };
-    app.memory_trend.record(controller, app.entries.len());
     let parent_cancelled = cancel.is_cancelled();
     let turn_cancelled = result.as_ref().err().is_some_and(AgentError::is_cancelled);
     let completion = if parent_cancelled || turn_cancelled {

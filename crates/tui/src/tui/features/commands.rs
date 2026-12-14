@@ -10,10 +10,6 @@ use otto_sandbox::info::SandboxReason;
 
 type Factory = fn(&str, &Info, &Catalog) -> Result<Transition, String>;
 
-fn memory_trend(_: &str, _: &Info, _: &Catalog) -> Result<Transition, String> {
-    Err("/memory-trend is handled by the local TUI".into())
-}
-
 /// Workflow stage a command belongs to; variants are in display order.
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Debug)]
 pub(crate) enum CommandGroup {
@@ -151,13 +147,6 @@ const ENTRIES: &[Entry] = &[
         "browse or configure skills (Space toggles)",
         false,
         skill
-    ),
-    entry!(
-        DuringTask,
-        "/memory-trend",
-        "local per-turn numeric trend; json exports snapshot",
-        true,
-        memory_trend
     ),
     entry!(DuringTask, "/model", "switch models", false, model),
     entry!(
@@ -656,29 +645,23 @@ mod catalog_tests {
     use super::*;
 
     #[test]
-    fn memory_trend_is_discoverable_and_local_only() {
+    fn removed_memory_trend_is_not_registered_or_advertised() {
         let catalog = Catalog::default();
-        let entry = catalog
-            .entries()
-            .iter()
-            .find(|entry| entry.name == "/memory-trend")
-            .unwrap();
-        assert!(entry.local_only);
-        assert!(entry.description.contains("json"));
-        let help = catalog.open("/help", &Info::default(), false).unwrap();
-        if let Transition::Push(help) = help {
-            assert!(help.view().document.contains("/memory-trend"));
-        } else {
-            panic!("help must open a document");
-        }
-        for command in ["/memory-trend", "/memory-trend json"] {
-            assert!(
-                catalog
-                    .open(command, &Info::default(), true)
-                    .err()
-                    .unwrap()
-                    .contains("not available with --attach")
-            );
+        assert!(
+            !catalog
+                .entries()
+                .iter()
+                .any(|entry| entry.name == "/memory-trend")
+        );
+        for attached in [false, true] {
+            let Transition::Push(help) = catalog.open("/help", &Info::default(), attached).unwrap()
+            else {
+                panic!("help must open a document");
+            };
+            assert!(!help.view().document.contains("/memory-trend"));
+            for command in ["/memory-trend", "/memory-trend json"] {
+                assert!(catalog.open(command, &Info::default(), attached).is_err());
+            }
         }
     }
 }

@@ -280,8 +280,6 @@ TUI-only commands:
 - `/inputs` lists the local input IDs of the session with source, delivery and
   status. `/recover <id>` restores a saved input as a draft only. Neither is
   available with `--attach`.
-- `/memory-trend` shows the local per-turn memory trend and is not available
-  with `--attach` (see [Local memory trend](interactive-use.md#local-memory-trend)).
 - `/attach-image <path>` attaches a PNG or JPEG file on macOS (see
   [Image input on macOS](interactive-use.md#image-input-on-macos)).
 - `/resume` opens a centered panel of the up to 50 most recently modified valid sessions

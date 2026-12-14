@@ -6,6 +6,9 @@ See the [user manual](docs/user-manual.md) for current behavior and the
 
 ## Unreleased
 
+- Removed the local TUI `/memory-trend` diagnostic command, including per-turn
+  process-memory sampling and private JSON snapshot export.
+
 - The TUI `/context` panel presents request costs as a single expandable
   hierarchy, with explicit group/detail actions and explanatory item details.
   Estimated totals and excluded history are separated from request composition;

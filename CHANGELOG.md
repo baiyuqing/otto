@@ -6,6 +6,10 @@ See the [user manual](docs/user-manual.md) for current behavior and the
 
 ## Unreleased
 
+- The TUI uses pinned `tui-markdown` for Markdown layout, with viewport-aware
+  tables and decoded-control escaping. Code fences now use symmetric `──`
+  boundaries; nested lists retain the library's four-column indentation.
+
 ### Week of 2026-12-07
 
 - TUI Markdown tables use terminal display width rather than character count

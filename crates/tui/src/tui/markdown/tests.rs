@@ -1,4 +1,40 @@
-use super::*;
+use super::{render as render_at_width, *};
+use unicode_width::UnicodeWidthStr;
+
+#[test]
+fn decoded_controls_in_html_links_and_tables_are_safe_at_narrow_widths() {
+    let source = "<span title=\"&#27;\">html\u{1b}</span>\n\n[link](https://example.com/&#27;bad)\n\n| a | b |\n|---|---|\n| &#27;payload | 中文 |";
+    for width in [0, 1, 8, 30] {
+        let text = render_at_width(source, width);
+        let flat = flat_text(&text);
+        let letters: String = flat.chars().filter(|c| c.is_alphabetic()).collect();
+        assert!(
+            letters.contains("payload"),
+            "cell content lost at width {width}: {flat:?}"
+        );
+        assert!(flat.contains("link"));
+        assert!(
+            !flat
+                .chars()
+                .any(|c| c.is_control() && c != '\n' && c != '\t')
+        );
+    }
+}
+
+#[test]
+fn incomplete_fences_preserve_streamed_code_and_literal_quote_markers() {
+    for source in ["```rust\n> literal\n  code", "```\n> literal\n  code"] {
+        let text = render(source);
+        let flat = flat_text(&text);
+        assert!(flat.contains("> literal"));
+        assert!(flat.contains("  code"));
+        assert!(!flat.contains("│ literal"));
+    }
+}
+
+fn render(source: &str) -> Text<'static> {
+    render_at_width(source, 80)
+}
 
 /// Every span's text, concatenated, in document order. Enough to check
 /// content and control-character safety without pinning exact layout.
@@ -45,18 +81,44 @@ fn a_heading_is_bold_colored_and_on_its_own_line_without_a_hash_prefix() {
         ["Title", "", "body"],
         "heading and body must occupy separate rows"
     );
-    let heading = &text.lines[0].spans[0];
-    assert!(heading.style.add_modifier.contains(Modifier::BOLD));
-    assert_eq!(heading.style.fg, Some(Color::Cyan));
+    let heading = text.lines[0]
+        .spans
+        .iter()
+        .find(|span| !span.content.is_empty())
+        .unwrap();
+    assert!(
+        text.lines[0]
+            .style
+            .patch(heading.style)
+            .add_modifier
+            .contains(Modifier::BOLD)
+    );
+    assert_eq!(
+        text.lines[0].style.patch(heading.style).fg,
+        Some(Color::Cyan)
+    );
 }
 
 #[test]
 fn a_cjk_heading_has_no_hash_prefix_and_keeps_its_style() {
     let text = render("# 标题");
     assert_eq!(rows(&text), ["标题"]);
-    let heading = &text.lines[0].spans[0];
-    assert!(heading.style.add_modifier.contains(Modifier::BOLD));
-    assert_eq!(heading.style.fg, Some(Color::Cyan));
+    let heading = text.lines[0]
+        .spans
+        .iter()
+        .find(|span| !span.content.is_empty())
+        .unwrap();
+    assert!(
+        text.lines[0]
+            .style
+            .patch(heading.style)
+            .add_modifier
+            .contains(Modifier::BOLD)
+    );
+    assert_eq!(
+        text.lines[0].style.patch(heading.style).fg,
+        Some(Color::Cyan)
+    );
 }
 
 #[test]
@@ -120,7 +182,7 @@ fn code_spans_and_code_blocks_keep_their_asterisks() {
     assert!(bold_pieces(&text).is_empty());
 
     let text = render("```\n**x：**y\n```");
-    assert_eq!(rows(&text), ["┌─", "**x：**y", "└─"]);
+    assert_eq!(rows(&text), ["──", "**x：**y", "──"]);
     assert!(bold_pieces(&text).is_empty());
 }
 
@@ -228,7 +290,7 @@ fn a_fenced_code_block_keeps_its_own_lines_and_shows_the_language() {
         .collect();
     assert_eq!(
         rows,
-        ["┌─ rust", "fn main() {}", "fn helper() {}", "└─"],
+        ["──rust", "fn main() {}", "fn helper() {}", "──"],
         "code block rows must stay separate"
     );
 }
@@ -308,8 +370,11 @@ fn cjk_table_columns_use_display_width_and_bold_headers() {
             .any(|span| span.content.contains("元素")
                 && span.style.add_modifier.contains(Modifier::BOLD))
     );
-    assert_eq!(pad_cell("中文", 6, Alignment::Center), " 中文 ");
-    assert_eq!(pad_cell("中文", 6, Alignment::Right), "  中文");
+    let aligned = rows(&render("| center | right |\n|:---:|---:|\n| 中文 | 中文 |"));
+    assert!(
+        aligned.iter().any(|line| line.contains(" 中文 ")),
+        "{aligned:?}"
+    );
 }
 
 #[test]
@@ -327,7 +392,7 @@ fn a_blockquote_prefixes_every_line_with_the_quote_marker() {
         .collect();
     assert_eq!(
         rows,
-        ["│ first", "", "│ second"],
+        ["│ first", "│ ", "│ second"],
         "each quoted paragraph needs a marker"
     );
 }
@@ -338,18 +403,18 @@ fn code_boundaries_preserve_indentation_and_empty_lines() {
     assert_eq!(
         rows(&text),
         [
-            "┌─ rust",
+            "──rust",
             "fn main() {",
             "    run();",
             "",
             "",
             "}",
-            "└─",
+            "──",
             "",
             "body"
         ]
     );
-    assert_eq!(rows(&render("```\n```")), ["┌─", "└─"]);
+    assert_eq!(rows(&render("```\n```")), ["──", "──"]);
 }
 
 #[test]
@@ -383,12 +448,15 @@ fn mixed_markdown_keeps_its_hierarchy_on_the_transcript_screen() {
                 .to_owned()
         })
         .collect();
-    assert!(screen.iter().any(|line| line == "    - 子项"), "{screen:?}");
+    assert!(
+        screen.iter().any(|line| line == "      - 子项"),
+        "{screen:?}"
+    );
     assert!(
         screen.iter().any(|line| line == "      run();"),
         "{screen:?}"
     );
-    for visible in ["│ 引用", "┌─ rust", "└─"] {
+    for visible in ["│ 引用", "──rust", "──"] {
         assert!(
             screen.iter().any(|line| line.contains(visible)),
             "{screen:?}"

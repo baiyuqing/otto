@@ -6,12 +6,17 @@ The transcript renders Markdown with styled headings, indented nested lists,
 vertical quote bars, and code-block boundaries labelled with the source language.
 Code indentation and empty source lines are preserved; inline code has a distinct
 background. Tables use box-drawing borders, bold headers and terminal display
-width for CJK column alignment. Tables wider than the viewport still wrap with
-the transcript. Fenced code uses a single text color, not syntax highlighting.
+width for CJK column alignment. The pinned `tui-markdown` renderer receives the
+viewport width minus the transcript gutter to lay out tables; minimum-width
+tables still wrap with the transcript. Fenced code uses symmetric `──` boundaries
+and a single text color, not syntax highlighting. A thin adapter escapes decoded
+parser events before layout and checks final spans, preserves literal CJK strong
+delimiters inside links/images/tables/code, and owns output for the width-keyed
+transcript cache. No parallel general-purpose Markdown renderer is retained.
 
 ## Boundaries
 
-- Dependencies: `otto-controller` (the session controller and fixtures), `otto-assembly` (runtime and fixtures), `otto-http-client` (`--attach`), `otto-core`, `otto-transcript`, `otto-agent`, `otto-events`, `otto-transcript-view`, `otto-config`, `otto-config-store`, `otto-session`, `otto-sandbox`, `otto-subagent`, `otto-approval`, `otto-auth`, `otto-mcp`, `otto-schedule`, `otto-shell-tool`, `otto-fs`, `otto-log` and the terminal libraries `ratatui`, `crossterm`, `unicode-width`, `pulldown-cmark` and `image`. Never depend on `otto-cli`. No other crate imports it except `otto-cli`.
+- Dependencies: `otto-controller` (the session controller and fixtures), `otto-assembly` (runtime and fixtures), `otto-http-client` (`--attach`), `otto-core`, `otto-transcript`, `otto-agent`, `otto-events`, `otto-transcript-view`, `otto-config`, `otto-config-store`, `otto-session`, `otto-sandbox`, `otto-subagent`, `otto-approval`, `otto-auth`, `otto-mcp`, `otto-schedule`, `otto-shell-tool`, `otto-fs`, `otto-log` and the terminal libraries `ratatui`, `crossterm`, `unicode-width`, `pulldown-cmark`, `tui-markdown` and `image`. Never depend on `otto-cli`. No other crate imports it except `otto-cli`.
 - Keep the internal TUI dependencies flowing through the interaction kernel, the feature presenters and rendering, as [`tests/tui_boundary.rs`](tests/tui_boundary.rs) checks.
 - Attach mode (`--attach`) goes through `otto-http-client`. The wire protocol, key bindings, REPL commands and terminal escape output are contracts that snapshot and rendering tests pin.
 

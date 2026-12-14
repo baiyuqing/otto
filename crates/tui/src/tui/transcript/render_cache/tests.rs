@@ -70,6 +70,35 @@ fn approval_entry() -> Entry {
     }
 }
 
+#[test]
+fn markdown_table_resize_reflows_cache_and_keeps_copied_content() {
+    use crate::tui::gutter::strip_gutters;
+    use unicode_width::UnicodeWidthStr;
+
+    let entries = vec![text_entry(
+        "table",
+        EntryKind::Assistant,
+        "| 元素 | Description |\n|---|---|\n| 中文 | abcdefghijklmnopqrstuvwxyz |",
+    )];
+    let mut cache = RenderCache::default();
+    let mut row_counts = Vec::new();
+    for width in [64, 24, 64] {
+        cache.sync(&entries, false, width);
+        let lines = cache.rows(0..cache.row_count());
+        assert_eq!(lines, transcript::lines(&entries, false, width));
+        let rows: Vec<String> = lines.iter().map(ToString::to_string).collect();
+        assert!(rows.iter().all(|row| row.width() <= width));
+        let copied = strip_gutters(&rows.join("\n"));
+        assert!(!copied.contains('⏺'));
+        assert!(copied.contains("中文"));
+        let letters: String = copied.chars().filter(char::is_ascii_lowercase).collect();
+        assert!(letters.contains("abcdefghijklmnopqrstuvwxyz"), "{copied}");
+        row_counts.push(lines.len());
+    }
+    assert!(row_counts[1] > row_counts[0]);
+    assert_eq!(row_counts[0], row_counts[2]);
+}
+
 /// Syncs `cache` and asserts every row, including span styles, equals the
 /// pure function's output.
 fn sync_and_compare(cache: &mut RenderCache, entries: &[Entry], details: bool, width: usize) {

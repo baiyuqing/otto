@@ -6,6 +6,8 @@
 //! entries between frames. See [`super::gutter`] for why wrapping happens
 //! here instead of in `Paragraph::wrap`.
 
+use unicode_width::UnicodeWidthStr;
+
 use otto_core::model::{EffectCertainty, OperationDisposition};
 use ratatui::style::{Color, Modifier, Style};
 use ratatui::text::{Line, Span};
@@ -92,7 +94,8 @@ pub(super) fn entry_lines(entry: &Entry, details: bool, width: usize) -> Vec<Lin
         }
         Some(EntryKind::Reasoning) => {
             let dim = Style::default().add_modifier(Modifier::DIM);
-            let mut text = markdown::render(&entry.raw).lines;
+            let mut text =
+                markdown::render(&entry.raw, width.saturating_sub(SYSTEM_MARK.width())).lines;
             for span in text.iter_mut().flat_map(|line| line.spans.iter_mut()) {
                 span.style = span.style.add_modifier(Modifier::DIM);
             }
@@ -106,7 +109,12 @@ pub(super) fn entry_lines(entry: &Entry, details: bool, width: usize) -> Vec<Lin
                 }
                 _ => (BULLET_MARK, Style::default()),
             };
-            gutter::block(&markdown::render(&entry.raw).lines, mark, style, width)
+            gutter::block(
+                &markdown::render(&entry.raw, width.saturating_sub(mark.width())).lines,
+                mark,
+                style,
+                width,
+            )
         }
     }
 }

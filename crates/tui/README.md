@@ -2,6 +2,11 @@
 
 `otto-tui` is the terminal user interface (full-screen TUI and line REPL) for an Otto session. The full-screen TUI runs a local session or attaches to `otto serve`. The line REPL, its slash commands and the login flows share the same session controller from `otto-controller`. It presents and routes user interaction, while shared runtime and domain behavior stays in `otto-assembly` and `otto-controller`. Process startup, flag parsing and subcommand dispatch stay in `otto-cli`, which depends on this crate.
 
+The transcript renders Markdown with styled headings, indented nested lists,
+vertical quote bars, and code-block boundaries labelled with the source language.
+Code indentation and empty source lines are preserved; inline code has a distinct
+background. Fenced code uses a single text color, not syntax highlighting.
+
 ## Boundaries
 
 - Dependencies: `otto-controller` (the session controller and fixtures), `otto-assembly` (runtime and fixtures), `otto-http-client` (`--attach`), `otto-core`, `otto-transcript`, `otto-agent`, `otto-events`, `otto-transcript-view`, `otto-config`, `otto-config-store`, `otto-session`, `otto-sandbox`, `otto-subagent`, `otto-approval`, `otto-auth`, `otto-mcp`, `otto-schedule`, `otto-shell-tool`, `otto-fs`, `otto-log` and the terminal libraries `ratatui`, `crossterm`, `unicode-width`, `pulldown-cmark` and `image`. Never depend on `otto-cli`. No other crate imports it except `otto-cli`.

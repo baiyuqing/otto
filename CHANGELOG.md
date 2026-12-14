@@ -8,6 +8,12 @@ See the [user manual](docs/user-manual.md) for current behavior and the
 
 ### Week of 2026-12-07
 
+- The full-screen TUI gives code blocks visible opening/closing boundaries,
+  preserves consecutive blank lines inside them, and distinguishes inline code
+  with a background color. Blockquotes use a vertical bar rather than a literal
+  Markdown `>` marker. Nested-list and code indentation are covered by a
+  transcript screen regression test.
+
 - Telegram chat connector (`otto-connect`) changes:
   - When `otto acp` exits during a turn, the chat now gets only the exit status
     ("The agent process exited (exit status 1). Details are in the connector

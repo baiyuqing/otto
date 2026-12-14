@@ -120,7 +120,7 @@ fn code_spans_and_code_blocks_keep_their_asterisks() {
     assert!(bold_pieces(&text).is_empty());
 
     let text = render("```\n**x：**y\n```");
-    assert_eq!(rows(&text), ["**x：**y"]);
+    assert_eq!(rows(&text), ["┌─", "**x：**y", "└─"]);
     assert!(bold_pieces(&text).is_empty());
 }
 
@@ -147,7 +147,7 @@ fn table_cells_keep_their_asterisks() {
 #[test]
 fn bold_pairing_applies_in_list_items_and_blockquotes() {
     let text = render("- **a：**b\n\n> **c：**d");
-    assert_eq!(rows(&text), ["- a：b", "", "> c：d"]);
+    assert_eq!(rows(&text), ["- a：b", "", "│ c：d"]);
     assert_eq!(bold_pieces(&text), ["a：", "c："]);
 }
 
@@ -176,10 +176,11 @@ fn inline_code_is_not_escaped_as_a_markdown_span_but_kept_literal() {
     let text = render("use `value * 2` here");
     assert_eq!(flat_text(&text), "use value * 2 here");
     assert!(
-        text.lines[0]
-            .spans
-            .iter()
-            .any(|span| { span.content == "value * 2" && span.style.fg == Some(Color::Yellow) }),
+        text.lines[0].spans.iter().any(|span| {
+            span.content == "value * 2"
+                && span.style.fg == Some(Color::Yellow)
+                && span.style.bg == Some(Color::DarkGray)
+        }),
         "inline code must retain its distinct style"
     );
 }
@@ -227,7 +228,7 @@ fn a_fenced_code_block_keeps_its_own_lines_and_shows_the_language() {
         .collect();
     assert_eq!(
         rows,
-        ["rust", "fn main() {}", "fn helper() {}"],
+        ["┌─ rust", "fn main() {}", "fn helper() {}", "└─"],
         "code block rows must stay separate"
     );
 }
@@ -285,9 +286,86 @@ fn a_blockquote_prefixes_every_line_with_the_quote_marker() {
         .collect();
     assert_eq!(
         rows,
-        ["> first", "", "> second"],
+        ["│ first", "", "│ second"],
         "each quoted paragraph needs a marker"
     );
+}
+
+#[test]
+fn code_boundaries_preserve_indentation_and_empty_lines() {
+    let text = render("```rust\nfn main() {\n    run();\n\n\n}\n```\n\nbody");
+    assert_eq!(
+        rows(&text),
+        [
+            "┌─ rust",
+            "fn main() {",
+            "    run();",
+            "",
+            "",
+            "}",
+            "└─",
+            "",
+            "body"
+        ]
+    );
+    assert_eq!(rows(&render("```\n```")), ["┌─", "└─"]);
+}
+
+#[test]
+fn mixed_markdown_keeps_its_hierarchy_on_the_transcript_screen() {
+    use crate::tui::entries::{Entry, EntryKind};
+    use crate::tui::transcript;
+    use ratatui::{
+        buffer::Buffer,
+        layout::Rect,
+        widgets::{Paragraph, Widget},
+    };
+
+    let source = "# 标题\n\n- **第一项**\n  - 子项\n\n> 引用\n\n```rust\nfn main() {\n    run();\n}\n```\n\n`cargo test`";
+    let entry = Entry {
+        kind: Some(EntryKind::Assistant),
+        raw: source.into(),
+        ..Default::default()
+    };
+    let lines = transcript::entry_lines(&entry, false, 60);
+    let mut buffer = Buffer::empty(Rect::new(0, 0, 60, 30));
+    Paragraph::new(Text::from(lines)).render(buffer.area, &mut buffer);
+    let screen: Vec<String> = (0..30)
+        .map(|y| {
+            (0..60)
+                .filter(|&x| {
+                    x == 0 || unicode_width::UnicodeWidthStr::width(buffer[(x - 1, y)].symbol()) < 2
+                })
+                .map(|x| buffer[(x, y)].symbol())
+                .collect::<String>()
+                .trim_end()
+                .to_owned()
+        })
+        .collect();
+    assert!(screen.iter().any(|line| line == "    - 子项"), "{screen:?}");
+    assert!(
+        screen.iter().any(|line| line == "      run();"),
+        "{screen:?}"
+    );
+    for visible in ["│ 引用", "┌─ rust", "└─"] {
+        assert!(
+            screen.iter().any(|line| line.contains(visible)),
+            "{screen:?}"
+        );
+    }
+    let heading = buffer
+        .content
+        .iter()
+        .find(|cell| cell.symbol() == "标")
+        .unwrap();
+    assert!(heading.modifier.contains(Modifier::BOLD));
+    assert_eq!(heading.fg, Color::Cyan);
+    let code = buffer
+        .content
+        .iter()
+        .find(|cell| cell.symbol() == "c")
+        .unwrap();
+    assert_eq!(code.bg, Color::DarkGray);
 }
 
 // This renderer never produces ANSI in the first place, so the property

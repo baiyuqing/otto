@@ -18,8 +18,8 @@
 //! markers. The parser does not recognise `**` next to CJK punctuation as
 //! strong text, so `Renderer::flush_run` pairs such leftover `**` itself.
 //!
-//! ponytail: no syntax highlighting for fenced code blocks (language tag is
-//! shown as a dim label above the block, content is a flat color), no hanging
+//! No syntax highlighting for fenced code blocks (language tag is
+//! shown in a visible boundary, content is a flat color), no hanging
 //! indent for a list item's second line, and heading levels collapse to two
 //! colors instead of a full per-level theme. All three are cosmetic;
 //! upgrade path is widening `heading_color`/`code_style` or adding a real
@@ -150,14 +150,16 @@ impl Renderer {
                 self.flush_line();
                 self.in_code_block = true;
                 self.next_prefix = Some(self.quote_prefix());
-                if let CodeBlockKind::Fenced(lang) = kind
-                    && !lang.is_empty()
-                {
-                    self.lines.push(Line::styled(
-                        escape_single_line_text(&lang),
-                        Style::new().add_modifier(Modifier::DIM),
-                    ));
-                }
+                let language = match kind {
+                    CodeBlockKind::Fenced(lang) => escape_single_line_text(&lang),
+                    CodeBlockKind::Indented => String::new(),
+                };
+                self.lines.push(Line::styled(
+                    format!("{}┌─ {language}", self.quote_prefix())
+                        .trim_end()
+                        .to_owned(),
+                    Style::new().fg(Color::DarkGray),
+                ));
             }
             Tag::List(start) => {
                 self.flush_line();
@@ -253,6 +255,10 @@ impl Renderer {
             TagEnd::CodeBlock => {
                 self.flush_line();
                 self.in_code_block = false;
+                self.lines.push(Line::styled(
+                    format!("{}└─", self.quote_prefix()),
+                    Style::new().fg(Color::DarkGray),
+                ));
                 self.next_prefix = None;
                 self.blank_line();
             }
@@ -405,21 +411,18 @@ impl Renderer {
         if let Some(link) = self.link.last_mut() {
             link.text.push_str(text);
         }
-        self.append(escape_plain_text(text), code_style());
+        self.append(escape_plain_text(text), code_style().bg(Color::DarkGray));
     }
 
     fn push_code_text(&mut self, text: &str) {
         let style = code_style();
-        let mut lines = text.split('\n');
-        if let Some(first) = lines.next()
-            && !first.is_empty()
-        {
-            self.append(escape_plain_text(first), style);
-        }
-        for rest in lines {
-            self.flush_line();
-            if !rest.is_empty() {
-                self.append(escape_plain_text(rest), style);
+        for chunk in text.split_inclusive('\n') {
+            let line = chunk.strip_suffix('\n').unwrap_or(chunk);
+            // Even an empty source line needs a span, otherwise flush_line
+            // would drop it. Preserve indentation and consecutive blank rows.
+            self.append(escape_plain_text(line), style);
+            if chunk.ends_with('\n') {
+                self.flush_line();
             }
         }
     }
@@ -498,7 +501,7 @@ impl Renderer {
     }
 
     fn quote_prefix(&self) -> String {
-        "> ".repeat(self.blockquote_depth)
+        "│ ".repeat(self.blockquote_depth)
     }
 
     fn current_style(&self) -> Style {

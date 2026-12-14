@@ -178,6 +178,7 @@ struct Invocation<'a> {
     environment: Vec<String>,
     timeout: Duration,
     package: Option<&'a Package>,
+    write_scope: otto_sandbox::WriteScope,
 }
 
 #[derive(Clone)]
@@ -186,6 +187,8 @@ pub struct Runtime {
     hooks: Vec<HookEntry>,
     execution: Execution,
     sources: Vec<(PathBuf, String)>,
+    /// The user's home directory, the base of the fixed memory directory.
+    home: PathBuf,
 }
 
 #[derive(Clone)]
@@ -256,6 +259,7 @@ impl Runtime {
             packages,
             hooks,
             execution,
+            home: home.to_path_buf(),
         }))
     }
     fn command_environment(&self, package: Option<&Package>) -> Vec<String> {
@@ -311,6 +315,27 @@ impl Runtime {
         control: &dyn OperationControl,
         guard: Option<&Arc<SessionGuard>>,
     ) -> Result<String, CommandError> {
+        self.command_scoped(
+            handler,
+            package,
+            data,
+            control,
+            guard,
+            otto_sandbox::WriteScope::Workspace,
+        )
+        .await
+    }
+    /// [`Self::command`] with an explicit sandbox write scope. Only the memory
+    /// source passes a scope other than `Workspace`.
+    async fn command_scoped(
+        &self,
+        handler: Handler<'_>,
+        package: Option<&Package>,
+        data: Value,
+        control: &dyn OperationControl,
+        guard: Option<&Arc<SessionGuard>>,
+        write_scope: otto_sandbox::WriteScope,
+    ) -> Result<String, CommandError> {
         let Handler { command, timeout } = handler;
         let event = data.get("event").and_then(Value::as_str).unwrap_or("tool");
         let timeout = validate_command(command, timeout).map_err(CommandError::from)?;
@@ -331,6 +356,7 @@ impl Runtime {
             environment: self.command_environment(package),
             timeout,
             package,
+            write_scope,
         };
         let output = self
             .run_process(invocation, input, event, control, guard)
@@ -407,7 +433,7 @@ impl Runtime {
                     dir: self.execution.workspace.clone(),
                     env: invocation.environment,
                     report_denials: false,
-                    write_scope: otto_sandbox::WriteScope::Workspace,
+                    write_scope: invocation.write_scope,
                 },
                 Streams {
                     stdout: &mut stdout,
@@ -709,6 +735,7 @@ fn schema(spec: &Value, value: Option<&Value>) -> Result<(), String> {
 }
 
 mod memory_source;
+mod memory_storage;
 #[cfg(test)]
 pub(crate) use memory_source::PluginMemoryService;
 

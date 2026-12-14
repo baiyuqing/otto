@@ -98,7 +98,7 @@ fn recall_reaches_the_request_and_the_file_store_stays_closed() {
         let operations = fixture.operations();
         assert_eq!(operations.first().map(String::as_str), Some("describe"));
         assert!(operations.contains(&"recall".to_string()), "{operations:?}");
-        assert!(!fixture.file_store().exists());
+        fixture.assert_file_store_untouched();
         session.close().await.unwrap();
         otto.close().await.unwrap();
     });
@@ -136,7 +136,7 @@ fn disabled_memory_never_runs_the_package_command() {
         let bodies = requests.lock().unwrap().clone();
         assert!(!tool_names(&request_json(&bodies, 0)).contains(&"memory_search".to_string()));
         assert!(fixture.operations().is_empty());
-        assert!(!fixture.file_store().exists());
+        fixture.assert_file_store_untouched();
         session.close().await.unwrap();
         otto.close().await.unwrap();
     });
@@ -175,7 +175,7 @@ fn a_finished_turn_is_observed_with_text_tool_call_and_tool_result() {
         assert!(has("tool_call", "call-1"), "{observations:?}");
         assert!(has("tool_result", "file-body-marker"), "{observations:?}");
         assert!(has("assistant", "assistant-final-text"), "{observations:?}");
-        assert!(!fixture.file_store().exists());
+        fixture.assert_file_store_untouched();
         session.close().await.unwrap();
         otto.close().await.unwrap();
     });
@@ -222,7 +222,7 @@ fn an_untrusted_package_gives_no_memory_tools_when_not_required() {
         let bodies = requests.lock().unwrap().clone();
         assert!(!tool_names(&request_json(&bodies, 0)).contains(&"memory_search".to_string()));
         assert!(fixture.operations().is_empty());
-        assert!(!fixture.file_store().exists());
+        fixture.assert_file_store_untouched();
         session.close().await.unwrap();
         otto.close().await.unwrap();
     });
@@ -334,5 +334,173 @@ fn a_package_without_the_lifecycle_operation_is_never_asked_and_yields_no_notice
             !operations.contains(&"inspect".to_string()),
             "{operations:?}"
         );
+    });
+}
+
+/// The compiled `memory` executable of `plugins/markdown-memory`, or `None`
+/// with the reason it is unavailable. Builds it into `out` with `bun` when
+/// `bun` runs, otherwise uses an already built `bin/memory`.
+fn markdown_memory_binary(out: &std::path::Path) -> Result<std::path::PathBuf, String> {
+    let plugin =
+        std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../plugins/markdown-memory");
+    let built = out.join("memory");
+    let bun = std::process::Command::new("bun")
+        .arg("build")
+        .arg(plugin.join("src/main.ts"))
+        .args(["--compile", "--outfile"])
+        .arg(&built)
+        .output();
+    match bun {
+        Ok(output) if output.status.success() => return Ok(built),
+        Ok(output) => {
+            eprintln!(
+                "bun build failed, trying plugins/markdown-memory/bin/memory: {}",
+                String::from_utf8_lossy(&output.stderr)
+            );
+        }
+        Err(error) => eprintln!("bun is not runnable ({error}), trying bin/memory"),
+    }
+    let prebuilt = plugin.join("bin/memory");
+    if prebuilt.is_file() {
+        Ok(prebuilt)
+    } else {
+        Err("bun is not on PATH and plugins/markdown-memory/bin/memory is not built".into())
+    }
+}
+
+/// Installs and trusts `plugins/markdown-memory` with `binary` as `bin/memory`.
+fn install_markdown_memory(fixture: &Fixture, binary: &std::path::Path) {
+    let plugin =
+        std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../plugins/markdown-memory");
+    let source = fixture.root.path().join("markdown-memory-source");
+    std::fs::create_dir_all(source.join("bin")).unwrap();
+    std::fs::copy(plugin.join("plugin.json"), source.join("plugin.json")).unwrap();
+    std::fs::copy(binary, source.join("bin/memory")).unwrap();
+    std::fs::create_dir_all(fixture.home()).unwrap();
+    let service = otto_plugin::Service::new(&fixture.home());
+    service.install(source.to_str().unwrap(), None).unwrap();
+    service.change("markdown-memory", "trust").unwrap();
+}
+
+#[test]
+fn markdown_memory_plugin_remembers_across_sessions_and_serves_bodies() {
+    markdown_memory_flow("off", "markdown_memory_plugin_remembers_across_sessions");
+}
+
+/// Why `sandbox-exec` cannot confine here (for example inside another
+/// sandbox), or `None` when it can.
+#[cfg(target_os = "macos")]
+fn seatbelt_unavailable() -> Option<String> {
+    let probe = std::process::Command::new("/usr/bin/sandbox-exec")
+        .args(["-p", "(version 1)(allow default)", "/usr/bin/true"])
+        .output();
+    match probe {
+        Ok(output) if output.status.success() => None,
+        Ok(output) => Some(format!(
+            "sandbox-exec rejected the probe profile: {}",
+            output.status
+        )),
+        Err(error) => Some(format!("sandbox-exec cannot run: {error}")),
+    }
+}
+
+#[cfg(target_os = "macos")]
+#[test]
+fn markdown_memory_plugin_writes_both_scopes_under_seatbelt() {
+    if let Some(reason) = seatbelt_unavailable() {
+        eprintln!("skipped markdown_memory_plugin_writes_both_scopes_under_seatbelt: {reason}");
+        return;
+    }
+    markdown_memory_flow(
+        "seatbelt",
+        "markdown_memory_plugin_writes_both_scopes_under_seatbelt",
+    );
+}
+
+/// Remembers a user and a workspace memory in one session, then recalls them
+/// and reads a body in a second one, with `[sandbox] driver = <driver>`.
+fn markdown_memory_flow(driver: &'static str, test: &'static str) {
+    let scratch = tempfile::tempdir().unwrap();
+    let binary = match markdown_memory_binary(scratch.path()) {
+        Ok(binary) => binary,
+        Err(reason) => {
+            eprintln!("skipped {test}: {reason}");
+            return;
+        }
+    };
+    run(async move {
+        let fixture = Fixture::new();
+        install_markdown_memory(&fixture, &binary);
+        let user_body = "Prefers tabs over spaces.\nuser-body-marker-5d21";
+        let workspace_body = "Builds with bun.\nworkspace-body-marker-9c44";
+        let remember = |scope: &str, key: &str, text: &str| {
+            serde_json::json!({"scope": scope, "key": key, "kind": "project", "text": text})
+                .to_string()
+        };
+        let (url, requests) = serve(vec![
+            scripted_provider::two_tool_call_reply(
+                "call-user",
+                "remember",
+                &remember("user", "prefers-tabs", user_body),
+                "call-workspace",
+                "remember",
+                &remember("workspace", "builds-with-bun", workspace_body),
+            ),
+            scripted_provider::text_reply("saved"),
+            scripted_provider::tool_call_reply(
+                "call-search",
+                "memory_search",
+                r#"{"id":"prefers-tabs"}"#,
+            ),
+            scripted_provider::text_reply("read"),
+        ]);
+        let config = "[memory]\nbackend = \"plugin:markdown-memory\"\nrecall_tokens = 8192\nmax_results = 64";
+        let otto = Runtime::start(fixture.options_with_driver(&url, config, driver))
+            .await
+            .unwrap();
+
+        let first = otto.new_session(None).await.unwrap();
+        let warnings = turn(&first, "remember two things").await;
+        assert!(warnings.is_empty(), "{warnings:?}");
+        first.close().await.unwrap();
+
+        assert!(
+            fixture
+                .home()
+                .join(".otto/memory/prefers-tabs.md")
+                .is_file()
+        );
+        assert!(
+            fixture
+                .workspace()
+                .join(".otto/memory/builds-with-bun.md")
+                .is_file()
+        );
+        assert!(
+            fixture
+                .workspace()
+                .join(".otto/memory/.gitignore")
+                .is_file(),
+            "the workspace directory must hold .gitignore"
+        );
+
+        let second = otto.new_session(None).await.unwrap();
+        let warnings = turn(&second, "what do you know").await;
+        assert!(warnings.is_empty(), "{warnings:?}");
+        let bodies = requests.lock().unwrap().clone();
+        assert_eq!(bodies.len(), 4, "{} requests", bodies.len());
+        let recalled = message_text(&request_json(&bodies, 2));
+        assert!(recalled.contains("prefers-tabs"), "{recalled}");
+        assert!(recalled.contains("builds-with-bun"), "{recalled}");
+        assert!(recalled.contains("Prefers tabs over spaces"), "{recalled}");
+        assert!(recalled.contains("Builds with bun"), "{recalled}");
+        assert!(
+            !recalled.contains("user-body-marker-5d21"),
+            "recall returns the catalog, not the bodies"
+        );
+        let searched = message_text(&request_json(&bodies, 3));
+        assert!(searched.contains("user-body-marker-5d21"), "{searched}");
+        second.close().await.unwrap();
+        otto.close().await.unwrap();
     });
 }

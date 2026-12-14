@@ -137,6 +137,7 @@ Crate dependency edges (production dependencies between workspace crates):
 | [`crates/tui/`](../crates/tui/README.md) | The terminal user interface for an Otto session: the full-screen TUI, local and `--attach` (`tui/`), the line REPL, its slash commands and the login flows (`cli/`), and the OSC 7501 and 7577 terminal report encoders; depends on `otto-assembly`, `otto-controller` and `otto-http-client`, never on `otto-cli` | `src/tui/mod.rs`, `src/cli/repl.rs` |
 | [`crates/cli/`](../crates/cli/README.md) | The `otto` executable: command parsing, process lifecycle, subcommands, `otto serve` wiring and the composition root; calls `otto-tui` for the terminal interface | `src/main.rs`, then `otto_cli::run` in `src/run.rs` |
 | `chat-connector/` | Independent Go Telegram connector that communicates with Otto through ACP | `chat-connector/cmd/otto-connect/` and `chat-connector/internal/` |
+| `plugins/markdown-memory/` | Independent TypeScript and Bun memory plugin that stores memory as Markdown files; installed with its `install.sh` and selected with `[memory] backend = "plugin:markdown-memory"` | `plugins/markdown-memory/plugin.json` and `plugins/markdown-memory/src/` |
 | `crates/workspace/src/identity.rs` | Persistent workspace identity, move history and state ownership; `admission.rs` admits a workspace path for `otto serve`, and delivery | `initialize`, `read`, `fork`, `admission::admit_workspace` |
 | `docs/` | User manual, contributor contracts, and retained design decisions | `user-manual.md`, `development.md`, and `specs/` |
 | `testdata/` | Shared test fixtures and wire-contract inputs | The adjacent test that consumes a fixture |
@@ -145,7 +146,7 @@ Crate dependency edges (production dependencies between workspace crates):
 The root `Cargo.toml` lists the 48 workspace members under `[workspace] members`.
 The layers of 47 of them are in [architecture](development/architecture.md#layers-and-the-dependency-rule),
 and `otto-faults` is test support without a layer.
-`chat-connector/` has its own build definition and is not a root workspace crate.
+`chat-connector/` and `plugins/markdown-memory/` have their own build definitions and are not root workspace crates.
 
 ### Crate directories
 

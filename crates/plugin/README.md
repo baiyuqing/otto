@@ -7,7 +7,7 @@
 - [`src/lib.rs`](src/lib.rs): the plugin `Service` (install from a local path or a pinned git commit, trust by content digest, disable, revoke, remove) and `Installed`.
 - [`src/package.rs`](src/package.rs): the package manifest and its validation (`PLUGIN_SCHEMA`, `valid_name`).
 - [`src/runtime.rs`](src/runtime.rs): `Snapshot` (immutable snapshots of installed plugins), `GuardedServer` (refuses calls after trust is revoked) and `internal_name` (`runtime_name`). Package skills are added to an `otto_skill::Catalog` here.
-- [`src/hooks.rs`](src/hooks.rs) and `src/hooks/`: `Runtime`, `SessionBinding`, `SessionGuard` and the plugin-backed memory source.
+- [`src/hooks.rs`](src/hooks.rs) and `src/hooks/`: `Runtime`, `SessionBinding`, `SessionGuard` and the plugin-backed memory source. `hooks/memory_source.rs` runs the `memory` command with the one extra writable directory `~/.otto/memory`, and `hooks/memory_storage.rs` creates that directory and `<workspace>/.otto/memory` with pinned, no-follow operations.
 - [`src/plugin_package.rs`](src/plugin_package.rs): `Fixture`, a temporary plugin home with source packages. It is compiled only for tests and under the `test-support` feature.
 
 ## Boundaries

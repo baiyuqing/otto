@@ -1,6 +1,6 @@
 //! A trusted package's `memory` command exposed as an `otto_core::memory::MemoryService`.
 //! Each operation runs the command once: one JSON request on stdin, one JSON reply on stdout.
-use super::{CommandError, Package, Runtime};
+use super::{CommandError, Package, Runtime, memory_storage};
 use otto_config::plugins::MemoryCommand;
 use otto_core::{
     memory::{
@@ -12,7 +12,10 @@ use otto_core::{
 };
 use serde::{Serialize, de::DeserializeOwned};
 use serde_json::{Value, json};
-use std::sync::Arc;
+use std::{
+    path::{Path, PathBuf},
+    sync::Arc,
+};
 
 /// The reply of the memory command: exactly one of `result` or `error`.
 #[derive(serde::Deserialize)]
@@ -65,10 +68,23 @@ impl Runtime {
                 "memory plugin \"{package_name}\" is not installed or is disabled"
             ));
         };
+        // The one directory outside the workspace that the memory command may
+        // write. The path is fixed here, so no configuration, manifest or model
+        // argument selects it.
+        let memory_directory =
+            memory_storage::user_memory_directory(&self.home).map_err(|failure| match failure {
+                memory_storage::Failure::Refused => format!(
+                    "memory plugin \"{package_name}\" cannot start: ~/.otto or ~/.otto/memory is a symbolic link or not a directory"
+                ),
+                memory_storage::Failure::Io => format!(
+                    "memory plugin \"{package_name}\" cannot start: cannot create ~/.otto/memory"
+                ),
+            })?;
         let description = run_command::<ServiceDescription>(
             self,
             package,
             &memory_command,
+            &memory_directory,
             "describe",
             None,
             control,
@@ -84,6 +100,7 @@ impl Runtime {
             runtime: self.clone(),
             package: package.clone(),
             memory_command,
+            memory_directory,
             description,
         })
     }
@@ -94,6 +111,7 @@ async fn run_command<Res: DeserializeOwned>(
     runtime: &Runtime,
     package: &Package,
     memory_command: &MemoryCommand,
+    memory_directory: &Path,
     operation: &str,
     request: Option<Value>,
     control: &dyn OperationControl,
@@ -103,7 +121,7 @@ async fn run_command<Res: DeserializeOwned>(
         input["request"] = request;
     }
     let output = runtime
-        .command(
+        .command_scoped(
             super::Handler {
                 command: &memory_command.command,
                 timeout: &memory_command.timeout,
@@ -112,6 +130,7 @@ async fn run_command<Res: DeserializeOwned>(
             input,
             control,
             None,
+            otto_sandbox::WriteScope::WorkspaceAnd(memory_directory.to_path_buf()),
         )
         .await
         .map_err(|error: CommandError| {
@@ -141,6 +160,8 @@ pub struct PluginMemoryService {
     runtime: Arc<Runtime>,
     package: Package,
     memory_command: MemoryCommand,
+    /// Physical path of `~/.otto/memory`, the memory command's extra writable directory.
+    memory_directory: PathBuf,
     description: ServiceDescription,
 }
 
@@ -161,6 +182,7 @@ impl PluginMemoryService {
             &self.runtime,
             &self.package,
             &self.memory_command,
+            &self.memory_directory,
             &name,
             Some(request),
             control,
@@ -193,6 +215,24 @@ impl MemoryService for PluginMemoryService {
         request: &RememberRequest,
         control: &dyn OperationControl,
     ) -> Result<Receipt> {
+        // The sandbox keeps `<workspace>/.otto` read-only, so the host creates
+        // `.otto/memory` before the plugin writes a workspace memory. No other
+        // operation creates it.
+        if request
+            .context
+            .write_scope
+            .as_ref()
+            .is_some_and(|scope| scope.namespace == "workspace")
+        {
+            memory_storage::ensure_workspace_memory(&self.runtime.execution.workspace).map_err(
+                |failure| {
+                    Error::new(match failure {
+                        memory_storage::Failure::Refused => ErrorKind::Rejected,
+                        memory_storage::Failure::Io => ErrorKind::Unavailable,
+                    })
+                },
+            )?;
+        }
         self.call(Operation::Remember, request, control).await
     }
     async fn forget(

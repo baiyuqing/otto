@@ -408,6 +408,33 @@ async fn executor_refuses_a_narrowed_scope_unless_the_driver_can_narrow() {
 }
 
 #[tokio::test]
+async fn executor_accepts_the_extra_directory_scope_only_from_a_driver_that_can_scope_or_does_not_confine()
+ {
+    let (driver, executor, temp) = new_test_executor();
+    let workspace = std::fs::canonicalize(temp.path()).unwrap();
+    let mut request = valid_request(&workspace);
+    request.write_scope = WriteScope::WorkspaceAnd(workspace.join("extra"));
+    // A confining driver without `scoped_writes` cannot render the grant.
+    assert_eq!(
+        run(&executor, request.clone()).await,
+        Err(Error::WriteScopeUnsupported)
+    );
+    assert_eq!(driver.execute_calls(), 0);
+
+    // A driver that does not confine writes already allows the directory.
+    let mut open = FakeDriver::new();
+    open.capabilities.write_confinement = false;
+    let open = Arc::new(open);
+    let unconfined = Policy {
+        filesystem: FilesystemMode::Unconfined,
+        network: NetworkMode::Allow,
+    };
+    let executor = Executor::new(open.clone(), unconfined, &workspace).expect("executor");
+    run(&executor, request.clone()).await.expect("execute");
+    assert_eq!(open.requests.lock().unwrap().as_slice(), &[request]);
+}
+
+#[tokio::test]
 async fn executor_reports_cancellation_without_calling_the_driver() {
     let (driver, executor, temp) = new_test_executor();
     let workspace = std::fs::canonicalize(temp.path()).unwrap();

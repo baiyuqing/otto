@@ -182,7 +182,11 @@ and a [memory command](memory-and-extensions.md#memory-command-protocol):
 
 Commands are argv arrays, not implicit shells. `${PLUGIN_ROOT}`/`${PLUGIN_DATA}`
 refer to the snapshot/data directory. Commands start in the workspace through
-the current sandbox/filtered env, without new filesystem grants. A package's
+the current sandbox/filtered env, without new filesystem grants. The one
+exception is the `memory` command of the package selected by
+`[memory] backend = "plugin:<package>"`: it may also write
+`~/.otto/memory` (see [plugin memory source](memory-and-extensions.md#plugin-memory-source)).
+Hooks, tools and other packages never receive it. A package's
 commands also receive `PLUGIN_ROOT` and `PLUGIN_DATA` as environment variables
 (standalone hooks do not) and the variables bound to that package name in user
 or managed configuration:

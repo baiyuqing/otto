@@ -6,6 +6,14 @@ See the [user manual](docs/user-manual.md) for current behavior and the
 
 ## Unreleased
 
+- Added the bundled `plugins/markdown-memory/` memory plugin, which stores
+  memories as Markdown files in `~/.otto/memory` and `<workspace>/.otto/memory`.
+  To let it write there, the `memory` command of the package selected by
+  `[memory] backend = "plugin:<package>"` may now write `~/.otto/memory`;
+  other plugin commands and Bash are unchanged. Otto creates both directories
+  and rejects a symbolic link in their path. See
+  [Markdown memory plugin](docs/manual/memory-and-extensions.md#markdown-memory-plugin).
+
 - Removed the local TUI `/memory-trend` diagnostic command, including per-turn
   process-memory sampling and private JSON snapshot export.
 

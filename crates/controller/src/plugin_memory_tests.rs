@@ -224,3 +224,26 @@ fn boundary_check_sees_every_memory_tool_of_a_plugin_source() {
         .collect();
     assert_eq!(names, ["memory_search", "remember", "forget"]);
 }
+
+#[tokio::test(flavor = "multi_thread")]
+async fn symlinked_user_memory_directory_fails_the_source_build_per_required() {
+    let fixture = PluginFixture::new(true);
+    let target = fixture.root.path().join("elsewhere");
+    std::fs::create_dir_all(&target).unwrap();
+    std::os::unix::fs::symlink(&target, fixture.workspace.join(".otto/memory")).unwrap();
+
+    let mut warnings = Vec::new();
+    let client = runner_memory_client(&fixture.builder(false), &mut warnings).await;
+    assert!(client.unwrap().is_none());
+    assert_eq!(
+        String::from_utf8(warnings).unwrap(),
+        "warning: memory plugin \"memfix\" cannot start: ~/.otto or ~/.otto/memory is a \
+         symbolic link or not a directory; continuing without memory\n"
+    );
+    let error = runner_memory_client(&fixture.builder(true), &mut Vec::new())
+        .await
+        .err()
+        .expect("required source fails");
+    assert!(error.contains("symbolic link"), "{error}");
+    assert!(fixture.requests().is_empty(), "the command must not start");
+}

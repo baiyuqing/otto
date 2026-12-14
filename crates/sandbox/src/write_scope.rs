@@ -3,7 +3,7 @@
 //! A [`WriteScope`] travels with each [`super::Request`]. `Workspace` is the
 //! session default: the workspace roots and the private directories are
 //! writable. The narrower scopes are rendered into a separate Seatbelt profile;
-//! every other driver refuses them with [`super::Error::WriteScopeUnsupported`].
+//! every other driver that confines writes refuses them with [`super::Error::WriteScopeUnsupported`].
 //!
 //! A [`WritePattern`] is a workspace-relative glob with one meaning shared by
 //! the file tools and the Seatbelt rules:
@@ -28,6 +28,12 @@ pub enum WriteScope {
     /// The private directories and the workspace paths matching these
     /// patterns.
     Paths(Vec<WritePattern>),
+    /// Everything [`WriteScope::Workspace`] allows, plus the directory and
+    /// its subpaths. The path must be absolute and canonical. Only the host
+    /// constructs this scope, for a fixed directory it owns; no configuration,
+    /// manifest or model argument reaches it. A driver that does not confine
+    /// writes accepts it, because it grants nothing the driver withholds.
+    WorkspaceAnd(std::path::PathBuf),
 }
 
 impl WriteScope {
@@ -36,7 +42,7 @@ impl WriteScope {
     /// every scope and are not modeled here.
     pub(crate) fn permits(&self, relative: &str) -> bool {
         match self {
-            Self::Workspace => true,
+            Self::Workspace | Self::WorkspaceAnd(_) => true,
             Self::PrivateOnly => false,
             Self::Paths(patterns) => patterns.iter().any(|pattern| pattern.matches(relative)),
         }

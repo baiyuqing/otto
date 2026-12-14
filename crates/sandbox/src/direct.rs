@@ -61,7 +61,10 @@ impl Driver for DirectDriver {
         cancel: &CancellationToken,
         cancellation_grace: Duration,
     ) -> (ExitStatus, Result<(), Error>) {
-        if request.write_scope != WriteScope::Workspace {
+        if !matches!(
+            request.write_scope,
+            WriteScope::Workspace | WriteScope::WorkspaceAnd(_)
+        ) {
             return (ExitStatus::default(), Err(Error::WriteScopeUnsupported));
         }
         let Some((path, args)) = request.argv.split_first() else {
@@ -270,6 +273,39 @@ mod tests {
             assert_eq!(direct, Err(Error::WriteScopeUnsupported));
         }
         assert!(!marker.exists(), "a refused request ran its command");
+        executor.close().expect("executor close");
+    }
+
+    #[tokio::test]
+    async fn the_extra_directory_scope_runs_unconfined() {
+        let (_guard, workspace) = canonical_temp_dir();
+        let marker = workspace.join("created");
+        let executor = Executor::new(
+            Arc::new(DirectDriver::new()),
+            unconfined_allow(),
+            &workspace,
+        )
+        .expect("executor");
+        let (mut out, mut err) = discard();
+        let streams = Streams {
+            stdout: &mut out,
+            stderr: &mut err,
+        };
+        let (status, result) = executor
+            .execute(
+                Request {
+                    argv: vec!["/usr/bin/touch".into(), marker.display().to_string()],
+                    dir: workspace.clone(),
+                    env: vec!["PATH=/usr/bin:/bin".into()],
+                    write_scope: crate::WriteScope::WorkspaceAnd(workspace.join("extra")),
+                    ..Default::default()
+                },
+                streams,
+                &CancellationToken::new(),
+            )
+            .await;
+        assert_eq!((status.code, result), (0, Ok(())));
+        assert!(marker.exists());
         executor.close().expect("executor close");
     }
 

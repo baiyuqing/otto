@@ -394,3 +394,191 @@ async fn lifecycle_is_forwarded_as_a_read_operation_with_its_request() {
         json!({"version":1,"operation":"lifecycle","request":serde_json::to_value(&request).unwrap()})
     );
 }
+
+/// Records each request and answers `describe` with a description and every
+/// other operation with `closed`.
+#[derive(Default)]
+struct RecordingExecutor {
+    requests: std::sync::Mutex<Vec<otto_sandbox::Request>>,
+}
+#[async_trait::async_trait]
+impl otto_sandbox::CommandExecutor for RecordingExecutor {
+    async fn execute(
+        &self,
+        request: otto_sandbox::Request,
+        streams: otto_sandbox::Streams<'_>,
+        _cancel: &CancellationToken,
+    ) -> (otto_sandbox::ExitStatus, Result<(), otto_sandbox::Error>) {
+        let input = String::from_utf8_lossy(request.stdin.as_deref().unwrap_or_default());
+        let reply = if input.contains("\"operation\":\"describe\"") {
+            DESCRIBE_REPLY
+        } else {
+            r#"{"error":{"kind":"closed"}}"#
+        };
+        streams.stdout.write_all(reply.as_bytes()).unwrap();
+        self.requests.lock().unwrap().push(request);
+        (otto_sandbox::ExitStatus::default(), Ok(()))
+    }
+}
+
+impl MemoryFixture {
+    /// A runtime whose commands go to `executor` and whose workspace is `workspace`.
+    fn recording_runtime(
+        &self,
+        snapshot: &Snapshot,
+        executor: Arc<RecordingExecutor>,
+        workspace: PathBuf,
+    ) -> Arc<Runtime> {
+        Runtime::new(
+            snapshot,
+            self.home.path(),
+            &Default::default(),
+            Execution {
+                executor: Some(executor),
+                environment: vec!["PATH=/usr/bin:/bin".into()],
+                package_environment: Default::default(),
+                workspace,
+                guard: None,
+                secrets: Vec::new(),
+                logger: Arc::new(otto_log::Logger::discard()),
+            },
+        )
+        .unwrap()
+    }
+}
+
+fn workspace_remember(namespace: &str) -> RememberRequest {
+    let mut request = remember_request();
+    request.context.write_scope = Some(Scope {
+        namespace: namespace.into(),
+        id: "id".into(),
+    });
+    request
+}
+
+#[tokio::test]
+async fn only_the_memory_command_carries_the_user_memory_directory_grant() {
+    let f = MemoryFixture::new();
+    f.install_memory("mem", "exit 0");
+    let snapshot = f.snapshot();
+    let executor = Arc::new(RecordingExecutor::default());
+    let workspace = fs::canonicalize(f.home.path()).unwrap();
+    let runtime = f.recording_runtime(&snapshot, executor.clone(), workspace.clone());
+    let token = CancellationToken::new();
+    let service = runtime
+        .memory_source(&snapshot, "mem", &token)
+        .await
+        .unwrap();
+    service.recall(&recall_request(), &token).await.unwrap_err();
+
+    // A hook or tool command of the same package goes through `command`.
+    let package = runtime.packages[0].clone();
+    let command = vec!["/bin/true".to_string()];
+    let _ = runtime
+        .command(
+            Handler {
+                command: &command,
+                timeout: "1s",
+            },
+            Some(&package),
+            json!({"event": "tool"}),
+            &token,
+            None,
+        )
+        .await;
+
+    let expected = otto_sandbox::WriteScope::WorkspaceAnd(workspace.join(".otto/memory"));
+    let scopes: Vec<_> = executor
+        .requests
+        .lock()
+        .unwrap()
+        .iter()
+        .map(|request| request.write_scope.clone())
+        .collect();
+    assert_eq!(
+        scopes,
+        vec![
+            expected.clone(),
+            expected,
+            otto_sandbox::WriteScope::Workspace
+        ]
+    );
+}
+
+#[tokio::test]
+async fn a_workspace_remember_creates_the_workspace_memory_directory_only_then() {
+    let f = MemoryFixture::new();
+    f.install_memory("mem", "exit 0");
+    let snapshot = f.snapshot();
+    let workspace_dir = tempfile::tempdir().unwrap();
+    let workspace = fs::canonicalize(workspace_dir.path()).unwrap();
+    let runtime = f.recording_runtime(
+        &snapshot,
+        Arc::new(RecordingExecutor::default()),
+        workspace.clone(),
+    );
+    let token = CancellationToken::new();
+    let service = runtime
+        .memory_source(&snapshot, "mem", &token)
+        .await
+        .unwrap();
+
+    let _ = service.recall(&recall_request(), &token).await;
+    let _ = service.remember(&workspace_remember("user"), &token).await;
+    let _ = service.remember(&remember_request(), &token).await;
+    assert!(
+        !workspace.join(".otto").exists(),
+        "created outside a workspace remember"
+    );
+
+    let _ = service
+        .remember(&workspace_remember("workspace"), &token)
+        .await;
+    assert!(workspace.join(".otto/memory").is_dir());
+}
+
+#[tokio::test]
+async fn a_symlinked_workspace_dot_otto_rejects_a_workspace_remember() {
+    let f = MemoryFixture::new();
+    f.install_memory("mem", "exit 0");
+    let snapshot = f.snapshot();
+    let workspace_dir = tempfile::tempdir().unwrap();
+    let workspace = fs::canonicalize(workspace_dir.path()).unwrap();
+    let target = tempfile::tempdir().unwrap();
+    std::os::unix::fs::symlink(target.path(), workspace.join(".otto")).unwrap();
+    let executor = Arc::new(RecordingExecutor::default());
+    let runtime = f.recording_runtime(&snapshot, executor.clone(), workspace);
+    let token = CancellationToken::new();
+    let service = runtime
+        .memory_source(&snapshot, "mem", &token)
+        .await
+        .unwrap();
+    let before = executor.requests.lock().unwrap().len();
+
+    assert_eq!(
+        kind(
+            service
+                .remember(&workspace_remember("workspace"), &token)
+                .await
+        ),
+        ErrorKind::Rejected
+    );
+    assert!(!target.path().join("memory").exists());
+    assert_eq!(
+        executor.requests.lock().unwrap().len(),
+        before,
+        "the plugin command must not run"
+    );
+}
+
+#[tokio::test]
+async fn a_symlinked_user_memory_directory_fails_the_source() {
+    let f = MemoryFixture::new();
+    f.install_memory("mem", "exit 0");
+    let target = tempfile::tempdir().unwrap();
+    std::os::unix::fs::symlink(target.path(), f.home.path().join(".otto/memory")).unwrap();
+    assert_eq!(
+        f.source("mem").await.err().unwrap(),
+        "memory plugin \"mem\" cannot start: ~/.otto or ~/.otto/memory is a symbolic link or not a directory"
+    );
+}

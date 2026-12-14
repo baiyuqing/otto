@@ -147,3 +147,36 @@ fn an_empty_path_list_allows_only_the_private_directories() {
         "{allow}"
     );
 }
+
+#[test]
+fn workspace_and_directory_adds_one_writable_subpath_and_keeps_every_deny() {
+    let mut fixture = new_fixture();
+    let workspace_profile = fixture.render();
+    let extra = make_directory(&join(&fixture.base, "extra-grant"));
+    assert!(
+        !write_allow(&workspace_profile).contains(&quote(&extra)),
+        "the default profile must not mention the extra directory"
+    );
+    let workspace_allow_count = count(write_allow(&workspace_profile), "\n  (");
+
+    fixture.options.write_scope = WriteScope::WorkspaceAnd(std::path::PathBuf::from(&extra));
+    let profile = fixture.render();
+    let allow = write_allow(&profile);
+    assert!(allow.contains(&filter("subpath", &extra)), "{allow}");
+    // Seatbelt applies the last matching rule, so no deny may follow the
+    // grant for the extra directory: the deny form lists workspace paths only.
+    let write = section(&profile, "WRITE");
+    let deny = &write[write.find("(deny file-write*").expect("write deny")..];
+    assert!(!deny.contains(&quote(&extra)), "{deny}");
+    assert!(write.find(&filter("subpath", &extra)) < write.find("(deny file-write*"));
+    assert_eq!(count(allow, "\n  ("), workspace_allow_count + 1, "{allow}");
+    assert!(allow.contains(&filter("subpath", &fixture.options.workspace)));
+    for private in private_filters(&fixture) {
+        assert!(allow.contains(&private), "{allow}");
+    }
+    assert_eq!(
+        section(&profile, "WRITE").replace(&format!("  {}\n", filter("subpath", &extra)), ""),
+        section(&workspace_profile, "WRITE").to_string(),
+        "only the extra subpath differs in the write section"
+    );
+}

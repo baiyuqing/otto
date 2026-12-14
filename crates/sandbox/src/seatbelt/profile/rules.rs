@@ -75,6 +75,14 @@ pub(super) fn write_allow_filters(
             .iter()
             .map(|path| Filter::Subpath(path.clone()))
             .collect()),
+        WriteScope::WorkspaceAnd(directory) => {
+            let mut filters: Vec<Filter> = writable
+                .iter()
+                .map(|path| Filter::Subpath(path.clone()))
+                .collect();
+            filters.push(Filter::Subpath(directory_text(directory)?));
+            Ok(filters)
+        }
         WriteScope::PrivateOnly => private(),
         WriteScope::Paths(patterns) => {
             let mut filters = private()?;

@@ -120,9 +120,26 @@ impl Fixture {
     pub fn log(&self) -> PathBuf {
         self.root.path().join("memory.log")
     }
-    /// The file store directory Otto must not create for a plugin source.
+    /// The directory the host creates for a plugin source; the old file store's location.
     pub fn file_store(&self) -> PathBuf {
         self.home().join(".otto/memory")
+    }
+    /// Otto never reads or writes the old built-in store. The host creates
+    /// `~/.otto/memory` for a plugin source, so the directory may exist, but
+    /// it must hold no entry: this fixture's plugin writes nothing there.
+    pub fn assert_file_store_untouched(&self) {
+        let store = self.file_store();
+        if !store.exists() {
+            return;
+        }
+        let entries: Vec<_> = std::fs::read_dir(&store)
+            .unwrap()
+            .map(|entry| entry.unwrap().file_name())
+            .collect();
+        assert!(
+            entries.is_empty(),
+            "unexpected entries in {store:?}: {entries:?}"
+        );
     }
     /// Installs package `PACKAGE`; `recall_exits` makes the command fail for `recall`.
     pub fn install(&self, trust: bool, recall_exits: bool) {
@@ -214,9 +231,16 @@ impl Fixture {
     }
     /// Options over `home/.config/otto/config.toml` with `memory` appended.
     pub fn options(&self, url: &str, memory: &str) -> Options {
+        self.options_with_driver(url, memory, "off")
+    }
+    /// Like `options`, with `[sandbox] driver` set to `driver`.
+    pub fn options_with_driver(&self, url: &str, memory: &str, driver: &str) -> Options {
         let home = self.home();
         let workspace = self.workspace();
         std::fs::create_dir_all(home.join(".config/otto")).unwrap();
+        // The Seatbelt driver keeps its private state under `$HOME/Library/Caches`,
+        // which every macOS user account already has.
+        std::fs::create_dir_all(home.join("Library/Caches")).unwrap();
         std::fs::create_dir_all(&workspace).unwrap();
         let origin = url::Url::parse(url).unwrap().origin().ascii_serialization();
         std::fs::write(
@@ -226,7 +250,7 @@ impl Fixture {
                 \"openai-compatible\"\nbase_url = \"{url}\"\n\
                 api_key_env = \"TEST_KEY\"\ntrusted_origins = [\"{origin}\"]\n\
                 allow_http_origins = [\"{origin}\"]\n[providers.test.models.offline-test]\n[sandbox]\ndriver = \
-                \"off\"\n[agents]\nenabled = false\n[server]\nworkspace_roots = [\"{}\"]\n{memory}\n",
+                \"{driver}\"\n[agents]\nenabled = false\n[server]\nworkspace_roots = [\"{}\"]\n{memory}\n",
                 self.root.path().to_string_lossy()
             ),
         )

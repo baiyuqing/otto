@@ -92,6 +92,25 @@ at rest: with `required = true` the runner build fails with that reason.
 Otherwise Otto writes a warning and the runner has no memory. Revoke and
 remove take effect at the next memory call.
 
+The sandbox applies to the `memory` command like any other plugin command,
+with one addition. Only the `memory` command of the package selected by
+`backend` may write `~/.otto/memory` and its subpaths, besides the workspace
+and the session's private temporary and cache directories. The path is fixed
+and cannot be changed by configuration, a plugin manifest or model arguments.
+The grant is not given to the same package's hooks and tools, to other
+packages, to standalone hooks or to the Bash tool. When Otto builds the
+source it creates `~/.otto/memory` with mode `0700` if it is missing and
+resolves its physical path. If `~/.otto` or `~/.otto/memory` is a symbolic
+link or not a directory, the source build fails: a warning and no memory,
+or a runner build error when `required = true`.
+
+The sandbox keeps `<workspace>/.otto` read-only, so the plugin cannot create
+it. Before Otto sends a `remember` request whose write scope is the
+`workspace` namespace, it creates `<workspace>/.otto/memory/` with mode `0700`
+if it is missing. No other operation creates it. If `.otto` or
+`.otto/memory` exists as a symbolic link or not a directory, Otto creates
+nothing and the `remember` fails with the error kind `rejected`.
+
 Otto ships no client for any service. The [otto-mem plugin](https://github.com/baiyuqing/otto-mem/blob/main/docs/otto-plugin.md)
 is one implementation, and its installation is documented in the otto-mem
 repository. Bind the plugin's token to its package commands in user or managed
@@ -194,12 +213,34 @@ set of [hook protocol v1](extensions.md#hook-protocol-v1)) to `observe`:
 
 See [hooks and custom tools](extensions.md#hooks-and-custom-tools) for package bindings.
 
+#### Markdown memory plugin
+
+The repository bundles `plugins/markdown-memory/`, a memory plugin that stores
+each memory as a Markdown file under `~/.otto/memory` (user scope) and
+`<workspace>/.otto/memory` (workspace scope). See
+`plugins/markdown-memory/README.md` for its file format and behavior. Install
+it with:
+
+```sh
+plugins/markdown-memory/install.sh
+```
+
+Then select it:
+
+```toml
+[memory]
+backend = "plugin:markdown-memory"
+recall_tokens = 8192
+max_results = 64
+```
+
 ### Storage operations
 
 Approvals, schedule, usage and tasks are stored in
 local SQLite databases under `~/.otto/`; sessions are POSIX files under
 `~/.otto/sessions/`. Otto stores no memory records locally: a memory plugin
-owns its own storage.
+owns its own storage. The [Markdown memory plugin](#markdown-memory-plugin)
+stores its files in `~/.otto/memory` and `<workspace>/.otto/memory`.
 
 Read usage peaks without the `sqlite3` tool using
 `otto storage window-peaks ~/.otto/usage.db <session-id>` (read-only JSON).

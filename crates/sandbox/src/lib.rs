@@ -451,7 +451,14 @@ impl Executor {
         if !self.valid_directory(&request.dir) || !valid_environment(&request.env) {
             return Err(Error::InvalidRequest);
         }
-        if request.write_scope != WriteScope::Workspace && !self.capabilities.scoped_writes {
+        let needs_scoped_writes = match request.write_scope {
+            WriteScope::Workspace => false,
+            // A widening grant needs no narrowing support from a driver that
+            // does not confine writes.
+            WriteScope::WorkspaceAnd(_) => self.capabilities.write_confinement,
+            _ => true,
+        };
+        if needs_scoped_writes && !self.capabilities.scoped_writes {
             return Err(Error::WriteScopeUnsupported);
         }
         Ok(request)

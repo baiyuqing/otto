@@ -9,7 +9,7 @@
 - [`src/direct.rs`](src/direct.rs): the unconfined driver for an explicit `--sandbox off`.
 - [`src/process.rs`](src/process.rs): child processes in their own process group, with cancellation and grace-period kill. Children register with `otto_process::child_fence`.
 - [`src/environment.rs`](src/environment.rs): classifies host environment variables for a child (withheld, passed, or redacted from transcripts); URL userinfo extraction for that classification is `otto_redact::urlprivacy`.
-- [`src/read_denylist.rs`](src/read_denylist.rs), [`src/write_scope.rs`](src/write_scope.rs), [`src/worktrees.rs`](src/worktrees.rs): the read denylist, the write scopes, and discovery of admitted Git worktrees.
+- [`src/read_denylist.rs`](src/read_denylist.rs), [`src/write_scope.rs`](src/write_scope.rs), [`src/worktrees.rs`](src/worktrees.rs): the read denylist, the write scopes (including `WorkspaceAnd`, the workspace plus one host-chosen directory, used only for the plugin memory command) and discovery of admitted Git worktrees.
 - [`src/git.rs`](src/git.rs): bounded read-only `git` runs through an executor.
 - [`src/info.rs`](src/info.rs) and [`src/control.rs`](src/control.rs): `SandboxInfo` (status shown by frontends and the system prompt) and the `SandboxControl` reload capability.
 

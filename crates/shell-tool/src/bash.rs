@@ -385,7 +385,9 @@ fn write_scope_note(scope: &WriteScope) -> Option<String> {
     let unsandboxed = "Unsandboxed execution (require_escalated) and [sandbox] excluded_commands \
         are unavailable; without the Seatbelt sandbox bash is unavailable.";
     match scope {
-        WriteScope::Workspace => None,
+        // Agent write policies never produce `WorkspaceAnd`; only the plugin
+        // memory source uses it.
+        WriteScope::Workspace | WriteScope::WorkspaceAnd(_) => None,
         WriteScope::PrivateOnly => Some(format!(
             "This agent's write policy denies workspace writes: commands may write only the \
             private temporary directory (TMPDIR) and the private cache directories \

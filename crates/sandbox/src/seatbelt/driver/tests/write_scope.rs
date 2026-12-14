@@ -6,8 +6,19 @@ use crate::{Driver as _, Request, Streams, WritePattern, WriteScope};
 /// Runs `script` under `scope` with the private `TMPDIR` and returns whether
 /// it exited 0 and its stdout.
 async fn run_scoped(fixture: &Reconfigure, scope: &WriteScope, script: &str) -> (bool, String) {
+    let (ok, stdout, _) = run_scoped_with_stderr(fixture, scope, script).await;
+    (ok, stdout)
+}
+
+/// Like [`run_scoped`], and also returns the command's stderr.
+async fn run_scoped_with_stderr(
+    fixture: &Reconfigure,
+    scope: &WriteScope,
+    script: &str,
+) -> (bool, String, String) {
     let directories = fixture.driver.private_directories();
     let mut stdout = Vec::new();
+    let mut stderr = Vec::new();
     let (status, result) = fixture
         .driver
         .execute(
@@ -23,7 +34,7 @@ async fn run_scoped(fixture: &Reconfigure, scope: &WriteScope, script: &str) -> 
             },
             Streams {
                 stdout: &mut stdout,
-                stderr: &mut Vec::new(),
+                stderr: &mut stderr,
             },
             &CancellationToken::new(),
         )
@@ -32,6 +43,7 @@ async fn run_scoped(fixture: &Reconfigure, scope: &WriteScope, script: &str) -> 
     (
         status.code == 0 && !status.signaled,
         String::from_utf8_lossy(&stdout).into_owned(),
+        String::from_utf8_lossy(&stderr).into_owned(),
     )
 }
 
@@ -170,4 +182,62 @@ async fn scoped_profiles_are_cached_and_regenerated_after_reconfigure() {
         text.contains("com.apple.trustd"),
         "the regenerated profile does not carry the new network mode"
     );
+}
+
+#[tokio::test]
+async fn workspace_and_directory_writes_that_directory_and_keeps_the_workspace_denies() {
+    let Some(fixture) = reconfigure_fixture().await else {
+        return;
+    };
+    // `fixture.outside` is in the fixture's read denylist, which would also
+    // block `touch`; the grant directory is a plain sibling of the workspace.
+    let root = std::fs::canonicalize(fixture._root.path()).expect("canonical root");
+    let granted = root.join("granted");
+    std::fs::create_dir(&granted).expect("granted directory");
+    assert!(!granted.starts_with(&fixture.workspace));
+    let touch = format!("/usr/bin/touch '{}/file'", granted.display());
+
+    let (ok, _) = run_scoped(&fixture, &WriteScope::Workspace, &touch).await;
+    assert!(!ok, "the default scope wrote outside the workspace");
+    assert!(!granted.join("file").exists());
+
+    let scope = WriteScope::WorkspaceAnd(granted.clone());
+    let (ok, _, stderr) = run_scoped_with_stderr(&fixture, &scope, &touch).await;
+    assert!(ok, "the granted directory was not writable: {stderr}");
+    assert!(granted.join("file").exists());
+    let (ok, _) = run_scoped(
+        &fixture,
+        &scope,
+        &format!(
+            "mkdir '{0}/sub' && printf x > '{0}/sub/nested'",
+            granted.display()
+        ),
+    )
+    .await;
+    assert!(ok, "a subpath of the granted directory was not writable");
+
+    // The sibling directory beside the grant stays read-only.
+    let (ok, _) = run_scoped(
+        &fixture,
+        &scope,
+        &format!("/usr/bin/touch '{}/other'", root.display()),
+    )
+    .await;
+    assert!(!ok, "the grant reached the parent directory");
+
+    // The workspace stays writable, and its protected `.otto` literals stay denied.
+    let (ok, _) = run_scoped(&fixture, &scope, "printf x > created.txt").await;
+    assert!(ok, "the workspace is no longer writable");
+    let (ok, _) = run_scoped(&fixture, &scope, "mkdir .otto").await;
+    assert!(!ok, "the grant allowed creating <workspace>/.otto");
+    assert!(!fixture.workspace.join(".otto").exists());
+    std::fs::create_dir(fixture.workspace.join(".otto")).expect(".otto");
+    let (ok, _) = run_scoped(&fixture, &scope, "printf x > .otto/workspace.json").await;
+    assert!(
+        !ok,
+        "the grant allowed writing <workspace>/.otto/workspace.json"
+    );
+    assert!(!fixture.workspace.join(".otto/workspace.json").exists());
+    let (ok, _) = run_scoped(&fixture, &scope, "mkdir .otto/memory").await;
+    assert!(ok, "an existing .otto must allow creating .otto/memory");
 }

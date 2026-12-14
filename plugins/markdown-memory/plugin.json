@@ -1,0 +1,15 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "markdown-memory",
+  "version": "0.1.0",
+  "description": "Memory backend that stores memories as markdown files.",
+  "extensions": {
+    "dev.otto": {
+      "version": 1,
+      "memory": {
+        "command": ["${PLUGIN_ROOT}/bin/memory"],
+        "timeout": "10s"
+      }
+    }
+  }
+}

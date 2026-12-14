@@ -245,7 +245,9 @@ async fn the_child_bash_runs_within_the_scope_of_its_write_policy() {
         assert_eq!(requests[0].write_scope, scope, "{policy:?}");
         let description = bash_description(&tools);
         match scope {
-            WriteScope::Workspace => assert!(!description.contains("write policy")),
+            WriteScope::Workspace | WriteScope::WorkspaceAnd(_) => {
+                assert!(!description.contains("write policy"))
+            }
             WriteScope::PrivateOnly => {
                 assert!(
                     description.contains("denies workspace writes"),

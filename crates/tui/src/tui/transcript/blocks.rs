@@ -18,7 +18,14 @@ pub(super) struct Block {
 pub(super) fn blocks(entries: &[Entry]) -> Vec<Block> {
     let mut blocks: Vec<Block> = Vec::new();
     for (index, entry) in entries.iter().enumerate() {
-        // Mirror entry_lines' only empty projection, without parsing markdown twice.
+        if entry
+            .approval
+            .as_ref()
+            .is_some_and(super::super::approval_display::hidden)
+        {
+            continue;
+        }
+        // Mirror empty projections without parsing markdown twice.
         let visible = entry.recall.is_some()
             || entry.approval.is_some()
             || matches!(entry.kind, Some(EntryKind::Tool | EntryKind::LocalCommand))

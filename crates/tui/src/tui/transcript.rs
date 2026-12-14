@@ -50,7 +50,11 @@ pub(super) fn entry_lines(entry: &Entry, details: bool, width: usize) -> Vec<Lin
         return super::live_recall::lines(recall, width);
     }
     if let Some(request) = &entry.approval {
-        return super::approval_display::lines(request, width);
+        return if super::approval_display::hidden(request) {
+            Vec::new()
+        } else {
+            super::approval_display::lines(request, width)
+        };
     }
     if entry.kind == Some(EntryKind::LocalCommand) {
         let style = Style::default().add_modifier(Modifier::DIM);

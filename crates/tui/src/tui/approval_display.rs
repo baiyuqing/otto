@@ -8,6 +8,20 @@ use serde_json::Value;
 
 use super::{entries::Entry, gutter, layout::escape_plain_text};
 
+/// Automatic grants need no transcript card; application problems remain visible.
+/// Keep the entry internally so late/stale events cannot resurrect old prompts.
+pub(super) fn hidden(request: &Request) -> bool {
+    request.state == State::Approved
+        && request
+            .decision
+            .as_ref()
+            .is_some_and(|decision| decision.transport == "auto-mode")
+        && !matches!(
+            request.application,
+            ApplicationState::Failed | ApplicationState::Unknown
+        )
+}
+
 /// An approval has one display identity, even when its decision/application changes.
 pub(super) fn upsert(entries: &mut Vec<Entry>, request: &Request) {
     if let Some(entry) = entries.iter_mut().find(|entry| {

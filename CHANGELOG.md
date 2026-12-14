@@ -6,6 +6,10 @@ See the [user manual](docs/user-manual.md) for current behavior and the
 
 ## Unreleased
 
+- TUI transcripts hide automatically approved (`auto-mode`) approval cards,
+  without moving a scrolled transcript. Approval records and explicit approval
+  inspection are unchanged; failed or unknown application status stays visible.
+
 - Up/Down in TUI popup choice lists now wraps between the first and last
   choice, including vertical action menus while skipping disabled actions.
   Page navigation, document scrolling and input history keep their behavior.

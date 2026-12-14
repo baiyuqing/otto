@@ -180,6 +180,47 @@ fn local_and_attached_approval_updates_replace_one_entry_with_feedback_and_error
     }
 }
 
+#[test]
+fn automatic_grants_are_quiet_in_local_and_attached_transcripts() {
+    for attached in [false, true] {
+        let (mut app, _) = app();
+        app.attached = attached;
+        let mut request = approval("automatic");
+        request.state = State::Approved;
+        request.decision = Some(Decision {
+            option_id: "approve".into(),
+            feedback: String::new(),
+            actor: "fixture".into(),
+            transport: "auto-mode".into(),
+            decided_at: 1,
+        });
+        request.application = ApplicationState::Applied;
+        app.scroll = Some(3);
+        emit(&mut app, &request);
+        assert_eq!(app.scroll, Some(3));
+        assert!(rendered(&mut app, 100).is_empty());
+        for details in [false, true] {
+            let direct = crate::tui::transcript::lines(&app.entries, details, 100);
+            assert!(direct.is_empty());
+            let mut cache = crate::tui::transcript::render_cache::RenderCache::default();
+            cache.sync(&app.entries, details, 100);
+            assert_eq!(cache.row_count(), 0);
+        }
+        // Reload retains state for stale-revision protection, not a visible card.
+        reload_approvals(&mut app, vec![], true);
+        assert!(rendered(&mut app, 100).is_empty());
+        assert_eq!(app.entries.len(), 1);
+        request.revision += 1;
+        request.application = ApplicationState::Failed;
+        emit(&mut app, &request);
+        assert!(rendered(&mut app, 100).contains("failed"));
+        request.revision += 1;
+        request.application = ApplicationState::Unknown;
+        emit(&mut app, &request);
+        assert!(!rendered(&mut app, 100).is_empty());
+    }
+}
+
 fn reload_approvals(app: &mut App, history: Vec<otto_core::model::Message>, receipt: bool) {
     if receipt {
         app.apply_receipt(

@@ -264,7 +264,9 @@ impl App {
             "approval_changed" => {
                 if let Some(request) = &event.approval {
                     crate::tui::approval_display::upsert(&mut self.entries, request);
-                    self.scroll = None;
+                    if !crate::tui::approval_display::hidden(request) {
+                        self.scroll = None;
+                    }
                     if request.is_human_pending()
                         && !self.hidden_approvals.contains(&request.id)
                         && !self

@@ -1,107 +1,91 @@
 use super::*;
-use crate::tui::app::OperationReceipt;
 
 #[tokio::test]
-async fn consecutive_submissions_send_once_after_the_last_quiet_window() {
+async fn submission_is_immediately_visible_but_turn_waits_for_the_original_deadline() {
     let root = tempfile::tempdir().unwrap();
     let controller =
         otto_controller::fixtures::controller(root.path(), &root.path().join("sessions")).await;
-    let backend = Backend::Local(&controller);
-    let mut app = App::new(&backend);
+    let mut app = App::new(&Backend::Local(&controller));
     let now = Instant::now();
-    for i in 0..6 {
-        let time = now + Duration::from_millis(i * 800);
-        let text = format!("part {i}");
-        app.composer.set_input(&text);
-        assert!(app.buffer_prompt(&text, &controller, time));
-        assert!(app.composer.input.is_empty());
-        assert_eq!(
-            app.prompt_batch_deadline(&controller),
-            Some(time + Duration::from_secs(1))
-        );
-        assert!(
-            app.flush_prompt_batch(&controller, time + Duration::from_millis(999))
-                .is_none()
-        );
-        assert!(controller.input_submissions().unwrap().is_empty());
-    }
+    assert!(app.buffer_prompt("first", &controller, now));
+    let id = controller.history().last().unwrap().input_id.clone();
+    assert_eq!(controller.history().last().unwrap().text(), "first");
+    assert!(app.entries.iter().any(|entry| entry.input_id == id));
+    assert!(!app.queued_input.is_queued());
+    assert!(app.buffer_prompt("second", &controller, now + Duration::from_millis(900)));
+    let due = now + Duration::from_secs(1);
+    assert_eq!(app.prompt_batch_deadline(&controller), Some(due));
+    assert!(
+        app.flush_prompt_batch(&controller, due - Duration::from_millis(1))
+            .is_none()
+    );
+    assert_eq!(
+        controller.history().last().unwrap().text(),
+        "first\n\nsecond"
+    );
     app.composer.set_input("still typing");
-    let due = now + Duration::from_secs(5);
     let Some(Action::LocalPrompt {
         text,
         input_id,
         delivery,
     }) = app.flush_prompt_batch(&controller, due)
     else {
-        panic!("expected one journaled local prompt");
+        panic!("expected a direct model turn");
     };
-    assert_eq!(
-        text,
-        "part 0\n\npart 1\n\npart 2\n\npart 3\n\npart 4\n\npart 5"
-    );
-    assert_eq!(delivery, otto_core::model::InputDelivery::Direct);
+    assert_eq!(input_id, id);
+    assert_eq!(text, "first\n\nsecond");
+    assert_eq!(delivery, InputDelivery::Direct);
     assert_eq!(app.input.iter().collect::<String>(), "still typing");
     assert!(app.flush_prompt_batch(&controller, due).is_none());
-    let records = controller.input_submissions().unwrap();
-    assert_eq!(records.len(), 1);
-    assert_eq!(records[0].id, input_id);
-    assert_eq!(records[0].text, text);
+    assert_eq!(controller.input_submissions().unwrap().len(), 1);
 }
 
 #[tokio::test]
-async fn enter_and_escape_restore_the_batch_and_new_draft() {
+async fn escape_withdraws_the_submission_and_preserves_new_draft() {
     let root = tempfile::tempdir().unwrap();
     let controller =
         otto_controller::fixtures::controller(root.path(), &root.path().join("sessions")).await;
     let backend = Backend::Local(&controller);
     let mut app = App::new(&backend);
     let cancel = CancellationToken::new();
-    for text in ["first", "second"] {
-        app.composer.set_input(text);
-        assert!(
-            app.handle_key(KeyEvent::from(KeyCode::Enter), &backend, &cancel)
-                .is_none()
-        );
-    }
-    assert!(app.has_prompt_batch());
+    app.composer.set_input("first");
+    assert!(
+        app.handle_key(KeyEvent::from(KeyCode::Enter), &backend, &cancel)
+            .is_none()
+    );
+    let id = controller.history().last().unwrap().input_id.clone();
     app.composer.set_input("unsent draft");
     app.handle_key(KeyEvent::from(KeyCode::Esc), &backend, &cancel);
     assert!(!app.has_prompt_batch());
     assert_eq!(
         app.input.iter().collect::<String>(),
-        "first\n\nsecond\n\nunsent draft"
+        "first\n\nunsent draft"
     );
-    assert!(controller.input_submissions().unwrap().is_empty());
+    assert!(!app.entries.iter().any(|entry| entry.input_id == id));
+    assert!(controller.history().is_empty());
+    assert_eq!(
+        controller.input_submissions().unwrap()[0].state,
+        "withdrawn"
+    );
+    assert!(
+        app.flush_prompt_batch(&controller, Instant::now() + Duration::from_secs(2))
+            .is_none()
+    );
 }
 
 #[tokio::test]
-async fn session_switch_returns_the_pending_batch_without_sending_it() {
+async fn session_change_withdraws_before_releasing_the_original_session() {
     let root = tempfile::tempdir().unwrap();
     let controller =
         otto_controller::fixtures::controller(root.path(), &root.path().join("sessions")).await;
-    let backend = Backend::Local(&controller);
-    let mut app = App::new(&backend);
-    let now = Instant::now();
-    assert!(app.buffer_prompt("first session", &controller, now));
-    let mut info = app.info.clone();
-    info.session_id.push_str("-next");
-    app.apply_receipt(
-        OperationReceipt {
-            info,
-            message: String::new(),
-            history: Some(Vec::new()),
-            draft: Some("fork draft".into()),
-            prompt: None,
-        },
-        false,
-    );
-    assert!(
-        app.flush_prompt_batch(&controller, now + Duration::from_secs(2))
-            .is_none()
-    );
+    let mut app = App::new(&Backend::Local(&controller));
+    assert!(app.buffer_prompt("first session", &controller, Instant::now()));
+    app.enqueue(0, Request::Command(backend::Command::NewSession));
+    assert!(!app.has_prompt_batch());
+    assert_eq!(app.input.iter().collect::<String>(), "first session");
+    assert!(controller.history().is_empty());
     assert_eq!(
-        app.input.iter().collect::<String>(),
-        "first session\n\nfork draft"
+        controller.input_submissions().unwrap()[0].state,
+        "withdrawn"
     );
-    assert!(controller.input_submissions().unwrap().is_empty());
 }

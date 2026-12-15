@@ -244,15 +244,16 @@ impl Controller {
         if !self.dynamic_content {
             return Vec::new();
         }
-        let state = self.lock();
-        match state.current.as_ref() {
-            Some(current) => {
-                let mut messages = current.session.messages();
-                project_invocation_identity(&mut messages, &current.session.operation_ledger());
-                messages
-            }
-            None => Vec::new(),
-        }
+        let Some(session) = self.current_session_opt() else {
+            return Vec::new();
+        };
+        // Read waiting records first so a real message delivered during this
+        // read wins over its synthetic row on the same input ID.
+        let waiting = input_submissions::waiting_submissions(&session);
+        let mut messages = session.messages();
+        project_invocation_identity(&mut messages, &session.operation_ledger());
+        input_submissions::project_waiting_submissions(&mut messages, waiting);
+        messages
     }
 
     /// What the next provider request contains, or `None` after a close or

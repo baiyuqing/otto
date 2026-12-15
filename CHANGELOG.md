@@ -6,6 +6,14 @@ See the [user manual](docs/user-manual.md) for current behavior and the
 
 ## Unreleased
 
+- The cumulative turn token budget is unlimited by default. Explicit
+  `[agent.budget].max_tokens` values still apply; the model-call and active-time
+  defaults are unchanged.
+
+- Plain-text submissions in the idle local TUI appear in the session immediately,
+  without entering the input queue. Esc withdraws the submission and restores
+  the draft during a one-second window before the model turn starts.
+
 - The TUI rewrites every terminal cell once after each turn ends, which
   removes stale one-column background stripes that could remain in the
   transcript after a streamed reply (seen in Ghostty).

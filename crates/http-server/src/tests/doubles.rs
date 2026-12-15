@@ -413,13 +413,16 @@ impl TestFactory {
                 &[],
             )));
         }
-        let mut runner = Runner::scripted_with_tools(
+        let runtime = otto_assembly::fixtures::initial_runtime(&self.builder);
+        let mut runner = Runner::scripted_with_budget(
             session.clone(),
             Arc::clone(&self.provider) as Arc<dyn Provider + Send + Sync>,
             self.tasks
                 .clone()
                 .unwrap_or_else(|| Arc::new(otto_subagent::tasks::Tasks::new())),
             tools,
+            runtime.budget,
+            None,
         );
         if self.builder.config.skills.paths.is_some() {
             let catalogs = self

@@ -182,10 +182,6 @@ async fn a_one_shot_run_returns_the_wake_turns_error() {
     );
 }
 
-/// More than the default `max_tokens` of 4,200,000, so one response uses the
-/// root's tokens up.
-const OVER_THE_DEFAULT_TOKEN_LIMIT: i64 = 5_000_000;
-
 #[tokio::test]
 async fn a_one_shot_run_ends_with_an_error_when_the_token_budget_withholds_a_wake() {
     let workspace = tempfile::tempdir().expect("workspace");
@@ -203,13 +199,14 @@ async fn a_one_shot_run_ends_with_an_error_when_the_token_budget_withholds_a_wak
             });
             Ok("ok".to_string())
         },
-        OVER_THE_DEFAULT_TOKEN_LIMIT,
+        101,
     );
-    let controller = scripted_controller(
+    let controller = scripted_controller_with_token_limit(
         workspace.path(),
         sessions.path(),
         Arc::clone(&provider),
         Arc::clone(&tasks),
+        Some(100),
     );
     let (mut repl, _stdout, stderr) = repl_buffers(&controller);
 

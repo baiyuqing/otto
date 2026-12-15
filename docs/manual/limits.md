@@ -20,7 +20,7 @@ Restart long-lived processes (`otto serve`, chat connectors) after changing them
 | `[agent].max_output_bytes` | Text returned by one tool call | `51200` | uses the default | The text is cut and ends with `[truncated: <n> bytes omitted]` |
 | `[agent].no_progress_repeats` | Identical consecutive tool calls, or unchanged cycles of 2-8 calls | `8` | disables this condition | The turn ends with a `no progress:` error |
 | `[agent].no_progress_failures` | Consecutive failed tool results | `12` | disables this condition | The turn ends with a `no progress:` error |
-| `[agent.budget].max_tokens` | Tokens one turn uses: input plus output over every model response, compaction responses included | `4200000` | disables this limit | The turn ends with a `budget exceeded:` error; the session continues |
+| `[agent.budget].max_tokens` | Tokens one turn uses: input plus output over every model response, compaction responses included | unlimited | disables this limit | The turn ends with a `budget exceeded:` error; the session continues |
 | `[agent.budget].max_steps` | Model calls one turn makes, not counting compaction requests | `54` | disables this limit | The turn ends with a `budget exceeded:` error; the session continues |
 | `[agent.budget].max_duration` | Active time of one root turn and the work it starts; idle time and time spent waiting for your approval do not count | `40m` | disables this limit | The turn ends with a `budget exceeded:` error; the session continues |
 | `[agents].max_parallel` | Concurrent sub-agent tasks | `4` | rejected at load | Further tasks wait in a queue |
@@ -152,16 +152,17 @@ the record is not produced.
 ## Turn budget
 
 `[agent.budget]` bounds how much model work one turn and the work it starts may
-use. All three limits are on by default.
+use. The model-call and active-time limits are on by default. Set a positive
+`max_tokens` to enable the cumulative token limit.
 
 | Key | Counts | Scope | Unit | Default |
 | --- | --- | --- | --- | --- |
-| `max_tokens` | `input_tokens + output_tokens` of every model response, summed over the root turn and everything it starts (see below). Input tokens already include cached input. Responses to automatic compaction requests and to the requests of a split-turn summary count too. | shared by the root turn and everything it starts | tokens | `4200000` |
+| `max_tokens` | `input_tokens + output_tokens` of every model response, summed over the root turn and everything it starts (see below). Input tokens already include cached input. Responses to automatic compaction requests and to the requests of a split-turn summary count too. | shared by the root turn and everything it starts | tokens | unlimited |
 | `max_steps` | Ordinary model calls: one for each pass of the agent loop, including the call after each tool batch. Compaction requests are not steps. A retry after a context overflow is the same step. | one controller turn (see below); each started turn counts its own | calls | `54` |
 | `max_duration` | Active time of the root turn and of everything it starts (see [Active time](#active-time)). | shared by the root turn and everything it starts | Go duration, such as `"40m"` or `"1h30m"`; rounded up to whole seconds | `"40m"` |
 
-The defaults of `max_tokens` and `max_steps` are twice the 99th percentile of 150
-local turns (2,096,868 tokens and 27 steps). The default of `max_duration` is twice
+The default of `max_steps` is twice the 99th percentile of 150 local turns
+(27 steps). The default of `max_duration` is twice
 the 99th percentile of the active time of those turns (1,213 s, so 2,426 s,
 rounded to 2,400 s = 40 minutes). `turn_timeout` is unset by default and bounds wall-clock time, not active
 time.
@@ -274,8 +275,8 @@ own `budget_id`, and it replaces the budget of the session's previous root turn.
 
 ### What you see
 
-A turn that reaches a limit ends as failed with one of these errors; the text
-names the key to change:
+A turn that reaches a limit ends as failed. The text names the key to change.
+The first example assumes an explicit token limit of 4,200,000:
 
 ```text
 budget exceeded: 4200311 of 4200000 tokens used in this turn ([agent.budget].max_tokens)
@@ -346,13 +347,13 @@ A wake turn that is not started, for tokens or for active time, writes one
 (the number of queued notifications, never their text). A second refusal for the
 same root writes nothing; the next root budget can write one again.
 
-### Raising or disabling a limit
+### Setting or disabling a limit
 
 Set the key in `config.toml` and restart long-lived processes:
 
 ```toml
 [agent.budget]
-max_tokens = 8000000   # raise
+max_tokens = 8000000   # enable a cumulative token limit
 max_steps = 0          # no step limit
 max_duration = "2h"    # raise; "0" disables the active-time limit
 ```

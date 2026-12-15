@@ -2,6 +2,7 @@
 use super::Controller;
 use super::management::{ManagementError, ManagementErrorKind, Reply, Request};
 use otto_redact::redactor::Redactor;
+use otto_transcript::Session;
 use otto_transcript::local_command::{LocalCommandReceipt, LocalCommandStatus};
 use std::sync::atomic::{AtomicU64, Ordering};
 
@@ -72,7 +73,9 @@ impl Controller {
             summary: "outcome pending; reconcile before retrying".into(),
             output: String::new(),
             created_at: now.to_rfc3339(),
-            after_messages: self.history().len(),
+            after_messages: self
+                .current_session_opt()
+                .map_or(0, |session| session.messages().len()),
         };
         self.record_local_command(&receipt)?;
         Ok(receipt)

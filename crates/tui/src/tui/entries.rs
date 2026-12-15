@@ -233,7 +233,14 @@ pub(crate) fn entries_from_history(history: &[Message]) -> (Vec<Entry>, Usage) {
                     .input_provenance
                     .map(|provenance| provenance.label())
                     .unwrap_or_else(|| "source=unknown transport=unknown delivery=unknown".into());
-                entry.input_label = format!("[{identity}] {origin} / delivered");
+                if message.context_type == otto_controller::DELAYED_PROMPT_CONTEXT_TYPE {
+                    entry.id = format!("input-{identity}");
+                    entry.input_id.clone_from(&message.input_id);
+                    entry.user_message_id.clear();
+                    entry.input_label = format!("[{identity}] Submitted · waiting for model");
+                } else {
+                    entry.input_label = format!("[{identity}] {origin} / delivered");
+                }
             }
             *ordinal += 1;
         };

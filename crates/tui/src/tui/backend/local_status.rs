@@ -19,8 +19,10 @@ pub(crate) fn local_status(controller: &Controller) -> LocalStatus {
     if let Ok(records) = controller.input_submissions() {
         let guidance = controller.steering_messages().unwrap_or_default();
         for record in records {
-            if (matches!(record.state.as_str(), "pending" | "accepted" | "queued")
-                || record.state.starts_with("uncertain"))
+            if (matches!(
+                record.state.as_str(),
+                "pending" | "accepted" | "queued" | "waiting_for_model"
+            ) || record.state.starts_with("uncertain"))
                 && !controller.has_input(&record.id)
                 && !guidance.iter().any(|message| {
                     message.input_id == record.id

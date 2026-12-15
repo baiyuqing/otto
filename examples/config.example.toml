@@ -89,7 +89,7 @@ max_output_bytes = 51200
 auto = true
 
 [agent.budget]                 # per-turn limits; 0 disables one (docs/manual/limits.md#turn-budget)
-max_tokens = 4200000
+max_tokens = 0                  # no cumulative token limit
 max_steps = 54
 max_duration = "40m"           # active time; idle time and approval waits do not count
 

@@ -30,7 +30,7 @@ fn zero_maps_to_unlimited_and_other_values_to_a_bound() {
 #[test]
 fn the_defaults_are_the_documented_values() {
     let defaults = BudgetPolicy::default();
-    assert_eq!(defaults.max_tokens, Limit::from_count(4_200_000));
+    assert_eq!(defaults.max_tokens, Limit::Unlimited);
     assert_eq!(defaults.max_steps, Limit::from_count(54));
 }
 

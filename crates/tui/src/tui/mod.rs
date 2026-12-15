@@ -288,8 +288,8 @@ async fn run_app<B: Backend>(
             _ => {}
         }
         let batch_deadline = app.prompt_batch_deadline(controller);
-        // Leave wake notifications unread while the composer is collecting a
-        // prompt, so a background wake cannot split that input into a turn queue.
+        // Give an already-submitted direct prompt its undo window before
+        // admitting a background wake.
         let batching = app.has_prompt_batch();
         let event = {
             let batch_ready = async {
@@ -305,9 +305,13 @@ async fn run_app<B: Backend>(
                 }
             };
             tokio::select! {
-                _=cancel.cancelled()=>return Err(ReplError::Cancelled),
-                input=keys.recv()=>IdleEvent::Input(input),
+                biased;
+                _=cancel.cancelled()=>{
+                    app.recall_prompt_batch();
+                    return Err(ReplError::Cancelled);
+                },
                 _=batch_ready=>IdleEvent::PromptBatchReady,
+                input=keys.recv()=>IdleEvent::Input(input),
                 result=app.next_completion()=>IdleEvent::Completion(Box::new(result)),
                 open=registry, if !batching=>IdleEvent::Registry(open),
                 _=tick.tick()=>IdleEvent::Tick,
@@ -318,6 +322,7 @@ async fn run_app<B: Backend>(
         };
         let mut should_redraw = match event {
             IdleEvent::Input(None) => {
+                app.recall_prompt_batch();
                 drain_writes(&mut app).await;
                 return Ok(());
             }
@@ -366,6 +371,7 @@ async fn run_app<B: Backend>(
         };
         if !app.busy()
             && !app.has_writes()
+            && !app.has_prompt_batch()
             && let Some(queued) = app.submit_queued_input(&backend, cancel)
         {
             app.queue_action(queued);
@@ -374,6 +380,7 @@ async fn run_app<B: Backend>(
             should_redraw = true;
             match action {
                 Action::Exit => {
+                    app.recall_prompt_batch();
                     // A user decision; a signal or a lost terminal leaves the
                     // record in place for the terminal to resume.
                     app.end_program_resume();

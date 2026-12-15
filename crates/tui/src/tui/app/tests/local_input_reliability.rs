@@ -83,7 +83,7 @@ async fn batch_flush_persists_and_identical_batches_have_distinct_ids() {
             .find(|record| record.id == input_id)
             .expect("durable record before dispatch");
         assert_eq!(record.text, text);
-        assert_eq!(record.state, "pending");
+        assert_eq!(record.state, "waiting_for_model");
         assert_eq!(record.provenance.source, InputSource::Tui);
         assert!(app.composer.input.is_empty());
         assert!(

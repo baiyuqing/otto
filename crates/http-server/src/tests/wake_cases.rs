@@ -343,19 +343,16 @@ async fn a_notification_landing_as_a_user_turn_ends_starts_one_wake_turn() {
     assert_eq!(harness.provider.roles(), vec![Role::User, Role::Context]);
 }
 
-/// More than the default `max_tokens` of 4,200,000, so the first turn's one
-/// response uses the root's tokens up.
-const OVER_THE_DEFAULT_TOKEN_LIMIT: i64 = 5_000_000;
-
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn a_wake_withheld_by_the_token_budget_waits_for_the_next_user_turn() {
     let tasks = Arc::new(otto_subagent::tasks::Tasks::new());
     let pusher = Arc::clone(&tasks);
     let harness = Harness::with(HarnessOptions {
+        max_tokens: Some(100),
         script: Script {
             deltas: vec!["ok".to_string()],
             usage: Some(Usage {
-                input_tokens: OVER_THE_DEFAULT_TOKEN_LIMIT,
+                input_tokens: 101,
                 ..Usage::default()
             }),
             // Lands during the turn's only provider call, so it is pending

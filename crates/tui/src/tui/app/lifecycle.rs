@@ -286,7 +286,7 @@ impl App {
             .reset_scope(&self.info.workspace, &self.info.session_id);
         if !same_session {
             if self.recall_prompt_batch() {
-                self.push_system("Unsent messages restored to the draft after switching sessions.");
+                self.push_system("Prompt restored to the draft after switching sessions.");
             }
             self.draft_images.clear();
             self.scroll = None;

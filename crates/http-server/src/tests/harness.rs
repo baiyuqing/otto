@@ -24,6 +24,7 @@ impl std::io::Write for SharedSink {
 #[derive(Default)]
 pub(super) struct HarnessOptions {
     pub(super) script: Script,
+    pub(super) max_tokens: Option<i64>,
     pub(super) fixed_id: Option<String>,
     pub(super) create_error: Option<String>,
     pub(super) open_error: Option<otto_transcript::PiError>,
@@ -159,6 +160,7 @@ impl Harness {
             )));
         }
         builder.shared_mut().config.skills.enabled = options.skills_enabled;
+        builder.shared_mut().config.agent.budget.max_tokens = options.max_tokens;
         if let Some(config_text) = &options.config_text {
             std::fs::write(&builder.shared.config_path, config_text).expect("write config fixture");
         }

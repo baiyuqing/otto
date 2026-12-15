@@ -48,7 +48,7 @@ pub(super) fn composer_banner_lines(app: &App, width: u16, max_rows: u16) -> Vec
         })
         .collect();
     if app.has_prompt_batch() {
-        lines.push(Line::styled("Pending send · Esc to edit", style));
+        lines.push(Line::styled("Submitted · Esc to withdraw", style));
     }
     if app.queued_steer.is_some() {
         lines.push(Line::styled(

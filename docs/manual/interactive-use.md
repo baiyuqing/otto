@@ -441,12 +441,14 @@ capability.
 
 ### TUI behavior
 
-In the idle local TUI, Enter buffers plain-text messages until one second
-passes without another submission. Each new submission restarts the timer,
-with no total time limit. Otto sends the batch in order as one prompt. While
-it is pending, Esc brings the batch back into the composer without losing any
-new draft text. Pending text is not journaled until it is sent. Slash commands,
-image prompts, active-turn input, and attached sessions are not batched.
+In the idle local TUI, Enter saves plain text and shows it in the session
+immediately, without putting it in the input queue. Otto waits one second before
+starting the model turn. Further text submitted within that window joins the
+same prompt without restarting the timer. Press Esc before the turn starts to
+withdraw that prompt and restore it to the composer without losing new draft
+text. A withdrawn prompt no longer appears in session history and is not sent
+to the model. Slash commands, image prompts, active-turn input, and attached
+sessions do not use this undo window.
 
 - Feature panels open over the conversation. `Tab`/`Shift+Tab` change focus,
   arrows navigate, Enter activates, and Esc returns/dismisses without deciding.

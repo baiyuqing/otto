@@ -264,7 +264,7 @@ impl App {
         if old != (self.info.workspace.clone(), self.info.session_id.clone())
             && self.recall_prompt_batch()
         {
-            self.push_system("Unsent messages restored to the draft after switching sessions.");
+            self.push_system("Prompt restored to the draft after switching sessions.");
         }
         if let Some(prompt) = prompt {
             self.actions.push_back(Action::Prompt(prompt));

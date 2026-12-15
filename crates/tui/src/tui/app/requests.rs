@@ -62,6 +62,8 @@ impl App {
                     | backend::Command::SwitchModelThinking { .. }
             )
         ) {
+            // Withdraw while the original session still owns its writer lease.
+            self.recall_prompt_batch();
             self.session_changes.insert((surface, g));
         }
         let ticket = self.ticket(surface, g);

@@ -1,28 +1,16 @@
-//! Quiet window for plain text submitted at the local, idle composer.
+//! Already submitted local text awaiting the first model call.
 
 use super::*;
+use otto_controller::DelayedPrompt;
+use otto_core::model::InputDelivery;
 use tokio::time::Instant;
 
-const QUIET_WINDOW: Duration = Duration::from_secs(1);
+const UNDO_WINDOW: Duration = Duration::from_secs(1);
 
 pub(super) struct PromptBatch {
+    submission: DelayedPrompt,
     text: String,
     deadline: Instant,
-}
-
-impl PromptBatch {
-    fn new(text: String, now: Instant) -> Self {
-        Self {
-            text,
-            deadline: now + QUIET_WINDOW,
-        }
-    }
-
-    fn append(&mut self, text: &str, now: Instant) {
-        self.text.push_str("\n\n");
-        self.text.push_str(text);
-        self.deadline = now + QUIET_WINDOW;
-    }
 }
 
 impl App {
@@ -43,14 +31,50 @@ impl App {
         {
             return false;
         }
+        let info = controller.info();
+        if info.workspace != self.info.workspace || info.session_id != self.info.session_id {
+            self.show_composer_notice("Session changed; input was not submitted. Draft retained.");
+            return true;
+        }
+        let result = if let Some(batch) = &mut self.prompt_batch {
+            let combined = format!("{}\n\n{text}", batch.text);
+            batch
+                .submission
+                .replace_text(&combined)
+                .map(|()| batch.text = combined)
+        } else {
+            controller.prepare_delayed_prompt(text).map(|submission| {
+                self.prompt_batch = Some(PromptBatch {
+                    submission,
+                    text: text.to_owned(),
+                    deadline: now + UNDO_WINDOW,
+                });
+            })
+        };
+        if let Err(error) = result {
+            self.push_system(format!(
+                "Input not submitted; original draft retained. {error}"
+            ));
+            return true;
+        }
+        let batch = self.prompt_batch.as_ref().expect("submission succeeded");
+        let id = &batch.submission.id;
+        if let Some(entry) = self.entries.iter_mut().find(|entry| entry.input_id == *id) {
+            entry.raw.clone_from(&batch.text);
+        } else {
+            self.entries.push(Entry {
+                id: format!("input-{id}"),
+                input_id: id.clone(),
+                kind: Some(EntryKind::User),
+                raw: batch.text.clone(),
+                input_label: format!("[{id}] Submitted · waiting for model"),
+                ..Entry::default()
+            });
+        }
         self.composer.clear_for_submission();
         self.composer_notice = None;
         self.scroll = None;
         self.new_messages = false;
-        match &mut self.prompt_batch {
-            Some(batch) => batch.append(text, now),
-            None => self.prompt_batch = Some(PromptBatch::new(text.to_owned(), now)),
-        }
         true
     }
 
@@ -60,7 +84,7 @@ impl App {
 
     pub(in crate::tui) fn prompt_batch_deadline(&self, controller: &Controller) -> Option<Instant> {
         let batch = self.prompt_batch.as_ref()?;
-        (self.can_batch_prompt() && !self.has_surface() && controller.pending_approval().is_none())
+        (!self.busy() && !self.has_writes() && controller.pending_approval().is_none())
             .then_some(batch.deadline)
     }
 
@@ -75,41 +99,38 @@ impl App {
         let info = controller.info();
         if info.workspace != self.info.workspace || info.session_id != self.info.session_id {
             self.recall_prompt_batch();
-            self.push_system("Unsent messages restored to the draft after switching sessions.");
             return None;
         }
         let batch = self.prompt_batch.take()?;
-        let delivery = otto_core::model::InputDelivery::Direct;
-        let Some(input_id) = self.prepare_local_text(controller, &batch.text, delivery) else {
-            self.restore_batch_text(batch.text);
-            return None;
-        };
         self.composer.remember(&batch.text);
-        self.scroll = None;
-        self.new_messages = false;
         self.awaiting_user_echo = Some(batch.text.clone());
-        self.optimistic_user_echo = Some(batch.text.clone());
         Some(Action::LocalPrompt {
             text: batch.text,
-            input_id,
-            delivery,
+            input_id: batch.submission.id.clone(),
+            delivery: InputDelivery::Direct,
         })
     }
 
-    pub(super) fn recall_prompt_batch(&mut self) -> bool {
+    pub(in crate::tui) fn recall_prompt_batch(&mut self) -> bool {
         let Some(batch) = self.prompt_batch.take() else {
             return false;
         };
-        self.restore_batch_text(batch.text);
-        true
-    }
-
-    fn restore_batch_text(&mut self, mut text: String) {
+        if let Err(error) = batch.submission.withdraw() {
+            let id = &batch.submission.id;
+            self.push_system(format!(
+                "[{id}] Model call stopped, but withdrawal could not be recorded: {error}"
+            ));
+        } else {
+            self.entries
+                .retain(|entry| entry.input_id != batch.submission.id);
+        }
+        let mut text = batch.text;
         if !self.composer.input.is_empty() {
             text.push_str("\n\n");
             text.extend(self.composer.input.iter().copied());
         }
         self.composer.set_input(&text);
+        true
     }
 }
 

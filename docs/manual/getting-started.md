@@ -337,7 +337,7 @@ max_output_bytes = 51200
 # starts, steps are per turn; "0" or 0 disables a limit (see
 # limits.md#turn-budget).
 # [agent.budget]
-# max_tokens = 4200000
+# max_tokens = 0                # no cumulative token limit
 # max_steps = 54
 # max_duration = "40m"
 

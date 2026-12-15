@@ -20,10 +20,10 @@ fn base_file() -> File {
 }
 
 #[test]
-fn the_defaults_are_4_200_000_tokens_54_steps_and_40_minutes() {
+fn the_defaults_are_unlimited_tokens_54_steps_and_40_minutes() {
     let runtime = resolve_with(&base_file()).unwrap();
     assert_eq!(runtime.budget, BudgetPolicy::default());
-    assert_eq!(runtime.budget.max_tokens, Limit::from_count(4_200_000));
+    assert_eq!(runtime.budget.max_tokens, Limit::Unlimited);
     assert_eq!(runtime.budget.max_steps, Limit::from_count(54));
     assert_eq!(runtime.budget.max_duration, Limit::from_count(2_400));
 }

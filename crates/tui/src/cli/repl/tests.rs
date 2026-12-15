@@ -403,14 +403,28 @@ fn scripted_controller(
     provider: Arc<ScriptedProvider>,
     tasks: Arc<Tasks>,
 ) -> Controller {
-    let builder = otto_assembly::fixtures::builder(workspace_root, session_root);
+    scripted_controller_with_token_limit(workspace_root, session_root, provider, tasks, None)
+}
+
+fn scripted_controller_with_token_limit(
+    workspace_root: &Path,
+    session_root: &Path,
+    provider: Arc<ScriptedProvider>,
+    tasks: Arc<Tasks>,
+    max_tokens: Option<i64>,
+) -> Controller {
+    let mut builder = otto_assembly::fixtures::builder(workspace_root, session_root);
+    builder.shared_mut().config.agent.budget.max_tokens = max_tokens;
     let runtime = otto_assembly::fixtures::initial_runtime(&builder);
     let session = builder.create_session(&runtime).expect("session");
     let info = builder.runtime_info(&runtime);
-    let runner = Runner::scripted(
+    let runner = Runner::scripted_with_budget(
         session.clone(),
         provider as Arc<dyn Provider + Send + Sync>,
         tasks,
+        Vec::new(),
+        runtime.budget,
+        None,
     );
     Controller::new(builder, true, session, runner, info)
 }

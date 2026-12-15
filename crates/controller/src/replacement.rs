@@ -160,6 +160,7 @@ impl Controller {
             dynamic_content: true,
             sandbox: None,
             state: Mutex::new(State::new(current)),
+            input_journal_writes: Arc::new(Mutex::new(())),
             close_signal: Condvar::new(),
             close_cancel: CancellationToken::new(),
             notices: Arc::new(notices::Notices::new()),

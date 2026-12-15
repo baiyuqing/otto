@@ -47,8 +47,8 @@ pub use clock::{ManualClock, MonotonicClock, SharedClock, Untimed, untimed};
 pub use holder::Holder;
 pub use session::{SessionBudget, SessionBudgetCell, SkipReport, WakeGate, Withheld};
 
-/// Default for `[agent.budget].max_tokens`: twice the p99 of 150 local turns.
-pub const DEFAULT_MAX_TOKENS: u64 = 4_200_000;
+/// Default for `[agent.budget].max_tokens`: zero means unlimited.
+pub const DEFAULT_MAX_TOKENS: u64 = 0;
 /// Default for `[agent.budget].max_steps`: twice the p99 of 150 local turns.
 pub const DEFAULT_MAX_STEPS: u64 = 54;
 /// Default for `[agent.budget].max_duration` in seconds: twice the p99 of 1,213

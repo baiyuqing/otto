@@ -126,6 +126,7 @@ pub use channel::Channel;
 pub use encrypted_transcripts::{
     ENCRYPTED_RESUME_REQUIRES_KEY, ENCRYPTED_RESUME_TARGET, is_encrypted_transcript,
 };
+pub use input_submissions::{DELAYED_PROMPT_CONTEXT_TYPE, DelayedPrompt, WAITING_FOR_MODEL};
 use otto_assembly::SESSION_OPERATION_UNAVAILABLE;
 use otto_assembly::builder::{Builder, Runner, RuntimeInfo, SharedSession};
 use otto_config_store::sandbox_edit::{self as sandbox_config, SandboxChange};
@@ -386,6 +387,7 @@ pub struct Controller {
     dynamic_content: bool,
     sandbox: Option<Arc<dyn SandboxControl>>,
     state: Mutex<State>,
+    input_journal_writes: Arc<Mutex<()>>,
     close_signal: Condvar,
     /// Cancels pending controller operations during close.
     close_cancel: CancellationToken,
@@ -463,6 +465,7 @@ impl Controller {
             dynamic_content,
             sandbox: None,
             state: Mutex::new(State::new(Current::build(session, Arc::new(runner), info))),
+            input_journal_writes: Arc::new(Mutex::new(())),
             close_signal: Condvar::new(),
             close_cancel: CancellationToken::new(),
             notices: Arc::new(notices::Notices::new()),

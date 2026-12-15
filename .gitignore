@@ -7,23 +7,8 @@
 # Older local probe builds can contain signed bundles and profiles; keep ignoring them.
 /build-encrypted-sessions/
 .DS_Store
-# Keep machine-local state out of Git; only bundled skills are source files.
+# Keep local Otto state out of Git. Bundled skill sources live in assets/skills/.
 .otto/
-!/.otto/
-/.otto/*
-!/.otto/skills/
-/.otto/skills/*
-!/.otto/skills/sandbox-setup/
-/.otto/skills/sandbox-setup/*
-!/.otto/skills/sandbox-setup/SKILL.md
-!/.otto/skills/rust-best-practices/
-!/.otto/skills/rust-best-practices/**
-!/.otto/skills/rex/
-/.otto/skills/rex/*
-!/.otto/skills/rex/SKILL.md
-!/.otto/skills/agent-message/
-/.otto/skills/agent-message/*
-!/.otto/skills/agent-message/SKILL.md
 *.test
 
 # Rust build artifacts.

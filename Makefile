@@ -24,15 +24,15 @@ install: build connect-build ## install Otto, otto-connect and bundled skills
 	install -m 0755 ./$(BINARY) "$(INSTALL_DIR)/$(BINARY)"
 	install -m 0755 target/otto-connect "$(INSTALL_DIR)/otto-connect"
 	install -d "$(SKILLS_INSTALL_DIR)/sandbox-setup"
-	install -m 0644 .otto/skills/sandbox-setup/SKILL.md "$(SKILLS_INSTALL_DIR)/sandbox-setup/SKILL.md"
+	install -m 0644 assets/skills/sandbox-setup/SKILL.md "$(SKILLS_INSTALL_DIR)/sandbox-setup/SKILL.md"
 	install -d "$(SKILLS_INSTALL_DIR)/rust-best-practices/references"
-	install -m 0644 .otto/skills/rust-best-practices/SKILL.md "$(SKILLS_INSTALL_DIR)/rust-best-practices/SKILL.md"
-	install -m 0644 .otto/skills/rust-best-practices/LICENSE "$(SKILLS_INSTALL_DIR)/rust-best-practices/LICENSE"
-	install -m 0644 .otto/skills/rust-best-practices/references/sources.md "$(SKILLS_INSTALL_DIR)/rust-best-practices/references/sources.md"
+	install -m 0644 assets/skills/rust-best-practices/SKILL.md "$(SKILLS_INSTALL_DIR)/rust-best-practices/SKILL.md"
+	install -m 0644 assets/skills/rust-best-practices/LICENSE "$(SKILLS_INSTALL_DIR)/rust-best-practices/LICENSE"
+	install -m 0644 assets/skills/rust-best-practices/references/sources.md "$(SKILLS_INSTALL_DIR)/rust-best-practices/references/sources.md"
 	install -d "$(SKILLS_INSTALL_DIR)/rex"
-	install -m 0644 .otto/skills/rex/SKILL.md "$(SKILLS_INSTALL_DIR)/rex/SKILL.md"
+	install -m 0644 assets/skills/rex/SKILL.md "$(SKILLS_INSTALL_DIR)/rex/SKILL.md"
 	install -d "$(SKILLS_INSTALL_DIR)/agent-message"
-	install -m 0644 .otto/skills/agent-message/SKILL.md "$(SKILLS_INSTALL_DIR)/agent-message/SKILL.md"
+	install -m 0644 assets/skills/agent-message/SKILL.md "$(SKILLS_INSTALL_DIR)/agent-message/SKILL.md"
 
 setup-git-hooks: ## install the pre-commit hook (Gitleaks, code limits) for this clone and its worktrees
 	@command -v gitleaks >/dev/null || { echo "Install gitleaks first (macOS: brew install gitleaks)"; exit 1; }

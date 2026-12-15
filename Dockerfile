@@ -29,7 +29,7 @@ RUN apt-get update \
     && install -d -o otto -g otto -m 0700 /home/otto/.otto \
     && install -d -o otto -g otto /workspace
 COPY --from=build /out/otto /usr/local/bin/otto
-COPY --chown=otto:otto .otto/skills/sandbox-setup /home/otto/.otto/skills/sandbox-setup
+COPY --chown=otto:otto assets/skills/sandbox-setup /home/otto/.otto/skills/sandbox-setup
 ENV HOME=/home/otto
 USER otto
 WORKDIR /workspace

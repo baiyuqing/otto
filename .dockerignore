@@ -14,10 +14,10 @@
 !testdata/server/openapi.yaml
 !testdata/sandbox
 !testdata/sandbox/profile_v1.sb
-!.otto
-!.otto/skills
-!.otto/skills/sandbox-setup
-!.otto/skills/sandbox-setup/**
+!assets
+!assets/skills
+!assets/skills/sandbox-setup
+!assets/skills/sandbox-setup/**
 **/.git
 .worktree
 .worktrees

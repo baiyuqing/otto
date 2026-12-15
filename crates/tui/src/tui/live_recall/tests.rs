@@ -10,18 +10,21 @@ fn recall(message_id: &str, outcome: RecallOutcome) -> LiveRecall {
 #[test]
 fn recall_outcomes_are_distinct_and_a_result_shows_its_count() {
     for (outcome, expected) in [
-        (RecallOutcome::NotRun, "Recall not run"),
-        (RecallOutcome::Failed, "Recall failed"),
-        (RecallOutcome::Returned(0), "No memories returned"),
-        (RecallOutcome::Returned(2), "Returned (2)"),
+        (RecallOutcome::NotRun, "Lookup skipped"),
+        (RecallOutcome::Failed, "Lookup failed"),
+        (RecallOutcome::Returned(0), "No memories found"),
+        (RecallOutcome::Returned(1), "Plugin returned 1 memory"),
+        (RecallOutcome::Returned(2), "Plugin returned 2 memories"),
     ] {
+        let has_memories = matches!(&outcome, RecallOutcome::Returned(count) if *count > 0);
         let rendered = lines(&recall("user", outcome), 90)
             .iter()
             .map(ToString::to_string)
             .collect::<Vec<_>>()
             .join("\n");
-        assert!(rendered.contains("Memory recall (not proof of send)"));
+        assert!(rendered.contains("Memory lookup"));
         assert!(rendered.contains(expected), "{rendered}");
+        assert_eq!(rendered.contains("/context → Last sent"), has_memories);
     }
 }
 

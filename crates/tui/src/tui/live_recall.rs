@@ -35,13 +35,17 @@ pub(super) fn retain(entries: &mut Vec<Entry>, previous: &[Entry]) {
 }
 
 pub(super) fn lines(recall: &LiveRecall, width: usize) -> Vec<Line<'static>> {
-    let mut rows = vec![Line::from("Memory recall (not proof of send)")];
+    let mut rows = vec![Line::from("Memory lookup")];
     match &recall.outcome {
-        RecallOutcome::NotRun => rows.push(Line::from("Recall not run")),
-        RecallOutcome::Failed => rows.push(Line::from("Recall failed")),
-        RecallOutcome::Returned(0) => rows.push(Line::from("No memories returned")),
+        RecallOutcome::NotRun => rows.push(Line::from("Lookup skipped")),
+        RecallOutcome::Failed => rows.push(Line::from("Lookup failed")),
+        RecallOutcome::Returned(0) => rows.push(Line::from("No memories found")),
         RecallOutcome::Returned(count) => {
-            rows.push(Line::from(format!("Returned ({count})")));
+            let noun = if *count == 1 { "memory" } else { "memories" };
+            rows.push(Line::from(format!("Plugin returned {count} {noun}")));
+            rows.push(Line::from(
+                "See /context → Last sent to check what was sent to the model.",
+            ));
         }
     }
     gutter::block(

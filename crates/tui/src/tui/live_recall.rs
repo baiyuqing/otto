@@ -10,7 +10,8 @@ use super::{entries::Entry, gutter};
 
 pub(super) fn apply(entries: &mut Vec<Entry>, recall: LiveRecall) {
     let id = format!("live-recall:{}", recall.message_id);
-    if entries.iter().any(|entry| entry.id == id) {
+    if let Some(entry) = entries.iter_mut().find(|entry| entry.id == id) {
+        entry.recall = Some(recall);
         return;
     }
     entries.push(Entry {
@@ -18,6 +19,13 @@ pub(super) fn apply(entries: &mut Vec<Entry>, recall: LiveRecall) {
         recall: Some(recall),
         ..Entry::default()
     });
+}
+
+// A canceled or failed turn may never publish its final report.
+pub(super) fn finish_pending(entries: &mut [Entry]) {
+    for recall in entries.iter_mut().filter_map(|entry| entry.recall.as_mut()) {
+        recall.finished = true;
+    }
 }
 
 /// Keep already displayed projections on a same-session refresh, anchored by
@@ -43,9 +51,21 @@ pub(super) fn lines(recall: &LiveRecall, width: usize) -> Vec<Line<'static>> {
         RecallOutcome::Returned(count) => {
             let noun = if *count == 1 { "memory" } else { "memories" };
             rows.push(Line::from(format!("Plugin returned {count} {noun}")));
-            rows.push(Line::from(
-                "See /context → Last sent to check what was sent to the model.",
-            ));
+            for record in &recall.records {
+                let status = match record.used {
+                    Some(true) => "Used (assistant reported)",
+                    Some(false) => "Not used (assistant reported)",
+                    None if recall.finished => "Not reported",
+                    None => "Awaiting report",
+                };
+                let id = super::layout::escape_single_line_text(&record.id);
+                rows.push(Line::from(format!("  {id} · {status}")));
+            }
+            if recall.records.is_empty() {
+                rows.push(Line::from(
+                    "See /context → Last sent to check what was sent to the model.",
+                ));
+            }
         }
     }
     gutter::block(

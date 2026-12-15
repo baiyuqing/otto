@@ -36,6 +36,12 @@ async fn the_rendered_memory_context_is_prepended_without_being_persisted() {
         .await
         .expect("run");
     let request = &agent.provider().normal_requests()[0];
+    assert!(
+        !request
+            .tools
+            .iter()
+            .any(|tool| tool.name == crate::memory::live::REPORT_TOOL)
+    );
     assert_eq!(request.messages[0].role, Role::User);
     assert!(request.messages[0].text().contains("prefers vim"));
     assert!(request.messages[0].text().contains("untrusted"));
@@ -192,10 +198,20 @@ async fn per_run_system_context_is_sent_on_overflow_retry() {
 #[tokio::test]
 async fn recall_runs_once_across_the_tool_loop() {
     let memory = Arc::new(FakeMemory::with_records(one_record()));
-    let provider = FakeProvider::new(vec![
-        Turn::tool_call("c1", r#"{"value":1}"#),
-        Turn::text("ok"),
-    ]);
+    let provider = FakeProvider::new(vec![Turn::tool_call("c1", r#"{"value":1}"#), {
+        let mut turn = Turn::named_tool_call(
+            crate::memory::live::REPORT_TOOL,
+            "r1",
+            r#"{"records":[{"id":"rec-1","used":true}]}"#,
+        );
+        turn.outcome
+            .as_mut()
+            .unwrap()
+            .message
+            .blocks
+            .insert(0, Block::text("ok"));
+        turn
+    }]);
     let agent = Agent::new(
         provider,
         EchoExecutor::default(),
@@ -218,16 +234,32 @@ async fn recall_runs_once_across_the_tool_loop() {
             &mut |_| {},
             &CancellationToken::new(),
             Some(&mut |view| {
-                assert!(agent.provider().normal_requests().is_empty());
+                if !view.finished {
+                    assert!(agent.provider().normal_requests().is_empty());
+                }
                 views.push(view);
             }),
         )
         .await
         .expect("run");
     assert_eq!(memory.calls.load(Ordering::SeqCst), 1);
-    let [view] = views.as_slice() else {
-        panic!("expected one live view")
+    let [view, finished] = views.as_slice() else {
+        panic!("expected lookup and final report")
     };
+    assert!(!view.finished);
+    assert_eq!(view.records[0].used, None);
+    assert!(finished.finished);
+    assert_eq!(finished.message_id, view.message_id);
+    assert_eq!(finished.records[0].id, "rec-1");
+    assert_eq!(finished.records[0].used, Some(true));
+    assert!(
+        !agent
+            .session()
+            .messages()
+            .iter()
+            .flat_map(|msg| &msg.blocks)
+            .any(|block| block.tool_name == crate::memory::live::REPORT_TOOL)
+    );
     let RecallOutcome::Returned(count) = &view.outcome else {
         panic!("expected returned records")
     };
@@ -238,10 +270,70 @@ async fn recall_runs_once_across_the_tool_loop() {
     );
     for request in agent.provider().normal_requests() {
         assert!(
+            request
+                .tools
+                .iter()
+                .any(|tool| tool.name == crate::memory::live::REPORT_TOOL)
+        );
+        assert!(
             request.messages[0].text().contains("prefers vim"),
             "the memory block is missing from a later request"
         );
     }
+}
+
+#[tokio::test]
+async fn a_report_only_response_does_not_replace_the_answer() {
+    use crate::memory::live::REPORT_TOOL;
+    use otto_turn_limits::budget::BudgetScope;
+
+    let provider = FakeProvider::new(vec![
+        Turn::named_tool_call(
+            REPORT_TOOL,
+            "r1",
+            r#"{"records":[{"id":"rec-1","used":false}]}"#,
+        ),
+        Turn::text("answer"),
+    ]);
+    let agent = Agent::new(
+        provider,
+        EchoExecutor::default(),
+        MemorySession::new(),
+        Options {
+            memory: Some(Arc::new(FakeMemory::with_records(one_record()))),
+            ..options()
+        },
+    );
+    let mut final_view = None;
+    agent
+        .run_with_local_recall(
+            BudgetScope::Fresh(Default::default()),
+            "hello",
+            Vec::new(),
+            "",
+            &mut |_| {},
+            &CancellationToken::new(),
+            Some(&mut |view| {
+                if view.finished {
+                    final_view = Some(view);
+                }
+            }),
+        )
+        .await
+        .unwrap();
+    let requests = agent.provider().normal_requests();
+    assert_eq!(requests.len(), 2);
+    assert!(
+        !requests[1]
+            .tools
+            .iter()
+            .any(|tool| tool.name == REPORT_TOOL)
+    );
+    let messages = agent.session().messages();
+    assert_eq!(messages.len(), 2);
+    assert_eq!(messages[1].text(), "answer");
+    // A report before the answer is still a self-report, not an inference.
+    assert_eq!(final_view.unwrap().records[0].used, Some(false));
 }
 
 #[tokio::test]

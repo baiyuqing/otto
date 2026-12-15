@@ -4,6 +4,8 @@ fn recall(message_id: &str, outcome: RecallOutcome) -> LiveRecall {
     LiveRecall {
         message_id: message_id.into(),
         outcome,
+        records: Vec::new(),
+        finished: false,
     }
 }
 
@@ -26,6 +28,39 @@ fn recall_outcomes_are_distinct_and_a_result_shows_its_count() {
         assert!(rendered.contains(expected), "{rendered}");
         assert_eq!(rendered.contains("/context → Last sent"), has_memories);
     }
+}
+
+#[test]
+fn final_report_updates_the_same_row_and_distinguishes_missing_decisions() {
+    use otto_agent::memory::live::MemoryUse;
+
+    let mut lookup = recall("user", RecallOutcome::Returned(3));
+    lookup.records = ["a", "b", "c"]
+        .map(|id| MemoryUse {
+            id: id.into(),
+            used: None,
+        })
+        .into();
+    let mut entries = Vec::new();
+    apply(&mut entries, lookup.clone());
+    finish_pending(&mut entries);
+    let render = |entry: &Entry| {
+        lines(entry.recall.as_ref().unwrap(), 90)
+            .iter()
+            .map(ToString::to_string)
+            .collect::<Vec<_>>()
+            .join("\n")
+    };
+    assert!(render(&entries[0]).contains("a · Not reported"));
+    lookup.finished = true;
+    lookup.records[0].used = Some(true);
+    lookup.records[1].used = Some(false);
+    apply(&mut entries, lookup);
+    assert_eq!(entries.len(), 1);
+    let text = render(&entries[0]);
+    assert!(text.contains("a · Used (assistant reported)"));
+    assert!(text.contains("b · Not used (assistant reported)"));
+    assert!(text.contains("c · Not reported"));
 }
 
 #[test]

@@ -260,15 +260,14 @@ Recall is not a complete inventory of what the plugin holds.
 
 ### See recall as it happens
 
-In local terminal chat, send an ordinary message. As soon as automatic recall
-finishes, **Memory recall** shows how many records it returned, before the
-assistant's reply. An empty result, a failed lookup and recall not running are
-different states. Use `/context` to inspect the memory message of the last
-sent request, including retraction notices, and repository instructions such
-as `AGENTS.md`, which are not memory records.
-No command or configuration switch is needed. These are recall results, not
-proof that the provider received a record or that the assistant followed it.
-The live display is local and is not replayed from session history.
+In local terminal chat, **Memory lookup** shows the number of records returned
+and their IDs, not their contents. At the end of the turn it shows **Used** or
+**Not used** for each record the assistant reported on. These are self-reports
+about what influenced the assistant's answer or actions, not independent
+verification. If there was no report for an ID, the status is **Not reported**.
+Use `/context` → **Last sent** to see the separate question of what went into
+an actual model request. The live status is local and is not replayed from
+session history.
 
 ### Local command history
 

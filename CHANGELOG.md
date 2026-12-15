@@ -6,6 +6,9 @@ See the [user manual](docs/user-manual.md) for current behavior and the
 
 ## Unreleased
 
+- Local TUI memory lookup shows which recalled records the assistant reports
+  using or not using, without treating missing reports as non-use.
+
 - The cumulative turn token budget is unlimited by default. Explicit
   `[agent.budget].max_tokens` values still apply; the model-call and active-time
   defaults are unchanged.

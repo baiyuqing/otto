@@ -1,6 +1,6 @@
 //! `Agent` entry points and the body of one admitted turn.
 
-use super::memory::live::{LiveRecall, RecallOutcome, RecallSink};
+use super::memory::live::{RecallOutcome, RecallSink};
 use super::step_control::StepControl;
 use super::*;
 use otto_core::budget::HolderHandle;
@@ -467,7 +467,7 @@ impl<P: Provider, T: ToolExecutor, S: Session> Agent<P, T, S> {
         input_id: Option<String>,
         input_provenance: Option<otto_core::model::InputProvenance>,
         holder: &HolderHandle,
-        local_recall: Option<RecallSink<'_>>,
+        mut local_recall: Option<RecallSink<'_>>,
     ) -> Result<(), AgentError> {
         let text = trim_go_space(user_text);
         let steering = self.options.steering.begin_turn(turn.0, turn.1);
@@ -604,11 +604,8 @@ impl<P: Provider, T: ToolExecutor, S: Session> Agent<P, T, S> {
                     None,
                 );
             }
-            if let (Some(sink), Some(message_id)) = (local_recall, recall_message) {
-                sink(LiveRecall {
-                    message_id,
-                    outcome: recall,
-                });
+            if let (Some(sink), Some(message_id)) = (local_recall.as_deref_mut(), recall_message) {
+                self.publish_live_recall(&mut state, message_id, recall, sink);
             }
             if !followup
                 && let Err(source) = self
@@ -646,6 +643,7 @@ impl<P: Provider, T: ToolExecutor, S: Session> Agent<P, T, S> {
             state.batch_has_errors = false;
             let step = StepControl::new(control, holder.clone());
             steering.arm(step.cancellation_token());
+            let report_already_suppressed = state.memory_report_only;
             let provider_step = self
                 .dispatch_normal_provider_step(emit, &mut state, &system_context, &step)
                 .await;
@@ -692,7 +690,8 @@ impl<P: Provider, T: ToolExecutor, S: Session> Agent<P, T, S> {
                 .filter(|block| block.block_type == BlockType::ToolCall)
                 .cloned()
                 .collect();
-            if let Err(source) = self.append_message(assistant).await {
+            let report_only = state.memory_report_only && !report_already_suppressed;
+            if !report_only && let Err(source) = self.append_message(assistant).await {
                 return Err(self.fail(
                     emit,
                     AgentError::Persist {
@@ -738,7 +737,7 @@ impl<P: Provider, T: ToolExecutor, S: Session> Agent<P, T, S> {
             // An interrupted batch always delivers its guidance with the event
             // below instead of ending or yielding the turn.
             let batch_interrupted = had_tool_call && step.interrupted();
-            if !had_tool_call
+            if (!had_tool_call && !report_only)
                 || (state.yield_after_batch
                     && !state.batch_has_errors
                     && !replan
@@ -774,6 +773,7 @@ impl<P: Provider, T: ToolExecutor, S: Session> Agent<P, T, S> {
                     }
                     continue;
                 }
+                state.finish_live_recall(local_recall, &self.redactor);
                 emit(Event::AgentFinished);
                 return Ok(());
             }

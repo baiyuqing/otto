@@ -64,6 +64,10 @@ pub fn idle_cache_expired(last_response: Option<DateTime<Utc>>, now: DateTime<Ut
 pub struct RunDispatchState {
     /// Whether the proactive compaction attempt has been spent this turn.
     pub proactive_attempted: bool,
+    pub(crate) live_recall: Option<super::memory::live::LiveRecall>,
+    pub(crate) memory_use_reports: std::collections::BTreeMap<String, bool>,
+    /// If the model gave only a report, recover the answer without offering the report again.
+    pub(crate) memory_report_only: bool,
     /// The rendered memory block, prepended to every request of this turn.
     pub memory_context: String,
     /// The ids of the records `memory_context` renders.
@@ -92,6 +96,24 @@ pub struct RunDispatchState {
     pub batch_has_errors: bool,
     pub tool_call_limit_hit: Option<usize>,
     pub goal_correction: super::goals::GoalCorrection,
+}
+
+impl RunDispatchState {
+    pub(super) fn finish_live_recall(
+        &mut self,
+        sink: Option<super::memory::live::RecallSink<'_>>,
+        redactor: &otto_redact::redactor::Redactor,
+    ) {
+        if let (Some(mut view), Some(sink)) = (self.live_recall.take(), sink)
+            && !view.records.is_empty()
+        {
+            view.finished = true;
+            for record in &mut view.records {
+                record.used = self.memory_use_reports.get(&record.id).copied();
+            }
+            sink(view.for_display(redactor));
+        }
+    }
 }
 
 /// Builds the error an automatic dispatch path gives up with, dropping causes

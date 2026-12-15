@@ -369,13 +369,14 @@ impl<P: Provider, T: ToolExecutor, S: Session> Agent<P, T, S> {
     pub(super) async fn complete_normal_provider_attempt(
         &self,
         built: OrdinaryRequest,
-        state: &RunDispatchState,
+        state: &mut RunDispatchState,
         emit: EventSink<'_>,
         control: &dyn OperationControl,
     ) -> Result<Response, AttemptFailure> {
         let OrdinaryRequest {
             request,
             memory_index,
+            memory_report_offered,
             ..
         } = built;
         let original_memory = memory_index
@@ -426,7 +427,7 @@ impl<P: Provider, T: ToolExecutor, S: Session> Agent<P, T, S> {
         let started = (self.options.now)();
         let mut tracker = provider_call::CallTracker::new(started);
         let now = &self.options.now;
-        let outcome = {
+        let (mut outcome, memory) = {
             let mut on_stream = |event: StreamEvent| {
                 diagnostic.stream(&event);
                 tracker.observe(&event, now(), redactor);
@@ -489,15 +490,29 @@ impl<P: Provider, T: ToolExecutor, S: Session> Agent<P, T, S> {
                 }
             }
             self.record_sent_request(&guarded_request, memory, started.timestamp_millis());
-            self.provider
+            let outcome = self
+                .provider
                 .complete_observed(
                     &guarded_request,
                     &mut on_stream,
                     control,
                     diagnostic.observer(),
                 )
-                .await
+                .await;
+            (outcome, memory)
         };
+        if memory_report_offered && let Ok(response) = &mut outcome.result {
+            let eligible = if memory.index().is_some() {
+                &state.memory_record_ids[..]
+            } else {
+                &[]
+            };
+            state.memory_report_only = memory::live::take_reports(
+                &mut response.message,
+                eligible,
+                &mut state.memory_use_reports,
+            );
+        }
         diagnostic.provider_finished(&outcome);
         if let Ok(response) = &outcome.result {
             self.charge_budget(response.message.usage);

@@ -52,7 +52,7 @@ fn drive_turn_with_recall<B: Backend, T, E>(
     backend: &app::Backend<'_>,
     future: impl Future<Output = Result<T, E>>,
     mut apply: impl FnMut(&mut App, &WireEvent),
-    mut recall: Option<tokio::sync::oneshot::Receiver<LiveRecall>>,
+    mut recall: Option<mpsc::UnboundedReceiver<LiveRecall>>,
 ) -> impl Future<Output = Result<T, E>> {
     // Allocate before constructing the driver future: otherwise the controller's
     // large future is embedded in every enclosing TUI future, including restored
@@ -69,15 +69,18 @@ fn drive_turn_with_recall<B: Backend, T, E>(
                 result=&mut future=>{
                     apply_ready_recall(app, terminal, &mut recall);
                     while let Ok(event)=events.try_recv(){apply(app,&event);}
+                    if recall.is_some() {
+                        live_recall::finish_pending(&mut app.entries);
+                    }
                     let _ = super::redraw(terminal, app);
                     return result;
                 }
                 outcome=receive_recall(&mut recall)=>{
-                    recall = None;
-                    if let Ok(outcome) = outcome {
+                    if let Some(outcome) = outcome {
                         live_recall::apply(&mut app.entries, outcome);
                         frame_gate::Redraw::Immediate
                     } else {
+                        recall = None;
                         frame_gate::Redraw::None
                     }
                 }
@@ -134,10 +137,10 @@ fn drive_turn_with_recall<B: Backend, T, E>(
 }
 
 async fn receive_recall(
-    receiver: &mut Option<tokio::sync::oneshot::Receiver<LiveRecall>>,
-) -> Result<LiveRecall, tokio::sync::oneshot::error::RecvError> {
+    receiver: &mut Option<mpsc::UnboundedReceiver<LiveRecall>>,
+) -> Option<LiveRecall> {
     match receiver {
-        Some(receiver) => receiver.await,
+        Some(receiver) => receiver.recv().await,
         None => std::future::pending().await,
     }
 }
@@ -147,14 +150,13 @@ async fn receive_recall(
 fn apply_ready_recall<B: Backend>(
     app: &mut App,
     terminal: &mut Terminal<B>,
-    receiver: &mut Option<tokio::sync::oneshot::Receiver<LiveRecall>>,
+    receiver: &mut Option<mpsc::UnboundedReceiver<LiveRecall>>,
 ) {
-    if let Some(channel) = receiver
-        && let Ok(recall) = channel.try_recv()
-    {
-        *receiver = None;
-        live_recall::apply(&mut app.entries, recall);
-        let _ = super::redraw(terminal, app);
+    if let Some(channel) = receiver {
+        while let Ok(recall) = channel.try_recv() {
+            live_recall::apply(&mut app.entries, recall);
+            let _ = super::redraw(terminal, app);
+        }
     }
 }
 
@@ -318,12 +320,9 @@ pub(super) async fn run_turn<B: Backend>(
         let mut sink = |event: Event| {
             let _ = events.send(wire_frame(&event));
         };
-        let (send_recall, recv_recall) = tokio::sync::oneshot::channel();
-        let mut send_recall = Some(send_recall);
+        let (send_recall, recv_recall) = mpsc::unbounded_channel();
         let mut recall = |outcome| {
-            if let Some(sender) = send_recall.take() {
-                let _ = sender.send(outcome);
-            }
+            let _ = send_recall.send(outcome);
         };
         drive_turn_with_recall(
             app,

@@ -80,6 +80,30 @@ impl<P: Provider, T: ToolExecutor, S: Session> Agent<P, T, S> {
         .await
     }
 
+    pub(super) fn publish_live_recall(
+        &self,
+        state: &mut RunDispatchState,
+        message_id: String,
+        outcome: RecallOutcome,
+        sink: RecallSink<'_>,
+    ) {
+        use super::memory::live::{LiveRecall, MemoryUse};
+        let records = state
+            .memory_record_ids
+            .iter()
+            .cloned()
+            .map(|id| MemoryUse { id, used: None })
+            .collect();
+        let view = LiveRecall {
+            message_id,
+            outcome,
+            records,
+            finished: false,
+        };
+        sink(view.for_display(&self.redactor));
+        state.live_recall = Some(view);
+    }
+
     pub(super) fn memory_sample(
         &self,
         stage: super::memory::MemoryStage,

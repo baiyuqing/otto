@@ -8,6 +8,7 @@ pub(super) struct OrdinaryRequest {
     /// The slot assigned at insertion, carried out of band through the hook
     /// and guard. Neither inserts, removes, nor reorders messages.
     pub(super) memory_index: Option<usize>,
+    pub(super) memory_report_offered: bool,
 }
 
 impl<P: Provider, T: ToolExecutor, S: Session> Agent<P, T, S> {
@@ -77,7 +78,20 @@ impl<P: Provider, T: ToolExecutor, S: Session> Agent<P, T, S> {
             );
             Some(insertion)
         };
-        let tools = self.tools.definitions();
+        let mut tools = self.tools.definitions();
+        let memory_report_offered = state
+            .live_recall
+            .as_ref()
+            .is_some_and(|recall| !recall.records.is_empty())
+            && memory_index.is_some()
+            && !state.memory_report_only
+            && !state.memory_record_ids.is_empty()
+            && !tools
+                .iter()
+                .any(|tool| tool.name == memory::live::REPORT_TOOL);
+        if memory_report_offered {
+            tools.push(memory::live::report_tool());
+        }
         let goals_enabled = tools.iter().any(|tool| tool.name == "manage_goal");
         if let Some(context) = self.goal_context(state.goal_correction.is_queued(), goals_enabled) {
             // The snapshot is rebuilt for every request and moves behind each
@@ -117,6 +131,7 @@ impl<P: Provider, T: ToolExecutor, S: Session> Agent<P, T, S> {
             request,
             estimate,
             memory_index,
+            memory_report_offered,
         }
     }
 }

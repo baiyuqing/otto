@@ -1,6 +1,6 @@
 # otto
 
-[Documentation](docs/README.md) · [Changelog](CHANGELOG.md)
+[First conversation](docs/quickstart.md) · [Cookbook](docs/cookbook.md) · [Documentation](docs/README.md) · [Changelog](CHANGELOG.md)
 
 Otto is a personal AI agent I built for fun. I use it to try things out, like
 resuming a session or having the agent ask before running a command.

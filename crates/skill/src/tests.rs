@@ -395,10 +395,11 @@ fn the_workspace_root_is_searched_after_the_home_root() {
 /// a rejected `SKILL.md` would be installed and then skipped at startup.
 #[test]
 fn bundled_skills_pass_discovery() {
-    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../.otto/skills");
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets/skills");
     let (catalog, warnings) = Catalog::discover(&[root]);
     for name in [
         "agent-message",
+        "otto-guide",
         "rex",
         "rust-best-practices",
         "sandbox-setup",

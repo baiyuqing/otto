@@ -1,0 +1,7 @@
+# Prefer `otto setup`. For manual setup, replace both MODEL_IDs with the
+# same model available to your account, then sign in with `otto login`.
+default_model = "chatgpt/MODEL_ID"
+
+[providers.chatgpt]
+type = "chatgpt"
+models."MODEL_ID" = {}

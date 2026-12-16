@@ -2,7 +2,8 @@
 
 | Goal | Start here |
 | --- | --- |
-| Install and try Otto | [README](../README.md) |
+| Install and try Otto | [Installation](../README.md#install-from-source) · [First conversation](quickstart.md) |
+| Solve an everyday task | [Cookbook](cookbook.md) |
 | Use and configure Otto | [User manual](user-manual.md) |
 | Inspect session logs | [Session JSONL reference](manual/sessions.md#session-jsonl-reference) |
 | Find code and understand crate boundaries | [Code organization](code-organization.md) |

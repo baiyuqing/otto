@@ -6,6 +6,10 @@ See the [user manual](docs/user-manual.md) for current behavior and the
 
 ## Unreleased
 
+- `make install` and the Docker image include `otto-guide` for questions about
+  setup, commands and configuration. Start with the [quickstart](docs/quickstart.md)
+  or [cookbook](docs/cookbook.md).
+
 - Local TUI memory lookup shows which recalled records the assistant reports
   using or not using, without treating missing reports as non-use.
 

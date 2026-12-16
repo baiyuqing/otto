@@ -2,6 +2,11 @@
 
 [Documentation index](../README.md) · Next: [Interactive use](interactive-use.md)
 
+New here? Follow [your first conversation](../quickstart.md). You only need
+one model and its authentication. The [minimal ChatGPT example](../../examples/config/minimal.toml)
+shows the file shape; `otto setup` writes it for you. Project overrides,
+plugins and remote services are optional.
+
 ## Prerequisites
 
 Install the toolchains pinned in `rust-toolchain.toml` and

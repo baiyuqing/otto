@@ -8,6 +8,12 @@
 !crates/**
 !docs
 !docs/user-manual.md
+!docs/manual
+!docs/manual/getting-started.md
+!docs/manual/slash-commands.md
+!docs/manual/troubleshooting.md
+!assets/skills/otto-guide
+!assets/skills/otto-guide/SKILL.md
 !scripts
 !testdata
 !testdata/server

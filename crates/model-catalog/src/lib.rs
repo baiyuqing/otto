@@ -18,7 +18,6 @@ enum ModelFamily {
     Gpt4o4096,
     OSeries,
     ClaudeMillion128,
-    ClaudeMillion64,
     Claude200K64,
     Claude200K32,
     Claude200K8192,
@@ -170,15 +169,18 @@ fn openai_alias_family(model: &str) -> Option<ModelFamily> {
 fn anthropic_alias_family(model: &str) -> Option<ModelFamily> {
     use ModelFamily::*;
     Some(match model {
-        "claude-fable-5-1" | "claude-opus-5-5" | "claude-sonnet-5-5" | "claude-haiku-5-5"
-        | "claude-fable-5" | "claude-opus-5" | "claude-sonnet-5" => ClaudeMillion128,
+        "claude-fable-5-2" | "claude-fable-5-1" | "claude-opus-5-5" | "claude-sonnet-5-5"
+        | "claude-haiku-5-5" | "claude-fable-5" | "claude-opus-5" | "claude-sonnet-5" => {
+            ClaudeMillion128
+        }
+        "claude-mythos-5-2" | "claude-mythos-5-1" | "claude-mythos-5" => ClaudeMillion128,
         "claude-opus-4-8" | "claude-opus-4.8" => ClaudeMillion128,
         "claude-opus-4-7" | "claude-opus-4.7" => ClaudeMillion128,
         "claude-opus-4-6" | "claude-opus-4.6" => ClaudeMillion128,
         "claude-opus-4-5" | "claude-opus-4.5" => Claude200K64,
         "claude-opus-4-1" | "claude-opus-4.1" | "claude-opus-4" => Claude200K32,
         "claude-sonnet-4-6" | "claude-sonnet-4.6" => ClaudeMillion128,
-        "claude-sonnet-4-5" | "claude-sonnet-4.5" => ClaudeMillion64,
+        "claude-sonnet-4-5" | "claude-sonnet-4.5" => Claude200K64,
         "claude-sonnet-4" => Claude200K64,
         "claude-3-7-sonnet" | "claude-3.7-sonnet" => Claude200K64,
         "claude-3-5-sonnet" | "claude-3.5-sonnet" => Claude200K8192,
@@ -226,13 +228,6 @@ fn limits_for_family(family: ModelFamily) -> ModelLimits {
             1_000_000,
             1_000_000,
             128_000,
-            ANTHROPIC_MODEL_SOURCE_URL,
-        ),
-        ClaudeMillion64 => known(
-            1_000_000,
-            1_000_000,
-            1_000_000,
-            64_000,
             ANTHROPIC_MODEL_SOURCE_URL,
         ),
         Claude200K64 => known(
@@ -341,6 +336,15 @@ mod tests {
             known_case("o3-pro", 200_000, 200_000, 200_000, 100_000),
             known_case("o4-mini", 200_000, 200_000, 200_000, 100_000),
             known_case("claude-fable-5", 1_000_000, 1_000_000, 1_000_000, 128_000),
+            known_case("claude-fable-5-2", 1_000_000, 1_000_000, 1_000_000, 128_000),
+            known_case(
+                "claude-mythos-5-2",
+                1_000_000,
+                1_000_000,
+                1_000_000,
+                128_000,
+            ),
+            known_case("claude-mythos-5", 1_000_000, 1_000_000, 1_000_000, 128_000),
             known_case("claude-opus-5", 1_000_000, 1_000_000, 1_000_000, 128_000),
             known_case("claude-sonnet-5", 1_000_000, 1_000_000, 1_000_000, 128_000),
             known_case("claude-opus-4-8", 1_000_000, 1_000_000, 1_000_000, 128_000),
@@ -363,8 +367,8 @@ mod tests {
                 1_000_000,
                 128_000,
             ),
-            known_case("claude-sonnet-4-5", 1_000_000, 1_000_000, 1_000_000, 64_000),
-            known_case("claude-sonnet-4.5", 1_000_000, 1_000_000, 1_000_000, 64_000),
+            known_case("claude-sonnet-4-5", 200_000, 200_000, 200_000, 64_000),
+            known_case("claude-sonnet-4.5", 200_000, 200_000, 200_000, 64_000),
             known_case("claude-opus-4-5", 200_000, 200_000, 200_000, 64_000),
             known_case("claude-opus-4.5", 200_000, 200_000, 200_000, 64_000),
             known_case("claude-haiku-4-5", 200_000, 200_000, 200_000, 64_000),
@@ -425,16 +429,16 @@ mod tests {
             known_case("gpt-4o-mini-2024-07-18", 128_000, 128_000, 128_000, 16_384),
             known_case(
                 "anthropic/claude-sonnet-4.5",
-                1_000_000,
-                1_000_000,
-                1_000_000,
+                200_000,
+                200_000,
+                200_000,
                 64_000,
             ),
             known_case(
                 "claude-sonnet-4-5-20250929",
-                1_000_000,
-                1_000_000,
-                1_000_000,
+                200_000,
+                200_000,
+                200_000,
                 64_000,
             ),
             known_case(

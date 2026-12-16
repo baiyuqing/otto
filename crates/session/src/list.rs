@@ -267,6 +267,7 @@ pub(crate) fn inspect_opened_session(
             provider: resolved.runtime.provider,
             model: resolved.runtime.model,
             thinking: pi_level_to_thinking(&resolved.thinking_level)?,
+            thinking_recorded: resolved.thinking_recorded,
             current: false,
         },
         warnings,

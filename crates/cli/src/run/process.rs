@@ -1,6 +1,7 @@
 //! The process composition flow: `run_process`.
 
 use super::*;
+use otto_assembly::builder::RecordedSelection;
 
 mod terminal;
 
@@ -323,12 +324,29 @@ pub async fn run_process(
             &builder.environment,
             &builder.overrides,
         )
+        .map(|runtime| (runtime, None))
         .map_err(|error| builder.redact_error(&error.to_string(), None))
+    } else if options.acp {
+        startup::initial_runtime(&builder).map(|runtime| (runtime, None))
     } else {
-        startup::initial_runtime(&builder)
+        // A resumed session reopens with its own model and reasoning effort;
+        // a new one starts with the workspace's most recently used ones.
+        let recorded = match &prepared_initial {
+            Some(prepared) => Some(RecordedSelection::from_info(&prepared.info())),
+            None if !options.no_session && !encrypted => {
+                latest_selection(storage.sessions(), session_root, &workspace_path)
+            }
+            None => None,
+        };
+        startup::startup_runtime(&builder, recorded.as_ref())
     };
     let resolved = match initial_runtime {
-        Ok(runtime) => runtime,
+        Ok((runtime, warning)) => {
+            if let Some(warning) = warning {
+                let _ = writeln!(stderr, "warning: {warning}");
+            }
+            runtime
+        }
         Err(message) => return fail(stderr, &message),
     };
 
@@ -570,4 +588,15 @@ pub async fn run_process(
         memory_client.as_ref(),
     )
     .await
+}
+
+/// The model and reasoning effort of the workspace's most recently modified
+/// session, or `None` when there is none or listing fails.
+fn latest_selection(
+    sessions: &dyn otto_session::SessionRepository,
+    session_root: &std::path::Path,
+    workspace: &str,
+) -> Option<RecordedSelection> {
+    let listed = sessions.list(session_root, workspace, "", 1).ok()?;
+    listed.sessions.first().map(RecordedSelection::from_info)
 }

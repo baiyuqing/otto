@@ -193,6 +193,7 @@ impl StoreState {
             .collect();
         self.entries = written_entries;
         self.deferred_custom_entries.clear();
+        self.initial_thinking_pending = false;
         self.file = Some(StoreJournal::Plaintext(file));
         self.file_bytes = file_bytes;
         Ok(())
@@ -232,6 +233,23 @@ impl StoreState {
         file_bytes += write(encode_pi_record(PiRecord::Entry(&entry))?)
             .map_err(|error| error.context("write runtime metadata"))?;
         let mut written_entries = vec![entry];
+        if self.initial_thinking_pending {
+            let used_ids: HashSet<String> = written_entries
+                .iter()
+                .map(|entry| entry.id.clone())
+                .collect();
+            let thinking_id = fsops::new_pi_entry_id(&used_ids)
+                .map_err(|error| error.context("generate thinking level entry id"))?;
+            let parent_id = written_entries.last().map(|entry| entry.id.clone());
+            let mut thinking =
+                PiEntry::new("thinking_level_change", &thinking_id, parent_id, &timestamp);
+            thinking.thinking_level_change = Some(PiThinkingLevelChange {
+                thinking_level: thinking_to_pi_level(&self.thinking_level),
+            });
+            file_bytes += write(encode_pi_record(PiRecord::Entry(&thinking))?)
+                .map_err(|error| error.context("write thinking level"))?;
+            written_entries.push(thinking);
+        }
         for deferred in &self.deferred_custom_entries {
             let used_ids: HashSet<String> = written_entries
                 .iter()

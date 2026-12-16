@@ -158,6 +158,34 @@ pub fn initial_runtime(builder: &Builder) -> Result<Runtime, String> {
     }
 }
 
+/// The startup runtime for a process that opens a session: the `recorded`
+/// selection (of the resumed session, or of the workspace's latest session
+/// for a new one) with `--model`, `OTTO_MODEL` and `--thinking` still
+/// winning, else [`initial_runtime`]. A recorded model that no longer
+/// resolves falls back to [`initial_runtime`] with a warning.
+pub fn startup_runtime(
+    builder: &Builder,
+    recorded: Option<&crate::builder::RecordedSelection>,
+) -> Result<(Runtime, Option<String>), String> {
+    let Some(recorded) = recorded.filter(|recorded| recorded.has_selector()) else {
+        return initial_runtime(builder).map(|runtime| (runtime, None));
+    };
+    match builder.resolve_recorded(recorded, true) {
+        Ok(runtime) => Ok((runtime, None)),
+        Err(error) => {
+            let runtime = initial_runtime(builder)?;
+            let warning = builder.redact_error(
+                &format!(
+                    "session model {} is unavailable ({error}); using {}",
+                    recorded.runtime.profile, runtime.model_selector
+                ),
+                Some(&runtime),
+            );
+            Ok((runtime, Some(warning)))
+        }
+    }
+}
+
 /// Selects the memory source and the workspace memory scope when the boundary
 /// allows dynamic content, then sets the recall limits. With no
 /// `plugin:<package>` backend there is no memory. The error is already

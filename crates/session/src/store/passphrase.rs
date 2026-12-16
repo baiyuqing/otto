@@ -431,6 +431,7 @@ impl StoreState {
         self.entry_ids = entries.iter().map(|entry| entry.id.clone()).collect();
         self.entries = entries;
         self.deferred_custom_entries.clear();
+        self.initial_thinking_pending = false;
         self.file_bytes = file_bytes;
         self.file = Some(StoreJournal::Passphrase(Box::new(PassphraseJournal::new(
             journal,

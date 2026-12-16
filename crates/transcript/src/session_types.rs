@@ -161,6 +161,9 @@ pub struct SessionInfo {
     pub provider: String,
     pub model: String,
     pub thinking: String,
+    /// Whether the session recorded a reasoning effort; `thinking` is empty
+    /// both for a recorded `off` and for no record.
+    pub thinking_recorded: bool,
     pub current: bool,
 }
 
@@ -179,6 +182,7 @@ impl Default for SessionInfo {
             provider: String::new(),
             model: String::new(),
             thinking: String::new(),
+            thinking_recorded: false,
             current: false,
         }
     }

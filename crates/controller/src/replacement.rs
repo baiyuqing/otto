@@ -40,7 +40,9 @@ impl Controller {
         attach_runner(&self.builder, session, runtime).await
     }
 
-    /// Resume conversation state without replacing the process's active selection.
+    /// Resume conversation state with the model and reasoning effort the
+    /// session recorded, keeping the active selection when it recorded none
+    /// or its model can no longer be resolved.
     pub(super) async fn resumed_replacement(
         &self,
         path: &Path,
@@ -49,7 +51,7 @@ impl Controller {
             return Err(PERSISTENCE_DISABLED.to_string());
         }
         let runtime = self.current_runtime()?;
-        open_current(&self.builder, path, &runtime)
+        open_current(&self.builder, path, &runtime, false)
             .await
             .map_err(|error| error.to_string())
     }
@@ -150,7 +152,7 @@ impl Controller {
         path: &Path,
     ) -> Result<(Self, Vec<String>), PiError> {
         let runtime = otto_assembly::startup::initial_runtime(&builder).map_err(PiError::other)?;
-        let (current, warnings) = open_current(&builder, path, &runtime).await?;
+        let (current, warnings) = open_current(&builder, path, &runtime, true).await?;
         Ok((Self::from_current(builder, current), warnings))
     }
 
@@ -214,11 +216,15 @@ async fn attach_runner(
     ))
 }
 
-/// Pins and activates conversation history using the caller's active runtime.
+/// Pins and activates conversation history with the session's recorded model
+/// and reasoning effort; `fallback` applies when it recorded none or its model
+/// no longer resolves. `process_overrides` keeps `--model`, `OTTO_MODEL` and
+/// `--thinking` ahead of the recorded selection.
 async fn open_current(
     builder: &Arc<Builder>,
     path: &Path,
-    runtime: &Runtime,
+    fallback: &Runtime,
+    process_overrides: bool,
 ) -> Result<(Current, Vec<String>), PiError> {
     let create_lease = builder
         .create_lease()
@@ -261,6 +267,9 @@ async fn open_current(
     .map_err(|error| {
         PiError::with_message(error.kind(), builder.redact_error(&error.to_string(), None))
     })?;
+    let (selected, selection_warning) =
+        recorded_runtime(builder, &prepared.info(), fallback, process_overrides);
+    let runtime = &selected;
     if !builder.boundary_allows_dynamic(Some(runtime)) {
         let _ = prepared.close();
         return Err(PiError::other(SESSION_OPERATION_UNAVAILABLE));
@@ -273,10 +282,38 @@ async fn open_current(
     let warnings = warnings
         .into_iter()
         .map(|warning| builder.redact_error(&warning.message, Some(runtime)))
+        .chain(selection_warning)
         .collect();
     let session = SharedSession::new(session);
     let current = attach_runner(builder, session, runtime)
         .await
         .map_err(PiError::other)?;
     Ok((current, warnings))
+}
+
+/// The runtime a session reopens with: its recorded selection, or `fallback`
+/// with a warning when that selection no longer resolves.
+fn recorded_runtime(
+    builder: &Builder,
+    info: &otto_transcript::SessionInfo,
+    fallback: &Runtime,
+    process_overrides: bool,
+) -> (Runtime, Option<String>) {
+    let recorded = otto_assembly::builder::RecordedSelection::from_info(info);
+    if !recorded.has_selector() {
+        return (fallback.clone(), None);
+    }
+    match builder.resolve_recorded(&recorded, process_overrides) {
+        Ok(runtime) => (runtime, None),
+        Err(error) => {
+            let warning = builder.redact_error(
+                &format!(
+                    "session model {} is unavailable ({error}); using {}",
+                    recorded.runtime.profile, fallback.model_selector
+                ),
+                Some(fallback),
+            );
+            (fallback.clone(), Some(warning))
+        }
+    }
 }

@@ -110,6 +110,9 @@ impl SessionHandle for Store {
     fn update_thinking_level(&self, value: &str) -> Result<(), String> {
         Store::update_thinking_level(self, value).map_err(|error| error.to_string())
     }
+    fn record_thinking_level(&self, value: &str) -> Result<(), String> {
+        Store::record_thinking_level(self, value).map_err(|error| error.to_string())
+    }
     fn update_runtime(&self, runtime: &otto_transcript::RuntimeMetadata) -> Result<(), String> {
         Store::update_runtime(self, runtime).map_err(|error| error.to_string())
     }

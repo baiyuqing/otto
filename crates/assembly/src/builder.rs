@@ -68,6 +68,7 @@ mod runner_budget;
 mod runner_images;
 mod runner_tools;
 mod session_lifecycle;
+pub use session_lifecycle::RecordedSelection;
 mod shared_session;
 
 use provider_client::*;

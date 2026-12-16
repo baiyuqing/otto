@@ -69,6 +69,7 @@ mod pi_file;
 mod recording;
 mod session_impl;
 mod state;
+mod thinking;
 
 pub(crate) use pi_file::*;
 
@@ -164,6 +165,12 @@ pub(crate) struct StoreState {
     pub(crate) usage_present: bool,
     pub(crate) latest_compaction: Option<CompactionMetadata>,
     pub(crate) thinking_level: String,
+    /// Whether `thinking_level` is on record (in the file, or queued in
+    /// `initial_thinking_pending` until the file is created).
+    pub(crate) thinking_recorded: bool,
+    /// Set by [`Store::record_thinking_level`] on a store without a file:
+    /// file creation writes `thinking_level` right after the runtime entry.
+    pub(crate) initial_thinking_pending: bool,
     pub(crate) session_name: Option<String>,
     /// The `otto.fork` record, read once on open: only a fork's creation
     /// writes one.
@@ -353,6 +360,8 @@ impl Store {
                 usage_present: false,
                 latest_compaction: None,
                 thinking_level: String::new(),
+                thinking_recorded: false,
+                initial_thinking_pending: false,
                 session_name: None,
                 forked_from: None,
                 plan: Vec::new(),
@@ -567,34 +576,6 @@ impl Store {
             .expect("session mutex")
             .latest_compaction
             .clone()
-    }
-
-    /// Records the thinking effort for this session. A no-op when unchanged;
-    /// the file is created on the first real change so the level survives
-    /// resuming the session without requiring a profile-level default.
-    pub(crate) fn update_thinking_level(&self, thinking: &str) -> Result<(), PiError> {
-        let mut state = self.lock()?;
-        state.writable()?;
-        let thinking = normalize_session_thinking(thinking)?;
-        if state.thinking_level == thinking {
-            return Ok(());
-        }
-        state.ensure_file_fatal()?;
-
-        let timestamp = format_persisted_timestamp(Utc::now(), "thinking level update")?;
-        let entry_id = state.new_entry_id("thinking level")?;
-        let mut entry = PiEntry::new(
-            "thinking_level_change",
-            &entry_id,
-            state.leaf_id.clone(),
-            &timestamp,
-        );
-        entry.thinking_level_change = Some(PiThinkingLevelChange {
-            thinking_level: thinking_to_pi_level(&thinking),
-        });
-        state.append_entry(entry, entry_id)?;
-        state.thinking_level = thinking;
-        Ok(())
     }
 
     /// Records a provider, model or profile change. A no-op when nothing

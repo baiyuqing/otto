@@ -86,6 +86,9 @@ pub struct ResolvedContext {
     pub usage_present: bool,
     pub session_name: String,
     pub thinking_level: String,
+    /// Whether the active path carries a `thinking_level_change` entry;
+    /// `thinking_level` is the `off` default otherwise.
+    pub thinking_recorded: bool,
     pub operation_ledger: OperationLedger,
     /// The latest `otto.capabilities` entry on the active path, or `None`
     /// when there is none or it is malformed.
@@ -120,6 +123,7 @@ impl Default for ResolvedContext {
             usage_present: false,
             session_name: String::new(),
             thinking_level: "off".into(),
+            thinking_recorded: false,
             operation_ledger: OperationLedger::default(),
             observed_capabilities: None,
             interrupted_turn: None,
@@ -253,6 +257,7 @@ pub fn build_context(
                     .as_ref()
                     .ok_or_else(|| PiError::invalid("thinking_level_change payload is required"))?;
                 resolved.thinking_level = change.thinking_level.clone();
+                resolved.thinking_recorded = true;
             }
             "compaction" => {
                 let compaction = entry

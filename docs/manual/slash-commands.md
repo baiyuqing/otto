@@ -32,9 +32,9 @@ Shared commands:
   model table, grouped by provider, followed by a reasoning-effort picker whose
   default selection is the current effective effort; `Enter` applies it for the
   process and `s` saves the selection as `default_model`
-  ([selectors](getting-started.md#providers-and-models)). Resuming another session keeps
-  the current selection, including reasoning effort; it does not restore that
-  session's historical model settings. In the REPL, use
+  ([selectors](getting-started.md#providers-and-models)). Resuming another session switches
+  to that session's recorded model and reasoning effort
+  ([sessions](sessions.md#session-lifecycle)). In the REPL, use
   `/model PROVIDER/MODEL_ID --thinking LEVEL [--save]`. After a typed
   `/model PROVIDER/MODEL_ID` switches, the REPL replies `Switched to model
   <selector> (type <type>, thinking <effort>). Set as default model.` and the

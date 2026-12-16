@@ -118,11 +118,21 @@ Notes:
   are left untouched, are not listed by `/resume`, and cannot be resumed.
 - `--resume PATH` reopens a specific valid Pi v3 session only when its recorded
   workspace matches the current `--cwd`.
-- Resuming restores conversation history, not model selection. `/resume` keeps
-  the running process's current model and reasoning effort. Starting
-  Otto with `--resume` or `--continue` uses the resolved startup configuration
-  and command-line overrides, not the historical session's model settings.
-  Historical model changes remain in the append-only session for tracing.
+- Each session records its model and reasoning effort: a new session writes
+  both right after its header when the file is created, and `/model` and
+  `/thinking` append changes. Resuming (`/resume`, `--resume`, `--continue`)
+  continues with the session's last recorded model and reasoning effort, so
+  resuming does not switch models. With `--resume` or `--continue`, an explicit
+  `--model`, `OTTO_MODEL` or `--thinking` still wins; a recorded effort applies
+  only while the recorded model is the one selected. When the recorded model
+  can no longer be resolved (for example, its provider was removed from the
+  configuration), Otto keeps the current or default selection and prints a
+  warning. Sessions that recorded no effort use the model's configured one.
+- A new session (at startup or with `/new`) starts with the model and reasoning
+  effort of the workspace's most recently modified session, or with
+  `default_model` when there is none. `--model`, `OTTO_MODEL` and `--thinking`
+  still win. `/new` keeps the current session's selection. Encrypted-transcript
+  processes and `--no-session` start with the configured default.
 - `--no-session` keeps history in memory only.
 - **Archiving** moves an active session into a sibling `archive/` directory:
   `~/.otto/sessions/<workspace-key>/archive/<session-id>.jsonl`. The move is
@@ -506,8 +516,8 @@ writes every kind. Field lists are representative, not full JSON schemas.
 | `type` | Main payload | Meaning and context behavior |
 | --- | --- | --- |
 | `message` | `message.role`, `message.content` | Conversation, tool results or compatible special messages; interpreted by role. |
-| `model_change` | `provider`, `modelId` | Historical model selection; not a chat message and does not override current startup selection on resume. |
-| `thinking_level_change` | `thinkingLevel` | Historical reasoning-level selection, not a chat message. |
+| `model_change` | `provider`, `modelId` | Model selection, not a chat message. Otto records its selection in the `otto.runtime` custom entry, which resume restores; a resumed session's latest selection wins only when no `--model` or `OTTO_MODEL` selects one. |
+| `thinking_level_change` | `thinkingLevel` | Reasoning-level selection, not a chat message. Resume restores the latest one along with its model. |
 | `compaction` | `summary`, `firstKeptEntryId`, `tokensBefore`, optional `retainedTail`, `details`, `usage` | Local summary/checkpoint used to reconstruct bounded context. |
 | `branch_summary` | `fromId`, `summary`, optional `details`, `usage` | Summary of a branch that can contribute context. |
 | `custom` | `customType`, `data` | Extension state or metadata; `data` is not converted into a conversational message. Recognized types can affect restored state or provider context. |

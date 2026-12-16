@@ -498,6 +498,8 @@ impl PassphrasePrepared {
             profile: header.profile,
             provider: header.provider,
             model: header.model,
+            thinking: store.recorded_thinking_level().unwrap_or_default(),
+            thinking_recorded: store.recorded_thinking_level().is_some(),
             ..SessionInfo::default()
         };
         Self {

@@ -153,6 +153,7 @@ impl Controller {
             );
         }
         let path = self.commit(replacement, admission)?;
+        self.refresh_herdr_metadata();
         Ok(ResumeResult {
             session_path: path,
             warnings,

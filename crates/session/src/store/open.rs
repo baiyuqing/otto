@@ -217,6 +217,8 @@ impl Store {
                 usage_present: state.usage_present,
                 latest_compaction: state.latest_compaction,
                 thinking_level: state.thinking_level,
+                thinking_recorded: state.thinking_recorded,
+                initial_thinking_pending: false,
                 session_name: state.session_name,
                 forked_from: otto_transcript::fork_origin(&entries),
                 plan: state.plan,

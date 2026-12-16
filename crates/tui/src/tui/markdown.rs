@@ -28,7 +28,7 @@ impl StyleSheet for Theme {
     }
 
     fn code(&self) -> Style {
-        Style::new().fg(Color::Yellow).bg(Color::DarkGray)
+        Style::new().fg(Color::Yellow)
     }
 
     fn code_block_fence(&self) -> &str {

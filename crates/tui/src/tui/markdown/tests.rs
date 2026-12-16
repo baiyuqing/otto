@@ -241,7 +241,7 @@ fn inline_code_is_not_escaped_as_a_markdown_span_but_kept_literal() {
         text.lines[0].spans.iter().any(|span| {
             span.content == "value * 2"
                 && span.style.fg == Some(Color::Yellow)
-                && span.style.bg == Some(Color::DarkGray)
+                && span.style.bg.is_none()
         }),
         "inline code must retain its distinct style"
     );
@@ -474,7 +474,14 @@ fn mixed_markdown_keeps_its_hierarchy_on_the_transcript_screen() {
         .iter()
         .find(|cell| cell.symbol() == "c")
         .unwrap();
-    assert_eq!(code.bg, Color::DarkGray);
+    assert_eq!(code.fg, Color::Yellow);
+    assert_eq!(code.bg, Color::Reset);
+    let block = buffer
+        .content
+        .iter()
+        .find(|cell| cell.symbol() == "f")
+        .unwrap();
+    assert_eq!(block.bg, Color::Reset);
 }
 
 // This renderer never produces ANSI in the first place, so the property

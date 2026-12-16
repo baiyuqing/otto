@@ -399,7 +399,14 @@ async fn a_context_overflow_is_retried_once_after_compaction() {
         .run("hello", &mut |_| {}, &CancellationToken::new())
         .await
         .expect("the retry succeeds");
-    assert_eq!(agent.provider().summary_requests().len(), 1);
+    let summaries = agent.provider().summary_requests();
+    assert_eq!(summaries.len(), 1);
+    assert!(summaries[0].tools.is_empty());
+    assert!(
+        summaries[0]
+            .system_prompt
+            .starts_with(SUMMARIZATION_SYSTEM_PROMPT)
+    );
     assert_eq!(agent.provider().normal_requests().len(), 2);
 }
 

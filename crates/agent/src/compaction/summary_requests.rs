@@ -90,6 +90,7 @@ impl<P: Provider, T: ToolExecutor, S: Session> Agent<P, T, S> {
     /// or the empty string.
     pub(super) fn prepare_summary_requests(
         &self,
+        ordinary: Option<&Request>,
         selection: &CompactionSelection,
         focus: &str,
         retraction_instructions: &str,
@@ -111,8 +112,9 @@ impl<P: Provider, T: ToolExecutor, S: Session> Agent<P, T, S> {
         } else {
             selection
         };
-        let prepared = build_cited_summary_request(
+        let prepared = otto_compaction::summary::plan_summary_request(
             &self.options.compaction_request_settings(),
+            ordinary.filter(|_| !selection.historical_source.is_empty()),
             request_selection,
             focus,
             retraction_instructions,

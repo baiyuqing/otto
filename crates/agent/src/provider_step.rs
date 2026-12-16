@@ -71,7 +71,7 @@ impl<P: Provider, T: ToolExecutor, S: Session> Agent<P, T, S> {
                 if self
                     .attempt_proactive_compaction(
                         reason,
-                        estimate,
+                        &built,
                         hard_trigger,
                         state,
                         emit,
@@ -158,7 +158,7 @@ impl<P: Provider, T: ToolExecutor, S: Session> Agent<P, T, S> {
     pub(super) async fn attempt_proactive_compaction(
         &self,
         reason: CompactionReason,
-        estimate: i64,
+        built: &OrdinaryRequest,
         hard_trigger: i64,
         state: &mut RunDispatchState,
         emit: EventSink<'_>,
@@ -167,7 +167,13 @@ impl<P: Provider, T: ToolExecutor, S: Session> Agent<P, T, S> {
         state.proactive_attempted = true;
         // Compaction futures live on the heap so the local and remote
         // compaction state machines do not enlarge every turn future.
-        match Box::pin(self.compact_locked(reason, "", Some(state), emit, control)).await {
+        match Box::pin(self.compact_locked(
+            compaction::Trigger::Proactive(reason, state, &built.request),
+            emit,
+            control,
+        ))
+        .await
+        {
             Err(error) if error.is_nothing_to_compact() => {
                 emit(Event::CompactionCompleted {
                     compaction: CompactionResult {
@@ -192,7 +198,7 @@ impl<P: Provider, T: ToolExecutor, S: Session> Agent<P, T, S> {
                 if matches!(error, AgentError::BudgetExceeded(_)) {
                     return Err(error);
                 }
-                if estimate >= hard_trigger {
+                if built.estimate >= hard_trigger {
                     return Err(automatic_dispatch_error(
                         AUTOMATIC_COMPACTION_HARD_FAILURE_MESSAGE,
                         vec![error.to_string()],
@@ -226,14 +232,9 @@ impl<P: Provider, T: ToolExecutor, S: Session> Agent<P, T, S> {
         emit: EventSink<'_>,
         control: &dyn OperationControl,
     ) -> Result<bool, AgentError> {
-        let Err(compaction_error) = Box::pin(self.compact_locked(
-            CompactionReason::Overflow,
-            "",
-            Some(state),
-            emit,
-            control,
-        ))
-        .await
+        let Err(compaction_error) =
+            Box::pin(self.compact_locked(compaction::Trigger::Overflow(state), emit, control))
+                .await
         else {
             return Ok(true);
         };

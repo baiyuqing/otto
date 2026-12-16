@@ -6,6 +6,9 @@ See the [user manual](docs/user-manual.md) for current behavior and the
 
 ## Unreleased
 
+- Local context compaction can reuse a cached conversation prefix when generating
+  a summary. [Sessions and context](docs/manual/sessions.md) explains the fallback.
+
 - `make install` and the Docker image include `otto-guide` for questions about
   setup, commands and configuration. Start with the [quickstart](docs/quickstart.md)
   or [cookbook](docs/cookbook.md).

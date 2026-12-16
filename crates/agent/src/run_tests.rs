@@ -287,27 +287,28 @@ impl FakeProvider {
         self.requests.lock().expect("requests").clone()
     }
 
-    /// The requests that are ordinary turns, not summary calls. A summary
-    /// request carries no tool definitions and one user message.
+    fn is_summary(request: &Request) -> bool {
+        request
+            .system_prompt
+            .starts_with(SUMMARIZATION_SYSTEM_PROMPT)
+            || request
+                .messages
+                .last()
+                .is_some_and(|m| m.text().starts_with(SUMMARIZATION_SYSTEM_PROMPT))
+    }
+
+    /// The requests that are ordinary turns, not summary calls.
     fn normal_requests(&self) -> Vec<Request> {
         self.requests()
             .into_iter()
-            .filter(|request| {
-                !request
-                    .system_prompt
-                    .starts_with(SUMMARIZATION_SYSTEM_PROMPT)
-            })
+            .filter(|request| !Self::is_summary(request))
             .collect()
     }
 
     fn summary_requests(&self) -> Vec<Request> {
         self.requests()
             .into_iter()
-            .filter(|request| {
-                request
-                    .system_prompt
-                    .starts_with(SUMMARIZATION_SYSTEM_PROMPT)
-            })
+            .filter(Self::is_summary)
             .collect()
     }
 }

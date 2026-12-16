@@ -669,8 +669,18 @@ Rules and defaults:
 - `compaction_window` requires `context_window` and must not exceed it.
 - Manual `/compact [focus]` works in both frontends even when `auto = false`.
 
-The optional `focus` text is sanitized, bounded to 8 KiB, and appended only to
-the hidden summary-system prompt.
+The optional `focus` text is sanitized, bounded to 8 KiB, and included only in
+the summary instructions. With a focus, Otto uses local compaction.
+
+For local summaries, Otto tries to reuse the ordinary request's system prompt,
+tool definitions, cache key and historical message prefix. It appends the summary
+instructions after that prefix, excluding the recent messages being retained.
+The provider decides whether cached input is available. Summary tool calls are
+rejected, never executed. The instructions are not saved as a user turn.
+
+Otto uses the standalone summary prompt instead for overflow recovery, unknown
+input limits, split turns, images, retraction notices, or when the prefix does
+not match or fit. A cache miss does not trigger a second summary request.
 
 What a checkpoint keeps:
 

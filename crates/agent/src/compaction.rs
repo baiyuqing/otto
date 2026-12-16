@@ -48,11 +48,19 @@ use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use tokio_util::sync::CancellationToken;
 
 use super::memory_retraction::{render_summary_instructions, retracted_union};
+use super::overflow::RunDispatchState;
 use super::{
     Agent, AgentError, CompactionMode, CompactionPlan, CompactionReason, CompactionResult, Event,
     EventSink,
 };
 use otto_turn_limits::budget::BudgetScope;
+
+/// Inputs available at each compaction entry point, not a running state.
+pub(super) enum Trigger<'a> {
+    Manual(&'a str),
+    Proactive(CompactionReason, &'a RunDispatchState, &'a Request),
+    Overflow(&'a RunDispatchState),
+}
 
 impl<P: Provider, T: ToolExecutor, S: Session> Agent<P, T, S> {
     /// Creates a manual checkpoint.
@@ -78,7 +86,7 @@ impl<P: Provider, T: ToolExecutor, S: Session> Agent<P, T, S> {
         // A manual compaction is its own operation, not part of a turn.
         self.begin_budget(BudgetScope::Fresh(self.options.budget));
         match self
-            .compact_locked(CompactionReason::Manual, focus, None, emit, control)
+            .compact_locked(Trigger::Manual(focus), emit, control)
             .await
         {
             Ok(result) => Ok(result),
@@ -103,13 +111,16 @@ impl<P: Provider, T: ToolExecutor, S: Session> Agent<P, T, S> {
     /// it for automatic compaction.
     pub(super) async fn compact_locked(
         &self,
-        reason: CompactionReason,
-        focus: &str,
-        request_state: Option<&super::overflow::RunDispatchState>,
+        trigger: Trigger<'_>,
         emit: EventSink<'_>,
         control: &dyn OperationControl,
     ) -> Result<CompactionResult, AgentError> {
         stopped(control)?;
+        let (reason, focus, request_state) = match trigger {
+            Trigger::Manual(focus) => (CompactionReason::Manual, focus, None),
+            Trigger::Proactive(reason, state, _) => (reason, "", Some(state)),
+            Trigger::Overflow(state) => (CompactionReason::Overflow, "", Some(state)),
+        };
         if self.options.hooks.is_some() {
             let start = self
                 .start_hooks(control)
@@ -260,8 +271,18 @@ impl<P: Provider, T: ToolExecutor, S: Session> Agent<P, T, S> {
         let notices = self
             .redactor
             .redact_string(&render_summary_instructions(&retractions));
+        let manual;
+        let ordinary = match trigger {
+            Trigger::Overflow(_) => None,
+            Trigger::Proactive(_, _, request) => Some(request),
+            Trigger::Manual(_) => {
+                manual = self.build_normal_provider_request(&Default::default(), "");
+                Some(&manual.request)
+            }
+        };
         let prepare = |citations| {
             self.prepare_summary_requests(
+                ordinary,
                 &prepared_selection,
                 &safe_focus,
                 &notices,

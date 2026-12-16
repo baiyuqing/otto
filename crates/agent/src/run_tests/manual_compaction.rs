@@ -2,6 +2,60 @@
 
 use super::*;
 
+#[tokio::test]
+async fn prefix_summary_preserves_the_ordinary_request_but_not_the_retained_turn() {
+    let agent = Agent::new(
+        FakeProvider::new(vec![Turn::summary(&structured_summary())]),
+        EchoExecutor::default(),
+        seeded_session().await,
+        Options {
+            cache_key: "example-route".into(),
+            compaction: tight_compaction(),
+            ..options()
+        },
+    );
+    let ordinary = agent
+        .build_normal_provider_request(&Default::default(), "")
+        .request;
+    agent
+        .compact("focus on tests", &mut |_| {}, &CancellationToken::new())
+        .await
+        .expect("compact");
+    let request = &agent.provider().requests()[0];
+    assert_eq!(request.system_prompt, ordinary.system_prompt);
+    assert_eq!(request.cache_key, ordinary.cache_key);
+    assert_eq!(request.tools, ordinary.tools);
+    assert_eq!(request.messages.len(), 5);
+    assert_eq!(request.messages[..4], ordinary.messages[..4]);
+    assert_eq!(request.cache_boundaries, [4]);
+    assert!(request.messages[4].text().contains("focus on tests"));
+    let after = agent.session().model_messages();
+    assert_eq!(after[1..], ordinary.messages[4..]);
+    assert!(!after[0].text().contains("focus on tests"));
+}
+
+#[tokio::test]
+async fn prefix_summary_rejects_tool_calls_without_appending_a_checkpoint() {
+    let agent = Agent::new(
+        FakeProvider::new(vec![Turn::tool_call("unexpected", "{}")]),
+        EchoExecutor::default(),
+        seeded_session().await,
+        Options {
+            compaction: tight_compaction(),
+            ..options()
+        },
+    );
+    assert!(
+        agent
+            .compact("", &mut |_| {}, &CancellationToken::new())
+            .await
+            .is_err()
+    );
+    assert_eq!(agent.provider().requests().len(), 1);
+    assert!(!agent.provider().requests()[0].tools.is_empty());
+    assert!(agent.session().latest_compaction().is_none());
+}
+
 // -- manual compaction -----------------------------------------------------
 
 #[tokio::test]
@@ -433,9 +487,11 @@ async fn automatic_local_compaction_summarizes_turn_scoped_full_tool_results() {
 
     agent
         .compact_locked(
-            crate::CompactionReason::Threshold,
-            "",
-            Some(&state),
+            crate::compaction::Trigger::Proactive(
+                crate::CompactionReason::Threshold,
+                &state,
+                &agent.build_normal_provider_request(&state, "").request,
+            ),
             &mut |_| {},
             &CancellationToken::new(),
         )
@@ -460,9 +516,11 @@ async fn automatic_remote_compaction_sends_turn_scoped_full_tool_results() {
 
     agent
         .compact_locked(
-            crate::CompactionReason::Threshold,
-            "",
-            Some(&state),
+            crate::compaction::Trigger::Proactive(
+                crate::CompactionReason::Threshold,
+                &state,
+                &agent.build_normal_provider_request(&state, "").request,
+            ),
             &mut |_| {},
             &CancellationToken::new(),
         )

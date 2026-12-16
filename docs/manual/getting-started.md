@@ -453,8 +453,10 @@ Responses. Listing a model in `/model` does not grant account access.
 ### Precedence
 
 The model is chosen in this order: `--model`, `OTTO_MODEL`, the resumed
-session's model (only when neither of the two selected one), then
-`default_model`. `--provider` without
+session's recorded model (or, for a new session, the model of the
+workspace's most recently modified session), then `default_model`. The
+recorded reasoning effort follows the recorded model unless `--thinking`
+is given. `--provider` without
 `--model` is an error. `--base-url` overrides the endpoint of the selected provider. Other
 stored values follow the source rules above. Select a model by its full
 selector rather than mixing provider, endpoint and credential overrides.

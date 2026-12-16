@@ -41,6 +41,11 @@ pub trait SessionHandle: Session + Send + Sync {
     fn path(&self) -> String;
     fn rename(&self, name: &str) -> Result<(), String>;
     fn update_thinking_level(&self, thinking: &str) -> Result<(), String>;
+    /// Records the effort the session runs with, even when it equals the
+    /// unrecorded default, without creating a lazy session's file.
+    fn record_thinking_level(&self, thinking: &str) -> Result<(), String> {
+        self.update_thinking_level(thinking)
+    }
     fn update_runtime(&self, runtime: &RuntimeMetadata) -> Result<(), String>;
     fn close(&self) -> Result<(), String>;
 

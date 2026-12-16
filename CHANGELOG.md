@@ -21,6 +21,18 @@ See the [user manual](docs/user-manual.md) for current behavior and the
   (a pinned `workflow worker` session), and waiting gates and finished runs
   are announced as `[workflow]` notices.
 
+- Sessions remember their model and reasoning effort. Resuming with `/resume`,
+  `--resume` or `--continue` keeps the session's own model instead of switching
+  to the current one, and a new session starts with the workspace's most recently
+  used model and effort, falling back to `default_model`. Explicit `--model`,
+  `OTTO_MODEL` and `--thinking` still win. See
+  [sessions](docs/manual/sessions.md#session-lifecycle).
+
+- Claude Sonnet 4.5 is now treated as a 200K-token model, matching Anthropic's
+  model table; it was previously treated as 1M, which delayed compaction until
+  requests failed. Claude Fable 5.2 and the Mythos 5 family have known 1M-token
+  limits.
+
 - [Image input](docs/manual/interactive-use.md#image-input) now works in both
   local and attached TUIs. Confirm a dropped path with `F10`, remove numbered
   attachments with `Alt+1` through `Alt+4`, or paste a screenshot on macOS.

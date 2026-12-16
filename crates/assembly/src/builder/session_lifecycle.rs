@@ -62,17 +62,57 @@ impl Builder {
         }
         let header = session.header();
         let selector = runtime.model_selector.to_string();
-        if header.profile == selector
-            && header.provider == runtime.provider_type
-            && header.model == runtime.model
+        if header.profile != selector
+            || header.provider != runtime.provider_type
+            || header.model != runtime.model
         {
-            return Ok(());
+            session.update_runtime(&RuntimeMetadata {
+                profile: selector,
+                provider: runtime.provider_type.clone(),
+                model: runtime.model.clone(),
+            })?;
         }
-        session.update_runtime(&RuntimeMetadata {
-            profile: selector,
-            provider: runtime.provider_type.clone(),
-            model: runtime.model.clone(),
-        })
+        session.record_thinking_level(&runtime.thinking)
+    }
+
+    /// The runtime for a session's recorded model and reasoning effort.
+    ///
+    /// With `process_overrides`, `--model`, `OTTO_MODEL` and `--thinking`
+    /// still win, as at process startup; without, as for an in-process
+    /// `/resume`, the session's own selection wins. The recorded effort
+    /// applies only while the recorded model is the one selected.
+    pub fn resolve_recorded(
+        &self,
+        recorded: &RecordedSelection,
+        process_overrides: bool,
+    ) -> Result<Runtime, BuildError> {
+        let (environment, overrides) = if process_overrides {
+            (self.environment.clone(), self.overrides.clone())
+        } else {
+            (
+                resume_environment(&self.environment),
+                Overrides {
+                    model: String::new(),
+                    provider: String::new(),
+                    thinking: String::new(),
+                    ..self.overrides.clone()
+                },
+            )
+        };
+        let mut runtime = otto_config::resolve::resolve(
+            &self.config,
+            &environment,
+            &session_defaults(&recorded.runtime),
+            &overrides,
+        )
+        .map_err(|error| self.redact_error(&error.to_string(), None))?;
+        if overrides.thinking.is_empty()
+            && let Some(thinking) = recorded.thinking.as_ref()
+            && runtime.model_selector.to_string() == recorded.runtime.profile
+        {
+            runtime.thinking = thinking.clone();
+        }
+        Ok(runtime)
     }
 
     /// `Store::create_lazy` defers the file until the first user message, so
@@ -145,6 +185,32 @@ impl Builder {
         reference: &str,
     ) -> Result<Vec<otto_transcript::ForkPoint>, String> {
         self.storage.sessions().fork_points(reference)
+    }
+}
+
+/// The model and reasoning effort a session last recorded.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct RecordedSelection {
+    pub runtime: RuntimeMetadata,
+    /// `None` when the session recorded no effort.
+    pub thinking: Option<String>,
+}
+
+impl RecordedSelection {
+    pub fn from_info(info: &otto_transcript::SessionInfo) -> Self {
+        Self {
+            runtime: RuntimeMetadata {
+                profile: info.profile.clone(),
+                provider: info.provider.clone(),
+                model: info.model.clone(),
+            },
+            thinking: info.thinking_recorded.then(|| info.thinking.clone()),
+        }
+    }
+
+    /// Whether the session recorded a `<provider>/<model_id>` selector.
+    pub fn has_selector(&self) -> bool {
+        otto_config::ModelSelector::parse(&self.runtime.profile).is_ok()
     }
 }
 

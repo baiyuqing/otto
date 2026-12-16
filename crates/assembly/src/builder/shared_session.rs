@@ -91,6 +91,10 @@ impl SharedSession {
         self.0.transcript.update_thinking_level(thinking)
     }
 
+    pub(crate) fn record_thinking_level(&self, thinking: &str) -> Result<(), String> {
+        self.0.transcript.record_thinking_level(thinking)
+    }
+
     /// Appends a plain custom entry that is written when the session file is
     /// created (see [`SessionHandle::append_custom_when_created`]), or at once
     /// when the file already exists. A fresh lazy session gets no file here.

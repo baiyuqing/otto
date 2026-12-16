@@ -387,6 +387,11 @@ impl<P: Provider, T: ToolExecutor, S: Session> Agent<P, T, S> {
         &self.provider
     }
 
+    /// The tool executor this agent dispatches calls to.
+    pub fn tools(&self) -> &T {
+        &self.tools
+    }
+
     /// The transient mailbox frontends use to steer this agent's active run.
     pub fn steering(&self) -> &Arc<steering::Steering> {
         &self.options.steering

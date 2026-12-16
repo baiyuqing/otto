@@ -61,6 +61,7 @@ pub(super) struct HarnessOptions {
     pub(super) elevate: bool,
     /// The scheduled-delivery store behind `/v1/schedule/*`.
     pub(super) schedule: Option<Arc<dyn otto_schedule::ScheduleStore>>,
+    pub(super) workflow: Option<Arc<dyn otto_workflow::store::Store>>,
     /// Backs every session with a real session file instead of memory.
     pub(super) persistent: bool,
     /// Gives every session this in-memory turn queue journal. The test seeds
@@ -113,6 +114,8 @@ impl Harness {
             remote_listener: false,
             logger: Some(Arc::new(Logger::discard())),
             schedule: None,
+            workflow: None,
+            workflow_wake: Default::default(),
             session_idle_timeout: None,
             max_open_sessions: None,
             event_sync_interval: self.event_sync_interval,
@@ -212,6 +215,8 @@ impl Harness {
                 &log,
             )))))),
             schedule: options.schedule,
+            workflow: options.workflow.clone(),
+            workflow_wake: Default::default(),
             session_idle_timeout: options.session_idle_timeout,
             max_open_sessions: options.max_open_sessions,
             event_sync_interval: options.event_sync_interval,

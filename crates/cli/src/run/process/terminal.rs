@@ -89,6 +89,12 @@ pub(super) async fn run(
         )),
         _ => None,
     };
+    let workflow_worker = match frontend {
+        Frontend::Repl | Frontend::Tui => {
+            otto_controller::workflow::spawn_worker(Arc::clone(&controller), cancel.child_token())
+        }
+        _ => None,
+    };
     let mcp_swap = background_mcp.then(|| {
         spawn_mcp_runner_swap(
             Arc::clone(&controller),
@@ -147,6 +153,9 @@ pub(super) async fn run(
         retention.stop().await;
     }
     if let Some(task) = schedule_worker {
+        let _ = task.await;
+    }
+    if let Some(task) = workflow_worker {
         let _ = task.await;
     }
     if terminate.migrating() {

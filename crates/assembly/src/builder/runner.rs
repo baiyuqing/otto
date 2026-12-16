@@ -366,6 +366,55 @@ impl Runner {
         self.subagents.clone()
     }
 
+    /// Runs one call of the registered tool `name` outside a model turn,
+    /// through the same registry as the agent: argument checks, the approval
+    /// policy, the sandbox and the session lease guard all apply. Used by
+    /// workflow `tool` steps. `timeout` bounds the call; `cancel` stops it.
+    pub async fn execute_tool(
+        &self,
+        name: &str,
+        arguments: &serde_json::value::RawValue,
+        timeout: Option<Duration>,
+        cancel: &CancellationToken,
+    ) -> Result<
+        (
+            otto_core::tool::ToolExecution,
+            otto_core::model::RetrySafety,
+        ),
+        String,
+    > {
+        let tools = self.agent.tools();
+        let safety = tools.retry_safety(name);
+        let operation_id = new_operation_id()?;
+        let deadline = match timeout {
+            Some(timeout) => Deadline::after(timeout),
+            None => Deadline::after(Duration::from_secs(24 * 3600)),
+        };
+        let control = Control::new(deadline);
+        let call_id = format!("workflow_{}", operation_id.as_str());
+        let call = otto_core::tool::ToolCall {
+            tool_call_id: &call_id,
+            operation_id: &operation_id,
+            name,
+            arguments,
+            attempt: 1,
+        };
+        let execution = tokio::select! {
+            execution = tools.execute(call, &control) => execution,
+            () = cancel.cancelled() => {
+                control.stop(otto_core::model::OperationStopReason::UserCancellation);
+                return Err("context canceled".into());
+            }
+        };
+        Ok((execution, safety))
+    }
+
+    /// The declared retry safety of the registered tool `name`; an unknown
+    /// tool is `NonIdempotent`.
+    pub fn tool_retry_safety(&self, name: &str) -> otto_core::model::RetrySafety {
+        self.agent.tools().retry_safety(name)
+    }
+
     /// Replaces the skill catalogs, for a test that builds them apart from
     /// the runner.
     #[cfg(any(test, feature = "test-support"))]

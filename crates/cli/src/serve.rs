@@ -191,6 +191,8 @@ pub async fn run(
         remote_listener: remote,
         logger: Some(Arc::clone(&builder.logger)),
         schedule: builder.schedule.clone(),
+        workflow: builder.workflow.clone(),
+        workflow_wake: Arc::clone(&builder.workflow_wake),
         session_idle_timeout: listen.session_idle_timeout,
         max_open_sessions: listen.max_open_sessions,
         event_sync_interval: listen.event_sync_interval,
@@ -229,6 +231,11 @@ pub async fn run(
             .run(serve_cancel.child_token()),
         )
     });
+    let workflow_worker = otto_controller::workflow::spawn_dedicated_worker(
+        Arc::clone(&builder),
+        runtime.clone(),
+        serve_cancel.child_token(),
+    );
     // Closes sessions nobody has used for a while, so a server that stays up
     // keeps only the sessions in play. See `Server::sweep_idle_sessions`.
     server.start_session_sweeper(serve_cancel.child_token());
@@ -239,6 +246,9 @@ pub async fn run(
         retention.stop().await;
     }
     if let Some(worker) = schedule_worker {
+        let _ = worker.await;
+    }
+    if let Some(worker) = workflow_worker {
         let _ = worker.await;
     }
     if terminate.migrating() {

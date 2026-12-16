@@ -32,6 +32,7 @@ otto-turn-limits.workspace = true
 otto-redact.workspace = true
 otto-delivery.workspace = true
 otto-schedule.workspace = true
+otto-workflow.workspace = true
 otto-herdr.workspace = true
 otto-log.workspace = true
 otto-fs.workspace = true

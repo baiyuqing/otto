@@ -45,6 +45,17 @@ impl SqlRepositories {
             otto_schedule::sqlite::SqliteScheduleStore::from_connection(connection)?,
         ))
     }
+    pub fn workflow(
+        &self,
+        path: &Path,
+    ) -> otto_workflow::store::Result<Arc<dyn otto_workflow::store::Store>> {
+        let connection = self
+            .connection(path)
+            .map_err(|error| otto_workflow::store::Error::Storage(error.to_string()))?;
+        Ok(Arc::new(
+            otto_workflow::sqlite::SqliteStore::from_connection(connection)?,
+        ))
+    }
     pub fn usage(&self, path: &Path) -> otto_usage::Result<Arc<dyn UsageRepository>> {
         let connection = self.connection(path).map_err(|_| otto_usage::Error)?;
         Ok(Arc::new(otto_usage::Store::from_connection(connection)?))
@@ -103,6 +114,12 @@ impl Storage {
     }
     pub fn schedule(&self, path: &Path) -> otto_schedule::Result<Arc<dyn ScheduleStore>> {
         self.repositories.schedule(path)
+    }
+    pub fn workflow(
+        &self,
+        path: &Path,
+    ) -> otto_workflow::store::Result<Arc<dyn otto_workflow::store::Store>> {
+        self.repositories.workflow(path)
     }
     pub fn usage(&self, path: &Path) -> otto_usage::Result<Arc<dyn UsageRepository>> {
         self.repositories.usage(path)

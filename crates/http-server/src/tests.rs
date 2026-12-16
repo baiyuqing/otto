@@ -52,6 +52,7 @@ mod turn_scheduler_cases;
 mod turn_stream_cases;
 mod turns_cases;
 mod wake_cases;
+mod workflow_cases;
 mod workspace_cases;
 mod workspace_diff_cases;
 

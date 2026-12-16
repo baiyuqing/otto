@@ -6,6 +6,18 @@ See the [user manual](docs/user-manual.md) for current behavior and the
 
 ## Unreleased
 
+- [Durable workflows](docs/manual/automation.md#durable-workflows) are back,
+  redesigned around Argo Workflows style YAML in `.otto/workflows/*.yaml`:
+  DAG and step templates, `agent`, `tool` (direct tool and MCP calls) and
+  `suspend` steps, retries with backoff, timeouts, fan-out, `onExit` and
+  `templateRef`. Use `otto workflow`, the `workflow_submit`, `workflow_list`,
+  `workflow_get`, `workflow_decide` and `workflow_stop` tools, or
+  `/v1/workflows*` on `otto serve`. Submits take an idempotency key, decisions
+  and stops take `expected_revision`, and after a crash an attempt with an
+  unknown effect pauses the run instead of repeating. Runs are stored in
+  `~/.otto/workflow-runs.db`; the old TOML definitions and `workflows.db` are
+  not read. The `otto-workflow` skill explains how to write them.
+
 - [Image input](docs/manual/interactive-use.md#image-input) now works in both
   local and attached TUIs. Confirm a dropped path with `F10`, remove numbered
   attachments with `Alt+1` through `Alt+4`, or paste a screenshot on macOS.

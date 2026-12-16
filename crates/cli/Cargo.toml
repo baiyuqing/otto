@@ -37,6 +37,7 @@ otto-schedule.workspace = true
 otto-herdr.workspace = true
 otto-log.workspace = true
 otto-fs.workspace = true
+otto-workflow.workspace = true
 otto-process.workspace = true
 otto-random.workspace = true
 otto-auth.workspace = true

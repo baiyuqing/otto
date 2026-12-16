@@ -120,6 +120,8 @@ mod tests {
             remote_listener: false,
             logger: None,
             schedule: None,
+            workflow: None,
+            workflow_wake: Default::default(),
             session_idle_timeout: None,
             max_open_sessions: None,
             event_sync_interval: std::time::Duration::ZERO,

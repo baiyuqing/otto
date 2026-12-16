@@ -331,6 +331,11 @@ pub struct Shared {
     /// The scheduled-delivery store (`~/.otto/schedule.db`). `None` when it
     /// could not be opened; the schedule tools then report it as unavailable.
     pub schedule: Option<Arc<dyn otto_schedule::ScheduleStore>>,
+    /// The workflow run store (`~/.otto/workflow-runs.db`). `None` when it
+    /// could not be opened; the workflow tools then report it as unavailable.
+    pub workflow: Option<Arc<dyn otto_workflow::store::Store>>,
+    /// Rung after a workflow change so the background worker scans at once.
+    pub workflow_wake: Arc<tokio::sync::Notify>,
     /// The process-wide memory service, its user scope, and the recall
     /// limits: one file store for the whole process, shared by every
     /// loaded workspace. Each workspace's `Builder` keeps only its own
@@ -448,6 +453,25 @@ impl std::ops::Deref for Builder {
 
     fn deref(&self) -> &Shared {
         &self.shared
+    }
+}
+
+impl Builder {
+    /// This workspace's workflow service, when the run store is open. The
+    /// owner id is unique per process, so leases tell processes apart.
+    pub fn workflow_service(&self) -> Option<Arc<otto_workflow::driver::Service>> {
+        static OWNER: std::sync::OnceLock<String> = std::sync::OnceLock::new();
+        let owner = OWNER.get_or_init(|| {
+            let random = otto_random::random_id().unwrap_or_default();
+            format!("pid{}-{random}", std::process::id())
+        });
+        let store = self.workflow.clone()?;
+        Some(Arc::new(otto_workflow::driver::Service {
+            store,
+            clock: Arc::new(otto_workflow::driver::SystemClock),
+            workspace: self.workspace_path.clone(),
+            owner: owner.clone(),
+        }))
     }
 }
 

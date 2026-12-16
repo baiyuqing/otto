@@ -61,6 +61,83 @@ agent`. On every platform these agents cannot use unsandboxed execution
 `edit`, `write` and `bash`; plugin command tools and MCP tools are not limited
 by it.
 
+## Durable workflows
+
+A workflow is a repeatable multi-step job written in a subset of
+[Argo Workflows](https://github.com/argoproj/argo-workflows) YAML. Put each
+definition in `<workspace>/.otto/workflows/<name>.yaml`:
+
+```yaml
+apiVersion: otto.dev/v1alpha1
+kind: Workflow
+metadata: { name: ship }
+spec:
+  entrypoint: main
+  templates:
+  - name: main
+    dag:
+      tasks:
+      - { name: test, template: test }
+      - { name: approve, template: gate, depends: test.Succeeded }
+      - { name: notify, template: notify, depends: approve }
+  - name: test
+    tool: { name: bash, arguments: { command: "make test" } }
+    retryStrategy: { limit: 2, retryPolicy: OnTransientError }
+  - name: gate
+    suspend: { prompt: "Ship it?" }
+  - name: notify
+    tool:
+      name: mcp__chat__post_message
+      arguments: { text: "shipped", idempotency_key: "{{node.idempotencyKey}}" }
+```
+
+A template sets exactly one of `agent` (a sub-agent, optionally a named
+`AGENT.md` definition), `tool` (one registered tool called without a model:
+`bash`, `web_fetch`, `mcp__<server>__<tool>`), `suspend` (a human gate), `dag`
+or `steps`. Supported Argo fields are `depends`/`dependencies`, `when`,
+`withItems`, `withParam`, `continueOn.failed`, `inputs`, `outputs.parameters`
+with `valueFrom.jsonPath`, `retryStrategy`, `timeout`, `parallelism`,
+`activeDeadlineSeconds`, `onExit` and `templateRef` to a `WorkflowTemplate`
+file in the same directory. Any other field, such as `container`, `script` or
+`artifacts`, is rejected. Variables are `{{workflow.parameters.x}}`,
+`{{inputs.parameters.x}}`, `{{item}}`, `{{tasks.t.outputs.result}}`,
+`{{workflow.status}}` and `{{node.idempotencyKey}}`; a substituted value is
+never parsed again, and in `tool.arguments` it is placed inside JSON strings
+only. Definitions from the earlier TOML format are not read.
+
+Run and control workflows from the terminal, the model or the HTTP API:
+
+| Action | Terminal | Model tool | `otto serve` |
+| --- | --- | --- | --- |
+| Check a definition | `otto workflow validate NAME` | — | — |
+| Submit | `otto workflow submit NAME -p k=v [--idempotency-key K]` | `workflow_submit` | `POST /v1/workflows` with `Idempotency-Key` |
+| Inspect | `otto workflow list`, `get RUN_ID` | `workflow_list`, `workflow_get` | `GET /v1/workflows[/{run_id}[/events]]` |
+| Answer a waiting step | `otto workflow decide RUN_ID STEP approve` | `workflow_decide` | `POST /v1/workflows/{run_id}/decisions` |
+| Stop | `otto workflow stop RUN_ID` | `workflow_stop` | `POST /v1/workflows/{run_id}/stop` |
+
+Runs are stored in `~/.otto/workflow-runs.db` and execute while a TUI, a REPL
+or `otto serve` is open on the workspace. Submitting from the model asks for
+consent, and every step's tool calls still follow the approval policy and the
+sandbox.
+
+Robustness rules:
+
+- A submit with the same idempotency key and the same request returns the
+  original run; the same key with a different request is a conflict.
+- `decide` and `stop` accept `expected_revision`; repeating an applied
+  decision or a stop is a no-op, a conflicting one is rejected.
+- Each attempt is recorded before it starts and has its own
+  `{{node.idempotencyKey}}`. Transient failures (timeouts, connection errors,
+  429, 5xx) retry with backoff under `retryPolicy: OnTransientError`.
+- One process drives a run at a time, through a lease with a heartbeat. When
+  Otto stops or crashes, another process takes the run over after the lease
+  expires. An attempt that never started, or whose tool is read-only or
+  idempotent, runs again with the same key. Any other attempt with an unknown
+  effect is marked interrupted and the run pauses until a person chooses
+  `retry`, `skip` or `fail`.
+
+See `examples/workflows/` in the source checkout for complete examples.
+
 ## Workspace identity
 
 Otto creates a local `.otto/workspace.json` on startup. Its UUID identifies

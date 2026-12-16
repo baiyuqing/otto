@@ -67,6 +67,16 @@ fn every_tool_schema_matches_the_recorded_schema() {
         search_definition(),
     ];
     rust.extend(agent_tool_definitions());
+    let workflow = otto_workflow::tools::Context {
+        service: None,
+        workspace: String::new(),
+        wake: std::sync::Arc::default(),
+    };
+    rust.extend(
+        otto_workflow::tools::tools(&workflow)
+            .iter()
+            .map(|tool| tool.definition()),
+    );
     for definition in &rust {
         let expected = recorded
             .get(&definition.name)

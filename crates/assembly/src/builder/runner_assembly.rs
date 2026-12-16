@@ -335,6 +335,13 @@ impl Builder {
                 },
                 session.handle().clone(),
             ));
+            tools.extend(otto_workflow::tools::tools(
+                &otto_workflow::tools::Context {
+                    service: self.workflow_service(),
+                    workspace: self.workspace_path.clone(),
+                    wake: Arc::clone(&self.workflow_wake),
+                },
+            ));
             tools.push(Box::new(crate::task_control::tools::TaskQueue::new(
                 Arc::clone(&task_control),
                 &redaction_values,

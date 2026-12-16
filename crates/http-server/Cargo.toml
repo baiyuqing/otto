@@ -19,6 +19,7 @@ otto-config-store.workspace = true
 otto-core.workspace = true
 otto-transcript.workspace = true
 otto-schedule.workspace = true
+otto-workflow.workspace = true
 otto-events.workspace = true
 otto-mcp.workspace = true
 otto-log.workspace = true

@@ -47,6 +47,7 @@ pub mod turn;
 mod turn_routes;
 mod turn_runner;
 mod wake_replies;
+pub mod workflows;
 mod workspace_factory;
 pub mod workspaces;
 
@@ -148,6 +149,11 @@ pub struct Options {
     /// The scheduled-delivery store shared by every workspace; `None` when
     /// `~/.otto/schedule.db` could not be opened.
     pub schedule: Option<Arc<dyn otto_schedule::ScheduleStore>>,
+    /// The workflow run store shared by every workspace; `None` when
+    /// `~/.otto/workflow-runs.db` could not be opened.
+    pub workflow: Option<Arc<dyn otto_workflow::store::Store>>,
+    /// Rung after a workflow change so the background worker scans at once.
+    pub workflow_wake: Arc<tokio::sync::Notify>,
     /// `[server].session_idle_timeout`: how long a session with nothing running
     /// stays open. `None` never closes one for being idle.
     pub session_idle_timeout: Option<Duration>,
@@ -377,6 +383,8 @@ pub struct Server {
     event_settings: EventLogSettings,
     cancel: CancellationToken,
     schedule: Option<Arc<dyn otto_schedule::ScheduleStore>>,
+    workflow: Option<Arc<dyn otto_workflow::store::Store>>,
+    workflow_wake: Arc<tokio::sync::Notify>,
     /// Bumped whenever a `GET /v1/status` snapshot could change: a session
     /// opened or closed, a turn started or finished, a task registry update,
     /// or a granted Bash approval. See [`Server::status_snapshot`].
@@ -424,6 +432,8 @@ impl Server {
             event_settings,
             cancel: CancellationToken::new(),
             schedule: options.schedule,
+            workflow: options.workflow,
+            workflow_wake: options.workflow_wake,
             status_changed: watch::channel(0).0,
             #[cfg(test)]
             wake_id_failures: AtomicUsize::new(0),
@@ -632,6 +642,12 @@ pub(crate) fn api_routes() -> OperationRoutes {
         .add(Op::SessionApprovalPolicyGet, approvals::policy)
         .add(Op::SessionApprovalPolicySet, approvals::set_policy)
         .add(Op::ScheduleClaim, schedule::claim)
+        .add(Op::WorkflowList, workflows::list)
+        .add(Op::WorkflowSubmit, workflows::submit)
+        .add(Op::WorkflowGet, workflows::get)
+        .add(Op::WorkflowEvents, workflows::events)
+        .add(Op::WorkflowDecide, workflows::decide)
+        .add(Op::WorkflowStop, workflows::stop)
         .add(Op::ScheduleDelivered, schedule::delivered)
         .add(Op::TaskList, agents::list)
         .add(Op::TaskGet, agents::get)

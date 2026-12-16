@@ -87,6 +87,7 @@ pub fn compose(
         }
     };
     let schedule = open_schedule(storage, home, &mut *stderr);
+    let workflow = super::environment::open_workflow(storage, home, &mut *stderr);
     let approvals = match storage
         .approvals(&Path::new(home).join(".otto/approvals.db"))
         .and_then(otto_approval::Service::from_store)
@@ -119,6 +120,8 @@ pub fn compose(
         usage,
         task_recorder,
         schedule,
+        workflow,
+        workflow_wake: Arc::default(),
         memory: super::super::wiring::MemoryWiring::default(),
         logger: options.logger,
         parent_tool_factory: crate::builder::ParentToolSlot::default(),

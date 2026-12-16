@@ -67,6 +67,11 @@ async fn builtin_file_tools_are_registered_in_a_fixed_order() {
             "schedule",
             "schedule_list",
             "schedule_cancel",
+            "workflow_submit",
+            "workflow_list",
+            "workflow_get",
+            "workflow_decide",
+            "workflow_stop",
             "task_queue",
             "update_plan",
             "manage_goal"

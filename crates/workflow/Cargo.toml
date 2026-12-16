@@ -1,0 +1,32 @@
+[package]
+name = "otto-workflow"
+edition.workspace = true
+version.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "Durable workflows: Argo-style YAML definitions, validation, the run engine and its SQLite store"
+repository = "https://github.com/baiyuqing/otto"
+readme = "README.md"
+
+[lints]
+workspace = true
+
+[dependencies]
+otto-core.workspace = true
+otto-storage.workspace = true
+otto-fs.workspace = true
+nix.workspace = true
+otto-tool.workspace = true
+otto-approval.workspace = true
+async-trait.workspace = true
+chrono = { workspace = true, features = ["clock", "std"] }
+serde.workspace = true
+serde_json.workspace = true
+serde_norway.workspace = true
+sha2.workspace = true
+tokio = { workspace = true, features = ["rt", "sync", "time", "macros"] }
+tokio-util.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true
+tokio = { workspace = true, features = ["rt", "macros", "test-util"] }

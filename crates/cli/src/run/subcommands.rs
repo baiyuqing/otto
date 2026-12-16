@@ -15,7 +15,7 @@ pub(super) async fn run_subcommand(
 ) -> Option<i32> {
     if args
         .first()
-        .is_some_and(|a| matches!(a.as_str(), "config" | "plugin"))
+        .is_some_and(|a| matches!(a.as_str(), "config" | "plugin" | "workflow"))
     {
         let entries = match capture_environment(environment_entries.to_vec()) {
             Ok(v) => v,
@@ -25,6 +25,14 @@ pub(super) async fn run_subcommand(
             Ok(v) => v,
             Err(e) => return Some(fail(stderr, &e)),
         };
+        if args[0] == "workflow" {
+            return Some(crate::workflow_command::run(
+                &args[1..],
+                stdout,
+                stderr,
+                &lookup,
+            ));
+        }
         if args[0] == "plugin" {
             return Some(crate::plugin::run(&args[1..], stdout, stderr, &lookup));
         }

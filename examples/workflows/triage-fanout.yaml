@@ -1,0 +1,75 @@
+# Fan out over items, call external systems with idempotency keys, and
+# always report the outcome.
+#
+# The `tool` steps call registered Otto tools directly, without a model.
+# `mcp__tracker__create_issue` is an example name: replace it with a tool of
+# an MCP server you configured. Every attempt passes its own
+# `{{node.idempotencyKey}}`, so a retry after a timeout or a crash cannot
+# create a second issue in a system that honours the key.
+apiVersion: otto.dev/v1alpha1
+kind: Workflow
+metadata:
+  name: triage-fanout
+  description: Check each component, file an issue for failures, then notify.
+spec:
+  entrypoint: main
+  onExit: report
+  parallelism: 3
+  arguments:
+    parameters:
+      - name: components
+        value: '["api", "web", "worker"]'
+  templates:
+    - name: main
+      dag:
+        tasks:
+          - name: check
+            template: check
+            withParam: "{{workflow.parameters.components}}"
+            arguments:
+              parameters:
+                - name: component
+                  value: "{{item}}"
+            continueOn: { failed: true }
+          - name: file-issue
+            template: file-issue
+            depends: check.AllFailed || check.Failed
+            arguments:
+              parameters:
+                - name: results
+                  value: "{{tasks.check.outputs.result}}"
+
+    - name: check
+      inputs:
+        parameters:
+          - name: component
+      timeout: 5m
+      retryStrategy:
+        limit: 3
+        retryPolicy: OnTransientError
+        backoff: { duration: 5s, factor: 2, maxDuration: 1m }
+      tool:
+        name: bash
+        arguments:
+          command: "make -s check-{{inputs.parameters.component}}"
+
+    - name: file-issue
+      inputs:
+        parameters:
+          - name: results
+      retryStrategy:
+        limit: 5
+        retryPolicy: OnTransientError
+        backoff: { duration: 2s, factor: 2, maxDuration: 30s }
+      tool:
+        name: mcp__tracker__create_issue
+        arguments:
+          title: "Component checks failed"
+          body: "{{inputs.parameters.results}}"
+          idempotency_key: "{{node.idempotencyKey}}"
+
+    - name: report
+      agent:
+        prompt: |
+          The workflow {{workflow.name}} ({{workflow.uid}}) ended with status
+          {{workflow.status}}. Write a two-line status note for the team.

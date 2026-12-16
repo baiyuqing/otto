@@ -400,6 +400,7 @@ fn bundled_skills_pass_discovery() {
     for name in [
         "agent-message",
         "otto-guide",
+        "otto-workflow",
         "rex",
         "rust-best-practices",
         "sandbox-setup",

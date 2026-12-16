@@ -35,6 +35,7 @@ members = [
     "crates/approval",
     "crates/delivery",
     "crates/schedule",
+    "crates/workflow",
     "crates/subagent",
     "crates/herdr",
     "crates/log",
@@ -74,6 +75,8 @@ thiserror = "=2.0.21"
 tokio = { version = "=1.54.1", default-features = false }
 tokio-util = { version = "=0.7.20", default-features = false }
 regex = "=1.13.2"
+# YAML parsing for workflow definitions (serde_yaml is unmaintained).
+serde_norway = "=0.9.42"
 # Substring search for the egress secret scan.
 memchr = { version = "=2.8.3", default-features = false, features = ["std"] }
 # Native-only. macOS has no safe-wrapper crate for renamex_np(RENAME_EXCL),
@@ -170,6 +173,7 @@ otto-usage = { path = "crates/usage" }
 otto-approval = { path = "crates/approval" }
 otto-delivery = { path = "crates/delivery" }
 otto-schedule = { path = "crates/schedule" }
+otto-workflow = { path = "crates/workflow" }
 otto-subagent = { path = "crates/subagent" }
 otto-herdr = { path = "crates/herdr" }
 otto-log = { path = "crates/log" }

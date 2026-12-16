@@ -141,6 +141,25 @@ pub fn open_schedule(
     }
 }
 
+/// Opens `~/.otto/workflow-runs.db`. Without it the workflow tools report
+/// the store as unavailable, after one warning.
+pub fn open_workflow(
+    storage: &crate::storage::Storage,
+    home: &str,
+    stderr: &mut (dyn Write + Send),
+) -> Option<Arc<dyn otto_workflow::store::Store>> {
+    match storage.workflow(&Path::new(home).join(".otto/workflow-runs.db")) {
+        Ok(store) => Some(store),
+        Err(_) => {
+            let _ = writeln!(
+                stderr,
+                "warning: workflow store unavailable, continuing without workflows"
+            );
+            None
+        }
+    }
+}
+
 /// A missing file at an implicit path is an empty one.
 pub(super) fn load_config(
     config_path: &str,

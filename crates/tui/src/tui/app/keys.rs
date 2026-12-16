@@ -192,7 +192,7 @@ impl App {
         if key.code == KeyCode::Esc && !self.busy() && self.recall_prompt_batch() {
             return None;
         }
-        if self.image_draft_key(key) {
+        if self.image_draft_key(key, backend) {
             return None;
         }
         let suggestions = self.suggestions();

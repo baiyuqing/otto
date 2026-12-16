@@ -35,7 +35,7 @@ pub(super) struct ServeHost {
 /// The input of a user turn, as the events and the run need it.
 struct UserInput {
     text: String,
-    image: Option<Block>,
+    images: Vec<Block>,
     channel: Option<Channel>,
     origin: Option<otto_session::origin::Origin>,
     /// The id the user message event and the transcript carry.
@@ -76,7 +76,7 @@ impl TurnHost for ServeHost {
             self.server.begin_turn(&session, &turn);
             let input = UserInput {
                 text: item.text,
-                image: item.image,
+                images: item.image.into_iter().collect(),
                 channel: item.channel,
                 origin: item.origin,
                 input_id: Some(item.key),
@@ -267,7 +267,7 @@ impl Server {
 
     /// Records the user message and the start of a user turn.
     fn announce_user_turn(&self, turn: &Turn, input: &UserInput) {
-        let mut user_event = WireEvent::user_message(&input.text, input.image.is_some());
+        let mut user_event = WireEvent::user_message(&input.text, !input.images.is_empty());
         user_event.input_id = input.input_id.clone().unwrap_or_default();
         user_event.input_provenance = input.provenance;
         turn.push_event(user_event);
@@ -285,9 +285,10 @@ impl Server {
         input: UserInput,
         cancel: &CancellationToken,
     ) -> RunResult {
-        let first = match input.image {
-            Some(image) => Step::Image(&input.text, image),
-            None => Step::Text(&input.text),
+        let first = if input.images.is_empty() {
+            Step::Text(&input.text)
+        } else {
+            Step::Images(&input.text, input.images)
         };
         self.run_turn_until(
             session,
@@ -512,7 +513,7 @@ impl Server {
         self.start_turn_with_provenance(
             session,
             text,
-            image,
+            image.into_iter().collect(),
             (channel, origin),
             queue,
             request_id,
@@ -526,7 +527,7 @@ impl Server {
         self: &Arc<Self>,
         session: &Arc<OpenSession>,
         text: String,
-        image: Option<Block>,
+        images: Vec<Block>,
         (channel, origin): (Option<Channel>, Option<otto_session::origin::Origin>),
         queue: bool,
         request_id: &str,
@@ -535,6 +536,10 @@ impl Server {
     ) -> Result<Arc<Turn>, String> {
         let id = new_id()?;
         let turn = if queue {
+            // Only legacy /turns can queue, with at most one attachment.
+            if images.len() > 1 {
+                return Err("multi-image turns cannot be queued".into());
+            }
             // The saved copy needs an input id so a restore can tell whether
             // the turn already started.
             let key = input_id.clone().unwrap_or_else(|| format!("queued:{id}"));
@@ -550,7 +555,7 @@ impl Server {
                 input_id,
                 turn_id: Some(id),
                 text,
-                image,
+                image: images.into_iter().next(),
                 channel,
                 origin,
                 input_provenance,
@@ -593,7 +598,7 @@ impl Server {
             };
             let input = UserInput {
                 text,
-                image,
+                images,
                 channel,
                 origin,
                 input_id,

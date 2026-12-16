@@ -84,6 +84,7 @@ operations! {
     SessionTaskControl => POST "/v1/sessions/{id}/tasks/control",
     SessionApprovalDecide => POST "/v1/sessions/{id}/approvals/{approval_id}",
     SessionTurnStart => POST "/v1/sessions/{id}/turns",
+    SessionImageTurnStart => POST "/v1/sessions/{id}/image-turns",
     SessionTurnGet => GET "/v1/sessions/{id}/turns/{turn_id}",
     SessionTurnEvents => GET "/v1/sessions/{id}/turns/{turn_id}/events",
     SessionTurnCancel => POST "/v1/sessions/{id}/turns/{turn_id}/cancel",

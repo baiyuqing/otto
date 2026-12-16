@@ -1,4 +1,5 @@
 mod busy_admission;
+mod image_draft;
 mod inspector;
 use super::*;
 use crate::tui::interaction::{Action as SurfaceAction, Field, Row};

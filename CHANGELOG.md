@@ -6,6 +6,10 @@ See the [user manual](docs/user-manual.md) for current behavior and the
 
 ## Unreleased
 
+- [Image input](docs/manual/interactive-use.md#image-input) now works in both
+  local and attached TUIs. Confirm a dropped path with `F10`, remove numbered
+  attachments with `Alt+1` through `Alt+4`, or paste a screenshot on macOS.
+
 - Local context compaction can reuse a cached conversation prefix when generating
   a summary. [Sessions and context](docs/manual/sessions.md) explains the fallback.
 

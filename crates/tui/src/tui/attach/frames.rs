@@ -148,6 +148,14 @@ impl<'a> Ui<'a> {
                 self.app.push_system(DISCONNECTED);
                 continue;
             }
+            // An image action refers to the live draft, never queue it for replay.
+            if matches!(action, Action::ImagePrompt)
+                && (self.app.busy() || self.transport.is_owned())
+            {
+                self.app
+                    .push_system("Image prompt not sent; retry when idle.");
+                continue;
+            }
             if self.transport.is_owned() {
                 self.app.restore_action(action);
                 break;
@@ -163,7 +171,22 @@ impl<'a> Ui<'a> {
         let session = remote.session();
         let explicit_queue = matches!(&action, Action::QueuedPrompt(_));
         match action {
-            Action::ImagePrompt => self.app.push_system("Image attachments require the local TUI."),
+            Action::ImagePrompt => {
+                if self.app.draft_images.is_empty() {
+                    return;
+                }
+                let text = self.app.composer.input.iter().collect::<String>();
+                let images = self.app.draft_images.clone();
+                self.app.start_turn();
+                self.start_send(Box::pin(async move {
+                    let stream = within(remote.client.start_image_turn(&session, text.trim_end(), &images)).await?;
+                    Ok(TransportResult::Prompt {
+                        image_draft: Some((text, images)),
+                        reply: None,
+                        stream: Some(stream),
+                    })
+                }));
+            }
             Action::LocalPrompt { .. } => self.app.push_system("Local submission cannot execute in an attached session; reconnect to its original session and use /inputs"),
             Action::Prompt(line) | Action::QueuedPrompt(line) => {
                 if self.followed.is_none() && self.compacting.is_none() {
@@ -178,6 +201,7 @@ impl<'a> Ui<'a> {
                             reply = Some(control.text);
                             if !control.queued {
                                 return Ok(TransportResult::Prompt {
+                                    image_draft: None,
                                     reply,
                                     stream: None,
                                 });
@@ -186,6 +210,7 @@ impl<'a> Ui<'a> {
                         let stream =
                             within(remote.client.start_turn(&session, &line, None)).await?;
                         Ok(TransportResult::Prompt {
+                            image_draft: None,
                             reply,
                             stream: Some(stream),
                         })

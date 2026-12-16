@@ -280,8 +280,8 @@ TUI-only commands:
 - `/inputs` lists the local input IDs of the session with source, delivery and
   status. `/recover <id>` restores a saved input as a draft only. Neither is
   available with `--attach`.
-- `/attach-image <path>` attaches a PNG or JPEG file on macOS (see
-  [Image input on macOS](interactive-use.md#image-input-on-macos)).
+- `/attach-image <path>` attaches a client-local PNG or JPEG in either TUI
+  (see [Image input](interactive-use.md#image-input)).
 - `/resume` opens a centered panel of the up to 50 most recently modified valid sessions
   for the current canonical workspace. `↑`/`↓` or `PgUp`/`PgDn` to navigate,
   `Enter` to resume, `Esc` to close. It does not search other workspaces. Each

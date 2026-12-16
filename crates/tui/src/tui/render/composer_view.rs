@@ -61,7 +61,13 @@ pub(super) fn composer_banner_lines(app: &App, width: u16, max_rows: u16) -> Vec
             .map(|index| format!("[Image #{index}]"))
             .collect::<Vec<_>>()
             .join(" ");
-        lines.push(Line::styled(format!("{labels} · F9 removes last"), style));
+        lines.insert(
+            0,
+            Line::styled(
+                format!("{labels} · F9 last · Alt+1–4 remove"),
+                Style::default().fg(Color::Cyan),
+            ),
+        );
     }
     if app.new_messages && app.scroll.is_some() {
         lines.insert(
@@ -144,7 +150,7 @@ pub(super) fn composer_lines(input: &[char], cursor: usize, width: u16) -> (Vec<
 
 pub(super) fn composer_title(app: &App) -> (String, Style) {
     let enter = if !app.draft_images.is_empty()
-        && (app.attached
+        && (!app.connected
             || app.busy()
             || app.has_writes()
             || app.queued_input.is_queued()

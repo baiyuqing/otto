@@ -2819,6 +2819,53 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
+  /v1/sessions/{id}/image-turns:
+    parameters:
+      - $ref: "#/components/parameters/sessionID"
+    post:
+      summary: Start an idle-only turn with ordered image attachments
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [images]
+              properties:
+                text: { type: string, default: "" }
+                images:
+                  type: array
+                  minItems: 1
+                  maxItems: 4
+                  items:
+                    type: object
+                    required: [data, mime_type]
+                    properties:
+                      data: { type: string, contentEncoding: base64 }
+                      mime_type: { type: string, enum: [image/png, image/jpeg, image/webp] }
+                stream: { type: boolean, default: true }
+                queue: { const: false }
+                queued_input: { const: false }
+                origin: { type: string }
+                channel: { type: string, enum: [telegram] }
+                input_id: { $ref: "#/components/schemas/InputId" }
+                client_source: { $ref: "#/components/schemas/ClientSource" }
+      responses:
+        "200":
+          description: Stream of turn events or the completed turn summary.
+          headers:
+            Otto-Turn-Id:
+              schema: { type: string }
+          content:
+            text/event-stream:
+              schema: { $ref: "#/components/schemas/WireEvent" }
+            application/json:
+              schema: { $ref: "#/components/schemas/TurnSummary" }
+        "400": { description: Invalid input or model does not support images }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { description: Session not open }
+        "409": { description: Session busy or duplicate input }
+        "413": { description: Request body too large }
   /v1/sessions/{id}/turns:
     parameters:
       - $ref: "#/components/parameters/sessionID"

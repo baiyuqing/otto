@@ -127,6 +127,48 @@ impl Client {
         if let Some(request_id) = request_id {
             request = request.header("x-request-id", request_id);
         }
+        self.send_turn(request).await
+    }
+
+    /// Start an idle-only attached TUI turn with one to four images. Never fall
+    /// back to `/turns`: older servers silently ignore unknown JSON fields.
+    pub async fn start_image_turn(
+        &self,
+        session_id: &str,
+        text: &str,
+        images: &[Block],
+    ) -> Result<TurnStream, Error> {
+        if !(1..=4).contains(&images.len())
+            || images.iter().any(|image| {
+                image.block_type != otto_core::model::BlockType::Image || image.validate().is_err()
+            })
+        {
+            return Err(Error::Http {
+                status: 400,
+                code: "invalid_images".into(),
+                message: "Expected one to four valid images".into(),
+            });
+        }
+        let images: Vec<_> = images
+            .iter()
+            .map(|image| json!({"data": image.data, "mime_type": image.mime_type}))
+            .collect();
+        let body = json!({
+            "text": text,
+            "images": images,
+            "queue": false,
+            "stream": true,
+            "origin": Origin::terminal().as_str(),
+            "client_source": otto_core::model::InputSource::Tui,
+        });
+        let request = self.post(
+            &format!("{BASE}/v1/sessions/{session_id}/image-turns"),
+            &body,
+        );
+        self.send_turn(request).await
+    }
+
+    async fn send_turn(&self, request: reqwest::RequestBuilder) -> Result<TurnStream, Error> {
         let response = self.send(request).await?;
         let turn_id = response
             .headers()

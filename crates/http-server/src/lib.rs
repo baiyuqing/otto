@@ -595,6 +595,12 @@ pub(crate) fn api_routes() -> OperationRoutes {
             Op::SessionTurnStart,
             post(start_turn).layer(DefaultBodyLimit::max(IMAGE_TURN_BODY_MAX_BYTES)),
         )
+        .add_method_router(
+            Op::SessionImageTurnStart,
+            post(start_image_turn).layer(DefaultBodyLimit::max(
+                MAX_TURN_IMAGES * MAX_IMAGE_BYTES.div_ceil(3) * 4 + (1 << 20),
+            )),
+        )
         .add(Op::SessionTurnGet, get_turn)
         .add(Op::SessionTurnEvents, turn_events)
         .add(Op::SessionTurnCancel, cancel_turn)

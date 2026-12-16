@@ -2,7 +2,9 @@
 
 use super::*;
 
-#[derive(Debug, Deserialize)]
+pub(super) const MAX_TURN_IMAGES: usize = 4;
+
+#[derive(Deserialize)]
 pub(super) struct StartTurnBody {
     #[serde(default)]
     client_source: Option<otto_core::model::InputSource>,
@@ -12,6 +14,8 @@ pub(super) struct StartTurnBody {
     stream: Option<bool>,
     #[serde(default)]
     image: Option<StartTurnImage>,
+    #[serde(default, deserialize_with = "read_images")]
+    images: Option<Vec<StartTurnImage>>,
     /// Queue behind a running turn instead of answering 409 `turn_active`.
     #[serde(default)]
     queue: bool,
@@ -34,7 +38,36 @@ pub(super) struct StartTurnBody {
 pub const INVALID_INPUT_ID: &str =
     "input_id must be 1 to 128 ASCII letters, digits, '.', '_', ':' or '-'";
 
-#[derive(Debug, Deserialize)]
+// Stop decoding at the limit rather than allocating for a body full of tiny objects.
+fn read_images<'de, D: serde::Deserializer<'de>>(
+    decoder: D,
+) -> Result<Option<Vec<StartTurnImage>>, D::Error> {
+    struct Images;
+    impl<'de> serde::de::Visitor<'de> for Images {
+        type Value = Vec<StartTurnImage>;
+
+        fn expecting(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+            f.write_str("an array of 1 to 4 images")
+        }
+
+        fn visit_seq<A: serde::de::SeqAccess<'de>>(
+            self,
+            mut seq: A,
+        ) -> Result<Self::Value, A::Error> {
+            let mut images = Vec::new();
+            while let Some(image) = seq.next_element()? {
+                if images.len() == MAX_TURN_IMAGES {
+                    return Err(serde::de::Error::invalid_length(images.len() + 1, &self));
+                }
+                images.push(image);
+            }
+            Ok(images)
+        }
+    }
+    decoder.deserialize_seq(Images).map(Some)
+}
+
+#[derive(Deserialize)]
 pub(super) struct StartTurnImage {
     #[serde(default)]
     data: String,
@@ -57,6 +90,25 @@ pub(super) async fn start_turn(
     headers: HeaderMap,
     body: Bytes,
 ) -> Response {
+    submit_turn(server, id, headers, body, false).await
+}
+
+pub(super) async fn start_image_turn(
+    State(server): State<Arc<Server>>,
+    Path(id): Path<String>,
+    headers: HeaderMap,
+    body: Bytes,
+) -> Response {
+    submit_turn(server, id, headers, body, true).await
+}
+
+async fn submit_turn(
+    server: Arc<Server>,
+    id: String,
+    headers: HeaderMap,
+    body: Bytes,
+    image_turn: bool,
+) -> Response {
     let Some(session) = server.lookup(&id) else {
         return not_found("session not found");
     };
@@ -65,20 +117,44 @@ pub(super) async fn start_turn(
     // empty body is a 400.
     let parsed: StartTurnBody = match serde_json::from_slice(&body) {
         Ok(parsed) => parsed,
+        Err(_) if image_turn => {
+            return bad_request(
+                "invalid body; send images as an array of 1 to 4 objects with data and mime_type",
+            );
+        }
         Err(_) => return bad_request("invalid JSON body"),
     };
-    if parsed.text.trim().is_empty() && parsed.image.is_none() {
-        return bad_request("text must not be empty");
-    }
-    let image = parsed
-        .image
-        .map(|image| Block::image(image.data, image.mime_type));
-    if image
-        .as_ref()
-        .is_some_and(|image| image.validate().is_err())
-    {
-        return bad_request("image is invalid");
-    }
+    drop(body);
+    let images = if image_turn {
+        if parsed.queue || parsed.queued_input {
+            return bad_request("images cannot be queued; wait for idle and send queue:false");
+        }
+        let images = parsed.images.unwrap_or_default();
+        if parsed.image.is_some() || images.is_empty() {
+            return bad_request("send 1 to 4 images in images, without image");
+        }
+        images
+            .into_iter()
+            .map(|image| Block::image(image.data, image.mime_type))
+            .collect()
+    } else {
+        if parsed.images.is_some() {
+            return bad_request("send images to /image-turns instead of /turns");
+        }
+        if parsed.text.trim().is_empty() && parsed.image.is_none() {
+            return bad_request("text must not be empty");
+        }
+        let image = parsed
+            .image
+            .map(|image| Block::image(image.data, image.mime_type));
+        if image
+            .as_ref()
+            .is_some_and(|image| image.validate().is_err())
+        {
+            return bad_request("image is invalid");
+        }
+        image.into_iter().collect::<Vec<_>>()
+    };
     let origin = match parsed
         .origin
         .as_deref()
@@ -109,10 +185,32 @@ pub(super) async fn start_turn(
         // A turn that just ended may not be released yet.
         session.await_finished_run().await;
     }
+    if image_turn {
+        if session.scheduler().snapshot().running.is_some()
+            || session.ctrl.pending_approval().is_some()
+            || session
+                .ctrl
+                .current_runner()
+                .is_some_and(|runner| runner.task_control().is_active())
+        {
+            return turn_active(
+                "wait for the active turn and approvals to finish before sending images",
+            );
+        }
+        if session.ctrl.validate_images(&images).is_err() {
+            // Do not expose provider preflight diagnostics or request content.
+            if images.iter().any(|image| image.validate().is_err()) {
+                return bad_request("send valid base64 PNG, JPEG or WebP images up to 10 MiB each");
+            }
+            return bad_request(
+                "image preflight failed; select an image-capable OpenAI-compatible or ChatGPT model or send fewer, smaller images",
+            );
+        }
+    }
     let turn = match server.start_turn_with_provenance(
         &session,
         parsed.text,
-        image,
+        images,
         (parsed.channel, Some(origin)),
         parsed.queue,
         &request_id,

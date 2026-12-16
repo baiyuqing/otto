@@ -12,6 +12,7 @@ const MAX_IMAGE_BYTES: usize = 5 * 1024 * 1024;
 #[cfg(target_os = "macos")]
 const MAX_CLIPBOARD_BYTES: usize = 20 * 1024 * 1024;
 const MAX_EDGE: u32 = 8192;
+const MAX_ATTACHMENT_EDGE: u32 = 2048;
 const MAX_PIXELS: u64 = 16 * 1024 * 1024;
 const MAX_DECODED_BYTES: u64 = 128 * 1024 * 1024;
 const TOO_LARGE: &str = "Image exceeds the attachment limits (5 MiB encoded, 8192 pixels per edge, 16 megapixels). Resize or export a smaller PNG/JPEG and try again.";
@@ -160,7 +161,7 @@ fn image_block(bytes: &[u8], allow_tiff: bool) -> Result<Block, String> {
     limits.max_image_height = Some(MAX_EDGE);
     limits.max_alloc = Some(MAX_DECODED_BYTES);
     reader.limits(limits);
-    let decoder = reader.into_decoder().map_err(|_| INVALID_IMAGE)?;
+    let mut decoder = reader.into_decoder().map_err(|_| INVALID_IMAGE)?;
     let (width, height) = decoder.dimensions();
     if width == 0 || height == 0 {
         return Err(INVALID_IMAGE.into());
@@ -172,39 +173,56 @@ fn image_block(bytes: &[u8], allow_tiff: bool) -> Result<Block, String> {
     {
         return Err(TOO_LARGE.into());
     }
+    let needs_resize = width.max(height) > MAX_ATTACHMENT_EDGE;
+    let needs_encode = needs_resize || format == ImageFormat::Tiff;
+    let orientation = needs_encode
+        .then(|| decoder.orientation())
+        .transpose()
+        .map_err(|_| INVALID_IMAGE)?;
     // Validate the complete image rather than trusting its header/signature.
-    let decoded = image::DynamicImage::from_decoder(decoder).map_err(|_| INVALID_IMAGE)?;
-    #[cfg(target_os = "macos")]
-    if format == ImageFormat::Tiff {
-        return encode_clipboard_png(decoded);
+    let mut decoded = image::DynamicImage::from_decoder(decoder).map_err(|_| INVALID_IMAGE)?;
+    if let Some(orientation) = orientation {
+        if needs_resize {
+            // Thumbnail sampling allocates only the destination, not a full-size
+            // floating-point intermediate.
+            decoded = decoded.thumbnail(MAX_ATTACHMENT_EDGE, MAX_ATTACHMENT_EDGE);
+        }
+        // A square bounding box is unchanged by rotations. Rotate the smaller
+        // buffer and bake the orientation in before discarding the metadata.
+        decoded.apply_orientation(orientation);
+        let output = encode_attachment(decoded, format)?;
+        return Ok(inline_block(&output, mime_type));
     }
-    drop(decoded);
-    Ok(Block::image(
+    Ok(inline_block(bytes, mime_type))
+}
+
+fn inline_block(bytes: &[u8], mime_type: &str) -> Block {
+    Block::image(
         base64::engine::general_purpose::STANDARD.encode(bytes),
         mime_type,
-    ))
+    )
 }
 
-#[cfg(target_os = "macos")]
-fn encode_clipboard_png(decoded: image::DynamicImage) -> Result<Block, String> {
-    use image::ImageEncoder as _;
-
-    let rgba = decoded.to_rgba8();
-    let mut output = BoundedPng(Vec::new());
-    image::codecs::png::PngEncoder::new(&mut output)
-        .write_image(rgba.as_raw(), rgba.width(), rgba.height(), image::ExtendedColorType::Rgba8)
-        .map_err(|_| "Clipboard image could not be encoded within 5 MiB. Resize it or export a smaller PNG/JPEG and try again.")?;
-    Ok(Block::image(
-        base64::engine::general_purpose::STANDARD.encode(output.0),
-        "image/png",
-    ))
+fn encode_attachment(decoded: image::DynamicImage, format: ImageFormat) -> Result<Vec<u8>, String> {
+    let mut output = BoundedOutput(Vec::new());
+    match format {
+        ImageFormat::Jpeg => {
+            decoded.write_with_encoder(image::codecs::jpeg::JpegEncoder::new(&mut output))
+        }
+        ImageFormat::Tiff => {
+            // Keep the previous pasteboard TIFF conversion to RGBA8 PNG.
+            image::DynamicImage::ImageRgba8(decoded.into_rgba8())
+                .write_with_encoder(image::codecs::png::PngEncoder::new(&mut output))
+        }
+        _ => decoded.write_with_encoder(image::codecs::png::PngEncoder::new(&mut output)),
+    }
+    .map_err(|_| "Image could not be encoded within 5 MiB. Resize it or export a smaller PNG/JPEG and try again.")?;
+    Ok(output.0)
 }
 
-#[cfg(target_os = "macos")]
-struct BoundedPng(Vec<u8>);
+struct BoundedOutput(Vec<u8>);
 
-#[cfg(target_os = "macos")]
-impl std::io::Write for BoundedPng {
+impl std::io::Write for BoundedOutput {
     fn write(&mut self, bytes: &[u8]) -> std::io::Result<usize> {
         if bytes.len() > MAX_IMAGE_BYTES.saturating_sub(self.0.len()) {
             return Err(std::io::Error::other("encoded image limit exceeded"));

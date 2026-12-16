@@ -75,6 +75,55 @@ async fn start_turn_sends_the_image_as_data_and_mime_type() {
 }
 
 #[tokio::test]
+async fn image_turn_is_idle_only_and_never_falls_back_to_text() {
+    let seen = Seen::default();
+    let log = seen.clone();
+    let client = Client::in_process(Router::new().fallback(
+        move |method: Method, uri: Uri, body: Bytes| {
+            let log = log.clone();
+            async move {
+                log.lock().unwrap().push((
+                    format!("{method} {}", uri.path()),
+                    String::from_utf8(body.to_vec()).unwrap(),
+                ));
+                match uri.path() {
+                    "/v1/sessions/s1/image-turns" => sse("t1", ""),
+                    _ => json_body(StatusCode::NOT_FOUND, "{}"),
+                }
+            }
+        },
+    ));
+    let images = [
+        Block::image("/9j/", "image/jpeg"),
+        Block::image("iVBORw0KGgo=", "image/png"),
+    ];
+    let stream = client.start_image_turn("s1", "", &images).await.unwrap();
+    assert_eq!(stream.turn_id, "t1");
+    assert_eq!(
+        request(&seen, 0),
+        (
+            "POST /v1/sessions/s1/image-turns".into(),
+            json!({
+                "text":"", "images":[{"data":"/9j/", "mime_type":"image/jpeg"}, {"data":"iVBORw0KGgo=", "mime_type":"image/png"}],
+                "queue":false, "stream":true, "origin":"terminal", "client_source":"tui"
+            })
+        )
+    );
+    assert!(matches!(
+        client.start_image_turn("old", "look", &images[..1]).await,
+        Err(Error::Http { status: 404, .. })
+    ));
+    assert!(client.start_image_turn("s1", "look", &[]).await.is_err());
+    assert!(
+        client
+            .start_image_turn("s1", "look", &vec![images[0].clone(); 5])
+            .await
+            .is_err()
+    );
+    assert_eq!(seen.lock().unwrap().len(), 2);
+}
+
+#[tokio::test]
 async fn start_turn_sends_the_request_id_header_only_when_given() {
     let dir = tempfile::tempdir().expect("dir");
     let socket = dir.path().join("serve.sock");

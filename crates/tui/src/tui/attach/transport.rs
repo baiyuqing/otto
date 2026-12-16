@@ -214,7 +214,19 @@ impl<'a> Ui<'a> {
                 self.last_done = None;
                 self.fresh = true;
             }
-            TransportResult::Prompt { reply, stream } => {
+            TransportResult::Prompt {
+                image_draft,
+                reply,
+                stream,
+            } => {
+                // The user may have edited or replaced the draft during the POST.
+                if let Some((text, images)) = image_draft
+                    && self.app.composer.input.iter().copied().eq(text.chars())
+                    && self.app.draft_images == images
+                {
+                    self.app.composer.take();
+                    self.app.draft_images.clear();
+                }
                 let sent_turn = stream.as_ref().map(|stream| stream.turn_id.clone());
                 if let Some(reply) = reply {
                     self.app.push_system(reply);

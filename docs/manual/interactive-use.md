@@ -705,7 +705,9 @@ evidence that a child is still running.
 | `Ctrl+O` or left-click the tool detail hint | Toggle tool calls between the default view (main argument and bounded result) and full arguments/output. Drag to select text without toggling. |
 | `F5` | Open or close the read-only Session Inspector without submitting the draft. `Tab` / `Shift+Tab` switches between Context (request contents) and Timeline (conversation turns, not historical request snapshots). |
 | `F6` (configurable) | Toggle the read-only sub-agent observer; `[ui.observer]` customizes toggle/open/back bindings |
-| `F8` / `F9` (local macOS TUI) | Paste an image from the clipboard / remove the last draft image |
+| `F8` or `Ctrl+V` (macOS) | Attach image data from the system clipboard |
+| `F10` | Attach a dropped PNG or JPEG path before the cursor |
+| `F9` / `Alt+1` through `Alt+4` | Remove the last image / remove a numbered image |
 | Left-button drag | Select text and copy it on release; hold at a transcript edge to scroll and extend the selection |
 | Mouse wheel, `PgUp` / `PgDn` | Navigate the focused screen control, or scroll the transcript |
 | `Home` / `End` | Move the cursor to the start or end of the composer |
@@ -721,20 +723,30 @@ the session and unsubmitted input. This pauses the local process; it does not
 start a detached background agent. With `--attach`, only the TUI client is
 suspended; the separate `otto serve` process and its session keep running.
 
-#### Image input on macOS
+#### Image input
 
-In the local TUI, copy a screenshot or image to the system clipboard and
-press `F8`. To attach a readable PNG or JPEG file instead, enter
-`/attach-image /path/to/image.png`; spaces in the path need no quoting. If a
-source app copies only a file reference, save the image as a regular file and
-use the file command. Otto does not open paths copied to the clipboard.
+In the local or attached TUI, attach up to four images before pressing `Enter`:
 
-The composer shows numbered attachment labels, not thumbnails. Press `F9`
-to remove the last image. Attach up to four images; press `Enter` on an idle
-TUI to send them with or without text to a model that accepts images. Pending
-images cannot be queued as guidance. Draft images are not uploaded or saved;
-sent images are stored in the session history and can be replayed as context.
-This feature is not available in the attached TUI or the line REPL.
+- On macOS, copy a screenshot and press `F8` or `Ctrl+V` if the terminal
+  forwards it. Copy image data, not a file reference.
+- Drop one absolute PNG or JPEG path at a time on an empty line or after a
+  space, then press `F10` with the cursor after the path. Pasting alone inserts
+  text; Otto reads the file only when you confirm. Quoted paths and backslash-
+  escaped spaces are supported. A failed read leaves the path in the editor.
+- Or enter `/attach-image /path/to/image.png`; spaces need no quoting.
+
+The composer shows `[Image #1]` and similar labels above the text. `Alt+1`
+through `Alt+4` remove a specific attachment and renumber the rest. `F9` or
+`Backspace` at the start of the text removes the last image. Typing a label
+as text does not attach a file. Files must be regular, readable, non-symlinked
+and at most 5 MiB. The client scales large images to fit 2048 pixels on the
+long edge after checking input limits (8192 pixels per edge, 16 megapixels).
+
+Send with or without text when idle, using an image-capable ChatGPT or
+OpenAI-compatible model. Images cannot be queued or sent as guidance. With
+`--attach`, files are read on the client; use an updated `otto serve` for
+image turns. Draft attachments stay in memory. Sent images are stored in
+session history and can be replayed as context. The line REPL is text-only.
 
 ### The TUI attached to `otto serve`
 

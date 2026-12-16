@@ -31,14 +31,13 @@ impl App {
                         ),
                         self.observer.bindings.label
                     ));
-                    if !self.attached && cfg!(target_os = "macos") {
-                        text.push_str(concat!(
-                            "\n\nImage attachments (local macOS TUI)\n",
-                            "F8: paste clipboard image · F9: remove last image\n",
-                            "/attach-image <path>: attach a PNG or JPEG file\n",
-                            "Enter: send the draft with or without text when idle."
-                        ));
-                    }
+                    text.push_str(concat!(
+                        "\n\nImage attachments\n",
+                        "F8 or Ctrl+V: paste clipboard image (macOS)\n",
+                        "F10: attach dropped path · /attach-image <path>: attach PNG or JPEG\n",
+                        "F9: remove last image · Alt+1–4: remove by number\n",
+                        "Enter: send the draft with or without text when idle."
+                    ));
                     self.transition(
                         0,
                         Transition::Push(Box::new(features::Document {
@@ -127,9 +126,7 @@ impl App {
         cancel: &CancellationToken,
     ) -> Option<Action> {
         let current = self.composer.input.iter().collect::<String>();
-        if let Backend::Local(controller) = backend
-            && self.attach_image_command(controller, &current)
-        {
+        if self.attach_image_command(backend, &current) {
             return None;
         }
         if !self.draft_images.is_empty() && !current.starts_with('/') {
@@ -329,7 +326,12 @@ impl App {
                     .handle(&view, interaction::Intent::Text(value.into()));
             }
         } else if !matches!(&self.screen, Screen::Observer) {
-            self.composer.insert_text(value)
+            self.composer.insert_text(value);
+            if image_draft::dropped_path(value).is_some() {
+                self.show_composer_notice(
+                    "F10 attaches the PNG/JPEG path before the cursor. Pasting alone inserts text.",
+                );
+            }
         }
     }
     fn skill_completions(&self, argument: &str) -> Vec<Suggestion> {

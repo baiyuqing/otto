@@ -5,6 +5,98 @@ use super::*;
 // ---- turns ----
 
 #[tokio::test]
+async fn image_turn_streams_without_payload_and_persists_order() {
+    let harness = Harness::new();
+    let id = harness.create().await;
+    let body = serde_json::json!({
+        "text":"", "origin":"terminal", "client_source":"tui", "queue":false, "stream":true,
+        "images":[{"data":"iVBORw0KGgo=","mime_type":"image/png"},
+                  {"data":"/9j/","mime_type":"image/jpeg"}]
+    });
+    let response = harness
+        .raw(
+            "POST",
+            &format!("/v1/sessions/{id}/image-turns"),
+            Some(&body.to_string()),
+            &[],
+        )
+        .await;
+    assert_eq!(response.status(), StatusCode::OK);
+    let mut reader = SseReader::new(response);
+    let user = frame_named(&mut reader, "user_message").await;
+    assert_eq!(user["image"], true);
+    assert!(!user.to_string().contains("iVBORw0KGgo="));
+    assert_eq!(
+        frame_named(&mut reader, "turn_end").await["status"],
+        turn::TURN_OK
+    );
+    let history = harness
+        .send("GET", &format!("/v1/sessions/{id}/history"), None)
+        .await
+        .json();
+    assert_eq!(history[0]["blocks"][0]["data"], "iVBORw0KGgo=");
+    assert_eq!(history[0]["blocks"][1]["data"], "/9j/");
+    assert!(!harness.logged().contains("iVBORw0KGgo="));
+}
+
+#[tokio::test]
+async fn image_turn_refuses_invalid_or_queued_attachments_before_acceptance() {
+    use serde_json::json;
+    let harness = Harness::new();
+    let id = harness.create().await;
+    let path = format!("/v1/sessions/{id}/image-turns");
+    let image = json!({"data":"iVBORw0KGgo=","mime_type":"image/png"});
+    for body in [
+        json!({"text":"only"}),
+        json!({"images":[]}),
+        json!({"images":vec![&image; 5]}),
+        json!({"images":[image], "image":image}),
+        json!({"images":[image], "queue":true}),
+        json!({"images":[image], "queued_input":true}),
+        json!({"images":[image,{"data":"invalid-payload","mime_type":"image/png"}]}),
+    ] {
+        let reply = harness.send("POST", &path, Some(&body.to_string())).await;
+        assert_eq!(reply.status, StatusCode::BAD_REQUEST);
+        assert!(!reply.body.contains("invalid-payload"));
+    }
+    let body = json!({"text":"inspect", "images":[image], "stream":false});
+    let legacy = harness
+        .send(
+            "POST",
+            &format!("/v1/sessions/{id}/turns"),
+            Some(&body.to_string()),
+        )
+        .await;
+    assert_eq!(legacy.status, StatusCode::BAD_REQUEST);
+    assert_eq!(
+        harness
+            .send("GET", &format!("/v1/sessions/{id}/history"), None)
+            .await
+            .json(),
+        json!([])
+    );
+    assert!(!harness.logged().contains("invalid-payload"));
+}
+
+#[tokio::test]
+async fn image_turn_rejects_busy_session() {
+    let (gate, options) = gated();
+    let harness = Harness::with(options);
+    let id = harness.create().await;
+    let (_reader, _) = start_stream(&harness, &id).await;
+    let reply = harness
+        .send(
+            "POST",
+            &format!("/v1/sessions/{id}/image-turns"),
+            Some(r#"{"images":[{"data":"iVBORw0KGgo=","mime_type":"image/png"}]}"#),
+        )
+        .await;
+    gate.cancel();
+    assert_eq!(reply.status, StatusCode::CONFLICT);
+    assert_eq!(reply.json()["error"]["code"], "turn_active");
+}
+
+#[tokio::test]
 async fn posting_a_turn_streams_server_sent_events() {
     let harness = Harness::with(HarnessOptions {
         script: Script {

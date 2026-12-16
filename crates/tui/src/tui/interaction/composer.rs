@@ -175,6 +175,13 @@ impl Composer {
         self.edited();
     }
 
+    /// Consume a confirmed attachment path without submitting or recalling it.
+    pub(crate) fn remove_before_cursor(&mut self, start: usize) {
+        self.input.drain(start..self.cursor);
+        self.cursor = start;
+        self.edited();
+    }
+
     fn replace_input(&mut self, value: &str) {
         self.input = value.chars().collect();
         self.cursor = self.input.len();

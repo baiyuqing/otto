@@ -5,7 +5,8 @@
 //! socket (see [`otto_http_client`]); the screen is the shared `App` with
 //! `Backend::Attach`.
 //!
-//! Turns: a prompt posts a queued turn and the loop follows that turn's
+//! Turns: text prompts can queue; image prompts require an idle session.
+//! The loop follows the accepted turn's
 //! events (`turn_events` from frame 0) until `turn_end`. The `user_message`
 //! frame is the transcript's echo of the prompt, so nothing is shown locally
 //! when it is sent. The status stream (`GET /v1/status`) names the session's
@@ -36,6 +37,7 @@ use super::{TerminalInput, TuiEvent, frame_gate, render, spawn_key_reader};
 use crate::cli::repl::Error as ReplError;
 use otto_controller::Info;
 use otto_http_client::{Client, Error, StatusRow, StatusStream, TurnStream};
+use otto_sandbox::read_denylist::ReadDenylist;
 use otto_schedule::Scope;
 use otto_schedule::worker::{DeliverRole, Sink, Worker};
 use otto_session::origin::Origin;
@@ -87,6 +89,7 @@ pub(crate) struct Remote {
     pub(crate) client: Client,
     workspace: String,
     state: Mutex<State>,
+    image_denylist: Option<ReadDenylist>,
 }
 
 impl Remote {
@@ -95,7 +98,16 @@ impl Remote {
             client: client.with_input_source(otto_core::model::InputSource::Tui),
             workspace: workspace.to_string(),
             state: Mutex::new(State::default()),
+            image_denylist: None,
         }
+    }
+
+    pub(crate) fn can_read_image_attachment(&self, path: &Path) -> bool {
+        path.is_absolute()
+            && self
+                .image_denylist
+                .as_ref()
+                .is_none_or(|list| !list.covers(path))
     }
 
     fn state(&self) -> MutexGuard<'_, State> {
@@ -231,6 +243,24 @@ pub async fn run_with_observer_bindings(
     stderr: &mut (dyn Write + Send),
     bindings: &otto_config::ui::ObserverBindings,
 ) -> i32 {
+    run_with_client_settings(
+        socket, workspace, start, schedule, cancel, stderr, bindings, None,
+    )
+    .await
+}
+
+/// Apply the attaching client's local read policy before uploading file attachments.
+#[allow(clippy::too_many_arguments)]
+pub async fn run_with_client_settings(
+    socket: &Path,
+    workspace: &str,
+    start: Start,
+    schedule: Option<Arc<dyn otto_schedule::ScheduleStore>>,
+    cancel: &CancellationToken,
+    stderr: &mut (dyn Write + Send),
+    bindings: &otto_config::ui::ObserverBindings,
+    image_denylist: Option<ReadDenylist>,
+) -> i32 {
     let bindings = match super::observer::bindings::Bindings::parse(bindings) {
         Ok(bindings) => bindings,
         Err(error) => {
@@ -242,7 +272,8 @@ pub async fn run_with_observer_bindings(
         }
     };
     let opened = async {
-        let remote = connect(socket, workspace, &start).await?;
+        let mut remote = connect(socket, workspace, &start).await?;
+        remote.image_denylist = image_denylist;
         let status = within(remote.client.status()).await?;
         Ok::<_, Error>((remote, status))
     }
@@ -413,6 +444,7 @@ enum TransportResult {
         status: StatusStream,
     },
     Prompt {
+        image_draft: Option<(String, Vec<otto_core::model::Block>)>,
         reply: Option<String>,
         stream: Option<TurnStream>,
     },

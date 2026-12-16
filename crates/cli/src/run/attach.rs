@@ -52,7 +52,7 @@ pub(super) async fn run_attach(
     } else {
         otto_tui::tui::attach::Start::New
     };
-    otto_tui::tui::attach::run_with_observer_bindings(
+    otto_tui::tui::attach::run_with_client_settings(
         &socket,
         workspace_path,
         start,
@@ -60,6 +60,10 @@ pub(super) async fn run_attach(
         cancel,
         stderr,
         &loaded.config.ui.observer,
+        Some(otto_sandbox::read_denylist::ReadDenylist::new(
+            loaded.home.clone(),
+            loaded.config.sandbox.deny_read_paths.clone(),
+        )),
     )
     .await
 }

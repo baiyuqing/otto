@@ -369,9 +369,12 @@ impl Runner {
     /// Runs one call of the registered tool `name` outside a model turn,
     /// through the same registry as the agent: argument checks, the approval
     /// policy, the sandbox and the session lease guard all apply. Used by
-    /// workflow `tool` steps. `timeout` bounds the call; `cancel` stops it.
+    /// workflow `tool` steps. `call_id` becomes the approval subject's tool
+    /// call id, so a frontend can tell which step a request belongs to.
+    /// `timeout` bounds the call; `cancel` stops it.
     pub async fn execute_tool(
         &self,
+        call_id: &str,
         name: &str,
         arguments: &serde_json::value::RawValue,
         timeout: Option<Duration>,
@@ -391,9 +394,8 @@ impl Runner {
             None => Deadline::after(Duration::from_secs(24 * 3600)),
         };
         let control = Control::new(deadline);
-        let call_id = format!("workflow_{}", operation_id.as_str());
         let call = otto_core::tool::ToolCall {
-            tool_call_id: &call_id,
+            tool_call_id: call_id,
             operation_id: &operation_id,
             name,
             arguments,

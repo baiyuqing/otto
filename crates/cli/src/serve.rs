@@ -231,11 +231,9 @@ pub async fn run(
             .run(serve_cancel.child_token()),
         )
     });
-    let workflow_worker = otto_controller::workflow::spawn_dedicated_worker(
-        Arc::clone(&builder),
-        runtime.clone(),
-        serve_cancel.child_token(),
-    );
+    let workflow_worker = server
+        .start_workflow_worker(serve_cancel.child_token())
+        .await;
     // Closes sessions nobody has used for a while, so a server that stays up
     // keeps only the sessions in play. See `Server::sweep_idle_sessions`.
     server.start_session_sweeper(serve_cancel.child_token());

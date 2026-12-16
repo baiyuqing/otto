@@ -16,7 +16,10 @@ See the [user manual](docs/user-manual.md) for current behavior and the
   and stops take `expected_revision`, and after a crash an attempt with an
   unknown effect pauses the run instead of repeating. Runs are stored in
   `~/.otto/workflow-runs.db`; the old TOML definitions and `workflows.db` are
-  not read. The `otto-workflow` skill explains how to write them.
+  not read. The `otto-workflow` skill explains how to write them. Approval
+  requests of workflow tool steps appear in the TUI, the REPL and `otto serve`
+  (a pinned `workflow worker` session), and waiting gates and finished runs
+  are announced as `[workflow]` notices.
 
 - [Image input](docs/manual/interactive-use.md#image-input) now works in both
   local and attached TUIs. Confirm a dropped path with `F10`, remove numbered

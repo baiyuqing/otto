@@ -133,6 +133,14 @@ impl Controller {
         self.bell.swap(false, std::sync::atomic::Ordering::SeqCst)
     }
 
+    /// Queues a workflow notice for every frontend (TUI, REPL, `otto serve`
+    /// and ACP) and rings the bell, so a gate or an approval a background
+    /// run waits on is seen without polling.
+    pub(crate) fn push_workflow_notice(&self, text: &str) {
+        self.notices.push(text.to_owned());
+        self.bell.store(true, std::sync::atomic::Ordering::SeqCst);
+    }
+
     pub fn routed_notices_since(&self, after: u64) -> (Vec<Notice>, u64) {
         self.notices.since(after)
     }

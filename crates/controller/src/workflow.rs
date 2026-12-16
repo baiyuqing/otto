@@ -138,7 +138,11 @@ impl Executor for ControllerExecutor {
                         transient: true,
                     };
                 };
-                match runner.execute_tool(name, &raw, timeout, cancel).await {
+                let call_id = format!("workflow:{}:{}#{}", run.id, attempt.node, attempt.attempt);
+                match runner
+                    .execute_tool(&call_id, name, &raw, timeout, cancel)
+                    .await
+                {
                     Ok((execution, _)) => tool_outcome(
                         &execution.result.content,
                         execution.result.is_error,
@@ -162,35 +166,57 @@ pub fn spawn_worker(
 ) -> Option<tokio::task::JoinHandle<()>> {
     let builder = Arc::clone(controller.builder());
     let service = builder.workflow_service()?;
+    let controller_for_notices = Arc::clone(&controller);
     let worker = otto_workflow::worker::Worker {
         service,
         executor: Arc::new(ControllerExecutor::for_controller(controller)),
-        notifier: Arc::new(otto_workflow::driver::Silent),
+        notifier: Arc::new(ControllerNotifier(Arc::downgrade(&controller_for_notices))),
         wake: Arc::clone(&builder.workflow_wake),
     };
     Some(tokio::spawn(worker.run(shutdown)))
 }
 
-/// Starts the workflow worker on a dedicated session of `builder`, for a
-/// process without an interactive controller (`otto serve`). The session is
-/// created only when the store is open and is closed after shutdown.
-pub fn spawn_dedicated_worker(
-    builder: Arc<otto_assembly::builder::Builder>,
-    runtime: otto_config::resolve::Runtime,
-    shutdown: CancellationToken,
-) -> Option<tokio::task::JoinHandle<()>> {
-    builder.workflow.as_ref()?;
-    Some(tokio::spawn(async move {
-        let controller = match crate::Controller::create(builder, &runtime).await {
-            Ok(controller) => Arc::new(controller),
-            Err(_) => return,
-        };
-        if let Some(worker) = spawn_worker(Arc::clone(&controller), shutdown) {
-            let _ = worker.await;
+/// Shows workflow gates and finished runs as notices of the session that
+/// runs the worker: the TUI and REPL print them and ring the bell, `otto
+/// serve` and ACP deliver them to clients that follow notices. A tool step
+/// that needs approval creates a normal approval request in the same
+/// session, which every frontend already presents.
+pub struct ControllerNotifier(std::sync::Weak<crate::Controller>);
+
+impl otto_workflow::driver::Notifier for ControllerNotifier {
+    fn gate(&self, run: &Run, node: &str, prompt: &str) {
+        if let Some(controller) = self.0.upgrade() {
+            controller.push_workflow_notice(&gate_notice(run, node, prompt));
         }
-        controller.close_resources().await;
-        let _ = controller.close();
-    }))
+    }
+
+    fn finished(&self, run: &Run) {
+        if let Some(controller) = self.0.upgrade() {
+            controller.push_workflow_notice(&finished_notice(run));
+        }
+    }
+}
+
+pub(crate) fn gate_notice(run: &Run, node: &str, prompt: &str) -> String {
+    format!(
+        "[workflow] {} ({}) waits at step {node}: {prompt}\n\
+         Answer with `otto workflow decide {} {node} approve` (or reject), \
+         or ask the assistant to use workflow_decide.",
+        run.name, run.id, run.id
+    )
+}
+
+pub(crate) fn finished_notice(run: &Run) -> String {
+    let mut text = format!(
+        "[workflow] {} ({}) ended: {}",
+        run.name,
+        run.id,
+        run.state.phase.as_str()
+    );
+    if !run.state.message.is_empty() {
+        text.push_str(&format!(" - {}", run.state.message));
+    }
+    text
 }
 
 // SECTION: outcomes

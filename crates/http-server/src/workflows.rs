@@ -276,3 +276,24 @@ pub async fn stop(
         Err(error) => store_error(error),
     }
 }
+
+impl Server {
+    /// Starts the workflow worker for `otto serve` on a session of the startup
+    /// workspace that is registered like any client session and pinned, so the
+    /// idle sweep never closes it. Approval requests of its tool steps and its
+    /// workflow notices then reach clients through the existing session,
+    /// approval and notice routes. `None` when the run store is unavailable or
+    /// the session cannot be created.
+    pub async fn start_workflow_worker(
+        self: &Arc<Self>,
+        shutdown: tokio_util::sync::CancellationToken,
+    ) -> Option<tokio::task::JoinHandle<()>> {
+        self.workflow.as_ref()?;
+        let ctrl = self.factory.create(None).await.ok()?;
+        let _ = ctrl.rename_session("workflow worker");
+        let session = self.register(ctrl);
+        let id = session.ctrl.info().session_id;
+        self.pin_session(&id);
+        otto_controller::workflow::spawn_worker(Arc::clone(&session.ctrl), shutdown)
+    }
+}

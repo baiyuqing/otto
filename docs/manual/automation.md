@@ -120,6 +120,15 @@ or `otto serve` is open on the workspace. Submitting from the model asks for
 consent, and every step's tool calls still follow the approval policy and the
 sandbox.
 
+Background runs stay visible. In the TUI and REPL they run in the open
+session: a tool step that needs approval shows the usual approval prompt, and
+a waiting `suspend` step or a finished run appears as a `[workflow]` notice
+with the bell. `otto serve` runs them in a pinned session named
+`workflow worker`, so the same approval requests appear in
+`GET /v1/approvals` and its change stream, and the notices reach clients that
+follow session notices. An approval nobody answers expires after 10 minutes;
+the step then fails and follows its retry rules.
+
 Robustness rules:
 
 - A submit with the same idempotency key and the same request returns the

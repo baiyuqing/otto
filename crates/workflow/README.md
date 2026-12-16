@@ -24,7 +24,7 @@
 ## Boundaries
 
 - Dependencies: `otto-core`, `otto-storage`, `otto-tool`, `otto-approval`, `otto-fs` and external crates. It never imports a session, a provider, `otto-assembly` or a frontend.
-- Dependents: `otto-assembly` (opens the store, registers the tools), `otto-controller` (`workflow::ControllerExecutor` runs agent and tool steps on the session runner and starts the worker), `otto-http-server` (`/v1/workflows*`) and `otto-cli` (`otto workflow`, and the worker in the TUI, REPL and `otto serve`).
+- Dependents: `otto-assembly` (opens the store, registers the tools), `otto-controller` (`workflow::ControllerExecutor` runs agent and tool steps on the session runner, `ControllerNotifier` turns gates and finished runs into session notices, and `spawn_worker` starts the worker), `otto-http-server` (`/v1/workflows*`, and `Server::start_workflow_worker`, which runs the worker in a pinned registered session so its approvals reach clients) and `otto-cli` (`otto workflow`, and the worker in the TUI, REPL and `otto serve`).
 
 ## Verification
 

@@ -108,19 +108,18 @@ async fn empty_startup_transcript_shows_the_otto_logo() {
     }
 }
 
-/// The spinner advances, but model phases never expose elapsed duration.
 #[test]
-fn the_status_line_animates_without_thinking_or_turn_duration() {
-    let at = |_phase_ms, turn_ms| {
+fn the_spinner_uses_turn_time_independently_of_the_model_clock() {
+    let at = |turn_ms| {
         line_text(&thinking_line(&TurnStatus {
-            phase: "reasoning".into(),
+            phase: "reasoning · LLM 1.0s".into(),
             turn_elapsed: Duration::from_millis(turn_ms),
         }))
     };
 
-    assert_eq!(at(0, 0), "⠋ reasoning");
-    assert_eq!(at(0, 100), "⠙ reasoning");
-    assert_eq!(at(1_000, 5_000), "⠋ reasoning");
+    assert_eq!(at(0), "⠋ reasoning · LLM 1.0s");
+    assert_eq!(at(100), "⠙ reasoning · LLM 1.0s");
+    assert_eq!(at(5_000), "⠋ reasoning · LLM 1.0s");
 }
 
 /// A turn streams nothing until the model's first token, so without this
@@ -149,14 +148,19 @@ async fn a_running_turn_shows_the_thinking_line_under_the_transcript() {
 
     assert!(!idle.contains("waiting"), "idle transcript:\n{idle}");
     assert!(
-        busy.contains("waiting for model"),
+        busy.contains("waiting for model · LLM "),
         "running transcript:\n{busy}"
     );
     assert!(
-        running.contains("running bash") && !running.contains(r#"{"command":"ls"}"#),
+        running.contains("running bash")
+            && running.contains("bash(ls) · ")
+            && !running.contains("LLM")
+            && !running.contains(r#"{"command":"ls"}"#),
         "tool transcript:\n{running}"
     );
     assert!(!rendered(&mut app, 50, 10).contains("turn"));
+    app.last_llm = Some(Duration::from_millis(2350));
+    assert!(rendered(&mut app, 160, 12).contains("last LLM 2.4s"));
 }
 
 #[tokio::test]

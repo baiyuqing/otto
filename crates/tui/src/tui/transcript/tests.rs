@@ -291,7 +291,7 @@ fn cancelled_execution_keeps_timing_identity_and_raw_details_at_narrow_width() {
     let compact = rows(&entry_lines(&call, false, 26)).join("\n");
     let flat_compact: String = compact.chars().filter(|c| !c.is_whitespace()).collect();
     assert!(compact.contains("cancelled"));
-    assert!(!compact.contains("1.2s"));
+    assert!(compact.contains("1.2s"));
     assert!(flat_compact.contains("privatecommand"));
     assert!(!flat_compact.contains("op_cancelled"));
     let expanded = rows(&entry_lines(&call, true, 26)).join("\n");
@@ -569,7 +569,7 @@ fn compact_tool_rows_show_named_results_and_keep_expanded_output() {
             "bash",
             r#"{"command":"printf hello"}"#,
             "stdout_bytes: 5\nstdout_log: workspace/log\nstderr_bytes: 0\nexit_code: 0\nstdout:\nhello",
-            "⏺ bash(printf hello)\n  ⎿ exit_code: 0\n    hello",
+            "⏺ bash(printf hello) · 5.0s\n  ⎿ exit_code: 0\n    hello",
         ),
     ];
     for (name, args, output, expected) in cases {
@@ -578,7 +578,7 @@ fn compact_tool_rows_show_named_results_and_keep_expanded_output() {
         let compact = rows(&entry_lines(&call, false, 150)).join("\n");
         assert!(compact.contains(expected), "{name}: {compact}");
         assert!(
-            !compact.contains("provider: call-1") && !compact.contains("5.0s"),
+            !compact.contains("provider: call-1") && compact.contains("5.0s"),
             "{compact}"
         );
         assert!(

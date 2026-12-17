@@ -507,8 +507,12 @@ sessions do not use this undo window.
   guidance is not delivered and Otto says so, quoting the message; when the
   composer was empty, the text is put back there to send again. The status
   line reads
-  an animated spinner and the current phase, without thinking/reasoning or
-  total-turn duration. The phase is `waiting for model`,
+  an animated spinner and the current phase. In a local turn, `LLM 4.2s`
+  counts time since turn start or the last tool result, including preparation,
+  retries and streaming. It does not reset at the first token. When idle and
+  space permits, the workspace footer shows `last LLM` with the runtime's
+  measured duration of the last ordinary model request, not the whole turn.
+  The phase is `waiting for model`,
   `reasoning`, `responding`, `compacting`, or `running TOOL` (raw arguments
   stay in the expanded record). During a provider retry (a `provider_retry`
   event) it shows
@@ -562,7 +566,8 @@ sessions do not use this undo window.
     one summary row. Every other tool shows up to 4 non-empty output lines, or
     `(No output)`.
   - A result with more lines than the cap ends with `… +K lines (Ctrl+O)`.
-  - A running call shows `running`. A failed, cancelled or uncertain call
+  - Local tool headers show elapsed seconds while running and keep the final
+    duration after completion. A running call shows `running`. A failed, cancelled or uncertain call
     shows `error`, `cancelled` or `effect unknown` (in red, or bold yellow for
     an uncertain effect) with the exit status of `bash`, then up to 4 lines of
     its error output.

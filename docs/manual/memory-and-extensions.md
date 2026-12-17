@@ -84,6 +84,12 @@ take effect in the service without an Otto review. The user scope sent to the
 plugin is `user/default`, and the service identifies the user from its own
 credentials. The package's other hooks and tools run as usual.
 
+Before sending memory to the service, Otto rejects explicit writes with
+recognizable credentials in the text or metadata. Examples include English
+and Chinese password and API key assignments, private key delimiters and
+common token formats. Detection is heuristic: unlabeled or encoded values can
+escape detection. Do not submit secrets. This does not purge existing records.
+
 Otto builds the source for each runner (new session, resume, `/sandbox
 reload`) and runs `describe` once there. When the package is missing,
 disabled or not trusted, declares no `memory` command, `describe` fails, or

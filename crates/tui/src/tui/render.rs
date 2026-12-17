@@ -282,7 +282,7 @@ pub(super) fn animation_tick(app: &mut App) -> bool {
 
 /// The line shown under the transcript while a turn is in flight: the phase
 /// (waiting for the model, reasoning, running a tool, a provider retry).
-/// The spinner stays animated, but only tool records display execution time.
+/// Spinner cadence is independent of the current operation's clock.
 fn thinking_line(status: &TurnStatus) -> Line<'static> {
     Line::styled(
         format!("{} {}", spinner_frame(status.turn_elapsed), status.phase),

@@ -6,6 +6,13 @@ See the [user manual](docs/user-manual.md) for current behavior and the
 
 ## Unreleased
 
+- [Memory](docs/manual/memory-and-extensions.md) rejects more credential
+  formats before sending content to the plugin, including English and Chinese
+  password and API key assignments and sensitive metadata fields.
+- The [local TUI](docs/manual/interactive-use.md) shows live model wait time,
+  the last model request duration in the footer, and tool execution times
+  without expanding the transcript.
+
 - [Durable workflows](docs/manual/automation.md#durable-workflows) are back,
   redesigned around Argo Workflows style YAML in `.otto/workflows/*.yaml`:
   DAG and step templates, `agent`, `tool` (direct tool and MCP calls) and

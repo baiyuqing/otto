@@ -188,6 +188,36 @@ fn injected_exact_guard_rechecks_description_without_remote_effects() {
 }
 
 #[tokio::test]
+async fn rejects_sensitive_content_and_metadata_before_remember() {
+    let token = CancellationToken::new();
+    let fake = Arc::new(Fake::new(&[Operation::Remember]));
+    let client = Client::new(fake.clone(), grant()).unwrap();
+    for (body, key, value) in [
+        ("我的密码是示例", "topic", "editor"),
+        ("tabs", "provider_api_key", "example"),
+        ("tabs", "privateKey", "example"),
+        ("tabs", "note", "私钥：示例"),
+        ("tabs", "note", "API key is example"),
+        ("tabs", "password", "example"),
+    ] {
+        let mut request = remember(Origin::Human);
+        request.content = Content::Text(body.into());
+        request.metadata.insert(key.into(), value.into());
+        let error = client.remember(&request, &token).await.unwrap_err();
+        assert_eq!(error.kind, ErrorKind::Rejected);
+        assert_eq!(error.detail, Error::new(ErrorKind::Rejected).detail);
+    }
+    assert_eq!(fake.calls.load(Ordering::SeqCst), 0);
+
+    let mut request = remember(Origin::Human);
+    request
+        .metadata
+        .insert("topic".into(), "password manager".into());
+    client.remember(&request, &token).await.unwrap();
+    assert_eq!(fake.calls.load(Ordering::SeqCst), 1);
+}
+
+#[tokio::test]
 async fn rejects_unsupported_background_and_canceled_calls_before_service() {
     let token = CancellationToken::new();
     let fake = Arc::new(Fake::new(&[]));

@@ -1,7 +1,7 @@
 //! The default (compact) view of a tool call: a header with the main
 //! argument, then a bounded part of the result.
 //!
-//! The view is a pure function of the entry and the width. Tool output is
+//! Running headers use the local execution clock. Tool output is
 //! untrusted, so every displayed line is control-escaped and cut to one
 //! terminal row; the row count of a call is therefore bounded by the caps
 //! below, whatever the output holds.
@@ -111,6 +111,7 @@ pub(super) fn hint_rows(entry: &Entry, width: usize) -> Vec<(usize, usize, usize
 /// `⏺ name(argument)`, at most [`HEADER_ROWS`] rows. A longer argument is
 /// cut and ends with `…`.
 fn header_lines(entry: &Entry, marker_style: Style, width: usize) -> Vec<Line<'static>> {
+    let elapsed = entry.execution_elapsed(std::time::Instant::now());
     let build = |argument: Option<&str>| {
         let mut spans = vec![Span::styled(
             entry.tool_name.clone(),
@@ -118,6 +119,12 @@ fn header_lines(entry: &Entry, marker_style: Style, width: usize) -> Vec<Line<'s
         )];
         if let Some(argument) = argument {
             spans.push(Span::raw(format!("({argument})")));
+        }
+        if let Some(duration) = elapsed {
+            spans.push(Span::styled(
+                format!(" · {:.1}s", duration.as_secs_f64()),
+                Style::default().add_modifier(Modifier::DIM),
+            ));
         }
         gutter::block(
             &[Line::from(spans)],

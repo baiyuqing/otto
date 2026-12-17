@@ -5,6 +5,19 @@ use super::*;
 impl App {
     pub(crate) fn apply_event(&mut self, event: &WireEvent) -> bool {
         self.program_status.observe(event);
+        // One observed wait spans reasoning, retries and streaming, not tool execution.
+        match event.event_type.as_str() {
+            "tool_call_started" | "compaction_started" | "step_interrupted" => {
+                self.model_since = None
+            }
+            "tool_call_finished" | "compaction_completed" => {
+                self.model_since = Some(Instant::now())
+            }
+            "reasoning_delta" | "text_delta" => {
+                self.model_since.get_or_insert_with(Instant::now);
+            }
+            _ => {}
+        }
         let phase = if event.event_type == "tool_call_started" {
             Some(format!("running {}", event.tool_name))
         } else {

@@ -334,7 +334,8 @@ pub fn service_definition(operation: Operation) -> ToolDefinition {
         Operation::Remember => (
             "remember",
             "Submit explicit user/workspace memory with a nullable semantic key; pass \
-                target_id to update an item. Report actual completion and visibility.",
+                target_id to update an item. Never submit secrets, including in metadata. \
+                Report actual completion and visibility.",
         ),
         _ => (
             "forget",
@@ -378,7 +379,7 @@ pub fn service_definition(operation: Operation) -> ToolDefinition {
             "additionalProperties": false,
             "properties": {
                 "kind": {"type": "string", "description": service_metadata("kind")},
-                "text": {"type": "string", "description": "Text to remember"},
+                "text": {"type": "string", "description": "Non-sensitive text to remember; omit passwords, API keys and private keys"},
                 "scope": {
                     "type": "string",
                     "enum": ["user", "workspace"],

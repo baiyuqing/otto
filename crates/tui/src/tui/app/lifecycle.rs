@@ -135,6 +135,7 @@ impl App {
         self.invalidate_local_status();
         self.report_program_status(crate::osc7501::State::Working);
         self.start_operation("waiting for model");
+        self.model_since = self.busy_since;
     }
     pub(crate) fn report_program_status(&mut self, state: crate::osc7501::State) {
         self.program_status.set(state);
@@ -142,6 +143,7 @@ impl App {
     pub(crate) fn start_operation(&mut self, phase: &str) {
         let now = Instant::now();
         self.busy_since = Some(now);
+        self.model_since = None;
         self.phase = (phase.into(), now);
         self.retry_event = None;
     }
@@ -184,18 +186,25 @@ impl App {
         self.busy_since.is_some()
     }
     pub fn thinking(&self) -> Option<TurnStatus> {
+        let turn_elapsed = self.busy_since?.elapsed();
+        let mut phase = self
+            .retry_event
+            .as_ref()
+            .and_then(|e| {
+                otto_transcript_view::phase_at(
+                    e,
+                    self.phase.1.elapsed().as_millis().min(u64::MAX as u128) as u64,
+                )
+            })
+            .unwrap_or_else(|| self.phase.0.clone());
+        if !self.attached
+            && let Some(start) = self.model_since
+        {
+            phase.push_str(&format!(" · LLM {:.1}s", start.elapsed().as_secs_f64()));
+        }
         Some(TurnStatus {
-            phase: self
-                .retry_event
-                .as_ref()
-                .and_then(|e| {
-                    otto_transcript_view::phase_at(
-                        e,
-                        self.phase.1.elapsed().as_millis().min(u64::MAX as u128) as u64,
-                    )
-                })
-                .unwrap_or_else(|| self.phase.0.clone()),
-            turn_elapsed: self.busy_since?.elapsed(),
+            phase,
+            turn_elapsed,
         })
     }
     pub fn refresh(&mut self, backend: &Backend<'_>) -> Ticket {
@@ -217,6 +226,7 @@ impl App {
         }
         let same_session = old == (info.workspace.clone(), info.session_id.clone());
         if !same_session {
+            self.last_llm = None;
             self.program_status.set(crate::osc7501::State::Idle);
         }
         if same_session

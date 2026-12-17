@@ -315,10 +315,11 @@ pub(super) async fn run_turn<B: Backend>(
     app.start_turn();
     let turn = cancel.child_token();
     let mut error_rendered = false;
+    let mut last_llm = None;
     let result = {
         let (events, mut received) = mpsc::unbounded_channel();
         let mut sink = |event: Event| {
-            let _ = events.send(wire_frame(&event));
+            let _ = events.send(local_frame(&event, &mut last_llm));
         };
         let (send_recall, recv_recall) = mpsc::unbounded_channel();
         let mut recall = |outcome| {
@@ -341,6 +342,7 @@ pub(super) async fn run_turn<B: Backend>(
         )
         .await
     };
+    app.last_llm = last_llm;
     let parent_cancelled = cancel.is_cancelled();
     let turn_cancelled = result.as_ref().err().is_some_and(AgentError::is_cancelled);
     let completion = if parent_cancelled || turn_cancelled {
@@ -366,6 +368,19 @@ pub(super) async fn run_turn<B: Backend>(
 
 /// The wire form of one local event, so a local turn and an attached turn
 /// reach [`App::apply_event`] as the same frames, including delivered guidance.
+pub(super) fn local_frame(event: &Event, last_llm: &mut Option<std::time::Duration>) -> WireEvent {
+    // Provider timings are local diagnostics, not part of the wire protocol.
+    if let Event::ProviderApiCall {
+        kind: otto_agent::ProviderOperationKind::Ordinary,
+        duration,
+        ..
+    } = event
+    {
+        *last_llm = Some(*duration);
+    }
+    wire_frame(event)
+}
+
 pub(super) fn wire_frame(event: &Event) -> WireEvent {
     to_wire(event)
 }

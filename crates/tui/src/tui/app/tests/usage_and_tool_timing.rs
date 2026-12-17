@@ -32,6 +32,35 @@ fn tool_duration_survives_same_session_refresh_but_not_session_replacement() {
 }
 
 #[test]
+fn model_wait_spans_streaming_and_retries_but_not_tool_execution() {
+    let (mut app, _) = app();
+    app.attached = false;
+    app.start_turn();
+    let start = Instant::now() - Duration::from_secs(8);
+    app.model_since = Some(start);
+    for kind in [
+        "reasoning_delta",
+        "provider_retry",
+        "text_delta",
+        "tool_call_started",
+        "tool_call_finished",
+    ] {
+        app.apply_event(&WireEvent {
+            event_type: kind.into(),
+            operation_id: "op_timing".into(),
+            ..Default::default()
+        });
+        match kind {
+            "tool_call_started" => assert_eq!(app.model_since, None),
+            "tool_call_finished" => assert!(app.model_since.unwrap() > start),
+            _ => assert_eq!(app.model_since, Some(start)),
+        }
+    }
+    app.attached = true;
+    assert!(!app.thinking().unwrap().phase.contains("LLM"));
+}
+
+#[test]
 fn attached_tool_frames_cannot_measure_execution_from_replay_delivery() {
     let (mut app, _) = app();
     app.attached = true;

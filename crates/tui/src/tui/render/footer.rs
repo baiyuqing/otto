@@ -144,6 +144,14 @@ impl<'a> Footer<'a> {
     }
 
     fn append_extras(&self, row: &mut Vec<Segment>, width: u16) {
+        if !self.app.busy()
+            && let Some(duration) = self.app.last_llm
+        {
+            let timing = field(&format!("last LLM {:.1}s", duration.as_secs_f64()), dim());
+            if row_width(row) + row_width(&timing) <= usize::from(width) {
+                row.extend(timing);
+            }
+        }
         for extra in self.extras() {
             // Do not show partial fields when the footer has little room.
             if row_width(row) + row_width(&extra) > usize::from(width) {

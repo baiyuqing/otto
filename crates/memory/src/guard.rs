@@ -19,11 +19,33 @@ use super::contracts::{
 static GUARD_URI_PATTERN: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(r#"(?i)(?:[a-z][a-z0-9+.-]*:)?//[^\s<>"']+"#).expect("guard URI pattern")
 });
+// Match suffixes of qualified labels (e.g. provider environment variables),
+// but not unrelated words like `secret` in `nonsecret`. Chinese needs no word break.
+const CREDENTIAL_LABEL: &str = r"(?ix)
+    (?: (?:^|[^a-z0-9]) (?:
+        api[\s_.-]*(?:key|secret|密钥|金钥)|private[\s_.-]*key|secret[\s_.-]*key|
+        (?:access|auth|refresh|session|id|api)[\s_.-]*token|token|
+        client[\s_.-]*secret|secret|password|passwd|passphrase|pwd|
+        authorization|cookie|bearer
+    ) | 密码|密碼|口令|密钥|密鑰|私钥|私鑰|令牌|验证码|驗證碼|助记词|助記詞 )";
+
+static CREDENTIAL_FIELD: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(&format!(r#"{CREDENTIAL_LABEL}[\s'"`]*$"#)).expect("credential field pattern")
+});
 static CREDENTIAL_ASSIGNMENT_PATTERN: LazyLock<Regex> = LazyLock::new(|| {
-    Regex::new(
-        r"(?i)(?:^|[\s,;{(])(?:api[_-]?key|access[_-]?token|auth[_-]?token|client[_-]?secret|secret|password|passwd)\s*[:=]\s*[^\s,;}]+",
-    )
+    Regex::new(&format!(
+        r#"{CREDENTIAL_LABEL}[\s'"`*]*(?:[:=：＝]|is\s|是|为|為)\s*[^\s,;}}]+"#,
+    ))
     .expect("credential assignment pattern")
+});
+static CREDENTIAL_VALUE: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(
+        r"(?ix)(?:^|[^a-z0-9])(?:
+        bearer\s+[a-z0-9._~+/-]{8,}|
+        (?:sk-|sk_live_|gh[pousr]_|github_pat_|xox[baprs]-|AIza)[a-z0-9_-]{16,}
+    )",
+    )
+    .expect("credential value pattern")
 });
 static PRIVATE_KEY_PATTERN: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(r"(?i)-----\s*(?:BEGIN|END)\s+(?:[A-Z0-9]+\s+)*PRIVATE KEY\s*-----")
@@ -38,7 +60,7 @@ pub trait ContentGuard: Send + Sync {
 }
 
 /// Shape-based guard: redaction markers, URI userinfo, private key
-/// delimiters, credential headers and `key = value` credential assignments.
+/// delimiters, credential headers, token shapes and labeled credentials.
 pub struct DefaultGuard;
 
 impl ContentGuard for DefaultGuard {
@@ -46,6 +68,11 @@ impl ContentGuard for DefaultGuard {
         validate_guard_input(input)?;
         for field in &input.fields {
             check_value(&field.value, field.opaque)?;
+            // Metadata names and values are separate fields, possibly in
+            // different chunks. The value field retains its original key.
+            if !field.opaque && !field.value.is_empty() && CREDENTIAL_FIELD.is_match(&field.name) {
+                return Err(sensitive("credential field"));
+            }
         }
         Ok(())
     }
@@ -68,6 +95,9 @@ pub(crate) fn check_value(value: &str, opaque: bool) -> Result<()> {
     }
     if has_sensitive_header(value) {
         return Err(sensitive("credential header"));
+    }
+    if CREDENTIAL_VALUE.is_match(value) {
+        return Err(sensitive("credential value"));
     }
     if CREDENTIAL_ASSIGNMENT_PATTERN.is_match(value) {
         return Err(sensitive("credential assignment"));
@@ -341,6 +371,46 @@ mod tests {
             let error = guard.check(&input(value, false)).expect_err(value);
             assert_eq!(error.kind, ErrorKind::SensitiveMemory);
             assert_eq!(error.detail.as_deref(), Some(category));
+        }
+    }
+
+    #[test]
+    fn rejects_credentials_in_prose_structured_text_and_standalone_tokens() {
+        let guard = content_guard(&[]).unwrap();
+        for text in [
+            "My password is {}",
+            "API key: {}",
+            "我的登录密码是{}",
+            "请记住我的API密钥为{}",
+            "私钥：{}",
+            "Private Key = {}",
+            "{\"clientSecret\": \"{}\"}",
+            "export PROVIDER_API_KEY={}",
+            "https://example.org/?refresh_token={}",
+            "--passphrase={}",
+            "`API_KEY`：{}",
+            "请记住 token 是{}",
+            "Bearer {}",
+            "sk-proj-{}",
+            "ghp_{}",
+        ] {
+            let value = text.replace("{}", &"x".repeat(24));
+            let error = guard.check(&input(&value, false)).expect_err(text);
+            assert_eq!(error.kind, ErrorKind::SensitiveMemory);
+            assert_eq!(error.detail, None);
+        }
+    }
+
+    #[test]
+    fn allows_discussion_of_credentials_and_ordinary_preferences() {
+        for text in [
+            "Use a password manager and rotate API keys.",
+            "Ask before generating a private key.",
+            "Keep the token budget low; key = tabs.",
+            "请使用密码管理器，不要分享 API 密钥或私钥。",
+            "记住我喜欢喝咖啡。",
+        ] {
+            DefaultGuard.check(&input(text, false)).expect(text);
         }
     }
 

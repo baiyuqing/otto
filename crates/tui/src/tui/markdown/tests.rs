@@ -563,7 +563,7 @@ fn code_in_lists_and_quotes_keeps_prefixes_before_the_indent() {
         code_rows("- item\n\n  ```py\n  x = 1\n\n  y\n  ```", 80),
         ["- item", "", "  py", "    x = 1", "", "    y"]
     );
-    assert_eq!(code_rows("> ```sh\n> ls\n> ```", 80), ["> sh", ">   ls"]);
+    assert_eq!(code_rows("> ```sh\n> ls\n> ```", 80), ["│ sh", "│   ls"]);
 }
 
 #[test]
@@ -636,4 +636,94 @@ fn copying_a_reply_that_starts_with_an_unlabelled_code_block_restores_its_lines(
     let shown = block(&text.lines, BULLET_MARK, Style::default(), 40);
     let copied = strip_gutters(&rows(&Text::from(shown)).join("\n"));
     assert_eq!(copied, "fn a() {\n    b();\n}");
+}
+
+#[test]
+fn code_in_quotes_uses_the_quote_bar_and_keeps_literal_angle_brackets() {
+    assert_eq!(
+        code_rows("> ```\n> a > b\n>\n> c\n> ```", 80),
+        ["│   a > b", "│ ", "│   c"]
+    );
+    assert_eq!(
+        code_rows("> > ```sh\n> > a\n> > ```", 80),
+        ["││ sh", "││   a"]
+    );
+}
+
+#[test]
+fn long_quoted_code_rows_all_start_with_the_quote_bar() {
+    let out = code_rows("> ```\n> abcdefghijklmnopqrstuvwxyz\n> ```", 12);
+    assert!(out.len() > 2);
+    for row in &out {
+        assert!(row.starts_with("│   "), "{row:?}");
+        assert!(row.width() <= 12, "{row:?}");
+    }
+    let joined: String = out
+        .iter()
+        .map(|row| &row[row.find("   ").unwrap() + 3..])
+        .collect();
+    assert_eq!(joined, "abcdefghijklmnopqrstuvwxyz");
+}
+
+#[test]
+fn a_code_block_quote_bar_is_styled_like_an_ordinary_quote_bar() {
+    let ordinary = render("> text");
+    let quoted = render("> ```sh\n> a\n>\n> b\n> ```");
+    let bar = &ordinary.lines[0].spans[0];
+    assert_eq!(bar.content, "│");
+    for line in &quoted.lines {
+        assert_eq!(line.spans[0].content, "│");
+        assert_eq!(line.spans[0].style, bar.style);
+    }
+    assert_eq!(
+        quoted.lines[1].spans.last().unwrap().style.fg,
+        Some(Color::Yellow)
+    );
+}
+
+#[test]
+fn copying_quoted_code_keeps_the_quote_bar_like_quoted_text() {
+    use crate::tui::gutter::{BULLET_MARK, block, strip_gutters};
+    let copy = |source: &str| {
+        let text = render(source);
+        let shown = block(&text.lines, BULLET_MARK, Style::default(), 40);
+        strip_gutters(&rows(&Text::from(shown)).join("\n"))
+    };
+    assert_eq!(copy("> one\n>\n> two"), "│ one\n│ \n│ two");
+    assert_eq!(copy("> ```\n> a\n>\n> b\n> ```"), "│   a\n│ \n│   b");
+}
+
+#[test]
+fn nested_quotes_show_one_bar_per_level() {
+    assert_eq!(rows(&render("> > x")), ["││ x"]);
+    assert_eq!(rows(&render("> > > x")), ["│││ x"]);
+    assert_eq!(
+        rows(&render("> > one\n> >\n> > two")),
+        ["││ one", "││ ", "││ two"]
+    );
+    assert_eq!(
+        rows(&render("> outer\n>\n> > inner")),
+        ["│ outer", "│ ", "││ inner"]
+    );
+}
+
+#[test]
+fn a_literal_angle_bracket_after_the_bars_stays_literal() {
+    assert_eq!(rows(&render("> > \\> x")), ["││ > x"]);
+    assert_eq!(rows(&render("> \\> x")), ["│ > x"]);
+    assert_eq!(rows(&render("\\> x")), ["> x"]);
+}
+
+#[test]
+fn code_and_text_bars_match_at_depth_two() {
+    let text = render("> > x");
+    let code = render("> > ```\n> > a\n> > ```");
+    assert_eq!(rows(&code), ["││   a"]);
+    for index in 0..2 {
+        assert_eq!(code.lines[0].spans[index].content, "│");
+        assert_eq!(
+            code.lines[0].spans[index].style,
+            text.lines[0].spans[index].style
+        );
+    }
 }

@@ -10,7 +10,8 @@ width for CJK column alignment. The pinned `tui-markdown` renderer receives the
 viewport width minus the transcript gutter to lay out tables; minimum-width
 tables still wrap with the transcript. Code blocks have no fence rows: a fenced block with a language
 starts with a dimmed label row, and every code row is indented by two columns
-and wraps at any display column without dropping characters. Code uses a single
+and wraps at any display column without dropping characters. Inside a
+blockquote, code rows carry the same `│` quote bar as quoted text. Code uses a single
 text color, not syntax highlighting. A thin adapter escapes decoded
 parser events before layout and checks final spans, preserves literal CJK strong
 delimiters inside links/images/tables/code, and owns output for the width-keyed

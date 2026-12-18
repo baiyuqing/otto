@@ -8,6 +8,8 @@
 //! - the closing fence line is dropped,
 //! - the opening fence line becomes a dimmed language label, or is dropped when
 //!   the language is empty (indented code blocks have no language),
+//! - quote markers `>` in the prefix of every output row (label, code, wrapped
+//!   and empty rows) become the dim quote bar `│`, like ordinary quoted text,
 //! - every non-empty code line gets a two-column indent after its list and
 //!   quote prefix spans,
 //! - code lines longer than the viewport are hard-wrapped by display column.
@@ -64,6 +66,7 @@ pub(super) fn rewrite(lines: Vec<Line<'static>>, width: usize) -> Vec<Line<'stat
             let label = line.spans[index].content[FENCE.len()..].trim().to_owned();
             if !label.is_empty() {
                 line.spans.truncate(index);
+                quote_bars(&mut line.spans);
                 line.spans.push(Span::styled(
                     label,
                     Style::new().add_modifier(Modifier::DIM),
@@ -81,6 +84,18 @@ pub(super) fn rewrite(lines: Vec<Line<'static>>, width: usize) -> Vec<Line<'stat
     out
 }
 
+/// Replaces each quote marker span (`">"`, one per quote level, spliced in by
+/// the renderer) in `prefix` with the quote bar `│` in the style the ordinary
+/// quote bar ends up with: dim, default foreground. Only prefix spans are
+/// passed here, so a literal `>` in code content is never touched.
+fn quote_bars(prefix: &mut [Span<'static>]) {
+    for span in prefix {
+        if span.content == ">" {
+            *span = Span::styled("│", Style::new().add_modifier(Modifier::DIM));
+        }
+    }
+}
+
 /// Indents one code line and splits it into rows of at most `width` columns.
 /// Empty lines are kept as the renderer produced them.
 fn wrap_code_line(
@@ -93,9 +108,14 @@ fn wrap_code_line(
     let prefix: Vec<Span<'static>> = line.spans[..prefix_len].to_vec();
     let content = &line.spans[prefix_len..];
     if content.iter().all(|span| span.content.is_empty()) {
+        let mut line = line;
+        quote_bars(&mut line.spans[..prefix_len]);
+        line.style = Style::default();
         out.push(line);
         return;
     }
+    let mut prefix = prefix;
+    quote_bars(&mut prefix);
     let prefix_width: usize = prefix.iter().map(|span| span.content.width()).sum();
     let budget = width.saturating_sub(prefix_width + INDENT).max(1);
 
@@ -119,10 +139,15 @@ fn wrap_code_line(
     for row in rows {
         let mut spans = prefix.clone();
         spans.push(Span::raw(" ".repeat(INDENT)));
-        spans.extend(row);
+        // The row style moves onto the code spans so that the prefix spans
+        // carry only their own style (the quote bar must not turn yellow).
+        spans.extend(row.into_iter().map(|mut span| {
+            span.style = line.style.patch(span.style);
+            span
+        }));
         out.push(Line {
             spans,
-            style: line.style,
+            style: Style::default(),
             alignment: line.alignment,
         });
     }

@@ -84,6 +84,7 @@ pub(super) fn render(source: &str, width: usize) -> Text<'static> {
         // Quote prefixes can merge with their body span. Only quote-styled
         // lines qualify, so literal `>` in paragraphs/code remains untouched.
         let mut prefix = true;
+        let mut converted = false;
         for span in &mut line.spans {
             // Gutter wrapping reconstructs lines, so retain inherited styles
             // on each span as well as the library's original line.
@@ -97,9 +98,15 @@ pub(super) fn render(source: &str, width: usize) -> Text<'static> {
                 && span.content.starts_with('>')
             {
                 let count = span.content.chars().take_while(|&c| c == '>').count();
+                let rest_empty = span.content.len() == count;
                 span.content = format!("{}{}", "│".repeat(count), &span.content[count..]).into();
-                prefix = false;
-            } else if !span.content.trim().is_empty() {
+                converted = true;
+                // One span per quote level, then a separator span: keep
+                // converting until a span holds more than quote markers.
+                prefix = rest_empty;
+            } else if !span.content.trim().is_empty() || converted {
+                // Text, or the space after the last marker: the prefix ends,
+                // so a literal `>` in the body stays untouched.
                 prefix = false;
             }
             if auto_urls.iter().any(|url| {

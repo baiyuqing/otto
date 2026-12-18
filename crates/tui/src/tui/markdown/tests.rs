@@ -182,7 +182,7 @@ fn code_spans_and_code_blocks_keep_their_asterisks() {
     assert!(bold_pieces(&text).is_empty());
 
     let text = render("```\n**x：**y\n```");
-    assert_eq!(rows(&text), ["──", "**x：**y", "──"]);
+    assert_eq!(rows(&text), ["  **x：**y"]);
     assert!(bold_pieces(&text).is_empty());
 }
 
@@ -290,7 +290,7 @@ fn a_fenced_code_block_keeps_its_own_lines_and_shows_the_language() {
         .collect();
     assert_eq!(
         rows,
-        ["──rust", "fn main() {}", "fn helper() {}", "──"],
+        ["rust", "  fn main() {}", "  fn helper() {}"],
         "code block rows must stay separate"
     );
 }
@@ -403,18 +403,17 @@ fn code_boundaries_preserve_indentation_and_empty_lines() {
     assert_eq!(
         rows(&text),
         [
-            "──rust",
-            "fn main() {",
-            "    run();",
+            "rust",
+            "  fn main() {",
+            "      run();",
             "",
             "",
-            "}",
-            "──",
+            "  }",
             "",
             "body"
         ]
     );
-    assert_eq!(rows(&render("```\n```")), ["──", "──"]);
+    assert!(render("```\n```").lines.is_empty());
 }
 
 #[test]
@@ -453,10 +452,10 @@ fn mixed_markdown_keeps_its_hierarchy_on_the_transcript_screen() {
         "{screen:?}"
     );
     assert!(
-        screen.iter().any(|line| line == "      run();"),
+        screen.iter().any(|line| line == "        run();"),
         "{screen:?}"
     );
-    for visible in ["│ 引用", "──rust", "──"] {
+    for visible in ["│ 引用", "rust"] {
         assert!(
             screen.iter().any(|line| line.contains(visible)),
             "{screen:?}"
@@ -518,4 +517,123 @@ fn raw_html_is_shown_as_literal_escaped_text_never_interpreted() {
     let flat = flat_text(&text);
     assert!(flat.contains("<script>"));
     assert!(flat.contains("alert(1)"));
+}
+
+fn code_rows(source: &str, width: usize) -> Vec<String> {
+    rows(&render_at_width(source, width))
+}
+
+#[test]
+fn fenced_code_has_a_language_label_indented_rows_and_no_closing_row() {
+    let text = render("```rust\nfn a() {}\n    b();\n```\n\nafter");
+    assert_eq!(
+        rows(&text),
+        ["rust", "  fn a() {}", "      b();", "", "after"]
+    );
+    assert!(
+        text.lines[0].spans[0]
+            .style
+            .add_modifier
+            .contains(Modifier::DIM)
+    );
+    assert_eq!(text.lines[0].spans[0].style.fg, None);
+    assert_eq!(
+        text.lines[1].spans.last().unwrap().style.fg,
+        Some(Color::Yellow)
+    );
+    assert_eq!(
+        text.lines[2].spans.last().unwrap().style.fg,
+        Some(Color::Yellow)
+    );
+}
+
+#[test]
+fn code_without_a_language_has_no_label_row() {
+    assert_eq!(code_rows("```\none\n```", 80), ["  one"]);
+    assert_eq!(
+        code_rows("para\n\n    one\n    two", 80),
+        ["para", "", "  one", "  two"]
+    );
+    assert!(code_rows("```\n```", 80).is_empty());
+}
+
+#[test]
+fn code_in_lists_and_quotes_keeps_prefixes_before_the_indent() {
+    assert_eq!(
+        code_rows("- item\n\n  ```py\n  x = 1\n\n  y\n  ```", 80),
+        ["- item", "", "  py", "    x = 1", "", "    y"]
+    );
+    assert_eq!(code_rows("> ```sh\n> ls\n> ```", 80), ["> sh", ">   ls"]);
+}
+
+#[test]
+fn long_code_lines_wrap_at_any_column_without_losing_characters() {
+    let line = "let value = compute(alpha,  beta, gamma) + delta_epsilon;";
+    let source = format!("```\n{line}\n```");
+    let text = render_at_width(&source, 20);
+    let out = rows(&text);
+    assert!(out.len() > 2);
+    for row in &out {
+        assert!(row.starts_with("  "), "{row:?}");
+        assert!(row.width() <= 20, "{row:?}");
+    }
+    let joined: String = out.iter().map(|row| &row[2..]).collect();
+    assert_eq!(joined, line);
+
+    let nested = rows(&render_at_width(
+        &format!("- a\n\n  ```\n  {line}\n  ```"),
+        20,
+    ));
+    for row in &nested[2..] {
+        assert!(row.starts_with("    "), "{row:?}");
+        assert!(row.width() <= 20, "{row:?}");
+    }
+    let joined: String = nested[2..].iter().map(|row| &row[4..]).collect();
+    assert_eq!(joined, line);
+}
+
+#[test]
+fn cjk_code_lines_wrap_by_display_width() {
+    let line = "中文代码很长一行abc中";
+    let out = code_rows(&format!("```\n{line}\n```"), 9);
+    for row in &out {
+        assert!(row.width() <= 9, "{row:?}");
+    }
+    assert_eq!(out[0], "  中文代");
+    let joined: String = out.iter().map(|row| &row[2..]).collect();
+    assert_eq!(joined, line);
+}
+
+#[test]
+fn no_output_span_contains_the_code_fence_sentinel() {
+    for source in [
+        "```rust\na\n```",
+        "    x",
+        "> ```\n> y\n> ```",
+        "```\n\u{1}otto-code\u{1}\n```",
+    ] {
+        for line in &render(source).lines {
+            for span in &line.spans {
+                assert!(!span.content.contains('\u{1}'), "{source:?}");
+            }
+        }
+    }
+}
+
+#[test]
+fn copying_a_rendered_code_block_removes_the_display_indent() {
+    use crate::tui::gutter::{BULLET_MARK, block, strip_gutters};
+    let text = render("```rust\nfn a() {\n    b();\n}\n```");
+    let shown = block(&text.lines, BULLET_MARK, Style::default(), 40);
+    let copied = strip_gutters(&rows(&Text::from(shown)).join("\n"));
+    assert_eq!(copied, "rust\nfn a() {\n    b();\n}");
+}
+
+#[test]
+fn copying_a_reply_that_starts_with_an_unlabelled_code_block_restores_its_lines() {
+    use crate::tui::gutter::{BULLET_MARK, block, strip_gutters};
+    let text = render("```\nfn a() {\n    b();\n}\n```");
+    let shown = block(&text.lines, BULLET_MARK, Style::default(), 40);
+    let copied = strip_gutters(&rows(&Text::from(shown)).join("\n"));
+    assert_eq!(copied, "fn a() {\n    b();\n}");
 }

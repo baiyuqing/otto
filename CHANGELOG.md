@@ -6,6 +6,9 @@ See the [user manual](docs/user-manual.md) for current behavior and the
 
 ## Unreleased
 
+- The [local TUI](docs/manual/interactive-use.md) shows code blocks with a
+  dimmed language label and a two-column indent instead of `──` rule lines,
+  and long code lines wrap at any column without dropping characters.
 - [Memory](docs/manual/memory-and-extensions.md) rejects more credential
   formats before sending content to the plugin, including English and Chinese
   password and API key assignments and sensitive metadata fields.

@@ -176,34 +176,45 @@ pub(crate) fn pad_rows(
 
 /// Removes the rendered gutter from copied text.
 ///
-/// A row that starts with a marker loses it and nothing else: the marker was
-/// the whole gutter on that row. The rows without one are continuations, so
-/// they lose the indent they all share. Dedenting by the shared minimum
-/// rather than by a fixed width is what keeps a fenced code block's own
-/// indentation intact: only the columns the gutter added come off, never a
-/// level of indentation the text itself carried.
+/// The rows without a marker are continuations, so they lose the indent they
+/// all share (`dedent`, the minimum leading-space count of the non-blank
+/// ones). Dedenting by the shared minimum rather than by a fixed width is what
+/// keeps a fenced code block's own indentation intact: only the columns the
+/// gutter added come off, never a level of indentation the text itself
+/// carried.
+///
+/// A row that starts with a marker loses the marker. Its text starts at the
+/// gutter column, so any indent the text itself added on the shared rows (for
+/// example the two-column code indent) is also present on it, measured after
+/// the marker. It therefore also loses `dedent - marker width` leading spaces
+/// when that is positive and the row has that many. For ordinary text the
+/// shared indent equals the marker width and nothing more is removed.
 pub(crate) fn strip_gutters(text: &str) -> String {
-    let rows: Vec<(bool, &str)> = text
+    let rows: Vec<(Option<usize>, &str)> = text
         .lines()
         .map(|line| {
             MARKS
                 .iter()
-                .find_map(|mark| line.strip_prefix(mark).map(|rest| (true, rest)))
-                .unwrap_or((false, line))
+                .find_map(|mark| {
+                    line.strip_prefix(mark)
+                        .map(|rest| (Some(mark.width()), rest))
+                })
+                .unwrap_or((None, line))
         })
         .collect();
+    let leading = |line: &str| line.len() - line.trim_start_matches(' ').len();
     let dedent = rows
         .iter()
-        .filter(|(marked, line)| !marked && !line.trim().is_empty())
-        .map(|(_, line)| line.len() - line.trim_start_matches(' ').len())
+        .filter(|(mark, line)| mark.is_none() && !line.trim().is_empty())
+        .map(|(_, line)| leading(line))
         .min()
         .unwrap_or(0);
     rows.iter()
-        .map(|(marked, line)| {
+        .map(|(mark, line)| {
             if line.trim().is_empty() {
                 ""
-            } else if *marked {
-                line
+            } else if let Some(mark_width) = mark {
+                &line[dedent.saturating_sub(*mark_width).min(leading(line))..]
             } else {
                 &line[dedent.min(line.len())..]
             }
@@ -343,6 +354,10 @@ mod tests {
     #[test]
     fn copying_leaves_a_blank_row_blank() {
         assert_eq!(strip_gutters("⏺ one\n\n⏺ two"), "one\n\ntwo");
+        assert_eq!(strip_gutters("⏺ hi\n  there"), "hi\nthere");
+        assert_eq!(strip_gutters("⏺   code1\n    code2"), "code1\ncode2");
+        // Only one unmarked row, so its whole indent is the shared minimum.
+        assert_eq!(strip_gutters("⏺   a\n      b"), "a\nb");
     }
 
     #[test]

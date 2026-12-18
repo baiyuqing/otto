@@ -11,6 +11,7 @@ use tui_markdown::StyleSheet;
 
 use super::layout::{escape_plain_text, escape_single_line_text};
 
+mod code_block;
 mod compatibility;
 
 #[derive(Clone)]
@@ -32,7 +33,7 @@ impl StyleSheet for Theme {
     }
 
     fn code_block_fence(&self) -> &str {
-        "──"
+        code_block::FENCE
     }
 
     fn link(&self) -> Style {
@@ -78,6 +79,7 @@ pub(super) fn render(source: &str, width: usize) -> Text<'static> {
     let options =
         tui_markdown::Options::new(Theme).table_width(width.min(u16::MAX as usize) as u16);
     let mut text = options.render_events(events);
+    text.lines = code_block::rewrite(text.lines, width);
     for line in &mut text.lines {
         // Quote prefixes can merge with their body span. Only quote-styled
         // lines qualify, so literal `>` in paragraphs/code remains untouched.

@@ -3,13 +3,15 @@
 `otto-tui` is the terminal user interface (full-screen TUI and line REPL) for an Otto session. The full-screen TUI runs a local session or attaches to `otto serve`. The line REPL, its slash commands and the login flows share the same session controller from `otto-controller`. It presents and routes user interaction, while shared runtime and domain behavior stays in `otto-assembly` and `otto-controller`. Process startup, flag parsing and subcommand dispatch stay in `otto-cli`, which depends on this crate.
 
 The transcript renders Markdown with styled headings, indented nested lists,
-vertical quote bars, and code-block boundaries labelled with the source language.
+vertical quote bars, and code blocks with a dimmed language label row.
 Code indentation and empty source lines are preserved; inline code has a distinct
 background. Tables use box-drawing borders, bold headers and terminal display
 width for CJK column alignment. The pinned `tui-markdown` renderer receives the
 viewport width minus the transcript gutter to lay out tables; minimum-width
-tables still wrap with the transcript. Fenced code uses symmetric `──` boundaries
-and a single text color, not syntax highlighting. A thin adapter escapes decoded
+tables still wrap with the transcript. Code blocks have no fence rows: a fenced block with a language
+starts with a dimmed label row, and every code row is indented by two columns
+and wraps at any display column without dropping characters. Code uses a single
+text color, not syntax highlighting. A thin adapter escapes decoded
 parser events before layout and checks final spans, preserves literal CJK strong
 delimiters inside links/images/tables/code, and owns output for the width-keyed
 transcript cache. No parallel general-purpose Markdown renderer is retained.

@@ -50,8 +50,10 @@ mod prepare_archive;
 mod recall;
 mod recall_bounds;
 mod recording;
+mod repair_claims;
 mod repository_defaults;
 mod store_root;
+mod store_state;
 mod turn_recovery;
 mod writer_registry;
 

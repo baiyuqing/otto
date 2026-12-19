@@ -479,4 +479,6 @@ impl ToolExecutor for Registry {
 #[cfg(test)]
 mod commit_guard_tests;
 #[cfg(test)]
+mod dispatch_tests;
+#[cfg(test)]
 mod tests;

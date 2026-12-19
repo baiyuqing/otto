@@ -490,3 +490,152 @@ fn previews_are_cut_on_character_boundaries() {
     );
     assert_eq!(cut("short", 60), "short");
 }
+
+#[test]
+fn provider_timing_omits_zero_attempts() {
+    let json = serde_json::to_value(ProviderTiming::default()).expect("encode");
+    assert_eq!(json, serde_json::json!({}));
+    let json = serde_json::to_value(ProviderTiming {
+        attempts: 1,
+        ..ProviderTiming::default()
+    })
+    .expect("encode");
+    assert_eq!(json, serde_json::json!({"attempts": 1}));
+}
+
+#[test]
+fn a_turn_end_closes_only_the_open_turn_with_its_id() {
+    let entries = vec![
+        turn_start(0, "T1", TurnTrigger::User),
+        turn_end(100, "T1", TurnOutcome::Completed),
+        turn_start(200, "T2", TurnTrigger::User),
+        turn_end(300, "TX", TurnOutcome::Completed),
+        turn_end(400, "T1", TurnOutcome::Failed),
+    ];
+    let trace = build("s", &source(&entries, &[], false), &[]);
+    assert_eq!(ids(&trace.turns), ["T1", "T2"]);
+    assert_eq!(
+        (trace.turns[0].ended_at, trace.turns[0].status),
+        (Some(BASE + 100), SpanStatus::Ok)
+    );
+    assert_eq!(
+        (trace.turns[1].ended_at, trace.turns[1].status),
+        (None, SpanStatus::Interrupted)
+    );
+}
+
+#[test]
+fn each_operation_gets_its_own_tool_span_and_a_retry_moves_its_start() {
+    let entries = vec![
+        turn_start(0, "T1", TurnTrigger::User),
+        tool_attempt(10, "op1", "c1", "read"),
+        tool_terminal(20, "op1", "c1", "read", true),
+        tool_attempt(30, "op2", "c2", "read"),
+        tool_attempt(40, "op2", "c2", "read"),
+        tool_terminal(50, "op2", "c2", "read", true),
+        turn_end(60, "T1", TurnOutcome::Completed),
+    ];
+    let messages = vec![
+        message(
+            10,
+            Role::Assistant,
+            vec![tool_call("c1", "read", r#"{"path":"first.rs"}"#)],
+        ),
+        message(
+            30,
+            Role::Assistant,
+            vec![tool_call("c2", "read", r#"{"path":"second.rs"}"#)],
+        ),
+    ];
+    let trace = build("s", &source(&entries, &messages, false), &[]);
+    let tools = &trace.turns[0].children;
+    assert_eq!(ids(tools), ["op1", "op2"]);
+    assert_eq!(
+        (tools[0].started_at, tools[0].ended_at),
+        (BASE + 10, Some(BASE + 20))
+    );
+    assert_eq!(
+        (tools[1].started_at, tools[1].ended_at),
+        (BASE + 40, Some(BASE + 50))
+    );
+    // Each label previews the arguments of its own call.
+    assert_eq!(tools[0].label, "read first.rs");
+    assert_eq!(tools[1].label, "read second.rs");
+
+    let parent = source(&entries, &messages, false);
+    let second = span_content(&parent, &[], "op2").expect("tool content");
+    assert!(
+        section(&second, "arguments").contains("second.rs"),
+        "{second:?}"
+    );
+}
+
+#[test]
+fn an_unended_turn_reads_input_up_to_the_next_turn() {
+    let entries = vec![
+        turn_start(0, "T1", TurnTrigger::User),
+        turn_start(1000, "T2", TurnTrigger::User),
+        turn_end(1100, "T2", TurnOutcome::Completed),
+    ];
+    let messages = vec![
+        text(5, Role::User, "first"),
+        text(1005, Role::User, "second"),
+    ];
+    let parent = source(&entries, &messages, false);
+    let first = span_content(&parent, &[], "T1").expect("turn content");
+    assert_eq!(section(&first, "input"), "first");
+}
+
+#[test]
+fn turn_input_lists_user_text_and_task_notifications_only() {
+    let entries = vec![
+        turn_start(0, "T1", TurnTrigger::User),
+        turn_end(100, "T1", TurnOutcome::Completed),
+    ];
+    let notification = Message {
+        context_metadata: Some(ContextMetadata {
+            task_id: "t3".into(),
+        }),
+        ..text(20, Role::Context, "task finished")
+    };
+    let untagged = Message {
+        context_metadata: Some(ContextMetadata {
+            task_id: String::new(),
+        }),
+        ..text(30, Role::Context, "untagged context")
+    };
+    let tagged_reply = Message {
+        context_metadata: Some(ContextMetadata {
+            task_id: "t4".into(),
+        }),
+        ..text(50, Role::Assistant, "reply")
+    };
+    let messages = vec![
+        text(10, Role::User, "go"),
+        notification,
+        untagged,
+        text(40, Role::Context, "plain context"),
+        tagged_reply,
+    ];
+    let parent = source(&entries, &messages, false);
+    let turn = span_content(&parent, &[], "T1").expect("turn content");
+    assert_eq!(section(&turn, "input"), "go\n\ntask finished");
+}
+
+#[test]
+fn a_subagent_result_is_the_last_nonempty_assistant_text() {
+    let entries = vec![
+        turn_start(0, "T1", TurnTrigger::User),
+        turn_end(1000, "T1", TurnOutcome::Completed),
+    ];
+    let child = child_entries("t1", "", 150);
+    let child_messages = vec![
+        text(180, Role::Assistant, "the review"),
+        message(190, Role::Assistant, Vec::new()),
+        text(200, Role::User, "a later user message"),
+    ];
+    let parent = source(&entries, &[], false);
+    let children = [source(&child, &child_messages, false)];
+    let agent = span_content(&parent, &children, "t1").expect("agent content");
+    assert_eq!(section(&agent, "result"), "the review");
+}

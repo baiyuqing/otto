@@ -655,4 +655,62 @@ mod tests {
         let error = fork_point_by_prompt(&[], "x").unwrap_err();
         assert_eq!(error.listing, "(none)");
     }
+
+    #[test]
+    fn only_otto_fork_entries_name_a_fork_origin() {
+        let record = ForkRecord {
+            schema_version: FORK_SCHEMA_VERSION,
+            source_session_id: "abc".into(),
+            source_entry_id: None,
+            prompt: None,
+            request_id: None,
+        };
+        let mut b = Builder::new();
+        b.custom("example.other", &encode_fork_record(&record));
+        assert_eq!(fork_origin(&b.entries), None);
+    }
+
+    #[test]
+    fn a_listing_of_exactly_the_line_cap_has_no_remainder_line() {
+        let mut b = Builder::new();
+        for n in 0..LISTING_LINES {
+            b.turn(&format!("t{n}"), &format!("prompt {n}"));
+        }
+        let points = fork_points(&b.entries, b.leaf()).unwrap();
+        let listing = fork_point_by_prompt(&points, "nope").unwrap_err().listing;
+        let lines: Vec<&str> = listing.lines().collect();
+        assert_eq!(lines.len(), LISTING_LINES);
+        assert_eq!(lines[LISTING_LINES - 1], "- prompt 0");
+    }
+
+    #[test]
+    fn a_prompt_after_an_unanswered_call_is_not_a_fork_point() {
+        let mut b = Builder::new();
+        let first = b.user("first");
+        b.call("c1");
+        b.user("while the call is open");
+        let points: Vec<String> = fork_points(&b.entries, b.leaf())
+            .unwrap()
+            .into_iter()
+            .map(|point| point.entry_id)
+            .collect();
+        assert_eq!(points, [first]);
+    }
+
+    #[test]
+    fn turn_records_under_another_custom_type_do_not_open_a_turn() {
+        let mut b = Builder::new();
+        b.custom(
+            "example.other",
+            &encode_turn_record(&TurnRecord::started("t1", TurnTrigger::User, 1, None)),
+        );
+        let prompt = b.user("first");
+        b.reply();
+        // Without an open turn the fork keeps every entry before the prompt,
+        // including the foreign custom entry.
+        let plan = plan_fork(&b.entries, b.leaf(), Some(&prompt)).unwrap();
+        assert_eq!(ids(&plan.entries), ids(&b.entries[..1]));
+        let whole = plan_fork(&b.entries, b.leaf(), None).unwrap();
+        assert_eq!(whole.entries.len(), b.entries.len());
+    }
 }

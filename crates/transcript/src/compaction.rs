@@ -570,4 +570,6 @@ impl<'de> Visitor<'de> for UniqueJsonVisitor {
 }
 
 #[cfg(test)]
+mod checkpoint_tests;
+#[cfg(test)]
 mod tests;

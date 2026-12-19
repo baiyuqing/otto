@@ -699,4 +699,8 @@ pub use snapshot_preview::*;
 pub use tool_results::*;
 
 #[cfg(test)]
+mod resolution_tests;
+#[cfg(test)]
 mod tests;
+#[cfg(test)]
+mod tool_results_tests;

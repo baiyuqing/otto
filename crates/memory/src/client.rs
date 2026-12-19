@@ -403,4 +403,6 @@ fn guard_fields(value: &serde_json::Value, name: &str, fields: &mut Vec<GuardFie
 }
 
 #[cfg(test)]
+mod admission_tests;
+#[cfg(test)]
 mod tests;

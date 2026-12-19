@@ -229,3 +229,6 @@ pub fn open_parent(path: &Path) -> io::Result<(Dir, &str)> {
         .open(parent)?;
     Ok((Dir::from(OwnedFd::from(dir)), name))
 }
+
+#[cfg(test)]
+mod lib_tests;

@@ -185,6 +185,8 @@ fn base_name(path: &str) -> &str {
 
 mod deny_rules;
 mod dynamic_literals;
+mod path_resolution;
 mod read_policy;
+mod required_options;
 mod system_rules;
 mod write_scope_rules;

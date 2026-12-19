@@ -370,3 +370,23 @@ fn a_rejected_workspace_is_not_claimed_and_stays_claimable_by_others() {
         .expect("a worker for that workspace claims it at once");
     assert_eq!(terminal.id, prompt.id);
 }
+
+#[test]
+fn an_admitted_item_behind_a_rejected_one_is_claimed() {
+    let store = store();
+    let now = now_ms();
+    let rejected = NewItem {
+        workspace: "/rejected".into(),
+        ..new_item(Kind::Prompt, "first", now - TimeDelta::seconds(10))
+    };
+    store.create(rejected, now).unwrap();
+    let admitted = store
+        .create(new_item(Kind::Prompt, "second", now), now)
+        .unwrap();
+    let admit = |workspace: &str| workspace == "/work";
+    let claimed = store
+        .claim_run_admitting(&Scope::Any, None, Some(&admit), now)
+        .unwrap()
+        .expect("the admitted item behind the rejected one is claimed");
+    assert_eq!((claimed.id, claimed.body.as_str()), (admitted.id, "second"));
+}

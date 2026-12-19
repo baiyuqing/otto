@@ -319,3 +319,6 @@ mod tests {
         assert_eq!(format_duration(secs(-5)), "0s");
     }
 }
+
+#[cfg(test)]
+mod gap_tests;

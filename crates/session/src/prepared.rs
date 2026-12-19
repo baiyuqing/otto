@@ -7,6 +7,8 @@
 //! calls leave exactly one winner. Errors: an identity that changed between
 //! preparation and activation is rejected rather than used.
 
+#[cfg(test)]
+mod archive_tests;
 mod contention;
 mod journal_open;
 mod sidecars;

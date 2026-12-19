@@ -559,6 +559,8 @@ fn table_headers(text: &str) -> Vec<Header<'_>> {
 
 #[cfg(test)]
 mod inline_edit_tests;
+#[cfg(test)]
+mod statement_tests;
 
 #[cfg(test)]
 mod tests {

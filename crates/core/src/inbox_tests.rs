@@ -505,3 +505,206 @@ fn a_second_persist_hook_is_ignored() {
     assert_eq!(first_calls.load(Ordering::SeqCst), 1);
     assert_eq!(second_calls.load(Ordering::SeqCst), 0);
 }
+
+#[test]
+fn only_persist_errors_report_their_commit_status() {
+    let before = MailboxError::from(PersistError::before("disk full"));
+    assert!(before.definitely_not_committed());
+    assert!(!before.commit_unknown());
+    let unknown = MailboxError::from(PersistError::unknown("fsync timed out"));
+    assert!(!unknown.definitely_not_committed());
+    assert!(unknown.commit_unknown());
+    for error in [
+        MailboxError::Capacity {
+            reason: "full".into(),
+        },
+        MailboxError::SequenceExhausted,
+        MailboxError::InvalidSnapshot {
+            reason: "bad".into(),
+        },
+    ] {
+        assert!(!error.definitely_not_committed(), "{error}");
+        assert!(!error.commit_unknown(), "{error}");
+    }
+}
+
+#[test]
+fn debug_output_shows_only_the_queue_length() {
+    let inbox = Inbox::new(None);
+    assert_eq!(format!("{inbox:?}"), "Inbox { len: 0, .. }");
+    inbox.push(notification("t1", NotificationKind::Message));
+    assert!(!inbox.is_empty());
+    assert_eq!(format!("{inbox:?}"), "Inbox { len: 1, .. }");
+}
+
+#[test]
+fn the_id_source_names_only_notifications_enqueued_without_an_id() {
+    let counter = Arc::new(AtomicUsize::new(0));
+    let next = Arc::clone(&counter);
+    let inbox = Inbox::new(None);
+    inbox.set_id_source(Box::new(move || {
+        format!("generated-{}", next.fetch_add(1, Ordering::SeqCst))
+    }));
+    inbox.push(notification("t1", NotificationKind::Message));
+    inbox.push(Notification {
+        id: "given".into(),
+        ..notification("t2", NotificationKind::Message)
+    });
+    inbox
+        .enqueue_batch(vec![notification("t3", NotificationKind::Message)])
+        .expect("batch");
+    let ids: Vec<String> = inbox
+        .snapshot()
+        .into_iter()
+        .map(|notification| notification.id)
+        .collect();
+    assert_eq!(ids, ["generated-0", "given", "generated-1"]);
+}
+
+#[test]
+fn a_batch_signals_a_change_only_when_it_added_an_entry() {
+    let calls = Arc::new(AtomicUsize::new(0));
+    let counter = Arc::clone(&calls);
+    let inbox = Inbox::new(Some(Box::new(move || {
+        counter.fetch_add(1, Ordering::SeqCst);
+    })));
+    let queued = Notification {
+        id: "in-1".into(),
+        ..notification("t1", NotificationKind::Message)
+    };
+    assert_eq!(
+        inbox.enqueue_batch(vec![queued.clone()]).expect("batch"),
+        [0]
+    );
+    assert_eq!(calls.load(Ordering::SeqCst), 1);
+
+    // Every item of this batch is already queued, so the queue is unchanged.
+    assert_eq!(inbox.enqueue_batch(vec![queued]).expect("duplicate"), [0]);
+    assert_eq!(calls.load(Ordering::SeqCst), 1);
+    assert_eq!(inbox.len(), 1);
+}
+
+#[test]
+fn an_entry_of_exactly_the_entry_limit_is_accepted() {
+    let inbox = Inbox::new(None);
+    inbox
+        .enqueue(Notification {
+            text: "x".repeat(16 * 1024 * 1024),
+            ..Notification::default()
+        })
+        .expect("entry at the limit");
+    assert_eq!(inbox.len(), 1);
+}
+
+#[test]
+fn the_entry_limit_counts_task_id_text_id_and_scope_bytes() {
+    let inbox = Inbox::new(None);
+    let entry = |id: &str, text_bytes: usize| Notification {
+        task_id: "t".into(),
+        text: "x".repeat(text_bytes),
+        id: id.into(),
+        scope: "s".into(),
+        ..Notification::default()
+    };
+    // 1 task id byte + text + 2 id bytes + 1 scope byte is exactly the limit.
+    let at_limit = MAX_MAILBOX_ENTRY_BYTES - 4;
+    inbox
+        .enqueue(entry("a1", at_limit))
+        .expect("entry at the limit");
+    let error = inbox
+        .enqueue(entry("a2", at_limit + 1))
+        .expect_err("one byte over the limit");
+    assert_eq!(
+        error,
+        MailboxError::Capacity {
+            reason: "one entry may contain at most 16777216 bytes".into()
+        }
+    );
+    assert_eq!(inbox.len(), 1);
+}
+
+#[test]
+fn queued_text_may_fill_exactly_the_total_limit() {
+    assert_eq!(MAX_MAILBOX_TOTAL_BYTES, 4 * MAX_MAILBOX_ENTRY_BYTES);
+    let inbox = Inbox::new(None);
+    for _ in 0..4 {
+        inbox
+            .enqueue(Notification {
+                text: "x".repeat(16 * 1024 * 1024),
+                ..Notification::default()
+            })
+            .expect("within the total limit");
+    }
+    let error = inbox
+        .enqueue(Notification {
+            text: "x".into(),
+            ..Notification::default()
+        })
+        .expect_err("one byte over the total limit");
+    assert_eq!(
+        error,
+        MailboxError::Capacity {
+            reason: "queued text may contain at most 67108864 bytes".into()
+        }
+    );
+    assert_eq!(inbox.len(), 4);
+}
+
+fn entries(texts: Vec<String>) -> Vec<Entry> {
+    texts
+        .into_iter()
+        .enumerate()
+        .map(|(seq, text)| Entry {
+            seq: seq as u64,
+            notification: Notification {
+                text,
+                ..Notification::default()
+            },
+        })
+        .collect()
+}
+
+#[test]
+fn load_accepts_exactly_the_entry_count_limit() {
+    let inbox = Inbox::new(None);
+    inbox
+        .load(entries(vec![String::new(); 4096]))
+        .expect("4096 entries");
+    assert_eq!(inbox.len(), 4096);
+    assert_eq!(
+        Inbox::new(None).load(entries(vec![String::new(); 4097])),
+        Err(MailboxError::InvalidSnapshot {
+            reason: "more than 4096 entries".into()
+        })
+    );
+}
+
+#[test]
+fn load_accepts_an_entry_of_exactly_the_entry_limit() {
+    let limit = 16 * 1024 * 1024;
+    Inbox::new(None)
+        .load(entries(vec!["x".repeat(limit)]))
+        .expect("entry at the limit");
+    assert_eq!(
+        Inbox::new(None).load(entries(vec![String::new(), "x".repeat(limit + 1)])),
+        Err(MailboxError::InvalidSnapshot {
+            reason: "entry 1 exceeds 16777216 bytes".into()
+        })
+    );
+}
+
+#[test]
+fn load_accepts_queued_text_of_exactly_the_total_limit() {
+    let full = || vec!["x".repeat(16 * 1024 * 1024); 4];
+    let inbox = Inbox::new(None);
+    inbox.load(entries(full())).expect("total at the limit");
+    assert_eq!(inbox.len(), 4);
+    let mut over = full();
+    over.push("x".into());
+    assert_eq!(
+        Inbox::new(None).load(entries(over)),
+        Err(MailboxError::InvalidSnapshot {
+            reason: "queued text exceeds 67108864 bytes".into()
+        })
+    );
+}

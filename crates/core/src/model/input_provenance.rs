@@ -112,3 +112,7 @@ impl InputProvenance {
         serde_json::to_string(&self).expect("provenance enums serialize")
     }
 }
+
+#[cfg(test)]
+#[path = "input_provenance_tests.rs"]
+mod tests;

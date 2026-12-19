@@ -709,3 +709,6 @@ mod tests {
         );
     }
 }
+
+#[cfg(test)]
+mod lib_tests;

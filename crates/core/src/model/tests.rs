@@ -1,3 +1,4 @@
+mod block_message_tests;
 mod cache_usage;
 
 use super::*;

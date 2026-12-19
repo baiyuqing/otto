@@ -194,3 +194,7 @@ fn hex_width(mut value: u32) -> usize {
     }
     width
 }
+
+#[cfg(test)]
+#[path = "snapshot_preview_tests.rs"]
+mod tests;

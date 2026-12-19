@@ -460,3 +460,7 @@ pub fn validate_assistant_tool_finish(
     }
     Ok(())
 }
+
+#[cfg(test)]
+#[path = "entries_tests.rs"]
+mod tests;

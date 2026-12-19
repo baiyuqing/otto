@@ -508,3 +508,7 @@ pub fn decode_runtime_metadata(raw: Option<&RawValue>) -> Result<RuntimeMetadata
         model,
     })
 }
+
+#[cfg(test)]
+#[path = "messages_tests.rs"]
+mod tests;

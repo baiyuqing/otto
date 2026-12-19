@@ -292,3 +292,107 @@ trusted_origins = ["https://example.com"]
     .expect("resolve");
     assert_eq!(runtime.api_key, "fallback-secret");
 }
+
+#[test]
+fn otto_api_key_is_the_fallback_when_the_named_variable_is_unset() {
+    let env = env_map(&[("OTTO_API_KEY", "fallback-secret")]);
+    let runtime = resolve_with(&env, SessionDefaults::default(), Overrides::default()).unwrap();
+    assert_eq!(runtime.api_key_env, "ALPHA_KEY");
+    assert_eq!(runtime.api_key, "fallback-secret");
+}
+
+#[test]
+fn managed_credential_policy_checks_the_variable_that_supplied_the_key() {
+    let with_policy = |allowed: &[&str]| {
+        let mut file = two_providers();
+        file.policy = Some(crate::layered::ManagedPolicy {
+            allowed_credential_variables: Some(
+                allowed.iter().map(|name| name.to_string()).collect(),
+            ),
+            ..Default::default()
+        });
+        file
+    };
+    let run = |file: &File, env: &HashMap<String, String>| {
+        resolve(
+            file,
+            env,
+            &SessionDefaults::default(),
+            &Overrides::default(),
+        )
+    };
+    let fallback = env_map(&[("OTTO_API_KEY", "fallback-secret")]);
+    // A key read from OTTO_API_KEY needs that variable allowed; the configured
+    // api_key_env must be allowed as well (ManagedPolicy::runtime).
+    let runtime = run(&with_policy(&["ALPHA_KEY", "OTTO_API_KEY"]), &fallback).unwrap();
+    assert_eq!(runtime.api_key, "fallback-secret");
+    let error = run(&with_policy(&["ALPHA_KEY"]), &fallback).unwrap_err();
+    assert_eq!(
+        error.to_string(),
+        "provider credential binding is prohibited by managed policy"
+    );
+    let runtime = run(&with_policy(&["ALPHA_KEY"]), &keys()).unwrap();
+    assert_eq!(runtime.api_key, "a-secret");
+    let error = run(&with_policy(&["OTTO_API_KEY"]), &keys()).unwrap_err();
+    assert_eq!(
+        error.to_string(),
+        "provider credential binding is prohibited by managed policy"
+    );
+}
+
+#[test]
+fn claude_api_version_must_be_a_yyyy_mm_dd_date() {
+    for (version, valid) in [
+        ("2026-10-21", true),
+        ("2026/10/21", false),
+        ("2026-10-2x", false),
+        ("2026-10-211", false),
+        ("2026-10-2", false),
+    ] {
+        let file = crate::parse(&format!(
+            "default_model = 'claude/fixture'\n[providers.claude]\napi_version = '{version}'\n"
+        ))
+        .unwrap();
+        let result = resolve_without_credentials(
+            &file,
+            &HashMap::new(),
+            &SessionDefaults::default(),
+            &Overrides::default(),
+        );
+        if valid {
+            assert_eq!(result.unwrap().api_version, version);
+        } else {
+            assert_eq!(
+                result.unwrap_err().to_string(),
+                "invalid Claude api_version: expected YYYY-MM-DD",
+                "{version}"
+            );
+        }
+    }
+}
+
+#[test]
+fn claude_workspace_binding_allowed_by_managed_policy_resolves() {
+    let mut file = crate::parse(concat!(
+        "default_model = 'work/fixture-claude'\n[providers.work]\ntype = 'claude'\n",
+        "workspace_id_env = 'WORKSPACE_ID'\nmodels.'fixture-claude' = {}\n",
+    ))
+    .unwrap();
+    file.policy = Some(crate::layered::ManagedPolicy {
+        allowed_credential_variables: Some(vec!["ANTHROPIC_API_KEY".into(), "WORKSPACE_ID".into()]),
+        ..Default::default()
+    });
+    let env = env_map(&[
+        ("ANTHROPIC_API_KEY", "fixture-key"),
+        ("WORKSPACE_ID", "fixture-workspace"),
+    ]);
+    let runtime = resolve(
+        &file,
+        &env,
+        &SessionDefaults::default(),
+        &Overrides::default(),
+    )
+    .unwrap();
+    assert_eq!(runtime.api_key, "fixture-key");
+    assert_eq!(runtime.workspace_id, "fixture-workspace");
+}

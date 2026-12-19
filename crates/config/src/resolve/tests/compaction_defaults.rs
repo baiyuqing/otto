@@ -202,6 +202,60 @@ fn compaction_rejects_invalid_profile_windows() {
 }
 
 #[test]
+fn compaction_window_may_equal_the_minimum_or_the_context_window() {
+    for (context, compaction) in [(8_192_i64, 4_096_i64), (8_192, 8_192)] {
+        let mut file = compaction_test_file("private-model");
+        set_windows(&mut file, Some(context), Some(compaction));
+        let runtime = resolve(
+            &file,
+            &HashMap::new(),
+            &SessionDefaults::default(),
+            &Overrides {
+                model: selector_of(&file, "local"),
+                ..Default::default()
+            },
+        )
+        .expect("a boundary compaction_window is valid");
+        assert_eq!(runtime.compaction.context_window, context);
+        assert_eq!(runtime.compaction.working_window, compaction);
+    }
+}
+
+#[test]
+fn unknown_thinking_level_is_rejected_with_the_allowed_values() {
+    let file = compaction_test_file("private-model");
+    for level in ["low", "medium", "high", "xhigh", "max"] {
+        let runtime = resolve(
+            &file,
+            &HashMap::new(),
+            &SessionDefaults::default(),
+            &Overrides {
+                model: selector_of(&file, "local"),
+                thinking: level.into(),
+                ..Default::default()
+            },
+        )
+        .unwrap();
+        assert_eq!(runtime.thinking, level);
+    }
+    let error = resolve(
+        &file,
+        &HashMap::new(),
+        &SessionDefaults::default(),
+        &Overrides {
+            model: selector_of(&file, "local"),
+            thinking: "extreme".into(),
+            ..Default::default()
+        },
+    )
+    .unwrap_err();
+    assert_eq!(
+        error.to_string(),
+        "invalid thinking: must be one of low, medium, high, xhigh, max"
+    );
+}
+
+#[test]
 fn compaction_adjusts_targets_for_small_windows() {
     for (window, reserve, keep) in [(4_096_i64, 1_024_i64, 1_536_i64), (8_192, 2_048, 3_072)] {
         let mut file = compaction_test_file("private-model");
@@ -279,4 +333,33 @@ fn applies_agent_defaults() {
     .expect("resolve");
     assert_eq!(runtime.shell_timeout, Duration::from_secs(180));
     assert_eq!(runtime.max_output_bytes, 51200);
+}
+
+#[test]
+fn shell_timeout_and_output_overrides_win_over_the_file() {
+    let mut file = compaction_test_file("test-model");
+    file.agent.shell_timeout = "20s".into();
+    file.agent.max_output_bytes = 1_000;
+    let run = |overrides: Overrides| {
+        resolve(
+            &file,
+            &HashMap::new(),
+            &SessionDefaults::default(),
+            &Overrides {
+                model: selector_of(&file, "local"),
+                ..overrides
+            },
+        )
+        .expect("resolve")
+    };
+    let runtime = run(Overrides::default());
+    assert_eq!(runtime.shell_timeout, Duration::from_secs(20));
+    assert_eq!(runtime.max_output_bytes, 1_000);
+    let runtime = run(Overrides {
+        shell_timeout: Duration::from_secs(7),
+        max_output_bytes: 2_000,
+        ..Default::default()
+    });
+    assert_eq!(runtime.shell_timeout, Duration::from_secs(7));
+    assert_eq!(runtime.max_output_bytes, 2_000);
 }

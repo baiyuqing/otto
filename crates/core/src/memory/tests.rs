@@ -570,3 +570,5 @@ fn lifecycle_wire_names_are_snake_case() {
         "\"needs_review\""
     );
 }
+
+mod validate_tests;

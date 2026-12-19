@@ -174,9 +174,64 @@ mod tests {
         assert!(lines[1].contains(" level=INFO msg=ok"), "{text}");
     }
 
+    /// Selects what the re-executed test binary logs through, `discard` or
+    /// `stderr`.
+    const STDERR_CHILD: &str = "OTTO_LOG_STDERR_TEST_CHILD";
+
+    /// Runs `stderr_child_logs` in a child test process logging through
+    /// `logger` and returns its stderr.
+    fn child_stderr(logger: &str) -> String {
+        let output = std::process::Command::new(std::env::current_exe().unwrap())
+            .args(["--exact", "tests::stderr_child_logs", "--nocapture"])
+            .env(STDERR_CHILD, logger)
+            .output()
+            .unwrap();
+        let stdout = String::from_utf8_lossy(&output.stdout);
+        assert!(
+            output.status.success() && stdout.contains("1 passed; 0 failed;"),
+            "{stdout}"
+        );
+        String::from_utf8(output.stderr).unwrap()
+    }
+
+    /// The child side of the two tests below; without the variable it logs
+    /// nothing.
+    #[test]
+    fn stderr_child_logs() {
+        let log = match std::env::var(STDERR_CHILD).as_deref() {
+            Ok("discard") => Logger::discard(),
+            Ok("stderr") => Logger::stderr(),
+            _ => return,
+        };
+        log.error("x", &[("k", "v".to_string())]);
+        log.warn("y", &[]);
+        log.info("z", &[]);
+        log.memory_timing("stage", "ok", None);
+    }
+
+    /// Terminal frontends use the discard logger so that log lines never
+    /// reach the screen: no byte at any level reaches the process's stderr.
     #[test]
     fn discard_writes_nothing_and_does_not_fail() {
-        Logger::discard().error("x", &[("k", "v".to_string())]);
+        assert_eq!(child_stderr("discard"), "");
+    }
+
+    /// The control for the test above: the same calls through the stderr
+    /// logger are visible in the child's stderr.
+    #[test]
+    fn stderr_logger_writes_every_level_to_the_process_stderr() {
+        let stderr = child_stderr("stderr");
+        for line in [
+            "level=ERROR msg=x k=v",
+            "level=WARN msg=y",
+            "level=INFO msg=z",
+        ] {
+            assert!(stderr.contains(line), "{stderr}");
+        }
+        assert!(
+            stderr.contains("msg=automatic_memory_operation stage=stage outcome=ok"),
+            "{stderr}"
+        );
     }
 
     #[test]

@@ -175,3 +175,37 @@ fn recording_protects_hook_provider_request_records() {
         "credential reached journal bytes"
     );
 }
+
+#[test]
+fn hook_records_of_other_tools_are_protected_and_approval_tools_are_not() {
+    let temp = TempDir::new();
+    let (store, _) = new_store(&temp);
+    let candidate = "opaque-value-123";
+    for (custom_type, tool) in [
+        ("otto.hook.arguments", "bash"),
+        ("otto.hook.result", "bash"),
+        ("otto.task_spec", "request_approval"),
+    ] {
+        store
+            .append_custom_entry(
+                custom_type,
+                &format!(r#"{{"tool":"{tool}","text":"client_secret={candidate}"}}"#),
+            )
+            .unwrap();
+    }
+    let path = store.path();
+    assert!(
+        !fs::read_to_string(&path).unwrap().contains(candidate),
+        "credential reached journal bytes"
+    );
+    store
+        .append_custom_entry(
+            "otto.hook.arguments",
+            &format!(r#"{{"tool":"request_approval","text":"client_secret={candidate}"}}"#),
+        )
+        .unwrap();
+    store.close().unwrap();
+    let lines = json_lines(Path::new(&path));
+    let last = lines.last().unwrap();
+    assert_eq!(last["data"]["text"], format!("client_secret={candidate}"));
+}

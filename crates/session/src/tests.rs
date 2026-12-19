@@ -53,6 +53,7 @@ mod recall_bounds;
 mod recording;
 mod repair_claims;
 mod repository_defaults;
+mod session_trait;
 mod store_root;
 mod store_state;
 mod thinking_levels;

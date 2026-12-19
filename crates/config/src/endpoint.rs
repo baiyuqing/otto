@@ -255,4 +255,110 @@ mod tests {
             );
         }
     }
+    #[test]
+    fn authorized_endpoint_reports_normalized_url_type_and_route() {
+        let openai =
+            TrustedEndpoint::authorize("https://api.openai.com/v1/", "openai-compatible", &[], &[])
+                .unwrap();
+        assert_eq!(openai.base_url(), "https://api.openai.com/v1");
+        assert_eq!(openai.provider_type(), "openai-compatible");
+        assert_eq!(openai.route(), EndpointRoute::Standard);
+        let claude =
+            TrustedEndpoint::authorize("https://api.anthropic.com", "claude", &[], &[]).unwrap();
+        assert_eq!(claude.base_url(), "https://api.anthropic.com");
+        assert_eq!(claude.provider_type(), "claude");
+        assert_eq!(claude.route(), EndpointRoute::OfficialClaude);
+        // A granted custom Claude origin is not the official route.
+        let gateway = TrustedEndpoint::authorize(
+            "https://claude.example/v1",
+            "claude",
+            &["https://claude.example".into()],
+            &[],
+        )
+        .unwrap();
+        assert_eq!(gateway.route(), EndpointRoute::Standard);
+    }
+    #[test]
+    fn chatgpt_official_origin_is_trusted_only_for_chatgpt_host() {
+        let chatgpt =
+            TrustedEndpoint::authorize("https://chatgpt.com/backend-api", "chatgpt", &[], &[])
+                .unwrap();
+        assert_eq!(chatgpt.base_url(), "https://chatgpt.com/backend-api");
+        assert_eq!(chatgpt.provider_type(), "chatgpt");
+        assert_eq!(chatgpt.route(), EndpointRoute::Standard);
+        assert_eq!(
+            TrustedEndpoint::authorize("https://chat.example/backend-api", "chatgpt", &[], &[]),
+            Err(UNTRUSTED)
+        );
+    }
+    #[test]
+    fn deepseek_origin_check_compares_the_origin_only() {
+        assert!(is_deepseek_origin("https://api.deepseek.com"));
+        assert!(is_deepseek_origin("https://API.deepseek.com:443/v1"));
+        assert!(!is_deepseek_origin("https://gateway.example/v1"));
+        assert!(!is_deepseek_origin("http://api.deepseek.com"));
+        assert!(!is_deepseek_origin("not a url"));
+    }
+    #[test]
+    fn whitespace_or_control_characters_anywhere_are_invalid() {
+        // Url::parse would percent-encode both characters in a path.
+        for raw in ["https://example.com/a b", "https://example.com/a\u{1}b"] {
+            assert_eq!(normalize_base_url(raw), Err(INVALID), "{raw:?}");
+        }
+    }
+    #[test]
+    fn non_http_schemes_are_invalid() {
+        for raw in [
+            "ftp://example.com",
+            "ws://example.com/v1",
+            "file://host/path",
+        ] {
+            assert_eq!(normalize_base_url(raw), Err(INVALID), "{raw}");
+        }
+    }
+    const FORBIDDEN: &str = "provider metadata/link-local endpoints are forbidden";
+    #[test]
+    fn forbidden_hosts_are_exactly_metadata_and_link_local_addresses() {
+        for raw in [
+            "http://0.1.2.3",
+            "http://169.254.0.1",
+            "http://100.100.100.200",
+            "http://168.63.129.16",
+            "http://[64:ff9b::a9fe:a9fe]",
+            "http://[64:ff9b::6464:64c8]",
+            "http://[64:ff9b::a83f:8110]",
+            "http://[64:ff9b::1]",
+            "http://[::ffff:0.0.0.5]",
+            "http://[::ffff:169.254.1.1]",
+            "http://[::ffff:100.100.100.200]",
+            "http://[::ffff:168.63.129.16]",
+        ] {
+            assert_eq!(normalize_base_url(raw), Err(FORBIDDEN), "{raw}");
+        }
+        for raw in [
+            "http://169.1.2.3",
+            "http://10.254.0.1",
+            "http://100.100.100.201",
+            "http://168.63.129.17",
+            "http://[64:ff9b::808:808]",
+            "http://[64:ff9b::a901:203]",
+            "http://[64:ff9b::af4:203]",
+            "http://[64:ff9b::6464:64c9]",
+            "http://[2001:db8::a9fe:a9fe]",
+            "http://[2001:db8::1]",
+            "http://[::1]",
+            "http://[::ffff:8.8.8.8]",
+            "http://[::ffff:169.1.2.3]",
+            "http://[::ffff:10.254.0.1]",
+            "http://[::ffff:100.100.100.201]",
+            "http://[::ffff:168.63.129.17]",
+        ] {
+            assert!(normalize_base_url(raw).is_ok(), "{raw}");
+            assert!(
+                TrustedEndpoint::authorize(raw, "openai-compatible", &[raw.into()], &[raw.into()])
+                    .is_ok(),
+                "{raw}"
+            );
+        }
+    }
 }

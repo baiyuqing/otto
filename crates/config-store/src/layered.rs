@@ -632,4 +632,8 @@ pub fn instruction_files(home: &Path, workspace: &Path) -> Result<Vec<(String, S
 }
 
 #[cfg(test)]
+mod discovery_tests;
+#[cfg(test)]
 mod tests;
+#[cfg(test)]
+mod trust_tests;

@@ -442,3 +442,6 @@ mod execute_tests {
         );
     }
 }
+
+#[cfg(test)]
+mod contract_tests;

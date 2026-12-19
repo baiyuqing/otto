@@ -1,6 +1,8 @@
 //! Direct tests for [`super`] (`gourl.rs`) against vectors produced by Go.
 //!
-//! Go version that produced every vector: go1.27.3 darwin/arm64 (`go version`).
+//! Go version that produced every vector: go1.27.3 darwin/arm64 (`go version`),
+//! except the rows after a `// go1.26.11` comment, which go1.26.11 darwin/arm64
+//! produced.
 //! The expected values are what the Go standard library `net/url` returns, not
 //! what this crate returns.
 //!
@@ -374,6 +376,9 @@ const UNESCAPE_HOST: &[(&[u8], Option<&[u8]>)] = &[
     (b"a~b", Some(b"a~b")),
     (b"a%zz", None),
     (b"a{b}", None),
+    // go1.26.11: a raw byte at or above 0x80 is not checked by shouldEscape.
+    (b"\x80", Some(b"\x80")),
+    (b"a\x80b", Some(b"a\x80b")),
 ];
 
 // Go: url.Parse("http://[::1%25" + s + "]/") then Host without "[::1%" and "]"

@@ -477,6 +477,9 @@ fn find(haystack: &[u8], needle: &[u8]) -> Option<usize> {
 }
 
 #[cfg(test)]
+mod boundary_tests;
+
+#[cfg(test)]
 mod tests {
     use super::{endpoint_host, has_userinfo_password, url_secret_forms, userinfo_forms};
     use crate::safetext;

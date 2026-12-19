@@ -118,11 +118,48 @@ async fn compaction_http_400_reports_only_allowlisted_details_without_retry() {
     }
 }
 
+/// The production policy at the millisecond scale: same attempt limit and
+/// doubling, so the six delays are 1, 2, 4, 8, 16 and 30 ms.
+const FAST_RETRY_POLICY: crate::retry::Policy = crate::retry::Policy {
+    max_attempts: 7,
+    base: Duration::from_millis(1),
+    max: Duration::from_millis(30),
+    retry_after_cap: Duration::from_millis(30),
+};
+
+/// The production backoff waits 1, 2, 4, 8, 16 and 30 s, and the seventh
+/// failed attempt ends the retries.
+#[test]
+fn the_production_backoff_doubles_from_one_second_to_a_thirty_second_cap() {
+    let delays: Vec<_> = (1..=7)
+        .map(|attempt| {
+            crate::retry::next_delay(
+                RETRY_POLICY,
+                attempt,
+                None,
+                Duration::MAX,
+                Duration::from_secs(1),
+                &mut Backoff,
+            )
+        })
+        .collect();
+    assert_eq!(
+        delays,
+        [1, 2, 4, 8, 16, 30]
+            .map(|secs| Some(Duration::from_secs(secs)))
+            .into_iter()
+            .chain([None])
+            .collect::<Vec<_>>()
+    );
+}
+
 /// A connection that is refused carries no provider text into the error.
-/// Real time keeps socket failures distinct from artificial read timeouts.
+/// Real time keeps socket failures distinct from artificial read timeouts;
+/// millisecond backoff keeps the six retries short.
 #[tokio::test]
 async fn a_transport_failure_stops_after_six_retries() {
-    let client = trusted_test_client("http://127.0.0.1:1", static_tokens("token"), "acct-1");
+    let client = trusted_test_client("http://127.0.0.1:1", static_tokens("token"), "acct-1")
+        .with_retry_policy(FAST_RETRY_POLICY);
     let (settlement, events) = complete(&client, &Request::default()).await;
     assert_eq!(settlement.attempts, 7);
     assert_eq!(
@@ -139,42 +176,42 @@ async fn a_transport_failure_stops_after_six_retries() {
             StreamEvent::Retry {
                 attempt: 2,
                 max_attempts: 7,
-                delay: Duration::from_secs(1),
+                delay: Duration::from_millis(1),
                 reason: "connection interrupted".into(),
                 interrupted_output: false,
             },
             StreamEvent::Retry {
                 attempt: 3,
                 max_attempts: 7,
-                delay: Duration::from_secs(2),
+                delay: Duration::from_millis(2),
                 reason: "connection interrupted".into(),
                 interrupted_output: false,
             },
             StreamEvent::Retry {
                 attempt: 4,
                 max_attempts: 7,
-                delay: Duration::from_secs(4),
+                delay: Duration::from_millis(4),
                 reason: "connection interrupted".into(),
                 interrupted_output: false,
             },
             StreamEvent::Retry {
                 attempt: 5,
                 max_attempts: 7,
-                delay: Duration::from_secs(8),
+                delay: Duration::from_millis(8),
                 reason: "connection interrupted".into(),
                 interrupted_output: false,
             },
             StreamEvent::Retry {
                 attempt: 6,
                 max_attempts: 7,
-                delay: Duration::from_secs(16),
+                delay: Duration::from_millis(16),
                 reason: "connection interrupted".into(),
                 interrupted_output: false,
             },
             StreamEvent::Retry {
                 attempt: 7,
                 max_attempts: 7,
-                delay: Duration::from_secs(30),
+                delay: Duration::from_millis(30),
                 reason: "connection interrupted".into(),
                 interrupted_output: false,
             },
@@ -593,7 +630,8 @@ async fn a_body_cut_short_reports_a_fixed_request_failure() {
         &server.url,
         static_tokens("stream-token-secret"),
         "stream-account-secret",
-    );
+    )
+    .with_retry_policy(FAST_RETRY_POLICY);
     let (settlement, events) = complete(&client, &Request::default()).await;
     assert_eq!(settlement.attempts, 7);
     assert_eq!(server.count(), 7);

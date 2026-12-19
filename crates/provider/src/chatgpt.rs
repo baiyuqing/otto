@@ -236,6 +236,8 @@ pub struct Client {
     http: Result<reqwest::Client, String>,
     /// Longest time between model-output events on a response body.
     model_idle_timeout: Duration,
+    /// Attempt limit and backoff for transport and transient HTTP failures.
+    retry_policy: crate::retry::Policy,
     prefixes: prompt_prefix::Tracker,
     catalog_cache_path: Option<PathBuf>,
     catalog_cache_lock: tokio::sync::Mutex<()>,
@@ -345,6 +347,14 @@ impl Client {
         self
     }
 
+    /// Overrides the retry backoff; tests use millisecond delays so a retry
+    /// test does not wait through the production delays in real time.
+    #[cfg(test)]
+    pub(crate) fn with_retry_policy(mut self, policy: crate::retry::Policy) -> Self {
+        self.retry_policy = policy;
+        self
+    }
+
     /// Persist successful model catalogs under the caller's private Otto home.
     pub fn with_catalog_cache(mut self, path: PathBuf) -> Self {
         self.catalog_cache_path = Some(path);
@@ -393,6 +403,7 @@ impl Client {
             hosted_web_search: false,
             http,
             model_idle_timeout: MODEL_IDLE_TIMEOUT,
+            retry_policy: RETRY_POLICY,
             prefixes: Default::default(),
             catalog_cache_path: None,
             catalog_cache_lock: tokio::sync::Mutex::new(()),
@@ -498,7 +509,7 @@ impl Provider for Client {
                     return chatgpt_failure(error, attempts, EffectCertainty::Unknown, control);
                 }
                 let Some(delay) = crate::retry::next_delay(
-                    RETRY_POLICY,
+                    self.retry_policy,
                     attempts,
                     retry.retry_after,
                     control.remaining().unwrap_or(Duration::MAX),
@@ -515,7 +526,7 @@ impl Provider for Client {
                 };
                 emit(StreamEvent::Retry {
                     attempt: attempts + 1,
-                    max_attempts: RETRY_POLICY.max_attempts,
+                    max_attempts: self.retry_policy.max_attempts,
                     delay,
                     reason: retry.reason.to_owned(),
                     interrupted_output: output_started,

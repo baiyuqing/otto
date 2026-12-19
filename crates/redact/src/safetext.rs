@@ -279,4 +279,68 @@ mod tests {
         assert!(!bounded.add("one-too-many"));
         assert_eq!(bounded.len(), MAX_SECRET_VALUES);
     }
+
+    #[test]
+    fn the_shared_marker_skips_a_code_point_used_inside_a_longer_value() {
+        // U+E000 appears in the value but the value is not the marker itself.
+        let values = vec!["a\u{e000}b".to_string()];
+        assert_eq!(
+            shared_redaction_marker(&values).as_deref(),
+            Some("\u{e001}")
+        );
+    }
+
+    #[test]
+    fn the_shared_marker_ignores_values_its_json_body_does_not_contain() {
+        // The JSON-serialized body of U+E000 is the character alone, without
+        // the surrounding quotes, so a value `"` does not block it.
+        let quote = vec!["\"".to_string()];
+        assert_eq!(shared_redaction_marker(&quote).as_deref(), Some("\u{e000}"));
+        // An empty value contains no code point and blocks no marker.
+        let empty = vec![String::new(), "secret".to_string()];
+        assert_eq!(shared_redaction_marker(&empty).as_deref(), Some("\u{e000}"));
+    }
+
+    #[test]
+    fn the_dynamic_marker_is_available_at_each_exact_capability_limit() {
+        let at_count: Vec<String> = (0..MAX_DYNAMIC_VALUES).map(|n| n.to_string()).collect();
+        assert_eq!(
+            dynamic_redaction_marker(&at_count).as_deref(),
+            Some("\u{e000}")
+        );
+        let at_value_bytes = vec!["x".repeat(MAX_DYNAMIC_VALUE_BYTES)];
+        assert_eq!(
+            dynamic_redaction_marker(&at_value_bytes).as_deref(),
+            Some("\u{e000}")
+        );
+        let at_total_bytes = vec![
+            "x".repeat(MAX_DYNAMIC_VALUE_BYTES),
+            "y".repeat(MAX_DYNAMIC_BYTES - MAX_DYNAMIC_VALUE_BYTES),
+        ];
+        assert_eq!(
+            dynamic_redaction_marker(&at_total_bytes).as_deref(),
+            Some("\u{e000}")
+        );
+        let over_total_bytes = vec![
+            "x".repeat(MAX_DYNAMIC_VALUE_BYTES),
+            "y".repeat(MAX_DYNAMIC_BYTES - MAX_DYNAMIC_VALUE_BYTES),
+            "z".to_string(),
+        ];
+        assert_eq!(dynamic_redaction_marker(&over_total_bytes), None);
+    }
+
+    #[test]
+    fn add_form_counts_a_duplicate_or_empty_form_once() {
+        let mut collector = SecretCollector::new();
+        assert!(collector.is_empty());
+        assert!(collector.add_form(""));
+        assert!(collector.is_empty());
+        assert_eq!(collector.bytes(), 0);
+        assert!(collector.add_form("abc"));
+        assert!(collector.add_form("abc"));
+        assert!(!collector.is_empty());
+        assert_eq!(collector.len(), 1);
+        assert_eq!(collector.bytes(), 3);
+        assert_eq!(collector.values(), vec!["abc".to_string()]);
+    }
 }

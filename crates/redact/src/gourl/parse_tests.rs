@@ -334,6 +334,12 @@ fn parse_cases() -> Vec<Case> {
         err(b"http://u:\x7f@h"),
         ok(b"http://[::1%25\xc3\xa9]", b"http", b"", None, b"[::1%\xc3\xa9]", b"", b"", b""),
         err(b"http://[::\xff]"),
+        // go1.26.11
+        ok(b"?a?", b"", b"", None, b"", b"", b"a?", b""),
+        ok(b"x:?a?", b"x", b"", None, b"", b"", b"a?", b""),
+        ok(b"http://h?a?", b"http", b"", None, b"h", b"", b"a?", b""),
+        err(b"http://[::1%25a[b]"),
+        ok(b"http://\x80/", b"http", b"", None, b"\x80", b"/", b"", b""),
     ]
 }
 

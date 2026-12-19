@@ -140,112 +140,118 @@ fn the_default_record_thinking_level_updates_the_thinking_level() {
     assert!(handle.record_thinking_level("bogus").is_err());
 }
 
-/// A repository that overrides only the required `SessionRepository`
-/// methods, and `custom_data` when `custom` is set: that override answers
-/// `<reference>|<custom_type>` so a test can see which reference was read.
-struct ListingRepository {
-    sessions: Vec<SessionInfo>,
-    custom: bool,
+/// The two listed sessions both test repositories return from `list`.
+fn listed_sessions() -> Vec<SessionInfo> {
+    let session = |id: &str, path: &str| SessionInfo {
+        id: id.into(),
+        path: path.into(),
+        ..SessionInfo::default()
+    };
+    vec![
+        session("first", "/sessions/first.jsonl"),
+        session("second", "/sessions/second.jsonl"),
+    ]
 }
 
-impl ListingRepository {
-    fn new(custom: bool) -> Self {
-        let session = |id: &str, path: &str| SessionInfo {
-            id: id.into(),
-            path: path.into(),
-            ..SessionInfo::default()
-        };
-        Self {
-            sessions: vec![
-                session("first", "/sessions/first.jsonl"),
-                session("second", "/sessions/second.jsonl"),
-            ],
-            custom,
+/// Implements `SessionRepository` for `$name` with only the required
+/// methods, plus the extra methods given: `list` returns
+/// `listed_sessions()` and the others are not called by these tests.
+macro_rules! listing_repository {
+    ($name:ident { $($extra:item)* }) => {
+        impl SessionRepository for $name {
+            $($extra)*
+            fn create_lazy(
+                &self,
+                _root: &Path,
+                _header: Header,
+                _failover_seconds: Option<u64>,
+            ) -> Result<Arc<dyn SessionHandle>, String> {
+                unimplemented!("not used by these tests")
+            }
+            fn create_child_lazy(
+                &self,
+                _parent_reference: &str,
+                _name: &str,
+                _header: Header,
+                _parent_writer: Option<Arc<dyn crate::WriterOwnership>>,
+            ) -> Result<(Arc<dyn SessionHandle>, String), String> {
+                unimplemented!("not used by these tests")
+            }
+            fn prepare(
+                &self,
+                _reference: &str,
+                _create_lease: Option<u64>,
+            ) -> Result<Box<dyn PreparedSession>, String> {
+                unimplemented!("not used by these tests")
+            }
+            fn prepare_listed(
+                &self,
+                _root: &Path,
+                _workspace: &str,
+                _reference: &str,
+                _create_lease: Option<u64>,
+            ) -> Result<Box<dyn PreparedSession>, PiError> {
+                unimplemented!("not used by these tests")
+            }
+            fn list(
+                &self,
+                _root: &Path,
+                _workspace: &str,
+                _current_reference: &str,
+                _limit: usize,
+            ) -> Result<ListResult, String> {
+                Ok(ListResult {
+                    sessions: listed_sessions(),
+                    ..ListResult::default()
+                })
+            }
+            fn archive(
+                &self,
+                _root: &Path,
+                _workspace: &str,
+                _reference: &str,
+            ) -> Result<crate::ArchiveResult, PiError> {
+                unimplemented!("not used by these tests")
+            }
+            fn fork(
+                &self,
+                _reference: &str,
+                _before: Option<&str>,
+                _new_id: &str,
+                _request_id: Option<&str>,
+            ) -> Result<Forked, ForkError> {
+                unimplemented!("not used by these tests")
+            }
+            fn fork_points(&self, _reference: &str) -> Result<Vec<ForkPoint>, String> {
+                unimplemented!("not used by these tests")
+            }
+            fn fork_context(
+                &self,
+                _reference: &str,
+                _prompt: &str,
+            ) -> Result<Vec<otto_core::model::Message>, String> {
+                unimplemented!("not used by these tests")
+            }
         }
-    }
+    };
 }
 
-impl SessionRepository for ListingRepository {
+/// Overrides no default method of `SessionRepository`.
+struct BareRepository;
+listing_repository!(BareRepository {});
+
+/// Overrides `custom_data` to answer `<reference>|<custom_type>`, so a test
+/// can see which listed reference the default `custom_data_for` read.
+struct EchoingRepository;
+listing_repository!(EchoingRepository {
     fn custom_data(&self, reference: &str, custom_type: &str) -> Option<String> {
-        self.custom.then(|| format!("{reference}|{custom_type}"))
+        Some(format!("{reference}|{custom_type}"))
     }
-    fn create_lazy(
-        &self,
-        _root: &Path,
-        _header: Header,
-        _failover_seconds: Option<u64>,
-    ) -> Result<Arc<dyn SessionHandle>, String> {
-        unimplemented!("not used by these tests")
-    }
-    fn create_child_lazy(
-        &self,
-        _parent_reference: &str,
-        _name: &str,
-        _header: Header,
-        _parent_writer: Option<Arc<dyn crate::WriterOwnership>>,
-    ) -> Result<(Arc<dyn SessionHandle>, String), String> {
-        unimplemented!("not used by these tests")
-    }
-    fn prepare(
-        &self,
-        _reference: &str,
-        _create_lease: Option<u64>,
-    ) -> Result<Box<dyn PreparedSession>, String> {
-        unimplemented!("not used by these tests")
-    }
-    fn prepare_listed(
-        &self,
-        _root: &Path,
-        _workspace: &str,
-        _reference: &str,
-        _create_lease: Option<u64>,
-    ) -> Result<Box<dyn PreparedSession>, PiError> {
-        unimplemented!("not used by these tests")
-    }
-    fn list(
-        &self,
-        _root: &Path,
-        _workspace: &str,
-        _current_reference: &str,
-        _limit: usize,
-    ) -> Result<ListResult, String> {
-        Ok(ListResult {
-            sessions: self.sessions.clone(),
-            ..ListResult::default()
-        })
-    }
-    fn archive(
-        &self,
-        _root: &Path,
-        _workspace: &str,
-        _reference: &str,
-    ) -> Result<crate::ArchiveResult, PiError> {
-        unimplemented!("not used by these tests")
-    }
-    fn fork(
-        &self,
-        _reference: &str,
-        _before: Option<&str>,
-        _new_id: &str,
-        _request_id: Option<&str>,
-    ) -> Result<Forked, ForkError> {
-        unimplemented!("not used by these tests")
-    }
-    fn fork_points(&self, _reference: &str) -> Result<Vec<ForkPoint>, String> {
-        unimplemented!("not used by these tests")
-    }
-    fn fork_context(
-        &self,
-        _reference: &str,
-        _prompt: &str,
-    ) -> Result<Vec<otto_core::model::Message>, String> {
-        unimplemented!("not used by these tests")
-    }
-}
+});
 
 #[test]
 fn default_repository_operations_without_support_fail_closed() {
-    let repository = ListingRepository::new(false);
+    let repository = BareRepository;
     let root = Path::new("/sessions-root");
     assert_eq!(
         repository.custom_data("/sessions/first.jsonl", "test.a"),
@@ -267,7 +273,7 @@ fn default_repository_operations_without_support_fail_closed() {
 
 #[test]
 fn the_default_custom_data_for_reads_the_listed_session_with_that_id() {
-    let repository = ListingRepository::new(true);
+    let repository = EchoingRepository;
     let root = Path::new("/sessions-root");
     assert_eq!(
         repository

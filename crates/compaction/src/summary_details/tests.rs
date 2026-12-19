@@ -389,3 +389,135 @@ fn path_cleaning_matches_go_filepath_clean() {
     assert_eq!(normalize_detail_path(""), None);
     assert_eq!(normalize_detail_path("a\nb"), None);
 }
+
+#[test]
+fn a_result_of_exactly_the_maximum_bytes_is_accepted() {
+    let body = "x".repeat(SUMMARY_MAXIMUM_BYTES);
+    assert_eq!(
+        append_compaction_blocks(&body, &[], &[], &[], &CompactionDetails::default()),
+        Ok(body)
+    );
+}
+
+#[test]
+fn a_path_that_looks_like_a_fence_does_not_stop_stripping() {
+    let details = CompactionDetails {
+        read_files: vec!["```".into()],
+        ..CompactionDetails::default()
+    };
+    let body = "summary body text here";
+    let complete = append_compaction_blocks(body, &[], &[], &[], &details).expect("valid");
+    assert_eq!(
+        complete,
+        "summary body text here\n\n<read-files>\n```\n</read-files>"
+    );
+    assert_eq!(strip_compaction_blocks(&complete), body);
+}
+
+#[test]
+fn only_capability_update_context_messages_are_carried() {
+    let other_context = Message {
+        role: Role::Context,
+        context_type: "other".into(),
+        blocks: vec![Block::text("other context")],
+        ..Message::default()
+    };
+    let user_with_type = Message {
+        role: Role::User,
+        context_type: CAPABILITY_UPDATE_CONTEXT_TYPE.into(),
+        blocks: vec![Block::text("user text")],
+        ..Message::default()
+    };
+    let carried =
+        carry_capability_updates(&[], &[other_context, user_with_type, notice("the notice")]);
+    assert_eq!(carried, ["the notice"]);
+}
+
+#[test]
+fn carried_lines_that_exactly_fill_the_byte_bound_are_all_kept() {
+    // Each line costs its JSON encoding (the text plus two quotes) and one
+    // newline: 8,003 + 8,381 = 16,384 bytes, exactly the bound.
+    let previous = vec!["a".repeat(8_000), "b".repeat(8_378)];
+    assert_eq!(carry_user_messages(&previous, &[]), previous);
+    // One more byte in the newest line leaves 8,002 bytes for the older line,
+    // which needs 8,003, so it is dropped.
+    let over = vec!["a".repeat(8_000), "b".repeat(8_379)];
+    assert_eq!(carry_user_messages(&over, &[]), [over[1].clone()]);
+}
+
+#[test]
+fn an_assistant_tool_call_without_an_id_records_nothing() {
+    let details = derive_compaction_file_details(
+        &[
+            call("", "read", r#"{"path":"anonymous.txt"}"#),
+            result("", "read", false),
+        ],
+        &CompactionDetails::default(),
+    );
+    assert_eq!(details, CompactionDetails::default());
+}
+
+#[test]
+fn previous_omitted_counts_are_carried_and_extended() {
+    let modified: BTreeSet<String> = (0..FILE_DETAILS_MAXIMUM_PATHS + 2)
+        .map(|index| format!("m{index:05}"))
+        .collect();
+    let details = bound_compaction_file_details(
+        &BTreeSet::new(),
+        &modified,
+        &CompactionDetails {
+            omitted_read_files: 3,
+            omitted_modified_files: 4,
+            ..CompactionDetails::default()
+        },
+    );
+    let kept: Vec<String> = modified
+        .iter()
+        .take(FILE_DETAILS_MAXIMUM_PATHS)
+        .cloned()
+        .collect();
+    assert_eq!(details.modified_files, kept);
+    assert_eq!(details.omitted_modified_files, 6);
+    assert!(details.read_files.is_empty());
+    assert_eq!(details.omitted_read_files, 3);
+}
+
+#[test]
+fn the_path_count_bound_is_shared_and_modified_files_come_first() {
+    let modified: BTreeSet<String> = (0..1_000).map(|index| format!("m{index:04}")).collect();
+    let read: BTreeSet<String> = (0..30).map(|index| format!("r{index:02}")).collect();
+    let details = bound_compaction_file_details(&read, &modified, &CompactionDetails::default());
+    assert_eq!(details.modified_files.len(), 1_000);
+    assert_eq!(details.omitted_modified_files, 0);
+    let kept: Vec<String> = read.iter().take(24).cloned().collect();
+    assert_eq!(details.read_files, kept);
+    assert_eq!(details.omitted_read_files, 6);
+}
+
+#[test]
+fn a_modified_path_that_fills_the_byte_bound_leaves_no_room_for_reads() {
+    let full = format!("a{}", "x".repeat(FILE_DETAILS_MAXIMUM_BYTES - 1));
+    let details = bound_compaction_file_details(
+        &BTreeSet::from(["r".to_owned()]),
+        &BTreeSet::from([full.clone(), "b".to_owned()]),
+        &CompactionDetails::default(),
+    );
+    assert_eq!(details.modified_files, [full]);
+    assert_eq!(details.omitted_modified_files, 1);
+    assert!(details.read_files.is_empty());
+    assert_eq!(details.omitted_read_files, 1);
+}
+
+#[test]
+fn a_read_path_that_fills_the_byte_bound_is_kept() {
+    let full = format!("a{}", "x".repeat(FILE_DETAILS_MAXIMUM_BYTES - 1));
+    let details = bound_compaction_file_details(
+        &BTreeSet::from([full.clone(), "b".to_owned()]),
+        &BTreeSet::new(),
+        &CompactionDetails::default(),
+    );
+    assert_eq!(details.read_files, [full]);
+    assert_eq!(details.omitted_read_files, 1);
+    assert!(details.modified_files.is_empty());
+    assert_eq!(details.omitted_modified_files, 0);
+}

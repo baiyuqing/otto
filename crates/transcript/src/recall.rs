@@ -131,3 +131,6 @@ pub struct CitationSources {
     pub fresh: BTreeMap<String, SourceRef>,
     pub inherited: BTreeSet<SourceRef>,
 }
+
+#[cfg(test)]
+mod tests;

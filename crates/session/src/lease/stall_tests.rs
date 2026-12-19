@@ -147,15 +147,24 @@ fn stall_with_failing_renewal_fences_after_the_grace_period() {
 #[test]
 fn renewal_blocked_without_a_stall_is_fenced_by_the_time_rule() {
     let held = held();
-    let started = Instant::now();
     // The renewal thread blocks on `write_lock` when renewal is due, as it
     // would in a write to an unreachable file system.
     let blocked = held.lease.write_lock.lock().unwrap();
+    // The 5`L`/6 rule counts from the last renewal, which acquisition records
+    // before it writes and fsyncs the first heartbeat, so an instant taken
+    // after `held()` lags it by that write (3 to 66 ms measured on macOS).
+    // Renewal records under `write_lock`, so this reading is final.
+    let last_renewal = held.lease.last_renewal.lock().unwrap().unwrap();
     wait_until("the fence action", || {
         held.fenced_at.lock().unwrap().is_some()
     });
     let fenced_at = held.fenced_at.lock().unwrap().unwrap();
-    assert!(fenced_at.duration_since(started) >= Duration::from_millis(800));
+    let five_sixths = held.lease.duration() * 5 / 6;
+    assert!(
+        fenced_at.duration_since(last_renewal) >= five_sixths,
+        "fenced {:?} after the last renewal, before 5L/6 ({five_sixths:?})",
+        fenced_at.duration_since(last_renewal)
+    );
     assert!(!held.keeper.grace_was_opened_for_test());
     drop(blocked);
 }

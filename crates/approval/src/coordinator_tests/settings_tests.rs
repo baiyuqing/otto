@@ -523,3 +523,46 @@ fn a_session_settings_change_routes_only_requests_of_that_session() {
     assert_eq!(routed.state, State::Approved);
     assert_eq!(routed.decision.unwrap().transport, "yolo-mode");
 }
+
+/// The managed-policy check precedes the revision check: a conflicting
+/// request with a stale revision reports the conflict, and one forced field
+/// alone is enough for the conflict.
+#[test]
+fn a_managed_policy_conflict_is_reported_before_a_stale_revision() {
+    let conflict = "approval settings conflict with managed policy";
+    for forced in [
+        otto_config::ApprovalConfig {
+            policy: Some(ApprovalPolicy::OnRequest),
+            ..Default::default()
+        },
+        otto_config::ApprovalConfig {
+            reviewer: Some(ApprovalReviewer::User),
+            ..Default::default()
+        },
+    ] {
+        let service = Service::in_memory().unwrap();
+        service
+            .set_managed_policy(&scope().workspace, forced.clone())
+            .unwrap();
+        let stale = service.settings(&scope()).unwrap().revision + 7;
+        let (policy, reviewer) = if forced.policy.is_some() {
+            (ApprovalPolicy::Never, ApprovalReviewer::User)
+        } else {
+            (ApprovalPolicy::OnRequest, ApprovalReviewer::AutoReview)
+        };
+        assert!(matches!(
+            service.set_settings(&scope(), stale, policy, reviewer),
+            Err(Error::Invalid(message)) if message == conflict
+        ));
+        // Settings the managed policy allows reach the revision check.
+        assert!(matches!(
+            service.set_settings(
+                &scope(),
+                stale,
+                ApprovalPolicy::OnRequest,
+                ApprovalReviewer::User
+            ),
+            Err(Error::Conflict)
+        ));
+    }
+}

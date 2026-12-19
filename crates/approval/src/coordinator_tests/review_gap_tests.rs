@@ -461,3 +461,44 @@ async fn scheduled_reviews_decide_queued_requests_without_a_waiter() {
     assert_eq!(approved.decision.unwrap().transport, "auto-review");
     assert_eq!(provider.calls.load(Ordering::SeqCst), 1);
 }
+
+/// A request under review whose reviewer is unregistered goes to a person
+/// when it is routed, although its review basis is unchanged.
+#[tokio::test]
+async fn routing_a_request_under_review_after_its_reviewer_left_makes_it_human() {
+    let service = Arc::new(Service::in_memory().unwrap());
+    let provider = Held::new(ALLOW_REASON, 0);
+    ready(&service, provider.clone());
+    let request = service.create(proposal("reviewer-left")).unwrap();
+    let (reviewer, input, held) = (service.clone(), request.clone(), provider.clone());
+    let task = tokio::spawn(async move {
+        review_until(&reviewer, &input, || held.calls.load(Ordering::SeqCst) > 0).await
+    });
+    tokio::time::timeout(Duration::from_secs(5), provider.entered.acquire())
+        .await
+        .unwrap()
+        .unwrap()
+        .forget();
+    let reviewing = service.store.load(&request.id).unwrap();
+    assert_eq!(
+        reviewing.review.as_ref().unwrap().status,
+        ReviewStatus::Reviewing
+    );
+    let registered: Arc<dyn ReviewProvider> = provider.clone();
+    service
+        .unregister_reviewer(&scope().workspace, &scope().session_id, &registered)
+        .unwrap();
+    let routed = service.route_request(&request.id, &request.scope).unwrap();
+    assert!(routed.is_human_pending());
+    assert_eq!(routed.revision, reviewing.revision);
+    let mut expected = reviewing.clone();
+    expected.review.as_mut().unwrap().status = ReviewStatus::HumanRequired;
+    assert_eq!(routed, expected);
+    provider.release.add_permits(1);
+    tokio::time::timeout(Duration::from_secs(5), task)
+        .await
+        .unwrap()
+        .unwrap();
+    // The finished review had no live context left and changed nothing.
+    assert_eq!(service.store.load(&request.id).unwrap(), expected);
+}

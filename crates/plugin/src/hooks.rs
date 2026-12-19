@@ -747,4 +747,8 @@ pub use binding::SessionBinding;
 #[cfg(test)]
 mod provider_call_tests;
 #[cfg(test)]
+mod runtime_tests;
+#[cfg(test)]
 pub(super) mod tests;
+#[cfg(test)]
+mod validation_tests;

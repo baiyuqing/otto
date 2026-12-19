@@ -387,28 +387,15 @@ fn markdown_memory_plugin_remembers_across_sessions_and_serves_bodies() {
     markdown_memory_flow("off", "markdown_memory_plugin_remembers_across_sessions");
 }
 
-/// Why `sandbox-exec` cannot confine here (for example inside another
-/// sandbox), or `None` when it can.
-#[cfg(target_os = "macos")]
-fn seatbelt_unavailable() -> Option<String> {
-    let probe = std::process::Command::new("/usr/bin/sandbox-exec")
-        .args(["-p", "(version 1)(allow default)", "/usr/bin/true"])
-        .output();
-    match probe {
-        Ok(output) if output.status.success() => None,
-        Ok(output) => Some(format!(
-            "sandbox-exec rejected the probe profile: {}",
-            output.status
-        )),
-        Err(error) => Some(format!("sandbox-exec cannot run: {error}")),
-    }
-}
-
 #[cfg(target_os = "macos")]
 #[test]
 fn markdown_memory_plugin_writes_both_scopes_under_seatbelt() {
-    if let Some(reason) = seatbelt_unavailable() {
-        eprintln!("skipped markdown_memory_plugin_writes_both_scopes_under_seatbelt: {reason}");
+    // `OTTO_REQUIRE_SEATBELT=1` turns this skip into a failure.
+    if let Some(reason) = otto_sandbox::seatbelt::driver::unavailable_reason() {
+        otto_sandbox::seatbelt::driver::skip_seatbelt_test(
+            "markdown_memory_plugin_writes_both_scopes_under_seatbelt",
+            &reason,
+        );
         return;
     }
     markdown_memory_flow(

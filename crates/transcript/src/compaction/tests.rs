@@ -250,6 +250,16 @@ fn clean_path_matches_go_filepath_clean() {
         ("a/b/../..", "."),
         ("./unclean.go", "unclean.go"),
         ("/a/b/", "/a/b"),
+        // `..` after two or more elements; expected values are the output of
+        // Go 1.26 `filepath.Clean` for the same inputs.
+        ("ab/cd/..", "ab"),
+        ("../abc/..", ".."),
+        ("/ab/cd/..", "/ab"),
+        ("a/b/c/../..", "a"),
+        ("abc/..", "."),
+        ("/abc/..", "/"),
+        ("a/b/../c", "a/c"),
+        ("x/y/../../z", "z"),
     ] {
         assert_eq!(clean_path(input), want, "{input}");
     }

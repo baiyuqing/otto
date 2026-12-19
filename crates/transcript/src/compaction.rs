@@ -177,9 +177,14 @@ fn clean_path(path: &str) -> String {
         {
             read += 2;
             if out.len() > dotdot {
-                out.pop();
-                while out.len() > dotdot && out[out.len() - 1] != b'/' {
-                    out.pop();
+                // Go shortens the output by one byte and stops once the byte
+                // it removed is a separator, so the separator goes too:
+                // `ab/cd/..` becomes `ab`, not `ab/`.
+                loop {
+                    let removed = out.pop();
+                    if out.len() <= dotdot || removed == Some(b'/') {
+                        break;
+                    }
                 }
             } else if !rooted {
                 if !out.is_empty() {

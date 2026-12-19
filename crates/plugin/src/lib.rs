@@ -522,4 +522,6 @@ pub(crate) fn thaw(path: &Path) -> Result<(), String> {
 #[cfg(test)]
 mod package_environment_tests;
 #[cfg(test)]
+mod service_tests;
+#[cfg(test)]
 mod tests;

@@ -573,3 +573,42 @@ fn endpoint_setup_custom_origin_requires_independent_user_configuration() {
     assert!(error.contains("getting-started.md#endpoint-trust"));
     assert!(!error.contains("custom.example"));
 }
+
+#[test]
+fn initial_claude_config_omits_the_built_in_endpoint_and_key_variable() {
+    assert_eq!(
+        initial_config_content(
+            PROVIDER_CLAUDE,
+            "m",
+            otto_config::providers::CLAUDE_DEFAULT_BASE_URL,
+            otto_config::providers::CLAUDE_DEFAULT_API_KEY_ENV,
+        )
+        .expect("claude defaults"),
+        "default_model = \"claude/m\"\n\n[providers.claude]\ntype = \"claude\"\n\
+         models.\"m\" = {}\n"
+    );
+    assert_eq!(
+        initial_config_content(
+            PROVIDER_CLAUDE,
+            "m",
+            otto_config::providers::CLAUDE_DEFAULT_BASE_URL,
+            "FIXTURE_KEY",
+        )
+        .expect("claude custom key variable"),
+        "default_model = \"claude/m\"\n\n[providers.claude]\ntype = \"claude\"\n\
+         api_key_env = \"FIXTURE_KEY\"\nmodels.\"m\" = {}\n"
+    );
+}
+
+#[test]
+fn set_default_model_file_writes_a_path_outside_the_default_location() {
+    let dir = tempfile::tempdir().expect("tempdir");
+    let path = write_config(dir.path(), CONFIG);
+
+    set_default_model_file(&path, "local/small").expect("set default model");
+
+    assert_eq!(
+        fs::read_to_string(&path).expect("read back"),
+        CONFIG.replace("\"local/big\"", "\"local/small\"")
+    );
+}

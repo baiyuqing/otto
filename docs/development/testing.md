@@ -18,6 +18,15 @@ changes need no new tests.
 - Subprocess tests must mark descriptors close-on-exec unless inheritance is
   intentional. Leaked files/locks/sockets cause unrelated parallel tests to fail.
   Add descriptor-inheritance regression coverage when fixing such flakes.
+- Close-on-exec does not release a `flock` at `close` while another test in the
+  same process is spawning a child: `fork` and `posix_spawn` copy every
+  descriptor, and the copies stay open until `exec`. A test that closes a
+  locked journal and then relocks it, or expects a single non-blocking lock
+  such as expiry's to succeed, retries for `SESSION_LOCK_SPAWN_GRACE`
+  (`fsops::lock_exclusive`, `expire_after_release` in `otto-session` expiry
+  tests). A test that widens that window on purpose, such as a `pre_exec`
+  sleep, re-executes the test binary and runs its scenario there
+  (`reopening_a_session_during_spawn_does_not_look_like_another_process`).
 - Contract changes cover ownership, invalid states, cancellation and history/wire
   compatibility. Test both `MemorySession` and native `Store` for shared behavior;
   run session (`otto_transcript::conformance`), mailbox (`otto_core::conformance`)

@@ -66,6 +66,26 @@ impl Fixture {
     }
 }
 
+/// Runs expiry until it removes a family or `SESSION_LOCK_SPAWN_GRACE` ends.
+///
+/// Call it right after this test closes a locked journal descriptor. While
+/// another test in this process spawns a child, the child holds a copy of
+/// every descriptor until `exec` closes the `CLOEXEC` ones, so the closed
+/// descriptor's `flock` stays held. Expiry takes each lock once, without the
+/// grace that `fsops::lock_exclusive` applies, and in that window reports the
+/// family as skipped or failed. A family that stays locked for the whole grace
+/// is returned unexpired and fails the caller's assertion.
+fn expire_after_release(root: &Path, now: SystemTime) -> ExpiryReport {
+    let deadline = std::time::Instant::now() + fsops::SESSION_LOCK_SPAWN_GRACE;
+    loop {
+        let report = expire_session_families(root, now).unwrap();
+        if report.expired > 0 || std::time::Instant::now() >= deadline {
+            return report;
+        }
+        std::thread::sleep(Duration::from_millis(5));
+    }
+}
+
 #[test]
 fn expires_exact_boundary_with_nested_children_and_sidecars() {
     let fx = Fixture::new();
@@ -154,7 +174,7 @@ fn normal_writer_lock_blocks_expiry_on_either_journal() {
         assert_eq!(fx.run().skipped, 1);
         assert!(child.exists() && journal.exists());
     }
-    assert_eq!(fx.run().expired, 1);
+    assert_eq!(expire_after_release(fx.root.path(), fx.now).expired, 1);
 }
 
 #[test]
@@ -208,7 +228,9 @@ fn expiry_requires_clean_release_then_recovers_a_claim_after_partial_removal() {
         assert!(crate::lease::Lease::acquire(&journal).is_err());
         assert!(crate::lease::Lease::acquire(&child).is_err());
         let lock = File::open(&child).unwrap();
-        native::lock_journal(&lock, true).unwrap();
+        // The locks dropped above can still be held by a child another test
+        // is spawning; `lock_exclusive` retries for the spawn grace.
+        fsops::lock_exclusive(&lock).unwrap();
         assert_eq!(
             expire_session_families(fx.root.path(), now).unwrap().failed,
             1
@@ -216,12 +238,7 @@ fn expiry_requires_clean_release_then_recovers_a_claim_after_partial_removal() {
         assert_eq!(fs::read(&journal).unwrap(), original);
         assert_eq!(fs::read(&child).unwrap(), original_child);
         drop(lock);
-        assert_eq!(
-            expire_session_families(fx.root.path(), now)
-                .unwrap()
-                .expired,
-            1
-        );
+        assert_eq!(expire_after_release(fx.root.path(), now).expired, 1);
         assert!(!journal.exists() && !child.exists() && !claimed(&journal).unwrap());
     }
 }
@@ -256,12 +273,7 @@ fn recovery_does_not_follow_a_replaced_inode_or_require_a_surviving_journal() {
     assert!(path.exists() && claimed(&path).unwrap());
     drop(held);
     fs::remove_file(&path).unwrap();
-    assert_eq!(
-        expire_session_families(fx.root.path(), now)
-            .unwrap()
-            .expired,
-        1
-    );
+    assert_eq!(expire_after_release(fx.root.path(), now).expired, 1);
     assert!(!path.with_extension("lease").exists() && !claimed(&path).unwrap());
 }
 
@@ -286,7 +298,7 @@ fn fenced_artifacts_require_the_recorded_epoch_and_journal_identity() {
     fx.journal(&copy, ROOT_ID, None);
     for path in [&copy, &segment] {
         let file = File::open(path).unwrap();
-        native::lock_journal(&file, true).unwrap();
+        fsops::lock_exclusive(&file).unwrap();
         assert_eq!(run().skipped, 1);
     }
     let unknown = lease.join("fenced-99.jsonl");
@@ -296,7 +308,7 @@ fn fenced_artifacts_require_the_recorded_epoch_and_journal_identity() {
     let gate = writer_gate(&journal).unwrap();
     assert_eq!(run().skipped, 1);
     drop(gate);
-    assert_eq!(run().expired, 1);
+    assert_eq!(expire_after_release(fx.root.path(), now).expired, 1);
     assert!(!lease.exists() && !journal.exists());
 }
 

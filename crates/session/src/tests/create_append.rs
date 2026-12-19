@@ -101,8 +101,40 @@ fn session_file_descriptors_are_not_inherited_by_spawned_children() {
     assert!(child.wait().expect("wait child").success());
 }
 
+pub(super) const SPAWN_WINDOW_TEST_CHILD: &str = "OTTO_SESSION_SPAWN_WINDOW_TEST_CHILD";
+
+/// The scenario runs in a re-executed test binary, not in this process.
+///
+/// Its `pre_exec` child holds a copy of every descriptor of the process that
+/// spawned it for half of `SESSION_LOCK_SPAWN_GRACE`. In the shared test
+/// process that includes the journals other tests have locked and just
+/// closed, so their `flock` stays held and their non-blocking relocks fail
+/// with `EWOULDBLOCK` (for example the expiry tests in `expiry/tests.rs`).
 #[test]
 fn reopening_a_session_during_spawn_does_not_look_like_another_process() {
+    if std::env::var_os(SPAWN_WINDOW_TEST_CHILD).is_some() {
+        reopen_during_a_pre_exec_spawn();
+        return;
+    }
+    let name = otto_faults::crash::name_of(&|| {});
+    let child = std::process::Command::new(std::env::current_exe().expect("test binary"))
+        .args(["--exact", &name, "--nocapture"])
+        .env(SPAWN_WINDOW_TEST_CHILD, "1")
+        .output()
+        .expect("run the spawn-window scenario process");
+    assert!(
+        child.status.success(),
+        "spawn-window scenario failed: {}",
+        String::from_utf8_lossy(&child.stderr)
+    );
+    assert!(
+        String::from_utf8_lossy(&child.stdout).contains("1 passed; 0 failed;"),
+        "child did not execute the spawn-window scenario: {}",
+        String::from_utf8_lossy(&child.stdout)
+    );
+}
+
+fn reopen_during_a_pre_exec_spawn() {
     let hold = fsops::SESSION_LOCK_SPAWN_GRACE / 2;
     assert!(
         hold < fsops::SESSION_LOCK_SPAWN_GRACE,

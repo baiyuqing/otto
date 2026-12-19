@@ -463,3 +463,98 @@ async fn a_run_is_cancelled_after_ten_minutes_and_recorded_as_failed() {
     );
     harness.stop().await;
 }
+
+#[tokio::test(start_paused = true)]
+async fn the_idle_wait_ends_at_the_next_due_time_before_the_15_second_maximum() {
+    let store = Arc::new(Store::open_in_memory().unwrap());
+    let now = Utc::now();
+    // Due 3 s ahead on the wall clock: the first wait is about 3 s, not 15 s.
+    store
+        .create(
+            NewItem {
+                due_at: now + TimeDelta::seconds(3),
+                ..new_item(telegram(), Kind::Text, "soon")
+            },
+            now,
+        )
+        .unwrap();
+    let calls = Arc::new(std::sync::atomic::AtomicUsize::new(0));
+    let count = Arc::clone(&calls);
+    let cancel = CancellationToken::new();
+    let stop = cancel.clone();
+    let worker = tokio::spawn(async move {
+        idle_loop(store.as_ref(), &stop, |_| {
+            count.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+            std::future::ready(false)
+        })
+        .await;
+    });
+    tokio::task::yield_now().await;
+    assert_eq!(calls.load(std::sync::atomic::Ordering::SeqCst), 1);
+    tokio::time::advance(Duration::from_secs(4)).await;
+    tokio::task::yield_now().await;
+    assert_eq!(calls.load(std::sync::atomic::Ordering::SeqCst), 2);
+    cancel.cancel();
+    worker.await.unwrap();
+}
+
+/// A sink whose deliveries never finish; it counts the calls.
+#[derive(Default)]
+struct StalledSink {
+    calls: std::sync::atomic::AtomicUsize,
+}
+
+#[async_trait::async_trait]
+impl Sink for StalledSink {
+    async fn deliver(&self, _origin: &Origin, _text: &str) -> Result<(), String> {
+        self.calls.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+        std::future::pending().await
+    }
+}
+
+#[tokio::test]
+async fn a_delivery_claim_holds_the_item_for_three_minutes() {
+    let store = Arc::new(Store::open_in_memory().unwrap());
+    let before = Utc::now();
+    let id = store
+        .create(new_item(telegram(), Kind::Text, "slow"), before)
+        .unwrap()
+        .id;
+    let sink = Arc::new(StalledSink::default());
+    let cancel = CancellationToken::new();
+    let worker = Worker {
+        store: store.clone(),
+        run: None,
+        deliver: Some(DeliverRole {
+            scope: Scope::Any,
+            sink: sink.clone(),
+        }),
+        logger: CapturedLog::default().logger(),
+    };
+    let task = tokio::spawn(worker.run(cancel.clone()));
+    tokio::time::timeout(Duration::from_secs(5), async {
+        while sink.calls.load(std::sync::atomic::Ordering::SeqCst) == 0 {
+            tokio::time::sleep(STEP).await;
+        }
+    })
+    .await
+    .expect("the worker starts the delivery");
+    let after = Utc::now();
+    let row = store
+        .list(&telegram(), after)
+        .unwrap()
+        .into_iter()
+        .find(|row| row.id == id)
+        .unwrap();
+    assert_eq!(row.state, State::Ready);
+    let lease = TimeDelta::minutes(3);
+    // The store keeps milliseconds; the claim time lies between `before` and `after`.
+    assert!(
+        row.claimed_until >= before + lease - TimeDelta::milliseconds(1)
+            && row.claimed_until <= after + lease,
+        "claimed until {} for a claim between {before} and {after}",
+        row.claimed_until
+    );
+    cancel.cancel();
+    task.await.unwrap();
+}

@@ -188,3 +188,6 @@ pub(crate) fn run_text(item: &Item, now: DateTime<Utc>) -> String {
         item.body
     )
 }
+
+#[cfg(test)]
+mod tests;

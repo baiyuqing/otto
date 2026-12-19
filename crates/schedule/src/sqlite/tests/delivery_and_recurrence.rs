@@ -426,3 +426,101 @@ fn the_file_is_private_and_an_unknown_schema_version_is_refused() {
     drop(raw);
     assert!(Store::open(&path).is_err());
 }
+
+#[test]
+fn a_one_shot_occurrence_exactly_24_hours_old_is_not_yet_failed() {
+    let store = store();
+    let due = local("2026-10-01 08:00");
+    let created = store
+        .create(new_item(Kind::Text, "edge", due), due)
+        .unwrap();
+    store.sweep(due + TimeDelta::hours(24)).unwrap();
+    let row = item(&store, created.id);
+    assert_eq!((row.state, row.last_error.as_str()), (State::Waiting, ""));
+    store
+        .sweep(due + TimeDelta::hours(24) + TimeDelta::milliseconds(1))
+        .unwrap();
+    let row = item(&store, created.id);
+    assert_eq!(
+        (row.state, row.last_error.as_str()),
+        (State::Failed, EXPIRED)
+    );
+}
+
+#[test]
+fn a_waiting_recurring_occurrence_exactly_24_hours_old_is_kept() {
+    let store = store();
+    // 2026-10-02 is a Friday. On Saturday 08:00 the latest weekday occurrence
+    // is Friday 08:00, exactly 24 h old, which is not more than 24 h.
+    let due = local("2026-10-02 08:00");
+    let created = store
+        .create(recurring(Repeat::Weekdays, "08:00", due), due)
+        .unwrap();
+    store.sweep(local("2026-10-03 08:00")).unwrap();
+    let row = item(&store, created.id);
+    assert_eq!((row.state, row.last_error.as_str()), (State::Waiting, ""));
+    assert_eq!(row.due_at, due);
+    assert_eq!(row.next_try_at, due);
+}
+
+#[test]
+fn sweep_keeps_the_retry_backoff_of_the_current_recurring_occurrence() {
+    let store = store();
+    let due = local("2026-10-01 08:00");
+    let created = store
+        .create(
+            NewItem {
+                kind: Kind::Prompt,
+                ..recurring(Repeat::Daily, "08:00", due)
+            },
+            due,
+        )
+        .unwrap();
+    store.claim_run(&Scope::Any, None, due).unwrap().unwrap();
+    assert!(
+        store
+            .finish_run(
+                created.id,
+                due,
+                RunOutcome::FailedBeforeTools("503".into()),
+                due
+            )
+            .unwrap()
+    );
+    // The latest occurrence at 08:00:10 is the current one, so sweep leaves
+    // the attempt count and the next try time alone.
+    store.sweep(due + TimeDelta::seconds(10)).unwrap();
+    let row = item(&store, created.id);
+    assert_eq!(row.due_at, due);
+    assert_eq!(row.attempts, 1);
+    assert_eq!(row.next_try_at, due + TimeDelta::seconds(30));
+    assert_eq!(row.last_error, "503");
+}
+
+#[test]
+fn a_ready_recurring_occurrence_is_kept_until_it_is_more_than_24_hours_old() {
+    let store = store();
+    let due = local("2026-10-01 08:00");
+    let created = store
+        .create(recurring(Repeat::Daily, "08:00", due), due)
+        .unwrap();
+    store
+        .claim_deliveries(&Scope::Any, Duration::ZERO, 1, due)
+        .unwrap();
+    for at in [due + TimeDelta::hours(1), due + TimeDelta::hours(24)] {
+        store.sweep(at).unwrap();
+        let row = item(&store, created.id);
+        assert_eq!((row.state, row.last_error.as_str()), (State::Ready, ""));
+        assert_eq!(row.due_at, due);
+        assert_eq!(row.result, "⏰ daily");
+    }
+    store
+        .sweep(due + TimeDelta::hours(24) + TimeDelta::milliseconds(1))
+        .unwrap();
+    let row = item(&store, created.id);
+    assert_eq!(
+        (row.state, row.last_error.as_str()),
+        (State::Waiting, EXPIRED)
+    );
+    assert_eq!(row.due_at, local("2026-10-03 08:00"));
+}

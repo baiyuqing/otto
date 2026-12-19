@@ -467,3 +467,6 @@ impl Tool for CancelTool {
 
 #[cfg(test)]
 mod tests;
+
+#[cfg(test)]
+mod session_tests;

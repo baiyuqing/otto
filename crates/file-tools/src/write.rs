@@ -701,3 +701,6 @@ mod tests {
         assert_eq!(mode, 0o640, "mode = {mode:#o}");
     }
 }
+
+#[cfg(test)]
+mod contract_tests;

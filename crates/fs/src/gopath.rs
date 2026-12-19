@@ -336,6 +336,48 @@ mod tests {
     }
 
     #[test]
+    fn bytes_and_path_from_convert_without_changing_any_byte() {
+        let raw: &[u8] = b"/dir/\xffname";
+        let path = path_from(raw.to_vec());
+        assert_eq!(path.as_os_str(), OsStr::from_bytes(raw));
+        assert_eq!(bytes(&path), raw);
+        assert_eq!(bytes(Path::new("a/b")), b"a/b");
+        assert_eq!(bytes(Path::new("")), b"");
+        assert_eq!(path_from(Vec::new()), PathBuf::new());
+    }
+
+    #[test]
+    fn is_abs_is_true_only_for_a_leading_separator() {
+        assert!(is_abs(b"/"));
+        assert!(is_abs(b"/a/b"));
+        assert!(!is_abs(b""));
+        assert!(!is_abs(b"a/b"));
+        assert!(!is_abs(b"./a"));
+    }
+
+    #[test]
+    fn clean_keeps_elements_that_only_start_with_dots() {
+        // Go's Clean treats only the whole elements `.` and `..` specially.
+        let cases: &[(&str, &str)] = &[
+            (".a", ".a"),
+            ("x/.a/y", "x/.a/y"),
+            (".hidden/x", ".hidden/x"),
+            ("..a", "..a"),
+            ("a/..b/../c", "a/c"),
+            ("/.a", "/.a"),
+            ("a/.", "a"),
+            ("a/..", "."),
+        ];
+        for (input, want) in cases {
+            assert_eq!(
+                String::from_utf8(clean(input.as_bytes())).unwrap(),
+                *want,
+                "clean({input:?})"
+            );
+        }
+    }
+
+    #[test]
     fn parent_traversal_looks_at_whole_components() {
         assert!(has_parent_traversal(b".."));
         assert!(has_parent_traversal(b"a/../b"));

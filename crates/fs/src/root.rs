@@ -631,3 +631,6 @@ mod tests {
         assert!(entries[2].is_symlink);
     }
 }
+
+#[cfg(test)]
+mod contract_tests;

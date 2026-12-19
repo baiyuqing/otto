@@ -384,4 +384,6 @@ pub(crate) use content::*;
 pub use entries::*;
 
 #[cfg(test)]
+mod boundary_tests;
+#[cfg(test)]
 pub(crate) mod tests;

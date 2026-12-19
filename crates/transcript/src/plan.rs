@@ -224,4 +224,47 @@ mod tests {
         assert_eq!(plan_summary(&[]), "no plan");
         assert_eq!(plan_checklist(&steps), "[x] read\n[>] write\n[ ] ship");
     }
+
+    #[test]
+    fn a_plan_of_exactly_the_maximum_steps_is_valid() {
+        let steps = vec![step("a", PlanStatus::Pending); MAX_PLAN_STEPS];
+        assert_eq!(validate_plan(&steps), Ok(()));
+        assert_eq!(decode_plan(&encode_plan(&steps)), Some(steps));
+    }
+
+    #[test]
+    fn errors_number_steps_from_one() {
+        assert_eq!(
+            validate_plan(&[step(" ", PlanStatus::Pending)]),
+            Err("step 1 has no text".into())
+        );
+        assert_eq!(
+            validate_plan(&[
+                step("a", PlanStatus::Pending),
+                step("", PlanStatus::Pending)
+            ]),
+            Err("step 2 has no text".into())
+        );
+        assert_eq!(
+            validate_plan(&[
+                step("a", PlanStatus::Pending),
+                step("b", PlanStatus::Pending),
+                step("c\rd", PlanStatus::Pending),
+            ]),
+            Err("step 3 text must be one line".into())
+        );
+    }
+
+    #[test]
+    fn status_names_match_the_wire_names() {
+        for status in [
+            PlanStatus::Pending,
+            PlanStatus::InProgress,
+            PlanStatus::Completed,
+        ] {
+            let wire = serde_json::to_string(&status).expect("encode");
+            assert_eq!(wire, format!(r#""{}""#, status.as_str()));
+        }
+        assert_eq!(PlanStatus::InProgress.as_str(), "in_progress");
+    }
 }

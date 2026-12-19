@@ -557,4 +557,70 @@ mod tests {
         corrupt.corrupt = true;
         assert!(!replay_allowed(Some(&corrupt), true));
     }
+
+    #[test]
+    fn accessors_return_the_recorded_attempt_and_outcome() {
+        let attempt = OperationFact::attempt(id("op_1"), 3, "call-1", "read");
+        assert_eq!(attempt.attempt_number(), 3);
+        assert_eq!(attempt.outcome(), None);
+        let terminal = OperationFact::terminal(id("op_1"), 2, "call-1", "read", success());
+        assert_eq!(terminal.attempt_number(), 2);
+        assert_eq!(terminal.outcome(), Some(&success()));
+    }
+
+    #[test]
+    fn validate_rejects_each_broken_rule() {
+        assert_eq!(
+            encode_operation_fact(&OperationFact::attempt(id("op_1"), 0, "call-1", "read")),
+            Err(OperationFactError::Invalid(
+                "operation attempt must be at least 1"
+            ))
+        );
+        assert_eq!(
+            OperationFact::attempt(id("op_1"), 1, " ", "read").validate(),
+            Err(OperationFactError::Invalid(
+                "operation tool call id is required"
+            ))
+        );
+        assert_eq!(
+            OperationFact::attempt(id("op_1"), 1, "call-1", "").validate(),
+            Err(OperationFactError::Invalid(
+                "operation tool name is required"
+            ))
+        );
+        let OperationFact::Attempt {
+            operation_id,
+            attempt,
+            kind,
+            tool_call_id,
+            tool_name,
+            retry_safety,
+            ..
+        } = OperationFact::attempt(id("op_1"), 1, "call-1", "read")
+        else {
+            panic!("attempt fact");
+        };
+        let future = OperationFact::Attempt {
+            schema_version: 2,
+            operation_id,
+            attempt,
+            kind,
+            tool_call_id,
+            tool_name,
+            retry_safety,
+        };
+        assert_eq!(
+            future.validate(),
+            Err(OperationFactError::UnsupportedSchema(2))
+        );
+        let unstarted_success = OperationOutcome {
+            disposition: OperationDisposition::Succeeded,
+            effect_certainty: EffectCertainty::NotStarted,
+            stop_reason: None,
+        };
+        assert!(matches!(
+            OperationFact::terminal(id("op_1"), 1, "call-1", "read", unstarted_success).validate(),
+            Err(OperationFactError::Validation(_))
+        ));
+    }
 }

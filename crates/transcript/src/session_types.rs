@@ -205,3 +205,30 @@ pub struct Snapshot {
     pub context_input_tokens_present: bool,
     pub context_input_tokens_pending: bool,
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn omitted_file_counts_are_written_only_when_nonzero() {
+        assert_eq!(
+            serde_json::to_string(&CompactionDetails::default()).expect("encode"),
+            "{}"
+        );
+        let details = CompactionDetails {
+            omitted_read_files: 3,
+            omitted_modified_files: 1,
+            ..CompactionDetails::default()
+        };
+        let encoded = serde_json::to_string(&details).expect("encode");
+        assert_eq!(
+            encoded,
+            r#"{"omittedReadFiles":3,"omittedModifiedFiles":1}"#
+        );
+        assert_eq!(
+            serde_json::from_str::<CompactionDetails>(&encoded).expect("decode"),
+            details
+        );
+    }
+}

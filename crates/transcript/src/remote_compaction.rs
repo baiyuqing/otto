@@ -166,4 +166,37 @@ mod tests {
             .is_err()
         );
     }
+
+    #[test]
+    fn values_of_exactly_each_maximum_size_are_accepted() {
+        let value = RemoteCompaction {
+            provider: "p".repeat(MAX_REMOTE_COMPACTION_PROVIDER_BYTES),
+            id: "i".repeat(MAX_REMOTE_COMPACTION_ID_BYTES),
+            encrypted_content: "x".repeat(MAX_REMOTE_COMPACTION_CONTENT_BYTES),
+        };
+        let encoded = encode_remote_compaction(&value).expect("values at the limits");
+        assert_eq!(decode_remote_compaction(&encoded).expect("decode"), value);
+
+        let long_provider = RemoteCompaction {
+            provider: "p".repeat(MAX_REMOTE_COMPACTION_PROVIDER_BYTES + 1),
+            ..checkpoint()
+        };
+        assert_eq!(
+            validate_remote_compaction(&long_provider)
+                .expect_err("provider over the limit")
+                .to_string(),
+            PiError::invalid("remote compaction provider must be between 1 and 128 bytes")
+                .to_string()
+        );
+        let long_id = RemoteCompaction {
+            id: "i".repeat(MAX_REMOTE_COMPACTION_ID_BYTES + 1),
+            ..checkpoint()
+        };
+        assert_eq!(
+            validate_remote_compaction(&long_id)
+                .expect_err("id over the limit")
+                .to_string(),
+            PiError::invalid("remote compaction id must be between 1 and 1024 bytes").to_string()
+        );
+    }
 }

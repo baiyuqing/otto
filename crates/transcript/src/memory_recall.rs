@@ -222,4 +222,23 @@ mod tests {
             MemoryReferenceCoverage::Unknown
         );
     }
+
+    #[test]
+    fn a_record_of_exactly_the_maximum_count_is_accepted() {
+        let records: Vec<MemoryRecordRef> = (0..MEMORY_RECALL_MAXIMUM_RECORDS)
+            .map(|index| reference(&format!("rec-{index:04}"), None))
+            .collect();
+        let encoded = serde_json::to_string(&MemoryRecallRecord {
+            schema_version: MEMORY_RECALL_SCHEMA_VERSION,
+            records: records.clone(),
+        })
+        .expect("encode");
+        assert_eq!(
+            decode_memory_recall(&encoded),
+            Some(MemoryRecallRecord {
+                schema_version: MEMORY_RECALL_SCHEMA_VERSION,
+                records,
+            })
+        );
+    }
 }

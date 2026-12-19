@@ -50,3 +50,40 @@ pub fn fold_local_commands(
     }
     folded
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn receipt(id: &str, status: LocalCommandStatus) -> LocalCommandReceipt {
+        LocalCommandReceipt {
+            id: id.into(),
+            command: "status".into(),
+            parameters: String::new(),
+            status,
+            summary: String::new(),
+            output: String::new(),
+            created_at: "2026-08-27T12:00:00Z".into(),
+            after_messages: 0,
+        }
+    }
+
+    #[test]
+    fn each_status_has_its_own_marker() {
+        assert_eq!(receipt("a", LocalCommandStatus::Pending).marker(), "!");
+        assert_eq!(receipt("a", LocalCommandStatus::Success).marker(), "✓");
+        assert_eq!(receipt("a", LocalCommandStatus::Error).marker(), "✗");
+    }
+
+    #[test]
+    fn later_observations_replace_earlier_ones_with_the_same_id() {
+        let mut done = receipt("a", LocalCommandStatus::Success);
+        done.summary = "ok".into();
+        let folded = fold_local_commands([
+            receipt("a", LocalCommandStatus::Pending),
+            receipt("b", LocalCommandStatus::Pending),
+            done.clone(),
+        ]);
+        assert_eq!(folded, [done, receipt("b", LocalCommandStatus::Pending)]);
+    }
+}

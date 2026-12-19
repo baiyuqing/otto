@@ -114,4 +114,46 @@ mod tests {
             Err(Admission::NotAdmitted)
         );
     }
+
+    #[test]
+    fn workspace_roots_are_canonicalized_in_order() {
+        let temp_dir = tempfile::tempdir().unwrap();
+        let first = temp_dir.path().join("first");
+        let second = temp_dir.path().join("second");
+        std::fs::create_dir(&first).unwrap();
+        std::fs::create_dir(&second).unwrap();
+        std::os::unix::fs::symlink("second", temp_dir.path().join("alias")).unwrap();
+        let raw = [
+            first.to_string_lossy().into_owned(),
+            temp_dir.path().join("alias").to_string_lossy().into_owned(),
+        ];
+        assert_eq!(
+            canonicalize_workspace_roots(&raw).unwrap(),
+            vec![
+                std::fs::canonicalize(&first).unwrap(),
+                std::fs::canonicalize(&second).unwrap()
+            ]
+        );
+        assert_eq!(
+            canonicalize_workspace_roots(&[]).unwrap(),
+            Vec::<PathBuf>::new()
+        );
+    }
+
+    #[test]
+    fn a_missing_workspace_root_names_the_root_and_the_error() {
+        let temp_dir = tempfile::tempdir().unwrap();
+        let missing = temp_dir
+            .path()
+            .join("missing")
+            .to_string_lossy()
+            .into_owned();
+        assert_eq!(
+            canonicalize_workspace_roots(std::slice::from_ref(&missing)),
+            Err(format!(
+                "[server] workspace_roots: \"{missing}\": {}",
+                std::io::Error::from_raw_os_error(libc::ENOENT)
+            ))
+        );
+    }
 }

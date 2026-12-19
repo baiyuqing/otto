@@ -31,3 +31,6 @@ pub fn canonical_workspace(path: &Path) -> Result<String, Error> {
         Err(error) => Err(Error::other(format!("resolve workspace symlinks: {error}"))),
     }
 }
+
+#[cfg(test)]
+mod tests;

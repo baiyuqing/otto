@@ -3,20 +3,20 @@ use std::fs::{self, FileTimes};
 use std::os::unix::fs::symlink;
 use tempfile::TempDir;
 
-const WORKSPACE: &str = "0123456789abcdef0123456789abcdef";
-const ROOT_ID: &str = "11111111111111111111111111111111";
-const CHILD_ID: &str = "22222222222222222222222222222222";
-const OTHER_ID: &str = "33333333333333333333333333333333";
-const SEGMENT: &str = "0000000000000001.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.jsonl";
+pub(super) const WORKSPACE: &str = "0123456789abcdef0123456789abcdef";
+pub(super) const ROOT_ID: &str = "11111111111111111111111111111111";
+pub(super) const CHILD_ID: &str = "22222222222222222222222222222222";
+pub(super) const OTHER_ID: &str = "33333333333333333333333333333333";
+pub(super) const SEGMENT: &str = "0000000000000001.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.jsonl";
 
-struct Fixture {
-    root: TempDir,
-    workspace: PathBuf,
-    now: SystemTime,
+pub(super) struct Fixture {
+    pub(super) root: TempDir,
+    pub(super) workspace: PathBuf,
+    pub(super) now: SystemTime,
 }
 
 impl Fixture {
-    fn new() -> Self {
+    pub(super) fn new() -> Self {
         let root = tempfile::tempdir().unwrap();
         let workspace = root.path().join(WORKSPACE);
         fs::create_dir_all(workspace.join("archive")).unwrap();
@@ -27,11 +27,11 @@ impl Fixture {
         }
     }
 
-    fn active(&self) -> PathBuf {
+    pub(super) fn active(&self) -> PathBuf {
         self.workspace.join(format!("{ROOT_ID}.jsonl"))
     }
 
-    fn journal(&self, path: &Path, id: &str, parent: Option<&Path>) {
+    pub(super) fn journal(&self, path: &Path, id: &str, parent: Option<&Path>) {
         let mut header = serde_json::json!({
             "type": "session", "version": 3, "id": id,
             "timestamp": "2020-01-01T00:00:00Z", "cwd": "/synthetic-workspace",
@@ -42,7 +42,7 @@ impl Fixture {
         fs::write(path, format!("{header}\n")).unwrap();
     }
 
-    fn child(&self, journal: &Path, original_parent: &Path) -> PathBuf {
+    pub(super) fn child(&self, journal: &Path, original_parent: &Path) -> PathBuf {
         let dir = journal.with_extension("");
         fs::create_dir(&dir).unwrap();
         let child = dir.join(format!("t1-{CHILD_ID}.jsonl"));
@@ -50,18 +50,18 @@ impl Fixture {
         child
     }
 
-    fn age(&self, path: &Path) {
+    pub(super) fn age(&self, path: &Path) {
         self.touch(path, self.now - RETENTION);
     }
 
-    fn touch(&self, path: &Path, time: SystemTime) {
+    pub(super) fn touch(&self, path: &Path, time: SystemTime) {
         File::open(path)
             .unwrap()
             .set_times(FileTimes::new().set_modified(time))
             .unwrap();
     }
 
-    fn run(&self) -> ExpiryReport {
+    pub(super) fn run(&self) -> ExpiryReport {
         expire_session_families(self.root.path(), self.now).unwrap()
     }
 }
@@ -80,7 +80,7 @@ impl Fixture {
 /// A run that hits such a lock changes nothing: the family is skipped before
 /// it is claimed (`expiry.rs`, the `Err(_) => report.skipped` arm), so the
 /// next run sees the same state.
-fn expire_until(
+pub(super) fn expire_until(
     root: &Path,
     now: SystemTime,
     done: impl Fn(&ExpiryReport) -> bool,
@@ -96,7 +96,7 @@ fn expire_until(
 }
 
 /// [`expire_until`] a family is removed.
-fn expire_after_release(root: &Path, now: SystemTime) -> ExpiryReport {
+pub(super) fn expire_after_release(root: &Path, now: SystemTime) -> ExpiryReport {
     expire_until(root, now, |report| report.expired > 0)
 }
 

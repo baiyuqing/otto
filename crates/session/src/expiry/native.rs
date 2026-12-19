@@ -155,3 +155,6 @@ pub(super) fn remove_empty_directory(dir: &Dir, name: &str) -> io::Result<()> {
     }
     Ok(())
 }
+
+#[cfg(test)]
+mod tests;

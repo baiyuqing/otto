@@ -23,6 +23,12 @@ mod native;
 use native::{Kind, Stamp, remove_empty_directory, stamp_at, stamp_dir, stamp_file};
 
 #[cfg(test)]
+mod claim_tests;
+#[cfg(test)]
+mod eligibility_tests;
+#[cfg(test)]
+mod family_tests;
+#[cfg(test)]
 mod tests;
 
 const MAX_ENTRIES: usize = 10_000;

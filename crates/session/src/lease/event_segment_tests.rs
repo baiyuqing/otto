@@ -289,3 +289,117 @@ fn takeover_of_a_dead_holder_fences_the_segment_and_the_log_then_ends_the_turn()
     assert_eq!(last["type"], "turn_end");
     assert_eq!(last["status"], "interrupted");
 }
+
+#[test]
+fn the_highest_of_many_segments_is_fenced() {
+    let setup = Setup::new();
+    for segment in 1..=12 {
+        setup.write_segment(segment, segment as u8, &with_torn(COMPLETE));
+    }
+
+    setup.move_aside(1).unwrap();
+
+    assert_eq!(
+        std::fs::read(setup.fenced(1, 12, 12)).unwrap(),
+        with_torn(COMPLETE)
+    );
+    assert_eq!(
+        std::fs::read(setup.events_dir.join(setup.name(12, 12))).unwrap(),
+        COMPLETE
+    );
+    for segment in 1..12 {
+        assert!(
+            !setup.fenced(1, segment, segment as u8).exists(),
+            "{segment}"
+        );
+    }
+}
+
+#[test]
+fn the_retry_restores_from_the_highest_of_many_fenced_segments() {
+    let setup = Setup::new();
+    for segment in 1..=12u64 {
+        let bytes = format!("{{\"segment\":{segment}}}\n");
+        std::fs::write(setup.fenced(1, segment, segment as u8), bytes).unwrap();
+    }
+    // At segment 12, epoch 3 is higher than epoch 1.
+    std::fs::write(setup.fenced(3, 12, 12), b"{\"epoch\":3}\n{\"x\"").unwrap();
+
+    setup.move_aside(4).unwrap();
+
+    assert_eq!(
+        std::fs::read(setup.events_dir.join(setup.name(12, 12))).unwrap(),
+        b"{\"epoch\":3}\n"
+    );
+    let restored: Vec<_> = std::fs::read_dir(&setup.events_dir)
+        .unwrap()
+        .map(|entry| entry.unwrap().file_name().into_string().unwrap())
+        .collect();
+    assert_eq!(restored, [setup.name(12, 12)]);
+}
+
+/// A segment of exactly `MAX_SESSION_FILE_BYTES` is within the limit. The
+/// file is sparse and holds no newline, so the restored segment is empty.
+#[test]
+fn a_segment_of_exactly_the_limit_is_fenced() {
+    let setup = Setup::new();
+    let newest = setup.write_segment(1, 1, b"");
+    let limit = otto_transcript::MAX_SESSION_FILE_BYTES as u64;
+    std::fs::OpenOptions::new()
+        .write(true)
+        .open(&newest)
+        .unwrap()
+        .set_len(limit)
+        .unwrap();
+
+    setup.move_aside(1).unwrap();
+
+    assert_eq!(
+        std::fs::metadata(setup.fenced(1, 1, 1)).unwrap().len(),
+        limit
+    );
+    assert_eq!(std::fs::metadata(&newest).unwrap().len(), 0);
+}
+
+/// The session's parent is a regular file, so reading the event log
+/// directory fails with `ENOTDIR`, an error other than a missing directory.
+#[test]
+fn an_unreadable_event_log_path_is_an_error() {
+    let tmp = tempfile::tempdir().unwrap();
+    let parent = tmp.path().join("file");
+    std::fs::write(&parent, b"").unwrap();
+    let dir_path = tmp.path().join("lease");
+    std::fs::create_dir(&dir_path).unwrap();
+
+    let error = move_aside_event_segment(&parent.join("s.jsonl"), &dir_path, 1).unwrap_err();
+
+    assert_eq!(error.raw_os_error(), Some(libc::ENOTDIR));
+}
+
+/// The event log directory is missing and its parent is read-only, so the
+/// restore cannot create it: the `EACCES` of that create is returned.
+#[test]
+fn a_failed_create_of_the_event_log_directory_is_an_error() {
+    use std::os::unix::fs::PermissionsExt;
+    struct Restore(PathBuf);
+    impl Drop for Restore {
+        fn drop(&mut self) {
+            let _ = std::fs::set_permissions(&self.0, std::fs::Permissions::from_mode(0o700));
+        }
+    }
+    let tmp = tempfile::tempdir().unwrap();
+    let parent = tmp.path().join("sessions");
+    std::fs::create_dir(&parent).unwrap();
+    let dir_path = tmp.path().join("lease");
+    std::fs::create_dir(&dir_path).unwrap();
+    let name = segment_file_name(1, &turn(1));
+    std::fs::write(dir_path.join(format!("fenced-1.{name}")), COMPLETE).unwrap();
+    std::fs::set_permissions(&parent, std::fs::Permissions::from_mode(0o500)).unwrap();
+    let restore = Restore(parent.clone());
+
+    let result = move_aside_event_segment(&parent.join("s.jsonl"), &dir_path, 2);
+    drop(restore);
+
+    assert_eq!(result.unwrap_err().raw_os_error(), Some(libc::EACCES));
+    assert!(!parent.join("s.events").exists());
+}

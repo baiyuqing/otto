@@ -212,4 +212,27 @@ mod tests {
         let err = resolve_ui_mode(&File::default(), &HashMap::new(), "bogus").unwrap_err();
         assert!(err.to_string().contains("invalid ui mode"), "{err}");
     }
+
+    #[test]
+    fn managed_forced_mode_rejects_only_a_different_selection() {
+        let mut file = File {
+            policy: Some(toml::from_str("[force.ui]\nmode='repl'").unwrap()),
+            ..Default::default()
+        };
+        assert_eq!(
+            resolve_ui_mode(&file, &HashMap::new(), "repl").unwrap(),
+            UiMode::Repl
+        );
+        file.ui.mode = "repl".into();
+        assert_eq!(
+            resolve_ui_mode(&file, &HashMap::new(), "").unwrap(),
+            UiMode::Repl
+        );
+        assert_eq!(
+            resolve_ui_mode(&file, &HashMap::new(), "tui")
+                .unwrap_err()
+                .to_string(),
+            "UI mode is forced by managed policy"
+        );
+    }
 }

@@ -109,6 +109,12 @@ mod tests {
     }
 
     #[test]
+    fn accepts_lease_seconds_equal_to_the_minimum() {
+        let file = super::super::parse("[failover]\nlease_seconds = 12\n").expect("parse");
+        assert_eq!(resolve_failover(&file).expect("resolve").lease_seconds, 12);
+    }
+
+    #[test]
     fn rejects_lease_seconds_below_the_minimum() {
         let file = super::super::parse("[failover]\nlease_seconds = 11\n").expect("parse");
         let err = resolve_failover(&file).unwrap_err();

@@ -272,6 +272,49 @@ mod tests {
     }
 
     #[test]
+    fn include_preset_models_is_written_only_when_disabled() {
+        let entry = super::ProviderEntry {
+            type_: "openai-compatible".into(),
+            ..Default::default()
+        };
+        assert!(entry.include_preset_models);
+        let text = toml::to_string(&entry).unwrap();
+        assert_eq!(text, "type = \"openai-compatible\"\n");
+        let disabled = super::ProviderEntry {
+            include_preset_models: false,
+            ..entry
+        };
+        let text = toml::to_string(&disabled).unwrap();
+        assert!(text.contains("include_preset_models = false"), "{text}");
+        let decoded: super::ProviderEntry = toml::from_str(&text).unwrap();
+        assert_eq!(decoded, disabled);
+    }
+
+    #[test]
+    fn model_entry_returns_the_named_table_or_an_empty_one() {
+        use crate::{ModelEntry, ModelSelector};
+        let file = parse(concat!(
+            "[providers.gateway]\ntype='openai-compatible'\nbase_url='https://gateway.example/v1'\n",
+            "models.'tuned' = { thinking = 'high', context_window = 8192 }\n",
+        ))
+        .unwrap();
+        let selector = |text: &str| ModelSelector::parse(text).unwrap();
+        assert_eq!(
+            file.model_entry(&selector("gateway/tuned")),
+            Some(ModelEntry {
+                thinking: "high".into(),
+                context_window: Some(8192),
+                ..Default::default()
+            })
+        );
+        assert_eq!(
+            file.model_entry(&selector("gateway/other")),
+            Some(ModelEntry::default())
+        );
+        assert_eq!(file.model_entry(&selector("missing/tuned")), None);
+    }
+
+    #[test]
     fn builtin_providers_need_no_table_and_accept_models_and_overrides() {
         let file = parse(
             r#"default_model = "chatgpt/gpt-5.6-luna"

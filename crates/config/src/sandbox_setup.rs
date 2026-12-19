@@ -111,6 +111,31 @@ mod tests {
     }
 
     #[test]
+    fn encode_string_quotes_only_quotes_line_breaks_and_invalid_control_bytes() {
+        for (value, encoded) in [
+            ("plain", "'plain'"),
+            ("tab\there", "'tab\there'"),
+            ("back\\slash", "'back\\slash'"),
+            ("it's", "\"it's\""),
+            ("a\rb", "\"a\\rb\""),
+            ("a\nb", "\"a\\nb\""),
+            ("\u{0}", "\"\\u0000\""),
+            ("a\u{1}b", "\"a\\u0001b\""),
+            ("\u{8}", "\"\\b\""),
+            ("\u{b}", "\"\\u000B\""),
+            ("\u{c}", "\"\\f\""),
+            ("\u{e}", "\"\\u000E\""),
+            ("\u{1f}", "\"\\u001F\""),
+            ("\u{7f}", "\"\\u007F\""),
+            ("it's\u{1}\t\"\\", "\"it's\\u0001\\t\\\"\\\\\""),
+        ] {
+            assert_eq!(encode_string(value), encoded, "{value:?}");
+            let parsed: toml::Table = toml::from_str(&format!("v = {encoded}")).unwrap();
+            assert_eq!(parsed["v"].as_str(), Some(value), "{value:?}");
+        }
+    }
+
+    #[test]
     fn update_sandbox_rewrites_only_the_sandbox_table() {
         let cases = [
             "",

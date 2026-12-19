@@ -124,6 +124,26 @@ mod tests {
     }
 
     #[test]
+    fn dot_dot_is_an_element_only_when_it_is_the_whole_element() {
+        // Expected values are Go `filepath.Clean` results.
+        assert_eq!(clean(".a"), ".a");
+        assert_eq!(clean(".a/b"), ".a/b");
+        assert_eq!(clean("..b"), "..b");
+        assert_eq!(clean("x/..y"), "x/..y");
+        assert_eq!(clean("a/.."), ".");
+        assert_eq!(clean("ab/.."), ".");
+        assert_eq!(clean("ab/../c"), "c");
+    }
+
+    #[test]
+    fn dot_dot_never_removes_the_root() {
+        assert_eq!(clean("/a/.."), "/");
+        assert_eq!(clean("/ab/../.."), "/");
+        assert_eq!(clean("/a/b/.."), "/a");
+        assert_eq!(clean("../a/.."), "..");
+    }
+
+    #[test]
     fn joins_like_filepath_join() {
         assert_eq!(
             join("/work", "relative/skills-b"),

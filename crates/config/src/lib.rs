@@ -272,6 +272,20 @@ mod tests {
     use super::*;
 
     #[test]
+    fn set_default_model_escapes_control_characters_but_not_spaces() {
+        for (model, line) in [
+            ("p/a b", "default_model = \"p/a b\"\n"),
+            ("p/a\u{1}b", "default_model = \"p/a\\x01b\"\n"),
+            ("p/a\u{1f}b", "default_model = \"p/a\\x1fb\"\n"),
+            ("p/a\tb", "default_model = \"p/a\\tb\"\n"),
+        ] {
+            let text = set_default_model("", model).unwrap();
+            assert_eq!(text, line, "{model:?}");
+            assert_eq!(parse(&text).unwrap().default_model, model);
+        }
+    }
+
+    #[test]
     fn unknown_tables_and_keys_keep_the_generic_error() {
         for text in [
             "bogus = 1\n",

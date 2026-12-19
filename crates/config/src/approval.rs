@@ -69,6 +69,31 @@ mod tests {
     }
 
     #[test]
+    fn settings_carry_the_configured_policy_and_reviewer() {
+        let config = parse("[approval]\npolicy='never'\nreviewer='user'").unwrap();
+        assert_eq!(
+            config.approval.settings(),
+            ApprovalSettings {
+                policy: ApprovalPolicy::Never,
+                reviewer: ApprovalReviewer::User,
+                revision: 1,
+            }
+        );
+    }
+
+    #[test]
+    fn approval_table_is_serialized_only_when_set() {
+        assert!(ApprovalConfig::default().is_default());
+        let empty = toml::to_string(&crate::File::default()).unwrap();
+        assert!(!empty.contains("approval"), "{empty}");
+        let file = parse("[approval]\nreviewer='user'").unwrap();
+        assert!(!file.approval.is_default());
+        let text = toml::to_string(&file).unwrap();
+        assert!(text.contains("[approval]"), "{text}");
+        assert_eq!(parse(&text).unwrap().approval, file.approval);
+    }
+
+    #[test]
     fn project_layers_cannot_change_security_even_when_trusted() {
         for trusted in [false, true] {
             for layer in [Layer::Local, Layer::Shared] {

@@ -435,6 +435,17 @@ mod tests {
     }
 
     #[test]
+    fn a_single_quote_inside_double_quotes_is_literal() {
+        assert!(is_simple_command("acme-cli \"it's\""));
+        assert!(is_simple_command("acme-cli \"it's\" 'and \"this\"'"));
+        assert!(!is_simple_command("acme-cli \"it's\"; rm -rf x"));
+        assert!(excluded_command_matches(
+            &entries(&["acme-cli *"]),
+            "acme-cli \"it's\""
+        ));
+    }
+
+    #[test]
     fn excluded_commands_never_match_a_command_that_runs_something_else() {
         let list = entries(&["acme-cli *"]);
         for command in [

@@ -469,3 +469,268 @@ fn write_creates_the_directory_and_restricts_permissions() {
     let mode = fs::metadata(&path).expect("metadata").permissions().mode() & 0o777;
     assert_eq!(mode, 0o600, "mode = {mode:#o}");
 }
+
+#[test]
+fn is_not_found_is_false_for_a_parse_error_and_for_other_io_errors() {
+    let dir = tempfile::tempdir().expect("tempdir");
+    let invalid = write(dir.path(), "config.toml", "default_model = \n");
+    let parse_error = load_required(&invalid).unwrap_err();
+    assert!(
+        matches!(parse_error, NativeConfigError::Config(_)),
+        "{parse_error:?}"
+    );
+    assert!(!parse_error.is_not_found(), "{parse_error}");
+
+    let directory_error = load_required(dir.path()).unwrap_err();
+    assert!(
+        matches!(&directory_error, NativeConfigError::Io(error) if error.kind() != io::ErrorKind::NotFound),
+        "{directory_error:?}"
+    );
+    assert!(!directory_error.is_not_found(), "{directory_error}");
+}
+
+#[test]
+fn default_path_ends_with_the_documented_relative_location() {
+    let path = default_path();
+    assert!(
+        path.ends_with(".config/otto/config.toml"),
+        "{}",
+        path.display()
+    );
+}
+
+#[test]
+fn write_refuses_a_path_that_cannot_be_read_without_writing_anything() {
+    let dir = tempfile::tempdir().expect("tempdir");
+    let path = dir.path().join("config.toml");
+    fs::create_dir(&path).expect("directory at the config path");
+
+    let error = write_bytes(&path, b"", &default_model_file("new")).expect_err("unreadable");
+
+    assert_eq!(error, "cannot read current file");
+    assert!(path.is_dir());
+    assert!(backups(dir.path()).is_empty());
+}
+
+const STAMP: &str = "20260923T101112.500Z";
+
+fn backup_directory(dir: &Path) -> PathBuf {
+    let directory = dir.join("backups");
+    fs::create_dir_all(&directory).expect("create backups");
+    directory
+}
+
+fn dangling_symlink(directory: &Path, name: &str) {
+    std::os::unix::fs::symlink(directory.join("missing-target"), directory.join(name))
+        .expect("symlink");
+}
+
+#[test]
+fn back_up_uses_the_last_suffix_99_after_suffix_98() {
+    let dir = tempfile::tempdir().expect("tempdir");
+    let directory = backup_directory(dir.path());
+    write(&directory, &backup_name(STAMP, 98), "p98");
+
+    back_up_with_stamp(dir.path(), b"p99", STAMP).expect("backup");
+
+    assert_eq!(
+        fs::read_to_string(directory.join("config-20260923T101112.500Z_99.toml")).expect("read"),
+        "p99"
+    );
+}
+
+#[test]
+fn back_up_refuses_when_suffix_99_is_taken() {
+    let dir = tempfile::tempdir().expect("tempdir");
+    let directory = backup_directory(dir.path());
+    write(&directory, &backup_name(STAMP, 99), "p99");
+
+    let error = back_up_with_stamp(dir.path(), b"p100", STAMP).expect_err("no free name");
+
+    assert_eq!(error, "cannot write configuration backup");
+    assert!(fs::symlink_metadata(directory.join(backup_name(STAMP, 100))).is_err());
+}
+
+/// `Path::exists` is false for a dangling symlink, but `create_new` fails on
+/// it with `AlreadyExists`, so the suffix 99 is chosen and then found taken.
+#[test]
+fn back_up_does_not_go_past_suffix_99_when_the_name_is_taken_at_open() {
+    let dir = tempfile::tempdir().expect("tempdir");
+    let directory = backup_directory(dir.path());
+    write(&directory, &backup_name(STAMP, 98), "p98");
+    dangling_symlink(&directory, &backup_name(STAMP, 99));
+
+    let error = back_up_with_stamp(dir.path(), b"p100", STAMP).expect_err("no free name");
+
+    assert_eq!(error, "cannot write configuration backup");
+    assert!(fs::symlink_metadata(directory.join(backup_name(STAMP, 100))).is_err());
+    assert!(fs::symlink_metadata(directory.join("missing-target")).is_err());
+}
+
+#[test]
+fn back_up_moves_to_the_next_suffix_when_the_first_name_is_taken_at_open() {
+    let dir = tempfile::tempdir().expect("tempdir");
+    let directory = backup_directory(dir.path());
+    dangling_symlink(&directory, &backup_name(STAMP, 0));
+
+    back_up_with_stamp(dir.path(), b"p1", STAMP).expect("backup");
+
+    assert_eq!(
+        fs::read_to_string(directory.join("config-20260923T101112.500Z_01.toml")).expect("read"),
+        "p1"
+    );
+    assert!(fs::symlink_metadata(directory.join("missing-target")).is_err());
+}
+
+#[test]
+fn back_up_moves_past_a_suffix_taken_at_open() {
+    let dir = tempfile::tempdir().expect("tempdir");
+    let directory = backup_directory(dir.path());
+    write(&directory, &backup_name(STAMP, 0), "p0");
+    dangling_symlink(&directory, &backup_name(STAMP, 1));
+
+    back_up_with_stamp(dir.path(), b"p2", STAMP).expect("backup");
+
+    assert_eq!(
+        fs::read_to_string(directory.join("config-20260923T101112.500Z_02.toml")).expect("read"),
+        "p2"
+    );
+}
+
+#[test]
+fn prune_counts_and_removes_only_config_toml_names() {
+    let dir = tempfile::tempdir().expect("tempdir");
+    let directory = backup_directory(dir.path());
+    let written: Vec<String> = (0..11)
+        .map(|attempt| {
+            let name = backup_name(STAMP, attempt);
+            write(&directory, &name, "p");
+            name
+        })
+        .collect();
+    write(&directory, "a.toml", "other");
+    write(&directory, "config-0.bak", "other");
+
+    prune(&directory);
+
+    let mut kept: Vec<String> = fs::read_dir(&directory)
+        .expect("read dir")
+        .map(|entry| entry.expect("entry").file_name().into_string().unwrap())
+        .collect();
+    kept.sort();
+    let mut expected = vec!["a.toml".to_string(), "config-0.bak".to_string()];
+    expected.extend(written[1..].iter().cloned());
+    expected.sort();
+    assert_eq!(kept, expected);
+}
+
+#[test]
+fn create_reports_a_directory_sync_failure() {
+    // The root user bypasses the permission this test removes.
+    if nix::unistd::geteuid().is_root() {
+        return;
+    }
+    let dir = tempfile::tempdir().expect("tempdir");
+    let directory = dir.path().join("otto");
+    fs::create_dir(&directory).expect("create directory");
+    let path = directory.join("config.toml");
+    // Write and search permission let the file be created and linked; the
+    // missing read permission makes opening the directory for its sync fail.
+    fs::set_permissions(&directory, fs::Permissions::from_mode(0o300)).expect("chmod");
+
+    let result = create_bytes_if_absent(&path, b"default_model = \"chatgpt/m\"\n");
+
+    fs::set_permissions(&directory, fs::Permissions::from_mode(0o700)).expect("chmod back");
+    assert_eq!(
+        result.expect_err("directory sync"),
+        "cannot sync configuration directory"
+    );
+    assert!(temporary_files(&directory).is_empty());
+}
+
+#[test]
+fn create_reports_a_link_failure_other_than_an_existing_file() {
+    let dir = tempfile::tempdir().expect("tempdir");
+    // A trailing slash makes the existence check and the link fail with
+    // `NotFound` for a name that does not exist.
+    let path = PathBuf::from(format!("{}/config.toml/", dir.path().display()));
+
+    let error =
+        create_bytes_if_absent(&path, b"default_model = \"chatgpt/m\"\n").expect_err("link fails");
+
+    assert_eq!(error, "cannot create configuration");
+    assert!(temporary_files(dir.path()).is_empty());
+    assert!(fs::symlink_metadata(dir.path().join("config.toml")).is_err());
+}
+
+/// Another writer that does not take Otto's lock can create the file between
+/// the existence check and the link. The link then fails with
+/// `AlreadyExists`, which is reported like a file found by the check. The
+/// writer starts at delays spread over the duration of one create, so some
+/// iterations land between the check and the link.
+#[test]
+fn create_reports_a_file_created_by_another_writer_as_existing() {
+    let dir = tempfile::tempdir().expect("tempdir");
+    let path = dir.path().join("config.toml");
+    let start = Instant::now();
+    create_bytes_if_absent(&path, b"ours\n").expect("create");
+    let duration = start.elapsed();
+    for step in 0..40u32 {
+        fs::remove_file(&path).expect("remove");
+        let delay = duration * step / 40;
+        let other = path.clone();
+        let writer = thread::spawn(move || {
+            thread::sleep(delay);
+            fs::OpenOptions::new()
+                .write(true)
+                .create_new(true)
+                .open(&other)
+                .and_then(|mut file| file.write_all(b"theirs\n"))
+                .is_ok()
+        });
+        let result = create_bytes_if_absent(&path, b"ours\n");
+        let theirs = writer.join().expect("writer thread");
+        match result {
+            Ok(()) => {
+                assert!(!theirs, "step {step}");
+                assert_eq!(fs::read(&path).expect("read"), b"ours\n", "step {step}");
+            }
+            Err(error) => {
+                assert_eq!(
+                    error, "configuration already exists; no changes made",
+                    "step {step}"
+                );
+                assert!(theirs, "step {step}");
+                assert_eq!(fs::read(&path).expect("read"), b"theirs\n", "step {step}");
+            }
+        }
+        assert!(temporary_files(dir.path()).is_empty(), "step {step}");
+    }
+}
+
+#[test]
+fn set_skill_disabled_adds_a_skills_table_and_edits_an_existing_one() {
+    let dir = tempfile::tempdir().expect("tempdir");
+    let original = "# kept\ndefault_model = \"chatgpt/m\"\n";
+    let path = write(dir.path(), "config.toml", original);
+
+    set_skill_disabled_file(&path, "beta", true).expect("insert table");
+    let inserted = fs::read_to_string(&path).expect("read");
+    assert_eq!(
+        inserted,
+        format!("{original}[skills]\ndisabled = [\"beta\"]\n")
+    );
+
+    set_skill_disabled_file(&path, "alpha", true).expect("add name");
+    assert_eq!(
+        fs::read_to_string(&path).expect("read"),
+        format!("{original}[skills]\ndisabled = [\"alpha\", \"beta\"]\n")
+    );
+
+    set_skill_disabled_file(&path, "beta", false).expect("remove name");
+    assert_eq!(
+        fs::read_to_string(&path).expect("read"),
+        format!("{original}[skills]\ndisabled = [\"alpha\"]\n")
+    );
+    assert_eq!(backups(dir.path()).len(), 3);
+}

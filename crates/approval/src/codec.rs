@@ -146,3 +146,7 @@ pub(crate) fn merge_persisted(body: &str, next: &Request) -> Result<String> {
     fields.extend(updated);
     serde_json::to_string(&fields).map_err(|_| Error::Unavailable)
 }
+
+#[cfg(test)]
+#[path = "codec_tests.rs"]
+mod tests;

@@ -3,6 +3,11 @@ use tokio_util::sync::CancellationToken;
 use super::{Options, SeatbeltDriver};
 use crate::{Error, NetworkMode, UnavailableReason};
 
+mod checks;
+mod host_probes;
+mod requests;
+mod self_test;
+mod stderr_filter;
 #[cfg(target_os = "macos")]
 mod write_scope;
 

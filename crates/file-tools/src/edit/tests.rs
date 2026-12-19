@@ -5,6 +5,7 @@ use otto_faults::{Fault, FaultError, FaultPlan, Rule, Trigger};
 use otto_fs::PublishStep;
 use otto_tool::testutil::{run, workspace};
 
+mod contract_tests;
 mod diff;
 mod matching;
 mod random;

@@ -628,3 +628,6 @@ mod tests {
         validate(&b).unwrap();
     }
 }
+
+#[cfg(test)]
+mod validate_tests;

@@ -560,6 +560,8 @@ pub use model_listing::configured_model_selectors;
 mod model_listing_tests;
 
 #[cfg(test)]
+mod model_change_gap_tests;
+#[cfg(test)]
 mod model_change_tests;
 #[cfg(test)]
 mod tests;

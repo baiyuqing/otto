@@ -366,4 +366,154 @@ mod tests {
         assert!(parse_exclude_entry("").is_err());
         assert!(parse_exclude_entry("''").is_err());
     }
+
+    #[test]
+    fn widening_is_every_read_path_and_exclusion_and_only_the_allow_network_mode() {
+        let path = SandboxChange::AllowReadPath("/srv/data".to_string());
+        let exclude = SandboxChange::ExcludeCommand("acme-cli *".to_string());
+        let allow = SandboxChange::Network("allow".to_string());
+        let deny = SandboxChange::Network("deny".to_string());
+
+        assert!(path.widens());
+        assert!(exclude.widens());
+        assert!(allow.widens());
+        assert!(!deny.widens());
+    }
+
+    #[test]
+    fn the_followup_prompt_names_a_widening_change_and_the_reloaded_sandbox() {
+        let allow = SandboxChange::Network("allow".to_string());
+        assert_eq!(
+            allow.followup_prompt("macos, network allow"),
+            Some(
+                "The user changed the sandbox configuration: network allow is now allowed. \
+                 Sandbox: macos, network allow. If a command failed because of the sandbox, \
+                 retry it now."
+                    .to_string()
+            )
+        );
+        let path = SandboxChange::AllowReadPath("/srv/data".to_string());
+        assert_eq!(
+            path.followup_prompt("linux"),
+            Some(
+                "The user changed the sandbox configuration: read path \"/srv/data\" is now \
+                 allowed. Sandbox: linux. If a command failed because of the sandbox, retry \
+                 it now."
+                    .to_string()
+            )
+        );
+        assert_eq!(
+            SandboxChange::Network("deny".to_string()).followup_prompt("linux"),
+            None
+        );
+    }
+
+    #[test]
+    fn the_exclude_saved_note_names_the_entry_and_the_file() {
+        let change = SandboxChange::ExcludeCommand("acme-cli *".to_string());
+        assert_eq!(
+            change.exclude_saved_note("<workspace>/config.toml"),
+            "Saved excluded command \"acme-cli *\" in <workspace>/config.toml and reloaded \
+             immediately (existing entries are not duplicated). Matching simple commands run \
+             outside the sandbox; other approval requirements still apply."
+        );
+    }
+
+    #[test]
+    fn resolve_read_path_accepts_a_regular_file_and_refuses_a_device() {
+        let home = TempDir::new().expect("home");
+        let home_text = home.path().to_string_lossy().into_owned();
+        let notes = home.path().join("notes.txt");
+        std::fs::write(&notes, "synthetic\n").expect("notes");
+        let canonical = std::fs::canonicalize(&notes).expect("canonical");
+
+        assert_eq!(
+            resolve_read_path("~/notes.txt", &home_text),
+            Ok(canonical.to_string_lossy().into_owned())
+        );
+        assert_eq!(
+            resolve_read_path("/dev/null", &home_text),
+            Err("a read path must be a directory or a regular file: /dev/null".to_string())
+        );
+    }
+
+    #[test]
+    fn amending_a_missing_file_creates_it_and_an_unreadable_path_is_refused() {
+        let home = TempDir::new().expect("home");
+        let path = home.path().join("config.toml");
+
+        amend_sandbox_config(&path, &SandboxChange::Network("deny".to_string()))
+            .expect("amend a missing file");
+        let text = std::fs::read_to_string(&path).expect("read");
+        let file = otto_config::parse(&text).expect("parse");
+        assert_eq!(file.sandbox.network.as_deref(), Some("deny"));
+
+        // A directory exists but cannot be read as a file, so the read error is
+        // not `NotFound`.
+        let directory = home.path().join("as-directory");
+        std::fs::create_dir(&directory).expect("directory");
+        let error = amend_sandbox_config(&directory, &SandboxChange::Network("deny".to_string()))
+            .expect_err("a directory is not a configuration file");
+        assert_eq!(error, "cannot read configuration");
+        assert!(directory.is_dir());
+    }
+
+    #[test]
+    fn a_checked_amendment_writes_only_when_the_digest_matches_the_file() {
+        use sha2::Digest;
+        let home = TempDir::new().expect("home");
+        let path = home.path().join("config.toml");
+        std::fs::write(&path, PRESERVED).expect("write config");
+        let change = SandboxChange::Network("deny".to_string());
+
+        let stale = hex::encode(sha2::Sha256::digest(b"other bytes"));
+        let error = amend_sandbox_config_checked(&path, &change, Some(&stale))
+            .expect_err("digest of other bytes");
+        assert_eq!(
+            error,
+            "configuration changed after approval; request approval again"
+        );
+        assert_eq!(std::fs::read_to_string(&path).expect("read"), PRESERVED);
+
+        let current = hex::encode(sha2::Sha256::digest(PRESERVED.as_bytes()));
+        amend_sandbox_config_checked(&path, &change, Some(&current)).expect("matching digest");
+        let file =
+            otto_config::parse(&std::fs::read_to_string(&path).expect("read")).expect("parse");
+        assert_eq!(file.sandbox.network.as_deref(), Some("deny"));
+    }
+
+    #[test]
+    fn an_exclusion_into_an_inline_sandbox_table_reports_the_layout_error() {
+        let home = TempDir::new().expect("home");
+        let path = home.path().join("config.toml");
+        let content = "sandbox = { network = 'deny' }\n";
+        std::fs::write(&path, content).expect("write config");
+
+        let error = amend_sandbox_config(
+            &path,
+            &SandboxChange::ExcludeCommand("acme-cli *".to_string()),
+        )
+        .expect_err("inline sandbox table");
+
+        assert_eq!(
+            error,
+            "cannot edit [sandbox] in place: it must be written as its own table header, \
+             without dotted keys or inline tables; the configuration was not changed"
+        );
+        assert_eq!(std::fs::read_to_string(&path).expect("read"), content);
+    }
+
+    #[test]
+    fn quote_writes_other_control_characters_and_delete_as_hex_escapes() {
+        assert_eq!(quote("a\u{1}b"), "\"a\\x01b\"");
+        assert_eq!(quote("\u{1f}"), "\"\\x1f\"");
+        assert_eq!(quote("a\u{7f}b"), "\"a\\x7fb\"");
+        assert_eq!(quote("\u{20}~"), "\" ~\"");
+        // TOML 1.1 defines `\xHH`; the toml parser reads each result back.
+        for value in ["a\u{1}b", "\u{1f}", "a\u{7f}b"] {
+            let document: toml::Table =
+                toml::from_str(&format!("key = {}\n", quote(value))).expect("parse");
+            assert_eq!(document["key"].as_str(), Some(value));
+        }
+    }
 }

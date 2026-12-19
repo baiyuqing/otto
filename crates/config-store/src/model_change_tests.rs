@@ -9,18 +9,21 @@ const CONFIG: &str = "# retained\ndefault_model = \"local/big\"\n\n\
     [providers.local.models.big]\nthinking = \"low\" # cheap\n\n\
     [providers.local.models.small]\n";
 
-fn write_config(dir: &Path, content: &str) -> PathBuf {
+pub(crate) fn write_config(dir: &Path, content: &str) -> PathBuf {
     let path = dir.join("config.toml");
     fs::write(&path, content).expect("write fixture");
     path
 }
 
-fn preview(path: &Path, change: &ModelChange) -> Result<ModelChangePreview, ModelChangeError> {
+pub(crate) fn preview(
+    path: &Path,
+    change: &ModelChange,
+) -> Result<ModelChangePreview, ModelChangeError> {
     let unrelated_default = path.with_file_name("unrelated-default.toml");
     preview_model_change_impl(path, &unrelated_default, change)
 }
 
-fn updated_text(preview: &ModelChangePreview) -> String {
+pub(crate) fn updated_text(preview: &ModelChangePreview) -> String {
     String::from_utf8(preview.updated.clone()).expect("utf8")
 }
 

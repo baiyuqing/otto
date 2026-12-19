@@ -110,4 +110,21 @@ mod tests {
         assert!(!error.contains(SECRET), "{error}");
         assert!(!error.contains(&token), "{error}");
     }
+
+    /// The token needs at least `header.payload`; the signature segment is
+    /// not read, so a token with exactly two segments is accepted and one
+    /// with a single segment reports its segment count.
+    #[test]
+    fn two_segments_are_enough_and_one_is_reported_by_count() {
+        let token = fake_id_token(json!({"chatgpt_account_id": "acct-two"}));
+        let (two_segments, _signature) = token.rsplit_once('.').unwrap();
+        assert_eq!(
+            account_id_from_id_token(two_segments),
+            Ok("acct-two".to_owned())
+        );
+        assert_eq!(
+            account_id_from_id_token("only-one-segment"),
+            Err("malformed id token: want at least 2 segments, got 1".to_owned())
+        );
+    }
 }

@@ -250,4 +250,43 @@ mod tests {
             "https://auth.example/authorize?x=1"
         );
     }
+
+    /// A flow that fails with any error other than `Cancelled` while the
+    /// token is cancelled is reported as cancellation, not as a login
+    /// failure, and no credential file is written.
+    #[tokio::test]
+    async fn a_flow_failure_after_cancellation_is_reported_as_cancellation() {
+        let directory = tempfile::tempdir().unwrap();
+        let path = directory.path().join("chatgpt.json");
+        let cancel = CancellationToken::new();
+        let cancelling = cancel.clone();
+        let service = Service::with_flow(path.clone(), move |_| {
+            cancelling.cancel();
+            Err(LoginError::ExchangeFailed)
+        });
+        let open: Box<Opener<'static>> = Box::new(|_: &str| Ok(()));
+        assert_eq!(
+            service.login(&cancel, Some(open.as_ref())).await,
+            Err(AuthError::Cancelled)
+        );
+        assert!(!path.exists());
+    }
+
+    /// Only a missing file means "nothing to remove". Any other removal
+    /// error, here a directory at the credential path, is reported as
+    /// `CredentialsRemoval` and the directory stays.
+    #[tokio::test]
+    async fn a_removal_error_other_than_not_found_is_reported() {
+        let directory = tempfile::tempdir().unwrap();
+        let path = directory.path().join("chatgpt.json");
+        std::fs::create_dir(&path).unwrap();
+        let service = Service::new(path.clone());
+        let error = service.logout(&CancellationToken::new()).await.unwrap_err();
+        assert_eq!(error, AuthError::CredentialsRemoval);
+        assert_eq!(
+            error.to_string(),
+            "stored chatgpt credentials could not be removed"
+        );
+        assert!(path.is_dir());
+    }
 }

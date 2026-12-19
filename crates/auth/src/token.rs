@@ -746,3 +746,6 @@ mod tests {
         assert_eq!(stored.refresh_token, "refresh-new");
     }
 }
+
+#[cfg(test)]
+mod refresh_tests;

@@ -620,3 +620,7 @@ fn reject_secret(value: &str) -> Result<(), String> {
     otto_config::mcp::validate_credential_template(value)
         .map_err(|_| "literal credential in package; use user-owned plugin bindings".into())
 }
+#[cfg(test)]
+mod adapt_tests;
+#[cfg(test)]
+mod tests;

@@ -505,6 +505,8 @@ mod egress_scan_tests;
 #[cfg(test)]
 mod feedback_tests;
 #[cfg(test)]
+mod heuristics_tests;
+#[cfg(test)]
 mod pii_tests;
 #[cfg(test)]
 mod recording_tests;

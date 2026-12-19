@@ -64,3 +64,25 @@ fn remove_table_removes_an_implicit_parent_only_when_it_becomes_empty() {
         "[a]\n"
     );
 }
+
+#[test]
+fn removing_the_only_dotted_model_key_also_removes_its_emptied_parent() {
+    let text = "[p]\nmodels.\"m\" = {}\n";
+    let updated = set_inline_table(text, &["p"], &["models", "m"], None).expect("remove");
+    assert_eq!(updated, "[p]\n");
+}
+
+#[test]
+fn removing_one_of_two_dotted_model_keys_keeps_the_parent() {
+    let text = "[p]\nmodels.\"m\" = {}\nmodels.\"n\" = { thinking = \"high\" }\n";
+    let updated = set_inline_table(text, &["p"], &["models", "m"], None).expect("remove");
+    assert_eq!(updated, "[p]\nmodels.\"n\" = { thinking = \"high\" }\n");
+}
+
+#[test]
+fn a_value_is_replaced_after_a_quoted_key_part_that_holds_an_equals_sign() {
+    let text = "[h]\n\"a=b\".c = { x = \"1\" }\n";
+    let updated =
+        set_inline_table(text, &["h"], &["a=b", "c"], Some(one_pair("y", "2"))).expect("replace");
+    assert_eq!(updated, "[h]\n\"a=b\".c = { y = \"2\" }\n");
+}

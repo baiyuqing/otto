@@ -500,6 +500,22 @@ fn set_thinking_and_remove_edit_an_inline_model_where_it_is_written() {
     );
 }
 
+/// The last model of a provider written as a dotted key leaves no empty
+/// `models` table behind: `otto_config::edit::set_inline_table` drops the
+/// parent that existed only through that key.
+#[test]
+fn removing_the_only_inline_model_of_a_provider_leaves_its_other_settings() {
+    let content = "[providers.local]\ntype = \"openai-compatible\"\n\
+        base_url = \"https://example.test/v1\"\nmodels.\"only\" = {}\n";
+    let removed = model_change_text(
+        content,
+        ModelChange::RemoveModel {
+            model: "local/only".into(),
+        },
+    );
+    assert_eq!(removed, content.replace("models.\"only\" = {}\n", ""));
+}
+
 #[test]
 fn set_thinking_and_remove_still_edit_a_header_style_model() {
     let dir = tempfile::tempdir().expect("tempdir");

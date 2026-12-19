@@ -134,6 +134,7 @@ pub fn set_inline_table(
         return Err(unsupported(&full));
     }
 
+    let removing = body.is_none();
     let rendered = body.map(|body| toml::Value::Table(body).to_string());
     let Some((start, end)) = block(text, header) else {
         let Some(rendered) = rendered else {
@@ -168,8 +169,38 @@ pub fn set_inline_table(
         }
         (None, None) => return Err(unsupported(header)),
     };
+    if removing {
+        remove_emptied_dotted_parents(&mut expected, header, parents, &statements);
+    }
     verify(&updated, &expected, header)?;
     Ok(updated)
+}
+
+/// After the statement for `header` + `parents` + one more key is deleted,
+/// removes each parent in `parents`, deepest first, that is now empty and
+/// that no remaining statement of the block writes itself (`models = {}`):
+/// such a parent existed only through the deleted dotted key, like `models`
+/// for `models."m" = {}`, and is gone from the edited text.
+fn remove_emptied_dotted_parents(
+    expected: &mut toml::Table,
+    header: &[&str],
+    parents: &[&str],
+    statements: &[Statement],
+) {
+    for depth in (1..=parents.len()).rev() {
+        let prefix = &parents[..depth];
+        let written = statements
+            .iter()
+            .any(|statement| statement.key.iter().eq(prefix.iter().copied()));
+        let path: Vec<&str> = header.iter().chain(prefix).copied().collect();
+        let empty = table_mut(expected, &path).is_some_and(|table| table.is_empty());
+        if written || !empty {
+            return;
+        }
+        if let Some(parent) = table_mut(expected, &path[..path.len() - 1]) {
+            parent.remove(prefix[depth - 1]);
+        }
+    }
 }
 
 /// Sets or removes `key` inside an inline-table statement that holds the
@@ -448,9 +479,14 @@ fn statements(text: &str, start: usize, end: usize) -> Result<Vec<Statement>, Co
 /// The decoded key path of the statement `source`: the text before its first
 /// `=` outside quotes, decoded the way a header path is.
 fn key_path_of(source: &str) -> Option<Vec<String>> {
+    decode_path(&format!("[{}]\n", source[..key_end(source)?].trim()))
+}
+
+/// The offset of the first `=` in `source` outside a quoted key part: the
+/// `=` that ends a statement's key.
+fn key_end(source: &str) -> Option<usize> {
     let mut quote: Option<char> = None;
     let mut escaped = false;
-    let mut end = None;
     for (index, ch) in source.char_indices() {
         match quote {
             Some('"') if escaped => escaped = false,
@@ -458,14 +494,11 @@ fn key_path_of(source: &str) -> Option<Vec<String>> {
             Some(open) if ch == open => quote = None,
             Some(_) => {}
             None if ch == '"' || ch == '\'' => quote = Some(ch),
-            None if ch == '=' => {
-                end = Some(index);
-                break;
-            }
+            None if ch == '=' => return Some(index),
             None => {}
         }
     }
-    decode_path(&format!("[{}]\n", source[..end?].trim()))
+    None
 }
 
 fn next_line(text: &str, position: usize, end: usize) -> usize {
@@ -482,7 +515,7 @@ fn next_line(text: &str, position: usize, end: usize) -> usize {
 /// comment.
 fn value_span(text: &str, statement: &Statement) -> Result<(usize, usize), ConfigError> {
     let body = &text[statement.start..statement.end];
-    let equals = body.find('=').ok_or_else(invalid)?;
+    let equals = key_end(body).ok_or_else(invalid)?;
     let after = &body[equals + 1..];
     let from = statement.start + equals + 1 + (after.len() - after.trim_start().len());
     let rest = &text[from..statement.end];

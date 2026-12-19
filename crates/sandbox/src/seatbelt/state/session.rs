@@ -295,3 +295,6 @@ fn write_all_fd(fd: &OwnedFd, bytes: &[u8]) -> Result<(), Error> {
     }
     Ok(())
 }
+
+#[cfg(test)]
+mod tests;

@@ -495,3 +495,6 @@ fn state_construction_entries_match(
     }
     matches
 }
+
+#[cfg(test)]
+mod tests;

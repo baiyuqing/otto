@@ -379,3 +379,213 @@ fn a_mismatched_tool_result_name_is_rejected() {
         "tool result \"c1\" name does not match its call"
     );
 }
+
+fn ids(messages: &[Message]) -> Vec<&str> {
+    messages.iter().map(|message| message.id.as_str()).collect()
+}
+
+fn retained_tail(anchor: &str) -> CompactionMetadata {
+    CompactionMetadata {
+        id: "c1".into(),
+        retained_tail_only: true,
+        first_post_checkpoint_message_id: anchor.into(),
+        ..CompactionMetadata::default()
+    }
+}
+
+// Token costs below follow the otto-context-estimate formula: 6 framing tokens
+// per message, 2 per text block plus ceil(bytes / 3) for its text. A text
+// message of 4 to 6 bytes ("first", "reply", "second") costs 10 tokens.
+
+#[test]
+fn the_previous_user_messages_and_capability_updates_come_from_the_checkpoint() {
+    let summary = "earlier state\n\n<user-messages>\n\"hi\"\n\"next\"\n</user-messages>\n\n\
+                   <capability-updates>\n\"Added: a\"\n</capability-updates>";
+    let messages = vec![
+        compaction_message("c1", summary),
+        user("m1", "first"),
+        assistant("m2", "reply"),
+        user("m3", "second"),
+        assistant("m4", "reply"),
+    ];
+    let latest = CompactionMetadata {
+        id: "c1".into(),
+        ..CompactionMetadata::default()
+    };
+    let selection = select_compaction(&messages, Some(&latest), 0, 0).expect("valid");
+    assert_eq!(selection.previous_summary, "earlier state");
+    assert_eq!(selection.previous_user_messages, ["hi", "next"]);
+    assert_eq!(selection.previous_capability_updates, ["Added: a"]);
+}
+
+#[test]
+fn a_retained_tail_anchor_inside_a_turn_keeps_the_turn_after_it() {
+    // The anchor m5 is the tool result of the m4 call, so it lies strictly
+    // inside the m4 turn; the retained part starts at the next turn, m6.
+    let messages = vec![
+        user("m1", "first"),
+        assistant("m2", "reply"),
+        user("m3", "second"),
+        assistant_call("m4", "c1"),
+        tool("m5", "c1"),
+        user("m6", "third"),
+        assistant("m7", "reply"),
+    ];
+    let selection = select_compaction(&messages, Some(&retained_tail("m5")), 0, 0).expect("valid");
+    assert_eq!(selection.first_kept_id, "m6");
+    assert_eq!(ids(&selection.retained), ["m6", "m7"]);
+    assert_eq!(
+        ids(&selection.historical_source),
+        ["m1", "m2", "m3", "m4", "m5"]
+    );
+    assert!(selection.turn_prefix_source.is_empty());
+    assert!(!selection.split_turn);
+}
+
+#[test]
+fn a_retained_tail_anchor_inside_the_last_turn_has_nothing_to_compact() {
+    // No turn follows the one that contains the anchor m5.
+    let messages = vec![
+        user("m1", "first"),
+        assistant("m2", "reply"),
+        user("m3", "second"),
+        assistant_call("m4", "c1"),
+        tool("m5", "c1"),
+    ];
+    assert!(matches!(
+        select_compaction(&messages, Some(&retained_tail("m5")), 0, 0),
+        Err(AgentError::NothingToCompact)
+    ));
+}
+
+#[test]
+fn a_retained_tail_over_the_hard_budget_reports_the_turn_is_too_large() {
+    // The tail m3..m6 is four 10-token messages: 40 tokens.
+    let messages = vec![
+        user("m1", "first"),
+        assistant("m2", "reply"),
+        user("m3", "second"),
+        assistant("m4", "reply"),
+        user("m5", "third"),
+        assistant("m6", "reply"),
+    ];
+    let latest = retained_tail("m3");
+    assert!(matches!(
+        select_compaction(&messages, Some(&latest), 0, 39),
+        Err(AgentError::CurrentTurnTooLarge)
+    ));
+    for budget in [0, 40, 41] {
+        let selection = select_compaction(&messages, Some(&latest), 0, budget)
+            .unwrap_or_else(|error| panic!("budget {budget}: {error}"));
+        assert_eq!(ids(&selection.retained), ["m3", "m4", "m5", "m6"]);
+        assert_eq!(ids(&selection.historical_source), ["m1", "m2"]);
+    }
+}
+
+#[test]
+fn without_a_user_turn_the_last_turn_is_retained() {
+    let messages = vec![
+        assistant("m1", "one"),
+        assistant("m2", "two"),
+        assistant("m3", "three"),
+    ];
+    let selection = select_compaction(&messages, None, 0, 0).expect("valid");
+    assert_eq!(selection.first_kept_id, "m3");
+    assert_eq!(ids(&selection.retained), ["m3"]);
+    assert_eq!(ids(&selection.historical_source), ["m1", "m2"]);
+    assert!(!selection.split_turn);
+}
+
+#[test]
+fn trailing_context_messages_count_against_the_hard_budget() {
+    // m5 follows the last turn and belongs to no turn. The retained part is
+    // m3 and m4 (20 tokens) plus m5 (10 tokens): 30 tokens.
+    let notice = Message {
+        id: "m5".into(),
+        role: Role::Context,
+        context_type: "task_notification".into(),
+        blocks: vec![Block::text("note")],
+        ..Message::default()
+    };
+    let messages = vec![
+        user("m1", "first"),
+        assistant("m2", "reply"),
+        user("m3", "second"),
+        assistant("m4", "reply"),
+        notice,
+    ];
+    assert!(matches!(
+        select_compaction(&messages, None, 0, 29),
+        Err(AgentError::CurrentTurnTooLarge)
+    ));
+    let selection = select_compaction(&messages, None, 0, 30).expect("equal to the budget");
+    assert_eq!(ids(&selection.retained), ["m3", "m4", "m5"]);
+    assert_eq!(ids(&selection.historical_source), ["m1", "m2"]);
+}
+
+#[test]
+fn keeping_more_than_the_whole_transcript_leaves_nothing_to_compact() {
+    let messages = vec![
+        user("m1", "first"),
+        assistant("m2", "reply"),
+        user("m3", "second"),
+        assistant("m4", "reply"),
+    ];
+    assert!(matches!(
+        select_compaction(&messages, None, 1_000, 0),
+        Err(AgentError::NothingToCompact)
+    ));
+}
+
+#[test]
+fn the_walk_backwards_adds_the_preceding_turn_up_to_the_hard_budget() {
+    // m3 and m4 carry 36 bytes each (6 + 2 + 12 = 20 tokens); m1 and m2 cost
+    // 10 tokens. The latest user turn m3..m4 is 40 tokens. Adding m2 gives 50,
+    // which fits a budget of 50 but not 49; adding m1 as well gives 60.
+    let long = "y".repeat(36);
+    let messages = vec![
+        user("m1", "first"),
+        assistant("m2", "reply"),
+        user("m3", &long),
+        assistant("m4", &long),
+    ];
+    let selection = select_compaction(&messages, None, 1_000, 50).expect("valid");
+    assert_eq!(selection.first_kept_id, "m2");
+    assert_eq!(ids(&selection.retained), ["m2", "m3", "m4"]);
+    assert!(selection.historical_source.is_empty());
+    assert_eq!(ids(&selection.turn_prefix_source), ["m1"]);
+    assert!(selection.split_turn);
+
+    let selection = select_compaction(&messages, None, 1_000, 49).expect("valid");
+    assert_eq!(selection.first_kept_id, "m3");
+    assert_eq!(ids(&selection.historical_source), ["m1", "m2"]);
+}
+
+#[test]
+fn a_transcript_ending_in_a_tool_result_keeps_the_call_and_result_together() {
+    let messages = vec![
+        user("m1", "first"),
+        assistant("m2", "reply"),
+        user("m3", "second"),
+        assistant_call("m4", "c1"),
+        tool("m5", "c1"),
+    ];
+    let selection = select_compaction(&messages, None, 0, 0).expect("valid");
+    assert_eq!(ids(&selection.retained), ["m3", "m4", "m5"]);
+    assert_eq!(ids(&selection.historical_source), ["m1", "m2"]);
+}
+
+#[test]
+fn a_retained_start_without_an_id_has_nothing_to_compact() {
+    // The checkpoint is anchored by the id of the first retained message.
+    let messages = vec![
+        user("m1", "first"),
+        assistant("m2", "reply"),
+        user("", "second"),
+        assistant("m4", "reply"),
+    ];
+    assert!(matches!(
+        select_compaction(&messages, None, 0, 0),
+        Err(AgentError::NothingToCompact)
+    ));
+}

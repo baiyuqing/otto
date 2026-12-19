@@ -736,3 +736,5 @@ fn a_timer_line_shows_the_wait_and_due_once_it_passes() {
         "r1          due  check the build"
     );
 }
+
+mod persist_and_tool_tests;

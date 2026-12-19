@@ -45,6 +45,7 @@ mod listing_hardening;
 mod local_commands;
 mod open_repair;
 mod permanent_delete;
+mod pi_file_bounds;
 mod posix_handle;
 mod prepare_archive;
 mod recall;
@@ -54,6 +55,7 @@ mod repair_claims;
 mod repository_defaults;
 mod store_root;
 mod store_state;
+mod thinking_levels;
 mod turn_recovery;
 mod writer_registry;
 

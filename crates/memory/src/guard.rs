@@ -505,4 +505,163 @@ mod tests {
             Some("byte limit")
         );
     }
+
+    #[test]
+    fn guard_input_limits_are_inclusive() {
+        // `MAX_GUARD_FIELDS` fields and `MAX_GUARD_BYTES` bytes are allowed;
+        // only a count or total above the limit is refused.
+        let fields = GuardInput {
+            fields: (0..MAX_GUARD_FIELDS)
+                .map(|_| field("f", "x", false))
+                .collect(),
+        };
+        DefaultGuard
+            .check(&fields)
+            .expect("field count at the limit");
+        let one = GuardInput {
+            fields: vec![field("f", &"x".repeat(MAX_GUARD_BYTES), false)],
+        };
+        DefaultGuard
+            .check(&one)
+            .expect("one field at the byte limit");
+        let half = MAX_GUARD_BYTES / 2;
+        let two = GuardInput {
+            fields: vec![
+                field("f", &"x".repeat(half), false),
+                field("g", &"y".repeat(MAX_GUARD_BYTES - half), false),
+            ],
+        };
+        DefaultGuard
+            .check(&two)
+            .expect("two fields summing to the limit");
+    }
+
+    #[test]
+    fn guard_byte_limit_counts_all_fields_together() {
+        // Each field is under the limit, the sum is one byte over it.
+        let half = MAX_GUARD_BYTES / 2;
+        let over = GuardInput {
+            fields: vec![
+                field("f", &"x".repeat(half), false),
+                field("g", &"y".repeat(MAX_GUARD_BYTES - half + 1), false),
+            ],
+        };
+        let error = DefaultGuard.check(&over).expect_err("sum over the limit");
+        assert_eq!(error.kind, ErrorKind::SensitiveMemory);
+        assert_eq!(error.detail.as_deref(), Some("byte limit"));
+        let three = GuardInput {
+            fields: (0..3)
+                .map(|_| field("f", &"x".repeat(MAX_GUARD_BYTES / 3 + 1), false))
+                .collect(),
+        };
+        let error = DefaultGuard.check(&three).expect_err("three fields");
+        assert_eq!(error.detail.as_deref(), Some("byte limit"));
+    }
+
+    #[test]
+    fn credential_header_without_a_value_is_allowed() {
+        for text in ["Authorization:", "Cookie:   ", "note\nSet-Cookie:\r"] {
+            DefaultGuard.check(&input(text, false)).expect(text);
+        }
+        let error = DefaultGuard
+            .check(&input("Cookie: a", false))
+            .expect_err("header with value");
+        assert_eq!(error.detail.as_deref(), Some("credential header"));
+    }
+
+    #[test]
+    fn exact_guard_matches_uri_spans_without_trailing_punctuation() {
+        // Each text hides the URI inside a token that token trimming and the
+        // `key: value` rule do not reduce to the URI, so only the URI span
+        // rule can find it.
+        let plain = ExactGuard::new(&["https://example.com/a".to_string()]).expect("guard");
+        for text in [
+            "url=https://example.com/a.",
+            "url=https://example.com/a?!",
+            "url=https://example.com/a]",
+            "url=https://example.com/a).]",
+        ] {
+            let error = plain.check(&input(text, false)).expect_err(text);
+            assert_eq!(error.kind, ErrorKind::SensitiveMemory);
+            assert_eq!(error.detail.as_deref(), Some("configured value"));
+        }
+        // A `]` is removed only while the span holds more `]` than `[`.
+        let bracketed = ExactGuard::new(&["https://example.com/[x]".to_string()]).expect("guard");
+        let error = bracketed
+            .check(&input("url=https://example.com/[x]]", false))
+            .expect_err("one unbalanced bracket");
+        assert_eq!(error.detail.as_deref(), Some("configured value"));
+        bracketed
+            .check(&input("url=https://example.com/[x", false))
+            .expect("balanced bracket is kept");
+        let inner = ExactGuard::new(&["https://example.com/[x".to_string()]).expect("guard");
+        inner
+            .check(&input("url=https://example.com/[x]]", false))
+            .expect("the balanced bracket is not removed");
+        inner
+            .check(&input("url=https://example.com/[x]", false))
+            .expect("a single balanced bracket is not removed");
+    }
+
+    #[test]
+    fn exact_guard_requires_the_same_digest_not_only_the_same_length() {
+        let guard = ExactGuard::new(&["sk-secret-value".to_string()]).expect("guard");
+        // 15 bytes, the length of the configured value.
+        guard
+            .check(&input("ordinary-text-1", false))
+            .expect("same length, different value");
+        guard
+            .check(&input("sk-secret-valu", false))
+            .expect("prefix of the value");
+    }
+
+    #[test]
+    fn exact_guard_checks_key_value_tails() {
+        // The value contains a space, so neither the whole field nor any
+        // whitespace token equals it; only the `key: value` tail does.
+        let guard = ExactGuard::new(&["two words".to_string()]).expect("guard");
+        let error = guard
+            .check(&input("label: two words", false))
+            .expect_err("tail");
+        assert_eq!(error.detail.as_deref(), Some("configured value"));
+        guard
+            .check(&input("note: hello\nlabel:", false))
+            .expect("other tails pass");
+    }
+
+    fn tokens(count: usize) -> GuardInput {
+        input(&vec!["a"; count].join(" "), false)
+    }
+
+    #[test]
+    fn exact_guard_span_limit_counts_each_check_once() {
+        // One field of N untrimmable tokens, no `:` and no URI is checked
+        // N + 1 times: the whole field and each token.
+        let guard = ExactGuard::new(&["unused-value".to_string()]).expect("guard");
+        guard
+            .check(&tokens(MAX_EXACT_GUARD_SPANS - 1))
+            .expect("checks at the span limit");
+        let error = guard
+            .check(&tokens(MAX_EXACT_GUARD_SPANS))
+            .expect_err("one check over the span limit");
+        assert_eq!(error.kind, ErrorKind::SensitiveMemory);
+        assert_eq!(error.detail.as_deref(), Some("exact span limit"));
+    }
+
+    #[test]
+    fn content_guard_keeps_values_up_to_the_exact_limit() {
+        let value = "q7Zp-plain-value-93".to_string();
+        let at_limit = "v".repeat(MAX_EXACT_GUARD_VALUE_BYTES);
+        let over_limit = "w".repeat(MAX_EXACT_GUARD_VALUE_BYTES + 1);
+        let guard = content_guard(&[value.clone(), at_limit.clone(), over_limit.clone()])
+            .expect("values over the limit are left out");
+        for text in [format!("value {value}"), at_limit] {
+            let error = guard.check(&input(&text, false)).expect_err("configured");
+            assert_eq!(error, Error::new(ErrorKind::SensitiveMemory));
+        }
+        guard
+            .check(&input(&over_limit, false))
+            .expect("a value over the limit is not in the exact set");
+        content_guard(&[over_limit]).expect("only an oversized value");
+    }
 }

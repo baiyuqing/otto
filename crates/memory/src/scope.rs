@@ -96,4 +96,26 @@ mod tests {
         assert!(new_workspace_scope("/tmp/a\u{1}b", "").is_err());
         assert!(new_workspace_scope("", "").is_err());
     }
+
+    #[test]
+    fn workspace_scope_rejects_existing_paths_with_control_characters() {
+        let directory = tempfile::tempdir().expect("tempdir");
+        for name in ["a\u{1}b", "a\u{1f}b", "a\u{7f}b", "a\u{85}b", "a\u{9f}b"] {
+            let path = directory.path().join(name);
+            std::fs::create_dir(&path).expect("create directory");
+            let path = path.to_str().expect("utf-8");
+            assert_eq!(
+                new_workspace_scope(path, ""),
+                Err(invalid_request("canonical workspace path")),
+                "{name:?}"
+            );
+        }
+        // U+0020 and U+00A0 are outside both control ranges.
+        for name in ["a b", "a\u{a0}b"] {
+            let path = directory.path().join(name);
+            std::fs::create_dir(&path).expect("create directory");
+            let scope = new_workspace_scope(path.to_str().expect("utf-8"), "").expect(name);
+            assert_eq!(scope.namespace, NAMESPACE_WORKSPACE);
+        }
+    }
 }

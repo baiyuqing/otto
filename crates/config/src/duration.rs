@@ -125,6 +125,15 @@ mod tests {
     }
 
     #[test]
+    fn accepts_a_plus_sign_and_every_microsecond_spelling() {
+        assert_eq!(parse_go_duration("+1s"), Ok(1_000_000_000));
+        assert_eq!(parse_go_duration("+0"), Ok(0));
+        for spelling in ["3us", "3\u{b5}s", "3\u{3bc}s"] {
+            assert_eq!(parse_go_duration(spelling), Ok(3_000), "{spelling}");
+        }
+    }
+
+    #[test]
     fn accepts_signed_nanosecond_boundaries() {
         assert_eq!(
             parse_go_duration("9223372036854775807ns").unwrap(),

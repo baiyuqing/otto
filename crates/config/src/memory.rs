@@ -248,4 +248,24 @@ mod tests {
         let err = resolve_memory(&file).unwrap_err();
         assert!(err.to_string().contains("max_results"), "{err}");
     }
+
+    #[test]
+    fn plugin_backend_names_may_contain_digits_dots_and_single_hyphens() {
+        for name in ["a.b", "a-b", "memory-store.v2", "x9"] {
+            let mut file = File::default();
+            file.memory.backend = format!("plugin:{name}");
+            let runtime = resolve_memory(&file).expect(name);
+            assert_eq!(runtime.plugin_package(), Some(name));
+        }
+    }
+
+    #[test]
+    fn recall_tokens_and_max_results_accept_their_ceilings() {
+        let mut file = File::default();
+        file.memory.recall_tokens = Some(8192);
+        file.memory.max_results = Some(64);
+        let runtime = resolve_memory(&file).expect("the ceilings are inclusive");
+        assert_eq!(runtime.recall_tokens, 8192);
+        assert_eq!(runtime.max_results, 64);
+    }
 }

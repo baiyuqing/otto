@@ -552,3 +552,43 @@ enabled = false
     let runtime = resolve_mcp(&file, &env, "/work").expect("resolve");
     assert_eq!(runtime.servers.len(), 4);
 }
+
+#[test]
+fn server_names_may_use_hyphens_and_underscores() {
+    for name in ["my-server", "my_server", "a-b_c9"] {
+        let file = file_with(vec![(name, stdio_server("/bin/run"))]);
+        let runtime = resolve_mcp(&file, &HashMap::new(), "/work").expect(name);
+        assert_eq!(runtime.servers[0].name, name);
+    }
+}
+
+#[test]
+fn each_distinct_substituted_secret_is_collected_once_in_order() {
+    let mut server = stdio_server("/bin/run");
+    server.env = Some(BTreeMap::from([
+        ("A".into(), "${FIRST}".into()),
+        ("B".into(), "${FIRST}-${SECOND}".into()),
+        ("C".into(), "${SECOND}".into()),
+    ]));
+    let file = file_with(vec![("s", server)]);
+    let env = env(&[("FIRST", "one-secret"), ("SECOND", "two-secret")]);
+    let runtime = resolve_mcp(&file, &env, "/work").expect("resolve");
+    assert_eq!(
+        runtime.servers[0].secrets,
+        vec!["one-secret".to_string(), "two-secret".to_string()]
+    );
+}
+
+#[test]
+fn credential_templates_reject_literal_credentials_only() {
+    for value in ["${TOKEN}", "${TOKEN:-none}", "plain value"] {
+        assert_eq!(validate_credential_template(value), Ok(()), "{value}");
+    }
+    for value in ["ghp_literal", "Bearer abc", "prefix sk-literal"] {
+        assert_eq!(
+            validate_credential_template(value).unwrap_err().to_string(),
+            "mcp server plugin: credential looks like a literal credential; use ${VAR}",
+            "{value}"
+        );
+    }
+}

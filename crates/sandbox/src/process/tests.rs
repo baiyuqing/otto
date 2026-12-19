@@ -373,3 +373,108 @@ async fn a_closed_manager_refuses_later_runs() {
         .await;
     assert_eq!((outcome, result), (Outcome::default(), Err(Error::Closed)));
 }
+
+/// Sends `SIGKILL` to `pid` when dropped, so a process the test left behind
+/// is stopped even when an assertion fails first.
+struct KillOnDrop(Option<i32>);
+
+impl Drop for KillOnDrop {
+    fn drop(&mut self) {
+        if let Some(pid) = self.0 {
+            let _ = nix::sys::signal::kill(Pid::from_raw(pid), Signal::SIGKILL);
+        }
+    }
+}
+
+fn read_pid(path: &std::path::Path) -> i32 {
+    std::fs::read_to_string(path)
+        .expect("pid file")
+        .trim()
+        .parse()
+        .expect("pid")
+}
+
+fn process_exists(pid: i32) -> bool {
+    nix::sys::signal::kill(Pid::from_raw(pid), None).is_ok()
+}
+
+/// Runs `path args` with a 50 ms grace between `SIGTERM` and `SIGKILL`.
+async fn run_with_short_grace(
+    path: &str,
+    args: &[&str],
+    directory: &std::path::Path,
+) -> (Outcome, Result<(), Error>) {
+    let manager = Manager::default();
+    let mut stdout = std::io::sink();
+    let mut stderr = std::io::sink();
+    let cancel = CancellationToken::new();
+    let result = tokio::time::timeout(
+        Duration::from_secs(60),
+        manager.run_with_grace(
+            spec(path, args, directory, &["PATH=/usr/bin:/bin"]),
+            Streams {
+                stdout: &mut stdout,
+                stderr: &mut stderr,
+            },
+            &cancel,
+            Duration::from_millis(50),
+        ),
+    )
+    .await
+    .expect("run settles");
+    manager.close().expect("close");
+    result
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_descendant_that_ignores_term_is_killed_after_the_leader_exits() {
+    let directory = tempfile::tempdir().expect("temp dir");
+    // The descendant ignores TERM, publishes its pid once the disposition is
+    // in place, and loops. The leader exits as soon as the pid is published.
+    let command = "sh -c 'trap \"\" TERM; echo $$ > pid.tmp; mv pid.tmp pid; \
+         while :; do sleep 1; done' >/dev/null 2>&1 & \
+         while [ ! -f pid ]; do sleep 0.01; done; exit 0";
+    let (outcome, result) =
+        run_with_short_grace("/bin/sh", &["-c", command], directory.path()).await;
+    let descendant = read_pid(&directory.path().join("pid"));
+    let _guard = KillOnDrop(Some(descendant));
+    let alive = process_exists(descendant);
+    assert_eq!(result, Ok(()));
+    assert_eq!(outcome, Outcome::default());
+    assert!(
+        !alive,
+        "the TERM-ignoring descendant survived its group cleanup"
+    );
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_group_that_outlives_kill_reports_a_termination_failure() {
+    let directory = tempfile::tempdir().expect("temp dir");
+    // A helper leaves the leader's group and forks a member that joins the
+    // leader's group. The helper never reaps the member, so once a signal
+    // kills it the group keeps a zombie that no signal removes while the
+    // helper lives.
+    let script = r#"
+        my $group = getpgrp();
+        defined(my $helper = fork()) or die;
+        if ($helper == 0) {
+            open(STDOUT, '>', '/dev/null'); open(STDERR, '>', '/dev/null');
+            setpgrp(0, 0);
+            defined(my $member = fork()) or die;
+            if ($member == 0) { setpgrp(0, $group); sleep 60; exit 0; }
+            select(undef, undef, undef, 0.01) until getpgrp($member) == $group;
+            open(my $out, '>', 'helper.tmp'); print $out "$$\n"; close($out);
+            rename('helper.tmp', 'helper');
+            sleep 60;
+            exit 0;
+        }
+        select(undef, undef, undef, 0.01) until -e 'helper';
+        exit 0;
+    "#;
+    let (outcome, result) =
+        run_with_short_grace("/usr/bin/perl", &["-e", script], directory.path()).await;
+    let helper = read_pid(&directory.path().join("helper"));
+    let _guard = KillOnDrop(Some(helper));
+    assert_eq!(outcome, Outcome::default());
+    assert_eq!(result, Err(Error::ChildTerminate));
+}

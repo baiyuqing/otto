@@ -533,3 +533,105 @@ async fn execute_racing_close_is_refused_after_close_starts() {
         Err(Error::Closed)
     );
 }
+
+#[test]
+fn driver_ids_and_modes_render_their_configuration_strings() {
+    assert_eq!(DriverId::new("seatbelt").to_string(), "seatbelt");
+    assert_eq!(format!("[{}]", DriverId::new("direct")), "[direct]");
+    // `as_str` must agree with the lowercase serde names used in settings.
+    for (mode, text) in [
+        (DriverMode::Auto, "auto"),
+        (DriverMode::Seatbelt, "seatbelt"),
+        (DriverMode::Off, "off"),
+    ] {
+        assert_eq!(mode.as_str(), text);
+        assert_eq!(serde_json::to_string(&mode).unwrap(), format!("\"{text}\""));
+    }
+}
+
+#[test]
+fn streams_debug_output_names_no_writer_contents() {
+    let (mut out, mut err) = (Vec::<u8>::new(), Vec::<u8>::new());
+    let streams = Streams {
+        stdout: &mut out,
+        stderr: &mut err,
+    };
+    assert_eq!(format!("{streams:?}"), "Streams { .. }");
+}
+
+#[test]
+fn executor_reports_the_driver_capabilities() {
+    let mut driver = FakeDriver::new();
+    driver.capabilities.scoped_writes = true;
+    let want = driver.capabilities;
+    let temp = tempfile::tempdir().unwrap();
+    let executor = Executor::new(Arc::new(driver), workspace_policy(), temp.path()).unwrap();
+    assert_eq!(executor.capabilities(), want);
+    assert_eq!(executor.policy(), workspace_policy());
+    assert_eq!(executor.id(), DriverId::new("fake-driver"));
+}
+
+#[tokio::test]
+async fn executor_accepts_stdin_up_to_one_mebibyte() {
+    let (driver, executor, temp) = new_test_executor();
+    let workspace = std::fs::canonicalize(temp.path()).unwrap();
+    for (name, length) in [("one byte", 1), ("exactly 1 MiB", 1 << 20)] {
+        let mut request = valid_request(&workspace);
+        request.stdin = Some(vec![b'x'; length]);
+        run(&executor, request)
+            .await
+            .unwrap_or_else(|error| panic!("{name}: {error}"));
+    }
+    assert_eq!(driver.execute_calls(), 2);
+
+    let mut request = valid_request(&workspace);
+    request.stdin = Some(vec![b'x'; (1 << 20) + 1]);
+    assert_eq!(run(&executor, request).await, Err(Error::InvalidRequest));
+    assert_eq!(driver.execute_calls(), 2);
+}
+
+/// A `CommandExecutor` that implements only `execute`, so a call to
+/// `execute_with_grace` runs the trait's default method.
+struct ExecuteOnly;
+
+#[async_trait]
+impl CommandExecutor for ExecuteOnly {
+    async fn execute(
+        &self,
+        request: Request,
+        streams: Streams<'_>,
+        _cancel: &CancellationToken,
+    ) -> (ExitStatus, Result<(), Error>) {
+        std::io::Write::write_all(streams.stdout, request.argv[0].as_bytes()).unwrap();
+        (
+            ExitStatus {
+                code: 7,
+                ..ExitStatus::default()
+            },
+            Err(Error::ChildWait),
+        )
+    }
+}
+
+#[tokio::test]
+async fn the_default_execute_with_grace_delegates_to_execute() {
+    let mut out = Vec::new();
+    let mut err = std::io::sink();
+    let (status, result) = ExecuteOnly
+        .execute_with_grace(
+            Request {
+                argv: vec!["forwarded".into()],
+                ..Request::default()
+            },
+            Streams {
+                stdout: &mut out,
+                stderr: &mut err,
+            },
+            &CancellationToken::new(),
+            Duration::from_millis(1),
+        )
+        .await;
+    assert_eq!(status.code, 7);
+    assert_eq!(result, Err(Error::ChildWait));
+    assert_eq!(out, b"forwarded");
+}

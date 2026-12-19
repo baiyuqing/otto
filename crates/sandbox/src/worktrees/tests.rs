@@ -240,3 +240,32 @@ fn ignores_prunable_records() {
     );
     assert_eq!(managed(&main), canonical_sorted(&[&main]));
 }
+
+#[test]
+fn ignores_the_bare_main_repository_even_with_a_linking_gitfile() {
+    if !git_available() {
+        return;
+    }
+    let root = tempfile::tempdir().expect("temp root");
+    fixture_repository(&root.path().join("main"));
+    git_in(root.path(), &["clone", "-q", "--bare", "main", "bare.git"]);
+    let bare = std::fs::canonicalize(root.path().join("bare.git")).expect("canonical bare");
+    git_in(&bare, &["worktree", "add", "-q", "../linked"]);
+    let linked = root.path().join("linked");
+    // A `.git` file inside the bare repository that names the linked
+    // worktree's private directory, as a command could write it.
+    std::fs::write(
+        bare.join(".git"),
+        format!(
+            "gitdir: {}\n",
+            bare.join("worktrees").join("linked").display()
+        ),
+    )
+    .expect("gitfile");
+    let listing = git_in(&linked, &["worktree", "list", "--porcelain"]);
+    assert!(
+        listing.contains(&format!("worktree {}\nbare\n", bare.display())),
+        "git does not list the bare repository:\n{listing}"
+    );
+    assert_eq!(managed(&linked), canonical_sorted(&[&linked]));
+}

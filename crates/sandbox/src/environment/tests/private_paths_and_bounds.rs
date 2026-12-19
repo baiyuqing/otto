@@ -307,3 +307,46 @@ fn invalid_option_names_are_rejected() {
         ..EnvironmentOptions::default()
     });
 }
+
+#[test]
+fn private_directory_paths_must_be_absolute_and_clean() {
+    for text in [
+        "",
+        "relative/dir",
+        "/private/./tmp",
+        "/private//tmp",
+        "/private/tmp/",
+        "/private/../tmp",
+        "/private/\0tmp",
+    ] {
+        assert!(!valid_private_directory_path(Path::new(text)), "{text:?}");
+    }
+    assert!(valid_private_directory_path(Path::new("/private/tmp")));
+}
+
+#[test]
+fn an_unclean_spelling_of_a_secure_directory_is_rejected() {
+    let (_guard, mut directories) = new_private_directories();
+    // The directory exists and is owner-only; only its spelling is unclean.
+    directories.temp = directories.root.join("cache/../tmp");
+    assert_unsafe_resolution(&EnvironmentOptions {
+        private_directories: Some(directories),
+        ..EnvironmentOptions::default()
+    });
+}
+
+#[test]
+fn existing_secure_cache_directories_are_reused() {
+    let (_guard, directories) = new_private_directories();
+    let options = EnvironmentOptions {
+        host_entries: entries(&["GOCACHE=/host/go-build"]),
+        private_directories: Some(directories.clone()),
+        ..EnvironmentOptions::default()
+    };
+    let first = resolve_environment(&options).expect("first resolution");
+    let marker = directories.cache.join("go-build").join("object");
+    fs::write(&marker, "kept").unwrap();
+    let second = resolve_environment(&options).expect("second resolution reuses the caches");
+    assert_eq!(second.entries().unwrap(), first.entries().unwrap());
+    assert_eq!(fs::read_to_string(&marker).unwrap(), "kept");
+}

@@ -239,3 +239,96 @@ fn bounds_are_enforced_by_constructors_and_transitions() {
     max.revision = u64::MAX;
     assert!(max.bump_revision().is_none());
 }
+
+#[test]
+fn goal_error_display_names_the_refusal() {
+    assert_eq!(
+        GoalError::Transition.to_string(),
+        "goal transition is not allowed in the current phase"
+    );
+    assert_eq!(
+        GoalError::Invalid.to_string(),
+        "goal violates a length, count or phase bound"
+    );
+}
+
+#[test]
+fn waiting_ids_contain_exactly_the_listed_ids() {
+    let ids = WaitingIds::new(vec!["t1".into(), "t2".into()]).unwrap();
+    assert!(ids.contains("t1"));
+    assert!(ids.contains("t2"));
+    assert!(!ids.contains("t3"));
+    assert!(!ids.contains("t"));
+}
+
+#[test]
+fn accessors_return_the_stored_fields() {
+    let draft = Goal::new_draft(7, "Ship".into(), vec!["A".into(), "B".into()], 3).unwrap();
+    assert_eq!(draft.revision(), 7);
+    assert_eq!(draft.objective(), "Ship");
+    assert_eq!(draft.criteria(), ["A".to_owned(), "B".to_owned()]);
+    assert_eq!(draft.max_retries(), 3);
+    assert_eq!(draft.retries(), 0);
+    assert_eq!(draft.child_ids(), &[] as &[String]);
+    let linked = draft
+        .activate(None)
+        .unwrap()
+        .link_child("c1".into())
+        .unwrap()
+        .link_child("c2".into())
+        .unwrap();
+    assert_eq!(linked.child_ids(), ["c1".to_owned(), "c2".to_owned()]);
+    let waiting = linked
+        .wait_for_children(vec!["t1".into(), "t2".into()])
+        .unwrap();
+    assert_eq!(
+        waiting.waiting_children(),
+        ["t1".to_owned(), "t2".to_owned()]
+    );
+}
+
+#[test]
+fn revision_zero_is_invalid() {
+    assert_eq!(
+        Goal::new_draft(0, "Ship".into(), vec!["A".into()], 2),
+        Err(GoalError::Invalid)
+    );
+    let text =
+        record("open", "ready", "", "[]", "[]").replace(r#""revision":1"#, r#""revision":0"#);
+    assert_rejected_as_invalid(&text);
+}
+
+/// serde reports the `TryFrom` error through its `Display` text.
+fn assert_rejected_as_invalid(text: &str) {
+    let error = serde_json::from_str::<Goal>(text).unwrap_err();
+    assert!(
+        error
+            .to_string()
+            .starts_with("goal violates a length, count or phase bound"),
+        "{text}: {error}"
+    );
+}
+
+#[test]
+fn deserialization_rejects_data_that_the_phase_does_not_carry() {
+    let draft = record("draft", "awaiting_user", "", "[]", "[]");
+    assert_eq!(
+        serde_json::from_str::<Goal>(&draft).unwrap(),
+        Goal::new_draft(1, "Ship".into(), vec!["A".into(), "B".into()], 2).unwrap()
+    );
+    for text in [
+        // A draft carries no note, evidence or waiting ids.
+        record("draft", "awaiting_user", "why", "[]", "[]"),
+        record("draft", "awaiting_user", "", r#"["e1","e2"]"#, "[]"),
+        record("draft", "awaiting_user", "", "[]", r#"["t"]"#),
+        // An open goal carries no evidence, also while waiting for children.
+        record("open", "waiting_children", "", r#"["e1","e2"]"#, r#"["t"]"#),
+        // Only an open goal waits for children.
+        record("achieved", "ended", "", r#"["e1","e2"]"#, r#"["t"]"#),
+        // A cancelled goal carries no evidence or waiting ids.
+        record("cancelled", "ended", "why", r#"["e1"]"#, "[]"),
+        record("cancelled", "ended", "why", "[]", r#"["t"]"#),
+    ] {
+        assert_rejected_as_invalid(&text);
+    }
+}

@@ -6,6 +6,10 @@ See the [user manual](docs/user-manual.md) for current behavior and the
 
 ## Unreleased
 
+- While a sandboxed command is being cancelled or its process group is
+  being cleaned up, otto now waits for the next cleanup step instead of
+  polling without pause; one cancellation with a 2 s grace used to take
+  about 56,000 loop iterations.
 - A `remove_model` change from `POST /v1/config/changes` of the
   [HTTP API](docs/manual/http-api.md) now removes a provider's last model
   written as a dotted key (`models."m" = {}` under `[providers.x]`); it used

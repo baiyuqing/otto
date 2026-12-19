@@ -92,6 +92,11 @@ struct Entry {
     pid: i32,
     cancellation_grace: Duration,
     termination: Mutex<Termination>,
+    /// Wakes the drain loop when another task starts cleanup (`close`).
+    /// Transitions made by the drain loop itself (`leader_completed`,
+    /// `advance_cleanup`) do not notify: the loop re-reads the state at the
+    /// top of its next iteration, and a stored permit would make the next
+    /// `select!` return at once instead of sleeping until the cleanup wake.
     cleanup_changed: tokio::sync::Notify,
     /// Keeps this process group registered with `child_fence::Children`
     /// for the entry's lifetime, so a lease watchdog's fence action can kill
@@ -133,8 +138,6 @@ impl Entry {
             }
         }
         settle_cleanup(&mut state);
-        drop(state);
-        self.cleanup_changed.notify_one();
     }
 
     fn advance_cleanup(&self) {
@@ -178,8 +181,6 @@ impl Entry {
             state.settled = true;
         }
         settle_cleanup(&mut state);
-        drop(state);
-        self.cleanup_changed.notify_one();
     }
 
     fn next_cleanup_wake(&self) -> Option<Instant> {

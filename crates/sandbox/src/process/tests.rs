@@ -478,3 +478,49 @@ async fn a_group_that_outlives_kill_reports_a_termination_failure() {
     assert_eq!(outcome, Outcome::default());
     assert_eq!(result, Err(Error::ChildTerminate));
 }
+
+/// The drain loop is the only waiter on `cleanup_changed` and calls
+/// `advance_cleanup` itself at the top of every iteration. A notification from
+/// that call would leave a stored permit, so the next `select!` would return at
+/// once and the loop would spin instead of sleeping until the cleanup wake.
+#[tokio::test]
+async fn advancing_cleanup_stores_no_wakeup_for_the_drain_loop() {
+    use std::os::unix::process::CommandExt;
+
+    let mut child = std::process::Command::new("/bin/sh")
+        .args(["-c", "trap '' TERM; exec /bin/sleep 30"])
+        .process_group(0)
+        .spawn()
+        .expect("spawn");
+    let pid = child.id() as i32;
+    let entry = Entry {
+        pid,
+        cancellation_grace: Duration::from_secs(30),
+        termination: Mutex::new(Termination::default()),
+        cleanup_changed: tokio::sync::Notify::new(),
+        _fence_registration: otto_process::child_fence::Children::register(
+            otto_process::child_fence::Children::global(),
+            pid,
+            true,
+        ),
+    };
+    let window = Duration::from_millis(100);
+
+    // A trigger from outside the loop (close) must still wake it.
+    entry.begin_cleanup(CleanupTrigger::Close);
+    assert!(
+        tokio::time::timeout(window, entry.cleanup_changed.notified())
+            .await
+            .is_ok(),
+        "begin_cleanup must wake the drain loop"
+    );
+
+    entry.advance_cleanup();
+    let woke = tokio::time::timeout(window, entry.cleanup_changed.notified())
+        .await
+        .is_ok();
+
+    let _ = nix::sys::signal::kill(Pid::from_raw(-pid), Signal::SIGKILL);
+    let _ = child.wait();
+    assert!(!woke, "advance_cleanup must not leave a wakeup permit");
+}

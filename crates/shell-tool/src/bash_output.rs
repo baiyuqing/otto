@@ -124,4 +124,17 @@ mod tests {
             "preview split a rune: {result}"
         );
     }
+
+    /// The head holds at most half the limit, rounded up, and never splits a
+    /// rune: with a limit of 5 the head budget is 3 bytes, and the third byte
+    /// is inside `é`, so the head is `ab`.
+    #[test]
+    fn the_head_stops_before_a_rune_that_crosses_its_budget() {
+        let mut output = Output::new(5);
+        output.write("ab\u{e9}xxxxxx".as_bytes());
+        assert_eq!(
+            output.render("stdout"),
+            "stdout:\nab\n[truncated: 6 bytes omitted]\nxx\noutput_bytes: 10"
+        );
+    }
 }

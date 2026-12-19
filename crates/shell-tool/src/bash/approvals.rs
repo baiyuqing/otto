@@ -177,3 +177,6 @@ impl otto_tool::approval::RevocableApprovals for BashApprovals {
         BashApprovals::revoke(self, session_id, id)
     }
 }
+
+#[cfg(test)]
+mod tests;

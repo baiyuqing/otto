@@ -256,3 +256,225 @@ fn api_calls_are_idempotent_and_conditional() {
     ));
     assert_eq!(s.get("missing"), Err(Error::NotFound));
 }
+
+#[test]
+fn the_system_clock_reports_the_current_unix_time_in_milliseconds() {
+    let before = chrono::Utc::now().timestamp_millis();
+    let now = SystemClock.now_ms();
+    let after = chrono::Utc::now().timestamp_millis();
+    assert!(
+        before <= now && now <= after,
+        "{before} <= {now} <= {after}"
+    );
+}
+
+#[test]
+fn run_ids_are_a_utc_timestamp_and_six_hex_digits_and_differ() {
+    let first = new_run_id();
+    let second = new_run_id();
+    assert_ne!(first, second);
+    for id in [&first, &second] {
+        let (stamp, suffix) = id.split_once('-').unwrap();
+        assert_eq!(stamp.len(), 14, "{id}");
+        assert!(stamp.bytes().all(|b| b.is_ascii_digit()), "{id}");
+        chrono::NaiveDateTime::parse_from_str(stamp, "%Y%m%d%H%M%S").unwrap();
+        assert_eq!(suffix.len(), 6, "{id}");
+        assert!(suffix.bytes().all(|b| b.is_ascii_hexdigit()), "{id}");
+    }
+}
+
+#[test]
+fn an_idempotency_key_of_256_bytes_is_accepted_and_257_is_refused() {
+    let store: Arc<dyn Store> = Arc::new(SqliteStore::open_in_memory().unwrap());
+    let s = service(store, "a", Arc::new(TestClock(AtomicI64::new(0))));
+    let run = submit(&s, &"k".repeat(256));
+    assert_eq!(run.idempotency_key, "k".repeat(256));
+    let result = s.submit(Submit {
+        bundle: run.bundle.clone(),
+        parameters: BTreeMap::new(),
+        idempotency_key: "k".repeat(257),
+    });
+    assert_eq!(
+        result.unwrap_err(),
+        Error::Conflict("the idempotency key is longer than 256 bytes".into())
+    );
+    assert_eq!(s.list(10).unwrap().len(), 1, "nothing stored");
+}
+
+const GATED: &str = "apiVersion: otto.dev/v1alpha1
+kind: Workflow
+metadata: { name: gated }
+spec:
+  entrypoint: main
+  templates:
+  - name: main
+    steps: [[{ name: approve, template: gate }]]
+  - name: gate
+    suspend: { prompt: Ship it? }
+";
+
+fn submit_gated(service: &Service) -> Run {
+    let bundle = Bundle {
+        document: crate::spec::parse(GATED).unwrap(),
+        refs: Default::default(),
+    };
+    service
+        .submit(Submit {
+            bundle,
+            parameters: Default::default(),
+            idempotency_key: String::new(),
+        })
+        .unwrap()
+        .run()
+        .clone()
+}
+
+/// Moves the lease of `id` from owner `a` to owner `b` at `now`.
+fn steal_lease(store: &Arc<dyn Store>, id: &str, now: i64) {
+    store.release(id, "a").unwrap();
+    store.claim(id, "b", now, LEASE_MS).unwrap();
+}
+
+#[tokio::test(start_paused = true)]
+async fn no_heartbeat_is_sent_before_the_heartbeat_interval_has_passed() {
+    // The clock starts far from zero and does not move, so less than one
+    // heartbeat interval passes while the run waits at its gate.
+    const START: i64 = 1_000_000;
+    let store: Arc<dyn Store> = Arc::new(SqliteStore::open_in_memory().unwrap());
+    let clock = Arc::new(TestClock(AtomicI64::new(START)));
+    let a = service(Arc::clone(&store), "a", Arc::clone(&clock));
+    let run = submit_gated(&a);
+    let executor = FakeExecutor::new(RetrySafety::NonIdempotent, false);
+    let shutdown = CancellationToken::new();
+    let driving = a.drive(&run.id, executor, Arc::new(Silent), &shutdown);
+    tokio::pin!(driving);
+    tokio::select! {
+        result = &mut driving => panic!("a waiting run does not finish: {result:?}"),
+        () = tokio::time::sleep(Duration::from_secs(2)) => {}
+    }
+    assert_eq!(
+        a.get(&run.id).unwrap().state.phase,
+        engine::RunPhase::Waiting
+    );
+    // A heartbeat now would fail, because owner b holds the lease.
+    steal_lease(&store, &run.id, START);
+    tokio::select! {
+        result = &mut driving => panic!("the driver sent a heartbeat early: {result:?}"),
+        () = tokio::time::sleep(Duration::from_secs(2)) => {}
+    }
+    a.decide(&run.id, "main.approve", Decision::Approve, None)
+        .unwrap();
+    let done = tokio::time::timeout(Duration::from_secs(10), driving)
+        .await
+        .expect("the approved run finishes")
+        .unwrap();
+    assert_eq!(done.state.phase, engine::RunPhase::Succeeded);
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_failed_heartbeat_after_the_interval_stops_the_driver() {
+    const START: i64 = 1_000_000;
+    let store: Arc<dyn Store> = Arc::new(SqliteStore::open_in_memory().unwrap());
+    let clock = Arc::new(TestClock(AtomicI64::new(START)));
+    let a = service(Arc::clone(&store), "a", Arc::clone(&clock));
+    let run = submit_gated(&a);
+    let executor = FakeExecutor::new(RetrySafety::NonIdempotent, false);
+    let shutdown = CancellationToken::new();
+    let driving = a.drive(&run.id, executor, Arc::new(Silent), &shutdown);
+    tokio::pin!(driving);
+    tokio::select! {
+        result = &mut driving => panic!("a waiting run does not finish: {result:?}"),
+        () = tokio::time::sleep(Duration::from_secs(2)) => {}
+    }
+    steal_lease(&store, &run.id, START);
+    clock
+        .0
+        .store(START + HEARTBEAT.as_millis() as i64, Ordering::SeqCst);
+    let result = tokio::time::timeout(Duration::from_secs(10), driving)
+        .await
+        .expect("the driver stops after its heartbeat fails");
+    assert_eq!(result.unwrap_err(), Error::Owned);
+}
+
+/// Advances the run once and returns the attempts it starts.
+fn start_attempts(service: &Service, id: &str) -> Vec<Attempt> {
+    let mut started = Vec::new();
+    service
+        .store
+        .update(id, None, 0, &mut |run| {
+            started = engine::advance(&mut run.state, &run.bundle, 0)
+                .into_iter()
+                .filter_map(|command| match command {
+                    Command::Start(attempt) => Some(attempt),
+                    _ => None,
+                })
+                .collect();
+            Ok(true)
+        })
+        .unwrap();
+    started
+}
+
+#[test]
+fn recovery_applies_a_journaled_outcome_that_never_reached_the_state() {
+    let store: Arc<dyn Store> = Arc::new(SqliteStore::open_in_memory().unwrap());
+    let s = service(
+        Arc::clone(&store),
+        "a",
+        Arc::new(TestClock(AtomicI64::new(0))),
+    );
+    let run = submit(&s, "");
+    let attempts = start_attempts(&s, &run.id);
+    assert_eq!(attempts.len(), 1);
+    let attempt = attempts[0].clone();
+    assert_eq!((attempt.node.as_str(), attempt.attempt), ("main.a", 1));
+    store
+        .begin_attempt(&AttemptRecord {
+            run_id: run.id.clone(),
+            attempt: attempt.clone(),
+            safety: RetrySafety::NonIdempotent,
+            outcome: None,
+            started_at_ms: 0,
+        })
+        .unwrap();
+    // The process died after journaling the outcome and before applying it.
+    store
+        .finish_attempt(
+            &run.id,
+            "main.a",
+            1,
+            &Outcome::Succeeded {
+                result: "created".into(),
+            },
+        )
+        .unwrap();
+    let before = s.get(&run.id).unwrap();
+    assert_eq!(
+        before.state.nodes["main.a"].phase,
+        engine::NodePhase::Running
+    );
+
+    let executor = FakeExecutor::new(RetrySafety::NonIdempotent, false);
+    let recovered = s.recover(&run.id, executor.as_ref()).unwrap();
+    let stored = s.get(&run.id).unwrap();
+    assert_eq!(recovered, stored, "the applied outcome is persisted");
+    assert_eq!(stored.revision, before.revision + 1);
+    let node = &stored.state.nodes["main.a"];
+    assert_eq!(node.phase, engine::NodePhase::Succeeded);
+    assert_eq!(node.attempts, 1);
+    assert_eq!(node.result.as_deref(), Some("created"));
+    assert!(executor.keys().is_empty(), "recovery runs no attempt");
+}
+
+#[test]
+fn min_safety_returns_the_weaker_of_two_declarations() {
+    use RetrySafety::{Idempotent, IdempotentWithKey, NonIdempotent, ReadOnly};
+    // Strongest first: ReadOnly, Idempotent, IdempotentWithKey, NonIdempotent.
+    let order = [ReadOnly, Idempotent, IdempotentWithKey, NonIdempotent];
+    for (i, &left) in order.iter().enumerate() {
+        for (j, &right) in order.iter().enumerate() {
+            let weaker = order[i.max(j)];
+            assert_eq!(left.min_safety(right), weaker, "{left:?} {right:?}");
+        }
+    }
+}

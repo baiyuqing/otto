@@ -140,3 +140,134 @@ fn the_attempt_journal_survives_reopening() {
     let mode = std::fs::metadata(&path).unwrap().permissions().mode() & 0o777;
     assert_eq!(mode, 0o600);
 }
+
+fn details(store: &SqliteStore, run_id: &str) -> Vec<(String, String)> {
+    store
+        .events(run_id, 0, 100)
+        .unwrap()
+        .into_iter()
+        .map(|e| (e.kind, e.detail))
+        .collect()
+}
+
+#[test]
+fn open_creates_missing_parent_directories() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("a").join("b").join("workflow-runs.db");
+    let store = SqliteStore::open(&path).unwrap();
+    store.submit(new_run("r1", "", "d")).unwrap();
+    assert!(path.is_file());
+    assert_eq!(store.get("r1").unwrap().id, "r1");
+}
+
+#[test]
+fn a_phase_event_is_written_only_when_the_phase_changes() {
+    let store = SqliteStore::open_in_memory().unwrap();
+    store.submit(new_run("r1", "", "d")).unwrap();
+    store
+        .update("r1", None, 5, &mut |run| {
+            run.state.message = "same phase".into();
+            Ok(true)
+        })
+        .unwrap();
+    assert_eq!(details(&store, "r1"), [("submitted".into(), String::new())]);
+    store
+        .update("r1", None, 6, &mut |run| Ok(engine::stop(&mut run.state)))
+        .unwrap();
+    let phase = store.get("r1").unwrap().state.phase;
+    assert_ne!(phase, engine::RunPhase::Running);
+    assert_eq!(
+        details(&store, "r1"),
+        [
+            ("submitted".into(), String::new()),
+            ("phase".into(), phase.as_str().to_string())
+        ]
+    );
+}
+
+#[test]
+fn events_are_stored_with_their_run_time_kind_and_detail() {
+    let store = SqliteStore::open_in_memory().unwrap();
+    store.submit(new_run("r1", "", "d")).unwrap();
+    store
+        .event("r1", 42, "gate", "main.approve: Ship it?")
+        .unwrap();
+    let events = store.events("r1", 0, 10).unwrap();
+    assert_eq!(events.len(), 2);
+    let last = &events[1];
+    assert_eq!(
+        (
+            last.run_id.as_str(),
+            last.at_ms,
+            last.kind.as_str(),
+            last.detail.as_str()
+        ),
+        ("r1", 42, "gate", "main.approve: Ship it?")
+    );
+    assert!(last.id > events[0].id);
+}
+
+/// Writes one event with `detail` and returns the stored detail. The write
+/// runs on a thread with a bounded wait, so a cut that never ends fails.
+fn stored_detail(detail: String) -> String {
+    let (sender, receiver) = std::sync::mpsc::channel();
+    std::thread::spawn(move || {
+        let store = SqliteStore::open_in_memory().unwrap();
+        store.submit(new_run("r1", "", "d")).unwrap();
+        store.event("r1", 1, "note", &detail).unwrap();
+        let events = store.events("r1", 0, 10).unwrap();
+        let _ = sender.send(events[1].detail.clone());
+    });
+    receiver
+        .recv_timeout(std::time::Duration::from_secs(10))
+        .expect("the event is written")
+}
+
+#[test]
+fn an_event_detail_is_cut_to_4096_bytes_at_a_character_boundary() {
+    let exact = "a".repeat(MAX_EVENT_BYTES);
+    assert_eq!(stored_detail(exact.clone()), exact);
+    let short = "short detail".to_string();
+    assert_eq!(stored_detail(short.clone()), short);
+    assert_eq!(
+        stored_detail("a".repeat(MAX_EVENT_BYTES + 900)),
+        "a".repeat(MAX_EVENT_BYTES)
+    );
+    // "é" is two bytes and occupies bytes 4095 and 4096: the cut moves
+    // back to byte 4095.
+    let straddling = format!("{}é{}", "a".repeat(MAX_EVENT_BYTES - 1), "b".repeat(10));
+    assert_eq!(stored_detail(straddling), "a".repeat(MAX_EVENT_BYTES - 1));
+}
+
+#[test]
+fn finished_outcome_is_none_until_the_attempt_finishes() {
+    let store = SqliteStore::open_in_memory().unwrap();
+    store.submit(new_run("r1", "", "d")).unwrap();
+    let record = AttemptRecord {
+        run_id: "r1".into(),
+        attempt: Attempt {
+            node: "main".into(),
+            attempt: 1,
+            idempotency_key: "wf-r1-main-1".into(),
+            work: Work::Tool {
+                name: "bash".into(),
+                arguments: serde_json::json!({}),
+            },
+            timeout_ms: None,
+        },
+        safety: RetrySafety::NonIdempotent,
+        outcome: None,
+        started_at_ms: 0,
+    };
+    store.begin_attempt(&record).unwrap();
+    assert_eq!(store.finished_outcome("r1", "main", 1).unwrap(), None);
+    let outcome = engine::Outcome::Failed {
+        message: "exit 1".into(),
+    };
+    store.finish_attempt("r1", "main", 1, &outcome).unwrap();
+    assert_eq!(
+        store.finished_outcome("r1", "main", 1).unwrap(),
+        Some(outcome)
+    );
+    assert_eq!(store.finished_outcome("r1", "main", 2).unwrap(), None);
+}

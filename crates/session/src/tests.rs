@@ -80,8 +80,46 @@ impl TempDir {
 
 impl Drop for TempDir {
     fn drop(&mut self) {
+        if fs::remove_dir_all(&self.0).is_ok() {
+            return;
+        }
+        // A test that removes a directory's permissions and fails before it
+        // restores them leaves a directory that `remove_dir_all` cannot enter
+        // (for example `permanent_delete_repository_failure_never_reports_success`).
+        restore_owner_access(&self.0);
         let _ = fs::remove_dir_all(&self.0);
     }
+}
+
+/// Gives the owner full access to `path` and every directory below it. It
+/// does not follow symlinks, so nothing outside the temp directory changes.
+fn restore_owner_access(path: &Path) {
+    use std::os::unix::fs::PermissionsExt;
+    let Ok(metadata) = fs::symlink_metadata(path) else {
+        return;
+    };
+    if !metadata.is_dir() {
+        return;
+    }
+    let _ = fs::set_permissions(path, fs::Permissions::from_mode(0o700));
+    if let Ok(entries) = fs::read_dir(path) {
+        for entry in entries.flatten() {
+            restore_owner_access(&entry.path());
+        }
+    }
+}
+
+#[test]
+fn temp_dir_is_removed_when_a_test_left_a_directory_without_permissions() {
+    use std::os::unix::fs::PermissionsExt;
+    let temp = TempDir::new();
+    let root = temp.0.clone();
+    let locked = temp.join("a/locked");
+    fs::create_dir_all(locked.join("inner")).expect("create nested directories");
+    fs::write(locked.join("inner/file"), "x").expect("write file");
+    fs::set_permissions(&locked, fs::Permissions::from_mode(0o000)).expect("remove permissions");
+    drop(temp);
+    assert!(!root.exists(), "temp directory {root:?} was left behind");
 }
 
 fn created_at() -> DateTime<Utc> {

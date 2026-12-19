@@ -408,3 +408,6 @@ fn random_suffix() -> Result<String, Error> {
     source.read_exact(&mut bytes).map_err(|_| Error)?;
     Ok(bytes.iter().map(|byte| format!("{byte:02x}")).collect())
 }
+
+#[cfg(test)]
+mod tests;

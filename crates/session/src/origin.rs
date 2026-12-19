@@ -139,4 +139,33 @@ mod tests {
         assert!(origin.is_chat());
         assert_eq!(Origin::web().chat_platform(), None);
     }
+
+    #[test]
+    fn each_origin_names_its_kind_and_delivery_target() {
+        let chat = Origin::chat("telegram", "-100123").unwrap();
+        assert!(chat.is_chat());
+        assert!(!Origin::terminal().is_chat());
+        assert!(!Origin::web().is_chat());
+
+        assert_eq!(chat.describe(), "a telegram chat");
+        assert_eq!(Origin::web().describe(), "the web UI");
+        assert_eq!(Origin::terminal().describe(), "the terminal");
+
+        assert_eq!(chat.target(), "this Telegram chat");
+        assert_eq!(Origin::web().target(), "the otto web UI");
+        assert_eq!(
+            Origin::terminal().target(),
+            "any running otto terminal (TUI or REPL)"
+        );
+    }
+
+    #[test]
+    fn turn_origin_holds_the_last_value_set() {
+        let turn = TurnOrigin::default();
+        assert_eq!(turn.get(), None);
+        turn.set(Some(Origin::web()));
+        assert_eq!(turn.get(), Some(Origin::web()));
+        turn.set(None);
+        assert_eq!(turn.get(), None);
+    }
 }

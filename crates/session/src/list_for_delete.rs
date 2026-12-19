@@ -158,3 +158,30 @@ fn scan_directory(
     }
     Ok(())
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn open(path: &Path) -> Dir {
+        otto_fs::open_dir_no_follow(path).unwrap()
+    }
+
+    #[test]
+    fn directory_identity_matches_only_the_same_directory() {
+        let temp = tempfile::tempdir().unwrap();
+        let first = temp.path().join("first");
+        let second = temp.path().join("second");
+        std::fs::create_dir(&first).unwrap();
+        std::fs::create_dir(&second).unwrap();
+        verify_directory_identity(&open(&first), &open(&first)).unwrap();
+        let error = verify_directory_identity(&open(&first), &open(&second)).unwrap_err();
+        assert_eq!(error.kind(), otto_transcript::PiErrorKind::Invalid);
+        assert!(
+            error
+                .to_string()
+                .ends_with("session directory identity changed during deletion discovery"),
+            "{error}"
+        );
+    }
+}

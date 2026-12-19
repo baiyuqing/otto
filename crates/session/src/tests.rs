@@ -40,13 +40,18 @@ mod fork_cases;
 mod inputs;
 mod lease_prepare;
 mod list_for_delete;
+mod list_paths;
 mod listing_hardening;
 mod local_commands;
 mod open_repair;
 mod permanent_delete;
+mod posix_handle;
 mod prepare_archive;
 mod recall;
+mod recall_bounds;
 mod recording;
+mod repository_defaults;
+mod store_root;
 mod turn_recovery;
 
 use compaction_list::*;

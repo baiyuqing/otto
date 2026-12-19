@@ -186,3 +186,17 @@ fn list_for_delete_missing_workspace_directory_is_empty_and_read_only() {
     assert!(discover(&root, &workspace).unwrap().is_empty());
     assert_eq!(fs::read_dir(&root).unwrap().count(), 0);
 }
+
+#[test]
+fn list_for_delete_without_an_archive_directory_lists_the_active_sessions() {
+    let temp = TempDir::new();
+    let (root, workspace, paths) = seeded_workspace(&temp, 2);
+    let directory = Path::new(&paths[0]).parent().unwrap();
+    assert!(!directory.join("archive").exists());
+    let candidates = discover(&root, &workspace).unwrap();
+    let mut expected = paths.clone();
+    expected.sort();
+    let listed: Vec<_> = candidates.iter().map(|row| row.path.clone()).collect();
+    assert_eq!(listed, expected);
+    assert!(candidates.iter().all(|row| !row.archived));
+}

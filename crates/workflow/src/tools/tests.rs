@@ -157,3 +157,163 @@ fn print_definitions() {
         );
     }
 }
+
+const TOOL_FLOW: &str = "apiVersion: otto.dev/v1alpha1
+kind: Workflow
+metadata: { name: create }
+spec:
+  entrypoint: main
+  templates:
+  - name: main
+    steps: [[{ name: call, template: work }]]
+  - name: work
+    tool: { name: mcp__api__create, arguments: {} }
+";
+
+/// Submits `yaml` and advances the run once, as the driver would.
+fn submit_and_advance(context: &Context, yaml: &str) -> Run {
+    let service = context.service.clone().unwrap();
+    let bundle = crate::catalog::load_text(&context.workspace, yaml).unwrap();
+    let run = service
+        .submit(Submit {
+            bundle,
+            parameters: Default::default(),
+            idempotency_key: String::new(),
+        })
+        .unwrap()
+        .run()
+        .clone();
+    service
+        .store
+        .update(&run.id, None, 0, &mut |run| {
+            crate::engine::advance(&mut run.state, &run.bundle, 0);
+            Ok(true)
+        })
+        .unwrap()
+}
+
+#[tokio::test]
+async fn submit_by_name_loads_the_definition_file() {
+    let dir = tempfile::tempdir().unwrap();
+    let definitions = dir.path().join(crate::catalog::DIRECTORY);
+    std::fs::create_dir_all(&definitions).unwrap();
+    std::fs::write(definitions.join("gated.yaml"), FLOW).unwrap();
+    let context = context(dir.path().to_str().unwrap());
+    let result = call(&SubmitTool(context.clone()), json!({"name": "gated"})).await;
+    assert!(!result.is_error, "{}", result.content);
+    let runs = context.service.as_ref().unwrap().list(10).unwrap();
+    assert_eq!(runs.len(), 1);
+    assert_eq!(runs[0].name, "gated");
+    assert_eq!(
+        result.content,
+        format!("Submitted.\n{} gated status=running revision=1", runs[0].id)
+    );
+}
+
+#[tokio::test]
+async fn listing_an_empty_workspace_says_so() {
+    let context = context("/ws");
+    let result = call(&ListTool(context), json!({})).await;
+    assert!(!result.is_error);
+    assert_eq!(result.content, "No workflow runs in this workspace.");
+}
+
+#[test]
+fn parse_decision_accepts_exactly_the_five_decision_words() {
+    assert_eq!(parse_decision("approve"), Some(Decision::Approve));
+    assert_eq!(parse_decision("reject"), Some(Decision::Reject));
+    assert_eq!(parse_decision("retry"), Some(Decision::Retry));
+    assert_eq!(parse_decision("skip"), Some(Decision::Skip));
+    assert_eq!(parse_decision("fail"), Some(Decision::Fail));
+    assert_eq!(parse_decision("Approve"), None);
+    assert_eq!(parse_decision(""), None);
+}
+
+#[test]
+fn a_decision_always_asks_the_user_with_the_run_step_and_decision() {
+    let decide = DecideTool(context("/ws"));
+    let spec = decide
+        .approval_spec(&raw(
+            json!({"run_id": "r1", "step": "main.approve", "decision": "approve"}),
+        ))
+        .unwrap()
+        .expect("a decision needs consent");
+    let details = "run r1 step main.approve: approve";
+    assert_eq!(spec.details, details);
+    assert_eq!(spec.version, otto_approval::digest(details));
+    assert_eq!(spec.source, "workflow");
+    assert_eq!(spec.authority, otto_core::approval::Authority::Consent);
+    assert_eq!(spec.title, "approve workflow step main.approve?");
+    assert_eq!(spec.reason, "Workflow decisions are made by a person.");
+    assert!(!spec.persistent);
+}
+
+#[test]
+fn format_run_lists_the_gate_of_a_waiting_run() {
+    let context = context("/ws");
+    let run = submit_and_advance(&context, FLOW);
+    assert_eq!(run.state.phase, RunPhase::Waiting);
+    assert_eq!(
+        format_run(&run, false),
+        format!(
+            "{} gated status=waiting revision=2\n  needs decision: main.approve (Waiting) Ship it?",
+            run.id
+        )
+    );
+    assert_eq!(
+        format_run(&run, true),
+        format!(
+            "{} gated status=waiting revision=2\n  needs decision: main.approve (Waiting) Ship it?\
+             \n  main Steps Pending attempts=0\
+             \n  main.approve Suspend Waiting attempts=0 message=\"Ship it?\"",
+            run.id
+        )
+    );
+}
+
+#[test]
+fn format_run_lists_the_interrupted_step_of_a_paused_run() {
+    let context = context("/ws");
+    let mut run = submit_and_advance(&context, TOOL_FLOW);
+    crate::engine::apply(
+        &mut run.state,
+        &run.bundle,
+        "main.call",
+        1,
+        &crate::engine::Outcome::Interrupted {
+            message: "effect unknown".into(),
+        },
+        0,
+    );
+    crate::engine::advance(&mut run.state, &run.bundle, 0);
+    assert_eq!(run.state.phase, RunPhase::Paused);
+    assert_eq!(
+        format_run(&run, false),
+        format!(
+            "{} create status=paused revision=2\n  needs decision: main.call (Interrupted) effect unknown",
+            run.id
+        )
+    );
+}
+
+#[test]
+fn format_run_shows_a_run_message_only_when_there_is_one() {
+    let context = context("/ws");
+    let mut run = submit_and_advance(&context, TOOL_FLOW);
+    assert_eq!(
+        format_run(&run, true),
+        format!(
+            "{} create status=running revision=2\n  main Steps Pending attempts=0\
+             \n  main.call Tool Running attempts=1",
+            run.id
+        )
+    );
+    run.state.message = "deadline exceeded".into();
+    assert_eq!(
+        format_run(&run, false),
+        format!(
+            "{} create status=running revision=2 message=\"deadline exceeded\"",
+            run.id
+        )
+    );
+}

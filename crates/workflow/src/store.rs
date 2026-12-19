@@ -164,3 +164,6 @@ pub struct Event {
     pub kind: String,
     pub detail: String,
 }
+
+#[cfg(test)]
+mod tests;

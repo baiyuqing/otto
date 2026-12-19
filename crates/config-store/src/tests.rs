@@ -665,30 +665,38 @@ fn create_reports_a_link_failure_other_than_an_existing_file() {
 
 /// Another writer that does not take Otto's lock can create the file between
 /// the existence check and the link. The link then fails with
-/// `AlreadyExists`, which is reported like a file found by the check. The
-/// writer starts at delays spread over the duration of one create, so some
-/// iterations land between the check and the link.
+/// `AlreadyExists`, which is reported like a file found by the check.
+///
+/// The other writer polls the directory and creates the file as soon as the
+/// `.otto-config-` temporary file appears, which is after the existence check
+/// and before the link (the temporary file is written and synced first). The
+/// timing is not guaranteed, so a slow poll can miss that interval; every
+/// outcome is still checked against the contract.
 #[test]
 fn create_reports_a_file_created_by_another_writer_as_existing() {
+    use std::sync::Arc;
+    use std::sync::atomic::{AtomicBool, Ordering};
+
     let dir = tempfile::tempdir().expect("tempdir");
     let path = dir.path().join("config.toml");
-    let start = Instant::now();
-    create_bytes_if_absent(&path, b"ours\n").expect("create");
-    let duration = start.elapsed();
-    for step in 0..40u32 {
-        fs::remove_file(&path).expect("remove");
-        let delay = duration * step / 40;
-        let other = path.clone();
+    for step in 0..20u32 {
+        let done = Arc::new(AtomicBool::new(false));
+        let (watching, other, writer_done) = (dir.path().to_path_buf(), path.clone(), done.clone());
         let writer = thread::spawn(move || {
-            thread::sleep(delay);
-            fs::OpenOptions::new()
-                .write(true)
-                .create_new(true)
-                .open(&other)
-                .and_then(|mut file| file.write_all(b"theirs\n"))
-                .is_ok()
+            while !writer_done.load(Ordering::Acquire) {
+                if !temporary_files(&watching).is_empty() {
+                    return fs::OpenOptions::new()
+                        .write(true)
+                        .create_new(true)
+                        .open(&other)
+                        .and_then(|mut file| file.write_all(b"theirs\n"))
+                        .is_ok();
+                }
+            }
+            false
         });
         let result = create_bytes_if_absent(&path, b"ours\n");
+        done.store(true, Ordering::Release);
         let theirs = writer.join().expect("writer thread");
         match result {
             Ok(()) => {
@@ -705,6 +713,7 @@ fn create_reports_a_file_created_by_another_writer_as_existing() {
             }
         }
         assert!(temporary_files(dir.path()).is_empty(), "step {step}");
+        fs::remove_file(&path).expect("remove");
     }
 }
 

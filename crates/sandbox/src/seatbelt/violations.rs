@@ -283,6 +283,51 @@ mod tests {
         );
     }
 
+    /// Writes denial-formatted messages carrying the tag to the unified log
+    /// with `/usr/bin/logger` until the monitor holds two of them. `log stream`
+    /// may start delivering only after a delay, so the messages are repeated
+    /// for up to 20 s rather than sent once.
+    #[cfg(target_os = "macos")]
+    #[tokio::test]
+    async fn the_monitor_keeps_every_denial_it_receives() {
+        let tag = unique_tag();
+        let monitor = Monitor::start(&tag).expect("spawn shell");
+        if !wait_for(|| tagged_processes_exist(&tag)).await {
+            crate::seatbelt::driver::skip_seatbelt_test(
+                "the_monitor_keeps_every_denial_it_receives",
+                "log stream did not start (log refuses to run in a sandbox)",
+            );
+            return;
+        }
+        let since = Instant::now();
+        for index in 0..200 {
+            let status = tokio::process::Command::new("/usr/bin/logger")
+                .arg(format!(
+                    "Sandbox: probe(1) deny(1) file-read-data /otto-monitor/{index} {tag}"
+                ))
+                .status()
+                .await
+                .expect("run logger");
+            assert!(status.success(), "logger failed: {status}");
+            tokio::time::sleep(std::time::Duration::from_millis(100)).await;
+            if monitor.since(since).len() >= 2 {
+                break;
+            }
+        }
+        let received = monitor.since(since);
+        monitor.close();
+        assert!(
+            received.len() >= 2,
+            "the monitor holds {} denials after the messages were logged",
+            received.len()
+        );
+        for denial in &received {
+            assert_eq!(denial.operation, "file-read-data");
+            assert!(denial.target.starts_with("/otto-monitor/"), "{denial:?}");
+        }
+        assert_ne!(received[0], received[1], "two distinct messages are kept");
+    }
+
     fn event(message: &str) -> String {
         serde_json::json!({ "eventMessage": message }).to_string()
     }

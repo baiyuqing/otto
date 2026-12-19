@@ -105,3 +105,6 @@ impl SandboxControl for FakeSandbox {
         self.read_denylist.clone()
     }
 }
+
+#[cfg(test)]
+mod tests;

@@ -609,3 +609,6 @@ mod tests {
         assert_eq!(truncate_tool_result_for_summary(&short), short);
     }
 }
+
+#[cfg(test)]
+mod request_tests;

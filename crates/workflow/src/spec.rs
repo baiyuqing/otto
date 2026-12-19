@@ -466,3 +466,6 @@ spec:
         assert!(error.contains("container"), "{error}");
     }
 }
+
+#[cfg(test)]
+mod spec_tests;

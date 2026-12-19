@@ -213,3 +213,6 @@ pub mod testutil {
         )
     }
 }
+
+#[cfg(test)]
+mod lib_tests;

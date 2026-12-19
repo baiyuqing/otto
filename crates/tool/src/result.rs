@@ -541,4 +541,93 @@ mod tests {
         let malformed = decode_strict_json::<Args>("{", &[]).unwrap_err();
         assert!(malformed.starts_with("invalid JSON: "), "{malformed}");
     }
+
+    #[test]
+    fn write_atomic_after_sealing_counts_every_byte_as_discarded() {
+        let mut collector = CappedByteCollector::new(2);
+        collector.write(b"abc");
+        assert_eq!(collector.bytes(), b"ab");
+        assert_eq!(collector.discarded(), 1);
+        collector.write_atomic(b"xyz");
+        assert_eq!(collector.bytes(), b"ab");
+        assert_eq!(collector.discarded(), 4);
+    }
+
+    #[test]
+    fn write_atomic_discards_a_marker_that_does_not_fit_and_seals() {
+        let mut collector = CappedByteCollector::new(4);
+        collector.write_atomic(b"[R]");
+        assert_eq!(collector.bytes(), b"[R]");
+        assert_eq!(collector.discarded(), 0);
+        collector.write_atomic(b"[R]");
+        assert_eq!(collector.bytes(), b"[R]");
+        assert_eq!(collector.discarded(), 3);
+        // One byte of budget remains, but the collector is sealed.
+        collector.write(b"z");
+        assert_eq!(collector.bytes(), b"[R]");
+        assert_eq!(collector.discarded(), 4);
+    }
+
+    #[test]
+    fn write_atomic_discards_invalid_utf8_even_when_it_fits() {
+        let mut collector = CappedByteCollector::new(10);
+        collector.write_atomic(&[0x61, 0xff]);
+        assert_eq!(collector.bytes(), b"");
+        assert_eq!(collector.discarded(), 2);
+        collector.write(b"b");
+        assert_eq!(collector.bytes(), b"");
+        assert_eq!(collector.discarded(), 3);
+    }
+
+    #[test]
+    fn complete_runes_reach_the_sink_before_flush() {
+        let mut collector = RedactingCollector::new(usize::MAX, &[], "");
+        collector.write(b"ab");
+        assert_eq!(collector.collector().bytes(), b"ab");
+    }
+
+    #[test]
+    fn a_rune_split_across_writes_is_held_and_then_kept_whole() {
+        let mut collector = RedactingCollector::new(usize::MAX, &[], "");
+        collector.write(&[0xc2]);
+        assert_eq!(collector.collector().bytes(), b"");
+        collector.write(&[0xa1]);
+        assert_eq!(collector.collector().bytes(), "\u{a1}".as_bytes());
+        collector.flush();
+        assert_eq!(collector.collector().bytes(), "\u{a1}".as_bytes());
+    }
+
+    #[test]
+    fn a_trailing_partial_rune_is_held_until_flush_replaces_it() {
+        let mut collector = RedactingCollector::new(usize::MAX, &[], "");
+        collector.write(b"a\xc2");
+        assert_eq!(collector.collector().bytes(), b"a");
+        collector.flush();
+        assert_eq!(collector.collector().bytes(), "a\u{fffd}".as_bytes());
+    }
+
+    #[test]
+    fn an_invalid_byte_is_replaced_before_flush() {
+        let mut collector = RedactingCollector::new(usize::MAX, &[], "");
+        collector.write(&[0xff]);
+        assert_eq!(collector.collector().bytes(), "\u{fffd}".as_bytes());
+    }
+
+    #[test]
+    fn text_before_a_secret_that_follows_a_dropped_candidate_is_kept() {
+        // "x" starts a prefix of "xy"; once "a" rules that out, "x" is written
+        // and "ab" is redacted.
+        let expected = format!("x{LEGACY_REDACTION_MARKER}");
+        assert_eq!(redact_chunks(&["xy", "ab"], &["xab"]), expected);
+        assert_eq!(redact_chunks(&["xy", "ab"], &["x", "a", "b"]), expected);
+    }
+
+    #[test]
+    fn the_io_write_impl_reports_the_whole_buffer_and_forwards_it() {
+        let mut collector = RedactingCollector::new(usize::MAX, &[], "");
+        let written = std::io::Write::write(&mut collector, b"abc").unwrap();
+        assert_eq!(written, 3);
+        std::io::Write::flush(&mut collector).unwrap();
+        assert_eq!(collector.into_collector().bytes(), b"abc");
+    }
 }

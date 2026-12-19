@@ -63,3 +63,7 @@ impl fmt::Display for Stall {
         }
     }
 }
+
+#[cfg(test)]
+#[path = "progress_tests.rs"]
+mod tests;

@@ -408,4 +408,71 @@ mod tests {
             "provider call was cancelled"
         );
     }
+
+    #[test]
+    fn context_overflow_token_detail_needs_both_counts() {
+        let error = ContextOverflowError {
+            current_tokens: 0,
+            maximum_tokens: 50,
+            ..ContextOverflowError::default()
+        };
+        assert_eq!(error.to_string(), "context window exceeded");
+        let error = ContextOverflowError {
+            current_tokens: 1,
+            maximum_tokens: 1,
+            ..ContextOverflowError::default()
+        };
+        assert_eq!(
+            error.to_string(),
+            "context window exceeded (requested 1 tokens, maximum 1)"
+        );
+    }
+
+    #[test]
+    fn response_usage_is_the_message_usage() {
+        let usage = crate::model::Usage {
+            input_tokens: 7,
+            output_tokens: 3,
+            cached_input_tokens: 2,
+            ..crate::model::Usage::default()
+        };
+        let response = Response {
+            message: Message {
+                usage: Some(usage),
+                ..Message::default()
+            },
+            ..Response::default()
+        };
+        assert_eq!(response.usage(), Some(usage));
+        assert_eq!(Response::default().usage(), None);
+    }
+
+    #[test]
+    fn failed_settlements_map_deadline_and_cancellation_to_their_stop_reason() {
+        let deadline = ProviderSettlement::failed(
+            ProviderError::DeadlineExceeded,
+            2,
+            EffectCertainty::Unknown,
+        );
+        assert_eq!(
+            deadline.outcome,
+            OperationOutcome {
+                disposition: OperationDisposition::DeadlineExceeded,
+                effect_certainty: EffectCertainty::Unknown,
+                stop_reason: Some(OperationStopReason::Deadline),
+            }
+        );
+        let cancelled =
+            ProviderSettlement::failed(ProviderError::Cancelled, 1, EffectCertainty::NotStarted);
+        assert_eq!(
+            cancelled.outcome,
+            OperationOutcome {
+                disposition: OperationDisposition::Cancelled,
+                effect_certainty: EffectCertainty::NotStarted,
+                stop_reason: Some(OperationStopReason::UserCancellation),
+            }
+        );
+        assert_eq!(cancelled.attempts, 1);
+        assert!(matches!(cancelled.result, Err(ProviderError::Cancelled)));
+    }
 }

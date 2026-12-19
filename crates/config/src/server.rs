@@ -644,4 +644,18 @@ mod tests {
         assert!(resolve_server(&file, &HashMap::new(), "", "127.0.0.1:4321").is_err());
         assert!(resolve_server(&file, &HashMap::new(), "/other.sock", "").is_err());
     }
+
+    #[test]
+    fn managed_listen_accepts_the_forced_address_and_rejects_another() {
+        let mut file = super::super::parse("[server]\nlisten='127.0.0.1:4321'").unwrap();
+        file.policy = Some(toml::from_str("[force.server]\nlisten='127.0.0.1:4321'").unwrap());
+        let runtime = resolve_server(&file, &HashMap::new(), "", "").unwrap();
+        assert_eq!(runtime.listen, "127.0.0.1:4321");
+        assert_eq!(
+            resolve_server(&file, &HashMap::new(), "", "127.0.0.1:9999")
+                .unwrap_err()
+                .to_string(),
+            "server listener is forced by managed policy"
+        );
+    }
 }

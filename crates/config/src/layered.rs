@@ -711,6 +711,10 @@ impl ManagedPolicy {
 }
 
 #[cfg(test)]
+mod managed_policy_tests;
+#[cfg(test)]
+mod project_filter_tests;
+#[cfg(test)]
 mod provider_merge_tests;
 #[cfg(test)]
 mod tests;

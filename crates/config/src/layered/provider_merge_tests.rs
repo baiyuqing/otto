@@ -1,4 +1,5 @@
 use super::*;
+use crate::providers::{CLAUDE_DEFAULT_API_KEY_ENV, CLAUDE_DEFAULT_BASE_URL};
 
 fn merged(sources: &[(&str, Layer, &str)]) -> Result<File, ConfigError> {
     let mut merged = Merged::default();
@@ -180,5 +181,78 @@ fn managed_forced_provider_field_rejects_a_conflicting_selection() {
     assert_eq!(
         error,
         "provider field is forced by managed policy: base_url"
+    );
+}
+
+fn forced_provider_error(force: &str, runtime: &super::super::Runtime) -> Option<String> {
+    let policy: ManagedPolicy = toml::from_str(force).unwrap();
+    policy.runtime(runtime).err().map(|error| error.to_string())
+}
+
+#[test]
+fn empty_forced_claude_fields_mean_the_claude_defaults() {
+    let force = "[force.providers.claude]\nbase_url = ''\napi_key_env = ''\napi_version = ''\n";
+    let runtime = super::super::Runtime {
+        provider_name: "claude".into(),
+        provider_type: "claude".into(),
+        base_url: CLAUDE_DEFAULT_BASE_URL.into(),
+        api_key_env: CLAUDE_DEFAULT_API_KEY_ENV.into(),
+        api_version: crate::DEFAULT_CLAUDE_API_VERSION.into(),
+        ..Default::default()
+    };
+    assert_eq!(forced_provider_error(force, &runtime), None);
+    for (field, runtime) in [
+        (
+            "base_url",
+            super::super::Runtime {
+                base_url: "https://other.test".into(),
+                ..runtime.clone()
+            },
+        ),
+        (
+            "api_key_env",
+            super::super::Runtime {
+                api_key_env: "OTHER_KEY".into(),
+                ..runtime.clone()
+            },
+        ),
+        (
+            "api_version",
+            super::super::Runtime {
+                api_version: "2020-01-01".into(),
+                ..runtime.clone()
+            },
+        ),
+    ] {
+        assert_eq!(
+            forced_provider_error(force, &runtime),
+            Some(format!(
+                "provider field is forced by managed policy: {field}"
+            ))
+        );
+    }
+}
+
+#[test]
+fn forced_base_url_is_compared_after_normalization_and_other_fields_verbatim() {
+    // The empty forced api_version means an empty value here: the Claude defaults
+    // apply only to a `claude` provider.
+    let force = "[force.providers.work]\ntype = 'openai-compatible'\nbase_url = 'https://work.test/v1/'\n\
+                 api_key_env = 'WORK_KEY'\napi_version = ''\n";
+    let runtime = super::super::Runtime {
+        provider_name: "work".into(),
+        provider_type: "openai-compatible".into(),
+        base_url: "https://work.test/v1".into(),
+        api_key_env: "WORK_KEY".into(),
+        ..Default::default()
+    };
+    assert_eq!(forced_provider_error(force, &runtime), None);
+    let other_key = super::super::Runtime {
+        api_key_env: "OTHER_KEY".into(),
+        ..runtime
+    };
+    assert_eq!(
+        forced_provider_error(force, &other_key).as_deref(),
+        Some("provider field is forced by managed policy: api_key_env")
     );
 }

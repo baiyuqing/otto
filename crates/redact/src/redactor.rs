@@ -501,9 +501,13 @@ use heuristics::*;
 use pii::*;
 
 #[cfg(test)]
+mod boundary_tests;
+#[cfg(test)]
 mod egress_scan_tests;
 #[cfg(test)]
 mod feedback_tests;
+#[cfg(test)]
+mod json_parse_tests;
 #[cfg(test)]
 mod pii_tests;
 #[cfg(test)]

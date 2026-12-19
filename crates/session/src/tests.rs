@@ -53,6 +53,7 @@ mod recording;
 mod repository_defaults;
 mod store_root;
 mod turn_recovery;
+mod writer_registry;
 
 use compaction_list::*;
 use lease_prepare::*;

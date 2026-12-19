@@ -374,3 +374,135 @@ async fn compaction_details_carry_memory_records_and_coverage() {
         MemoryReferenceCoverage::Complete
     );
 }
+
+/// Forwards only the required [`Session`] methods, so every method with a
+/// default body runs that default.
+struct Forwarding(MemorySession);
+
+#[async_trait::async_trait]
+impl Session for Forwarding {
+    fn messages(&self) -> Vec<Message> {
+        self.0.messages()
+    }
+    async fn append(&self, message: Message) -> Result<(), SessionError> {
+        self.0.append(message).await
+    }
+    fn latest_compaction(&self) -> Option<CompactionMetadata> {
+        self.0.latest_compaction()
+    }
+    async fn append_compaction(
+        &self,
+        checkpoint: CompactionCheckpoint,
+    ) -> Result<CompactionMetadata, SessionError> {
+        self.0.append_compaction(checkpoint).await
+    }
+    async fn append_operation_fact(&self, fact: OperationFact) -> Result<(), SessionError> {
+        self.0.append_operation_fact(fact).await
+    }
+    async fn append_custom(&self, custom_type: &str, data: &str) -> Result<(), SessionError> {
+        self.0.append_custom(custom_type, data).await
+    }
+    fn observed_capabilities(&self) -> Option<Capabilities> {
+        self.0.observed_capabilities()
+    }
+    fn interrupted_turn(&self) -> Option<InterruptedTurn> {
+        self.0.interrupted_turn()
+    }
+    fn plan(&self) -> Vec<PlanStep> {
+        self.0.plan()
+    }
+    fn memory_references(&self) -> Vec<TurnMemoryReferences> {
+        self.0.memory_references()
+    }
+    async fn append_input_if_absent(
+        &self,
+        input_id: &str,
+        message: Message,
+    ) -> Result<AppendOutcome, SessionError> {
+        self.0.append_input_if_absent(input_id, message).await
+    }
+    fn has_input(&self, input_id: &str) -> bool {
+        self.0.has_input(input_id)
+    }
+}
+
+#[test]
+fn memory_session_reports_the_session_id_it_was_created_with() {
+    assert_eq!(
+        MemorySession::with_session_id("run-7".into()).session_id(),
+        Some("run-7".to_owned())
+    );
+    assert_eq!(MemorySession::new().session_id(), None);
+    let wrapped = Forwarding(MemorySession::with_session_id("run-7".into()));
+    assert_eq!(
+        wrapped.session_id(),
+        None,
+        "the default body has no identity"
+    );
+}
+
+#[tokio::test]
+async fn default_post_remote_compaction_messages_is_the_model_projection() {
+    let session = Forwarding(MemorySession::new());
+    session.append(user("hello")).await.expect("append");
+    let after = session.post_remote_compaction_messages();
+    assert_eq!(after, session.model_messages());
+    assert_eq!(after.len(), 1);
+    assert_eq!(after[0].text(), "hello");
+}
+
+#[tokio::test]
+async fn default_append_remote_compaction_appends_the_custom_record() {
+    let session = Forwarding(MemorySession::new());
+    let checkpoint = RemoteCompaction {
+        provider: "chatgpt".into(),
+        id: "cmp_1".into(),
+        encrypted_content: "opaque".into(),
+    };
+    session
+        .append_remote_compaction(checkpoint.clone())
+        .await
+        .expect("remote checkpoint");
+    assert_eq!(session.0.remote_compaction(), Some(checkpoint));
+
+    let invalid = RemoteCompaction {
+        provider: String::new(),
+        id: "cmp_2".into(),
+        encrypted_content: "opaque".into(),
+    };
+    let error = session
+        .append_remote_compaction(invalid)
+        .await
+        .expect_err("an empty provider is rejected before the append");
+    assert!(matches!(error, SessionError::Persist(_)), "{error:?}");
+    assert_eq!(
+        session.0.remote_compaction().map(|value| value.id),
+        Some("cmp_1".into())
+    );
+}
+
+#[tokio::test]
+async fn default_compare_and_set_goal_reports_unsupported() {
+    let session = Forwarding(MemorySession::new());
+    let goal = otto_core::goal::Goal::draft("ship".into());
+    assert_eq!(
+        session.compare_and_set_goal(None, &goal).await,
+        Err(SessionError::Persist(
+            "goal compare-and-set unsupported".into()
+        ))
+    );
+    assert_eq!(session.goal(), None);
+}
+
+#[tokio::test]
+async fn memory_session_stores_a_valid_goal_record() {
+    let session = MemorySession::new();
+    let goal = otto_core::goal::Goal::draft("ship".into());
+    assert!(goal.is_valid());
+    let data = serde_json::to_string(&goal).expect("encode goal");
+    session
+        .append_custom(otto_core::goal::GOAL_CUSTOM_TYPE, &data)
+        .await
+        .expect("a valid goal record is accepted");
+    assert_eq!(session.goal(), Some(goal));
+}

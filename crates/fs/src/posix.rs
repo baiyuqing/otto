@@ -674,3 +674,7 @@ mod tests {
 #[cfg(test)]
 #[path = "posix/lower_half_tests.rs"]
 mod lower_half_tests;
+
+#[cfg(test)]
+#[path = "posix/upper_half_tests.rs"]
+mod upper_half_tests;

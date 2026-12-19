@@ -4,7 +4,13 @@
 //! record.
 
 use super::*;
-use otto_transcript::{MAX_SESSION_ENTRY_BYTES, MAX_SESSION_FILE_BYTES};
+use crate::store::with_session_file_cap_for_test;
+use otto_transcript::MAX_SESSION_ENTRY_BYTES;
+
+/// The file cap the boundary test enforces through
+/// `with_session_file_cap_for_test`, in place of the 256 MiB
+/// `MAX_SESSION_FILE_BYTES`; small enough to fill with a few records.
+const TEST_FILE_CAP: usize = 64 << 10;
 
 #[test]
 fn session_ids_that_are_path_elements_or_contain_separators_are_rejected() {
@@ -55,9 +61,9 @@ fn padded_custom_record(id: &str, parent: &str, length: usize) -> Vec<u8> {
     record
 }
 
-/// Appends custom entries until the file is exactly `MAX_SESSION_FILE_BYTES`
-/// long, each record no larger than `MAX_SESSION_ENTRY_BYTES`.
-fn pad_to_file_cap(path: &str, mut parent: String) {
+/// Appends custom entries until the file is exactly `cap` bytes long, each
+/// record no larger than `MAX_SESSION_ENTRY_BYTES`.
+fn pad_to_file_cap(path: &str, mut parent: String, cap: usize) {
     use std::io::Write;
     let mut file = fs::OpenOptions::new()
         .append(true)
@@ -65,8 +71,8 @@ fn pad_to_file_cap(path: &str, mut parent: String) {
         .expect("open for append");
     let mut size = fs::metadata(path).expect("stat").len() as usize;
     let mut number = 0u32;
-    while size < MAX_SESSION_FILE_BYTES {
-        let remaining = MAX_SESSION_FILE_BYTES - size;
+    while size < cap {
+        let remaining = cap - size;
         // A full record is MAX_SESSION_ENTRY_BYTES plus its newline. Leave at
         // least 4096 bytes for the last record so it can hold its fields.
         let length = if remaining > MAX_SESSION_ENTRY_BYTES + 1 + 4096 {
@@ -84,30 +90,49 @@ fn pad_to_file_cap(path: &str, mut parent: String) {
         size += length;
     }
     file.sync_all().expect("sync");
-    assert_eq!(
-        fs::metadata(path).expect("stat").len(),
-        MAX_SESSION_FILE_BYTES as u64
-    );
+    assert_eq!(fs::metadata(path).expect("stat").len(), cap as u64);
 }
 
 #[test]
 fn a_file_of_exactly_the_cap_is_read_and_one_over_it_is_not_repaired() {
     let temp = TempDir::new();
     let (path, last) = closed_session(&temp);
-    pad_to_file_cap(&path, last);
-    let messages = Store::read_transcript(&path).expect("a file at the cap is read");
-    assert_eq!(messages.len(), 1);
-    assert_eq!(messages[0].text(), "hello");
+    pad_to_file_cap(&path, last, TEST_FILE_CAP);
+    with_session_file_cap_for_test(TEST_FILE_CAP, || {
+        let messages = Store::read_transcript(&path).expect("a file at the cap is read");
+        assert_eq!(messages.len(), 1);
+        assert_eq!(messages[0].text(), "hello");
 
-    // An unterminated final record past the cap. Open repair would drop it
-    // and leave a file at the cap; the size check rejects the file first.
-    open_repair::append_raw(&path, br#"{"type":"cus"#);
-    let size = fs::metadata(&path).expect("stat").len();
-    let error = Store::open(&path).map(|_| ()).expect_err("over the cap");
-    assert_eq!(error.kind(), PiErrorKind::FileTooLarge, "{error}");
-    let error = Store::read_transcript(&path).expect_err("over the cap");
-    assert_eq!(error.kind(), PiErrorKind::FileTooLarge, "{error}");
-    assert_eq!(fs::metadata(&path).expect("stat").len(), size);
+        // An unterminated final record past the cap. Open repair would drop
+        // it and leave a file at the cap; the size check rejects the file
+        // first and names the cap it enforced.
+        open_repair::append_raw(&path, br#"{"type":"cus"#);
+        let size = fs::metadata(&path).expect("stat").len();
+        let error = Store::open(&path).map(|_| ()).expect_err("over the cap");
+        assert_eq!(error.kind(), PiErrorKind::FileTooLarge, "{error}");
+        assert!(
+            error.to_string().contains(&TEST_FILE_CAP.to_string()),
+            "{error}"
+        );
+        let error = Store::read_transcript(&path).expect_err("over the cap");
+        assert_eq!(error.kind(), PiErrorKind::FileTooLarge, "{error}");
+        assert_eq!(fs::metadata(&path).expect("stat").len(), size);
+    });
+}
+
+/// Outside `with_session_file_cap_for_test` the check enforces the real
+/// 256 MiB cap: the same over-cap file of the test above opens.
+#[test]
+fn the_test_cap_applies_only_inside_its_scope() {
+    let temp = TempDir::new();
+    let (path, last) = closed_session(&temp);
+    pad_to_file_cap(&path, last, TEST_FILE_CAP);
+    with_session_file_cap_for_test(TEST_FILE_CAP / 2, || {
+        let error = Store::read_transcript(&path).expect_err("over the lowered cap");
+        assert_eq!(error.kind(), PiErrorKind::FileTooLarge, "{error}");
+    });
+    let messages = Store::read_transcript(&path).expect("under the real cap");
+    assert_eq!(messages.len(), 1);
 }
 
 #[test]

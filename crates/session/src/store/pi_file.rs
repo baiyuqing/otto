@@ -148,13 +148,44 @@ pub(crate) fn reject_oversized_session_file(file: &dyn JournalFile) -> Result<()
     let metadata = file
         .metadata()
         .map_err(|error| PiError::other(format!("stat session file: {error}")))?;
-    if metadata.len() > MAX_SESSION_FILE_BYTES as u64 {
-        return Err(PiError::size(
-            PiErrorKind::FileTooLarge,
-            MAX_SESSION_FILE_BYTES,
-        ));
+    let cap = session_file_cap();
+    if metadata.len() > cap as u64 {
+        return Err(PiError::size(PiErrorKind::FileTooLarge, cap));
     }
     Ok(())
+}
+
+/// The cap [`reject_oversized_session_file`] enforces: always
+/// [`MAX_SESSION_FILE_BYTES`] outside this crate's unit tests. A unit test
+/// lowers it on its own thread with [`with_session_file_cap_for_test`], so
+/// the boundary is tested on a 64 KiB file instead of a 256 MiB one.
+fn session_file_cap() -> usize {
+    #[cfg(test)]
+    if let Some(cap) = SESSION_FILE_CAP_FOR_TEST.get() {
+        return cap;
+    }
+    MAX_SESSION_FILE_BYTES
+}
+
+#[cfg(test)]
+thread_local! {
+    static SESSION_FILE_CAP_FOR_TEST: std::cell::Cell<Option<usize>> =
+        const { std::cell::Cell::new(None) };
+}
+
+/// Runs `body` with [`reject_oversized_session_file`] enforcing `cap` on the
+/// calling thread, and restores the real cap afterwards, also on panic.
+#[cfg(test)]
+pub(crate) fn with_session_file_cap_for_test<T>(cap: usize, body: impl FnOnce() -> T) -> T {
+    struct Restore;
+    impl Drop for Restore {
+        fn drop(&mut self) {
+            SESSION_FILE_CAP_FOR_TEST.set(None);
+        }
+    }
+    SESSION_FILE_CAP_FOR_TEST.set(Some(cap));
+    let _restore = Restore;
+    body()
 }
 
 /// Where the final record starts, whether the file lacks a trailing newline,

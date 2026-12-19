@@ -475,3 +475,6 @@ mod tests {
         assert!(initialize(dir.path(), "").is_err());
     }
 }
+
+#[cfg(test)]
+mod marker_tests;

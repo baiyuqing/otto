@@ -659,6 +659,8 @@ impl Lease {
 #[cfg(test)]
 mod event_segment_tests;
 #[cfg(test)]
+mod identity_tests;
+#[cfg(test)]
 mod move_aside_tests;
 #[cfg(test)]
 mod same_host_tests;

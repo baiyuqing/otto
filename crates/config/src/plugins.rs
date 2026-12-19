@@ -96,6 +96,84 @@ mod tests {
         assert!(!serde_json::to_string(&without).unwrap().contains("memory"));
         assert!(serde_json::to_string(&with).unwrap().contains("\"memory\""));
     }
+    fn hook(program: &str) -> Hook {
+        Hook {
+            command: vec![program.into()],
+            ..Default::default()
+        }
+    }
+    #[test]
+    fn hooks_entries_name_every_event_in_declaration_order() {
+        let hooks = Hooks {
+            before_tool: vec![hook("check")],
+            session_end: vec![hook("a"), hook("b")],
+            ..Default::default()
+        };
+        let entries: Vec<(&str, usize)> = hooks
+            .entries()
+            .iter()
+            .map(|(name, list)| (*name, list.len()))
+            .collect();
+        assert_eq!(
+            entries,
+            [
+                ("session_start", 0),
+                ("before_prompt", 0),
+                ("before_provider_call", 0),
+                ("after_provider_call", 0),
+                ("before_tool", 1),
+                ("after_tool", 0),
+                ("before_compaction", 0),
+                ("after_compaction", 0),
+                ("turn_end", 0),
+                ("session_end", 2),
+            ]
+        );
+        assert_eq!(hooks.entries()[4].1, [hook("check")]);
+    }
+    #[test]
+    fn hooks_table_is_serialized_only_when_a_hook_is_configured() {
+        assert!(Hooks::default().is_default());
+        let empty = toml::to_string(&File::default()).unwrap();
+        assert!(!empty.contains("hooks"), "{empty}");
+        let file = parse("[[hooks.turn_end]]\ncommand=['notify']\n").unwrap();
+        assert!(!file.hooks.is_default());
+        let text = toml::to_string(&file).unwrap();
+        assert!(text.contains("[[hooks.turn_end]]"), "{text}");
+        assert_eq!(parse(&text).unwrap().hooks, file.hooks);
+    }
+    #[test]
+    fn components_report_executables_and_default_state() {
+        let empty = Components::default();
+        assert!(empty.is_default());
+        assert!(!empty.has_executables());
+        let versioned = Components {
+            version: 1,
+            ..Default::default()
+        };
+        assert!(!versioned.is_default());
+        let only_hook = Components {
+            hooks: Hooks {
+                before_prompt: vec![hook("x")],
+                ..Default::default()
+            },
+            ..Default::default()
+        };
+        assert!(only_hook.has_executables());
+        assert!(!only_hook.is_default());
+        let only_tool = Components {
+            tools: vec![Tool {
+                name: "t".into(),
+                description: "d".into(),
+                input_schema: serde_json::json!({"type": "object"}),
+                command: vec!["run".into()],
+                lua: None,
+                timeout: String::new(),
+            }],
+            ..Default::default()
+        };
+        assert!(only_tool.has_executables());
+    }
     #[test]
     fn credential_names_are_explicit_and_deduplicated() {
         let file=parse("[plugins.bindings.'example:tools'.env]\nA='${TOKEN}'\nB='${TOKEN:-fallback}'\nC='literal'\n[plugins.bindings.'example:remote'.headers]\nX='${REMOTE_KEY}'").unwrap();

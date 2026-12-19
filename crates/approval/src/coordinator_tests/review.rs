@@ -391,3 +391,71 @@ async fn unregister_reviewer_removes_only_the_still_registered_provider() {
     assert!(state.providers.is_empty());
     assert!(state.contexts.is_empty());
 }
+#[test]
+fn activity_lists_a_queued_review_as_reviewing_and_not_for_a_person() {
+    let (service, _) = configured(ReviewOutcome::Allow);
+    let request = service.create(proposal("activity-review")).unwrap();
+    let activity = service
+        .activity_snapshot(&scope().workspace, Some(&scope().session_id))
+        .unwrap();
+    assert!(activity.requests.is_empty());
+    assert_eq!(activity.reviewing, vec![request]);
+    assert!(activity.recent_decisions.is_empty());
+    assert_eq!(activity.counts.human_pending, 0);
+    assert_eq!(activity.counts.reviewing, 1);
+    assert_eq!(activity.counts.application_failed, 0);
+}
+
+/// Switches the session to MANUAL and cancels the waiter while it assesses.
+struct ManualDuringReview {
+    service: std::sync::OnceLock<Arc<Service>>,
+    cancel: CancellationToken,
+}
+#[async_trait::async_trait]
+impl ReviewProvider for ManualDuringReview {
+    async fn assess(
+        &self,
+        _: &Request,
+        _: &ReviewContext,
+        _: &CancellationToken,
+    ) -> std::result::Result<ReviewAssessment, String> {
+        let service = self.service.get().expect("service is set before the wait");
+        service.set_mode(&scope(), ApprovalMode::Manual).unwrap();
+        self.cancel.cancel();
+        std::future::pending().await
+    }
+}
+
+#[tokio::test]
+async fn cancellation_during_review_withdraws_a_request_that_became_a_human_question() {
+    let service = Arc::new(Service::in_memory().unwrap());
+    let cancel = CancellationToken::new();
+    let provider = Arc::new(ManualDuringReview {
+        service: std::sync::OnceLock::new(),
+        cancel: cancel.clone(),
+    });
+    assert!(provider.service.set(service.clone()).is_ok());
+    service
+        .register_reviewer(&scope().workspace, &scope().session_id, provider)
+        .unwrap();
+    let mut context = ReviewContext {
+        trusted_user_messages: vec!["Run the exact fixture command.".into()],
+        instructions: vec!["Keep targets bounded.".into()],
+        policy_digest: "instructions-v1".into(),
+        ..Default::default()
+    };
+    context.refresh_digest();
+    service
+        .set_review_context(&scope().workspace, &scope().session_id, context)
+        .unwrap();
+    let request = service.create(proposal("cancel-during-review")).unwrap();
+    assert!(!request.is_human_pending());
+    let finished = tokio::time::timeout(
+        std::time::Duration::from_secs(10),
+        service.wait_actionable(&request.id, &request.scope, &cancel),
+    )
+    .await
+    .unwrap()
+    .unwrap();
+    assert_eq!(finished.state, State::Withdrawn);
+}

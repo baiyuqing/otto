@@ -670,3 +670,7 @@ mod tests {
         assert_eq!(std::fs::read(&to).expect("destination kept"), b"existing\n");
     }
 }
+
+#[cfg(test)]
+#[path = "posix/lower_half_tests.rs"]
+mod lower_half_tests;

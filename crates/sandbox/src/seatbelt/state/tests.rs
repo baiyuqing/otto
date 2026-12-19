@@ -3,14 +3,14 @@ use std::os::unix::fs::PermissionsExt as _;
 use std::path::Path;
 
 /// A temporary base directory plus its canonical text.
-fn temp_base() -> (tempfile::TempDir, String) {
+pub(super) fn temp_base() -> (tempfile::TempDir, String) {
     let directory = tempfile::TempDir::new().expect("temp dir");
     let canonical = std::fs::canonicalize(directory.path()).expect("canonical temp dir");
     let text = canonical.to_str().expect("utf-8 temp dir").to_string();
     (directory, text)
 }
 
-fn make_directory(path: &str, mode: u32) -> String {
+pub(super) fn make_directory(path: &str, mode: u32) -> String {
     std::fs::create_dir(path).expect("create directory");
     std::fs::set_permissions(path, std::fs::Permissions::from_mode(mode))
         .expect("set directory mode");
@@ -21,7 +21,7 @@ fn make_directory(path: &str, mode: u32) -> String {
         .to_string()
 }
 
-fn make_file(path: &str, mode: u32) -> String {
+pub(super) fn make_file(path: &str, mode: u32) -> String {
     std::fs::create_dir_all(profile::dir(path)).expect("create parent");
     std::fs::write(path, b"fixture").expect("write fixture");
     std::fs::set_permissions(path, std::fs::Permissions::from_mode(mode)).expect("set file mode");
@@ -32,15 +32,15 @@ fn make_file(path: &str, mode: u32) -> String {
         .to_string()
 }
 
-fn symlink(target: &str, link: &str) {
+pub(super) fn symlink(target: &str, link: &str) {
     std::os::unix::fs::symlink(target, link).expect("create symlink");
 }
 
-fn chmod(path: &str, mode: u32) {
+pub(super) fn chmod(path: &str, mode: u32) {
     let _ = std::fs::set_permissions(path, std::fs::Permissions::from_mode(mode));
 }
 
-fn text(path: &Path) -> String {
+pub(super) fn text(path: &Path) -> String {
     path.to_str().expect("utf-8 path").to_string()
 }
 
@@ -60,7 +60,7 @@ fn assert_entry(path: &str, directory: bool, mode: u32) {
     assert_eq!(info.uid(), nix::unistd::Uid::effective().as_raw());
 }
 
-fn assert_no_leaves(cache: &str) {
+pub(super) fn assert_no_leaves(cache: &str) {
     let leaves: Vec<_> = std::fs::read_dir(cache)
         .expect("read cache base")
         .filter_map(Result::ok)
@@ -71,7 +71,10 @@ fn assert_no_leaves(cache: &str) {
 }
 
 /// Runs `hook` on the named event kind, at most once.
-fn once_on(kind: EventKind, hook: impl Fn(&Event) + Send + Sync + 'static) -> Arc<EventHook> {
+pub(super) fn once_on(
+    kind: EventKind,
+    hook: impl Fn(&Event) + Send + Sync + 'static,
+) -> Arc<EventHook> {
     let fired = Mutex::new(false);
     Arc::new(move |event: &Event| {
         if event.kind != kind {
@@ -716,7 +719,7 @@ fn close_returns_a_stable_bounded_path_free_error() {
 }
 
 /// A look-alike tree with fresh inodes.
-fn make_replacement_tree(root: &str, external_profile: Option<&str>) {
+pub(super) fn make_replacement_tree(root: &str, external_profile: Option<&str>) {
     std::fs::create_dir(root).expect("create replacement root");
     chmod(root, 0o700);
     for name in CHILD_NAMES {
@@ -732,4 +735,27 @@ fn make_replacement_tree(root: &str, external_profile: Option<&str>) {
             chmod(&path, 0o600);
         }
     }
+}
+
+/// Both `Debug` forms are fixed text: `Operations` reports only whether an
+/// event hook is installed, and `State` reports no field, so neither can
+/// print the randomised leaf name or a host path.
+#[test]
+fn debug_output_is_fixed_and_path_free() {
+    assert_eq!(
+        format!("{:?}", Operations::default()),
+        "Operations { event: false, .. }"
+    );
+    let hooked = Operations {
+        event: Some(Arc::new(|_: &Event| {})),
+        ..Operations::default()
+    };
+    assert_eq!(format!("{hooked:?}"), "Operations { event: true, .. }");
+
+    let (_base, base) = temp_base();
+    let workspace = make_directory(&profile::join(&base, "workspace"), 0o700);
+    let cache = make_directory(&profile::join(&base, "user-cache"), 0o700);
+    let state = create(&workspace, &cache).expect("create state");
+    assert_eq!(format!("{state:?}"), "State { .. }");
+    state.close().expect("close state");
 }

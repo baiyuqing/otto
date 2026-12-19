@@ -143,3 +143,6 @@ pub(super) fn base(path: &str) -> String {
         None => path.to_string(),
     }
 }
+
+#[cfg(test)]
+mod tests;

@@ -322,3 +322,6 @@ fn remove_state_entry(
 pub(super) fn valid_state_entry_name(name: &str) -> bool {
     !name.is_empty() && name != "." && name != ".." && !name.contains('/')
 }
+
+#[cfg(test)]
+mod tests;

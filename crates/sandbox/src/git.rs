@@ -75,3 +75,6 @@ pub async fn run_git(
     }
     Some(String::from_utf8_lossy(&out.bytes).into_owned())
 }
+
+#[cfg(test)]
+mod tests;

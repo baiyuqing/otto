@@ -277,4 +277,115 @@ mod tests {
         };
         assert_eq!(bogus.summary(), "bash disabled · sandbox unavailable");
     }
+
+    #[test]
+    fn modes_and_networks_have_their_wire_strings() {
+        for (mode, text) in [
+            (SandboxMode::Seatbelt, "seatbelt"),
+            (SandboxMode::Off, "off"),
+            (SandboxMode::Unavailable, "unavailable"),
+        ] {
+            assert_eq!(mode.as_str(), text);
+        }
+        for (network, text) in [
+            (SandboxNetwork::Allowed, "allowed"),
+            (SandboxNetwork::Denied, "denied"),
+            (SandboxNetwork::Unconfined, "unconfined"),
+        ] {
+            assert_eq!(network.as_str(), text);
+        }
+    }
+
+    #[test]
+    fn every_unavailable_reason_keeps_its_name() {
+        use crate::UnavailableReason as Native;
+        for native in [
+            Native::UnsupportedPlatform,
+            Native::SeatbeltMissing,
+            Native::SelfTestFailed,
+            Native::RuntimeFailure,
+            Native::InvalidShell,
+            Native::EnvironmentRejected,
+            Native::PolicyUnsupported,
+        ] {
+            assert_eq!(SandboxReason::from(native).as_str(), native.as_str());
+        }
+    }
+
+    #[test]
+    fn the_reload_summary_adds_the_cleanup_warning_only_when_flagged() {
+        let mut info = SandboxInfo {
+            mode: SandboxMode::Seatbelt,
+            network: SandboxNetwork::Denied,
+            bash_available: true,
+            ..Default::default()
+        };
+        assert_eq!(
+            info.reload_summary(),
+            "seatbelt · workspace-write · network denied"
+        );
+        info.retired_cleanup_failed = true;
+        assert_eq!(
+            info.reload_summary(),
+            "seatbelt · workspace-write · network denied · new policy active; \
+             warning: previous sandbox cleanup failed"
+        );
+    }
+
+    #[test]
+    fn the_bash_boundary_describes_each_state() {
+        let seatbelt = |network, excluded_commands| SandboxInfo {
+            mode: SandboxMode::Seatbelt,
+            network,
+            bash_available: true,
+            excluded_commands,
+            ..Default::default()
+        };
+        for network in [SandboxNetwork::Allowed, SandboxNetwork::Denied] {
+            assert_eq!(
+                seatbelt(network, None).bash_boundary(),
+                format!(
+                    "{SEATBELT_FILESYSTEM}\nCommands matching active excluded_commands rules run \
+                     outside Seatbelt."
+                )
+            );
+        }
+        assert_eq!(
+            seatbelt(SandboxNetwork::Denied, Some(Vec::new())).bash_boundary(),
+            format!("{SEATBELT_FILESYSTEM}\nExcluded commands: none.")
+        );
+        assert_eq!(
+            seatbelt(
+                SandboxNetwork::Allowed,
+                Some(vec!["git push".into(), "say \"hi\"".into()])
+            )
+            .bash_boundary(),
+            format!(
+                "{SEATBELT_FILESYSTEM}\nRun outside Seatbelt when matched:\n  \"git push\"\n  \
+                 \"say \\\"hi\\\"\""
+            )
+        );
+
+        let off = SandboxInfo {
+            mode: SandboxMode::Off,
+            network: SandboxNetwork::Unconfined,
+            bash_available: true,
+            ..Default::default()
+        };
+        assert_eq!(
+            off.bash_boundary(),
+            "Bash runs as your user; Otto does not restrict its filesystem or network access."
+        );
+        let no_bash = "No Bash commands can run; file tools have their own workspace boundary.";
+        assert_eq!(
+            SandboxInfo::unavailable(SandboxReason::SeatbeltMissing).bash_boundary(),
+            no_bash
+        );
+        // A Seatbelt state whose bash never came up offers no boundary.
+        let disabled = SandboxInfo {
+            bash_available: false,
+            ..seatbelt(SandboxNetwork::Allowed, None)
+        };
+        assert_eq!(disabled.bash_boundary(), no_bash);
+    }
 }

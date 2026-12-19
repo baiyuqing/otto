@@ -230,6 +230,13 @@ mod tests {
         assert!(denylist.covers(&link.join("key")));
         assert!(!denylist.covers(&home.join("vault-public/readme")));
         assert_eq!(denylist.entries().len(), BUILT_IN_DENY_PATHS.len() + 2);
+        assert_eq!(
+            denylist.deny_read_paths(),
+            [
+                "~/vault".to_string(),
+                link.to_str().expect("utf-8 link").to_string()
+            ]
+        );
         assert_eq!(denylist.expand_entry("relative"), None);
         assert_eq!(denylist.expand_entry("~/vault"), Some(home.join("vault")));
     }

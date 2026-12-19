@@ -70,3 +70,43 @@ fn scopes_permit_only_their_paths() {
     assert!(!owned.permits("crates/a.rs"));
     assert!(!WriteScope::Paths(Vec::new()).permits("docs/a.md"));
 }
+
+#[test]
+fn parse_rejects_unicode_line_and_paragraph_separators() {
+    for text in ["docs/\u{2028}x", "docs/\u{2029}x", "docs/\u{7f}x"] {
+        assert_eq!(
+            WritePattern::parse(text).unwrap_err().reason,
+            "the pattern contains a control character",
+            "{text:?}"
+        );
+    }
+}
+
+#[test]
+fn the_workspace_root_is_named_by_the_empty_path_and_a_dot() {
+    let any = pattern("**");
+    assert!(any.matches(""));
+    assert!(any.matches("."));
+    assert!(!pattern("docs/**").matches("."));
+}
+
+#[test]
+fn an_unclean_path_never_matches() {
+    let docs = pattern("docs/**");
+    for path in [
+        "docs//a.md",
+        "docs/",
+        "docs/./a.md",
+        "./docs/a.md",
+        "docs/a/..",
+    ] {
+        assert!(!docs.matches(path), "{path:?}");
+    }
+    assert!(!pattern("**").matches("a//b"));
+}
+
+#[test]
+fn a_pattern_displays_as_written() {
+    assert_eq!(pattern("crates/*/src/**").to_string(), "crates/*/src/**");
+    assert_eq!(format!("<{}>", pattern("README.md")), "<README.md>");
+}

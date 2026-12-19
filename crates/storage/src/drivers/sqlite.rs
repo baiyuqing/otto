@@ -351,3 +351,7 @@ mod tests {
         }
     }
 }
+#[cfg(test)]
+mod connection_tests;
+#[cfg(test)]
+mod open_tests;

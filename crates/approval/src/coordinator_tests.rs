@@ -98,3 +98,6 @@ fn configured(outcome: ReviewOutcome) -> (Service, Arc<Fixed>) {
 mod authority;
 mod content;
 mod review;
+mod review_gap_tests;
+mod routing_tests;
+mod settings_tests;

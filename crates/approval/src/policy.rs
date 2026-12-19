@@ -70,3 +70,6 @@ pub(super) fn constrained(mut assessment: ReviewAssessment, request: &Request) -
     }
     assessment
 }
+
+#[cfg(test)]
+mod tests;

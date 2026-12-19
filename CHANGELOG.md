@@ -10,7 +10,9 @@ See the [user manual](docs/user-manual.md) for current behavior and the
   [HTTP API](docs/manual/http-api.md) now removes a provider's last model
   written as a dotted key (`models."m" = {}` under `[providers.x]`); it used
   to be refused and leave the file unchanged. A configuration edit of a
-  dotted key with a quoted part that contains `=` is no longer refused.
+  dotted key with a quoted part that contains `=` is no longer refused, and a
+  `default_model` ID that contains the DEL character (U+007F) is written as
+  `\x7f` instead of being refused.
 - The [local TUI](docs/manual/interactive-use.md) shows code blocks with a
   dimmed language label and a two-column indent instead of `──` rule lines,
   and long code lines wrap at any column without dropping characters. Code

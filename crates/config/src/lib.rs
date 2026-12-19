@@ -256,7 +256,7 @@ fn go_quote(value: &str) -> String {
             '\n' => out.push_str("\\n"),
             '\t' => out.push_str("\\t"),
             '\r' => out.push_str("\\r"),
-            c if (c as u32) < 0x20 => out.push_str(&format!("\\x{:02x}", c as u32)),
+            c if c.is_ascii_control() => out.push_str(&format!("\\x{:02x}", c as u32)),
             c => out.push(c),
         }
     }
@@ -277,6 +277,7 @@ mod tests {
             ("p/a b", "default_model = \"p/a b\"\n"),
             ("p/a\u{1}b", "default_model = \"p/a\\x01b\"\n"),
             ("p/a\u{1f}b", "default_model = \"p/a\\x1fb\"\n"),
+            ("p/a\u{7f}b", "default_model = \"p/a\\x7fb\"\n"),
             ("p/a\tb", "default_model = \"p/a\\tb\"\n"),
         ] {
             let text = set_default_model("", model).unwrap();

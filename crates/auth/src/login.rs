@@ -516,4 +516,143 @@ mod tests {
             "state mismatch on callback"
         );
     }
+
+    /// `login` runs the flow against the production authorize URL and the
+    /// fixed `LOOPBACK_PORTS`. The opener fails, so no request leaves the
+    /// machine and the result is `OpenFailed`. When another process holds
+    /// both ports the flow stops earlier with `NoLoopbackPort` and the opener
+    /// is not called.
+    #[tokio::test]
+    async fn login_uses_the_production_authorize_url_and_the_fixed_ports() {
+        let seen = std::sync::Arc::new(std::sync::Mutex::new(None::<String>));
+        let recorder = std::sync::Arc::clone(&seen);
+        let open: Box<Opener<'static>> = Box::new(move |url: &str| {
+            *recorder.lock().unwrap() = Some(url.to_owned());
+            Err("no browser in tests".to_owned())
+        });
+        let result = login(&CancellationToken::new(), open.as_ref()).await;
+        let seen = seen.lock().unwrap().clone();
+        match result {
+            Err(LoginError::OpenFailed) => {
+                let authorize = reqwest::Url::parse(&seen.expect("the opener was called")).unwrap();
+                assert_eq!(
+                    authorize.as_str().split('?').next(),
+                    Some(oauth::AUTHORIZE_URL)
+                );
+                let redirect = authorize
+                    .query_pairs()
+                    .find(|(key, _)| key == "redirect_uri")
+                    .map(|(_, value)| value.into_owned())
+                    .unwrap();
+                let allowed: Vec<String> = oauth::LOOPBACK_PORTS
+                    .iter()
+                    .map(|port| format!("http://localhost:{port}/auth/callback"))
+                    .collect();
+                assert!(allowed.contains(&redirect), "{redirect}");
+            }
+            Err(LoginError::NoLoopbackPort) => assert_eq!(seen, None),
+            other => panic!("unexpected login result: {:?}", other.map(|_| ())),
+        }
+    }
+
+    /// Starts `serve_callback` for `state` on an ephemeral loopback port.
+    async fn spawn_callback_server(
+        state: &'static str,
+    ) -> (u16, tokio::task::JoinHandle<Result<String, LoginError>>) {
+        let (listener, port) = oauth::listen_loopback(&[0]).await.unwrap();
+        let task = tokio::spawn(async move { serve_callback(&listener, state).await });
+        (port, task)
+    }
+
+    /// Writes `parts` on one connection with a pause before each later part,
+    /// so the listener has read every earlier byte before the next part
+    /// arrives, then reads the response until the listener closes.
+    async fn send_in_parts(port: u16, parts: &[&[u8]]) -> String {
+        let mut stream = tokio::net::TcpStream::connect(("127.0.0.1", port))
+            .await
+            .unwrap();
+        for (index, part) in parts.iter().enumerate() {
+            if index > 0 {
+                tokio::time::sleep(std::time::Duration::from_millis(200)).await;
+            }
+            stream.write_all(part).await.unwrap();
+        }
+        let mut response = Vec::new();
+        tokio::time::timeout(
+            std::time::Duration::from_secs(5),
+            stream.read_to_end(&mut response),
+        )
+        .await
+        .expect("the listener answers within 5 s")
+        .unwrap();
+        String::from_utf8(response).unwrap()
+    }
+
+    /// The exact response `write_browser_message` produces.
+    fn browser_response(status: u16, message: &str) -> String {
+        let body = format!("<!doctype html><html><body><p>{message}</p></body></html>");
+        format!(
+            "HTTP/1.1 {status} \r\nContent-Type: text/html; charset=utf-8\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
+            body.len()
+        )
+    }
+
+    /// A request line of `length` bytes for the callback path, padded with
+    /// an extra query parameter, without the terminating CRLF.
+    fn padded_callback_line(code: &str, state: &str, length: usize) -> String {
+        let prefix = format!("GET /auth/callback?code={code}&state={state}&padding=");
+        let suffix = " HTTP/1.1";
+        let padding = length - prefix.len() - suffix.len();
+        format!("{prefix}{}{suffix}", "a".repeat(padding))
+    }
+
+    /// A head that holds exactly `MAX_REQUEST_HEAD_BYTES` (8 KiB) bytes
+    /// without a CRLF does not exceed the limit, so the listener keeps
+    /// reading and accepts the request line once its CRLF arrives.
+    #[tokio::test]
+    async fn a_request_line_of_exactly_the_head_limit_is_accepted() {
+        assert_eq!(MAX_REQUEST_HEAD_BYTES, 8192);
+        let (port, task) = spawn_callback_server("the-state").await;
+        let line = padded_callback_line("the-code", "the-state", MAX_REQUEST_HEAD_BYTES);
+        assert_eq!(line.len(), 8192);
+        let response = send_in_parts(port, &[line.as_bytes(), b"\r\n\r\n"]).await;
+        assert_eq!(
+            response,
+            browser_response(
+                200,
+                "Signed in to ChatGPT. You can close this tab and return to Otto."
+            )
+        );
+        assert_eq!(task.await.unwrap(), Ok("the-code".to_owned()));
+    }
+
+    /// A head that grows past 8 KiB without a CRLF is answered with 400 at
+    /// once, even though the connection stays open, and the listener keeps
+    /// waiting for the real callback. The head goes from 8191 to 8193 bytes,
+    /// so it is never exactly 8192 bytes long.
+    #[tokio::test]
+    async fn a_head_over_the_limit_is_answered_with_400_and_the_flow_continues() {
+        let (port, task) = spawn_callback_server("the-state").await;
+        let line = padded_callback_line("the-code", "the-state", MAX_REQUEST_HEAD_BYTES - 1);
+        let response = send_in_parts(port, &[line.as_bytes(), b"aa"]).await;
+        assert_eq!(
+            response,
+            browser_response(400, "Sign-in failed. You can close this tab.")
+        );
+        assert!(!task.is_finished());
+
+        let response = send_in_parts(
+            port,
+            &[b"GET /auth/callback?code=code-2&state=the-state HTTP/1.1\r\n\r\n"],
+        )
+        .await;
+        assert_eq!(
+            response,
+            browser_response(
+                200,
+                "Signed in to ChatGPT. You can close this tab and return to Otto."
+            )
+        );
+        assert_eq!(task.await.unwrap(), Ok("code-2".to_owned()));
+    }
 }

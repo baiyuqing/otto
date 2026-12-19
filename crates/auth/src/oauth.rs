@@ -294,4 +294,77 @@ mod tests {
         drop(occupied);
         assert!(listen_loopback(&[]).await.is_err());
     }
+
+    /// A JSON token response padded with trailing whitespace to exactly
+    /// `length` bytes.
+    fn padded_token_body(length: usize) -> String {
+        let mut body =
+            r#"{"access_token":"access-padded","refresh_token":"refresh-padded"}"#.to_owned();
+        body.push_str(&" ".repeat(length - body.len()));
+        body
+    }
+
+    /// The response body limit is `MAX_CREDENTIAL_FILE_BYTES` inclusive: a
+    /// body of exactly that size is parsed, one byte more is rejected.
+    #[tokio::test]
+    async fn post_token_accepts_a_body_of_exactly_the_limit_and_rejects_one_byte_more() {
+        use otto_faults::http::{self as testserver, json_response};
+        let limit = crate::MAX_CREDENTIAL_FILE_BYTES;
+        let client = http_client().unwrap();
+
+        let at_limit = padded_token_body(limit);
+        let server = testserver::spawn(move |_| json_response(&at_limit)).await;
+        let token = post_token(&client, &server.url, &[("grant_type", "refresh_token")])
+            .await
+            .unwrap();
+        assert_eq!(
+            token,
+            Token {
+                access_token: "access-padded".to_owned(),
+                refresh_token: "refresh-padded".to_owned(),
+                id_token: String::new(),
+                expiry: crate::go_time::zero(),
+            }
+        );
+
+        let over_limit = padded_token_body(limit + 1);
+        let server = testserver::spawn(move |_| json_response(&over_limit)).await;
+        assert_eq!(
+            post_token(&client, &server.url, &[("grant_type", "refresh_token")]).await,
+            Err(())
+        );
+        assert_eq!(server.count(), 1);
+    }
+
+    /// Only a positive `expires_in` sets an expiry. Zero and negative values
+    /// leave the zero time ("never expires"), as `golang.org/x/oauth2` does
+    /// (`if secs > 0`); a positive value is added to the current time.
+    #[tokio::test]
+    async fn post_token_sets_an_expiry_only_for_a_positive_expires_in() {
+        use otto_faults::http::{self as testserver, json_response};
+        let client = http_client().unwrap();
+        for expires_in in [0i64, -30] {
+            let body = format!(r#"{{"access_token":"access-a","expires_in":{expires_in}}}"#);
+            let server = testserver::spawn(move |_| json_response(&body)).await;
+            let token = post_token(&client, &server.url, &[]).await.unwrap();
+            assert_eq!(
+                token.expiry,
+                crate::go_time::zero(),
+                "expires_in {expires_in}"
+            );
+        }
+
+        let server =
+            testserver::spawn(|_| json_response(r#"{"access_token":"access-a","expires_in":1}"#))
+                .await;
+        let before = Utc::now().fixed_offset();
+        let token = post_token(&client, &server.url, &[]).await.unwrap();
+        let after = Utc::now().fixed_offset();
+        let one_second = chrono::TimeDelta::seconds(1);
+        assert!(
+            token.expiry >= before + one_second && token.expiry <= after + one_second,
+            "{}",
+            crate::go_time::format(&token.expiry)
+        );
+    }
 }

@@ -293,3 +293,6 @@ impl BashTool {
         None
     }
 }
+
+#[cfg(test)]
+mod tests;

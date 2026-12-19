@@ -99,3 +99,7 @@ pub(crate) fn pending_basis_changed(expected: &Request, next: &Request) -> bool 
                 )
             })
 }
+
+#[cfg(test)]
+#[path = "repository_tests.rs"]
+mod tests;

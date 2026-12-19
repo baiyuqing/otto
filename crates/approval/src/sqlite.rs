@@ -658,4 +658,8 @@ pub(crate) use crate::codec::decode_persisted;
 use crate::codec::merge_persisted;
 
 #[cfg(test)]
+mod commit_tests;
+#[cfg(test)]
+mod store_tests;
+#[cfg(test)]
 mod tests;

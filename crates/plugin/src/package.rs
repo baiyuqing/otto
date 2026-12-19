@@ -366,3 +366,6 @@ pub fn discover(path: &Path) -> Result<Package, String> {
     package.skills.sort();
     Ok(package)
 }
+
+#[cfg(test)]
+mod tests;

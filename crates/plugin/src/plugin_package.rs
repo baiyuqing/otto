@@ -97,3 +97,6 @@ impl Drop for Fixture {
         let _ = crate::thaw(self.home.path());
     }
 }
+
+#[cfg(test)]
+mod tests;

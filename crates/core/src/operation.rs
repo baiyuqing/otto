@@ -76,4 +76,42 @@ mod tests {
             Some(OperationStopReason::UserCancellation)
         );
     }
+
+    #[test]
+    fn cancellation_token_control_returns_the_token_itself() {
+        let token = CancellationToken::new();
+        let control: &dyn OperationControl = &token;
+        assert_eq!(control.admission_stop_reason(), None);
+        token.cancel();
+        assert!(control.cancellation_token().is_cancelled());
+        assert_eq!(
+            control.admission_stop_reason(),
+            Some(OperationStopReason::UserCancellation)
+        );
+    }
+
+    /// A control that implements only the required methods.
+    struct Stopped(CancellationToken);
+
+    impl OperationControl for Stopped {
+        fn cancellation_token(&self) -> &CancellationToken {
+            &self.0
+        }
+        fn remaining(&self) -> Option<Duration> {
+            Some(Duration::ZERO)
+        }
+        fn stop_reason(&self) -> Option<OperationStopReason> {
+            Some(OperationStopReason::Deadline)
+        }
+    }
+
+    #[test]
+    fn default_admission_check_reports_the_stop_reason() {
+        let control = Stopped(CancellationToken::new());
+        assert_eq!(
+            control.admission_stop_reason(),
+            Some(OperationStopReason::Deadline)
+        );
+        assert!(control.holder().is_none());
+    }
 }

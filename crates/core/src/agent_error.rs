@@ -158,4 +158,59 @@ mod tests {
             "invalid compaction summary: response is empty"
         );
     }
+
+    fn redacted(
+        cancelled: bool,
+        empty_user_text: bool,
+        invalid_compaction_summary: bool,
+    ) -> AgentError {
+        AgentError::Redacted {
+            message: "redacted".into(),
+            cancelled,
+            empty_user_text,
+            invalid_compaction_summary,
+        }
+    }
+
+    /// `(is_cancelled, is_nothing_to_compact, is_empty_user_text,
+    /// is_invalid_compaction_summary)` of an error.
+    fn classes(error: &AgentError) -> (bool, bool, bool, bool) {
+        (
+            error.is_cancelled(),
+            error.is_nothing_to_compact(),
+            error.is_empty_user_text(),
+            error.is_invalid_compaction_summary(),
+        )
+    }
+
+    #[test]
+    fn classification_matches_the_variant_or_the_redacted_flag() {
+        let cases = [
+            (
+                AgentError::Provider(ProviderError::Cancelled),
+                (true, false, false, false),
+            ),
+            (
+                AgentError::Provider(ProviderError::DeadlineExceeded),
+                (false, false, false, false),
+            ),
+            (AgentError::NothingToCompact, (false, true, false, false)),
+            (AgentError::EmptyUserText, (false, false, true, false)),
+            (
+                AgentError::InvalidCompactionSummary("response is empty".into()),
+                (false, false, false, true),
+            ),
+            (redacted(true, false, false), (true, false, false, false)),
+            (redacted(false, true, false), (false, false, true, false)),
+            (redacted(false, false, true), (false, false, false, true)),
+            (redacted(false, false, false), (false, false, false, false)),
+            (
+                AgentError::Other("nothing to compact".into()),
+                (false, false, false, false),
+            ),
+        ];
+        for (error, expected) in cases {
+            assert_eq!(classes(&error), expected, "{error:?}");
+        }
+    }
 }

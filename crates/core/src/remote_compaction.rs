@@ -24,3 +24,7 @@ impl fmt::Debug for RemoteCompaction {
             .finish()
     }
 }
+
+#[cfg(test)]
+#[path = "remote_compaction_tests.rs"]
+mod tests;

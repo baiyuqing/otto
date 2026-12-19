@@ -254,3 +254,7 @@ impl Drop for Observation {
         }
     }
 }
+
+#[cfg(test)]
+#[path = "diagnostics_tests.rs"]
+mod tests;

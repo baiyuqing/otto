@@ -113,3 +113,7 @@ impl Drop for UserPause {
         self.0.end_pause();
     }
 }
+
+#[cfg(test)]
+#[path = "budget_tests.rs"]
+mod tests;

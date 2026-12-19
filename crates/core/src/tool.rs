@@ -274,4 +274,116 @@ mod tests {
         };
         assert_eq!(overridden.persisted_text(), "");
     }
+
+    #[test]
+    fn error_result_carries_the_text_and_no_override() {
+        assert_eq!(
+            ToolResult::error("denied"),
+            ToolResult {
+                content: "denied".into(),
+                persisted: None,
+                is_error: true,
+                outcome_override: None,
+            }
+        );
+    }
+
+    #[test]
+    fn outcome_markers_keep_the_result_and_set_the_documented_outcome() {
+        use EffectCertainty::{NotStarted, Unknown};
+        use OperationDisposition::{Cancelled, DeadlineExceeded, Error};
+        use OperationStopReason::{Deadline, UserCancellation};
+        let base = || ToolResult {
+            content: "partial".into(),
+            persisted: Some(PersistedOverride::turn("stored")),
+            is_error: true,
+            outcome_override: None,
+        };
+        let cases = [
+            (base().not_started(), Error, NotStarted, None),
+            (
+                base().cancelled_not_started(),
+                Cancelled,
+                NotStarted,
+                Some(UserCancellation),
+            ),
+            (
+                base().deadline_not_started(),
+                DeadlineExceeded,
+                NotStarted,
+                Some(Deadline),
+            ),
+            (
+                base().cancelled_unknown(),
+                Cancelled,
+                Unknown,
+                Some(UserCancellation),
+            ),
+            (
+                base().deadline_unknown(),
+                DeadlineExceeded,
+                Unknown,
+                Some(Deadline),
+            ),
+            (base().transport_unknown(), Error, Unknown, None),
+        ];
+        for (result, disposition, effect_certainty, stop_reason) in cases {
+            let outcome = OperationOutcome {
+                disposition,
+                effect_certainty,
+                stop_reason,
+            };
+            outcome.validate().expect("a consistent outcome");
+            assert_eq!(
+                result,
+                ToolResult {
+                    outcome_override: Some(outcome),
+                    ..base()
+                }
+            );
+        }
+    }
+
+    /// Serves no tools; `read` is declared read-only and `put` idempotent.
+    struct Declared;
+
+    #[async_trait::async_trait]
+    impl ToolExecutor for Declared {
+        fn definitions(&self) -> Vec<ToolDefinition> {
+            Vec::new()
+        }
+        fn retry_safety(&self, name: &str) -> crate::model::RetrySafety {
+            match name {
+                "read" => crate::model::RetrySafety::ReadOnly,
+                "put" => crate::model::RetrySafety::Idempotent,
+                _ => crate::model::RetrySafety::NonIdempotent,
+            }
+        }
+        async fn execute(
+            &self,
+            call: ToolCall<'_>,
+            _control: &dyn OperationControl,
+        ) -> ToolExecution {
+            let mut execution = ToolExecution::completed(ToolResult::unknown_tool(call.name));
+            execution.outcome.effect_certainty = EffectCertainty::NotStarted;
+            execution
+        }
+    }
+
+    #[test]
+    fn only_read_only_tools_are_replayable() {
+        assert!(Declared.replayable("read"));
+        assert!(!Declared.replayable("put"));
+        assert!(!Declared.replayable("write"));
+    }
+
+    #[test]
+    fn default_executor_hooks_continue_the_batch_and_keep_the_turn() {
+        let execution = ToolExecution::completed(ToolResult::error("failed"));
+        assert_eq!(
+            Declared.batch_control("read", &execution),
+            crate::approval::BatchControl::Continue
+        );
+        assert!(!Declared.yields_turn("read", &execution));
+    }
 }

@@ -218,4 +218,79 @@ mod tests {
         let lookup = move |_: &str| Some(big.clone());
         assert!(render("{{item}}{{item}}", &lookup).is_err());
     }
+
+    #[test]
+    fn placeholders_lists_names_and_rejects_empty_or_nested() {
+        assert_eq!(
+            placeholders("{{a}}{{b}} {{ c.d }}").unwrap(),
+            ["a", "b", "c.d"]
+        );
+        assert_eq!(placeholders("no placeholder").unwrap(), Vec::<&str>::new());
+        for bad in ["{{ }}", "{{}}", "{{a {{b}}"] {
+            assert_eq!(
+                placeholders(bad).unwrap_err(),
+                "empty or nested {{ }} placeholder",
+                "{bad}"
+            );
+        }
+    }
+
+    #[test]
+    fn rendered_text_may_be_exactly_64_kib() {
+        assert_eq!(MAX_RENDERED_BYTES, 65_536);
+        let exact = "x".repeat(MAX_RENDERED_BYTES);
+        let value = exact.clone();
+        let lookup = move |_: &str| Some(value.clone());
+        // The whole limit filled by one substituted value.
+        assert_eq!(render("{{item}}", &lookup).unwrap(), exact);
+        // The whole limit filled by literal text.
+        assert_eq!(render(&exact, &|_: &str| None).unwrap(), exact);
+        // Half from literal text, half from a value.
+        let half = "y".repeat(MAX_RENDERED_BYTES / 2);
+        let value = half.clone();
+        let lookup = move |_: &str| Some(value.clone());
+        assert_eq!(
+            render(&format!("{half}{{{{item}}}}"), &lookup).unwrap(),
+            format!("{half}{half}")
+        );
+    }
+
+    #[test]
+    fn rendered_text_over_64_kib_is_an_error() {
+        let message = "rendered text is larger than 64 KiB";
+        let over = "x".repeat(MAX_RENDERED_BYTES + 1);
+        // Literal text alone, with no placeholder.
+        assert_eq!(render(&over, &|_: &str| None).unwrap_err(), message);
+        // A value over the limit fails at that placeholder, before a later
+        // unresolved or unterminated placeholder is reached.
+        let value = over.clone();
+        let lookup = move |name: &str| (name == "item").then(|| value.clone());
+        assert_eq!(render("{{item}}{{missing}}", &lookup).unwrap_err(), message);
+        assert_eq!(render("{{item}}{{open", &lookup).unwrap_err(), message);
+        // Trailing literal text that crosses the limit.
+        let value = "x".repeat(MAX_RENDERED_BYTES);
+        let lookup = move |_: &str| Some(value.clone());
+        assert_eq!(render("{{item}}!", &lookup).unwrap_err(), message);
+    }
+
+    #[test]
+    fn json_strings_collects_every_nested_string_value() {
+        let value = json!({
+            "a": "one",
+            "b": ["two", 3, {"c": "four", "d": [true, "five"]}],
+            "e": null,
+            "f": {"g": "six"}
+        });
+        let mut out = vec!["kept".to_string()];
+        json_strings(&value, &mut out);
+        assert_eq!(out, ["kept", "one", "two", "four", "five", "six"]);
+
+        let mut out = Vec::new();
+        json_strings(&json!("alone"), &mut out);
+        assert_eq!(out, ["alone"]);
+        json_strings(&json!(["x", ["y"]]), &mut out);
+        assert_eq!(out, ["alone", "x", "y"]);
+        json_strings(&json!(42), &mut out);
+        assert_eq!(out, ["alone", "x", "y"]);
+    }
 }

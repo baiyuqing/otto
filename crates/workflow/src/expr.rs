@@ -525,4 +525,267 @@ mod tests {
         let deep = format!("{}a{}", "(".repeat(40), ")".repeat(40));
         assert!(parse(&deep).is_err());
     }
+
+    fn word(text: &str) -> Literal {
+        Literal {
+            text: text.into(),
+            quoted: false,
+        }
+    }
+
+    fn quoted(text: &str) -> Literal {
+        Literal {
+            text: text.into(),
+            quoted: true,
+        }
+    }
+
+    #[test]
+    fn expression_length_limit_is_inclusive() {
+        let exact = format!("a{}", " ".repeat(MAX_EXPRESSION_BYTES - 1));
+        assert_eq!(parse(&exact).unwrap(), Expr::Literal(word("a")));
+        let over = format!("a{}", " ".repeat(MAX_EXPRESSION_BYTES));
+        assert_eq!(parse(&over).unwrap_err(), "expression is too long");
+    }
+
+    #[test]
+    fn single_pipe_and_single_equals_are_not_operators() {
+        assert_eq!(
+            parse("a | b").unwrap_err(),
+            "unexpected character '|' in expression"
+        );
+        assert_eq!(
+            parse("a = b").unwrap_err(),
+            "unexpected character '=' in expression"
+        );
+    }
+
+    #[test]
+    fn lexes_each_comparison_operator() {
+        let cases = [
+            ("a < b", Cmp::Lt),
+            ("a<b", Cmp::Lt),
+            ("a <= b", Cmp::Le),
+            ("a > b", Cmp::Gt),
+            ("a>b", Cmp::Gt),
+            ("a >= b", Cmp::Ge),
+            ("a == b", Cmp::Eq),
+            ("a != b", Cmp::Ne),
+        ];
+        for (source, op) in cases {
+            assert_eq!(
+                parse(source).unwrap(),
+                Expr::Compare(word("a"), op, word("b")),
+                "{source}"
+            );
+        }
+    }
+
+    #[test]
+    fn a_backslash_escapes_the_next_character_in_a_string() {
+        // The backslash at index 2 of the source.
+        assert_eq!(parse(r"'a\'b'").unwrap(), Expr::Literal(quoted("a'b")));
+        // The backslash at index 3 of the source.
+        assert_eq!(parse(r#""ab\"c""#).unwrap(), Expr::Literal(quoted("ab\"c")));
+        assert_eq!(
+            parse(r"'x\\y' == z").unwrap(),
+            Expr::Compare(quoted(r"x\y"), Cmp::Eq, word("z"))
+        );
+    }
+
+    #[test]
+    fn a_single_brace_is_part_of_a_word() {
+        assert_eq!(parse("a{b").unwrap(), Expr::Literal(word("a{b")));
+        assert_eq!(parse("{a}").unwrap(), Expr::Literal(word("{a}")));
+        assert_eq!(
+            parse("x{{ y }}z").unwrap(),
+            Expr::Literal(word("x{{ y }}z"))
+        );
+    }
+
+    #[test]
+    fn nesting_limit_counts_open_levels_not_terms() {
+        // 31 parentheses plus the literal: 32 levels, the maximum.
+        let deepest = format!("{}a{}", "(".repeat(31), ")".repeat(31));
+        assert_eq!(parse(&deepest).unwrap(), Expr::Literal(word("a")));
+        let too_deep = format!("{}a{}", "(".repeat(32), ")".repeat(32));
+        assert_eq!(
+            parse(&too_deep).unwrap_err(),
+            "expression is nested too deeply"
+        );
+        let not_chain = format!("{}a", "!".repeat(31));
+        assert!(parse(&not_chain).is_ok());
+        // Sibling terms do not add up: 40 terms at depth 1 each.
+        let flat = vec!["a"; 40].join(" && ");
+        let expr = parse(&flat).unwrap();
+        assert_eq!(depends_tasks(&expr).unwrap().len(), 1);
+        let flat = vec!["(a)"; 40].join(" || ");
+        assert!(parse(&flat).is_ok());
+    }
+
+    #[test]
+    fn when_and_requires_both_sides() {
+        assert!(!when("true && false", &[]).unwrap());
+        assert!(!when("false && true", &[]).unwrap());
+        assert!(when("true && true", &[]).unwrap());
+        assert!(when("false || true", &[]).unwrap());
+        assert!(!when("false || false", &[]).unwrap());
+    }
+
+    #[test]
+    fn when_orders_numbers_for_every_operator() {
+        let cases = [
+            ("1 < 2", true),
+            ("2 < 1", false),
+            ("1 < 1", false),
+            ("1 <= 1", true),
+            ("1 <= 2", true),
+            ("2 <= 1", false),
+            ("2 > 1", true),
+            ("1 > 1", false),
+            ("1 >= 1", true),
+            ("2 >= 1", true),
+            ("1 >= 2", false),
+            ("1 == 1.0", true),
+            ("1 != 1.0", false),
+            ("10 > 9", true),
+        ];
+        for (source, expected) in cases {
+            assert_eq!(when(source, &[]).unwrap(), expected, "{source}");
+        }
+    }
+
+    #[test]
+    fn when_compares_non_finite_numbers_as_strings() {
+        // "NaN" and "inf" parse as f64 but are not finite, so both sides
+        // are compared as text.
+        assert!(when("NaN == NaN", &[]).unwrap());
+        assert!(!when("NaN == 1", &[]).unwrap());
+        assert!(!when("1 == NaN", &[]).unwrap());
+        // As text "-inf" sorts after "-5" ('i' > '5'); as numbers it is less.
+        assert!(when("-inf > -5", &[]).unwrap());
+        assert!(when("-5 < -inf", &[]).unwrap());
+    }
+
+    #[test]
+    fn depends_rejects_quoted_names_and_placeholders() {
+        let message = "depends takes task names, not strings or {{...}}";
+        assert_eq!(depends_tasks(&parse("'a'").unwrap()).unwrap_err(), message);
+        assert_eq!(
+            depends_tasks(&parse("{{x}}").unwrap()).unwrap_err(),
+            message
+        );
+        assert_eq!(
+            depends_tasks(&parse("a && \"b.Succeeded\"").unwrap()).unwrap_err(),
+            message
+        );
+    }
+
+    fn one_task(
+        result: TaskResult,
+        items: Option<Vec<TaskResult>>,
+    ) -> impl Fn(&str) -> Option<TaskView> {
+        move |name: &str| {
+            (name == "a").then(|| TaskView {
+                result: Some(result),
+                items: items.clone(),
+            })
+        }
+    }
+
+    fn depends(source: &str, view: &dyn Fn(&str) -> Option<TaskView>) -> Option<bool> {
+        eval_depends(&parse(source).unwrap(), view)
+    }
+
+    #[test]
+    fn depends_matches_each_single_result() {
+        use TaskResult::*;
+        let names = ["Succeeded", "Failed", "Errored", "Skipped", "Omitted"];
+        for (finished, matching) in [
+            (Succeeded, "Succeeded"),
+            (Failed, "Failed"),
+            (Errored, "Errored"),
+            (Skipped, "Skipped"),
+            (Omitted, "Omitted"),
+        ] {
+            let view = one_task(finished, None);
+            for name in names {
+                assert_eq!(
+                    depends(&format!("a.{name}"), &view),
+                    Some(name == matching),
+                    "{finished:?} a.{name}"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn depends_any_succeeded_and_all_failed_over_items() {
+        use TaskResult::*;
+        let cases: [(Vec<TaskResult>, bool, bool); 6] = [
+            (vec![Failed, Succeeded], true, false),
+            (vec![Failed, Errored], false, true),
+            (vec![Failed], false, true),
+            (vec![Succeeded, Succeeded], true, false),
+            (vec![Skipped, Omitted], false, false),
+            (vec![], false, false),
+        ];
+        for (items, any_succeeded, all_failed) in cases {
+            let view = one_task(Failed, Some(items.clone()));
+            assert_eq!(
+                depends("a.AnySucceeded", &view),
+                Some(any_succeeded),
+                "{items:?}"
+            );
+            assert_eq!(depends("a.AllFailed", &view), Some(all_failed), "{items:?}");
+        }
+        // Without items the task's own result is the only item.
+        assert_eq!(
+            depends("a.AnySucceeded", &one_task(Succeeded, None)),
+            Some(true)
+        );
+        assert_eq!(depends("a.AllFailed", &one_task(Errored, None)), Some(true));
+        assert_eq!(
+            depends("a.AllFailed", &one_task(Succeeded, None)),
+            Some(false)
+        );
+    }
+
+    #[test]
+    fn depends_and_or_follow_boolean_tables() {
+        use TaskResult::*;
+        let view = |a: TaskResult, b: TaskResult| {
+            move |name: &str| {
+                let result = match name {
+                    "a" => a,
+                    "b" => b,
+                    _ => return None,
+                };
+                Some(TaskView {
+                    result: Some(result),
+                    items: None,
+                })
+            }
+        };
+        for (a, b) in [
+            (Succeeded, Succeeded),
+            (Succeeded, Failed),
+            (Failed, Succeeded),
+            (Failed, Failed),
+        ] {
+            let ok_a = a == Succeeded;
+            let ok_b = b == Succeeded;
+            let view = view(a, b);
+            assert_eq!(
+                depends("a && b", &view),
+                Some(ok_a && ok_b),
+                "{a:?} && {b:?}"
+            );
+            assert_eq!(
+                depends("a || b", &view),
+                Some(ok_a || ok_b),
+                "{a:?} || {b:?}"
+            );
+        }
+    }
 }

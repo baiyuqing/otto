@@ -41,4 +41,19 @@ mod tests {
             assert!(parse(bad).is_err(), "{bad}");
         }
     }
+
+    #[test]
+    fn accepts_exactly_seven_days_and_rejects_one_second_more() {
+        assert_eq!(MAX, Duration::from_secs(604_800));
+        assert_eq!(parse("168h").unwrap(), Duration::from_secs(604_800));
+        assert_eq!(parse("604800").unwrap(), Duration::from_secs(604_800));
+        assert_eq!(
+            parse("604801").unwrap_err(),
+            "duration \"604801\" exceeds 7 days"
+        );
+        assert_eq!(
+            parse("169h").unwrap_err(),
+            "duration \"169h\" exceeds 7 days"
+        );
+    }
 }

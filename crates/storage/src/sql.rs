@@ -252,3 +252,6 @@ pub trait SqlStatement: Send {
 pub trait SqlRows: Send {
     fn next(&mut self) -> Result<Option<Row>>;
 }
+
+#[cfg(test)]
+mod tests;

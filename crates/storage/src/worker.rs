@@ -230,4 +230,111 @@ mod tests {
             Err(Error::Closed)
         ));
     }
+
+    const MISUSE: &str = "synchronous storage requires a blocking thread or multi-thread executor";
+    // How long an accepted job keeps running after it signals that it started.
+    // Close and drop must wait for it; without the wait the counter stays 0.
+    const JOB_DURATION: std::time::Duration = std::time::Duration::from_millis(200);
+
+    /// Submits a job that signals its start, blocks for `JOB_DURATION` and then
+    /// increments the counter. Returns after the job has started.
+    fn submit_slow_increment(worker: &Worker<Arc<AtomicUsize>>) -> oneshot::Receiver<usize> {
+        let (started, wait_started) = std::sync::mpsc::channel();
+        let receiver = worker
+            .submit(move |state| {
+                Box::pin(async move {
+                    started.send(()).unwrap();
+                    std::thread::sleep(JOB_DURATION);
+                    state.fetch_add(1, Ordering::SeqCst) + 1
+                })
+            })
+            .unwrap();
+        wait_started
+            .recv_timeout(std::time::Duration::from_secs(5))
+            .unwrap();
+        receiver
+    }
+
+    #[tokio::test]
+    async fn close_returns_only_after_the_accepted_job_finished() {
+        let committed = Arc::new(AtomicUsize::new(0));
+        let state = committed.clone();
+        let worker = Worker::open(4, async move { Ok(state) }).await.unwrap();
+        let receiver = submit_slow_increment(&worker);
+        worker.close().await.unwrap();
+        assert_eq!(committed.load(Ordering::SeqCst), 1);
+        assert_eq!(receiver.await.unwrap(), 1);
+    }
+
+    #[tokio::test]
+    async fn close_reports_commit_unknown_when_a_job_panicked() {
+        let worker = Worker::open(4, async { Ok(0usize) }).await.unwrap();
+        let result = worker
+            .call(|_| Box::pin(async { panic!("synthetic job failure") }))
+            .await;
+        assert!(matches!(result, Err(Error::CommitUnknown)), "{result:?}");
+        assert!(matches!(worker.close().await, Err(Error::CommitUnknown)));
+    }
+
+    #[tokio::test]
+    async fn blocking_close_on_a_current_thread_runtime_is_misuse() {
+        let worker = Worker::open(4, async { Ok(0usize) }).await.unwrap();
+        let error = worker.close_blocking().unwrap_err();
+        assert!(
+            matches!(&error, Error::Misuse(message) if message == MISUSE),
+            "{error:?}"
+        );
+        assert!(matches!(
+            worker.call(|_| Box::pin(async {})).await,
+            Err(Error::Closed)
+        ));
+    }
+
+    #[test]
+    fn drop_outside_a_runtime_waits_for_the_accepted_job() {
+        let runtime = tokio::runtime::Builder::new_current_thread()
+            .build()
+            .unwrap();
+        let committed = Arc::new(AtomicUsize::new(0));
+        let state = committed.clone();
+        let worker = runtime
+            .block_on(Worker::open(4, async move { Ok(state) }))
+            .unwrap();
+        let receiver = submit_slow_increment(&worker);
+        drop(worker);
+        assert_eq!(committed.load(Ordering::SeqCst), 1);
+        assert_eq!(receiver.blocking_recv().unwrap(), 1);
+    }
+
+    #[tokio::test(flavor = "multi_thread", worker_threads = 1)]
+    async fn drop_on_the_only_executor_thread_lets_other_tasks_run() {
+        // The job finishes only after a task on this runtime sends `release`.
+        // Drop runs on the single executor thread, so that task can run during
+        // the drop only if the drop hands the executor to another thread.
+        let released = Arc::new(AtomicUsize::new(0));
+        let state = released.clone();
+        let worker = Worker::open(4, async move { Ok(state) }).await.unwrap();
+        let (release, waiting) = std::sync::mpsc::channel::<()>();
+        let _receiver = worker
+            .submit(move |state| {
+                Box::pin(async move {
+                    // The wait blocks only the worker's own thread.
+                    let outcome = waiting.recv_timeout(std::time::Duration::from_secs(5));
+                    // 1: released by the other task; 2: timed out.
+                    let code = if outcome.is_ok() { 1 } else { 2 };
+                    state.store(code, Ordering::SeqCst);
+                })
+            })
+            .unwrap();
+        tokio::spawn(async move {
+            let releaser = tokio::spawn(async move {
+                let _ = release.send(());
+            });
+            drop(worker);
+            releaser.await.unwrap();
+        })
+        .await
+        .unwrap();
+        assert_eq!(released.load(Ordering::SeqCst), 1);
+    }
 }

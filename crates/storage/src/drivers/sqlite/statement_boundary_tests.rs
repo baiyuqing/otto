@@ -284,3 +284,82 @@ fn hostile_parameters_round_trip_without_changing_table_integrity() {
         .execute("INSERT INTO intact VALUES ('still intact')", Params(vec![]))
         .unwrap();
 }
+
+// The README states both limits: SQL text is at most 8 MiB and the recognizer
+// scans at most 64 MiB in total. The values below are written out from that
+// text, not taken from the constants.
+const TEXT_LIMIT: usize = 8 * 1024 * 1024;
+const WORK_LIMIT: usize = 64 * 1024 * 1024;
+
+/// A one-statement literal of exactly `len` bytes with no semicolon.
+fn literal_of_len(len: usize) -> String {
+    format!("SELECT '{}'", "a".repeat(len - "SELECT ''".len()))
+}
+
+#[test]
+fn text_of_exactly_eight_mib_is_accepted_and_one_byte_more_is_a_limit_error() {
+    let sql = literal_of_len(TEXT_LIMIT);
+    assert_eq!(sql.len(), TEXT_LIMIT);
+    let mut work_bytes = 1;
+    statement_boundary::validate_with_work(&sql, &mut work_bytes).unwrap();
+    assert_eq!(work_bytes, 0, "a statement without ';' charges no work");
+
+    let sql = literal_of_len(TEXT_LIMIT + 1);
+    let mut work_bytes = 1;
+    let error = statement_boundary::validate_with_work(&sql, &mut work_bytes).unwrap_err();
+    assert!(matches!(error, Error::ValidationLimit(_)), "{error:?}");
+    assert_eq!(work_bytes, 0);
+}
+
+#[test]
+fn each_semicolon_charges_the_prefix_since_the_last_complete_statement_plus_nul() {
+    // "SELECT 1;" is complete at index 8: prefix "SELECT 1;" + NUL = 10 bytes.
+    // The next statement starts at index 9: prefix ";" + NUL = 2 bytes.
+    let mut work_bytes = 0;
+    statement_boundary::validate_with_work("SELECT 1;;", &mut work_bytes).unwrap();
+    assert_eq!(work_bytes, 12);
+
+    // Three empty statements after one real one: 10 + 2 + 2 + 2.
+    let mut work_bytes = 0;
+    statement_boundary::validate_with_work("SELECT 1;;;;", &mut work_bytes).unwrap();
+    assert_eq!(work_bytes, 16);
+
+    // Inside an unterminated literal no prefix is complete, so every
+    // semicolon charges the whole prefix from index 0: 10 + 11 + 12.
+    let mut work_bytes = 0;
+    statement_boundary::validate_with_work("SELECT ';;;'", &mut work_bytes).unwrap();
+    assert_eq!(work_bytes, 33);
+}
+
+/// Semicolons at indexes 8..8+dense inside one literal, then one more at
+/// `last`. Every prefix starts at index 0, so the charges are 10, 11, ...
+/// for the dense run and `last + 2` for the final one.
+fn literal_with_semicolons(dense: usize, last: usize) -> (String, usize) {
+    let mut sql = String::from("SELECT '");
+    sql.push_str(&";".repeat(dense));
+    sql.push_str(&"a".repeat(last - sql.len()));
+    sql.push_str(";'");
+    let dense_work = (0..dense).map(|index| index + 10).sum();
+    (sql, dense_work)
+}
+
+#[test]
+fn work_of_exactly_sixty_four_mib_is_accepted_and_one_byte_more_is_rejected() {
+    let dense = 11_000;
+    let (_, dense_work) = literal_with_semicolons(dense, dense + 8);
+    let last = WORK_LIMIT - dense_work - 2;
+    let (sql, _) = literal_with_semicolons(dense, last);
+    assert!(sql.len() < TEXT_LIMIT);
+    let mut work_bytes = 0;
+    statement_boundary::validate_with_work(&sql, &mut work_bytes).unwrap();
+    assert_eq!(work_bytes, WORK_LIMIT);
+
+    let (sql, _) = literal_with_semicolons(dense, last + 1);
+    let mut work_bytes = 0;
+    let error = statement_boundary::validate_with_work(&sql, &mut work_bytes).unwrap_err();
+    assert!(matches!(error, Error::ValidationLimit(_)), "{error:?}");
+    assert_eq!(
+        work_bytes, dense_work,
+        "the rejected prefix is not added to the counter"
+    );
+}

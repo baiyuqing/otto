@@ -65,4 +65,18 @@ mod tests {
         assert!(validate_objects(&[], &canonical).is_err());
         validate_objects(&canonical, &canonical).unwrap();
     }
+
+    #[test]
+    fn duplicate_objects_are_counted() {
+        let table = "CREATE TABLE a(x TEXT)".to_string();
+        let once = vec![table.clone()];
+        let twice = vec![table.clone(), table.clone()];
+        let error = validate_objects(&twice, &once).unwrap_err();
+        assert!(
+            matches!(&error, Error::Misuse(message) if message == "unsupported schema"),
+            "{error:?}"
+        );
+        assert!(validate_objects(&once, &twice).is_err());
+        validate_objects(&twice, &twice).unwrap();
+    }
 }

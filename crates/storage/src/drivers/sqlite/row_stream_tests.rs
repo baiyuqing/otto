@@ -191,3 +191,23 @@ fn text_that_is_not_utf8_is_a_conversion_error() {
     let mut rows = statement.query(Params(Vec::new())).expect("query");
     assert!(matches!(rows.next(), Err(Error::ConversionFailure(_))));
 }
+
+#[test]
+fn dropping_unfinished_rows_finalizes_the_statement() {
+    let connection = open_with_numbers(3);
+    let mut statement = connection
+        .prepare("SELECT value FROM numbers ORDER BY value")
+        .expect("prepare");
+    let mut rows = statement.query(Params(Vec::new())).expect("query");
+    assert_eq!(integer(&mut rows), Some(1));
+    // SQLite refuses to drop a table that an unfinished statement still reads.
+    assert!(matches!(
+        connection.execute("DROP TABLE numbers", Params(Vec::new())),
+        Err(Error::Unavailable)
+    ));
+    drop(rows);
+    connection
+        .execute("DROP TABLE numbers", Params(Vec::new()))
+        .expect("drop table after rows are dropped");
+    assert!(connection.prepare("SELECT value FROM numbers").is_err());
+}

@@ -390,4 +390,95 @@ mod tests {
             "committed"
         );
     }
+
+    #[test]
+    fn debug_output_names_the_type_without_driver_state() {
+        let connection = Connection::open_in_memory().unwrap();
+        assert_eq!(format!("{connection:?}"), "SqlConnection");
+    }
+
+    fn integer_pragma(connection: &Connection, name: &str) -> i64 {
+        connection
+            .query_row(&format!("PRAGMA {name}"), (), |row| row.get::<i64>(0))
+            .unwrap()
+    }
+
+    #[test]
+    fn busy_timeout_and_pragma_update_reach_the_connection() {
+        let connection = Connection::open_in_memory().unwrap();
+        connection.busy_timeout(Duration::from_millis(250)).unwrap();
+        assert_eq!(integer_pragma(&connection, "busy_timeout"), 250);
+        connection.pragma_update("user_version", 7).unwrap();
+        assert_eq!(integer_pragma(&connection, "user_version"), 7);
+    }
+
+    #[test]
+    fn checkpoint_moves_the_write_ahead_log_into_the_database_file() {
+        let directory = tempfile::tempdir().unwrap();
+        let path = directory.path().join("checkpoint.db");
+        let wal = directory.path().join("checkpoint.db-wal");
+        let connection = Connection::open(&path).unwrap();
+        connection
+            .execute_batch("CREATE TABLE notes(value TEXT); INSERT INTO notes VALUES ('kept');")
+            .unwrap();
+        assert!(std::fs::metadata(&wal).unwrap().len() > 0);
+        connection.checkpoint().unwrap();
+        assert_eq!(std::fs::metadata(&wal).unwrap().len(), 0);
+        connection.close().unwrap();
+        let reopened = Connection::open_read_only(&path).unwrap();
+        assert_eq!(
+            reopened
+                .query_row("SELECT value FROM notes", (), |row| row.get::<String>(0))
+                .unwrap(),
+            "kept"
+        );
+    }
+
+    #[test]
+    fn query_map_yields_each_decoded_row_and_then_ends() {
+        let connection = Connection::open_in_memory().unwrap();
+        connection
+            .execute_batch("CREATE TABLE numbers(value); INSERT INTO numbers VALUES (1), (2), (3);")
+            .unwrap();
+        let mut statement = connection
+            .prepare("SELECT value FROM numbers ORDER BY value")
+            .unwrap();
+        let values = statement
+            .query_map((), |row| row.get::<i64>(0))
+            .unwrap()
+            .collect::<Result<Vec<_>>>()
+            .unwrap();
+        assert_eq!(values, vec![1, 2, 3]);
+        let mut decoded = statement.query_map((), |row| row.get::<String>(0)).unwrap();
+        assert!(matches!(
+            decoded.next(),
+            Some(Err(Error::ConversionFailure(_)))
+        ));
+    }
+
+    #[test]
+    fn optional_maps_only_no_rows_to_none() {
+        assert_eq!(Ok::<_, Error>(5).optional().unwrap(), Some(5));
+        assert_eq!(
+            Err::<i64, _>(Error::QueryReturnedNoRows)
+                .optional()
+                .unwrap(),
+            None
+        );
+        assert!(matches!(
+            Err::<i64, _>(Error::Closed).optional(),
+            Err(Error::Closed)
+        ));
+        let connection = Connection::open_in_memory().unwrap();
+        connection
+            .execute_batch("CREATE TABLE empty(value)")
+            .unwrap();
+        assert_eq!(
+            connection
+                .query_row("SELECT value FROM empty", (), |row| row.get::<i64>(0))
+                .optional()
+                .unwrap(),
+            None
+        );
+    }
 }

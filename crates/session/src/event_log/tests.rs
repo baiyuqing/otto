@@ -11,7 +11,9 @@ use super::*;
 
 mod append_read;
 mod faults;
+mod limits;
 mod offset;
+mod open_paths;
 mod recovery;
 mod retention;
 mod segments;

@@ -657,7 +657,13 @@ impl Lease {
 }
 
 #[cfg(test)]
+mod acquire_tests;
+#[cfg(test)]
 mod event_segment_tests;
+#[cfg(test)]
+mod fence_tests;
+#[cfg(test)]
+mod heartbeat_tests;
 #[cfg(test)]
 mod identity_tests;
 #[cfg(test)]

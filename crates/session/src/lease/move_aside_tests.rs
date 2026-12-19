@@ -117,3 +117,87 @@ fn move_aside_log_rejects_an_oversized_source_without_truncating_it() {
         "the fenced copy is left intact, not truncated"
     );
 }
+
+#[test]
+fn move_aside_log_restores_from_the_highest_of_many_fenced_copies() {
+    let tmp = tempfile::tempdir().unwrap();
+    let session_path = tmp.path().join("s.jsonl");
+    create_lease_dir(&session_path, 6).unwrap();
+    let dir_path = lease_dir(&session_path);
+    for epoch in 1..=12 {
+        std::fs::write(
+            dir_path.join(format!("fenced-{epoch}.jsonl")),
+            format!("{{\"epoch\":{epoch}}}\n"),
+        )
+        .unwrap();
+    }
+    std::fs::write(dir_path.join("fenced-x.jsonl"), b"not an epoch\n").unwrap();
+
+    move_aside_log(&session_path, &dir_path, 13).unwrap();
+
+    assert_eq!(std::fs::read(&session_path).unwrap(), b"{\"epoch\":12}\n");
+    assert_eq!(
+        highest_fenced_path(&dir_path).unwrap(),
+        Some(dir_path.join("fenced-12.jsonl"))
+    );
+}
+
+/// `rename` of a directory into its own subdirectory fails with `EINVAL`, an
+/// error other than a missing log; `move_aside_log` returns it.
+#[test]
+fn move_aside_log_returns_a_rename_error_other_than_a_missing_log() {
+    let tmp = tempfile::tempdir().unwrap();
+    let session_path = tmp.path().join("s.jsonl");
+    let dir_path = session_path.join("lease");
+    std::fs::create_dir_all(&dir_path).unwrap();
+
+    let error = move_aside_log(&session_path, &dir_path, 1).unwrap_err();
+
+    assert_eq!(error.raw_os_error(), Some(libc::EINVAL));
+    assert!(session_path.is_dir(), "nothing was moved");
+}
+
+/// As above, with `fenced-1.jsonl` already present: the rename error is
+/// returned, and the fenced copy is not used as the source.
+#[test]
+fn move_aside_log_returns_a_rename_error_when_the_fenced_copy_exists() {
+    let tmp = tempfile::tempdir().unwrap();
+    let session_path = tmp.path().join("s.jsonl");
+    let dir_path = session_path.join("lease");
+    std::fs::create_dir_all(&dir_path).unwrap();
+    let fenced = dir_path.join("fenced-1.jsonl");
+    std::fs::write(&fenced, b"{\"a\":1}\n").unwrap();
+    let expected = std::fs::rename(&session_path, &fenced)
+        .unwrap_err()
+        .raw_os_error();
+
+    let error = move_aside_log(&session_path, &dir_path, 1).unwrap_err();
+
+    assert_eq!(error.raw_os_error(), expected);
+    assert_eq!(std::fs::read(&fenced).unwrap(), b"{\"a\":1}\n");
+}
+
+/// A log of exactly `MAX_SESSION_FILE_BYTES` is within the limit. The file
+/// is sparse and holds no newline, so the restored log is empty.
+#[test]
+fn move_aside_log_accepts_a_source_of_exactly_the_limit() {
+    let tmp = tempfile::tempdir().unwrap();
+    let session_path = tmp.path().join("s.jsonl");
+    create_lease_dir(&session_path, 6).unwrap();
+    let dir_path = lease_dir(&session_path);
+    let limit = otto_transcript::MAX_SESSION_FILE_BYTES as u64;
+    std::fs::File::create(&session_path)
+        .unwrap()
+        .set_len(limit)
+        .unwrap();
+
+    move_aside_log(&session_path, &dir_path, 1).unwrap();
+
+    assert_eq!(std::fs::metadata(&session_path).unwrap().len(), 0);
+    assert_eq!(
+        std::fs::metadata(dir_path.join("fenced-1.jsonl"))
+            .unwrap()
+            .len(),
+        limit
+    );
+}

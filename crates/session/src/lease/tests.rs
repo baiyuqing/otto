@@ -14,7 +14,7 @@ impl FakeClock {
         FakeClock::with_on_sleep(|| {})
     }
 
-    fn with_on_sleep(on_sleep: impl Fn() + Send + Sync + 'static) -> Self {
+    pub(super) fn with_on_sleep(on_sleep: impl Fn() + Send + Sync + 'static) -> Self {
         FakeClock {
             now: Mutex::new(Duration::ZERO),
             sleeps: Mutex::new(0),

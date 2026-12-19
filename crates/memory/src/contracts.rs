@@ -114,3 +114,6 @@ pub struct GuardField {
 pub struct GuardInput {
     pub fields: Vec<GuardField>,
 }
+
+#[cfg(test)]
+mod tests;

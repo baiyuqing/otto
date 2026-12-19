@@ -2,14 +2,18 @@
 //!
 //! A test cannot stop its own process, so it moves the keeper's recorded
 //! watchdog tick and the lease's last renewal into the past, as a stop of
-//! that length leaves them. Keepers tick every 50 ms, so the stall threshold
-//! is 250 ms and the grace period 150 ms; leases use `L` = 1 s, so 5`L`/6 is
-//! about 833 ms.
+//! that length leaves them. Keepers tick every 100 ms, so the stall threshold
+//! is 500 ms and the grace period 300 ms; leases use `L` = 1 s, so 5`L`/6 is
+//! about 833 ms, above the stall threshold as in production (1 s ticks).
+//!
+//! The renewal after a stall writes and syncs the heartbeat within the grace
+//! period. With 50 ms ticks the 150 ms grace period was shorter than that
+//! write under `cargo mutants -j 4`, and the lease was fenced as specified.
 
 use super::*;
 
-const TICK: Duration = Duration::from_millis(50);
-const GRACE: Duration = Duration::from_millis(150);
+const TICK: Duration = Duration::from_millis(100);
+const GRACE: Duration = Duration::from_millis(300);
 const STOP: Duration = Duration::from_secs(2);
 const WAIT: Duration = Duration::from_secs(3);
 

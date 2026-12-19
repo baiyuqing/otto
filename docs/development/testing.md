@@ -23,10 +23,18 @@ changes need no new tests.
   descriptor, and the copies stay open until `exec`. A test that closes a
   locked journal and then relocks it, or expects a single non-blocking lock
   such as expiry's to succeed, retries for `SESSION_LOCK_SPAWN_GRACE`
-  (`fsops::lock_exclusive`, `expire_after_release` in `otto-session` expiry
-  tests). A test that widens that window on purpose, such as a `pre_exec`
+  (`fsops::lock_exclusive`, `expire_until` in `otto-session` expiry tests);
+  this also covers a directory lock expiry takes, whose failure is counted as
+  a skipped family. A test that widens that window on purpose, such as a `pre_exec`
   sleep, re-executes the test binary and runs its scenario there
   (`reopening_a_session_during_spawn_does_not_look_like_another_process`).
+- Timing tests leave margin for a loaded machine. The lease stall tests use
+  100 ms keeper ticks: with 50 ms ticks the 150 ms grace period was shorter than
+  one heartbeat write and sync under `cargo mutants -j 4`.
+- Mutation testing (`cargo mutants`) counts a test that prints `SKIP` and
+  returns as passing for every mutant. Run it outside any sandbox with
+  `OTTO_REQUIRE_SEATBELT=1`, as `make sandbox-acceptance` does, so that a
+  Seatbelt test that cannot run fails the unmutated baseline instead.
 - Contract changes cover ownership, invalid states, cancellation and history/wire
   compatibility. Test both `MemorySession` and native `Store` for shared behavior;
   run session (`otto_transcript::conformance`), mailbox (`otto_core::conformance`)

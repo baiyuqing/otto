@@ -66,7 +66,8 @@ impl Fixture {
     }
 }
 
-/// Runs expiry until it removes a family or `SESSION_LOCK_SPAWN_GRACE` ends.
+/// Runs expiry until `done` holds for its report or `SESSION_LOCK_SPAWN_GRACE`
+/// ends, and returns the last report.
 ///
 /// Call it right after this test closes a locked journal descriptor. While
 /// another test in this process spawns a child, the child holds a copy of
@@ -75,15 +76,28 @@ impl Fixture {
 /// grace that `fsops::lock_exclusive` applies, and in that window reports the
 /// family as skipped or failed. A family that stays locked for the whole grace
 /// is returned unexpired and fails the caller's assertion.
-fn expire_after_release(root: &Path, now: SystemTime) -> ExpiryReport {
+///
+/// A run that hits such a lock changes nothing: the family is skipped before
+/// it is claimed (`expiry.rs`, the `Err(_) => report.skipped` arm), so the
+/// next run sees the same state.
+fn expire_until(
+    root: &Path,
+    now: SystemTime,
+    done: impl Fn(&ExpiryReport) -> bool,
+) -> ExpiryReport {
     let deadline = std::time::Instant::now() + fsops::SESSION_LOCK_SPAWN_GRACE;
     loop {
         let report = expire_session_families(root, now).unwrap();
-        if report.expired > 0 || std::time::Instant::now() >= deadline {
+        if done(&report) || std::time::Instant::now() >= deadline {
             return report;
         }
         std::thread::sleep(Duration::from_millis(5));
     }
+}
+
+/// [`expire_until`] a family is removed.
+fn expire_after_release(root: &Path, now: SystemTime) -> ExpiryReport {
+    expire_until(root, now, |report| report.expired > 0)
 }
 
 #[test]
@@ -231,8 +245,11 @@ fn expiry_requires_clean_release_then_recovers_a_claim_after_partial_removal() {
         // The locks dropped above can still be held by a child another test
         // is spawning; `lock_exclusive` retries for the spawn grace.
         fsops::lock_exclusive(&lock).unwrap();
+        // The workspace gate and journal locks dropped above can likewise
+        // still be held by a spawning child; expiry then skips the family
+        // instead of trying the recovery this lock makes fail.
         assert_eq!(
-            expire_session_families(fx.root.path(), now).unwrap().failed,
+            expire_until(fx.root.path(), now, |report| report.failed > 0).failed,
             1
         );
         assert_eq!(fs::read(&journal).unwrap(), original);

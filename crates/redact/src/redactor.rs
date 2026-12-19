@@ -501,6 +501,8 @@ use heuristics::*;
 use pii::*;
 
 #[cfg(test)]
+mod connection_strings_tests;
+#[cfg(test)]
 mod egress_scan_tests;
 #[cfg(test)]
 mod feedback_tests;

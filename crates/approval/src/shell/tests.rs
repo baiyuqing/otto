@@ -459,3 +459,117 @@ fn complete_with_command_env_accepts_only_static_prefix_on_simple_command() {
         assert!(!parsed.complete_with_command_env, "{command:?}");
     }
 }
+
+#[test]
+fn the_parse_limit_is_64_kib() {
+    let at_limit = format!("echo {}", "a".repeat(65536 - 5));
+    assert_eq!(at_limit.len(), 65536);
+    let parsed = parse(&at_limit);
+    assert!(parsed.command.complete);
+    assert_eq!(parsed.command.segments.len(), 1);
+    assert_eq!(parsed.command.segments[0][0], "echo");
+    let over = format!("echo {}", "a".repeat(65536 - 4));
+    assert_eq!(analyze(&over), ShellCommand::default());
+}
+
+#[test]
+fn assigns_variables_reports_every_assignment_form() {
+    for command in ["A=1 cargo test", "A=1;", "export A=1", "ls && B=2 make"] {
+        assert!(parse(command).assigns_variables, "{command:?}");
+    }
+    for command in ["ls", "echo A=1", "git -c a=b status"] {
+        assert!(!parse(command).assigns_variables, "{command:?}");
+    }
+}
+
+#[test]
+fn a_continuation_that_joins_an_assignment_clears_complete_with_command_env() {
+    // Separated prefixes are accepted.
+    assert!(parse("A=1 ls x").complete_with_command_env);
+    assert!(parse("A=1 B=2 ls x").complete_with_command_env);
+    assert!(parse("A=1 >/dev/null ls x").complete_with_command_env);
+    // bash removes a backslash-newline before splitting words, so
+    // `A=1\<newline>ls` runs as `A=1ls`. A continuation between a prefix
+    // assignment and the next word, assignment or redirect is refused.
+    for command in ["A=1\\\nls x", "A=1\\\nB=2 ls x", "A=1\\\n>/dev/null ls x"] {
+        let parsed = parse(command);
+        assert!(!parsed.complete_with_command_env, "{command:?}");
+        assert!(!parsed.command.complete, "{command:?}");
+    }
+}
+
+#[test]
+fn tilde_is_static_only_after_the_start_of_a_concatenated_word() {
+    check("echo ~\"x\"", false, &[&["echo"]]);
+    check("echo \"a\"~", true, &[&["echo", "a~"]]);
+    check("echo a\\\n~\"x\"", true, &[&["echo", "a~x"]]);
+}
+
+#[test]
+fn backslash_newline_inside_double_quotes_is_removed() {
+    check("echo \"a\\\nb\"", true, &[&["echo", "ab"]]);
+}
+
+#[test]
+fn long_options_are_not_short_flag_clusters() {
+    // `--force` contains the letter `r` but is not `-r`.
+    assert_eq!(classified("rm --force x"), None);
+    assert_eq!(classified("rm - x"), None);
+}
+
+#[test]
+fn gh_read_only_groups_are_not_external_state() {
+    for command in [
+        "gh repo view o/r",
+        "gh repo list",
+        "gh repo clone o/r",
+        "gh run list",
+        "gh run view 1",
+        "gh run watch 1",
+        "gh run download 1",
+        "gh release list",
+        "gh release view v1",
+        "gh release download v1",
+        "gh search repos x",
+        "gh status",
+        "gh browse",
+        "gh help",
+        "gh version",
+        "gh --help",
+        "gh --version",
+        "gh -h",
+        "gh auth status",
+    ] {
+        assert_eq!(classified(command), None, "{command}");
+    }
+    for command in [
+        "gh repo create x",
+        "gh run rerun 1",
+        "gh release create v1",
+        "gh auth login",
+        "gh auth logout",
+    ] {
+        assert_eq!(
+            classified(command).map(|c| c.0),
+            Some("external_state"),
+            "{command}"
+        );
+    }
+}
+
+#[test]
+fn command_builtin_operand_after_double_dash_is_classified() {
+    assert_eq!(
+        classified("command -- gh pr create"),
+        Some((
+            "external_state",
+            ["command", "--", "gh", "pr", "create"]
+                .map(str::to_owned)
+                .to_vec()
+        ))
+    );
+    assert_eq!(
+        classified("command -p -- git push").map(|c| c.0),
+        Some("external_state")
+    );
+}

@@ -85,3 +85,6 @@ impl Domain for Adapter {
         otto_config_store::commit_model_change(&self.path, &preview).map_err(|_| Error::Conflict)
     }
 }
+
+#[cfg(test)]
+mod tests;

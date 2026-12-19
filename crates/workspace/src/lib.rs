@@ -25,3 +25,6 @@ pub fn workspace_key(workspace: &Path) -> Result<String, Error> {
     let canonical = path::canonical_workspace(workspace)?;
     identity::session_key(&canonical)
 }
+
+#[cfg(test)]
+mod lib_tests;

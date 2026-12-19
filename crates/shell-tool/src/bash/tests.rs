@@ -27,11 +27,15 @@ use otto_tool::testutil::raw;
 use std::sync::Mutex;
 
 mod approval;
+mod approval_flow;
+mod construction;
 mod execution;
 mod facts;
+mod git_review;
 mod output;
 mod read_denylist;
 mod redaction;
+mod suppressed;
 mod write_scope;
 
 #[test]

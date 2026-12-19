@@ -537,6 +537,7 @@ fn durations_render_the_way_go_prints_them() {
     assert_eq!(go_duration(Duration::from_secs(90)), "1m30s");
     assert_eq!(go_duration(Duration::from_secs(3600)), "1h0m0s");
     assert_eq!(go_duration(Duration::from_millis(250)), "250ms");
+    assert_eq!(go_duration(Duration::from_millis(1)), "1ms");
     assert_eq!(go_duration(Duration::from_micros(1)), "1\u{b5}s");
     assert_eq!(go_duration(Duration::from_nanos(999)), "999ns");
 }

@@ -239,6 +239,19 @@ mod tests {
             .validate()
             .is_err()
         );
+        for argv in [vec!["git", ""], vec!["git", "st\0atus"], vec!["\0"]] {
+            assert_eq!(
+                ApprovalRule {
+                    source: None,
+                    tool: None,
+                    command_prefix: Some(argv.iter().map(|arg| arg.to_string()).collect()),
+                    decision: RuleDecision::Deny
+                }
+                .validate(),
+                Err("approval rule selector must not be empty"),
+                "{argv:?}"
+            );
+        }
         for value in ["sandbox\0", "sandbox\n", "bash\t"] {
             assert!(
                 ApprovalRule {

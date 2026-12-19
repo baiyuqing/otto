@@ -3,6 +3,8 @@
 use serde::{Deserialize, Serialize};
 
 mod rules;
+#[cfg(test)]
+mod validate_tests;
 pub use rules::{ApprovalRule, RuleDecision, ShellCommand, evaluate_rules};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]

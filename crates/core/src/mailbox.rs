@@ -154,4 +154,17 @@ mod tests {
         mailbox.ack(queued[0].seq).expect("ack");
         assert_eq!(mailbox.snapshot()[0].text, "second");
     }
+
+    #[test]
+    fn default_push_and_adapter_snapshot_expose_the_queued_notifications() {
+        let mailbox = InMemoryMailbox::default();
+        Mailbox::push(&mailbox, notification("first"));
+        Mailbox::push(&mailbox, notification("second"));
+        assert_eq!(Mailbox::len(&mailbox), 2);
+        assert_eq!(
+            Mailbox::snapshot(&mailbox),
+            vec![notification("first"), notification("second")]
+        );
+        assert_eq!(mailbox.queued().len(), 2);
+    }
 }

@@ -401,4 +401,6 @@ pub(crate) fn draw_surface(frame: &mut Frame, area: Rect, view: &View, state: &S
 }
 
 #[cfg(test)]
+mod surface_tests;
+#[cfg(test)]
 mod tests;

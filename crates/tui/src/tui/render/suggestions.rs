@@ -47,3 +47,6 @@ impl Widget for Suggestions<'_> {
         StatefulWidget::render(list, area, buf, &mut state);
     }
 }
+
+#[cfg(test)]
+mod empty_list_tests;

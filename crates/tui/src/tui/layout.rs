@@ -217,3 +217,6 @@ mod tests {
         assert_eq!(escape_single_line_text("a\nb"), "a\\x0ab");
     }
 }
+
+#[cfg(test)]
+mod workspace_tests;

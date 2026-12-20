@@ -108,3 +108,6 @@ mod tests {
         assert_eq!(gate.deadline(), None);
     }
 }
+
+#[cfg(test)]
+mod wait_tests;

@@ -393,3 +393,6 @@ mod tests {
         assert_eq!(line_text(&padded[0]).width(), 10);
     }
 }
+
+#[cfg(test)]
+mod wrap_tests;

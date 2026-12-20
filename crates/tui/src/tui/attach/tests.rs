@@ -1,9 +1,11 @@
 use super::*;
 
+mod event_loop_runs;
 mod image_prompt;
 mod program_status_tests;
 mod structured_approvals;
 mod transport_state;
+mod ui_handlers;
 
 #[tokio::test]
 async fn delayed_session_snapshot_keeps_input_and_stream_live_and_cannot_erase_deltas() {

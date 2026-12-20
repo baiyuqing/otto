@@ -22,9 +22,12 @@ use otto_subagent::tasks::Tasks;
 use otto_transcript::Session;
 use std::io::{Cursor, Read};
 use std::sync::{Arc, Condvar, Mutex};
+mod command_dispatch;
+mod event_lines;
 mod rendering;
 mod sandbox_commands;
 mod session_commands;
+mod turn_reporting;
 mod wake_turns;
 
 fn operation_id() -> OperationId {

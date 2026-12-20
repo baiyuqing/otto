@@ -750,3 +750,6 @@ mod tests {
         assert!(text.contains("parent messages not yet read: 2"), "{text}");
     }
 }
+
+#[cfg(test)]
+mod notify_tests;

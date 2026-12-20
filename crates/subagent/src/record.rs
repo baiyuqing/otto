@@ -468,4 +468,64 @@ mod tests {
         assert_eq!(next_page.tasks[1].task_id, "t1");
         assert_eq!(next_page.next_before, "");
     }
+
+    #[test]
+    fn a_storage_error_displays_only_the_fixed_message() {
+        assert_eq!(Error.to_string(), "tasks store unavailable");
+    }
+
+    /// A reader that implements only the required `list`, as a compatibility
+    /// backend does.
+    struct ListOnly;
+
+    impl TaskReader for ListOnly {
+        fn list(&self, query: &ListQuery) -> Result<ListResult> {
+            Ok(ListResult {
+                tasks: vec![TaskRow {
+                    parent_session: query.parent_session.clone().unwrap_or_default(),
+                    task_id: "t1".into(),
+                    ..TaskRow::default()
+                }],
+                next_before: "2026-09-25T10:00:00Z".into(),
+            })
+        }
+
+        fn get(&self, _parent_session: &str, _task_id: &str) -> Result<Option<TaskRow>> {
+            Ok(None)
+        }
+    }
+
+    #[test]
+    fn list_observer_defaults_to_list() {
+        let result = ListOnly
+            .list_observer(&ListQuery {
+                parent_session: Some("s1".into()),
+                ..ListQuery::default()
+            })
+            .expect("observer list");
+        assert_eq!(
+            result.tasks,
+            vec![TaskRow {
+                parent_session: "s1".into(),
+                task_id: "t1".into(),
+                ..TaskRow::default()
+            }]
+        );
+        assert_eq!(result.next_before, "2026-09-25T10:00:00Z");
+    }
+
+    #[test]
+    fn a_long_prompt_keeps_exactly_64_kib() {
+        let store = Store::open_in_memory().expect("store");
+        store.upsert(
+            &context(),
+            &Task {
+                prompt: "é".repeat(40 * 1024),
+                ..task()
+            },
+        );
+        let row = store.get("s1", "t1").expect("get").expect("row exists");
+        // 64 KiB of two-byte characters is 32768 characters.
+        assert_eq!(row.prompt, "é".repeat(32 * 1024));
+    }
 }

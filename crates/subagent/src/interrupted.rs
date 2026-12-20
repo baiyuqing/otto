@@ -516,4 +516,22 @@ mod tests {
         assert_eq!(repaired.blocks[0].tool_call_id, "call-1");
         assert!(repaired.blocks[0].is_error);
     }
+
+    #[test]
+    fn scan_does_not_count_other_user_text_or_an_assistant_echo_as_started() {
+        let dir = tempfile::tempdir().expect("dir");
+        let parent = dir.path().join("parent.jsonl");
+        let (store, _path) = child_store(&parent, "t1");
+        store
+            .append_custom_entry(TASK_SPEC_CUSTOM_TYPE, &task_spec_json("t1", "", "do it"))
+            .expect("append task_spec");
+        store
+            .append_message(&user("something else"))
+            .expect("append user");
+        store
+            .append_message(&assistant("do it"))
+            .expect("assistant");
+
+        assert!(!scan(&children_dir(&parent))[0].started);
+    }
 }

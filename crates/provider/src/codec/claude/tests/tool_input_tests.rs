@@ -182,3 +182,10 @@ fn current_model_capacities_come_from_the_canonical_catalog_and_budgets_are_boun
         assert_eq!(budget.grow(limit), None);
     }
 }
+
+#[test]
+fn a_zero_budget_never_grows() {
+    for model in ["claude-opus-5-5", "claude-3-haiku", "unknown-claude"] {
+        assert_eq!(OutputBudget::for_model(model).grow(0), None, "{model}");
+    }
+}

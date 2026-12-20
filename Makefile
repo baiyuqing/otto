@@ -8,7 +8,7 @@ GO ?= go
 
 CHAT_CONNECTOR_DIR := chat-connector
 
-.PHONY: setup-git-hooks all build run install check-fast check check-tests check-linux rust-fmt rust-lint rust-test scripts-test license-check bump release-tag test-tui connect-check connect-build clean help test-encrypted-sessions lint-encrypted-sessions test-keychain-acceptance test-keychain-acceptance-python test-keychain-acceptance-native sandbox-acceptance
+.PHONY: setup-git-hooks all build run install check-fast mutants-diff check check-tests check-linux rust-fmt rust-lint rust-test scripts-test license-check bump release-tag test-tui connect-check connect-build clean help test-encrypted-sessions lint-encrypted-sessions test-keychain-acceptance test-keychain-acceptance-python test-keychain-acceptance-native sandbox-acceptance
 
 all: build
 
@@ -111,6 +111,9 @@ test-foundation-consumer: ## run the independent Rust foundation consumer
 
 check-fast: ## local gate: only the checks for paths changed since origin/main
 	@node scripts/check-changed.mjs
+
+mutants-diff: ## report-only cargo-mutants run on the Rust lines changed since main (needs cargo-mutants 27.1.0)
+	@sh scripts/mutants-diff.sh
 
 check: code-limits rust-fmt rust-lint lint-encrypted-sessions check-tests ## full macOS acceptance: code limits, format, lint, all Rust tests (PTY tests included), host integration (no release build; see `build`)
 

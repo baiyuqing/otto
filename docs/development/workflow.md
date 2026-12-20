@@ -54,6 +54,7 @@ Canonical targets (see root `Makefile`):
 | `make check-tests` | Native, encrypted-session, connector, script and keychain-acceptance tests; diff whitespace check |
 | `make check-linux` | Code limits, formatting, lint, native, encrypted-session, connector, script and keychain-acceptance tests, license check, diff whitespace check |
 | `make check-fast` | Manual path-selected checks since merge-base with `origin/main` |
+| `make mutants-diff` | Report-only mutation check of the Rust lines changed since `main`; see [Mutation check](#mutation-check) |
 | `make lint-encrypted-sessions test-encrypted-sessions` | Lint and test `otto-session` with the opt-in draft enabled, including integration tests |
 | `make test-keychain-acceptance` | Run the offline Python checks; on macOS also run the Swift state tests and compile the acceptance app (no signing or UI launch) |
 
@@ -118,6 +119,30 @@ Report each verification command, result and cause of failure in the PR body;
 do not hide failing gates or weaken checks. Use focused imperative commits.
 After implementation and verification, open the PR without another blanket
 confirmation; opening it ends the task.
+
+### Mutation check
+
+`make mutants-diff` runs [cargo-mutants](https://mutants.rs/) 27.1.0 on the
+lines of `crates/**/*.rs` that the branch changed since its merge base with
+`main` (`MUTANTS_BASE` selects another base). cargo-mutants changes one
+expression at a time, for example `>` to `>=` or a function body to
+`Default::default()`, and runs the package's tests. A mutant is *missed* when
+every test still passes. Install the tool with
+`cargo install --locked cargo-mutants --version 27.1.0`.
+
+The script runs one `cargo mutants --in-diff` per changed package with
+`--all-features`, 2 parallel jobs, `nice -n 10`, `CARGO_BUILD_JOBS=2` and
+`RUST_TEST_THREADS=8`. It writes a Markdown report to
+`target/mutants-diff/report.md` and prints it. Paste the report into the PR
+body. The check only reports: the exit status is 0 whatever the outcomes, and
+the reviewer judges each missed mutant as either a missing test or a change
+with no observable effect (an equivalent mutant). There is no exemption list.
+
+Some packages skip slow tests that would run once per mutant; the report names
+them. `otto-controller` skips the two `markdown_memory_plugin` tests in
+`crates/controller/tests/memory_plugin_source.rs` (about 20 s each), so a
+mutant only they catch shows as missed. The list is `skipped_tests` in
+`scripts/mutants-diff.sh`.
 
 ### Code limits
 

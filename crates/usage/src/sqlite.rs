@@ -447,3 +447,7 @@ impl UsageRepository for Store {
 
 #[cfg(test)]
 mod cache_usage_tests;
+#[cfg(test)]
+mod operation_tests;
+#[cfg(test)]
+mod store_tests;

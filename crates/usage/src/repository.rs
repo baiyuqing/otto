@@ -11,3 +11,6 @@ pub trait UsageRepository: Sink {
     }
     fn daily(&self, days: u16, session_id: Option<&str>) -> Result<Analysis>;
 }
+
+#[cfg(test)]
+mod default_tests;

@@ -130,4 +130,6 @@ impl Storage {
 }
 
 #[cfg(test)]
+mod sessions_tests;
+#[cfg(test)]
 mod tests;

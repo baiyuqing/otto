@@ -12,3 +12,6 @@
 
 pub mod mcp;
 pub mod sandbox;
+
+#[cfg(test)]
+mod decorator_tests;

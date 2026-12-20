@@ -2,7 +2,10 @@
 //!
 //! Every child is the leader of a fresh process group. Once cancellation,
 //! manager close, or leader exit starts cleanup, the group receives `SIGTERM`,
-//! gets a bounded grace period, and is then killed if it remains alive.
+//! gets a bounded grace period, and is then killed if it remains alive. After
+//! the leader is reaped, the group is probed again at intervals that grow from
+//! 1 ms to 50 ms, so cleanup ends soon after the group is gone rather than at
+//! the end of the grace.
 //!
 //! Ownership: `Manager` owns the set of running children. A `Manager` is
 //! shared behind `&self` and is safe to use from any task.
@@ -45,6 +48,11 @@ const GROUP_OBSERVATION_DEADLINE: Duration = Duration::from_millis(100);
 /// How long each probe waits before the next.
 const GROUP_OBSERVATION_INTERVAL: Duration = Duration::from_millis(1);
 
+/// The longest wait between two probes of a group that is still present after
+/// its leader was reaped, before `SIGKILL`. A group with a live descendant
+/// therefore costs at most one probe per 50 ms during the grace.
+const GROUP_RECHECK_MAX_INTERVAL: Duration = Duration::from_millis(50);
+
 const PIPE_CHUNK: usize = 32 * 1024;
 
 /// One child to launch. `path` is the program; `args` excludes `argv[0]`,
@@ -81,10 +89,68 @@ struct Termination {
     term_deadline: Option<Instant>,
     kill_sent: bool,
     observation_deadline: Option<Instant>,
-    leader_reaped: bool,
+    /// When `wait(2)` returned the leader's status.
+    leader_reaped_at: Option<Instant>,
     group_gone: bool,
     settled: bool,
     failure: Option<Error>,
+    /// Test-only: see [`Manager::simulated_eperm_after_reap`].
+    #[cfg(test)]
+    simulated_eperm_after_reap: Option<Duration>,
+}
+
+impl Termination {
+    /// When the drain loop must next call [`Entry::advance_cleanup`], or
+    /// `None` when no cleanup step is pending.
+    ///
+    /// - After `SIGKILL`: every [`GROUP_OBSERVATION_INTERVAL`], until the
+    ///   observation deadline.
+    /// - After the leader is reaped, while the group is not observed gone:
+    ///   after a wait equal to the time since the reap, clamped to
+    ///   [`GROUP_OBSERVATION_INTERVAL`]..=[`GROUP_RECHECK_MAX_INTERVAL`], and
+    ///   no later than `term_deadline`. The probe times are then about 1, 2,
+    ///   4, ... ms after the reap, and 50 ms apart from then on. Darwin
+    ///   answers `EPERM` to the group probe for a short time after the reap
+    ///   even when no member is left, and a descendant whose output does not
+    ///   go to the pipes exits on `SIGTERM` without a pipe event. In both
+    ///   cases waking only at `term_deadline` would delay the result by the
+    ///   whole grace.
+    /// - Otherwise: at `term_deadline`, when `SIGKILL` is due.
+    fn cleanup_wake(&self, now: Instant) -> Option<Instant> {
+        if self.settled || self.trigger.is_none() {
+            return None;
+        }
+        if self.kill_sent {
+            return Some(now + GROUP_OBSERVATION_INTERVAL);
+        }
+        let Some(reaped_at) = self.leader_reaped_at.filter(|_| !self.group_gone) else {
+            return self.term_deadline;
+        };
+        let wait = now
+            .saturating_duration_since(reaped_at)
+            .clamp(GROUP_OBSERVATION_INTERVAL, GROUP_RECHECK_MAX_INTERVAL);
+        let recheck = now + wait;
+        Some(
+            self.term_deadline
+                .map_or(recheck, |deadline| deadline.min(recheck)),
+        )
+    }
+
+    /// Sends `signal` to the process group led by `pid`. `None` is the null
+    /// signal, which only checks whether the group still exists.
+    fn kill_group(&self, pid: i32, signal: Option<Signal>) -> nix::Result<()> {
+        let result = nix::sys::signal::kill(Pid::from_raw(-pid), signal);
+        #[cfg(test)]
+        if result == Err(Errno::ESRCH)
+            && self
+                .leader_reaped_at
+                .zip(self.simulated_eperm_after_reap)
+                .is_some_and(|(reaped_at, window)| Instant::now() < reaped_at + window)
+        {
+            return Err(Errno::EPERM);
+        }
+        result
+    }
 }
 
 #[derive(Debug)]
@@ -120,18 +186,19 @@ impl Entry {
 
     fn leader_completed(&self) {
         let mut state = self.termination.lock().expect("termination state");
-        state.leader_reaped = true;
+        let now = Instant::now();
+        state.leader_reaped_at = Some(now);
         // Once wait(2) yields a status, completion is retained unless
         // cancellation already won the race. Close is only a cleanup trigger.
         if !matches!(state.trigger, Some(CleanupTrigger::Cancellation)) {
             state.trigger = Some(CleanupTrigger::Completion);
         }
         if state.term_deadline.is_none() {
-            state.term_deadline = Some(Instant::now() + self.cancellation_grace);
+            state.term_deadline = Some(now + self.cancellation_grace);
             signal_group(self.pid, Signal::SIGTERM, &mut state);
         }
         if !state.group_gone {
-            match nix::sys::signal::kill(Pid::from_raw(-self.pid), None) {
+            match state.kill_group(self.pid, None) {
                 Err(Errno::ESRCH) => state.group_gone = true,
                 Ok(()) | Err(Errno::EPERM) => {}
                 Err(_) => state.failure = Some(Error::ChildTerminate),
@@ -145,8 +212,7 @@ impl Entry {
         if state.settled || state.trigger.is_none() {
             return;
         }
-        let group = Pid::from_raw(-self.pid);
-        match nix::sys::signal::kill(group, None) {
+        match state.kill_group(self.pid, None) {
             Err(Errno::ESRCH) => state.group_gone = true,
             Ok(()) | Err(Errno::EPERM) => {}
             Err(_) => state.failure = Some(Error::ChildTerminate),
@@ -157,7 +223,7 @@ impl Entry {
             && !state.kill_sent
             && state.term_deadline.is_some_and(|deadline| now >= deadline)
         {
-            match nix::sys::signal::kill(Pid::from_raw(-self.pid), Signal::SIGKILL) {
+            match state.kill_group(self.pid, Some(Signal::SIGKILL)) {
                 // Darwin answers `EPERM` for an unreaped zombie in the group;
                 // keep observing for `ESRCH` instead of failing immediately.
                 Ok(()) | Err(Errno::EPERM) => {
@@ -184,15 +250,10 @@ impl Entry {
     }
 
     fn next_cleanup_wake(&self) -> Option<Instant> {
-        let state = self.termination.lock().expect("termination state");
-        if state.settled || state.trigger.is_none() {
-            return None;
-        }
-        if state.kill_sent {
-            Some(Instant::now() + GROUP_OBSERVATION_INTERVAL)
-        } else {
-            state.term_deadline
-        }
+        self.termination
+            .lock()
+            .expect("termination state")
+            .cleanup_wake(Instant::now())
     }
 
     fn settled(&self) -> bool {
@@ -216,7 +277,7 @@ impl Entry {
 }
 
 fn signal_group(pid: i32, signal: Signal, state: &mut Termination) {
-    match nix::sys::signal::kill(Pid::from_raw(-pid), signal) {
+    match state.kill_group(pid, Some(signal)) {
         // `EPERM` matches the null-signal probes: the group still has a
         // member we cannot (or need not) signal, typically an unreaped
         // Darwin zombie between leader exit and `wait`. Failing here would
@@ -228,7 +289,7 @@ fn signal_group(pid: i32, signal: Signal, state: &mut Termination) {
 }
 
 fn settle_cleanup(state: &mut Termination) {
-    if state.leader_reaped && state.group_gone {
+    if state.leader_reaped_at.is_some() && state.group_gone {
         state.settled = true;
         // The group-gone postcondition was met; drop a transient signal error
         // from the unreaped-zombie window.
@@ -250,6 +311,12 @@ pub(crate) struct Manager {
     state: Mutex<State>,
     /// Signalled when a child leaves the active set and when `close` finishes.
     progress: Condvar,
+    /// Test-only: for this long after the leader is reaped, a group signal
+    /// that returns `ESRCH` reports `EPERM` instead. This reproduces the
+    /// Darwin window in which a group with no member left still answers
+    /// `EPERM`.
+    #[cfg(test)]
+    simulated_eperm_after_reap: Option<Duration>,
 }
 
 impl Manager {
@@ -324,10 +391,16 @@ impl Manager {
             let Some(pid) = child.id() else {
                 return (Outcome::default(), Err(Error::ChildLaunch));
             };
+            let termination = Termination::default();
+            #[cfg(test)]
+            let termination = Termination {
+                simulated_eperm_after_reap: self.simulated_eperm_after_reap,
+                ..termination
+            };
             let entry = Arc::new(Entry {
                 pid: pid as i32,
                 cancellation_grace,
-                termination: Mutex::new(Termination::default()),
+                termination: Mutex::new(termination),
                 cleanup_changed: tokio::sync::Notify::new(),
                 _fence_registration: otto_process::child_fence::Children::register(
                     otto_process::child_fence::Children::global(),

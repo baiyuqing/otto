@@ -1,8 +1,8 @@
 //! Runner composition from resolved configuration: the options of the main
 //! agent and of the approval reviewer, the review context, the workspace
-//! context executor, automatic memory, session hooks and compaction. The
-//! builder and provider doubles shared by those tests are here, with the
-//! tests of the memory timing observer.
+//! context executor, automatic memory, session hooks, compaction and goal
+//! child linkage. The builder and provider doubles shared by those tests are
+//! here, with the tests of the memory timing observer.
 
 use super::*;
 use otto_subagent::doubles::{FakeProvider, assistant_text, match_any};
@@ -10,6 +10,7 @@ use otto_subagent::doubles::{FakeProvider, assistant_text, match_any};
 mod compaction_tests;
 mod context_tests;
 mod diagnostics_tests;
+mod goal_tests;
 mod hooks_tests;
 mod memory_tests;
 mod options_tests;

@@ -219,3 +219,87 @@ async fn a_wake_resuming_an_interrupted_task_runs_its_followups_once_in_order() 
         "one wake turn and one turn per follow-up"
     );
 }
+
+/// The direct `WakeOperation::run` path (terminal frontends): no task is
+/// active, so a wake that resumes an interrupted task runs that task's
+/// journaled follow-ups itself after the wake turn, in order, when the turn
+/// succeeded and was not canceled.
+#[tokio::test]
+async fn a_direct_wake_run_resuming_an_interrupted_task_runs_its_followups() {
+    use otto_subagent::doubles::{FakeProvider, assistant_text, match_any};
+    use otto_transcript::{Session, TURN_CUSTOM_TYPE, TurnRecord, TurnTrigger, encode_turn_record};
+
+    let workspace = tempfile::tempdir().expect("workspace");
+    let sessions = tempfile::tempdir().expect("sessions");
+    let provider = FakeProvider::new();
+    provider.add_route(
+        match_any,
+        vec![
+            assistant_text("wake done", Usage::default()),
+            assistant_text("first done", Usage::default()),
+            assistant_text("second done", Usage::default()),
+        ],
+    );
+    let home = workspace.path().to_string_lossy().into_owned();
+    let _provider_guard = otto_assembly::fixtures::register_provider(home, provider.clone());
+    let controller = controller(workspace.path(), sessions.path()).await;
+    controller
+        .current_session()
+        .append(user("earlier request"))
+        .await
+        .expect("earlier turn");
+    let session_path = controller.info().session_path;
+
+    let runner = controller.runner().expect("runner");
+    let session_id = runner.session().header().id.clone();
+    let task = runner
+        .task_control()
+        .begin(&session_id, "interrupted task")
+        .expect("task");
+    for text in ["first follow-up", "second follow-up"] {
+        runner.task_control().queue_followup(text).expect("journal");
+    }
+    std::mem::forget(task);
+    controller
+        .current_session()
+        .append_custom(
+            TURN_CUSTOM_TYPE,
+            &encode_turn_record(&TurnRecord::started("t1", TurnTrigger::User, 1, None)),
+        )
+        .await
+        .expect("interrupted turn record");
+    controller.new_session().await.expect("another session");
+    controller
+        .resume_session(&session_path)
+        .await
+        .expect("reopen the session");
+    controller
+        .notification_mailbox()
+        .expect("mailbox")
+        .push(otto_core::inbox::Notification {
+            text: "pending".to_string(),
+            ..otto_core::inbox::Notification::default()
+        });
+
+    let wake = controller.prepare_wake().expect("prepare").expect("wake");
+    assert!(wake.resumes_interrupted_turn());
+    wake.run(&mut |_| {}, &CancellationToken::new())
+        .await
+        .expect("wake turn");
+
+    let followups: Vec<String> = controller
+        .current_session()
+        .messages()
+        .into_iter()
+        .filter(|message| message.context_type == "agent_followup")
+        .map(|message| message.text())
+        .collect();
+    assert_eq!(followups.len(), 2, "{followups:?}");
+    assert!(followups[0].contains("first follow-up"), "{followups:?}");
+    assert!(followups[1].contains("second follow-up"), "{followups:?}");
+    assert_eq!(
+        provider.requests().len(),
+        3,
+        "one wake turn and one turn per follow-up"
+    );
+}

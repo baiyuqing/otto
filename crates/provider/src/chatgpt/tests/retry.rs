@@ -120,7 +120,7 @@ async fn compaction_http_400_reports_only_allowlisted_details_without_retry() {
 
 /// The production policy at the millisecond scale: same attempt limit and
 /// doubling, so the six delays are 1, 2, 4, 8, 16 and 30 ms.
-const FAST_RETRY_POLICY: crate::retry::Policy = crate::retry::Policy {
+pub(super) const FAST_RETRY_POLICY: crate::retry::Policy = crate::retry::Policy {
     max_attempts: 7,
     base: Duration::from_millis(1),
     max: Duration::from_millis(30),

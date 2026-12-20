@@ -176,3 +176,52 @@ async fn endpoint_rejection_prevents_refresh_network_and_credential_writes() {
     assert_eq!(server.count(), 0);
     assert!(!path.exists());
 }
+
+/// Refreshed credentials for another account are not used: the request is
+/// not replayed and the fixed authorization error is returned.
+#[tokio::test]
+async fn a_refresh_for_another_account_is_not_replayed() {
+    let server = testserver::spawn(|request| {
+        if request.target == "/token" {
+            testserver::json_response(
+                r#"{"access_token":"access-new-secret","refresh_token":"refresh-new-secret","expires_in":3600}"#,
+            )
+        } else if request.header("Authorization") == "Bearer access-old-secret" {
+            testserver::status_response(401, "secret provider detail")
+        } else {
+            testserver::sse_response(CANNED_STREAM)
+        }
+    })
+    .await;
+    let directory = tempfile::tempdir().unwrap();
+    let tokens = TokenSource::with_endpoint(
+        otto_auth::oauth::Endpoint {
+            authorize_url: format!("{}/authorize", server.url),
+            token_url: format!("{}/token", server.url),
+        },
+        Credentials {
+            access_token: "access-old-secret".into(),
+            refresh_token: "refresh-old-secret".into(),
+            account_id: "acct-other".into(),
+            ..Credentials::default()
+        },
+        directory.path().join("chatgpt.json"),
+        CancellationToken::new(),
+    );
+    let client = trusted_test_client(&server.url, tokens, "acct-1");
+    let (settlement, events) = complete(&client, &model_request()).await;
+    assert_eq!(
+        settlement.result.unwrap_err().to_string(),
+        "chatgpt authorization failed; run 'otto login'"
+    );
+    assert_eq!(settlement.attempts, 1);
+    assert_eq!(
+        settlement.outcome.effect_certainty,
+        EffectCertainty::Unknown
+    );
+    assert!(events.is_empty());
+    let requests = server.requests();
+    let count = |target: &str| requests.iter().filter(|r| r.target == target).count();
+    assert_eq!(count("/responses"), 1);
+    assert_eq!(count("/token"), 1);
+}

@@ -210,3 +210,5 @@ mod tests {
         let _ = child.wait();
     }
 }
+#[cfg(test)]
+mod registry_tests;

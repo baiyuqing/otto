@@ -669,4 +669,10 @@ fn first_non_empty(candidates: &[&str]) -> String {
 }
 
 #[cfg(test)]
+mod approval_tests;
+#[cfg(test)]
+mod format_tests;
+#[cfg(test)]
+mod history_tests;
+#[cfg(test)]
 mod tests;

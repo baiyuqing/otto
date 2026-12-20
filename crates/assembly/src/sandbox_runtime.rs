@@ -695,4 +695,6 @@ fn safe_sandbox_reason(reason: SandboxReason) -> SandboxReason {
 }
 
 #[cfg(test)]
+mod classification_tests;
+#[cfg(test)]
 mod tests;

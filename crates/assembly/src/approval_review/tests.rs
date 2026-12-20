@@ -9,9 +9,9 @@ use otto_redact::redactor::Redactor;
 use otto_tool::registry::Registry;
 use std::sync::{Arc, Mutex};
 
-struct Fake {
+pub(super) struct Fake {
     reply: String,
-    requests: Mutex<Vec<ProviderRequest>>,
+    pub(super) requests: Mutex<Vec<ProviderRequest>>,
 }
 #[async_trait::async_trait]
 impl Provider for Fake {
@@ -37,7 +37,7 @@ impl Provider for Fake {
         )
     }
 }
-fn reviewer(reply: &str) -> (SessionReviewer<Registry>, Arc<Fake>) {
+pub(super) fn reviewer(reply: &str) -> (SessionReviewer<Registry>, Arc<Fake>) {
     let fake = Arc::new(Fake {
         reply: reply.into(),
         requests: Mutex::new(Vec::new()),
@@ -54,7 +54,7 @@ fn reviewer(reply: &str) -> (SessionReviewer<Registry>, Arc<Fake>) {
     );
     (SessionReviewer::new(agent), fake)
 }
-fn request() -> Request {
+pub(super) fn request() -> Request {
     otto_approval::Service::in_memory()
         .unwrap()
         .create(otto_approval::Proposal {
@@ -81,7 +81,7 @@ fn request() -> Request {
         })
         .unwrap()
 }
-fn context() -> ReviewContext {
+pub(super) fn context() -> ReviewContext {
     ReviewContext {
         trusted_user_messages: vec!["Post the task result.".into()],
         ..Default::default()

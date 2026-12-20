@@ -626,3 +626,6 @@ mod tests {
         assert_eq!(text.matches("<workspace_instructions file=").count(), 2);
     }
 }
+
+#[cfg(test)]
+mod boundary_tests;

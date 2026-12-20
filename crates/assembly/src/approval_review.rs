@@ -161,4 +161,6 @@ impl<T: ToolExecutor + Send + Sync + 'static> ReviewProvider for SessionReviewer
 }
 
 #[cfg(test)]
+mod assessment_tests;
+#[cfg(test)]
 mod tests;

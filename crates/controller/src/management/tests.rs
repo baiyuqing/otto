@@ -296,3 +296,19 @@ async fn local_commands_do_not_trigger_turn_observation_or_inherited_context() {
     assert!(controller.history().is_empty());
     assert_eq!(controller.info().local_commands.len(), 2);
 }
+
+#[test]
+fn management_error_display_is_its_message() {
+    use super::{ManagementError, ManagementErrorKind};
+
+    assert_eq!(
+        ManagementError::unavailable().to_string(),
+        "memory is not available"
+    );
+    let error = ManagementError::new(ManagementErrorKind::Invalid, "unknown memory id: m-1");
+    assert_eq!(error.to_string(), "unknown memory id: m-1");
+    assert_eq!(
+        format!("remember failed: {error}"),
+        "remember failed: unknown memory id: m-1"
+    );
+}

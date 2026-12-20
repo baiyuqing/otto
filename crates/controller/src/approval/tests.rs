@@ -362,6 +362,7 @@ async fn scheduled_run(script: Vec<(&'static str, bool)>) -> otto_schedule::RunO
 }
 
 mod captured_requests;
+mod grant_cleanup;
 mod scheduled_delivery;
 mod shared_approval;
 mod turn_budget;

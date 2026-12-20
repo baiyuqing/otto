@@ -172,3 +172,6 @@ impl Presenter for Detail {
         self.0.receive(reply)
     }
 }
+
+#[cfg(test)]
+mod timeline_tests;

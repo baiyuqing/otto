@@ -665,3 +665,6 @@ mod catalog_tests {
         }
     }
 }
+
+#[cfg(test)]
+mod presenter_tests;

@@ -319,3 +319,6 @@ fn literal(rows: &mut Vec<Line<'static>>, text: &str, depth: usize) {
             .map(|line| Line::from(format!("{indent}{line}"))),
     );
 }
+
+#[cfg(test)]
+mod record_tests;

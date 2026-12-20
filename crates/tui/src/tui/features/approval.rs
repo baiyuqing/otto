@@ -219,3 +219,6 @@ impl Presenter for Approvals {
         Some(Request::ApprovalActivity)
     }
 }
+
+#[cfg(test)]
+mod presenter_tests;

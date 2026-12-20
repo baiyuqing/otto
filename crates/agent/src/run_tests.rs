@@ -76,6 +76,7 @@ impl otto_core::diagnostics::Diagnostics for CapturingDiagnostics {
     }
 }
 
+mod accessors;
 mod after_tool_hook;
 mod auto_compaction;
 mod bash_output;
@@ -83,6 +84,7 @@ mod capability_plan;
 mod claude_cache_prefix;
 mod context_oneshot;
 mod context_sent;
+mod dispatch_boundaries;
 mod durable_boundaries;
 mod input_delivery;
 mod input_provenance;
@@ -96,14 +98,17 @@ mod memory_retraction;
 mod memory_summary;
 mod progress_recovery;
 mod provider_hooks;
+mod provider_records;
 mod provider_tools;
 mod recording;
 mod redaction;
 mod redaction_feedback;
 mod step_interrupt;
 mod turn_budget;
+mod turn_control;
 mod turn_duration;
 mod turn_end_turn;
+mod turn_preflight;
 mod turn_records;
 mod yield_provider_calls;
 

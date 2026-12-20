@@ -674,3 +674,6 @@ impl Builder {
         Ok((runner, trace_entries))
     }
 }
+
+#[cfg(test)]
+mod tests;

@@ -765,3 +765,6 @@ pub(super) fn turn_limit(
         (a, b) => a.or(b),
     }
 }
+
+#[cfg(test)]
+mod tests;

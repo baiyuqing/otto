@@ -666,3 +666,9 @@ mod tests {
         assert_eq!(fingerprint("read", "{}"), fingerprint("read", "{}"));
     }
 }
+
+#[cfg(test)]
+mod policy_tests;
+
+#[cfg(test)]
+mod edit_advice_tests;

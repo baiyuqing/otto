@@ -1,7 +1,9 @@
 mod cache_usage_tests;
+mod model_budget_tests;
 mod models_tests;
 mod recovery_tests;
 mod stream_tests;
+mod transport_tests;
 
 use super::*;
 use crate::origin_tests::authorize_origin;

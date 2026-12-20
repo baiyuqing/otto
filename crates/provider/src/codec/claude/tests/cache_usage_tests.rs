@@ -148,3 +148,26 @@ fn rejects_malformed_cache_counts_inconsistent_lifetimes_and_input_overflow() {
         );
     }
 }
+
+#[test]
+fn five_minute_writes_equal_to_the_total_write_are_consistent() {
+    for usage in [
+        json!({"input_tokens":1,"cache_creation_input_tokens":4,
+            "cache_creation":{"ephemeral_5m_input_tokens":4}}),
+        json!({"input_tokens":1,"cache_creation_input_tokens":4,
+            "cache_creation":{"ephemeral_5m_input_tokens":4,"ephemeral_1h_input_tokens":0}}),
+    ] {
+        let one_hour = usage["cache_creation"]["ephemeral_1h_input_tokens"].as_i64();
+        let response = cached_response(usage, &[]).unwrap();
+        assert_eq!(
+            response.usage(),
+            Some(Usage {
+                input_tokens: 5,
+                output_tokens: 7,
+                cached_input_tokens: 0,
+                cache_write_input_tokens: Some(4),
+                cache_write_1h_input_tokens: one_hour,
+            })
+        );
+    }
+}

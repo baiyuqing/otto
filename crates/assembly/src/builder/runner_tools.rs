@@ -79,3 +79,6 @@ impl Builder {
             && otto_web_tools::search_is_keyless(&|name| self.environment.get(name).cloned())
     }
 }
+
+#[cfg(test)]
+mod tests;

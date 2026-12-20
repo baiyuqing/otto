@@ -353,3 +353,6 @@ pub(crate) fn missing_credential_message(runtime: &Runtime) -> Option<String> {
         runtime.provider_name
     ))
 }
+
+#[cfg(test)]
+mod tests;

@@ -168,3 +168,67 @@ fn a_disconnected_session_keeps_the_image_draft() {
     app.connected = true;
     assert_eq!(app.submit_image_draft(), Some(Action::ImagePrompt));
 }
+
+const NEW_TURN_ONLY: &str =
+    "Images can only be sent in a new turn. Draft retained; retry when Otto is idle.";
+
+fn enter(app: &mut App, remote: &Remote) -> Option<Action> {
+    app.handle_key(
+        KeyEvent::new(KeyCode::Enter, KeyModifiers::NONE),
+        &Backend::Attach(remote),
+        &CancellationToken::new(),
+    )
+}
+
+/// Enter with an empty composer and one image while exactly one blocking
+/// condition holds keeps the draft and explains why.
+fn assert_enter_keeps_the_draft(app: &mut App, remote: &Remote) {
+    app.draft_images = draft(&[1]);
+    assert_eq!(enter(app, remote), None);
+    assert!(app.draft_images == draft(&[1]));
+    assert_eq!(last_system(app), Some(NEW_TURN_ONLY));
+}
+
+#[test]
+fn a_prompt_still_queued_after_the_turn_keeps_the_image_draft() {
+    let (mut app, remote) = app();
+    // A local session queues a prompt typed during a turn in the TUI itself,
+    // and the turn end leaves it queued until the event loop submits it.
+    app.attached = false;
+    app.start_turn();
+    let cancel = CancellationToken::new();
+    assert_eq!(
+        app.dispatch_line("earlier", &Backend::Attach(&remote), &cancel),
+        None
+    );
+    app.end_turn();
+    // Only the queued input blocks a new turn.
+    assert!(app.queued_input.is_queued());
+    assert!(app.connected && !app.busy() && !app.has_writes());
+    assert!(app.queued_steer.is_none());
+    assert_enter_keeps_the_draft(&mut app, &remote);
+}
+
+#[test]
+fn guidance_still_queued_while_idle_keeps_the_image_draft() {
+    let (mut app, remote) = app();
+    let ticket = app.refresh_steering();
+    app.apply_completion(crate::tui::backend::Completion {
+        ticket,
+        mutation: false,
+        result: Ok(crate::tui::backend::Reply::Steering(vec![
+            otto_agent::steering::Message {
+                id: 1,
+                input_provenance: None,
+                input_id: "input-1".into(),
+                text: "guidance".into(),
+                status: otto_agent::steering::Status::Queued,
+            },
+        ])),
+    });
+    // Only the queued guidance blocks a new turn.
+    assert_eq!(app.queued_steer.as_ref().map(|steer| steer.id), Some(1));
+    assert!(app.connected && !app.busy() && !app.has_writes());
+    assert!(!app.queued_input.is_queued());
+    assert_enter_keeps_the_draft(&mut app, &remote);
+}

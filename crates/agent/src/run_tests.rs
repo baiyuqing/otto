@@ -98,6 +98,7 @@ mod memory_observation;
 mod memory_references;
 mod memory_retraction;
 mod memory_summary;
+mod oneshot_bounds;
 mod progress_recovery;
 mod provider_hooks;
 mod provider_records;

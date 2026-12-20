@@ -374,3 +374,108 @@ fn withdrawing_the_last_message_clears_a_pending_interrupt() {
     run.arm(&token);
     assert!(!token.is_cancelled());
 }
+
+#[test]
+fn guidance_of_exactly_the_byte_limit_is_accepted() {
+    let steering = Arc::new(Steering::default());
+    let _run = steering.begin();
+    let ticket = steering.ticket().unwrap();
+    let text = "x".repeat(MAX_BYTES);
+    let message = steering.submit_for(ticket, &text).expect("at the limit");
+    assert_eq!(message.text, text);
+}
+
+#[test]
+fn journaled_guidance_is_a_user_message_notification() {
+    let (steering, journal) = journaled();
+    let _run = steering.begin_turn("op_t1", None);
+    let ticket = steering.ticket().unwrap();
+    steering.submit_for(ticket, "look at b.rs").unwrap();
+    let queued = journal.queued();
+    assert_eq!(queued.len(), 1);
+    assert_eq!(
+        queued[0].notification,
+        Notification {
+            kind: Some(NotificationKind::UserMessage),
+            text: "look at b.rs".into(),
+            id: "steer:op_t1:1".into(),
+            scope: "op_t1".into(),
+            ..Notification::default()
+        }
+    );
+}
+
+#[test]
+fn run_history_keeps_the_newest_max_history_messages() {
+    let steering = Arc::new(Steering::default());
+    let run = steering.begin();
+    let ticket = steering.ticket().unwrap();
+    let total = MAX_HISTORY + 1;
+    let mut submitted = 0;
+    while submitted < total {
+        let batch = (total - submitted).min(MAX_MESSAGES);
+        for _ in 0..batch {
+            steering.submit_for(ticket, "note").unwrap();
+        }
+        assert_eq!(run.drain().len(), batch);
+        submitted += batch;
+    }
+    let ids: Vec<u64> = steering.messages().iter().map(|m| m.id).collect();
+    let expected: Vec<u64> = (2..=u64::try_from(total).unwrap()).collect();
+    assert_eq!(ids, expected);
+}
+
+#[test]
+fn a_superseded_run_does_not_touch_the_active_run() {
+    let steering = Arc::new(Steering::default());
+    let first = steering.begin();
+    let second = steering.begin();
+    let ticket = steering.ticket().unwrap();
+    let current = steering.submit_for(ticket, "current").unwrap();
+    assert_eq!(steering.interrupt_step(), Ok(1));
+
+    let stale_token = CancellationToken::new();
+    first.arm(&stale_token);
+    assert!(!stale_token.is_cancelled(), "a stale run registers no step");
+    assert!(first.drain().is_empty());
+    assert_eq!(first.take_or_close(), None);
+    drop(first);
+
+    assert_eq!(steering.ticket(), Some(ticket));
+    assert_eq!(steering.messages(), vec![current.clone()]);
+    assert!(steering.take_discarded().is_empty());
+    let token = CancellationToken::new();
+    second.arm(&token);
+    assert!(token.is_cancelled(), "the pending interrupt still applies");
+    assert_eq!(second.take_or_close(), Some(vec![current]));
+}
+
+#[test]
+fn discarded_guidance_keeps_the_newest_max_discarded_messages() {
+    let steering = Arc::new(Steering::default());
+    let run = steering.begin();
+    let ticket = steering.ticket().unwrap();
+    for _ in 0..MAX_MESSAGES {
+        steering.submit_for(ticket, "lost").unwrap();
+    }
+    drop(run);
+    assert_eq!(steering.take_discarded().len(), MAX_DISCARDED);
+
+    let run = steering.begin();
+    let ticket = steering.ticket().unwrap();
+    for _ in 0..MAX_MESSAGES {
+        steering.submit_for(ticket, "lost").unwrap();
+    }
+    drop(run);
+    let run = steering.begin();
+    let ticket = steering.ticket().unwrap();
+    let last = steering.submit_for(ticket, "last").unwrap();
+    drop(run);
+    let discarded = steering.take_discarded();
+    assert_eq!(discarded.len(), MAX_DISCARDED);
+    assert_eq!(discarded.last().unwrap().id, last.id);
+    assert_eq!(
+        discarded[0].id,
+        last.id - u64::try_from(MAX_DISCARDED - 1).unwrap()
+    );
+}

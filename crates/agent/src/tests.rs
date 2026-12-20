@@ -422,6 +422,7 @@ async fn run_does_not_replay_a_call_whose_tool_is_not_replayable() {
     assert_eq!(agent.tools.calls.load(Ordering::SeqCst), 0);
 }
 
+mod goal_links;
 mod goal_stops;
 
 #[tokio::test]

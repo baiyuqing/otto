@@ -322,3 +322,6 @@ mod tests {
         assert!(warnings[0].contains("dropped: "), "{warnings:?}");
     }
 }
+
+#[cfg(test)]
+mod prompt_tests;

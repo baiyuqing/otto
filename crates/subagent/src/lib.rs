@@ -39,3 +39,6 @@ pub fn new_budget_id() -> String {
         .map(|random| format!("bud_{random}"))
         .unwrap_or_default()
 }
+
+#[cfg(test)]
+mod lib_tests;

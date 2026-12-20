@@ -743,3 +743,6 @@ mod multi_process_tests {
         assert!(store.get("parent", "t1").unwrap().is_some());
     }
 }
+
+#[cfg(test)]
+mod sqlite_tests;

@@ -296,3 +296,6 @@ mod tests {
         assert_eq!(task_elapsed(&canceled, Utc::now()), "1h1m2s");
     }
 }
+
+#[cfg(test)]
+mod format_tests;

@@ -146,3 +146,28 @@ async fn the_response_completed_before_end_of_body_is_redacted() {
         .collect();
     assert_eq!(streamed, format!("before {marker} after {marker}"));
 }
+
+/// A tool-call delta is dropped only when its id, name and forwarded
+/// arguments are all empty. An empty id alone does not drop it.
+#[test]
+fn a_tool_call_delta_with_an_empty_id_is_forwarded() {
+    let secrets = [ACCESS_TOKEN.to_owned(), ACCOUNT_ID.to_owned()];
+    let redactor = Redactor::new(&secrets);
+    let mut events = EventRedactor::new(&redactor);
+    let mut got = Vec::new();
+    for input in [
+        tool_delta("", "get_time", ""),
+        tool_delta("", "", "{}"),
+        tool_delta("", "get_time", "{\"k\":1}"),
+    ] {
+        events.emit(input, &mut |event| got.push(event));
+    }
+    assert_eq!(
+        got,
+        vec![
+            tool_delta("", "get_time", ""),
+            tool_delta("", "", "{}"),
+            tool_delta("", "get_time", "{\"k\":1}"),
+        ]
+    );
+}

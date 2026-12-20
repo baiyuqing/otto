@@ -314,3 +314,6 @@ mod tests {
         assert!(!reversed(&buffer, 1, 1), "'d' is past the cursor");
     }
 }
+
+#[cfg(all(test, unix))]
+mod clipboard_tests;

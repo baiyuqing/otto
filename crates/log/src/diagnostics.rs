@@ -729,3 +729,10 @@ mod tests {
         assert_eq!(std::fs::read_dir(outside.path()).unwrap().count(), 0);
     }
 }
+
+#[cfg(test)]
+mod retention_tests;
+#[cfg(test)]
+mod span_tests;
+#[cfg(test)]
+mod writer_tests;

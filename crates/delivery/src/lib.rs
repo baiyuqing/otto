@@ -595,6 +595,10 @@ pub use sqlite::ReceiptStore;
 pub use tool::*;
 
 #[cfg(test)]
+mod handoff_tests;
+#[cfg(test)]
+mod inspector_tests;
+#[cfg(test)]
 mod receipt_owner_tests;
 #[cfg(test)]
 mod tests;

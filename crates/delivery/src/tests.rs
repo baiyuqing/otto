@@ -145,11 +145,11 @@ impl Service for FakeService {
     }
 }
 
-fn raw(value: &str) -> Box<RawValue> {
+pub(super) fn raw(value: &str) -> Box<RawValue> {
     RawValue::from_string(value.into()).unwrap()
 }
 
-fn approval(id: &str, spec: &ApprovalSpec) -> otto_core::approval::Request {
+pub(super) fn approval(id: &str, spec: &ApprovalSpec) -> otto_core::approval::Request {
     otto_core::approval::Request {
         options: Vec::new(),
         schema_version: 1,

@@ -204,3 +204,6 @@ impl Tool for StartDeliveryTask {
         }
     }
 }
+
+#[cfg(test)]
+mod tool_tests;

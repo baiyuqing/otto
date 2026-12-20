@@ -555,3 +555,6 @@ CREATE TABLE IF NOT EXISTS delivery_tasks (
             .map_err(|_| "delivery receipt storage is unavailable".into())
     }
 }
+
+#[cfg(test)]
+mod store_tests;

@@ -407,13 +407,17 @@ async fn resume_with_recorded_tools(recorded: &[&str]) -> otto_core::provider::R
 
 mod attempt_retry;
 mod cancel_cases;
+mod child_options;
+mod child_view;
 mod notifications;
 mod records;
 mod resume;
 mod resume_tool;
+mod runner_state;
 mod scheduling;
 mod shared_budget;
 mod start;
+mod text_helpers;
 mod tools;
 mod write_access;
 

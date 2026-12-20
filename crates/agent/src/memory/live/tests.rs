@@ -59,3 +59,20 @@ fn report(json: &str) -> Block {
         ..Block::default()
     }
 }
+
+#[test]
+fn debug_output_shows_the_outcome_and_finished_flag_only() {
+    let view = LiveRecall {
+        message_id: "private-message".into(),
+        outcome: RecallOutcome::Returned(2),
+        records: vec![MemoryUse {
+            id: "private-record".into(),
+            used: Some(true),
+        }],
+        finished: true,
+    };
+    assert_eq!(
+        format!("{view:?}"),
+        "LiveRecall { outcome: Returned(2), finished: true, .. }"
+    );
+}

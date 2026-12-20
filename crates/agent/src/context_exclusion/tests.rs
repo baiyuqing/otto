@@ -454,3 +454,29 @@ fn only_the_active_branch_is_compared() {
 
     assert!(log.not_in_request().items.is_empty());
 }
+
+#[test]
+fn a_carried_line_matches_only_as_many_summarized_messages_as_it_occurs() {
+    let mut log = Log::new();
+    let older = [
+        user("same"),
+        assistant("first reply"),
+        user("same"),
+        assistant("second reply"),
+    ];
+    log.push_all(older.clone());
+    let kept = log.push(user("next"));
+    // The summary's `<user-messages>` block carries `same` once.
+    log.compact(&[&older[0], &older[1]], Some(&kept), &[]);
+
+    let excluded = log.not_in_request();
+    assert_eq!(
+        labelled(&excluded),
+        [
+            ("session #2 assistant", ExclusionReason::Summarized),
+            ("session #3 user", ExclusionReason::UserMessageDropped),
+            ("session #4 assistant", ExclusionReason::Summarized),
+        ]
+    );
+    assert_eq!(excluded.carried_user_messages, 1);
+}

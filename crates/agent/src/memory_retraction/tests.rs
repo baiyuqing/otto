@@ -531,3 +531,21 @@ fn retracted_union_merges_sorts_and_deduplicates() {
     );
     assert_eq!(retracted_union(None, &[]), []);
 }
+
+#[test]
+fn an_equal_numeric_revision_keeps_the_first_reference_spelling() {
+    let notices = select_retraction_notices(
+        &[
+            reference("rec-a", Some("3")),
+            reference("rec-a", Some("03")),
+        ],
+        &[lifecycle("rec-a", None, RecordStatus::Retracted)],
+    );
+    assert_eq!(
+        notices,
+        vec![RetractionNotice {
+            revision: Some("3".into()),
+            ..notice("rec-a", RetractionReason::Retracted)
+        }]
+    );
+}

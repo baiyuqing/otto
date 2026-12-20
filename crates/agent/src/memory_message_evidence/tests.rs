@@ -51,3 +51,21 @@ fn verification_rejects_a_copied_or_rewritten_memory_message() {
         MemoryMessageEvidence::Absent
     ));
 }
+
+#[test]
+fn verification_requires_one_non_empty_text_block() {
+    let question = user(vec![Block::text("question")]);
+    for original in [
+        user(vec![Block::text("")]),
+        user(vec![Block::reasoning("memory")]),
+    ] {
+        let request = Request {
+            messages: vec![original.clone(), question.clone()],
+            ..Request::default()
+        };
+        assert!(matches!(
+            MemoryMessageEvidence::verify(Some(0), Some(&original), &request, &request),
+            MemoryMessageEvidence::Unverified
+        ));
+    }
+}

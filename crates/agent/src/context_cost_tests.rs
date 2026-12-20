@@ -179,3 +179,24 @@ fn legacy_items_deserialize_without_inventing_attribution() {
             .unwrap();
     assert_eq!(item.prompt_kind, None);
 }
+
+#[test]
+fn tool_costs_mark_only_mcp_section_schemas_as_mcp() {
+    let costs = ContextCostBreakdown::from_sections(&[
+        section(SectionKind::Tools, &[("builtin", 4)]),
+        section(SectionKind::McpTools, &[("server", 9)]),
+    ]);
+    assert_eq!(
+        costs.largest_tools,
+        vec![
+            ToolCost {
+                mcp: true,
+                tokens: 9
+            },
+            ToolCost {
+                mcp: false,
+                tokens: 4
+            },
+        ]
+    );
+}

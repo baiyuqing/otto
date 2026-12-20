@@ -507,3 +507,6 @@ mod tests {
         assert!(!rendered.contains(body.as_str()), "{rendered}");
     }
 }
+
+#[cfg(test)]
+mod body_cap_tests;

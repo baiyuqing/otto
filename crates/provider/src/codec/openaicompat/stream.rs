@@ -654,3 +654,6 @@ mod tests {
         assert_eq!(events.len(), 1);
     }
 }
+
+#[cfg(test)]
+mod emission_tests;

@@ -616,3 +616,6 @@ mod tests {
         assert_eq!(serialized_request_size(&request).expect("size"), 83);
     }
 }
+
+#[cfg(test)]
+mod serialization_tests;

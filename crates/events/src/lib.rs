@@ -686,3 +686,6 @@ mod tests {
         );
     }
 }
+
+#[cfg(test)]
+mod wire_event_eq_tests;

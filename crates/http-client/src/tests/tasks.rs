@@ -70,6 +70,44 @@ fn sample_row() -> TaskRow {
     }
 }
 
+/// A literal `GET /v1/tasks` row decodes to the values written in it, and
+/// `sample_row` is that same row, so the tests that build their stub reply
+/// from `sample_row` start from these values.
+#[tokio::test]
+async fn tasks_decode_a_literal_row_equal_to_sample_row() {
+    let body = concat!(
+        r#"{"tasks":[{"parent_session":"s1","task_id":"a1","workspace":"/w","agent":"explorer","#,
+        r#""status":"succeeded","created_at":"2026-10-01T00:00:00Z","steps":4,"result":"ok","#,
+        r#""cancelable":false}],"next_before":""}"#
+    );
+    let (client, _seen, _dir) = stub(move |_, _| json_body(StatusCode::OK, body));
+    let rows = client.tasks(&ListQuery::default()).await.unwrap().tasks;
+    let row = &rows[0];
+    assert_eq!(
+        (
+            row.parent_session.as_str(),
+            row.task_id.as_str(),
+            row.workspace.as_str(),
+            row.agent.as_str(),
+            row.status.as_str(),
+            row.created_at.as_str(),
+            row.steps,
+            row.result.as_str()
+        ),
+        (
+            "s1",
+            "a1",
+            "/w",
+            "explorer",
+            "succeeded",
+            "2026-10-01T00:00:00Z",
+            4,
+            "ok"
+        )
+    );
+    assert_eq!(rows, [sample_row()]);
+}
+
 #[tokio::test]
 async fn tasks_sends_only_the_query_fields_that_are_set() {
     let mut row = serde_json::to_value(sample_row()).unwrap();

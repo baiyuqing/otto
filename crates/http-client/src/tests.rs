@@ -7,10 +7,13 @@ use axum::response::Response;
 
 use super::*;
 
+mod approval_calls;
 mod sandbox_and_approvals;
+mod session_calls;
 mod sessions;
 mod tasks;
 mod timers_and_mcp;
+mod turns_and_steering;
 
 /// One request as serve saw it: `METHOD /path?query` and the body text.
 type Seen = Arc<Mutex<Vec<(String, String)>>>;

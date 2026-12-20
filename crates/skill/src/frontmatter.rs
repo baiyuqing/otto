@@ -424,3 +424,6 @@ mod tests {
         assert_eq!(body, "\n# heading\n");
     }
 }
+
+#[cfg(test)]
+mod grammar_tests;

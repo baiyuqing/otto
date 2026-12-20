@@ -408,3 +408,6 @@ mod tests {
         assert!(section.contains(&"a".repeat(40)), "{section}");
     }
 }
+
+#[cfg(test)]
+mod listing_tests;

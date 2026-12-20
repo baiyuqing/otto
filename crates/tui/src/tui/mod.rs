@@ -685,3 +685,10 @@ pub(crate) fn catalog_command_names() -> Vec<&'static str> {
         .map(|entry| entry.name)
         .collect()
 }
+
+#[cfg(test)]
+mod input_routing_tests;
+#[cfg(test)]
+mod run_app_tests;
+#[cfg(all(test, unix))]
+mod terminal_ownership_tests;

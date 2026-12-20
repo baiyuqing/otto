@@ -266,6 +266,12 @@ impl Drop for Driver {
 }
 
 #[cfg(test)]
+mod driver_tests;
+#[cfg(test)]
+mod local_tests;
+#[cfg(test)]
+mod remote_command_tests;
+#[cfg(test)]
 mod remote_route_tests;
 #[cfg(test)]
 mod remote_tests;

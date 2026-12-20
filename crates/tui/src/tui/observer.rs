@@ -421,3 +421,5 @@ fn terminal_status(status: &str) -> bool {
 
 #[cfg(test)]
 mod pane_tests;
+#[cfg(test)]
+mod select_tests;

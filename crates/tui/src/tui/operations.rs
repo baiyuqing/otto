@@ -273,3 +273,6 @@ pub(super) async fn mcp_login_dispatch<B: Backend>(
         app.push_system(format!("/mcp login: {error}"));
     }
 }
+
+#[cfg(test)]
+mod turn_operation_tests;

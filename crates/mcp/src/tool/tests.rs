@@ -749,3 +749,5 @@ async fn oauth_bearer_tokens_are_redacted_from_results_though_never_configured_a
     let result = run(&tool, "{}").await;
     assert!(!result.content.contains(token), "{:?}", result.content);
 }
+
+mod boundary_tests;

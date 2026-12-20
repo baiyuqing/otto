@@ -246,3 +246,6 @@ mod tests {
         assert_eq!(Deadline::earlier(parent, Duration::MAX), parent);
     }
 }
+
+#[cfg(test)]
+mod admission_tests;

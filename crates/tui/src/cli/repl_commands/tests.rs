@@ -3,6 +3,7 @@ use otto_assembly::fixtures;
 use otto_subagent::tasks::{Task, TaskStatus};
 use tokio_util::sync::CancellationToken;
 mod mcp_commands;
+mod remember_and_agents;
 mod task_commands;
 
 #[derive(Clone, Default)]

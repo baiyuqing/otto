@@ -777,3 +777,6 @@ mod tests {
         assert!(!captured.complete && !captured.loaded);
     }
 }
+
+#[cfg(test)]
+mod command_tests;

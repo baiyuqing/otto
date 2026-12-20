@@ -321,3 +321,6 @@ impl Reporter {
 
 #[cfg(test)]
 mod tests;
+
+#[cfg(test)]
+mod limit_tests;

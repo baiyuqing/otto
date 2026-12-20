@@ -10,6 +10,7 @@ use otto_faults::http;
 
 mod cache_key;
 mod errors;
+mod limits;
 mod output_retry;
 mod retry;
 mod wire;

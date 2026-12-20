@@ -51,6 +51,8 @@ pub(super) struct TestHost {
     pub provenance: Mutex<Vec<(String, Option<InputProvenance>)>>,
     /// The texts of the pending notifications when each queued run started.
     pub notifications_at_start: Mutex<Vec<(String, Vec<String>)>>,
+    /// The key and the turn id of each queued run, in start order.
+    pub turn_ids: Mutex<Vec<(String, Option<String>)>>,
 }
 
 impl TestHost {
@@ -67,6 +69,7 @@ impl TestHost {
             changed: AtomicUsize::new(0),
             provenance: Mutex::new(Vec::new()),
             notifications_at_start: Mutex::new(Vec::new()),
+            turn_ids: Mutex::new(Vec::new()),
         });
         (host, Events(receiver))
     }
@@ -113,6 +116,10 @@ impl TurnHost for TestHost {
                 .lock()
                 .unwrap()
                 .push((item.key.clone(), item.input_provenance));
+            self.turn_ids
+                .lock()
+                .unwrap()
+                .push((item.key.clone(), item.turn_id.clone()));
             let pending = self
                 .controller
                 .notification_mailbox()

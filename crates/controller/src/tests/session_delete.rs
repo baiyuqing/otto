@@ -182,3 +182,46 @@ async fn permanent_delete_current_lease_leaves_no_heartbeat() {
             .exists()
     );
 }
+
+#[tokio::test]
+async fn deleting_the_current_session_by_its_listed_path_replaces_it() {
+    let workspace = tempfile::tempdir().unwrap();
+    let sessions = tempfile::tempdir().unwrap();
+    let controller = controller(workspace.path(), sessions.path()).await;
+    controller
+        .current_session()
+        .append(user("hello"))
+        .await
+        .unwrap();
+    let before = controller.info();
+    controller
+        .delete_session(&before.session_path)
+        .await
+        .unwrap();
+    assert!(!Path::new(&before.session_path).exists());
+    assert_ne!(controller.info().session_id, before.session_id);
+}
+
+#[tokio::test]
+async fn deleting_the_current_session_through_a_path_alias_is_refused() {
+    let workspace = tempfile::tempdir().unwrap();
+    let sessions = tempfile::tempdir().unwrap();
+    let controller = controller(workspace.path(), sessions.path()).await;
+    controller
+        .current_session()
+        .append(user("hello"))
+        .await
+        .unwrap();
+    let before = controller.info();
+    let alias = workspace.path().join("alias.jsonl");
+    std::os::unix::fs::symlink(&before.session_path, &alias).unwrap();
+    assert_eq!(
+        controller
+            .delete_session(alias.to_str().unwrap())
+            .await
+            .unwrap_err(),
+        "permanent delete requires the listed session path, not a path alias"
+    );
+    assert!(Path::new(&before.session_path).exists());
+    assert_eq!(controller.info().session_id, before.session_id);
+}

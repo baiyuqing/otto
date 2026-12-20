@@ -620,3 +620,6 @@ mod tests {
         );
     }
 }
+
+#[cfg(test)]
+mod secret_values_tests;

@@ -215,3 +215,6 @@ pub fn open_memory(
     shared.memory.recall_token_budget = memory_config.recall_tokens;
     Ok(())
 }
+
+#[cfg(test)]
+mod tests;

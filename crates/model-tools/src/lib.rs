@@ -293,3 +293,6 @@ mod tests {
         assert_eq!(result.content, CONTEXT_CANCELED);
     }
 }
+
+#[cfg(test)]
+mod contract_tests;

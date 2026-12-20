@@ -82,6 +82,8 @@ mod auto_compaction;
 mod bash_output;
 mod capability_plan;
 mod claude_cache_prefix;
+mod compaction_result_tests;
+mod compaction_source_tests;
 mod context_oneshot;
 mod context_sent;
 mod dispatch_boundaries;

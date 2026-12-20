@@ -3,7 +3,10 @@ use crate::fixtures::CapturedLog;
 use crate::mcp_server_fixture_tests::shell_mcp_server;
 use otto_config::{McpRuntime, McpServerRuntime};
 
-fn builder_with_servers(root: &std::path::Path, servers: Vec<McpServerRuntime>) -> Builder {
+pub(super) fn builder_with_servers(
+    root: &std::path::Path,
+    servers: Vec<McpServerRuntime>,
+) -> Builder {
     let mut builder = crate::fixtures::builder(root, &root.join("sessions"));
     builder.mcp = McpRuntime {
         enabled: true,

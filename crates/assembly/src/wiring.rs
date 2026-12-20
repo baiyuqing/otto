@@ -478,3 +478,16 @@ mod catalog_tests;
 
 #[cfg(test)]
 mod workspace_identity_tests;
+
+#[cfg(test)]
+mod mcp_connect_tests;
+#[cfg(test)]
+mod memory_binding_tests;
+#[cfg(test)]
+mod memory_service_tests;
+#[cfg(test)]
+mod subagent_hook_tests;
+#[cfg(test)]
+mod subagent_session_tests;
+#[cfg(test)]
+mod subagent_template_tests;

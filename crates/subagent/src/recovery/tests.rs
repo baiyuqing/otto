@@ -4,6 +4,7 @@ mod admission_coverage;
 mod crash_process;
 mod recovery_edges;
 mod write_admission;
+mod writer_check;
 
 use super::*;
 use otto_core::inbox::Inbox;

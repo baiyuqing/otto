@@ -219,3 +219,92 @@ async fn a_wake_resuming_an_interrupted_task_runs_its_followups_once_in_order() 
         "one wake turn and one turn per follow-up"
     );
 }
+
+/// The counterpart of the test above: without an interrupted turn record, a
+/// wake turn does not resume the earlier task. Its journaled follow-ups are
+/// discarded with one persisted notice and never reach the provider.
+#[tokio::test]
+async fn a_wake_without_an_interrupted_turn_discards_journaled_followups_with_a_notice() {
+    use otto_subagent::doubles::{FakeProvider, assistant_text, match_any};
+    use otto_transcript::Session;
+
+    let workspace = tempfile::tempdir().expect("workspace");
+    let sessions = tempfile::tempdir().expect("sessions");
+    let provider = FakeProvider::new();
+    provider.add_route(
+        match_any,
+        vec![
+            assistant_text("wake done", Usage::default()),
+            assistant_text("a follow-up must not run", Usage::default()),
+        ],
+    );
+    let home = workspace.path().to_string_lossy().into_owned();
+    let _provider_guard = otto_assembly::fixtures::register_provider(home, provider.clone());
+    let controller = controller(workspace.path(), sessions.path()).await;
+    controller
+        .current_session()
+        .append(user("earlier request"))
+        .await
+        .expect("earlier turn");
+    let session_path = controller.info().session_path;
+
+    // The earlier process journaled two follow-ups and was lost before it
+    // wrote any turn record.
+    let runner = controller.runner().expect("runner");
+    let session_id = runner.session().header().id.clone();
+    let task = runner
+        .task_control()
+        .begin(&session_id, "earlier task")
+        .expect("task");
+    runner
+        .task_control()
+        .queue_followup("first follow-up")
+        .expect("first");
+    runner
+        .task_control()
+        .queue_followup("second follow-up")
+        .expect("second");
+    std::mem::forget(task);
+    controller.new_session().await.expect("another session");
+    controller
+        .resume_session(&session_path)
+        .await
+        .expect("reopen the session");
+    controller
+        .notification_mailbox()
+        .expect("mailbox")
+        .push(otto_core::inbox::Notification {
+            text: "pending".to_string(),
+            ..otto_core::inbox::Notification::default()
+        });
+
+    let wake = controller.prepare_wake().expect("prepare").expect("wake");
+    assert!(!wake.resumes_interrupted_turn());
+    let stop = controller
+        .run_with_channel(
+            Step::Wake(wake),
+            None,
+            None,
+            &mut |_| {},
+            &CancellationToken::new(),
+            |_| async { ApprovalDecision::Deny },
+        )
+        .await
+        .expect("wake turn");
+    assert_eq!(stop, Stop::EndTurn);
+
+    let followups: Vec<String> = controller
+        .current_session()
+        .messages()
+        .into_iter()
+        .filter(|message| message.context_type == "agent_followup")
+        .map(|message| message.text())
+        .collect();
+    assert_eq!(
+        followups,
+        [
+            "2 agent-scheduled follow-up(s) from an earlier task were not run because Otto stopped before they started. Schedule them again if they are still needed."
+        ]
+    );
+    assert_eq!(provider.requests().len(), 1, "only the wake turn runs");
+}

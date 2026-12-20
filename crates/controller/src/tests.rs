@@ -41,15 +41,18 @@ fn heartbeat_released(session_path: &str) -> bool {
 }
 
 mod admission;
+mod approval_dialogue;
 mod approvals;
 mod context_report;
 mod delayed_prompt;
 mod herdr_metadata;
+mod inspection;
 mod lifecycle;
 mod migrate;
 mod permissions_command;
 mod resume_and_archive;
 mod sandbox_amendment;
+mod sandbox_approval;
 mod session_creation;
 mod session_owned_resources;
 mod session_replacement;

@@ -364,3 +364,6 @@ mod tests {
         assert!(result.is_error, "{result:?}");
     }
 }
+
+#[cfg(test)]
+mod file_size_tests;

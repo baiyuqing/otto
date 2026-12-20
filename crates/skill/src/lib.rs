@@ -469,3 +469,6 @@ pub(crate) fn too_large(size: u64, maximum: u64) -> String {
 
 #[cfg(test)]
 mod tests;
+
+#[cfg(test)]
+mod catalog_tests;

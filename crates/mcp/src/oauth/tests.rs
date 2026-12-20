@@ -792,3 +792,5 @@ async fn logout_reports_whether_a_file_was_removed() {
     assert!(logout(&path).unwrap());
     assert!(!path.exists());
 }
+
+mod boundary_tests;

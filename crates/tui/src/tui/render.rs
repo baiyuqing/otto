@@ -312,3 +312,6 @@ use {
 mod spinner_tests;
 #[cfg(test)]
 mod tests;
+
+#[cfg(test)]
+mod layout_budget_tests;

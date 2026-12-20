@@ -156,3 +156,6 @@ impl RenderCache {
 
 #[cfg(test)]
 mod tests;
+
+#[cfg(test)]
+mod entry_at_tests;

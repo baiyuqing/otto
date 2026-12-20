@@ -277,3 +277,6 @@ pub(crate) fn footer_text(app: &App) -> String {
         .collect::<Vec<_>>()
         .join("\n")
 }
+
+#[cfg(test)]
+mod fit_tests;

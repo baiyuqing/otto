@@ -235,3 +235,7 @@ fn fit_column(value: &str, width: usize, alignment: Alignment) -> String {
         _ => format!("{value}{padding}"),
     }
 }
+
+#[cfg(test)]
+#[path = "task_panel_tests.rs"]
+mod tests;

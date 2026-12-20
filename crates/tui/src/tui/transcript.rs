@@ -320,3 +320,6 @@ pub(crate) fn tool_hint_at(
 
 #[cfg(test)]
 mod tests;
+
+#[cfg(test)]
+mod row_tests;

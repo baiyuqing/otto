@@ -111,3 +111,7 @@ impl<'a> StatefulWidget for TranscriptView<'a> {
         state.selection.highlight(buf);
     }
 }
+
+#[cfg(test)]
+#[path = "transcript_view_tests.rs"]
+mod tests;

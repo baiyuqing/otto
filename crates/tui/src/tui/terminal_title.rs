@@ -164,3 +164,7 @@ fn parse_title(bytes: &[u8]) -> Option<String> {
 #[cfg(test)]
 #[path = "terminal_title_tests.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "terminal_title_process_tests.rs"]
+mod process_tests;

@@ -72,9 +72,15 @@ async fn a_finished_task_leaves_no_panel_row() {
 
 /// More than 4 queued/running tasks show only the first 3 and a
 /// `+N more` row for the rest.
+///
+/// The workspace is pinned: the start screen shows its path above the
+/// status line, and a temporary directory's random name (for example
+/// `.tmpPSt4fP`) spells a hidden task id often enough to have failed the
+/// absence assertion by chance.
 #[tokio::test]
 async fn five_running_tasks_show_three_rows_and_a_more_row() {
     let (_workspace, _sessions, mut app) = app_fixture().await;
+    app.info.workspace = "/work/panel-sample".to_string();
     app.tasks = (0..5)
         .map(|i| running_task(&format!("t{i}"), &format!("agent{i}"), "working"))
         .collect();

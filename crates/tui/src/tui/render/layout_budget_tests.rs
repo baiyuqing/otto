@@ -181,6 +181,33 @@ async fn suggestions_do_not_take_rows_from_a_tall_banner() {
     assert_eq!(rows[16], rule());
 }
 
+/// The same budget with a one-row footer: at 100x19 the command list gets
+/// the 4 rows that the 9 banner rows, the 3 composer rows, the transcript
+/// row, the gap and the single footer row leave.
+#[tokio::test]
+async fn suggestions_take_the_rows_left_by_a_one_row_footer() {
+    let (_w, _s, mut app) = app_fixture().await;
+    app.push_system("transcript");
+    let notice: Vec<String> = (0..9).map(|i| format!("n{i}")).collect();
+    app.show_composer_notice(&notice.join("\n"));
+    set_input(&mut app, "/");
+    assert!(app.suggestions().len() > 5);
+    assert_eq!(Footer::new(&app).height(98), 1);
+
+    let rows = rows(&mut app, 100, 19);
+    assert_eq!(rows[0], "✻ transcript");
+    for row in &rows[1..5] {
+        assert!(row.starts_with('/'), "{rows:?}");
+    }
+    for (index, row) in rows[5..14].iter().enumerate() {
+        assert_eq!(row, &format!("◆ UPDATED  n{index}"), "{rows:?}");
+    }
+    assert_eq!(rows[15], "❯ /");
+    assert_eq!(rows[16], "─".repeat(98));
+    assert_eq!(rows[17], "");
+    assert!(!rows[18].is_empty(), "{rows:?}");
+}
+
 /// At 40x8 the banner may use the one row the transcript row, the 3
 /// composer rows, the gap and the two footer rows leave.
 #[tokio::test]

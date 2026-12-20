@@ -38,7 +38,7 @@ the second cell is written as `otto-x` in backticks.
 | domain | `otto-core`, `otto-transcript`, `otto-redact`, `otto-turn-limits`, `otto-model-catalog`, `otto-deadline`, `otto-workspace`, `otto-config` |
 | agent | `otto-context-estimate`, `otto-compaction`, `otto-agent`, `otto-events`, `otto-transcript-view` |
 | infra | `otto-config-store`, `otto-session`, `otto-sandbox`, `otto-provider`, `otto-auth`, `otto-usage`, `otto-log`, `otto-herdr` |
-| capabilities | `otto-approval`, `otto-tool`, `otto-file-tools`, `otto-shell-tool`, `otto-web-tools`, `otto-session-tools`, `otto-model-tools`, `otto-mcp`, `otto-skill`, `otto-memory`, `otto-plugin`, `otto-delivery`, `otto-schedule`, `otto-subagent` |
+| capabilities | `otto-approval`, `otto-tool`, `otto-file-tools`, `otto-shell-tool`, `otto-web-tools`, `otto-session-tools`, `otto-model-tools`, `otto-mcp`, `otto-skill`, `otto-memory`, `otto-plugin`, `otto-delivery`, `otto-schedule`, `otto-subagent`, `otto-workflow` |
 | application | `otto-assembly`, `otto-controller` |
 | interfaces | `otto-http-server`, `otto-http-client`, `otto-acp`, `otto-tui`, `otto-cli` |
 
@@ -224,6 +224,9 @@ capability the model calls through it.
   SQLite store, the `schedule` and timer tools and the worker.
 - `otto-subagent` runs sub-agents: definitions, the runner, the task registry,
   the `agent` tools, the SQLite task ledger and crash recovery.
+- `otto-workflow` runs durable workflows defined in Argo-style YAML: definitions
+  and validation, the engine, the SQLite run store, recovery, the `workflow_*`
+  tools and the worker.
 
 Dependencies inside the layer:
 
@@ -239,6 +242,7 @@ Dependencies inside the layer:
   only in tests).
 - `otto-subagent` depends on `otto-plugin`, `otto-skill` and
   `otto-session-tools`.
+- `otto-workflow` depends on `otto-tool` and `otto-approval`.
 
 `otto-mcp` never imports `otto-plugin`: the registry knows the MCP tool name
 prefix as `otto_tool::registry::MCP_NAME_PREFIX`. A tool that belongs to a

@@ -100,6 +100,7 @@ const LAYERS: &[(&str, &[&str])] = &[
             "otto-delivery",
             "otto-schedule",
             "otto-subagent",
+            "otto-workflow",
         ],
     ),
     ("application", &["otto-assembly", "otto-controller"]),

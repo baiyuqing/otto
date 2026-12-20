@@ -205,3 +205,6 @@ mod tests {
         assert!(!session.plan()[0].text.contains("s3cret-value"));
     }
 }
+
+#[cfg(test)]
+mod definition_tests;

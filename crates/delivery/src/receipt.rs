@@ -118,3 +118,6 @@ pub struct StoredTask {
     pub error: String,
     pub source_notified: bool,
 }
+
+#[cfg(test)]
+mod binding_tests;

@@ -70,3 +70,24 @@ fn each_server_state_and_era_renders_its_own_line() {
              - broken: failed: spawn failed: not found (stdio, -)"
     );
 }
+
+#[test]
+fn task_notice_and_usage_replies_render_their_text() {
+    use crate::management::Reply;
+    assert_eq!(
+        format_management_reply(&Reply::TaskCancelled("t-1".into())),
+        "Cancelled task: t-1"
+    );
+    assert_eq!(
+        format_management_reply(&Reply::Tasks(Vec::new())),
+        "No tasks."
+    );
+    assert_eq!(
+        format_management_reply(&Reply::Notice("notice text".into())),
+        "notice text"
+    );
+    assert_eq!(
+        format_management_reply(&Reply::Usage("usage: /mcp".into())),
+        "usage: /mcp"
+    );
+}

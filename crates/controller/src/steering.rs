@@ -372,3 +372,7 @@ impl Controller {
         }
     }
 }
+
+#[cfg(test)]
+#[path = "steering_tests.rs"]
+mod tests;

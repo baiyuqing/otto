@@ -204,3 +204,7 @@ impl Controller {
         self.wake_replies.signal.subscribe()
     }
 }
+
+#[cfg(test)]
+#[path = "notices_tests.rs"]
+mod tests;

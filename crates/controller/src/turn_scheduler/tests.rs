@@ -3,6 +3,7 @@
 
 mod cancel;
 mod checking;
+mod closing;
 mod support;
 
 use std::sync::atomic::Ordering;

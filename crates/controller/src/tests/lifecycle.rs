@@ -90,6 +90,28 @@ async fn a_stale_admission_cannot_release_a_later_operation() {
 }
 
 #[tokio::test]
+async fn a_stale_admission_cannot_take_the_deferred_close_of_a_later_operation() {
+    let workspace = tempfile::tempdir().expect("workspace");
+    let sessions = tempfile::tempdir().expect("sessions");
+    let controller = controller(workspace.path(), sessions.path()).await;
+    let prior = controller.begin_operation().unwrap();
+    let prior_generation = prior.generation;
+    drop(prior);
+    let active = controller.begin_operation().unwrap();
+    controller.request_close();
+
+    controller.release(prior_generation);
+
+    assert!(
+        controller.current_session_opt().is_some(),
+        "only the active admission performs the deferred close"
+    );
+    drop(active);
+    assert!(controller.current_session_opt().is_none());
+    controller.close().expect("already closed");
+}
+
+#[tokio::test]
 async fn close_revokes_an_unstarted_wake_without_running_it() {
     let workspace = tempfile::tempdir().expect("workspace");
     let sessions = tempfile::tempdir().expect("sessions");

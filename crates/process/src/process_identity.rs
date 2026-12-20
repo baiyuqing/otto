@@ -171,3 +171,5 @@ mod tests {
         assert_eq!(process_matches(pid, &started), Some(true));
     }
 }
+#[cfg(test)]
+mod liveness_tests;

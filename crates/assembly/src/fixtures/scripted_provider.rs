@@ -199,3 +199,6 @@ impl ToolExecutor for NoTools {
         ToolExecution::completed(ToolResult::unknown_tool(call.name))
     }
 }
+
+#[cfg(test)]
+mod tests;

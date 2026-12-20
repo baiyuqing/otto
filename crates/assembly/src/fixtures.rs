@@ -321,3 +321,8 @@ pub fn seatbelt_info(network: SandboxNetwork) -> SandboxInfo {
         ..Default::default()
     }
 }
+
+#[cfg(test)]
+mod fixture_tests;
+#[cfg(test)]
+mod memory_injection_tests;

@@ -660,3 +660,6 @@ mod tests {
         assert_eq!(ids, vec!["http", "acp"]);
     }
 }
+
+#[cfg(test)]
+mod bounds_tests;

@@ -34,3 +34,6 @@ pub fn updates(mailbox: &dyn Mailbox) -> Updates {
         _subscription: subscription,
     }
 }
+
+#[cfg(test)]
+mod tests;

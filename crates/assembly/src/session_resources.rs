@@ -154,3 +154,5 @@ impl SharedSession {
         }
     }
 }
+#[cfg(test)]
+mod construction_tests;

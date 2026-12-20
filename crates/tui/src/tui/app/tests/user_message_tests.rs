@@ -39,6 +39,49 @@ fn a_user_message_resolves_queued_guidance_with_the_same_text() {
     assert!(app.queued_steer.is_none());
 }
 
+fn queued_with_input(text: &str, input_id: &str) -> SteerMessage {
+    SteerMessage {
+        input_id: input_id.into(),
+        ..steer(4, text, Status::Queued)
+    }
+}
+
+/// With an input id, delivered guidance is matched by that id: the queued
+/// item and a pending Ctrl+U recall of it are resolved.
+#[test]
+fn a_user_message_resolves_queued_guidance_with_the_same_input_id() {
+    let (mut app, _remote) = super::app();
+    app.queued_steer = Some(queued_with_input("use the main branch", "in_1"));
+    app.recalling_steer = app.queued_steer.clone();
+    app.apply_event(&user_message("use the main branch", "in_1"));
+    assert!(app.queued_steer.is_none());
+    assert!(app.recalling_steer.is_none());
+    assert_eq!(rows(&app), [("input-in_1", "use the main branch")]);
+}
+
+/// The same text under another input id is another submission, so the
+/// queued item stays queued and withdrawable.
+#[test]
+fn a_user_message_with_another_input_id_keeps_queued_guidance_with_the_same_text() {
+    let (mut app, _remote) = super::app();
+    app.queued_steer = Some(queued_with_input("use the main branch", "in_2"));
+    app.recalling_steer = app.queued_steer.clone();
+    app.apply_event(&user_message("use the main branch", "in_1"));
+    assert_eq!(
+        app.queued_steer
+            .as_ref()
+            .map(|steer| steer.input_id.as_str()),
+        Some("in_2")
+    );
+    assert_eq!(
+        app.recalling_steer
+            .as_ref()
+            .map(|steer| steer.input_id.as_str()),
+        Some("in_2")
+    );
+    assert_eq!(rows(&app), [("input-in_1", "use the main branch")]);
+}
+
 /// The delivered row carries the stable input id and the origin, labelled the
 /// same way as the row history replays for the same message.
 #[test]

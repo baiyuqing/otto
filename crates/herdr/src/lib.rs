@@ -510,4 +510,6 @@ async fn send(socket_path: &std::path::Path, method: &str, params: serde_json::V
 }
 
 #[cfg(test)]
+mod reporter_tests;
+#[cfg(test)]
 mod tests;

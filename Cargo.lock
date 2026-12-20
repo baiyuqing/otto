@@ -2367,6 +2367,7 @@ dependencies = [
  "otto-agent",
  "otto-core",
  "serde_json",
+ "tempfile",
  "tokio",
 ]
 

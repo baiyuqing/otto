@@ -5,7 +5,8 @@
 ## Scope and entry points
 
 - [`src/lib.rs`](src/lib.rs): `Config::from_environment` (the pane and socket from `HERDR_ENV` (must be `1`), `HERDR_PANE_ID` and `HERDR_SOCKET_PATH`), `Reporter::start`, the reported `State` (`working`, `blocked`, `idle`), `SessionRef` (session id, path and the `resume_argv` Herdr restores the session with), `Metadata` (model identifier and approval mode as sidebar tokens) and `observing`, which wraps an event sink so each agent `Event` also reaches the reporter.
-- [`src/tests.rs`](src/tests.rs): unit tests with a fake socket server.
+- [`src/tests.rs`](src/tests.rs): unit tests of the configuration, the state mapping and the request parameters.
+  [`src/reporter_tests.rs`](src/reporter_tests.rs): unit tests of the requests the `Reporter` writes, read back from a test Unix socket.
 
 ## Boundaries
 

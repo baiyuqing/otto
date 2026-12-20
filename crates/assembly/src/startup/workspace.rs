@@ -281,3 +281,6 @@ pub fn prepare_workspace(
         session_root,
     })
 }
+
+#[cfg(test)]
+mod boundary_tests;

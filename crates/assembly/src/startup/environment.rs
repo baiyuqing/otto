@@ -222,3 +222,6 @@ pub fn config_environment(file: &File, lookup: &EnvironmentLookup) -> HashMap<St
         })
         .collect()
 }
+
+#[cfg(test)]
+mod tests;

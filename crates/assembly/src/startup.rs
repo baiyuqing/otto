@@ -113,3 +113,6 @@ pub use compose::*;
 pub use environment::*;
 pub use sandbox::*;
 pub use workspace::*;
+
+#[cfg(test)]
+mod redaction_tests;

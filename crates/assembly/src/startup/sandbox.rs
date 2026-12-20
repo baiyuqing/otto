@@ -178,3 +178,6 @@ pub async fn compose_workspace_sandbox(
         reloader,
     }
 }
+
+#[cfg(test)]
+mod tests;

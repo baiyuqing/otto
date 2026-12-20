@@ -321,4 +321,113 @@ mod tests {
         let view: &dyn TaskView = &registry;
         assert_eq!(view.pending(), 1);
     }
+
+    /// `as_str` is the snake_case name the wire format serializes.
+    #[test]
+    fn as_str_matches_the_serialized_status_name() {
+        for (status, name) in [
+            (TaskStatus::Queued, "queued"),
+            (TaskStatus::Running, "running"),
+            (TaskStatus::Succeeded, "succeeded"),
+            (TaskStatus::Failed, "failed"),
+            (TaskStatus::Canceled, "canceled"),
+        ] {
+            assert_eq!(status.as_str(), name);
+            assert_eq!(
+                serde_json::to_string(&status).expect("json"),
+                format!("\"{name}\"")
+            );
+        }
+    }
+
+    /// Every wire field reaches the registry record; `prompt` and `context`
+    /// stay empty because the wire omits them.
+    #[test]
+    fn from_wire_copies_every_wire_field_into_the_registry_record() {
+        let usage = Usage {
+            input_tokens: 11,
+            output_tokens: 7,
+            ..Usage::default()
+        };
+        let created = DateTime::from_timestamp(1_700_000_000, 0).expect("created");
+        let started = DateTime::from_timestamp(1_700_000_001, 0).expect("started");
+        let finished = DateTime::from_timestamp(1_700_000_002, 0).expect("finished");
+        let wire_task = Task {
+            id: "t7".to_string(),
+            name: "lint".to_string(),
+            agent: "reviewer".to_string(),
+            description: "check the diff".to_string(),
+            model: "fixture-model".to_string(),
+            status: TaskStatus::Running,
+            created_at: created,
+            started_at: Some(started),
+            finished_at: Some(finished),
+            steps: 3,
+            tool_calls: 5,
+            last_tool: "read".to_string(),
+            last_text: "reading".to_string(),
+            usage,
+            usage_present: true,
+            result: "partial".to_string(),
+            error: "fixture error".to_string(),
+            session_path: "<sessions>/p/t7-c.jsonl".to_string(),
+        };
+        assert_eq!(
+            from_wire(wire_task),
+            otto_subagent::tasks::Task {
+                id: "t7".to_string(),
+                name: "lint".to_string(),
+                agent: "reviewer".to_string(),
+                description: "check the diff".to_string(),
+                model: "fixture-model".to_string(),
+                status: SubagentStatus::Running,
+                created_at: Some(created),
+                started_at: Some(started),
+                finished_at: Some(finished),
+                steps: 3,
+                tool_calls: 5,
+                last_tool: "read".to_string(),
+                last_text: "reading".to_string(),
+                usage,
+                usage_present: true,
+                result: "partial".to_string(),
+                error: "fixture error".to_string(),
+                session_path: "<sessions>/p/t7-c.jsonl".to_string(),
+                ..otto_subagent::tasks::Task::default()
+            }
+        );
+    }
+
+    #[test]
+    fn from_wire_maps_each_wire_status_to_the_same_registry_status() {
+        for (status, expected) in [
+            (TaskStatus::Queued, SubagentStatus::Queued),
+            (TaskStatus::Running, SubagentStatus::Running),
+            (TaskStatus::Succeeded, SubagentStatus::Succeeded),
+            (TaskStatus::Failed, SubagentStatus::Failed),
+            (TaskStatus::Canceled, SubagentStatus::Canceled),
+        ] {
+            let task = Task {
+                id: "t1".to_string(),
+                name: String::new(),
+                agent: String::new(),
+                description: String::new(),
+                model: String::new(),
+                status,
+                created_at: DateTime::from_timestamp(0, 0).expect("epoch"),
+                started_at: None,
+                finished_at: None,
+                steps: 0,
+                tool_calls: 0,
+                last_tool: String::new(),
+                last_text: String::new(),
+                usage: Usage::default(),
+                usage_present: false,
+                result: String::new(),
+                error: String::new(),
+                session_path: String::new(),
+            };
+            assert_eq!(from_wire(task).status, expected);
+        }
+    }
 }

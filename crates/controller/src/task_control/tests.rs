@@ -211,3 +211,201 @@ async fn natural_control_uses_only_routing_tools_and_preserves_original_user_tex
         );
     }
 }
+
+/// A routing provider that records the JSON input of each control dialogue,
+/// chooses `task_reply`, and then answers with `answer`.
+struct InputRecordingProvider {
+    answer: &'static str,
+    inputs: Mutex<Vec<String>>,
+}
+
+#[async_trait::async_trait]
+impl Provider for InputRecordingProvider {
+    async fn complete(
+        &self,
+        request: &Request,
+        _: StreamSink<'_>,
+        _: &dyn OperationControl,
+    ) -> ProviderSettlement {
+        assert!(request.system_prompt.starts_with("You are Otto routing"));
+        let message = if request
+            .messages
+            .iter()
+            .any(|message| message.role == Role::Tool)
+        {
+            Message {
+                role: Role::Assistant,
+                blocks: vec![Block::text(self.answer)],
+                finish_reason: Some(FinishReason::Stop),
+                ..Message::default()
+            }
+        } else {
+            let first = request.messages.first().expect("control input").text();
+            self.inputs.lock().unwrap().push(first);
+            Message {
+                role: Role::Assistant,
+                blocks: vec![Block {
+                    block_type: BlockType::ToolCall,
+                    tool_call_id: "route-1".into(),
+                    tool_name: "task_reply".into(),
+                    arguments: Some(serde_json::value::RawValue::from_string("{}".into()).unwrap()),
+                    ..Block::default()
+                }],
+                finish_reason: Some(FinishReason::ToolCalls),
+                ..Message::default()
+            }
+        };
+        ProviderSettlement::succeeded(
+            Response {
+                message,
+                ..Response::default()
+            },
+            1,
+        )
+    }
+}
+
+fn text_message(role: Role, text: &str) -> Message {
+    Message {
+        finish_reason: (role == Role::Assistant).then_some(FinishReason::Stop),
+        role,
+        blocks: vec![Block::text(text)],
+        created_at: chrono::DateTime::from_timestamp(1_793_750_400, 0).unwrap(),
+        ..Message::default()
+    }
+}
+
+/// A controller over a scripted runner whose session holds four user
+/// messages and four assistant messages.
+async fn routing_controller(
+    workspace: &std::path::Path,
+    sessions: &std::path::Path,
+    provider: Arc<InputRecordingProvider>,
+) -> Controller {
+    let builder = builder(workspace, sessions);
+    let runtime = initial_runtime(&builder);
+    let session = builder.create_session(&runtime).unwrap();
+    for (role, text) in [
+        (Role::User, "u1"),
+        (Role::Assistant, "a1"),
+        (Role::User, "u2"),
+        (Role::Assistant, "a2"),
+        (Role::User, "u3"),
+        (Role::Assistant, "a3"),
+        (Role::User, "u4"),
+        (Role::Assistant, "a4"),
+    ] {
+        session.append(text_message(role, text)).await.unwrap();
+    }
+    let runner = Runner::scripted(
+        session.clone(),
+        provider as Arc<dyn Provider + Send + Sync>,
+        Arc::new(Tasks::new()),
+    );
+    let info = builder.runtime_info(&runtime);
+    Controller::new(builder, true, session, runner, info)
+}
+
+async fn route(controller: &Controller, text: &str) -> Result<Option<ControlReply>, String> {
+    let runner = controller.runner().unwrap();
+    control_message(
+        controller,
+        &runner,
+        ControlMessage {
+            text,
+            channel: None,
+            ticket: 0,
+            input_id: Some("input-1"),
+            provenance: None,
+            cancel: &CancellationToken::new(),
+        },
+    )
+    .await
+}
+
+/// The control input carries the last three user messages and the last three
+/// assistant or tool messages, oldest first. Without an
+/// active task, the current and original task are the latest user message.
+#[tokio::test]
+async fn control_input_without_an_active_task_uses_the_latest_user_message() {
+    let workspace = tempfile::tempdir().unwrap();
+    let sessions = tempfile::tempdir().unwrap();
+    let provider = Arc::new(InputRecordingProvider {
+        answer: "read-only answer",
+        inputs: Mutex::new(Vec::new()),
+    });
+    let controller =
+        routing_controller(workspace.path(), sessions.path(), Arc::clone(&provider)).await;
+
+    let reply = route(&controller, "progress?")
+        .await
+        .unwrap()
+        .expect("reply");
+    assert_eq!(reply.text, "read-only answer");
+    assert!(!reply.queued);
+    assert_eq!(reply.input_id.as_deref(), Some("input-1"));
+
+    let inputs = provider.inputs.lock().unwrap().clone();
+    assert_eq!(inputs.len(), 1);
+    let input: serde_json::Value = serde_json::from_str(&inputs[0]).unwrap();
+    assert_eq!(
+        input,
+        serde_json::json!({
+            "original_task": "u4",
+            "current_task": "u4",
+            "recent_user_messages": ["u2", "u3", "u4"],
+            "recent_progress": ["a2", "a3", "a4"],
+            "original_user_message": "progress?",
+        })
+    );
+}
+
+/// An active task's original and current (steered) task text take
+/// precedence over the latest user message.
+#[tokio::test]
+async fn control_input_with_an_active_task_uses_its_original_and_current_task() {
+    let workspace = tempfile::tempdir().unwrap();
+    let sessions = tempfile::tempdir().unwrap();
+    let provider = Arc::new(InputRecordingProvider {
+        answer: "read-only answer",
+        inputs: Mutex::new(Vec::new()),
+    });
+    let controller =
+        routing_controller(workspace.path(), sessions.path(), Arc::clone(&provider)).await;
+    let runner = controller.runner().unwrap();
+    let session_id = runner.session().header().id.clone();
+    let run = runner
+        .task_control()
+        .begin(&session_id, "original goal")
+        .unwrap();
+    run.set_current_task("steered goal");
+
+    route(&controller, "progress?")
+        .await
+        .unwrap()
+        .expect("reply");
+    let inputs = provider.inputs.lock().unwrap().clone();
+    let input: serde_json::Value = serde_json::from_str(&inputs[0]).unwrap();
+    assert_eq!(input["original_task"], "original goal");
+    assert_eq!(input["current_task"], "steered goal");
+    drop(run);
+}
+
+/// A `task_reply` route whose answer is only whitespace is not an answer.
+#[tokio::test]
+async fn a_whitespace_only_reply_is_not_accepted() {
+    let workspace = tempfile::tempdir().unwrap();
+    let sessions = tempfile::tempdir().unwrap();
+    let provider = Arc::new(InputRecordingProvider {
+        answer: "  \n ",
+        inputs: Mutex::new(Vec::new()),
+    });
+    let controller = routing_controller(workspace.path(), sessions.path(), provider).await;
+
+    assert_eq!(
+        route(&controller, "progress?")
+            .await
+            .expect_err("blank answer"),
+        "the control dialogue did not choose a routing action; the message was not accepted"
+    );
+}

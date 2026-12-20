@@ -378,3 +378,163 @@ fn observer_metadata_excludes_prompts_paths_and_full_result() {
     assert!(row.session_path.is_empty() && row.parent_session_path.is_empty());
     assert!(row.description.len() <= 4096);
 }
+
+mod snapshot_tests;
+
+/// Writes a finished child transcript `t1-child` of `<root>/parent.jsonl`
+/// with one user prompt and one assistant answer `answer`. Returns the parent
+/// path and the transcript path.
+async fn child_transcript(root: &std::path::Path, answer: &str) -> (std::path::PathBuf, String) {
+    let parent = root.join("parent.jsonl");
+    let path = child_transcript_of(&parent, answer).await;
+    (parent, path)
+}
+
+/// Writes the finished child transcript `t1-child` of the parent transcript
+/// `parent` and returns its path.
+async fn child_transcript_of(parent: &std::path::Path, answer: &str) -> String {
+    let store = otto_session::Store::create_child_lazy(
+        parent,
+        "t1-child",
+        Header {
+            id: "child".into(),
+            workspace: "<workspace>".into(),
+            provider: "openai-compatible".into(),
+            model: "fixture".into(),
+            created_at: chrono::DateTime::from_timestamp(1_793_750_399, 0).unwrap(),
+            ..Default::default()
+        },
+    )
+    .expect("child store");
+    let session = otto_assembly::builder::SharedSession::new(std::sync::Arc::new(store));
+    session
+        .append(Message {
+            role: Role::User,
+            created_at: chrono::DateTime::from_timestamp(1_793_750_400, 0).unwrap(),
+            blocks: vec![Block::text("private prompt")],
+            ..Default::default()
+        })
+        .await
+        .expect("prompt");
+    session
+        .append(Message {
+            role: Role::Assistant,
+            created_at: chrono::DateTime::from_timestamp(1_793_750_401, 0).unwrap(),
+            finish_reason: Some(FinishReason::Stop),
+            blocks: vec![Block::text(answer)],
+            ..Default::default()
+        })
+        .await
+        .expect("answer");
+    let path = session.path();
+    session.close().expect("close");
+    path
+}
+
+fn finished_row(parent: &std::path::Path, task_id: &str, session_path: &str) -> TaskRow {
+    TaskRow {
+        task_id: task_id.into(),
+        status: "succeeded".into(),
+        parent_session_path: parent.to_string_lossy().into_owned(),
+        session_path: session_path.into(),
+        ..Default::default()
+    }
+}
+
+/// A transcript of exactly the 16 MiB limit is read in full; one byte more
+/// is refused. The padded answer is the last line and has no trailing
+/// newline, so a read that stops one byte early cannot decode it.
+#[tokio::test]
+async fn observer_history_reads_a_transcript_of_exactly_the_size_limit() {
+    const LIMIT: usize = 16 * 1024 * 1024;
+    let directory = tempfile::tempdir().expect("sessions");
+    let (parent, path) = child_transcript(directory.path(), "retained answer").await;
+    let original = String::from_utf8(std::fs::read(&path).expect("transcript")).unwrap();
+    let trimmed = original.strip_suffix('\n').expect("trailing newline");
+    let padding = "x".repeat(LIMIT - trimmed.len());
+    let exact = trimmed.replace("retained answer", &format!("retained answer{padding}"));
+    assert_eq!(exact.len(), LIMIT);
+    std::fs::write(&path, &exact).expect("pad transcript");
+    let row = finished_row(&parent, "t1", &path);
+
+    let entries = read_history(directory.path(), &row).expect("a transcript at the limit is read");
+    // The projection keeps the last 4096 characters of a long answer behind
+    // a truncation notice.
+    assert_eq!(entries.len(), 2);
+    assert_eq!(
+        entries[0].text,
+        "Earlier observer output truncated; showing bounded recent output."
+    );
+    assert_eq!(
+        entries[1].kind,
+        otto_subagent::tasks::observed::ObserverEntryKind::Assistant
+    );
+    assert_eq!(entries[1].text, "x".repeat(4096));
+
+    std::fs::write(&path, format!("{exact}\n")).expect("one byte over");
+    assert!(read_history(directory.path(), &row).is_none());
+}
+
+/// The transcript must lie in the parent's child directory, its file name
+/// must start with `<task id>-`, and the task id may hold only ASCII
+/// letters, digits, `_` and `-`. A file that exists in the child directory
+/// is still refused when any of these does not hold.
+#[tokio::test]
+async fn observer_history_requires_the_recorded_path_to_name_the_task_transcript() {
+    let directory = tempfile::tempdir().expect("sessions");
+    let (parent, path) = child_transcript(directory.path(), "retained answer").await;
+    let child_dir = parent.with_extension("");
+    let file_name = std::path::Path::new(&path).file_name().unwrap().to_owned();
+    let valid = finished_row(&parent, "t1", &path);
+    assert_eq!(
+        read_history(directory.path(), &valid).expect("valid")[0].text,
+        "retained answer"
+    );
+
+    // The same file name recorded under a directory that is not the child
+    // directory.
+    let elsewhere = directory.path().join("elsewhere").join(&file_name);
+    let row = finished_row(&parent, "t1", &elsewhere.to_string_lossy());
+    assert!(read_history(directory.path(), &row).is_none());
+
+    // A file in the child directory whose name belongs to another task.
+    let other_task = child_dir.join("t2-copy.jsonl");
+    std::fs::copy(&path, &other_task).expect("copy");
+    let row = finished_row(&parent, "t1", &other_task.to_string_lossy());
+    assert!(read_history(directory.path(), &row).is_none());
+
+    // A task id with a character outside the allowed set, whose transcript
+    // name otherwise matches.
+    let dotted = child_dir.join("t.1-copy.jsonl");
+    std::fs::copy(&path, &dotted).expect("copy");
+    let row = finished_row(&parent, "t.1", &dotted.to_string_lossy());
+    assert!(read_history(directory.path(), &row).is_none());
+}
+
+/// A FIFO recorded as the transcript is opened without blocking and refused
+/// as not a regular file.
+#[tokio::test]
+async fn observer_history_does_not_block_on_a_fifo_transcript() {
+    let directory = tempfile::tempdir().expect("sessions");
+    let (parent, _) = child_transcript(directory.path(), "retained answer").await;
+    let fifo = parent.with_extension("").join("t1-fifo.jsonl");
+    let status = std::process::Command::new("mkfifo")
+        .arg(&fifo)
+        .status()
+        .expect("mkfifo");
+    assert!(status.success());
+    let row = finished_row(&parent, "t1", &fifo.to_string_lossy());
+    let root = directory.path().to_path_buf();
+    let (sender, receiver) = std::sync::mpsc::channel();
+    std::thread::spawn(move || {
+        let _ = sender.send(read_history(&root, &row).is_none());
+    });
+    match receiver.recv_timeout(std::time::Duration::from_secs(10)) {
+        Ok(refused) => assert!(refused, "a FIFO must not be read as a transcript"),
+        Err(_) => {
+            // Opening the write end releases a reader blocked in open(2).
+            drop(std::fs::OpenOptions::new().write(true).open(&fifo));
+            panic!("opening a FIFO transcript blocked");
+        }
+    }
+}

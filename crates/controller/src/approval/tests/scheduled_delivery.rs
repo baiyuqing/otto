@@ -59,6 +59,10 @@ async fn the_next_user_turn_appends_a_delivery_once_before_the_user_message() {
         .expect("delivery appended");
     assert_eq!(history[appended].role, Role::Context);
     assert_eq!(history[appended].text(), row.context_text());
+    assert!(
+        history[appended].display,
+        "a delivery is shown in the transcript"
+    );
     let user = history
         .iter()
         .position(|message| message.role == Role::User && message.text() == "hello")

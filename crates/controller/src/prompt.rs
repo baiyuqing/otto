@@ -423,3 +423,7 @@ impl Controller {
         runner.compact(focus, emit, cancel).await
     }
 }
+
+#[cfg(test)]
+#[path = "prompt_tests.rs"]
+mod tests;

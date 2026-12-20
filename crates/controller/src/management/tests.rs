@@ -73,6 +73,11 @@ impl port::MemoryService for Recorder {
 }
 
 async fn controller_with_service(service: Arc<Recorder>) -> crate::Controller {
+    controller_with_wired_service(service, true).await
+}
+
+/// [`controller_with_service`] whose memory wiring reports `usable`.
+async fn controller_with_wired_service(service: Arc<Recorder>, usable: bool) -> crate::Controller {
     let workspace = tempfile::tempdir().unwrap().keep();
     let sessions = tempfile::tempdir().unwrap().keep();
     let mut builder = otto_assembly::fixtures::builder(&workspace, &sessions);
@@ -90,6 +95,7 @@ async fn controller_with_service(service: Arc<Recorder>) -> crate::Controller {
             },
         ),
     );
+    builder.shared_mut().memory.usable = usable;
     let runtime = otto_assembly::fixtures::initial_runtime(&builder);
     let session = builder.create_session(&runtime).unwrap();
     let runner = builder.build_runner(&session, &runtime).await.unwrap();
@@ -204,6 +210,12 @@ async fn plugin_receipts_preserve_failed_unknown_and_incomplete_outcomes() {
             port::ItemState::Unknown,
             LocalCommandStatus::Pending,
         ),
+        // An unknown completion is pending even when every item applied.
+        (
+            port::Completion::Unknown,
+            port::ItemState::Applied,
+            LocalCommandStatus::Pending,
+        ),
         (
             port::Completion::Partial,
             port::ItemState::Failed,
@@ -311,4 +323,163 @@ fn management_error_display_is_its_message() {
         format!("remember failed: {error}"),
         "remember failed: unknown memory id: m-1"
     );
+}
+
+#[test]
+fn skill_parser_maps_list_detail_and_preference_requests() {
+    let usage = "usage: /skill | /skill <name> | /skill set <name> enabled|disabled";
+    assert!(matches!(Request::parse("skill", ""), Ok(Request::Skills)));
+    assert!(matches!(
+        Request::parse("skill", "reviewer"),
+        Ok(Request::SkillDetail(name)) if name == "reviewer"
+    ));
+    assert!(matches!(
+        Request::parse("skill", "set reviewer enabled"),
+        Ok(Request::SkillSet { name, enabled: true }) if name == "reviewer"
+    ));
+    assert!(matches!(
+        Request::parse("skill", "set reviewer disabled"),
+        Ok(Request::SkillSet { name, enabled: false }) if name == "reviewer"
+    ));
+    for args in ["set reviewer maybe", "reviewer extra", "set reviewer"] {
+        assert_eq!(
+            Request::parse("skill", args).unwrap_err(),
+            usage,
+            "/skill {args}"
+        );
+    }
+}
+
+#[test]
+fn mcp_timers_and_task_parsers_reject_extra_arguments_with_their_usage() {
+    assert!(matches!(Request::parse("mcp", ""), Ok(Request::McpStatus)));
+    assert_eq!(Request::parse("mcp", "all").unwrap_err(), "usage: /mcp");
+    assert!(matches!(Request::parse("timers", ""), Ok(Request::Timers)));
+    assert!(matches!(
+        Request::parse("timers", "cancel t-1"),
+        Ok(Request::TimerCancel(id)) if id == "t-1"
+    ));
+    for args in ["t-1", "cancel", "cancel t-1 t-2"] {
+        assert_eq!(
+            Request::parse("timers", args).unwrap_err(),
+            "usage: /timers [cancel <id>]",
+            "/timers {args}"
+        );
+    }
+    // `cancel` alone names no task: it is the usage error, not a task id.
+    assert_eq!(
+        Request::parse("task", "cancel").unwrap_err(),
+        "usage: /task [<id|name> | cancel <id|name>]"
+    );
+    assert_eq!(
+        Request::parse("tasks", "review").unwrap_err(),
+        "usage: /tasks"
+    );
+    assert_eq!(
+        Request::parse("bogus", "").unwrap_err(),
+        "unknown management command: bogus"
+    );
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn remember_refuses_an_unusable_memory_wiring_without_calling_the_service() {
+    let service = Arc::new(Recorder::default());
+    let controller = controller_with_wired_service(service.clone(), false).await;
+    let error = controller
+        .management(Request::parse("remember", "hello").unwrap())
+        .unwrap_err();
+    assert_eq!(error, "memory is not available");
+    assert!(service.requests.lock().unwrap().is_empty());
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn remember_receipts_record_the_command_parameters_and_summary_but_not_the_text() {
+    use otto_transcript::local_command::LocalCommandStatus;
+    let service = Arc::new(Recorder::default());
+    let controller = controller_with_service(service.clone()).await;
+    controller
+        .management(
+            Request::parse("remember", "--scope user --kind fact --key name hello").unwrap(),
+        )
+        .unwrap();
+    let receipts = controller.info().local_commands;
+    assert_eq!(receipts.len(), 1);
+    let receipt = &receipts[0];
+    assert_eq!(receipt.command, "/remember");
+    assert_eq!(receipt.parameters, r#"scope="user" kind=fact key=name"#);
+    assert!(!receipt.parameters.contains("hello"));
+    assert_eq!(receipt.status, LocalCommandStatus::Success);
+    assert_eq!(
+        receipt.summary,
+        "remembered item-1 (scope=user/u1, state=applied)"
+    );
+
+    // An unknown scope is a usage reply: an error receipt with a fixed summary.
+    assert!(matches!(
+        controller.management(Request::parse("remember", "--scope team x").unwrap()),
+        Ok(Reply::Usage(text)) if text == r#"unknown scope "team", want user or workspace"#
+    ));
+    let receipts = controller.info().local_commands;
+    assert_eq!(receipts.len(), 2);
+    let usage = &receipts[1];
+    assert_eq!(usage.parameters, r#"scope="team" kind=note key="#);
+    assert_eq!(usage.status, LocalCommandStatus::Error);
+    assert_eq!(usage.summary, "invalid command");
+}
+
+#[tokio::test]
+async fn requests_other_than_remember_leave_no_local_command_receipt() {
+    let workspace = tempfile::tempdir().unwrap();
+    let sessions = tempfile::tempdir().unwrap();
+    let controller = crate::fixtures::controller(workspace.path(), sessions.path()).await;
+    assert!(matches!(
+        controller.management(Request::Tasks),
+        Ok(Reply::Tasks(rows)) if rows.is_empty()
+    ));
+    assert!(matches!(
+        controller.management(Request::McpStatus),
+        Ok(Reply::McpStatus(_))
+    ));
+    assert!(controller.info().local_commands.is_empty());
+}
+
+#[tokio::test]
+async fn skill_set_writes_the_disabled_preference_of_the_named_skill() {
+    let workspace = tempfile::tempdir().unwrap();
+    let sessions = tempfile::tempdir().unwrap();
+    let controller = crate::fixtures::controller(workspace.path(), sessions.path()).await;
+    // A configuration file outside the default location must exist to be edited.
+    std::fs::write(controller.config_path(), "").unwrap();
+    let disabled_names = |controller: &crate::Controller| -> Vec<String> {
+        let text = std::fs::read_to_string(controller.config_path()).unwrap();
+        let table: toml::Table = toml::from_str(&text).unwrap();
+        table["skills"]["disabled"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|value| value.as_str().unwrap().to_owned())
+            .collect()
+    };
+    let reply = controller
+        .management(Request::SkillSet {
+            name: "reviewer".into(),
+            enabled: false,
+        })
+        .unwrap();
+    assert!(matches!(
+        reply,
+        Reply::SkillSet(text) if text == "skill reviewer preference is disabled; restart Otto to apply the active catalog (activation also requires [skills].enabled = true)"
+    ));
+    assert_eq!(disabled_names(&controller), ["reviewer"]);
+    let reply = controller
+        .management(Request::SkillSet {
+            name: "reviewer".into(),
+            enabled: true,
+        })
+        .unwrap();
+    assert!(matches!(
+        reply,
+        Reply::SkillSet(text) if text.starts_with("skill reviewer preference is enabled;")
+    ));
+    assert!(disabled_names(&controller).is_empty());
 }

@@ -341,4 +341,30 @@ mod tests {
         assert!(call.await.is_error);
         assert!(approvals.pending(&sid).is_some());
     }
+
+    #[tokio::test]
+    async fn controls_are_the_pending_query_and_the_revoke_of_the_session() {
+        let workspace = tempfile::tempdir().unwrap();
+        let sessions = tempfile::tempdir().unwrap();
+        let (controller, approvals, _) =
+            crate::controller_with_approvals(workspace.path(), sessions.path()).await;
+        let sid = controller.info().session_id;
+        let id = approvals.request(&sid, "fixture command");
+        let tools = controls(&sid, &approvals);
+        let names: Vec<String> = tools.iter().map(|tool| tool.definition().name).collect();
+        assert_eq!(names, ["approval_pending", "approval_revoke"]);
+        let pending = run(tools[0].as_ref(), "{}").await;
+        assert!(!pending.is_error);
+        assert_eq!(
+            serde_json::from_str::<serde_json::Value>(&pending.content).unwrap(),
+            json!({"id": id, "command": "fixture command", "read_path": ""})
+        );
+        let revoked = run(tools[1].as_ref(), &json!({"id": id}).to_string()).await;
+        assert!(!revoked.is_error);
+        assert_eq!(
+            revoked.content,
+            format!("Approval {id} withdrawn. Its command was not run.")
+        );
+        assert!(approvals.pending(&sid).is_none());
+    }
 }

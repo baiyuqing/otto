@@ -1,6 +1,11 @@
 mod busy_admission;
+mod event_reducer_tests;
 mod image_draft;
 mod inspector;
+mod key_binding_tests;
+mod lifecycle_tests;
+mod request_queue_tests;
+mod user_message_tests;
 use super::*;
 use crate::tui::interaction::{Action as SurfaceAction, Field, Row};
 use otto_agent::steering::{Message as SteerMessage, Status};

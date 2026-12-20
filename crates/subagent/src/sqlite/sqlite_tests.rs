@@ -82,6 +82,33 @@ fn open_creates_a_missing_parent_directory_with_mode_0700() {
     assert!(!store.is_disabled());
 }
 
+/// An existing parent directory with wider permissions is narrowed to owner
+/// only. The SQLite driver creates a missing parent with mode 0700 by itself,
+/// so only an existing directory shows the store's own permission step.
+#[test]
+fn open_narrows_an_existing_parent_directory_to_mode_0700() {
+    let temp = tempfile::tempdir().expect("a temporary directory");
+    let parent = temp.path().join("shared");
+    std::fs::create_dir(&parent).expect("the parent is creatable");
+    std::fs::set_permissions(&parent, std::fs::Permissions::from_mode(0o755))
+        .expect("the mode is settable");
+    let path = parent.join("tasks.db");
+
+    let store = Store::open(&path).expect("the store opens");
+
+    let mode = std::fs::metadata(&parent)
+        .expect("the parent exists")
+        .permissions()
+        .mode();
+    assert_eq!(mode & 0o777, 0o700);
+    let file_mode = std::fs::metadata(&path)
+        .expect("the database exists")
+        .permissions()
+        .mode();
+    assert_eq!(file_mode & 0o777, 0o600);
+    assert!(!store.is_disabled());
+}
+
 /// The `TaskReader` trait methods return what the store holds, through a
 /// trait object as the HTTP API uses them.
 #[test]

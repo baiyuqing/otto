@@ -67,3 +67,50 @@ fn preserves_totals_without_logging_unregistered_or_excess_names() {
     let wire = serde_json::to_string(&groups).unwrap();
     assert!(!wire.contains("unregistered") && !wire.contains("data"));
 }
+
+#[test]
+fn names_only_registered_tools_with_a_bounded_ascii_name() {
+    let mut tracker = ToolResultTracker::default();
+    let request = Request {
+        tools: vec![definition("read"), definition("bad name")],
+        messages: vec![
+            result("a", "read", "1"),
+            result("b", "unregistered_tool", "22"),
+            result("c", "bad name", "333"),
+        ],
+        ..Request::default()
+    };
+    let groups = tracker.record(&request);
+    let summary: Vec<_> = groups
+        .iter()
+        .map(|group| (group.tool.as_deref(), group.blocks, group.text_bytes))
+        .collect();
+    assert_eq!(summary, vec![(None, 2, 5), (Some("read"), 1, 1)]);
+}
+
+#[test]
+fn a_repeated_name_or_the_unnamed_group_does_not_use_a_named_slot() {
+    let mut tracker = ToolResultTracker::default();
+    let mut request = Request::default();
+    request
+        .messages
+        .push(result("unnamed", "unregistered", "x"));
+    for i in 0..MAX_NAMED_TOOLS {
+        let name = format!("tool_{i:02}");
+        request.tools.push(definition(&name));
+        request
+            .messages
+            .push(result(&format!("{name}-1"), &name, "x"));
+        request
+            .messages
+            .push(result(&format!("{name}-2"), &name, "x"));
+    }
+    let groups = tracker.record(&request);
+    assert_eq!(groups.len(), MAX_NAMED_TOOLS + 1);
+    assert_eq!(groups[0].tool, None);
+    assert_eq!(groups[0].blocks, 1);
+    for (i, group) in groups[1..].iter().enumerate() {
+        assert_eq!(group.tool, Some(format!("tool_{i:02}")));
+        assert_eq!(group.blocks, 2);
+    }
+}

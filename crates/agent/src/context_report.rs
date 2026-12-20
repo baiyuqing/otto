@@ -325,3 +325,7 @@ pub(super) fn message_text(message: &Message) -> String {
         .collect::<Vec<_>>()
         .join("\n")
 }
+
+#[cfg(test)]
+#[path = "context_report_tests.rs"]
+mod tests;

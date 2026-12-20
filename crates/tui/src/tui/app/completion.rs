@@ -397,3 +397,6 @@ impl App {
         self.transition(0, Transition::Push(Box::new(presenter)));
     }
 }
+
+#[cfg(test)]
+mod tests;

@@ -138,3 +138,6 @@ pub(super) fn fit_left(text: &str, width: usize) -> String {
     tail.push('…');
     tail.iter().rev().collect()
 }
+
+#[cfg(test)]
+mod info_column_tests;

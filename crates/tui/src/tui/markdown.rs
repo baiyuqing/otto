@@ -172,4 +172,6 @@ fn sanitize_event(event: Event<'_>) -> Event<'static> {
 }
 
 #[cfg(test)]
+mod adapter_tests;
+#[cfg(test)]
 mod tests;

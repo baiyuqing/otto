@@ -270,3 +270,6 @@ mod tests {
         assert_eq!(composer.take(), None);
     }
 }
+
+#[cfg(test)]
+mod edit_tests;

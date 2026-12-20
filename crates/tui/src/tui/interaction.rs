@@ -590,4 +590,6 @@ impl<T> Host<T> {
 }
 
 #[cfg(test)]
+mod state_tests;
+#[cfg(test)]
 mod tests;

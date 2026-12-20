@@ -74,3 +74,6 @@ impl QueuedInput {
         self.0.clear();
     }
 }
+
+#[cfg(test)]
+mod tests;

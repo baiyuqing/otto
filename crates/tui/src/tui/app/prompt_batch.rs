@@ -135,4 +135,6 @@ impl App {
 }
 
 #[cfg(test)]
+mod guard_tests;
+#[cfg(test)]
 mod tests;

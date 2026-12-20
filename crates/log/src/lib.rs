@@ -241,3 +241,6 @@ mod tests {
         assert_eq!(request_id(b"\x01\x02"), "");
     }
 }
+
+#[cfg(test)]
+mod logger_tests;

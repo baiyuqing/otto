@@ -21,4 +21,4 @@ For a TLS failure or a client built without a provider, start at `tls_provider.r
 
 ## Verification
 
-Run `cargo test -p otto-http-transport`. Unit tests sit next to the code. Follow [local verification](../../docs/development/workflow.md#local-verification) for the wider checks.
+Run `cargo test -p otto-http-transport`. Unit tests sit next to the code. The two integration tests in `tests/` check that `http_client_builder` and `http_client` install the provider. The process default provider is set once per process and the tests of one test binary share a process, so each file holds exactly one test and starts with no provider installed. Follow [local verification](../../docs/development/workflow.md#local-verification) for the wider checks.

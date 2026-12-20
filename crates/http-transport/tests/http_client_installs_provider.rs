@@ -1,0 +1,42 @@
+//! `tls_provider::http_client` installs ring as the process default rustls
+//! crypto provider before it builds the client. The process default is set
+//! once per process, and the tests of one test binary share a process, so this
+//! file holds one test: no other test can install a provider first.
+//! `tests/http_client_builder_installs_provider.rs` checks
+//! `http_client_builder` the same way.
+
+use otto_http_transport::tls_provider::http_client;
+use tokio_rustls::rustls::crypto::{CryptoProvider, ring};
+
+/// The cipher suites and key exchange groups of `provider`, in preference order.
+fn algorithms(provider: &CryptoProvider) -> (Vec<String>, Vec<String>) {
+    let suites = provider
+        .cipher_suites
+        .iter()
+        .map(|suite| format!("{:?}", suite.suite()))
+        .collect();
+    let groups = provider
+        .kx_groups
+        .iter()
+        .map(|group| format!("{:?}", group.name()))
+        .collect();
+    (suites, groups)
+}
+
+#[test]
+fn http_client_installs_ring_as_the_process_default() {
+    assert!(
+        CryptoProvider::get_default().is_none(),
+        "no crypto provider is installed before the first call in this process"
+    );
+
+    // `reqwest::Client::new` and `reqwest::Client::default` panic here with
+    // "No rustls crypto provider is configured": they build without
+    // installing a provider.
+    let client = http_client();
+    drop(client);
+
+    let installed =
+        CryptoProvider::get_default().expect("http_client installs a process default provider");
+    assert_eq!(algorithms(installed), algorithms(&ring::default_provider()));
+}

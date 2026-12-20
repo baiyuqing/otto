@@ -429,3 +429,8 @@ mod tests {
         assert_eq!(events[0].data, "\nvalue");
     }
 }
+
+#[cfg(test)]
+mod limit_tests;
+#[cfg(test)]
+mod line_ending_tests;

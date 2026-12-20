@@ -3,6 +3,9 @@
 
 use super::*;
 use crate::tui::app::Backend;
+use crate::tui::backend::{Completion, Reply};
+use otto_controller::Controller;
+use tokio_util::sync::CancellationToken;
 
 async fn app_fixture() -> (tempfile::TempDir, tempfile::TempDir, App) {
     let workspace = tempfile::tempdir().expect("workspace");
@@ -81,6 +84,73 @@ async fn an_image_draft_is_kept_by_enter_while_the_session_is_disconnected() {
         .push(otto_core::model::Block::image("iVBORw0KGgo=", "image/png"));
     assert_eq!(composer_title(&app).0, "Enter sends · Esc no action");
     app.connected = false;
+    assert_eq!(
+        composer_title(&app).0,
+        "Enter keeps image draft · Esc no action"
+    );
+}
+
+/// A connected, idle local app with one image in the draft and nothing
+/// pending, and its controller.
+async fn idle_image_draft() -> (tempfile::TempDir, Controller, App) {
+    let root = tempfile::tempdir().expect("root");
+    let controller =
+        otto_controller::fixtures::controller(root.path(), &root.path().join("sessions")).await;
+    let mut app = App::new(&Backend::Local(&controller));
+    app.draft_images
+        .push(otto_core::model::Block::image("iVBORw0KGgo=", "image/png"));
+    assert!(app.connected && !app.busy());
+    assert_eq!(composer_title(&app).0, "Enter sends · Esc no action");
+    (root, controller, app)
+}
+
+#[tokio::test]
+async fn an_image_draft_is_kept_by_enter_while_a_write_is_outstanding() {
+    let (_root, controller, mut app) = idle_image_draft().await;
+    // `/rename <name>` sends a rename command; it stays a write until its completion.
+    let backend = Backend::Local(&controller);
+    assert_eq!(
+        app.dispatch_line("/rename 新名字", &backend, &CancellationToken::new()),
+        None
+    );
+    assert!(app.has_writes());
+    assert!(!app.busy() && !app.queued_input.is_queued() && app.queued_steer.is_none());
+    assert_eq!(
+        composer_title(&app).0,
+        "Enter keeps image draft · Esc no action"
+    );
+}
+
+#[tokio::test]
+async fn an_image_draft_is_kept_by_enter_while_an_input_is_queued() {
+    let (_root, _controller, mut app) = idle_image_draft().await;
+    app.queued_input.queue("下一轮".into(), None);
+    assert!(!app.busy() && !app.has_writes() && app.queued_steer.is_none());
+    assert_eq!(
+        composer_title(&app).0,
+        "Enter keeps image draft · Esc no action"
+    );
+}
+
+#[tokio::test]
+async fn an_image_draft_is_kept_by_enter_while_guidance_is_queued() {
+    let (_root, _controller, mut app) = idle_image_draft().await;
+    // A steering read can report queued guidance while this terminal is idle,
+    // for example guidance that another client of the session submitted.
+    let ticket = app.refresh_steering();
+    app.apply_completion(Completion {
+        ticket,
+        mutation: true,
+        result: Ok(Reply::Steering(vec![otto_agent::steering::Message {
+            input_provenance: None,
+            id: 1,
+            text: "另一个终端的引导".into(),
+            status: otto_agent::steering::Status::Queued,
+            input_id: String::new(),
+        }])),
+    });
+    assert!(app.queued_steer.is_some());
+    assert!(!app.busy() && !app.has_writes() && !app.queued_input.is_queued());
     assert_eq!(
         composer_title(&app).0,
         "Enter keeps image draft · Esc no action"

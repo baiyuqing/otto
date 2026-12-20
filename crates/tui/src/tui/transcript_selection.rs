@@ -202,3 +202,6 @@ pub(crate) fn tick(app: &mut App) {
         app.scroll = Some(top.saturating_add(1).min(app.max_scroll));
     }
 }
+
+#[cfg(test)]
+mod viewport_tests;

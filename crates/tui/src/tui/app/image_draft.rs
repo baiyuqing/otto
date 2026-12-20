@@ -137,3 +137,6 @@ pub(super) fn dropped_path(prefix: &str) -> Option<(usize, String)> {
     let start = value[..value.len() - line.len() + start].chars().count();
     Some((start, raw.replace("\\ ", " ")))
 }
+
+#[cfg(test)]
+mod key_tests;

@@ -351,6 +351,8 @@ pub(super) fn forward_event(sender: &mpsc::Sender<TuiEvent>, event: TuiEvent) ->
     sender.blocking_send(event).is_ok()
 }
 
+#[cfg(test)]
+mod lifecycle_tests;
 #[cfg(all(test, unix))]
 #[path = "terminal_input_tests.rs"]
 mod tests;

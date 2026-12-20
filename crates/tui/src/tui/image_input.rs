@@ -237,4 +237,6 @@ impl std::io::Write for BoundedOutput {
 }
 
 #[cfg(test)]
+mod limits_tests;
+#[cfg(test)]
 mod tests;

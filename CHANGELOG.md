@@ -6,6 +6,19 @@ See the [user manual](docs/user-manual.md) for current behavior and the
 
 ## Unreleased
 
+- A sandboxed command now returns soon after its main process exits and its
+  process group is gone. It could return up to the cancellation grace
+  (`[agent].cancellation_grace`, 5 s by default) later when the group was not
+  observed gone at the exit: on macOS the process-group check briefly answers
+  `EPERM` after the exit, and a background process with redirected output
+  (for example `cmd >/dev/null 2>&1 &`) exits on the `SIGTERM` sent at the
+  exit only after that check. On macOS the delay could make the Seatbelt
+  startup self-test exceed its 5 s budget, which left the `bash` tool
+  unavailable (`unknown tool: bash`) until otto restarted. After the exit,
+  otto now checks the group again at intervals that grow from 1 ms to 50 ms.
+
+### Week of 2026-12-14
+
 - While a sandboxed command is being cancelled or its process group is
   being cleaned up, otto now waits for the next cleanup step instead of
   polling without pause; one cancellation with a 2 s grace used to take

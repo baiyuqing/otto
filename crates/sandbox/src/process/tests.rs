@@ -164,6 +164,34 @@ async fn a_backgrounded_descendant_is_killed_with_the_group() {
     assert!(!marker.exists(), "backgrounded descendant survived");
 }
 
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_descendant_that_exits_on_term_after_the_reap_ends_the_run_before_the_grace() {
+    let directory = tempfile::tempdir().expect("temp dir");
+    // The descendant's output does not go to the pipes, so its exit produces
+    // no pipe event. It signals readiness and then replaces itself with
+    // `sleep` without forking, so no fork can race the `SIGTERM` sent to the
+    // group at the reap.
+    let command = "sh -c ': > ready; exec sleep 30' >/dev/null 2>&1 & \
+         while [ ! -f ready ]; do sleep 0.01; done; exit 0";
+    let started = std::time::Instant::now();
+    let (outcome, result, _) = run(spec(
+        "/bin/sh",
+        &["-c", command],
+        directory.path(),
+        &["PATH=/usr/bin:/bin"],
+    ))
+    .await;
+    let elapsed = started.elapsed();
+    result.expect("run");
+    assert_eq!(outcome, Outcome::default());
+    // Only a probe after the reap observes the group gone. Without one the
+    // run ends at the `SIGKILL` deadline at the end of the grace.
+    assert!(
+        elapsed < Duration::from_secs(2),
+        "the run ended after {elapsed:?}; the cancellation grace is {DEFAULT_CANCELLATION_GRACE:?}"
+    );
+}
+
 /// A shell script that runs `trap`, then creates `ready`, then loops; the
 /// TERM disposition is in place once `ready` exists. Signalling earlier
 /// races the shell's startup and kills it with the default TERM action.
@@ -523,4 +551,154 @@ async fn advancing_cleanup_stores_no_wakeup_for_the_drain_loop() {
     let _ = nix::sys::signal::kill(Pid::from_raw(-pid), Signal::SIGKILL);
     let _ = child.wait();
     assert!(!woke, "advance_cleanup must not leave a wakeup permit");
+}
+
+/// A completed leader with its group still answering the probe and five
+/// seconds left before `SIGKILL`.
+fn reaped_with_group_present(reaped_at: Instant) -> Termination {
+    Termination {
+        trigger: Some(CleanupTrigger::Completion),
+        term_deadline: Some(reaped_at + DEFAULT_CANCELLATION_GRACE),
+        leader_reaped_at: Some(reaped_at),
+        ..Termination::default()
+    }
+}
+
+#[test]
+fn a_reaped_group_that_still_answers_is_probed_again_within_the_maximum_interval() {
+    let reaped_at = Instant::now();
+    let state = reaped_with_group_present(reaped_at);
+    assert_eq!(
+        state.cleanup_wake(reaped_at),
+        Some(reaped_at + GROUP_OBSERVATION_INTERVAL),
+        "the first probe after the reap is one observation interval away"
+    );
+    // The wait equals the time since the reap, so on-time probes come at
+    // about 1, 2, 4, ... ms, and the wait stops growing at the maximum.
+    let ms = Duration::from_millis;
+    for (since_reap, wait) in [
+        (Duration::from_micros(300), ms(1)),
+        (ms(2), ms(2)),
+        (ms(16), ms(16)),
+        (ms(50), ms(50)),
+        (ms(51), ms(50)),
+        (Duration::from_secs(4), ms(50)),
+    ] {
+        let now = reaped_at + since_reap;
+        assert_eq!(
+            state.cleanup_wake(now),
+            Some(now + wait),
+            "{since_reap:?} after the reap"
+        );
+    }
+    // Over the whole grace the wake is never more than the maximum interval
+    // away and never after the `SIGKILL` deadline.
+    let deadline = reaped_at + DEFAULT_CANCELLATION_GRACE;
+    for elapsed in (0..=5_000).map(ms) {
+        let now = reaped_at + elapsed;
+        let wake = state.cleanup_wake(now).expect("a cleanup step is pending");
+        assert!(
+            wake <= now + GROUP_RECHECK_MAX_INTERVAL,
+            "{elapsed:?} after the reap"
+        );
+        assert!(wake <= deadline, "{elapsed:?} after the reap");
+    }
+    let near_deadline = deadline - ms(10);
+    assert_eq!(state.cleanup_wake(near_deadline), Some(deadline));
+}
+
+#[test]
+fn after_sigkill_the_group_is_polled_every_observation_interval() {
+    let reaped_at = Instant::now();
+    let now = reaped_at + DEFAULT_CANCELLATION_GRACE;
+    let killed = Termination {
+        kill_sent: true,
+        observation_deadline: Some(now + GROUP_OBSERVATION_DEADLINE),
+        ..reaped_with_group_present(reaped_at)
+    };
+    assert_eq!(
+        killed.cleanup_wake(now),
+        Some(now + GROUP_OBSERVATION_INTERVAL)
+    );
+    let killed_before_the_reap = Termination {
+        trigger: Some(CleanupTrigger::Cancellation),
+        term_deadline: Some(now),
+        kill_sent: true,
+        observation_deadline: Some(now + GROUP_OBSERVATION_DEADLINE),
+        ..Termination::default()
+    };
+    assert_eq!(
+        killed_before_the_reap.cleanup_wake(now),
+        Some(now + GROUP_OBSERVATION_INTERVAL)
+    );
+}
+
+#[test]
+fn before_the_reap_the_next_cleanup_step_is_sigkill_at_the_deadline() {
+    let now = Instant::now();
+    let deadline = now + DEFAULT_CANCELLATION_GRACE;
+    let cancelling = Termination {
+        trigger: Some(CleanupTrigger::Cancellation),
+        term_deadline: Some(deadline),
+        ..Termination::default()
+    };
+    assert_eq!(cancelling.cleanup_wake(now), Some(deadline));
+}
+
+#[test]
+fn no_cleanup_step_is_pending_when_settled_or_untriggered() {
+    let now = Instant::now();
+    assert_eq!(Termination::default().cleanup_wake(now), None);
+    let settled = Termination {
+        group_gone: true,
+        settled: true,
+        ..reaped_with_group_present(now)
+    };
+    assert_eq!(settled.cleanup_wake(now), None);
+}
+
+/// Darwin answers `EPERM` to `kill(-pgid, 0)` for a short time after the
+/// leader is reaped, even when no member is left. The seam reproduces that
+/// window. The drain loop must probe again soon instead of sleeping until the
+/// `SIGKILL` deadline at the end of the default 5 s grace.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_finished_child_is_not_held_for_the_grace_by_eperm_after_the_reap() {
+    let window = Duration::from_millis(50);
+    let manager = Manager {
+        simulated_eperm_after_reap: Some(window),
+        ..Manager::default()
+    };
+    let mut stdout = std::io::sink();
+    let mut stderr = std::io::sink();
+    let cancel = CancellationToken::new();
+    let started = std::time::Instant::now();
+    let (outcome, result) = tokio::time::timeout(
+        Duration::from_secs(30),
+        manager.run(
+            spec(
+                "/bin/sh",
+                &["-c", "exit 0"],
+                std::path::Path::new("/"),
+                &["PATH=/usr/bin:/bin"],
+            ),
+            Streams {
+                stdout: &mut stdout,
+                stderr: &mut stderr,
+            },
+            &cancel,
+        ),
+    )
+    .await
+    .expect("run settles");
+    let elapsed = started.elapsed();
+    manager.close().expect("close");
+    assert_eq!(result, Ok(()));
+    assert_eq!(outcome, Outcome::default());
+    // The group cannot be observed gone while the simulated window is open,
+    // so a shorter run means the seam was not in effect.
+    assert!(elapsed >= window, "the run ended after {elapsed:?}");
+    assert!(
+        elapsed < Duration::from_secs(1),
+        "the run ended after {elapsed:?}; the cancellation grace is {DEFAULT_CANCELLATION_GRACE:?}"
+    );
 }

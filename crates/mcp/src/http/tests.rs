@@ -417,3 +417,5 @@ async fn sse_stream_over_body_cap_is_rejected() {
         other => panic!("expected Transport, got {other:?}"),
     }
 }
+
+mod response_tests;

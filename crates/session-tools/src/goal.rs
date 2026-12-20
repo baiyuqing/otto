@@ -347,3 +347,6 @@ mod tests {
         assert_eq!(session.goal(), Some(stopped));
     }
 }
+
+#[cfg(test)]
+mod tool_tests;

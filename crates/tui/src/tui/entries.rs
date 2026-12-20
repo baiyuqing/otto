@@ -566,3 +566,6 @@ pub(crate) fn project_local_commands(
         );
     }
 }
+
+#[cfg(test)]
+mod history_tests;

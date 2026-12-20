@@ -308,3 +308,7 @@ impl Drop for Status {
 #[cfg(test)]
 #[path = "program_status_tests.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "program_status_sink_tests.rs"]
+mod sink_tests;

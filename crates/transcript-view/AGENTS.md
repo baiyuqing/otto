@@ -20,5 +20,6 @@ The [repository rules](../../AGENTS.md) apply. Use the
   this repository that read the serialized list. No crate in this repository
   deserializes `Item` outside the unit tests. Do not change them as a side
   effect.
-- Unit tests sit next to the code (`src/tests.rs`). Run them with
+- Unit tests sit next to the code (`src/tests.rs` and the `src/*_tests.rs`
+  modules declared at the end of `lib.rs`). Run them with
   `cargo test -p otto-transcript-view`.

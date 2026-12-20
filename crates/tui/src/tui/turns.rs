@@ -384,3 +384,6 @@ pub(super) fn local_frame(event: &Event, last_llm: &mut Option<std::time::Durati
 pub(super) fn wire_frame(event: &Event) -> WireEvent {
     to_wire(event)
 }
+
+#[cfg(test)]
+mod tests;

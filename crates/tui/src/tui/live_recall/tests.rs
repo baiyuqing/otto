@@ -83,3 +83,39 @@ fn same_session_refresh_keeps_one_projection_at_its_message_not_its_text() {
     retain(&mut another_history, &previous);
     assert_eq!(another_history.len(), 1);
 }
+
+/// Before the turn finishes, a record without a decision is still awaiting the
+/// assistant's report; only a finished lookup says "Not reported".
+#[test]
+fn an_unfinished_lookup_shows_undecided_records_as_awaiting_report() {
+    use otto_agent::memory::live::MemoryUse;
+
+    let mut lookup = recall("user", RecallOutcome::Returned(2));
+    lookup.records = vec![
+        MemoryUse {
+            id: "a".into(),
+            used: None,
+        },
+        MemoryUse {
+            id: "b".into(),
+            used: Some(true),
+        },
+    ];
+    let rendered = |lookup: &LiveRecall| {
+        lines(lookup, 90)
+            .iter()
+            .map(ToString::to_string)
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(
+        rendered(&lookup),
+        [
+            "·Memory lookup",
+            " Plugin returned 2 memories",
+            "   a · Awaiting report",
+            "   b · Used (assistant reported)",
+        ]
+    );
+    lookup.finished = true;
+    assert_eq!(rendered(&lookup)[2], "   a · Not reported");
+}

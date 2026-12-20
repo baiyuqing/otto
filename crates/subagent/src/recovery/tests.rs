@@ -2,7 +2,9 @@
 
 mod admission_coverage;
 mod crash_process;
+mod inventory_limits_tests;
 mod recovery_edges;
+mod snapshot_tests;
 mod write_admission;
 
 use super::*;

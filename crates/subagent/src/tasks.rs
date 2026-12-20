@@ -699,3 +699,6 @@ use task_names::*;
 
 #[cfg(test)]
 mod tests;
+
+#[cfg(test)]
+mod lifecycle_tests;

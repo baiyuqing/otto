@@ -1,6 +1,7 @@
 //! Tests of a scripted [`Runner`]: turns, follow-ups, compaction, one-shot
 //! text, the approval dialogue, the accessors, the lost-guidance notice, the
-//! turn budget and image turns. The doubles shared by those tests are here.
+//! turn budget and image turns, and the deadline of a workflow tool call on a
+//! built runner. The doubles shared by those tests are here.
 
 use super::*;
 use otto_core::diagnostics::{Diagnostics, Kind, Observer};
@@ -10,6 +11,7 @@ use otto_subagent::tasks::Tasks;
 mod accessors_tests;
 mod budget_tests;
 mod dialogue_tests;
+mod execute_tool_tests;
 mod images_tests;
 mod notice_tests;
 mod turns_tests;

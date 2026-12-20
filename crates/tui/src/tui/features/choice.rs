@@ -276,3 +276,6 @@ impl Presenter for Choice {
         }
     }
 }
+
+#[cfg(test)]
+mod presenter_tests;

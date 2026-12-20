@@ -162,4 +162,6 @@ impl ProgramResume {
 }
 
 #[cfg(test)]
+mod report_tests;
+#[cfg(test)]
 mod tests;

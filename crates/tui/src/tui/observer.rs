@@ -418,3 +418,6 @@ fn terminal_status(status: &str) -> bool {
         "succeeded" | "failed" | "canceled" | "interrupted" | "unavailable"
     )
 }
+
+#[cfg(test)]
+mod select_tests;

@@ -662,6 +662,8 @@ fn chatgpt_client(
 }
 
 #[cfg(test)]
+mod composition_tests;
+#[cfg(test)]
 mod tests;
 #[cfg(test)]
 mod writer_registry_tests;

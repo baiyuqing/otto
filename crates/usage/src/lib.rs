@@ -586,3 +586,8 @@ mod tests {
         assert_eq!(analysis.summary.cache_hit_rate, Some(1.0 / 3.0));
     }
 }
+
+#[cfg(test)]
+mod analysis_tests;
+#[cfg(test)]
+mod collector_tests;

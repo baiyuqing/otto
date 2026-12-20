@@ -500,3 +500,6 @@ mod skill_definition_tests;
 
 #[cfg(test)]
 mod skill_merge_tests;
+
+#[cfg(test)]
+mod limits_tests;

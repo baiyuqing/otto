@@ -406,3 +406,6 @@ pub fn header(
         ..otto_transcript::Header::default()
     }
 }
+
+#[cfg(test)]
+mod doubles_tests;

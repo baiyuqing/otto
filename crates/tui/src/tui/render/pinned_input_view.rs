@@ -73,3 +73,6 @@ fn clip(text: &str, width: usize) -> String {
     out.push('…');
     out
 }
+
+#[cfg(test)]
+mod tests;

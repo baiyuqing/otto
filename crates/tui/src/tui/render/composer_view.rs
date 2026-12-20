@@ -229,3 +229,6 @@ impl StatefulWidget for ComposerView<'_> {
         ));
     }
 }
+
+#[cfg(test)]
+mod tests;

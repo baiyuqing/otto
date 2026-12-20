@@ -407,3 +407,6 @@ impl App {
             .collect()
     }
 }
+
+#[cfg(test)]
+mod tests;

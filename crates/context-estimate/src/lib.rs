@@ -452,3 +452,6 @@ mod tests {
         assert_eq!(estimate_request(&request, None), i64::MAX);
     }
 }
+
+#[cfg(test)]
+mod completeness_tests;

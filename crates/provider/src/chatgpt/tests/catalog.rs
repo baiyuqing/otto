@@ -155,3 +155,22 @@ async fn catalog_missing_auth_and_pre_cancel_are_safe() {
         Err(ProviderError::Cancelled)
     ));
 }
+
+/// An empty account id stops catalog discovery before any request, even with
+/// a usable access token.
+#[tokio::test]
+async fn catalog_with_an_empty_account_id_sends_no_request() {
+    let server =
+        testserver::spawn(|_| testserver::json_response(r#"{"models":[{"slug":"fixture-text"}]}"#))
+            .await;
+    let client = trusted_test_client(&server.url, static_tokens("token"), "");
+    assert_eq!(
+        client
+            .catalog(&CancellationToken::new())
+            .await
+            .unwrap_err()
+            .to_string(),
+        "chatgpt authorization failed; run 'otto login'"
+    );
+    assert_eq!(server.count(), 0);
+}

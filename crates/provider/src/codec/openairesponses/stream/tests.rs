@@ -605,3 +605,43 @@ fn accepts_the_provider_stream_sink() {
         .expect("push");
     assert_eq!(count, 1);
 }
+
+/// The line cap is the 1 MiB event cap plus the 6 bytes of `data: `:
+/// 1048582 bytes. It is checked with a non-data line, which the event cap
+/// does not bound.
+#[test]
+fn the_line_cap_is_the_event_cap_plus_the_data_prefix() {
+    const LIMIT: usize = 1024 * 1024 + 6;
+    let mut sink = |_: StreamEvent| {};
+    let mut at_limit = b":".to_vec();
+    at_limit.resize(LIMIT, b'x');
+    at_limit.push(b'\n');
+    assert_eq!(StreamAssembler::new().push(&at_limit, &mut sink), Ok(()));
+
+    let mut over = b":".to_vec();
+    over.resize(LIMIT + 1, b'x');
+    assert_eq!(
+        StreamAssembler::new().push(&over, &mut sink),
+        Err(StreamError::LineTooLarge { limit: LIMIT })
+    );
+}
+
+/// Comments, non-function output items, empty deltas and the terminal event
+/// emit nothing, so the stream is not marked as emitted.
+#[test]
+fn a_stream_without_emitted_events_is_not_marked_emitted() {
+    let body = concat!(
+        ": keepalive\n\n",
+        "data: {\"type\":\"response.output_item.added\",\"item\":{\"type\":\"message\",\"id\":\"msg_1\"}}\n\n",
+        "data: {\"type\":\"response.output_text.delta\",\"delta\":\"\"}\n\n",
+        "data: {\"type\":\"response.completed\",\"response\":{\"status\":\"completed\"}}\n\n",
+    );
+    let mut events = Vec::new();
+    let mut sink = |event: StreamEvent| events.push(event);
+    let mut assembler = StreamAssembler::new();
+    assert!(!assembler.emitted());
+    assembler.push(body.as_bytes(), &mut sink).expect("push");
+    assert!(assembler.is_done());
+    assert!(!assembler.emitted());
+    assert!(events.is_empty());
+}

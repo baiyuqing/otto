@@ -8,6 +8,8 @@ use tokio_util::sync::CancellationToken;
 
 mod auth_recovery;
 mod catalog;
+mod errors;
+mod redaction;
 mod retry;
 mod stream;
 

@@ -412,3 +412,35 @@ async fn an_unrepresentable_redaction_boundary_is_rejected_before_any_request() 
     assert_eq!(server.count(), 0);
     assert!(events.is_empty());
 }
+
+/// The model-output idle bound starts when the headers arrive: a body whose
+/// first bytes come 200 ms after the headers, well inside a 10 s bound, is
+/// read on the first attempt.
+#[tokio::test]
+async fn a_body_that_starts_within_the_idle_bound_is_not_retried() {
+    let server = testserver::spawn_scripted(vec![testserver::Script::new(vec![
+        testserver::Step::Head {
+            status: 200,
+            headers: vec![("Content-Type".into(), "text/event-stream".into())],
+        },
+        testserver::Step::Flush,
+        testserver::Step::Stall(Some(Duration::from_millis(200))),
+        testserver::Step::Chunk(CANNED_STREAM.as_bytes().to_vec()),
+        testserver::Step::Close,
+    ])])
+    .await;
+    let client = trusted_test_client(&server.url, static_tokens("token"), "acct-1")
+        .with_model_idle_timeout(Duration::from_secs(10))
+        .with_retry_policy(super::retry::FAST_RETRY_POLICY);
+    let (settlement, events) = complete(&client, &model_request()).await;
+    let response = settlement.result.unwrap();
+    assert_eq!(settlement.attempts, 1);
+    assert_eq!(response.message.text(), "Hello world");
+    assert!(
+        !events
+            .iter()
+            .any(|event| matches!(event, StreamEvent::Retry { .. })),
+        "{events:?}"
+    );
+    assert_eq!(server.count(), 1);
+}

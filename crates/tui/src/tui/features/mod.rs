@@ -110,3 +110,14 @@ impl Presenter for Document {
         Transition::Stay
     }
 }
+
+#[cfg(test)]
+mod collection_tests;
+#[cfg(test)]
+mod context_tree_tests;
+#[cfg(test)]
+mod context_view_tests;
+#[cfg(test)]
+mod session_details_view_tests;
+#[cfg(test)]
+mod skills_view_tests;

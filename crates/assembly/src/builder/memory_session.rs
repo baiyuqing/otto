@@ -211,3 +211,6 @@ impl SessionHandle for MemoryHandle {
         self.writer_ownership.clone()
     }
 }
+
+#[cfg(test)]
+mod tests;

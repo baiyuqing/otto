@@ -251,3 +251,6 @@ impl Builder {
         info
     }
 }
+
+#[cfg(test)]
+mod tests;

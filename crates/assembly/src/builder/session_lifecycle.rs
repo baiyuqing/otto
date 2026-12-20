@@ -228,3 +228,6 @@ pub(crate) fn session_defaults(metadata: &RuntimeMetadata) -> SessionDefaults {
         model_selector,
     }
 }
+
+#[cfg(test)]
+mod tests;

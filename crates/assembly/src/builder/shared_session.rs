@@ -284,3 +284,6 @@ impl Session for SharedSession {
         self.0.transcript.append_custom(custom_type, data).await
     }
 }
+
+#[cfg(test)]
+mod tests;

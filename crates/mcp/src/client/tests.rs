@@ -723,3 +723,5 @@ async fn a_cancelled_call_is_not_reported_as_a_timeout() {
     );
     assert_eq!(cancels.load(Ordering::SeqCst), 1);
 }
+
+mod era_tests;

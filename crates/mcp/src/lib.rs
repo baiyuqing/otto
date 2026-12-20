@@ -507,3 +507,6 @@ mod tests {
         assert!(closed.load(Ordering::SeqCst), "close was not awaited");
     }
 }
+
+#[cfg(test)]
+mod lib_tests;

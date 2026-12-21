@@ -276,6 +276,23 @@ fn scanning_stops_at_the_first_positional_argument() {
 }
 
 #[test]
+fn leading_flag_split_preserves_flag_values_and_the_subcommand_tail() {
+    for (args, split) in [
+        (&["--cwd", "workspace", "serve", "--listen=local"][..], 2),
+        (&["--cwd=workspace", "--", "--model", "literal"][..], 2),
+        (&["serve", "--cwd", "workspace"][..], 0),
+        (&["--cwd=workspace"][..], 1),
+    ] {
+        let args: Vec<String> = args.iter().map(|arg| (*arg).to_owned()).collect();
+        assert_eq!(split_leading_flags(&args).unwrap(), args.split_at(split));
+    }
+    assert!(matches!(
+        split_leading_flags(&["--cwd".to_owned()]),
+        Err(ParseFailure::Unsafe)
+    ));
+}
+
+#[test]
 fn every_invalid_flag_reports_its_allowed_values() {
     let cases: &[(&[&str], &str)] = &[
         (
@@ -437,6 +454,13 @@ fn valid_thinking_levels_and_sandbox_modes_are_accepted() {
 #[test]
 fn go_integer_and_boolean_syntax_is_accepted() {
     assert_eq!(parse_go_int("0x10"), Ok(16));
+    for (value, expected) in [("0o17", 15), ("0O20", 16), ("0b101", 5), ("0B11", 3)] {
+        assert_eq!(
+            options(&["--max-output-bytes", value]).max_output_bytes,
+            expected,
+            "{value}"
+        );
+    }
     assert_eq!(parse_go_int("1_000"), Ok(1000));
     assert_eq!(parse_go_int("-5"), Ok(-5));
     assert_eq!(parse_go_int(""), Err(()));

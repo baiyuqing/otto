@@ -281,6 +281,31 @@ mod tests {
     use super::*;
     use std::io::Cursor;
 
+    #[test]
+    fn prompt_input_distinguishes_blank_lines_and_retries_when_a_value_is_required() {
+        let mut input = Cursor::new(b"  first choice \t\n\n");
+        let mut output = Vec::new();
+        assert_eq!(
+            read_line(&mut input, &mut output).as_deref(),
+            Some("first choice")
+        );
+        assert_eq!(read_line(&mut input, &mut output).as_deref(), Some(""));
+        assert_eq!(read_line(&mut input, &mut output), None);
+
+        let mut input = Cursor::new(b" \t\nactual value\n");
+        let mut output = Vec::new();
+        let answer = ask_nonempty(
+            &mut input,
+            &mut output,
+            "Value: ",
+            "",
+            |_| true,
+            "A value is required.",
+        );
+        assert_eq!(answer.as_deref(), Some("actual value"));
+        assert_eq!(output, b"Value: A value is required.\nValue: ");
+    }
+
     fn lookup(home: &std::path::Path) -> HashMap<String, String> {
         HashMap::from([("HOME".to_string(), home.to_string_lossy().into_owned())])
     }

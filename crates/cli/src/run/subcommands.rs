@@ -141,3 +141,6 @@ pub(super) async fn run_subcommand(
     }
     None
 }
+
+#[cfg(test)]
+mod tests;

@@ -57,6 +57,18 @@ mod tests {
     use super::*;
 
     #[test]
+    fn status_rejects_a_wrong_option_or_empty_workspace_as_usage_errors() {
+        let dir = tempfile::tempdir().unwrap();
+        for (flag, cwd) in [("--wrong", dir.path().to_str().unwrap()), ("--cwd", "")] {
+            let args = ["status", flag, cwd].map(str::to_owned);
+            let (mut stdout, mut stderr) = (Vec::new(), Vec::new());
+            assert_eq!(run(&args, &mut stdout, &mut stderr), 2, "{flag} {cwd:?}");
+            assert!(stdout.is_empty());
+            assert_eq!(stderr, b"usage: otto workspace status|fork [--cwd PATH]\n");
+        }
+    }
+
+    #[test]
     fn status_is_read_only_and_fork_replaces_ownership_without_deleting_state() {
         let dir = tempfile::tempdir().unwrap();
         let cwd = dir.path().to_string_lossy().into_owned();

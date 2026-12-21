@@ -121,14 +121,16 @@ async fn startup_expires_only_from_the_enabled_fixture_root() {
 async fn scanning_a_missing_fixture_does_not_create_directories() {
     let fixture = tempfile::tempdir().unwrap();
     let root = fixture.path().join("sessions");
-    let worker = SessionRetention::start(
-        &root,
-        &Arc::new(Logger::discard()),
-        false,
-        &CancellationToken::new(),
-    )
-    .await
-    .unwrap();
+    let log_path = fixture.path().join("retention.log");
+    let logger = Arc::new(Logger::new(Box::new(File::create(&log_path).unwrap())));
+    let worker = SessionRetention::start(&root, &logger, false, &CancellationToken::new())
+        .await
+        .unwrap();
     worker.stop().await;
     assert!(!root.exists());
+    assert_eq!(
+        fs::read(&log_path).unwrap(),
+        b"",
+        "an empty scan is not a warning"
+    );
 }

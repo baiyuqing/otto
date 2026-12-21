@@ -108,33 +108,46 @@ async fn a_workspace_hook_source_runs_while_unchanged_and_fails_once_changed() {
     );
 }
 
-/// `data` with one string field `key` padded so its stdin line is `length` bytes.
-fn input_of_length(runtime: &Runtime, key: &str, length: usize) -> Value {
-    let empty = json!({"data": {key: ""}});
-    let base = runtime.redacted_input(&empty).unwrap().len();
-    let data = json!({"data": {key: "a".repeat(length - base)}});
+/// Pad one field in a secret-free fixture to the requested compact JSON line size.
+fn input_of_length(mut data: Value, key: &str, length: usize) -> Value {
+    data["data"][key] = json!("");
+    let base = data.to_string().len() + 1;
+    data["data"][key] = json!("a".repeat(length - base));
     assert_eq!(data.to_string().len() + 1, length);
     data
+}
+
+fn assert_input_line(input: &[u8], expected: &Value) {
+    let json = input.strip_suffix(b"\n").expect("newline-terminated input");
+    assert!(!json.contains(&b'\n'), "expected one JSON line");
+    assert!(
+        serde_json::from_slice::<Value>(json).unwrap() == *expected,
+        "hook input JSON did not match the expected payload"
+    );
 }
 
 #[test]
 fn hook_input_keeps_the_turn_up_to_1_mib_and_drops_it_only_above() {
     let (_guard, root) = workspace();
     let runtime = standalone(&root, Default::default());
-    let line = |data: &Value| format!("{data}\n").into_bytes();
     let small =
         json!({"event": "turn_end", "data": {"status": "success", "turn": {"messages": []}}});
-    assert_eq!(runtime.redacted_input(&small).unwrap(), line(&small));
-    let largest = input_of_length(&runtime, "turn", MAX_INPUT);
-    assert_eq!(runtime.redacted_input(&largest).unwrap(), line(&largest));
-    let oversized = input_of_length(&runtime, "turn", MAX_INPUT + 1);
-    assert_eq!(
-        runtime.redacted_input(&oversized).unwrap(),
-        line(&json!({"data": {"turn_omitted": "size"}}))
+    assert_input_line(&runtime.redacted_input(&small).unwrap(), &small);
+    let largest = input_of_length(small.clone(), "turn", MAX_INPUT);
+    let input = runtime.redacted_input(&largest).unwrap();
+    assert_eq!(input.len(), MAX_INPUT);
+    assert_input_line(&input, &largest);
+    let oversized = input_of_length(small, "turn", MAX_INPUT + 1);
+    assert_input_line(
+        &runtime.redacted_input(&oversized).unwrap(),
+        &json!({"event": "turn_end", "data": {"status": "success", "turn_omitted": "size"}}),
     );
-    let largest = input_of_length(&runtime, "status", MAX_INPUT);
-    assert_eq!(runtime.redacted_input(&largest).unwrap(), line(&largest));
-    let oversized = input_of_length(&runtime, "status", MAX_INPUT + 1);
+    let no_turn = json!({"event": "turn_end", "data": {}});
+    let largest = input_of_length(no_turn.clone(), "status", MAX_INPUT);
+    let input = runtime.redacted_input(&largest).unwrap();
+    assert_eq!(input.len(), MAX_INPUT);
+    assert_input_line(&input, &largest);
+    let oversized = input_of_length(no_turn, "status", MAX_INPUT + 1);
     assert_eq!(
         runtime.redacted_input(&oversized).unwrap_err().message,
         "plugin input exceeds 1 MiB"

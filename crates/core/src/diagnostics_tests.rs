@@ -20,6 +20,12 @@ impl Recorder {
     fn record(&self, line: String) {
         self.0.lock().unwrap().push(line);
     }
+    fn only_finish(&self) -> serde_json::Value {
+        let lines = self.lines();
+        assert_eq!(lines.len(), 1, "{lines:?}");
+        let text = lines[0].strip_prefix("finish ").expect("a finish record");
+        serde_json::from_str(text).unwrap()
+    }
 }
 
 impl Observer for Recorder {
@@ -179,8 +185,8 @@ fn a_finished_observation_is_not_abandoned_on_drop() {
     });
     drop(observation);
     assert_eq!(
-        recorder.lines(),
-        [r#"finish {"attempts":2,"error_class":"cancelled","status":"cancelled"}"#]
+        recorder.only_finish(),
+        json!({"attempts": 2, "error_class": "cancelled", "status": "cancelled"})
     );
 }
 
@@ -188,10 +194,7 @@ fn finished(settlement: &ProviderSettlement) -> serde_json::Value {
     let (mut observation, recorder) = observation();
     observation.provider_finished(settlement);
     drop(observation);
-    let lines = recorder.lines();
-    assert_eq!(lines.len(), 1, "{lines:?}");
-    let text = lines[0].strip_prefix("finish ").expect("a finish record");
-    serde_json::from_str(text).unwrap()
+    recorder.only_finish()
 }
 
 #[test]

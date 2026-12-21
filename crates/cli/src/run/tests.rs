@@ -173,6 +173,38 @@ fn startup_trace_collection_requires_opt_in() {
 }
 
 #[tokio::test]
+async fn tui_attach_rejects_redirected_io_before_connecting() {
+    let home = tempfile::tempdir().expect("temporary home");
+    let args = vec![
+        "--cwd".to_owned(),
+        home.path().display().to_string(),
+        "--attach".to_owned(),
+        "--socket".to_owned(),
+        home.path().join("absent.sock").display().to_string(),
+    ];
+    let mut stdout = Vec::new();
+    let mut stderr = Vec::new();
+    let exit = run(
+        &args,
+        Box::new(Cursor::new(Vec::new())),
+        &mut stdout,
+        &mut stderr,
+        entries(&[&format!("HOME={}", home.path().display())]),
+        false,
+        &CancellationToken::new(),
+        &crate::terminate::Terminate::new(),
+    )
+    .await;
+
+    assert_eq!(exit, 1);
+    assert!(stdout.is_empty());
+    assert_eq!(
+        stderr,
+        b"otto: --attach requires terminal stdin and stdout\n"
+    );
+}
+
+#[tokio::test]
 async fn startup_trace_environment_writes_timing_lines() {
     let directory = tempfile::tempdir().expect("tempdir");
     let home = directory.path().join("home");

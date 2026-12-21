@@ -50,6 +50,25 @@ fn parses_every_command() {
 }
 
 #[test]
+fn workflow_listing_commands_reject_positional_arguments() {
+    for command in ["list", "templates"] {
+        assert!(parse(&args(&format!("{command} unexpected"))).is_err());
+    }
+}
+
+#[test]
+fn workflow_sources_reject_options_in_place_of_a_definition() {
+    for command in ["validate", "submit"] {
+        for option in ["--file", "--unknown"] {
+            assert_eq!(
+                parse(&args(&format!("{command} {option}"))).unwrap_err(),
+                "give a definition NAME or --file PATH"
+            );
+        }
+    }
+}
+
+#[test]
 fn submit_is_idempotent_and_get_reports_the_run() {
     let home = tempfile::tempdir().unwrap();
     let workspace = tempfile::tempdir().unwrap();

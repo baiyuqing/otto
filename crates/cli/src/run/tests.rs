@@ -161,6 +161,17 @@ fn the_frontend_follows_the_ui_mode_and_the_terminal() {
     );
 }
 
+#[test]
+fn startup_trace_collection_requires_opt_in() {
+    for (setting, expected) in [(None, false), (Some("off"), false), (Some("1"), true)] {
+        let lookup = setting
+            .map(|value| HashMap::from([("OTTO_STARTUP_TRACE".to_owned(), value.to_owned())]))
+            .unwrap_or_default();
+        let trace = StartupTrace::from_lookup(&lookup, Instant::now());
+        assert_eq!(trace.is_enabled(), expected, "{setting:?}");
+    }
+}
+
 #[tokio::test]
 async fn startup_trace_environment_writes_timing_lines() {
     let directory = tempfile::tempdir().expect("tempdir");

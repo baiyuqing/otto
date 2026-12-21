@@ -2,6 +2,20 @@
 
 use super::*;
 
+#[test]
+fn workspace_list_distinguishes_a_missing_file_from_a_read_error() {
+    let home = tempfile::tempdir().expect("home");
+    let home_str = home.path().to_str().expect("utf-8 home");
+    assert!(
+        read_workspace_list(home_str)
+            .expect("missing list")
+            .is_empty()
+    );
+
+    std::fs::create_dir_all(workspace_list_path(home_str)).expect("directory at list path");
+    assert!(read_workspace_list(home_str).is_err());
+}
+
 /// Adding a workspace persists it, and a fresh registry over the same
 /// home (a restart) reloads it, so it shows up in `Factory::workspaces`
 /// the same way `GET /v1/workspaces` reports it.

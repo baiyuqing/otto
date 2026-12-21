@@ -126,3 +126,6 @@ pub fn run(
         Err(e) => fail(stderr, &e),
     }
 }
+
+#[cfg(test)]
+mod tests;

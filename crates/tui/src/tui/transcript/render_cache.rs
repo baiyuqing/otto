@@ -12,6 +12,8 @@
 //! unchanged. Rows produced by [`RenderCache::rows`] are identical to the
 //! matching slice of [`super::lines`].
 
+mod links;
+
 use std::ops::Range;
 
 use ratatui::text::Line;
@@ -123,6 +125,12 @@ impl RenderCache {
             }
         }
         window
+    }
+
+    pub(crate) fn link_at(&self, row: usize, col: usize) -> Option<String> {
+        let (index, offset) = self.entry_at(row)?;
+        let entry = &self.entries[index];
+        links::target(&entry.lines, offset, col, self.width, &entry.source.raw)
     }
 
     pub(crate) fn width(&self) -> usize {

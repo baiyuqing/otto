@@ -713,6 +713,7 @@ evidence that a child is still running.
 | `F8` or `Ctrl+V` (macOS) | Attach image data from the system clipboard |
 | `F10` | Attach a dropped PNG or JPEG path before the cursor |
 | `F9` / `Alt+1` through `Alt+4` | Remove the last image / remove a numbered image |
+| Left-click a visible `https://` or `http://` URL in chat | Open it in the default browser on the machine running the TUI, including in `--attach` mode |
 | Left-button drag | Select text and copy it on release; hold at a transcript edge to scroll and extend the selection |
 | Mouse wheel, `PgUp` / `PgDn` | Navigate the focused screen control, or scroll the transcript |
 | `Home` / `End` | Move the cursor to the start or end of the composer |

@@ -58,6 +58,7 @@ crossterm = "=0.29.0"
 # `tui::render::composer_lines`). Already in the tree as ratatui's own
 # width source; depending on it directly keeps the two in agreement.
 unicode-width = "=0.2.3"
+url.workspace = true
 # Only the explicit image attachment boundary uses these codecs. Disable the
 # default format/rayon set (including AVIF and native tooling).
 image = { version = "=0.25.10", default-features = false, features = ["png", "jpeg"] }

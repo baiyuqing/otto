@@ -6,6 +6,10 @@ See the [user manual](docs/user-manual.md) for current behavior and the
 
 ## Unreleased
 
+- Left-click a visible HTTP or HTTPS URL in TUI chat to open the local default
+  browser. Dragging still selects and copies text. Automatic approval reviews
+  now show only a status line until a human decision is needed.
+
 - A sandboxed command now returns soon after its main process exits and its
   process group is gone. It could return up to the cancellation grace
   (`[agent].cancellation_grace`, 5 s by default) later when the group was not

@@ -113,7 +113,13 @@ const APPROVAL_ACCENT: Color = Color::Yellow;
 pub(super) fn lines(request: &Request, width: usize) -> Vec<Line<'static>> {
     let mut rows = Vec::new();
     let state = match request.state {
-        State::Pending if !request.is_human_pending() => "reviewing",
+        State::Pending if !request.is_human_pending() => {
+            let status = Line::from(Span::styled(
+                "Approval reviewing",
+                Style::default().fg(APPROVAL_ACCENT),
+            ));
+            return gutter::block(&[status], gutter::SYSTEM_MARK, Style::default(), width);
+        }
         State::Pending => "pending",
         State::Approved => "approved",
         State::Rejected => "rejected",

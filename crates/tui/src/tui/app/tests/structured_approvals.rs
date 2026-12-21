@@ -133,8 +133,12 @@ fn local_and_attached_approval_updates_replace_one_entry_with_feedback_and_error
             evidence_digest: "fixture".into(),
             policy_digest: "fixture".into(),
         });
+        request.subject.details = "echo hidden".into();
         emit(&mut app, &request);
-        assert!(rendered(&mut app, 100).contains("reviewing"));
+        let reviewing = rendered(&mut app, 100);
+        assert!(reviewing.contains("Approval reviewing"));
+        assert!(!reviewing.contains("echo hidden"));
+        assert!(!reviewing.contains("Authorization:"));
         request.revision += 1;
         request.state = State::Approved;
         request.decision = Some(Decision {

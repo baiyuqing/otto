@@ -69,6 +69,83 @@ async fn clicking_a_real_tool_hint_expands_and_collapses_but_lookalikes_do_not()
     }
 }
 
+#[test]
+fn web_links_exclude_gutters_punctuation_and_non_web_targets() {
+    let mut cache = transcript::render_cache::RenderCache::default();
+    let raw = "看 (http://example.org/a?q=x&b=1). file:///tmp/a https://name@example.org";
+    cache.sync(
+        &[entries::Entry {
+            kind: Some(entries::EntryKind::User),
+            raw: raw.into(),
+            ..Default::default()
+        }],
+        false,
+        120,
+    );
+    let url = "http://example.org/a?q=x&b=1";
+    let start = crate::cli::repl::USER_MARK.width() + "看 (".width();
+    for col in 0..120 {
+        assert_eq!(
+            cache.link_at(0, col).as_deref(),
+            (start..start + url.len()).contains(&col).then_some(url),
+            "column {col}"
+        );
+    }
+}
+
+#[tokio::test]
+async fn only_clicking_a_visible_wrapped_web_address_launches_it() {
+    let workspace = tempfile::tempdir().unwrap();
+    let sessions = tempfile::tempdir().unwrap();
+    let controller = otto_controller::fixtures::controller(workspace.path(), sessions.path()).await;
+    let backend = app::Backend::Local(&controller);
+    let mut app = App::new(&backend);
+    let url = "https://github.com/example/example-repository/issues/193";
+    app.entries = vec![entries::Entry {
+        kind: Some(entries::EntryKind::Assistant),
+        raw: format!("查看：{url}。"),
+        ..Default::default()
+    }];
+    let mut terminal = Terminal::new(TestBackend::new(42, 24)).unwrap();
+    let cancel = CancellationToken::new();
+    redraw(&mut terminal, &mut app).unwrap();
+    let area = app.transcript_selection.area();
+    let (col, row) = (area.top()..area.bottom())
+        .find_map(|row| {
+            (area.left()..area.right())
+                .find(|&col| {
+                    terminal
+                        .backend()
+                        .buffer()
+                        .cell((col, row))
+                        .unwrap()
+                        .symbol()
+                        == "9"
+                })
+                .map(|col| (col, row))
+        })
+        .expect("issue number visible");
+    for phase in [
+        DragPhase::Start,
+        DragPhase::Extend,
+        DragPhase::End,
+        DragPhase::Start,
+        DragPhase::End,
+    ] {
+        assert!(!crate::cli::login::launched(url));
+        apply_input(
+            &mut app,
+            &mut terminal,
+            TuiEvent::Select { phase, col, row },
+            &cancel,
+            &backend,
+        )
+        .await
+        .unwrap();
+    }
+    assert!(crate::cli::login::launched(url));
+}
+
 #[tokio::test]
 async fn stationary_transcript_drag_ticks_copy_offscreen_and_stop() {
     let workspace = tempfile::tempdir().unwrap();

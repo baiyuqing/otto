@@ -66,6 +66,16 @@ impl TranscriptSelection {
             )
     }
 
+    pub(super) fn link_at(&self, app: &App, col: u16, row: u16) -> Option<String> {
+        let view = self.viewport;
+        if !view.area.contains((col, row).into()) {
+            return None;
+        }
+        let index = view.top + usize::from(row - view.area.y);
+        app.transcript_cache
+            .link_at(index, usize::from(col - view.area.x))
+    }
+
     pub(crate) fn reset(&mut self) {
         self.drag = None;
     }

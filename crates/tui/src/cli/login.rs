@@ -45,7 +45,7 @@ pub use otto_auth::capture_auth_credentials;
 static LAUNCHES: Mutex<Vec<String>> = Mutex::new(Vec::new());
 
 #[cfg(test)]
-fn launched(url: &str) -> bool {
+pub(crate) fn launched(url: &str) -> bool {
     LAUNCHES
         .lock()
         .unwrap_or_else(|poison| poison.into_inner())
@@ -54,18 +54,29 @@ fn launched(url: &str) -> bool {
 }
 
 #[cfg(test)]
-fn launch_browser(url: &str) {
+pub(crate) fn launch_browser(url: &str) -> std::io::Result<()> {
     LAUNCHES
         .lock()
         .unwrap_or_else(|poison| poison.into_inner())
         .push(url.to_owned());
+    Ok(())
 }
 
 /// A failed launch is not fatal: the URL was already printed, so the callback
 /// flow can still complete.
 #[cfg(not(test))]
-fn launch_browser(url: &str) {
-    let _ = std::process::Command::new(OPEN_BINARY).arg(url).spawn();
+pub(crate) fn launch_browser(url: &str) -> std::io::Result<()> {
+    use std::process::{Command, Stdio};
+    let mut child = Command::new(OPEN_BINARY)
+        .arg(url)
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .spawn()?;
+    std::thread::Builder::new().spawn(move || {
+        let _ = child.wait();
+    })?;
+    Ok(())
 }
 
 /// The writer the opener shares with its caller. A plain `&mut` cannot cross
@@ -86,7 +97,7 @@ pub fn browser_opener<'a, 'w: 'a>(
             let _ = write!(writer, "Open this URL to sign in:\n\n  {url}\n\n");
             let _ = writer.flush();
         }
-        launch_browser(url);
+        let _ = launch_browser(url);
         Ok(())
     }
 }

@@ -145,6 +145,7 @@ pub(crate) struct App {
     pub show_details: bool,
     /// Pressed hint cell; cleared on drag or unrelated input.
     pub hint_press: Option<(u16, u16)>,
+    pub link_press: Option<(u16, u16, String)>,
     pub tasks: Vec<Task>,
     pub(crate) screen: Screen,
     pub observer: super::observer::Observer,
@@ -293,6 +294,7 @@ impl App {
             transcript_selection: Default::default(),
             show_details: false,
             hint_press: None,
+            link_press: None,
             tasks: Vec::new(),
             screen: Screen::Chat,
             observer: Default::default(),

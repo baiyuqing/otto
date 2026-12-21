@@ -575,6 +575,7 @@ async fn apply_input<B: Backend>(
     cancel: &CancellationToken,
     backend: &app::Backend<'_>,
 ) -> Result<Option<Action>, ReplError> {
+    let pressed = app.link_press.take();
     match event {
         #[cfg(unix)]
         TuiEvent::Suspend(_reader_parked) => {
@@ -625,7 +626,23 @@ async fn apply_input<B: Backend>(
                 let activated = phase == DragPhase::End
                     && app.hint_press.take() == Some((col, row))
                     && app.transcript_selection.tool_hint_at(app, col, row);
-                if activated {
+                if phase == DragPhase::Start && !hint_press {
+                    app.link_press = app
+                        .transcript_selection
+                        .link_at(app, col, row)
+                        .map(|url| (col, row, url));
+                }
+                if phase == DragPhase::End
+                    && let Some((x, y, url)) = pressed
+                    && (x, y) == (col, row)
+                    && app.transcript_selection.link_at(app, col, row).as_ref() == Some(&url)
+                {
+                    app.transcript_selection.reset();
+                    app.selection = None;
+                    if let Err(error) = crate::cli::login::launch_browser(&url) {
+                        app.push_system(format!("Open browser: {error}"));
+                    }
+                } else if activated {
                     app.transcript_selection.reset();
                     app.selection = None;
                     app.show_details = !app.show_details;

@@ -53,7 +53,8 @@ async fn read_all_lines(
 ) -> Vec<std::io::Result<Option<Vec<u8>>>> {
     let mut reader = tokio::io::BufReader::with_capacity(capacity, data);
     let mut results = Vec::new();
-    loop {
+    // Each line consumes at least one input byte, even for an empty line.
+    for _ in 0..=data.len() {
         let result = read_line_capped(&mut reader, cap).await;
         let stop = !matches!(result, Ok(Some(_)));
         results.push(result);
@@ -61,6 +62,7 @@ async fn read_all_lines(
             return results;
         }
     }
+    panic!("line reader returned more lines than input bytes without reaching EOF");
 }
 
 fn lines_of(results: Vec<std::io::Result<Option<Vec<u8>>>>) -> Vec<Option<Vec<u8>>> {
@@ -353,6 +355,23 @@ async fn natural_exit_without_stderr_reports_only_the_status() {
         ))
     );
     bounded(transport.close()).await;
+}
+
+#[tokio::test]
+async fn child_exit_after_shutdown_begins_interrupts_a_pending_call() {
+    let transport = spawn_script("read -r line; exit 0", SHORT_GRACE).await;
+    let (reply, result) = oneshot::channel();
+    transport.pending.lock().await.insert(1, reply);
+
+    // Drive the shutdown race deterministically: close has published stopping,
+    // but the child exits before the close worker can notify its owner.
+    transport.stopping.store(true, Ordering::Release);
+    bounded(write_line(&transport.stdin, "exit"))
+        .await
+        .expect("release the child");
+    let outcome = bounded(result).await.expect("owner completes pending call");
+    bounded(transport.close()).await;
+    assert_eq!(outcome, Err(CallError::Interrupted));
 }
 
 #[tokio::test]

@@ -277,6 +277,30 @@ async fn probe_400_with_any_error_code_is_rpc_error() {
 }
 
 #[tokio::test]
+async fn reqwest_classification_preserves_the_response_body_diagnostic() {
+    let server = testserver::spawn(
+        |_| "HTTP/1.1 200 OK\r\nContent-Length: 100\r\nConnection: close\r\n\r\nshort",
+    )
+    .await;
+    let response = otto_http_transport::tls_provider::http_client_builder()
+        .timeout(Duration::from_secs(5))
+        .build()
+        .expect("build loopback client")
+        .get(&server.url)
+        .send()
+        .await
+        .expect("response headers arrive");
+    let error = response
+        .bytes()
+        .await
+        .expect_err("response body is truncated");
+    assert_eq!(
+        classify_reqwest_error(error),
+        transport_error("response body error")
+    );
+}
+
+#[tokio::test]
 async fn probe_400_with_a_truncated_body_falls_back_to_sentinel() {
     // Content-Length promises 100 bytes; the connection closes after 9, so
     // the body read fails with an error other than the size cap.

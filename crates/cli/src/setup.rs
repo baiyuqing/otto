@@ -282,6 +282,47 @@ mod tests {
     use std::io::Cursor;
 
     #[test]
+    fn setup_options_accept_an_inline_path() {
+        let flags = parse_flags(&["--config=custom.toml".into()])
+            .unwrap()
+            .unwrap();
+        assert_eq!(flags.config_path, "custom.toml");
+    }
+
+    #[test]
+    fn setup_options_accept_separate_paths_and_keep_the_last_value() {
+        for (args, expected) in [
+            (&[][..], ""),
+            (&["--config", "first.toml"][..], "first.toml"),
+            (
+                &["--config", "first.toml", "--config=last.toml"][..],
+                "last.toml",
+            ),
+        ] {
+            let args: Vec<_> = args.iter().map(|arg| (*arg).to_owned()).collect();
+            let flags = parse_flags(&args).unwrap().unwrap();
+            assert_eq!(flags.config_path, expected, "{args:?}");
+        }
+    }
+
+    #[test]
+    fn setup_options_distinguish_help_from_invalid_options() {
+        for help in ["-h", "-help", "--help"] {
+            assert!(matches!(parse_flags(&[help.into()]), Ok(None)), "{help}");
+        }
+        for args in [
+            &["--config"][..],
+            &["config=custom.toml"][..],
+            &["--unknown=custom.toml"][..],
+            &["-"][..],
+            &["--"][..],
+        ] {
+            let args: Vec<_> = args.iter().map(|arg| (*arg).to_owned()).collect();
+            assert!(parse_flags(&args).is_err(), "{args:?}");
+        }
+    }
+
+    #[test]
     fn prompt_input_distinguishes_blank_lines_and_retries_when_a_value_is_required() {
         let mut input = Cursor::new(b"  first choice \t\n\n");
         let mut output = Vec::new();

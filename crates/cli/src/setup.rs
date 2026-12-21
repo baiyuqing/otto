@@ -282,6 +282,16 @@ mod tests {
     use std::io::Cursor;
 
     #[test]
+    fn setup_environment_name_requires_an_ascii_identifier() {
+        for name in ["APP_VALUE", "_local", "name2"] {
+            assert!(valid_environment_name(name), "{name:?}");
+        }
+        for name in ["", "2NAME", "APP-NAME", "APP NAME", "NÁME"] {
+            assert!(!valid_environment_name(name), "{name:?}");
+        }
+    }
+
+    #[test]
     fn setup_options_accept_an_inline_path() {
         let flags = parse_flags(&["--config=custom.toml".into()])
             .unwrap()

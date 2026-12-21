@@ -10,6 +10,52 @@
 use super::*;
 use otto_session::lease::{Lease, create_lease_dir};
 
+#[tokio::test]
+async fn startup_keeps_a_transient_session_in_memory_but_initializes_a_dynamic_session() {
+    let workspace = tempfile::tempdir().unwrap();
+    let sessions = tempfile::tempdir().unwrap();
+    let builder = otto_assembly::fixtures::builder(workspace.path(), sessions.path());
+    let runtime = otto_assembly::fixtures::initial_runtime(&builder);
+
+    let (session, warnings) = activate_initial_session(&builder, None, false, &runtime)
+        .await
+        .unwrap();
+    assert!(session.path().is_empty());
+    assert_eq!(session.header().version, CURRENT_VERSION);
+    assert!(warnings.is_empty());
+
+    let (session, warnings) = activate_initial_session(&builder, None, true, &runtime)
+        .await
+        .unwrap();
+    let header = session.header();
+    assert!(!header.id.is_empty());
+    assert_eq!(header.model, runtime.model);
+    // The durable session is lazy: no transcript file exists before the first append.
+    assert!(session.path().is_empty());
+    assert_eq!(header.workspace, workspace.path().to_string_lossy());
+    assert!(warnings.is_empty());
+}
+
+#[test]
+fn session_setup_forwards_explicit_runtime_overrides() {
+    let options = CliOptions {
+        provider: "example".into(),
+        base_url: "https://example.invalid/v1".into(),
+        model: "example/test-model".into(),
+        thinking: "high".into(),
+        shell_timeout: std::time::Duration::from_secs(7),
+        max_output_bytes: 2048,
+        ..CliOptions::default()
+    };
+    let overrides = overrides_from(&options);
+    assert_eq!(overrides.provider, "example");
+    assert_eq!(overrides.base_url, "https://example.invalid/v1");
+    assert_eq!(overrides.model, "example/test-model");
+    assert_eq!(overrides.thinking, "high");
+    assert_eq!(overrides.shell_timeout, std::time::Duration::from_secs(7));
+    assert_eq!(overrides.max_output_bytes, 2048);
+}
+
 /// A session path with a lease held by this process, renewed by its keeper.
 fn held_session(dir: &Path, lease_seconds: u64) -> (PathBuf, Arc<Lease>) {
     let path = dir.join("s.jsonl");

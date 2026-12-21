@@ -10,7 +10,10 @@ pub(super) fn run_fake_server() {
     let mode = std::env::var("OTTO_MCP_FAKE_SERVER").expect("mode already checked present");
     if mode == "exit-with-descendant" {
         let child = std::process::Command::new("/bin/sh")
-            .args(["-c", "trap '' TERM; while :; do sleep 30; done"])
+            .args([
+                "-c",
+                "trap '' TERM; i=0; while [ $i -lt 4 ]; do sleep 30; i=$((i+1)); done",
+            ])
             .spawn()
             .expect("spawn stubborn descendant");
         let marker = std::env::var("OTTO_MCP_DESCENDANT_MARKER").expect("descendant marker");

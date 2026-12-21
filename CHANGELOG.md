@@ -6,6 +6,13 @@ See the [user manual](docs/user-manual.md) for current behavior and the
 
 ## Unreleased
 
+- Exiting the TUI or REPL no longer hangs after a sandboxed command's run was
+  dropped before it finished (for example when its turn was cancelled). The
+  sandbox close waited for that command's entry, which nothing removed, so the
+  process kept running after the terminal was restored and ignored Ctrl-C.
+  A dropped run now leaves the sandbox's set of running commands at once and
+  its process group is killed with `SIGKILL`.
+
 - Left-click a visible HTTP or HTTPS URL in TUI chat to open the local default
   browser. Dragging still selects and copies text. Automatic approval reviews
   now show only a status line until a human decision is needed.

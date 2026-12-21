@@ -15,6 +15,9 @@ fn path_env() -> Vec<(String, String)> {
     vec![("PATH".to_string(), "/usr/bin:/bin".to_string())]
 }
 
+// Fixture scripts loop at most 120 s instead of forever: they ignore SIGTERM
+// and sit in their own process group, so a test run killed before `close`
+// would otherwise leave them running.
 async fn spawn_script(script: &str, grace: Duration) -> StdioTransport {
     let args = vec!["-c".to_string(), script.to_string()];
     StdioTransport::spawn_with_grace("/bin/sh", &args, &path_env(), Path::new("."), grace)
@@ -163,7 +166,7 @@ async fn request_round_trips_a_response_line_larger_than_one_mebibyte() {
 printf '%s\n' "$line" >&2
 pad=$(head -c 2000000 /dev/zero | tr '\0' a)
 printf '{"jsonrpc":"2.0","id":1,"result":{"pad":"%s"}}\n' "$pad"
-while :; do sleep 1; done"#;
+i=0; while [ $i -lt 120 ]; do sleep 1; i=$((i+1)); done"#;
     let transport = spawn_script(script, SHORT_GRACE).await;
     assert!(transport.timeout_stops_server());
 
@@ -185,7 +188,7 @@ while :; do sleep 1; done"#;
 async fn request_returns_the_server_json_rpc_error() {
     let script = r#"read -r line
 printf '%s\n' '{"jsonrpc":"2.0","id":1,"error":{"code":-32602,"message":"bad arguments"}}'
-while :; do sleep 1; done"#;
+i=0; while [ $i -lt 120 ]; do sleep 1; i=$((i+1)); done"#;
     let transport = spawn_script(script, SHORT_GRACE).await;
     let cancel = CancellationToken::new();
     let result = bounded(transport.request(outbound("tools/call", json!({})), &cancel)).await;
@@ -206,7 +209,7 @@ async fn notify_writes_one_notification_line_without_null_params() {
 printf '%s\n' "$first" >&2
 read -r second
 printf '%s\n' "$second" >&2
-while :; do sleep 1; done"#;
+i=0; while [ $i -lt 120 ]; do sleep 1; i=$((i+1)); done"#;
     let transport = spawn_script(script, SHORT_GRACE).await;
     bounded(transport.notify(outbound("notifications/initialized", Value::Null)))
         .await
@@ -249,7 +252,7 @@ printf '%s\n' "$reply" >&2
 printf '%s\n' '{"jsonrpc":"2.0","method":"notifications/message","params":{}}'
 printf '%s\n' 'not json'
 printf '%s\n' '{"jsonrpc":"2.0","id":1,"result":{"done":true}}'
-while :; do sleep 1; done"#;
+i=0; while [ $i -lt 120 ]; do sleep 1; i=$((i+1)); done"#;
     let transport = spawn_script(script, SHORT_GRACE).await;
     let cancel = CancellationToken::new();
     let result = bounded(transport.request(outbound("tools/list", json!({})), &cancel)).await;
@@ -277,7 +280,7 @@ async fn stderr_tail_keeps_the_last_4096_bytes() {
     // 904 'x' bytes followed by 4096 'y' bytes: 5000 bytes in total.
     let script = r#"head -c 904 /dev/zero | tr '\0' x >&2
 head -c 4096 /dev/zero | tr '\0' y >&2
-while :; do sleep 1; done"#;
+i=0; while [ $i -lt 120 ]; do sleep 1; i=$((i+1)); done"#;
     let transport = spawn_script(script, SHORT_GRACE).await;
     let deadline = Instant::now() + LIMIT;
     while !transport.stderr_tail().ends_with(&"y".repeat(100)) && Instant::now() < deadline {
@@ -290,7 +293,7 @@ while :; do sleep 1; done"#;
 #[tokio::test]
 async fn stderr_tail_returns_short_output_unchanged() {
     let script = r#"printf 'line one\nline two\n' >&2
-while :; do sleep 1; done"#;
+i=0; while [ $i -lt 120 ]; do sleep 1; i=$((i+1)); done"#;
     let transport = spawn_script(script, SHORT_GRACE).await;
     let deadline = Instant::now() + LIMIT;
     while !transport.stderr_tail().ends_with("two\n") && Instant::now() < deadline {
@@ -376,7 +379,7 @@ async fn child_exit_after_shutdown_begins_interrupts_a_pending_call() {
 
 #[tokio::test]
 async fn close_interrupts_a_pending_request() {
-    let script = "read -r line; while :; do sleep 1; done";
+    let script = "read -r line; i=0; while [ $i -lt 120 ]; do sleep 1; i=$((i+1)); done";
     let transport = Arc::new(spawn_script(script, SHORT_GRACE).await);
     let request = {
         let transport = transport.clone();
@@ -410,7 +413,7 @@ async fn close_returns_only_after_a_stubborn_leader_is_killed_and_reaped() {
     let script = r#"trap '' TERM
 read -r line
 printf '%s\n' '{"jsonrpc":"2.0","id":1,"result":{}}'
-while :; do sleep 1; done"#;
+i=0; while [ $i -lt 120 ]; do sleep 1; i=$((i+1)); done"#;
     let transport = spawn_script(script, SHORT_GRACE).await;
     let pid = transport.pid();
     let cancel = CancellationToken::new();
@@ -454,7 +457,7 @@ async fn close_kills_descendants_that_ignore_sigterm() {
 (trap '' TERM; exec sleep 30) &
 (trap '' TERM; exec sleep 30) &
 (trap '' TERM; printf '%s\n' '{"jsonrpc":"2.0","id":1,"result":{}}'; exec sleep 30) &
-while :; do sleep 1; done"#;
+i=0; while [ $i -lt 120 ]; do sleep 1; i=$((i+1)); done"#;
     let transport = spawn_script(script, SHORT_GRACE).await;
     let pid = transport.pid();
     let cancel = CancellationToken::new();
@@ -476,8 +479,8 @@ async fn close_lets_a_descendant_finish_its_sigterm_handler_within_the_grace() {
     let script = r#"read -r line
 (trap 'sleep 0.2; printf "descendant done\n" >&2; exit 0' TERM
  printf '%s\n' '{"jsonrpc":"2.0","id":1,"result":{}}'
- while :; do sleep 1; done) &
-while :; do sleep 1; done"#;
+ i=0; while [ $i -lt 120 ]; do sleep 1; i=$((i+1)); done) &
+i=0; while [ $i -lt 120 ]; do sleep 1; i=$((i+1)); done"#;
     let transport = spawn_script(script, Duration::from_secs(5)).await;
     let pid = transport.pid();
     let cancel = CancellationToken::new();
@@ -501,7 +504,7 @@ async fn close_observes_the_group_for_a_second_grace_window_after_sigkill() {
     let script = r#"trap '' TERM
 read -r line
 printf '%s\n' '{"jsonrpc":"2.0","id":1,"result":{}}'
-while :; do sleep 1; done"#;
+i=0; while [ $i -lt 120 ]; do sleep 1; i=$((i+1)); done"#;
     let transport = spawn_script(script, SHORT_GRACE).await;
     let pid = transport.pid();
     let cancel = CancellationToken::new();

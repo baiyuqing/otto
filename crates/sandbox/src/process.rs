@@ -274,6 +274,41 @@ impl Entry {
             .failure
             .clone()
     }
+
+    /// Kills the group of a run whose drain loop ended before cleanup
+    /// settled, because the run future was dropped. Tokio's `kill_on_drop`
+    /// signals only the leader, so descendants would otherwise survive.
+    fn abandon(&self) {
+        let state = self
+            .termination
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        if !state.settled && !state.group_gone {
+            let _ = state.kill_group(self.pid, Some(Signal::SIGKILL));
+        }
+    }
+}
+
+/// Keeps one child in [`Manager`]'s active set for exactly as long as its
+/// `run_with_grace` future exists. Dropping it, at the end of the run or when
+/// the future is dropped mid-run, removes the child and wakes `close`, which
+/// otherwise waits for an entry that nothing removes.
+struct ActiveEntry<'a> {
+    manager: &'a Manager,
+    entry: Arc<Entry>,
+}
+
+impl Drop for ActiveEntry<'_> {
+    fn drop(&mut self) {
+        self.entry.abandon();
+        self.manager
+            .state
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .active
+            .remove(&self.entry.pid);
+        self.manager.progress.notify_all();
+    }
 }
 
 fn signal_group(pid: i32, signal: Signal, state: &mut Termination) {
@@ -414,6 +449,12 @@ impl Manager {
             (entry, child)
         };
         let (entry, mut child) = entry;
+        // Declared after `child`, so on drop it runs first, while the leader
+        // is not yet reaped and its group id cannot be reused.
+        let _active = ActiveEntry {
+            manager: self,
+            entry: entry.clone(),
+        };
 
         // Drive writes with draining: a child may produce output before reading input.
         let input = child.stdin.take();
@@ -427,12 +468,6 @@ impl Manager {
         };
         let ((outcome, failure), ()) =
             tokio::join!(drain(&mut child, streams, cancel, &entry), write_input);
-
-        {
-            let mut state = self.state.lock().expect("process state");
-            state.active.remove(&entry.pid);
-        }
-        self.progress.notify_all();
 
         (outcome, failure.map_or(Ok(()), Err))
     }

@@ -151,7 +151,7 @@ pub(crate) async fn an_ignored_term_escalates_to_kill_and_removes_the_group(case
         let request = shell_request(
             case,
             &fixture,
-            r#"trap '' TERM; echo "$$"; while :; do sleep 1; done"#,
+            r#"trap '' TERM; echo "$$"; i=0; while [ $i -lt 120 ]; do sleep 1; i=$((i+1)); done"#,
         );
         tokio::spawn(async move {
             let mut stdout = recorder;

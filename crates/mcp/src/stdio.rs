@@ -593,7 +593,7 @@ mod tests {
     async fn detached_close_keeps_cleaning_after_waiter_and_transport_drop() {
         let args = vec![
             "-c".to_string(),
-            "trap '' TERM; while :; do sleep 30; done".to_string(),
+            "trap '' TERM; i=0; while [ $i -lt 4 ]; do sleep 30; i=$((i+1)); done".to_string(),
         ];
         let transport = Arc::new(
             StdioTransport::spawn("/bin/sh", &args, &[], Path::new("."))

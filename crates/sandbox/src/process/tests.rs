@@ -195,9 +195,10 @@ async fn a_descendant_that_exits_on_term_after_the_reap_ends_the_run_before_the_
 /// A shell script that runs `trap`, then creates `ready`, then loops; the
 /// TERM disposition is in place once `ready` exists. Signalling earlier
 /// races the shell's startup and kills it with the default TERM action.
+/// The loop ends after 120 s, so a child leaked by a killed test run exits.
 fn trapping_loop(trap: &str, ready: &std::path::Path) -> String {
     format!(
-        "trap {trap} TERM; : > '{}'; while :; do sleep 1; done",
+        "trap {trap} TERM; : > '{}'; i=0; while [ $i -lt 120 ]; do sleep 1; i=$((i+1)); done",
         ready.display()
     )
 }
@@ -377,6 +378,64 @@ async fn concurrent_close_cooperatively_cleans_up_once() {
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn close_returns_after_a_run_future_is_dropped_and_kills_its_group() {
+    // A caller may drop the run future while the child still runs, for
+    // example when a turn is cancelled by dropping its tool call. `close`
+    // must not wait for that run, and the child's group must not survive.
+    let directory = tempfile::tempdir().expect("temp dir");
+    let ready = directory.path().join("ready");
+    let descendant = directory.path().join("descendant");
+    let command = format!(
+        "sleep 30 & echo $! > '{}'; : > '{}'; i=0; while [ $i -lt 120 ]; do sleep 1; i=$((i+1)); done",
+        descendant.display(),
+        ready.display()
+    );
+    let manager = Arc::new(Manager::default());
+    {
+        let mut stdout = std::io::sink();
+        let mut stderr = std::io::sink();
+        let cancel = CancellationToken::new();
+        let run = manager.run(
+            spec(
+                "/bin/sh",
+                &["-c", &command],
+                std::path::Path::new("/"),
+                &["PATH=/usr/bin:/bin"],
+            ),
+            Streams {
+                stdout: &mut stdout,
+                stderr: &mut stderr,
+            },
+            &cancel,
+        );
+        tokio::select! {
+            _ = run => panic!("the child loops until it is killed"),
+            () = wait_ready(&ready) => {}
+        }
+    }
+    let descendant_pid = read_pid(&descendant);
+    let _cleanup = KillOnDrop(Some(descendant_pid));
+
+    let (sender, receiver) = std::sync::mpsc::channel();
+    let closer = manager.clone();
+    std::thread::spawn(move || sender.send(closer.close()));
+    let closed = receiver
+        .recv_timeout(Duration::from_secs(10))
+        .expect("close returned after the run future was dropped");
+    assert_eq!(closed, Ok(()));
+
+    // The descendant was in the dropped child's group. It is reparented and
+    // reaped after `SIGKILL`, so allow the reaper a moment.
+    for _ in 0..500 {
+        if !process_exists(descendant_pid) {
+            return;
+        }
+        tokio::time::sleep(Duration::from_millis(10)).await;
+    }
+    panic!("descendant {descendant_pid} of the dropped run survived");
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_closed_manager_refuses_later_runs() {
     let manager = Manager::default();
     manager.close().expect("close");
@@ -460,7 +519,7 @@ async fn a_descendant_that_ignores_term_is_killed_after_the_leader_exits() {
     // The descendant ignores TERM, publishes its pid once the disposition is
     // in place, and loops. The leader exits as soon as the pid is published.
     let command = "sh -c 'trap \"\" TERM; echo $$ > pid.tmp; mv pid.tmp pid; \
-         while :; do sleep 1; done' >/dev/null 2>&1 & \
+         i=0; while [ $i -lt 120 ]; do sleep 1; i=$((i+1)); done' >/dev/null 2>&1 & \
          while [ ! -f pid ]; do sleep 0.01; done; exit 0";
     let (outcome, result) =
         run_with_short_grace("/bin/sh", &["-c", command], directory.path()).await;

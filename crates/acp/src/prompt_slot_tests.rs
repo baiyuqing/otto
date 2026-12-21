@@ -171,6 +171,66 @@ fn the_seventeenth_waiting_command_is_refused() {
 }
 
 #[tokio::test]
+async fn dropping_a_middle_command_keeps_the_remaining_commands_in_order() {
+    let slot = Arc::new(PromptSlot::default());
+    let parent = CancellationToken::new();
+    let first = slot.enqueue_command(&parent).unwrap();
+    let abandoned = slot.enqueue_command(&parent).unwrap();
+    let last = slot.enqueue_command(&parent).unwrap();
+    drop(abandoned);
+
+    let deadline = std::time::Duration::from_secs(2);
+    assert!(
+        tokio::time::timeout(deadline, first.acquire())
+            .await
+            .unwrap()
+            .is_some()
+    );
+    assert!(slot.begin(&parent).is_none());
+    slot.end();
+    assert!(
+        tokio::time::timeout(deadline, last.acquire())
+            .await
+            .unwrap()
+            .is_some()
+    );
+}
+
+#[tokio::test]
+async fn dropping_the_head_wakes_a_waiter_on_an_idle_slot() {
+    let slot = Arc::new(PromptSlot::default());
+    let parent = CancellationToken::new();
+    let head = slot.enqueue_command(&parent).unwrap();
+    let mut next = Box::pin(slot.enqueue_command(&parent).unwrap().acquire());
+    let (registered, waiting) = tokio::sync::oneshot::channel();
+    let mut registered = Some(registered);
+    let task = tokio::spawn(std::future::poll_fn(move |cx| {
+        let poll = next.as_mut().poll(cx);
+        if let Some(registered) = registered.take() {
+            assert!(poll.is_pending(), "the head still owns the queue position");
+            registered.send(()).unwrap();
+        }
+        poll
+    }));
+    let deadline = std::time::Duration::from_secs(2);
+    tokio::time::timeout(deadline, waiting)
+        .await
+        .unwrap()
+        .unwrap();
+    drop(head);
+    // Wait for the task, not the acquire future: polling acquire here would
+    // let it observe the new head even if the queue forgot to wake it.
+    assert!(
+        tokio::time::timeout(deadline, task)
+            .await
+            .unwrap()
+            .unwrap()
+            .is_some()
+    );
+    slot.end();
+}
+
+#[tokio::test]
 async fn a_dropped_waiter_future_removes_its_entry_and_the_next_waiter_proceeds() {
     let slot = Arc::new(PromptSlot::default());
     let parent = CancellationToken::new();

@@ -316,6 +316,7 @@ mod tests {
     fn tool_kind_and_title_follow_the_mapping_table() {
         let cases = [
             ("bash", r#"{"command":"ls -l"}"#, "execute", "ls -l"),
+            ("bash", r#"{"command":""}"#, "execute", "bash"),
             ("read", r#"{"path":"a.txt"}"#, "read", "a.txt"),
             ("write", r#"{"path":"b.txt"}"#, "edit", "b.txt"),
             ("edit", r#"{"path":"c.txt"}"#, "edit", "c.txt"),

@@ -324,6 +324,28 @@ fn local_test_connection(
     (connection, id)
 }
 
+#[tokio::test]
+async fn local_acp_accepts_its_canonical_workspace_and_rejects_a_different_directory() {
+    let workspace = tempfile::tempdir().unwrap();
+    let sessions = tempfile::tempdir().unwrap();
+    let workspace_path = workspace.path().canonicalize().unwrap();
+    let other = tempfile::tempdir().unwrap();
+    let controller =
+        Arc::new(otto_controller::fixtures::controller(&workspace_path, sessions.path()).await);
+    let (connection, _) = local_test_connection(&workspace_path, &controller);
+
+    let cwd = workspace_path.join(".");
+    assert_eq!(
+        connection.request_workspace(cwd.to_str()).unwrap(),
+        workspace_path
+    );
+    let error = connection
+        .request_workspace(other.path().to_str())
+        .unwrap_err();
+    let code: i32 = error.code.into();
+    assert_eq!(code, INVALID_PARAMS);
+}
+
 #[tokio::test(flavor = "multi_thread")]
 async fn memory_command_append_failure_is_protocol_error_without_stale_receipt_replay() {
     let workspace = tempfile::tempdir().unwrap();

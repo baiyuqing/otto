@@ -241,6 +241,9 @@ pub(crate) fn split_config_key(key: &str) -> Option<Vec<String>> {
 }
 
 #[cfg(test)]
+mod contract_tests;
+
+#[cfg(test)]
 mod tests {
     use super::*;
     #[test]

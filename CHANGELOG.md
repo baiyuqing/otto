@@ -6,6 +6,10 @@ See the [user manual](docs/user-manual.md) for current behavior and the
 
 ## Unreleased
 
+- In the TUI, dragging the mouse over popup text, such as the `/session`
+  details, now selects and copies it, as a transcript drag already did. See
+  [interactive use](docs/manual/interactive-use.md#copy-session-details).
+
 - The TUI `/model` picker filters as you type: every space-separated word must
   occur in `provider/model_id`, so `opus 5.6` finds `claude/claude-opus-5-6`.
 

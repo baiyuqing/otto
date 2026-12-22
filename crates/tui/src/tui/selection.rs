@@ -14,6 +14,7 @@ use std::io::{self, Write as _};
 use std::process::{Command, Stdio};
 
 use ratatui::buffer::Buffer;
+use ratatui::layout::Rect;
 use ratatui::style::Modifier;
 use unicode_width::UnicodeWidthStr;
 
@@ -34,6 +35,9 @@ pub(crate) enum DragPhase {
 pub(crate) struct Selection {
     anchor: (u16, u16),
     cursor: (u16, u16),
+    /// Cells outside this rectangle are never selected; a popup uses it so
+    /// a drag over its text does not pick up the transcript behind it.
+    clip: Option<Rect>,
 }
 
 impl Selection {
@@ -41,11 +45,37 @@ impl Selection {
         Self {
             anchor: (col, row),
             cursor: (col, row),
+            clip: None,
         }
     }
 
+    /// A selection confined to `clip`, anchored at the nearest cell inside it.
+    pub(crate) fn within(clip: Rect, col: u16, row: u16) -> Self {
+        let mut selection = Self::new(col, row);
+        selection.clip = Some(clip);
+        selection.anchor = selection.clamp(col, row);
+        selection.cursor = selection.anchor;
+        selection
+    }
+
     pub(crate) fn extend(&mut self, col: u16, row: u16) {
-        self.cursor = (col, row);
+        self.cursor = self.clamp(col, row);
+    }
+
+    fn clamp(&self, col: u16, row: u16) -> (u16, u16) {
+        match self.clip {
+            Some(clip) if !clip.is_empty() => (
+                col.clamp(clip.left(), clip.right() - 1),
+                row.clamp(clip.top(), clip.bottom() - 1),
+            ),
+            _ => (col, row),
+        }
+    }
+
+    /// The part of `buffer` this selection may cover.
+    fn area(&self, buffer: &Buffer) -> Rect {
+        self.clip
+            .map_or(buffer.area, |clip| clip.intersection(buffer.area))
     }
 
     /// The selection as `(start, end)` in reading order, both inclusive.
@@ -73,7 +103,7 @@ impl Selection {
 
     /// Reverses the selected cells in place, after everything else is drawn.
     pub(crate) fn highlight(&self, buffer: &mut Buffer) {
-        let area = buffer.area;
+        let area = self.area(buffer);
         for row in area.top()..area.bottom() {
             for col in area.left()..area.right() {
                 if self.contains(col, row)
@@ -93,7 +123,7 @@ impl Selection {
     /// [`super::gutter::strip_gutters`]: the markers are Otto's own framing,
     /// not part of the prompt, reply, or command the reader is copying.
     pub(crate) fn text(&self, buffer: &Buffer) -> String {
-        let area = buffer.area;
+        let area = self.area(buffer);
         let (start, end) = self.bounds();
         let mut lines = Vec::new();
         for row in start.1.max(area.top())..=end.1.min(area.bottom().saturating_sub(1)) {
@@ -203,6 +233,32 @@ mod tests {
             }
         }
         buffer
+    }
+
+    #[test]
+    fn a_clipped_drag_takes_only_cells_inside_the_clip() {
+        let buffer = screen(&["|abc def|", "|ghi jkl|", "+-------+"]);
+        let clip = Rect::new(1, 0, 7, 2);
+        // The drag starts on the left border and ends below the frame.
+        let mut selection = Selection::within(clip, 0, 0);
+        selection.extend(8, 2);
+        assert_eq!(selection.text(&buffer), "abc def\nghi jkl");
+    }
+
+    #[test]
+    fn a_clipped_selection_highlights_nothing_outside_the_clip() {
+        let mut buffer = screen(&["|abc|"]);
+        let mut selection = Selection::within(Rect::new(1, 0, 3, 1), 1, 0);
+        selection.extend(4, 0);
+        selection.highlight(&mut buffer);
+        let reversed = |col: u16| {
+            buffer
+                .cell((col, 0))
+                .expect("cell")
+                .modifier
+                .contains(Modifier::REVERSED)
+        };
+        assert!(!reversed(0) && reversed(1) && reversed(3) && !reversed(4));
     }
 
     #[test]

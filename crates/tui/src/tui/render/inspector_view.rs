@@ -144,8 +144,9 @@ pub(super) fn draw(frame: &mut Frame, area: Rect, view: &View, state: &State) ->
         width: split[1].width.saturating_sub(1),
         ..split[1]
     };
-    draw_surface(frame, right, &preview, &preview_state);
+    let preview_geometry = draw_surface(frame, right, &preview, &preview_state);
     geometry.document = Some(right);
+    geometry.document_text = preview_geometry.document_text;
     geometry
 }
 

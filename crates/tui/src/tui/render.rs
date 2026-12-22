@@ -88,12 +88,17 @@ pub(crate) fn draw(frame: &mut Frame, app: &mut App) {
             width: panel.width.saturating_sub(2),
             height: panel.height.saturating_sub(2),
         };
-        let geometry = if view.inspector.is_some() {
+        let mut geometry = if view.inspector.is_some() {
             inspector_view::draw(frame, inner, &view, &surface.state)
         } else {
             super::widgets::draw_surface(frame, inner, &view, &surface.state)
         };
+        geometry.panel = Some(inner);
         app.geometry = geometry;
+    }
+    // Last, so a selection inside a popup is highlighted over the popup.
+    if let Some(selection) = &app.selection {
+        selection.highlight(frame.buffer_mut());
     }
 }
 
@@ -179,9 +184,6 @@ fn draw_shell(frame: &mut Frame, app: &mut App, area: Rect) {
         chunks[1],
     );
     frame.render_widget(Footer::new(app), chunks[6]);
-    if let Some(selection) = &app.selection {
-        selection.highlight(frame.buffer_mut());
-    }
 }
 
 fn surface_panel_area(area: Rect) -> Rect {

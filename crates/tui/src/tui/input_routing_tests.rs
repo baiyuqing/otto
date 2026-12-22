@@ -255,3 +255,61 @@ async fn a_release_on_a_tool_hint_without_its_press_does_not_toggle_details() {
     assert!(app.show_details, "a press and release on the hint toggles");
     assert_eq!(app.hint_press, None);
 }
+
+/// Popup text is selectable: a drag over a document copies its text without
+/// the frame, and a press outside the popup selects nothing.
+#[tokio::test]
+async fn a_drag_over_a_popup_document_copies_its_text() {
+    const ID: &str = "sess-0123456789abcdef";
+    let workspace = tempfile::tempdir().expect("workspace");
+    let sessions = tempfile::tempdir().expect("sessions");
+    let controller = otto_controller::fixtures::controller(workspace.path(), sessions.path()).await;
+    let backend = app::Backend::Local(&controller);
+    let mut app = App::new(&backend);
+    let text = format!("Session ID: {ID}");
+    let view = interaction::View {
+        title: "Session".into(),
+        document: text.clone(),
+        ..Default::default()
+    };
+    app.surfaces.push(
+        Box::new(features::Document {
+            key: "doc".into(),
+            title: "Session".into(),
+            text: text.clone(),
+        }),
+        &view,
+    );
+    let mut terminal = Terminal::new(TestBackend::new(80, 20)).expect("terminal");
+    redraw(&mut terminal, &mut app).expect("draw");
+    let document = app.geometry.document_text.expect("document text area");
+    let (col, row) = (0..20)
+        .find_map(|y| {
+            let buffer = terminal.backend().buffer();
+            let line: String = (0..80).map(|x| buffer[(x, y)].symbol()).collect();
+            line.find(ID)
+                .map(|at| (UnicodeWidthStr::width(&line[..at]) as u16, y))
+        })
+        .expect("the popup shows the session id");
+    assert!(document.contains(Position::new(col, row)));
+
+    let end = col + ID.len() as u16 - 1;
+    apply_selection(&mut app, &mut terminal, DragPhase::Start, col, row).expect("press");
+    apply_selection(&mut app, &mut terminal, DragPhase::Extend, end, row).expect("drag");
+    let copied =
+        apply_selection(&mut app, &mut terminal, DragPhase::End, end, row).expect("release");
+    assert_eq!(copied.as_deref(), Some(ID));
+
+    // Dragging past the document frame keeps the border out of the copy.
+    apply_selection(&mut app, &mut terminal, DragPhase::Start, document.x, row).expect("press");
+    let copied =
+        apply_selection(&mut app, &mut terminal, DragPhase::End, 79, row).expect("release");
+    assert_eq!(copied.as_deref(), Some(text.as_str()));
+
+    // Outside the popup nothing is selected.
+    assert_eq!(
+        apply_selection(&mut app, &mut terminal, DragPhase::Start, 0, 0).expect("press"),
+        None
+    );
+    assert_eq!(app.selection, None);
+}

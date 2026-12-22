@@ -208,6 +208,11 @@ terminal host's clipboard helper (`pbcopy` on macOS, or `wl-copy`, `xclip` or `x
 on Linux). In `--attach` mode, copying runs on the terminal client, not the server.
 No OSC 52 fallback is used.
 
+You can also drag with the mouse over any popup's text, such as `/session`, to
+copy just that part. Releasing the button copies the selection the same way as a
+transcript drag. A drag that starts in a document copies only its text, not its
+border, and text behind the popup is never selected.
+
 ## Local input IDs and recovery
 
 When the local TUI accepts a natural-language submission, it saves it before

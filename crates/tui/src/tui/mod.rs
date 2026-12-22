@@ -150,6 +150,14 @@ fn apply_selection<B: Backend>(
         });
     }
     match phase {
+        DragPhase::Start if app.has_surface() => {
+            app.selection =
+                popup_clip(&app.geometry, col, row).map(|clip| Selection::within(clip, col, row));
+            // A press outside the popup selects nothing and needs no redraw.
+            if app.selection.is_none() {
+                return Ok(None);
+            }
+        }
         DragPhase::Start => app.selection = Some(Selection::new(col, row)),
         // A drag that started before Otto was listening has no anchor.
         DragPhase::Extend | DragPhase::End => match app.selection.as_mut() {
@@ -175,6 +183,16 @@ fn apply_selection<B: Backend>(
         })
         .map_err(draw_error)?;
     Ok(text)
+}
+
+/// Where a drag that starts at `(col, row)` in a popup may select: inside
+/// the document's frame when it starts there, so the frame's border is not
+/// copied, otherwise anywhere inside the popup. Outside the popup: nowhere.
+fn popup_clip(geometry: &widgets::Geometry, col: u16, row: u16) -> Option<ratatui::layout::Rect> {
+    let point = ratatui::layout::Position::new(col, row);
+    let panel = geometry.panel.filter(|panel| panel.contains(point))?;
+    let document = geometry.document_text.filter(|text| text.contains(point));
+    Some(document.unwrap_or(panel))
 }
 
 fn draw_error<E: std::fmt::Display>(error: E) -> ReplError {
@@ -608,6 +626,11 @@ async fn apply_input<B: Backend>(
             if app.has_surface() {
                 if phase == DragPhase::Start {
                     focus_surface(app, col, row);
+                }
+                if let Some(text) = apply_selection(app, terminal, phase, col, row)?
+                    && let Err(error) = selection::copy(&text)
+                {
+                    app.push_system(format!("copy: {error}"));
                 }
             } else if matches!(&app.screen, app::Screen::Observer) {
                 if phase == DragPhase::Start && !app.observer.toggle_at(col, row) {

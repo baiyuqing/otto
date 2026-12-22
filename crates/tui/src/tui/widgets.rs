@@ -31,6 +31,11 @@ pub(crate) struct Geometry {
     pub document: Option<Rect>,
     pub fields: Vec<(String, Rect)>,
     pub actions: Vec<(String, Rect)>,
+    /// The popup's inside, within its frame; drag selection stays in it.
+    pub panel: Option<Rect>,
+    /// The document's text, inside its frame; a drag starting there copies
+    /// only document text.
+    pub document_text: Option<Rect>,
 }
 
 pub(crate) fn draw_surface(frame: &mut Frame, area: Rect, view: &View, state: &State) -> Geometry {
@@ -229,6 +234,7 @@ pub(crate) fn draw_surface(frame: &mut Frame, area: Rect, view: &View, state: &S
             let rect = sections[index];
             index += 1;
             geometry.document = Some(rect);
+            geometry.document_text = Some(rect.inner(ratatui::layout::Margin::new(1, 1)));
             let visible = rect.height.saturating_sub(2).max(1);
             geometry.page_rows = visible;
             let document = escape_plain_text(document);

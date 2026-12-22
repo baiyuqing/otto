@@ -215,6 +215,68 @@ async fn add_http_oauth_server_and_list_it() {
     assert!(text.contains("oauth_scopes = [\"mcp:tools\"]"), "{text}");
 }
 
+#[tokio::test]
+async fn lists_a_plugin_http_server_without_authentication() {
+    let fixture = otto_plugin::plugin_package::Fixture::new();
+    let source = fixture.package("example");
+    fixture.mcp(
+        &source,
+        serde_json::json!({
+            "remote": {"type": "streamable-http", "url": "https://example.test/mcp"}
+        }),
+    );
+    fixture.install(&source);
+
+    let (code, stdout, stderr) = mcp(&["list"], &fixture.env()).await;
+    assert_eq!(code, 0, "{stderr}");
+    assert!(
+        stdout.lines().any(|line| {
+            line.starts_with("example:remote (") && line.ends_with(")\thttp\tdisabled\tnone")
+        }),
+        "{stdout}"
+    );
+}
+
+#[test]
+fn mcp_add_preserves_explicit_transport_options() {
+    let add = |args: &[&str]| {
+        let args = args.iter().map(|arg| (*arg).to_owned()).collect::<Vec<_>>();
+        server_from_add(parse_add(&args).unwrap())
+    };
+    let stdio = add(&[
+        "add",
+        "local",
+        "--command",
+        "fixture-server",
+        "--transport",
+        "stdio",
+        "--cwd",
+        "fixtures",
+    ]);
+    assert_eq!(stdio.cwd.as_deref(), Some("fixtures"));
+
+    let http = add(&[
+        "add",
+        "remote",
+        "--transport",
+        "http",
+        "--url",
+        "https://example.test/mcp",
+        "--header",
+        "X-Fixture=example",
+        "--auth",
+        "oauth",
+        "--oauth-client-id",
+        "fixture-client",
+    ]);
+    assert_eq!(http.url.as_deref(), Some("https://example.test/mcp"));
+    assert_eq!(
+        http.headers.unwrap().get("X-Fixture").map(String::as_str),
+        Some("example")
+    );
+    assert_eq!(http.oauth_client_id.as_deref(), Some("fixture-client"));
+}
+
 #[test]
 fn writing_refuses_a_config_that_changed_since_it_was_read() {
     let home = tempfile::tempdir().expect("home");

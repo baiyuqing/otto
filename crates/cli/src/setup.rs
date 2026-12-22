@@ -390,6 +390,13 @@ mod tests {
             &otto_config::Overrides::default(),
         )
         .unwrap();
+        let output = String::from_utf8(stdout).unwrap();
+        assert!(output.contains(&format!("Base URL ({}): ", runtime.base_url)));
+        let connection = file.provider_entry("claude").unwrap().connection("claude");
+        assert!(output.contains(&format!(
+            "API key environment variable ({}): ",
+            connection.api_key_env
+        )));
         assert_eq!(runtime.provider_type, "claude");
         assert_eq!(runtime.model, "fixture-claude");
         assert_eq!(runtime.base_url, "https://api.anthropic.com");

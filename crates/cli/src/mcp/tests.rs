@@ -431,3 +431,66 @@ async fn add_rejects_existing_server_and_bad_names() {
     assert_ne!(code, 0);
     assert!(stderr.contains("invalid MCP server name"), "{stderr}");
 }
+
+#[tokio::test]
+async fn add_reports_a_missing_command_or_url() {
+    let home = tempfile::tempdir().expect("home");
+    let lookup = HashMap::from([(
+        "HOME".to_string(),
+        home.path().to_string_lossy().into_owned(),
+    )]);
+    for (transport, message) in [
+        ("stdio", "--command is required for stdio MCP servers"),
+        ("http", "--url is required for HTTP MCP servers"),
+    ] {
+        let (code, stdout, stderr) = mcp(&["add", "docs", "--transport", transport], &lookup).await;
+        assert_ne!(code, 0, "{transport}");
+        assert!(stdout.is_empty(), "{transport} -> {stdout}");
+        assert!(stderr.contains(message), "{transport} -> {stderr}");
+    }
+    assert!(!home.path().join(".config/otto/config.toml").exists());
+}
+
+#[tokio::test]
+async fn add_http_server_without_oauth_omits_the_login_hint() {
+    let home = tempfile::tempdir().expect("home");
+    let lookup = HashMap::from([(
+        "HOME".to_string(),
+        home.path().to_string_lossy().into_owned(),
+    )]);
+
+    let (code, stdout, stderr) = mcp(
+        &[
+            "add",
+            "team_docs-1",
+            "--transport",
+            "http",
+            "--url",
+            "https://mcp.example.com/mcp",
+        ],
+        &lookup,
+    )
+    .await;
+    assert_eq!(code, 0, "stderr = {stderr}");
+    assert_eq!(
+        stdout,
+        "added MCP server team_docs-1; restart Otto to connect it\n"
+    );
+}
+
+#[test]
+fn an_unreadable_config_is_not_treated_as_missing() {
+    let home = tempfile::tempdir().expect("home");
+    let path = home.path().join(".config/otto/config.toml");
+    std::fs::create_dir_all(&path).expect("directory at the config path");
+    let lookup = HashMap::from([(
+        "HOME".to_string(),
+        home.path().to_string_lossy().into_owned(),
+    )]);
+
+    let error = load_editable_config(&lookup).expect_err("unreadable config");
+    assert_eq!(
+        error,
+        "load config: configuration is invalid or unavailable"
+    );
+}

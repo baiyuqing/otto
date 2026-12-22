@@ -481,3 +481,131 @@ fn valid_roots_canonicalize_in_order() {
     .expect("canonicalize");
     assert_eq!(roots, vec![canonical_a, canonical_b]);
 }
+
+/// An operation on another path discards only the path locks nobody holds,
+/// so a caller asking for a path that is still loading keeps waiting for it.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn an_operation_on_another_path_keeps_a_loading_path_locked() {
+    struct WaitAtWarning(
+        Option<tokio::sync::oneshot::Sender<()>>,
+        std::sync::mpsc::Receiver<()>,
+    );
+    impl Write for WaitAtWarning {
+        fn write(&mut self, bytes: &[u8]) -> std::io::Result<usize> {
+            if let Some(ready) = self.0.take() {
+                ready.send(()).unwrap();
+                self.1
+                    .recv_timeout(std::time::Duration::from_secs(5))
+                    .expect("release load");
+            }
+            Ok(bytes.len())
+        }
+        fn flush(&mut self) -> std::io::Result<()> {
+            Ok(())
+        }
+    }
+    let home = tempfile::tempdir().unwrap();
+    let workspace = tempfile::tempdir().unwrap();
+    let canonical = canonical_directory(workspace.path()).unwrap();
+    let path = canonical.to_string_lossy().into_owned();
+    let shared = otto_assembly::fixtures::shared_with_offline_sandbox(home.path());
+    let registry = Arc::new(Workspaces {
+        startup: shared.home.clone(),
+        startup_host: dummy_host(home.path(), home.path()),
+        roots: vec![],
+        config_path: PathBuf::new(),
+        loaded: Default::default(),
+    });
+    let (ready, building) = tokio::sync::oneshot::channel();
+    let (resume, receiver) = std::sync::mpsc::channel();
+    let loader = Arc::clone(&registry);
+    let load = tokio::spawn(async move {
+        loader
+            .load(
+                &canonical,
+                &shared,
+                &CancellationToken::new(),
+                &mut WaitAtWarning(Some(ready), receiver),
+                false,
+            )
+            .await
+            .unwrap()
+    });
+    let timeout = std::time::Duration::from_secs(3);
+    tokio::time::timeout(timeout, building)
+        .await
+        .unwrap()
+        .unwrap();
+
+    assert!(registry.host("/not/loaded").await.is_none());
+    let lookup = registry.host(&path);
+    tokio::pin!(lookup);
+    assert!(
+        tokio::time::timeout(std::time::Duration::from_millis(100), &mut lookup)
+            .await
+            .is_err(),
+        "a lookup of a loading path must wait for the load"
+    );
+
+    resume.send(()).unwrap();
+    let (host, newly_loaded) = load.await.unwrap();
+    assert!(newly_loaded);
+    let found = tokio::time::timeout(timeout, lookup)
+        .await
+        .expect("lookup after the load")
+        .expect("loaded host");
+    assert!(Arc::ptr_eq(&found, &host));
+}
+
+/// A workspace loaded at runtime under Seatbelt can set up delivery
+/// worktrees. Skips only when `sandbox-exec` cannot run on this host.
+#[cfg(target_os = "macos")]
+#[tokio::test]
+async fn load_under_seatbelt_keeps_the_delivery_setup_capability() {
+    use std::os::unix::fs::PermissionsExt as _;
+
+    if let Some(reason) = otto_sandbox::seatbelt::driver::unavailable_reason() {
+        otto_sandbox::seatbelt::driver::skip_seatbelt_test(
+            "load_under_seatbelt_keeps_the_delivery_setup_capability",
+            &reason,
+        );
+        return;
+    }
+    let home = tempfile::tempdir().expect("home");
+    // The Seatbelt private tree is created under `$HOME/Library/Caches`.
+    let caches = home.path().join("Library/Caches");
+    std::fs::create_dir_all(&caches).expect("cache base");
+    for directory in [caches.parent().expect("library"), caches.as_path()] {
+        std::fs::set_permissions(directory, std::fs::Permissions::from_mode(0o700))
+            .expect("cache mode");
+    }
+    let workspace = tempfile::tempdir().expect("workspace");
+    let canonical = canonical_directory(workspace.path()).expect("canonical");
+    let shared =
+        otto_assembly::fixtures::shared_with_sandbox_driver_override(home.path(), "seatbelt");
+    let workspaces = Workspaces {
+        startup: shared.home.clone(),
+        startup_host: dummy_host(home.path(), home.path()),
+        roots: Vec::new(),
+        config_path: PathBuf::new(),
+        loaded: Default::default(),
+    };
+    let mut stderr = Vec::new();
+
+    let (host, _) = workspaces
+        .load(
+            &canonical,
+            &shared,
+            &CancellationToken::new(),
+            &mut stderr,
+            false,
+        )
+        .await
+        .expect("load");
+
+    assert!(
+        host.delivery_setup.is_some(),
+        "{}",
+        String::from_utf8_lossy(&stderr)
+    );
+}

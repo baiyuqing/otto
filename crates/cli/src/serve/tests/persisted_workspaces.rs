@@ -341,6 +341,7 @@ async fn removing_an_unknown_path_answers_not_found() {
     };
     let mut stderr = Vec::new();
     let home_str = home.path().to_str().expect("utf-8 home");
+    add_to_workspace_list(home_str, "/other/path").expect("seed");
 
     let error = workspaces
         .remove("/never/added", home_str, &mut stderr)
@@ -350,6 +351,27 @@ async fn removing_an_unknown_path_answers_not_found() {
         error,
         otto_http_server::WorkspaceRemoveError::NotFound
     ));
+    assert_eq!(
+        read_workspace_list(home_str).expect("read"),
+        vec!["/other/path".to_string()]
+    );
+}
+
+/// Removal matches the canonical path of an existing directory, and the
+/// literal path of one that was deleted after it was added.
+#[test]
+fn removal_paths_are_canonical_or_literal_when_the_directory_is_gone() {
+    let directory = tempfile::tempdir().expect("directory");
+    let canonical = canonical_directory(directory.path()).expect("canonical");
+    let link = canonical.join("link");
+    std::os::unix::fs::symlink(&canonical, &link).expect("symlink");
+    assert_eq!(
+        canonical_or_literal(&link.to_string_lossy()),
+        canonical.to_string_lossy()
+    );
+
+    let missing = canonical.join("missing").to_string_lossy().into_owned();
+    assert_eq!(canonical_or_literal(&missing), missing);
 }
 
 /// The startup workspace can never be removed, even when it happens to

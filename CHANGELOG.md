@@ -6,6 +6,12 @@ See the [user manual](docs/user-manual.md) for current behavior and the
 
 ## Unreleased
 
+- Otto now knows the limits of `claude-opus-5-6` and `claude-sonnet-5-6`
+  (1M-token context window, 128K output tokens). Select them with
+  `--model claude/<model ID>` or add them to `[providers.claude]`. They are not
+  presets, because Otto does not yet replay signed thinking during tool use. See
+  [getting started](docs/manual/getting-started.md).
+
 - Exiting the TUI or REPL no longer hangs after a sandboxed command's run was
   dropped before it finished (for example when its turn was cancelled). The
   sandbox close waited for that command's entry, which nothing removed, so the

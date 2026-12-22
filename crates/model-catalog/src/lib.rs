@@ -169,6 +169,7 @@ fn openai_alias_family(model: &str) -> Option<ModelFamily> {
 fn anthropic_alias_family(model: &str) -> Option<ModelFamily> {
     use ModelFamily::*;
     Some(match model {
+        "claude-opus-5-6" | "claude-sonnet-5-6" => ClaudeMillion128,
         "claude-fable-5-2" | "claude-fable-5-1" | "claude-opus-5-5" | "claude-sonnet-5-5"
         | "claude-haiku-5-5" | "claude-fable-5" | "claude-opus-5" | "claude-sonnet-5" => {
             ClaudeMillion128
@@ -345,6 +346,14 @@ mod tests {
                 128_000,
             ),
             known_case("claude-mythos-5", 1_000_000, 1_000_000, 1_000_000, 128_000),
+            known_case("claude-opus-5-6", 1_000_000, 1_000_000, 1_000_000, 128_000),
+            known_case(
+                "claude-sonnet-5-6",
+                1_000_000,
+                1_000_000,
+                1_000_000,
+                128_000,
+            ),
             known_case("claude-opus-5", 1_000_000, 1_000_000, 1_000_000, 128_000),
             known_case("claude-sonnet-5", 1_000_000, 1_000_000, 1_000_000, 128_000),
             known_case("claude-opus-4-8", 1_000_000, 1_000_000, 1_000_000, 128_000),

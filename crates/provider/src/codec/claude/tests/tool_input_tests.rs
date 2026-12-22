@@ -142,6 +142,8 @@ fn closed_invalid_blocks_still_reject_further_mutation_and_duplicate_stop() {
 #[test]
 fn current_model_capacities_come_from_the_canonical_catalog_and_budgets_are_bounded() {
     for model in [
+        "claude-opus-5-6",
+        "claude-sonnet-5-6",
         "claude-opus-5-5",
         "claude-sonnet-5-5",
         "claude-haiku-5-5",

@@ -378,10 +378,16 @@ presets alongside your own entries. For a one-off run, pass the selector to
 
 The official DeepSeek integration uses Chat Completions with
 [thinking disabled](https://api-docs.deepseek.com/guides/thinking_mode/) so tool
-calls can continue without reasoning replay. Claude Fable, Opus 5.5 and Sonnet 5.5
-are not Claude presets: Otto does not yet support the
+calls can continue without reasoning replay. Claude Fable, Opus 5.5, Opus 5.6,
+Sonnet 5.5 and Sonnet 5.6 are not Claude presets: Otto does not yet support the
 [signed thinking replay](https://platform.claude.com/docs/en/build-with-claude/preserved-thinking/change-tools-or-instructions)
-those models can require during tool use.
+that the Claude API documents for tool use. You can still select them, for example
+`--model claude/claude-opus-5-6` or `--model claude/claude-sonnet-5-6`, or add them
+to `[providers.claude]`. Otto knows their limits (1M-token context window, 128K
+output tokens). Without the replay they lose their reasoning between tool calls.
+Otto does not send the `thinking` setting to Claude, so both 5.6 models run at
+their default effort, `medium`. Claude Opus 5.6 also
+[requires 30-day data retention](https://platform.claude.com/docs/en/manage-claude/api-and-data-retention).
 
 The `default_model` line below is enough to select a preset. The optional
 provider tables illustrate overriding a preset and adding a custom provider.

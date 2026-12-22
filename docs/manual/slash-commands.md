@@ -29,7 +29,10 @@ Shared commands:
   while a turn is in flight.
 - `/model` shows the current `provider/model_id` and effort. In the TUI, bare
   `/model` opens a picker that lists `provider/model_id` for every configured
-  model table, grouped by provider, followed by a reasoning-effort picker whose
+  model table, grouped by provider. Type to filter that list: every
+  space-separated word must occur in `provider/model_id`, ignoring case and
+  treating `.` as `-` (`opus 5.6` finds `claude/claude-opus-5-6`), and
+  `Backspace` edits the search. `Enter` continues to a reasoning-effort picker whose
   default selection is the current effective effort; `Enter` applies it for the
   process and `s` saves the selection as `default_model`
   ([selectors](getting-started.md#providers-and-models)). Resuming another session switches

@@ -6,6 +6,9 @@ See the [user manual](docs/user-manual.md) for current behavior and the
 
 ## Unreleased
 
+- The TUI `/model` picker filters as you type: every space-separated word must
+  occur in `provider/model_id`, so `opus 5.6` finds `claude/claude-opus-5-6`.
+
 - `--thinking`, `/thinking` and the `thinking` model setting now apply to Claude
   models; they were ignored before. A `thinking` value already in your
   configuration or a resumed session now takes effect, which can change token

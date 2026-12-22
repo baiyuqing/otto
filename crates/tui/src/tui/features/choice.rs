@@ -19,9 +19,30 @@ pub(crate) struct Choice {
     loaded: bool,
     current: Option<String>,
     model_thinking: std::collections::BTreeMap<String, String>,
+    /// Search text of the model picker; the other kinds have no search.
+    query: String,
+}
+
+/// Lowercases and treats `.` as `-`, so `opus 5.6` finds `claude-opus-5-6`.
+fn search_text(text: &str) -> String {
+    text.to_lowercase().replace('.', "-")
 }
 
 impl Choice {
+    /// The rows whose ID contains every whitespace-separated search word.
+    fn matching_rows(&self) -> Vec<Row> {
+        let query = search_text(&self.query);
+        let words: Vec<_> = query.split_whitespace().collect();
+        self.rows
+            .iter()
+            .filter(|row| {
+                let id = search_text(&row.id);
+                words.iter().all(|word| id.contains(word))
+            })
+            .cloned()
+            .collect()
+    }
+
     pub fn new(kind: ChoiceKind, current: &str) -> Self {
         let (rows, loaded) = match &kind {
             ChoiceKind::Thinking { .. } => (
@@ -61,6 +82,7 @@ impl Choice {
             loaded,
             current: Some(if current.is_empty() { "unset" } else { current }.into()),
             model_thinking: Default::default(),
+            query: String::new(),
         }
     }
 }
@@ -85,6 +107,8 @@ impl Presenter for Choice {
         }
     }
     fn view(&self) -> View {
+        let searchable = matches!(self.kind, ChoiceKind::Models);
+        let rows = self.matching_rows();
         let allow = matches!(
             self.kind,
             ChoiceKind::Allow(_) | ChoiceKind::DeleteConfirm(_)
@@ -130,7 +154,7 @@ impl Presenter for Choice {
                     _ => "Use selected",
                 }
                 .into(),
-                enabled: !self.rows.is_empty(),
+                enabled: !rows.is_empty(),
                 ..Default::default()
             }];
             if matches!(self.kind, ChoiceKind::Thinking { .. }) {
@@ -147,7 +171,12 @@ impl Presenter for Choice {
         View {
             collection: !allow,
             title: title.into(),
-            rows: self.rows.clone(),
+            description: if searchable {
+                format!("Search: {} · type to filter", self.query)
+            } else {
+                String::new()
+            },
+            search: searchable.then(|| self.query.clone()),
             document: match &self.kind {
                 ChoiceKind::DeleteConfirm(path) => format!(
                     "Permanently delete session {} ({path}) and all transcripts and queued state? This cannot be undone.",
@@ -162,8 +191,12 @@ impl Presenter for Choice {
                 ChoiceKind::Fork if self.loaded && self.rows.is_empty() => {
                     "This session has no prompt to fork before yet.".into()
                 }
+                ChoiceKind::Models if !self.rows.is_empty() && rows.is_empty() => {
+                    "No matching models. Backspace to edit the search.".into()
+                }
                 _ => String::new(),
             },
+            rows,
             actions,
             default_action: allow.then(|| "cancel".into()),
             default_row: self.current.clone(),
@@ -174,6 +207,10 @@ impl Presenter for Choice {
     fn activate(&mut self, activation: Activation) -> Transition {
         let (selected, save) = match activation {
             Activation::Open(id) => (Some(id), false),
+            Activation::Action { id, fields, .. } if id == "otto:search" => {
+                self.query = fields.get("query").cloned().unwrap_or_default();
+                return Transition::Stay;
+            }
             Activation::Action { id, row, .. } => {
                 if id == "cancel" {
                     return Transition::Close;

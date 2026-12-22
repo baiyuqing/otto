@@ -188,3 +188,102 @@ fn choices_without_a_backend_list_request_nothing() {
         Some(Request::Models)
     ));
 }
+
+fn model_picker() -> Choice {
+    let mut choice = Choice::new(ChoiceKind::Models, "");
+    choice.receive(Reply::Models(
+        [
+            ("chatgpt/gpt-5.6-sol", "chatgpt"),
+            ("claude/claude-opus-5-5", "claude"),
+            ("claude/claude-opus-5-6", "claude"),
+            ("claude/claude-sonnet-5-6", "claude"),
+            ("deepseek/deepseek-flash", "openai-compatible"),
+        ]
+        .map(|(selector, provider_type)| otto_controller::ModelSummary {
+            selector: selector.into(),
+            provider: selector.split('/').next().unwrap().into(),
+            model_id: selector.split('/').nth(1).unwrap().into(),
+            provider_type: provider_type.into(),
+            thinking: "medium".into(),
+        })
+        .into(),
+    ));
+    choice
+}
+
+/// Types `text` as the terminal does and returns the visible row IDs.
+fn search(choice: &mut Choice, state: &mut State, text: &str) -> Vec<String> {
+    for key in text.chars() {
+        let activation = state.handle(&choice.view(), Intent::Shortcut(key)).unwrap();
+        assert!(matches!(choice.activate(activation), Transition::Stay));
+        state.reconcile(&choice.view());
+    }
+    choice.view().rows.into_iter().map(|row| row.id).collect()
+}
+
+#[test]
+fn typing_in_the_model_picker_filters_by_every_word_of_the_selector() {
+    for (text, expected) in [
+        (
+            "OPUS",
+            &["claude/claude-opus-5-5", "claude/claude-opus-5-6"][..],
+        ),
+        ("opus 5.6", &["claude/claude-opus-5-6"]),
+        ("5-6 opus", &["claude/claude-opus-5-6"]),
+        (
+            "5.6",
+            &[
+                "chatgpt/gpt-5.6-sol",
+                "claude/claude-opus-5-6",
+                "claude/claude-sonnet-5-6",
+            ],
+        ),
+        ("deepseek/", &["deepseek/deepseek-flash"]),
+        // The provider type and the effort are shown but not searched.
+        ("openai", &[]),
+        ("medium", &[]),
+    ] {
+        let mut choice = model_picker();
+        let mut state = State::new(&choice.view());
+        assert_eq!(search(&mut choice, &mut state, text), expected, "{text}");
+    }
+}
+
+#[test]
+fn enter_opens_the_effort_picker_for_the_model_found_by_search() {
+    let mut choice = model_picker();
+    let mut state = State::new(&choice.view());
+    search(&mut choice, &mut state, "sonnet");
+    assert!(choice.view().description.contains("Search: sonnet"));
+    let open = state.handle(&choice.view(), Intent::Activate).unwrap();
+    assert_eq!(open, Activation::Open("claude/claude-sonnet-5-6".into()));
+    assert!(matches!(choice.activate(open), Transition::Push(_)));
+}
+
+#[test]
+fn a_model_search_without_matches_can_be_edited_but_not_applied() {
+    let mut choice = model_picker();
+    let mut state = State::new(&choice.view());
+    assert!(search(&mut choice, &mut state, "opusx").is_empty());
+    let view = choice.view();
+    assert!(view.document.contains("No matching models"));
+    assert!(!view.actions[0].enabled);
+    assert_eq!(state.handle(&view, Intent::Activate), None);
+
+    let edit = state.handle(&view, Intent::Backspace).unwrap();
+    choice.activate(edit);
+    state.reconcile(&choice.view());
+    assert_eq!(choice.view().rows.len(), 2);
+    assert_eq!(
+        state.selected_row.as_deref(),
+        Some("claude/claude-opus-5-5")
+    );
+}
+
+#[test]
+fn only_the_model_picker_has_a_search() {
+    for kind in kinds() {
+        let models = matches!(kind, ChoiceKind::Models);
+        assert_eq!(Choice::new(kind, "").view().search.is_some(), models);
+    }
+}

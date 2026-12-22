@@ -129,4 +129,12 @@ mod tests {
         assert!(errors.is_empty());
         assert_eq!(run(&["bad".into()], &mut output, &mut errors), 2);
     }
+
+    #[test]
+    fn status_without_options_reads_the_current_directory() {
+        let (mut stdout, mut stderr) = (Vec::new(), Vec::new());
+        let code = run(&["status".to_owned()], &mut stdout, &mut stderr);
+        assert_ne!(code, 2);
+        assert!(!String::from_utf8(stderr).unwrap().contains("usage:"));
+    }
 }

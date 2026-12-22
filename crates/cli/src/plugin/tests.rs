@@ -49,3 +49,31 @@ fn plugin_install_distinguishes_local_sources_and_revision_options() {
         assert!(stderr.contains(diagnostic), "{stderr}");
     }
 }
+
+#[test]
+fn plugin_trust_and_state_changes_are_reported_and_stored() {
+    let fixture = otto_plugin::plugin_package::Fixture::new();
+    let package = fixture.package("example");
+    fixture.install(&package);
+    for (action, diagnostic) in [
+        ("trust", "Trusted. Start a new session"),
+        ("revoke", "Plugin example: revoke."),
+        ("disable", "Plugin example: disable."),
+        ("enable", "Plugin example: enable."),
+        ("remove", "Plugin example: remove."),
+    ] {
+        let (mut stdout, mut stderr) = (Vec::new(), Vec::new());
+        let code = run(
+            &[action.into(), "example".into()],
+            &mut stdout,
+            &mut stderr,
+            &fixture.env(),
+        );
+        assert_eq!(code, 0, "{action}: {}", String::from_utf8_lossy(&stderr));
+        let stdout = String::from_utf8(stdout).unwrap();
+        assert!(stdout.contains(diagnostic), "{action}: {stdout}");
+        let trusted = fixture.service().list().unwrap().iter().any(|p| p.trusted);
+        assert_eq!(trusted, action == "trust", "{action}");
+    }
+    assert!(fixture.service().list().unwrap().is_empty());
+}

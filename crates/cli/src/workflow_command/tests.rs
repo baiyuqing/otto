@@ -118,3 +118,24 @@ spec:
     assert_eq!(call(&format!("stop {id} --expected-revision 99")).0, 3);
     assert_eq!(call(&format!("stop {id}")).0, 0);
 }
+
+#[test]
+fn a_definition_file_is_limited_to_the_maximum_document_size() {
+    let workspace = tempfile::tempdir().unwrap();
+    let path = workspace.path().join("definition.yaml");
+    let limit = otto_workflow::spec::MAX_DOCUMENT_BYTES;
+    for (length, too_large) in [(1, false), (limit, false), (limit + 1, true)] {
+        std::fs::write(&path, "#".repeat(length)).unwrap();
+        let source = Source::File(path.to_string_lossy().into_owned());
+        // A document that holds only a comment is refused by the parser.
+        let (code, message) = load(workspace.path().to_str().unwrap(), &source)
+            .err()
+            .expect("an empty definition is invalid");
+        assert_eq!(code, 1);
+        assert_eq!(
+            message.contains("definition is too large"),
+            too_large,
+            "{length} bytes: {message}"
+        );
+    }
+}

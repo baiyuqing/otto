@@ -7,6 +7,8 @@ use otto_fs::canonical_directory;
 use std::collections::HashMap;
 use std::io::Cursor;
 
+mod process_startup;
+
 fn entries(values: &[&str]) -> Vec<Vec<u8>> {
     values
         .iter()

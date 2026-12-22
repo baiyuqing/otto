@@ -118,3 +118,59 @@ fn a_session_without_a_lease_gets_no_notice() {
     let (stderr, _) = open_listed(&tmp.path().join("s.jsonl"), tmp.path());
     assert_eq!(stderr, "");
 }
+
+/// The MCP runner swap waits for an active prompt, then installs a runner
+/// built after it.
+#[tokio::test]
+async fn the_mcp_runner_swap_is_retried_until_the_active_prompt_ends() {
+    use otto_subagent::doubles::{FakeProvider, assistant_text, match_any};
+    use std::time::Duration;
+
+    let workspace = tempfile::tempdir().unwrap();
+    let sessions = tempfile::tempdir().unwrap();
+    let builder = otto_assembly::fixtures::builder(workspace.path(), sessions.path());
+    let provider = FakeProvider::new();
+    provider.add_route(match_any, vec![assistant_text("done", Default::default())]);
+    let release = CancellationToken::new();
+    provider.set_hook({
+        let release = release.clone();
+        Arc::new(move |_, _| {
+            let release = release.clone();
+            Box::pin(async move { release.cancelled().await })
+        })
+    });
+    let _guard = otto_assembly::fixtures::register_provider(builder.home.clone(), provider.clone());
+    let runtime = otto_assembly::fixtures::initial_runtime(&builder);
+    let (session, _) = activate_initial_session(&builder, None, true, &runtime)
+        .await
+        .unwrap();
+    let runner = builder.build_runner(&session, &runtime).await.unwrap();
+    let info = builder.runtime_info(&runtime);
+    let controller = Arc::new(Controller::new(builder, true, session, runner, info));
+
+    let prompt = tokio::spawn({
+        let controller = Arc::clone(&controller);
+        async move {
+            controller
+                .prompt("hello", &mut |_| {}, &CancellationToken::new())
+                .await
+        }
+    });
+    while provider.requests().is_empty() {
+        tokio::time::sleep(Duration::from_millis(5)).await;
+    }
+    let mut swapped = runtime.clone();
+    swapped.thinking = "high".into();
+    assert_ne!(controller.info().thinking, "high");
+    let swap = spawn_mcp_runner_swap(Arc::clone(&controller), swapped, CancellationToken::new());
+    tokio::time::sleep(Duration::from_millis(300)).await;
+    assert!(!swap.is_finished());
+
+    release.cancel();
+    prompt.await.unwrap().unwrap();
+    tokio::time::timeout(Duration::from_secs(10), swap)
+        .await
+        .expect("the swap ends after the prompt")
+        .unwrap();
+    assert_eq!(controller.info().thinking, "high");
+}

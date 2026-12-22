@@ -486,3 +486,8 @@ fn deprecated_model_flags_each_produce_one_warning() {
     assert_eq!(paired.len(), 1);
     assert!(paired[0].contains("--provider is deprecated"), "{paired:?}");
 }
+
+#[test]
+fn delete_uses_the_current_directory_as_the_workspace() {
+    assert_eq!(options(&["delete", "s.jsonl"]).cwd, ".");
+}

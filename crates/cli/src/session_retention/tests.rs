@@ -74,29 +74,30 @@ fn same_root_scans_coalesce_but_unrelated_roots_can_scan() {
     assert!(RootPass::try_begin(root).is_some());
 }
 
-#[tokio::test]
-async fn startup_expires_only_from_the_enabled_fixture_root() {
-    fn stale_journal(root: &Path) -> PathBuf {
-        let workspace = root.join("0123456789abcdef0123456789abcdef");
-        fs::create_dir_all(&workspace).unwrap();
-        let journal = workspace.join("11111111111111111111111111111111.jsonl");
-        fs::write(
-            &journal,
-            concat!(
-                r#"{"type":"session","version":3,"id":"11111111111111111111111111111111","timestamp":"2020-01-01T00:00:00Z","cwd":"/synthetic-workspace"}"#,
-                "\n"
-            ),
+/// Writes an expired session journal under `root` and returns its path.
+fn stale_journal(root: &Path) -> PathBuf {
+    let workspace = root.join("0123456789abcdef0123456789abcdef");
+    fs::create_dir_all(&workspace).unwrap();
+    let journal = workspace.join("11111111111111111111111111111111.jsonl");
+    fs::write(
+        &journal,
+        concat!(
+            r#"{"type":"session","version":3,"id":"11111111111111111111111111111111","timestamp":"2020-01-01T00:00:00Z","cwd":"/synthetic-workspace"}"#,
+            "\n"
+        ),
+    )
+    .unwrap();
+    File::open(&journal)
+        .unwrap()
+        .set_times(
+            FileTimes::new().set_modified(SystemTime::now() - Duration::from_secs(8 * 86400)),
         )
         .unwrap();
-        File::open(&journal)
-            .unwrap()
-            .set_times(
-                FileTimes::new().set_modified(SystemTime::now() - Duration::from_secs(8 * 86400)),
-            )
-            .unwrap();
-        journal
-    }
+    journal
+}
 
+#[tokio::test]
+async fn startup_expires_only_from_the_enabled_fixture_root() {
     let fixture = tempfile::tempdir().unwrap();
     let enabled = fixture.path().join("enabled-sessions");
     let disabled = fixture.path().join("disabled-sessions");
@@ -133,4 +134,26 @@ async fn scanning_a_missing_fixture_does_not_create_directories() {
         b"",
         "an empty scan is not a warning"
     );
+}
+
+#[tokio::test]
+async fn a_session_that_cannot_be_removed_is_logged_as_an_incomplete_pass() {
+    use std::os::unix::fs::PermissionsExt;
+
+    let fixture = tempfile::tempdir().unwrap();
+    let root = fixture.path().join("sessions");
+    let workspace = root.join("0123456789abcdef0123456789abcdef");
+    let journal = stale_journal(&root);
+    let log_path = fixture.path().join("retention.log");
+    let logger = Arc::new(Logger::new(Box::new(File::create(&log_path).unwrap())));
+    // Entries of a directory without write permission cannot be removed.
+    fs::set_permissions(&workspace, fs::Permissions::from_mode(0o500)).unwrap();
+    let worker = SessionRetention::start(&root, &logger, false, &CancellationToken::new())
+        .await
+        .unwrap();
+    worker.stop().await;
+    fs::set_permissions(&workspace, fs::Permissions::from_mode(0o700)).unwrap();
+    assert!(journal.exists());
+    let log = fs::read_to_string(&log_path).unwrap();
+    assert!(log.contains("session retention pass incomplete"), "{log}");
 }

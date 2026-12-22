@@ -117,7 +117,8 @@ impl Client {
         let mut assembler = StreamAssembler::new();
         let mut body = Box::pin(response.bytes_stream());
         let mut emitted = false;
-        // Set by every event, cleared after each chunk to restart the idle
+        // Set by every event (thinking deltas are reported by the assembler
+        // instead, because they emit no event), cleared after each chunk to restart the idle
         // deadline. Shared by reference because `forward` stays borrowed
         // across the loop; atomic so the future stays `Send`.
         let progressed = std::sync::atomic::AtomicBool::new(false);
@@ -169,7 +170,8 @@ impl Client {
                     check_running(control).map_err(AttemptError::Sent)?;
                     return Err(stream_error(error, emitted));
                 }
-                if progressed.swap(false, std::sync::atomic::Ordering::Relaxed) {
+                let thinking = assembler.take_thinking_progress();
+                if progressed.swap(false, std::sync::atomic::Ordering::Relaxed) || thinking {
                     deadline = tokio::time::Instant::now() + self.model_idle_timeout;
                 }
                 // Once a complete response has been received and validated, it

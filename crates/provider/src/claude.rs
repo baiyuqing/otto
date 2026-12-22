@@ -61,7 +61,8 @@ const KEEPALIVE: Duration = Duration::from_secs(30);
 /// legitimately take minutes.
 const READ_TIMEOUT: Duration = Duration::from_secs(60);
 /// Longest time between model-output events (text, reasoning or tool-argument
-/// deltas) on a 2xx body. Keepalive bytes and SSE comments do not reset it.
+/// deltas) on a 2xx body. A thinking delta counts even when its text is
+/// omitted. Keepalive bytes and SSE comments do not reset it.
 const MODEL_IDLE_TIMEOUT: Duration = Duration::from_secs(300);
 /// Largest number of redirect hops followed before the policy stops.
 /// The text an API key is replaced with when it is long enough to hold it.

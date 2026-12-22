@@ -3,7 +3,7 @@
 //! Cache breakpoints sit on the system text, on the last content block of each
 //! `Request::cache_boundaries` prefix and on the last content block (at most 4),
 //! except a trailing request-local context message directly behind a boundary.
-use super::output_budget::OutputBudget;
+use super::output_budget::{OutputBudget, is_extended_effort};
 use otto_core::model::{BlockType, FinishReason, Role};
 use otto_core::provider::{ProviderError, Request};
 use serde::Serialize;
@@ -23,6 +23,11 @@ struct DisabledThinking {
 }
 
 #[derive(Debug, Clone, Serialize)]
+struct OutputConfig {
+    effort: String,
+}
+
+#[derive(Debug, Clone, Serialize)]
 pub struct WireRequest {
     pub model: String,
     #[serde(skip_serializing_if = "Vec::is_empty")]
@@ -34,6 +39,8 @@ pub struct WireRequest {
     pub max_tokens: u32,
     #[serde(skip_serializing_if = "Option::is_none")]
     thinking: Option<DisabledThinking>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    output_config: Option<OutputConfig>,
 }
 #[derive(Debug, Clone, Copy, Serialize)]
 pub struct CacheControl {
@@ -234,15 +241,23 @@ pub fn build_request_for(
         messages,
         tools,
         stream: true,
-        max_tokens: OutputBudget::for_model(&request.model).initial,
+        max_tokens: OutputBudget::for_request(&request.model, &request.thinking).initial,
         // Haiku 5.5 defaults to thinking; use its supported disabled mode so
-        // tool continuations do not require signed reasoning replay.
+        // tool continuations do not require signed reasoning replay. The API
+        // rejects that mode at xhigh and max effort, where thinking stays on.
         thinking: match (dialect, request.model.as_str()) {
-            (RequestDialect::OfficialClaude, "claude-haiku-5-5") => {
+            (RequestDialect::OfficialClaude, "claude-haiku-5-5")
+                if !is_extended_effort(&request.thinking) =>
+            {
                 Some(DisabledThinking { kind: "disabled" })
             }
             _ => None,
         },
+        // Sent as configured: a level the model does not support is an API
+        // error, not a silent change to another level.
+        output_config: (!request.thinking.is_empty()).then(|| OutputConfig {
+            effort: request.thinking.clone(),
+        }),
     })
 }
 /// Exact serialized byte count, sharing validation with the request encoder.

@@ -123,3 +123,68 @@ async fn unfinished_message_remains_cancellable_after_metadata_and_tool_output()
     assert_eq!(settlement.attempts, 1);
     assert_eq!(server.count(), 1);
 }
+
+/// Sends `event` four times, 200 ms apart, between the start and the end of a
+/// response, with a 500 ms model idle timeout. Returns the reported retry
+/// reason, or `None` when the response completed.
+async fn idle_retry_reason(event: serde_json::Value) -> Option<String> {
+    use otto_faults::http::{Script, Step};
+    let mut script = Script::new(vec![
+        Step::Head {
+            status: 200,
+            headers: vec![("Content-Type".into(), "text/event-stream".into())],
+        },
+        Step::Sse(
+            json!({"type":"message_start","message":{"id":"m","role":"assistant",
+                "content":[],"usage":{"input_tokens":2,"output_tokens":0}}})
+            .to_string(),
+        ),
+        Step::Sse(
+            json!({"type":"content_block_start","index":0,"content_block":{
+                "type":"thinking","thinking":"","signature":""}})
+            .to_string(),
+        ),
+    ]);
+    for _ in 0..4 {
+        script = script
+            .then(Step::Stall(Some(Duration::from_millis(200))))
+            .then(Step::Sse(event.to_string()));
+    }
+    for event in [
+        json!({"type":"content_block_stop","index":0}),
+        json!({"type":"message_delta","delta":{"stop_reason":"end_turn"},"usage":{"output_tokens":7}}),
+        json!({"type":"message_stop"}),
+    ] {
+        script = script.then(Step::Sse(event.to_string()));
+    }
+    let server = http::spawn_scripted(vec![script]).await;
+    let client = trusted_test_client(&server.url, "fixture-key", "2026-10-21", "")
+        .with_model_idle_timeout(Duration::from_millis(500));
+    let cancel = CancellationToken::new();
+    let mut retry = None;
+    let settlement = client
+        .complete(
+            &request(),
+            &mut |event| {
+                if let StreamEvent::Retry { reason, .. } = event {
+                    retry = Some(reason.to_string());
+                    cancel.cancel();
+                }
+            },
+            &cancel,
+        )
+        .await;
+    assert_eq!(settlement.result.is_ok(), retry.is_none());
+    retry
+}
+
+#[tokio::test]
+async fn omitted_thinking_restarts_the_model_idle_timeout_but_pings_do_not() {
+    let thinking = json!({"type":"content_block_delta","index":0,"delta":{
+        "type":"thinking_delta","thinking":""}});
+    assert_eq!(idle_retry_reason(thinking).await, None);
+    assert_eq!(
+        idle_retry_reason(json!({"type":"ping"})).await.as_deref(),
+        Some("model output idle timeout")
+    );
+}

@@ -385,9 +385,24 @@ that the Claude API documents for tool use. You can still select them, for examp
 `--model claude/claude-opus-5-6` or `--model claude/claude-sonnet-5-6`, or add them
 to `[providers.claude]`. Otto knows their limits (1M-token context window, 128K
 output tokens). Without the replay they lose their reasoning between tool calls.
-Otto does not send the `thinking` setting to Claude, so both 5.6 models run at
-their default effort, `medium`. Claude Opus 5.6 also
+Claude Opus 5.6 also
 [requires 30-day data retention](https://platform.claude.com/docs/en/manage-claude/api-and-data-retention).
+
+For Claude, Otto sends `thinking` as the API's
+[effort level](https://platform.claude.com/docs/en/build-with-claude/effort). When it
+is unset, the model's default applies: `medium` for Opus 5.5, Opus 5.6, Sonnet 5.6
+and Haiku 5.5, `high` for the others. Otto does not check that the model supports
+the level; the API rejects an unsupported one with HTTP 400:
+
+- Claude 4.7 and later accept every level.
+- Claude Opus 4.6 and Sonnet 4.6 do not accept `xhigh`.
+- Claude Opus 4.5 accepts only `low`, `medium` and `high`.
+- Claude Sonnet 4.5, Haiku 4.5 and older models accept no level.
+
+Claude Haiku 5.5 runs with thinking disabled up to `high`. At `xhigh` and `max` the
+API requires thinking, so Haiku loses its reasoning between tool calls there. At
+`xhigh` and `max` each response starts with an output limit of 65,536 tokens instead
+of 16,384 (less if the model's maximum is lower), because thinking counts toward it.
 
 The `default_model` line below is enough to select a preset. The optional
 provider tables illustrate overriding a preset and adding a custom provider.

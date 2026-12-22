@@ -89,6 +89,7 @@ pub struct StreamAssembler {
     finish: Option<FinishReason>,
     stop_reason: &'static str,
     reported_output_tokens: Option<i64>,
+    thinking_progress: bool,
 }
 fn string<'a>(value: &'a Value, key: &str) -> Result<&'a str, StreamError> {
     value
@@ -104,6 +105,11 @@ impl StreamAssembler {
     /// stop reading immediately rather than waiting for socket EOF.
     pub fn is_done(&self) -> bool {
         self.done
+    }
+    /// Whether a thinking delta arrived since the last call. Thinking text is
+    /// not emitted, but it shows that the model is generating.
+    pub fn take_thinking_progress(&mut self) -> bool {
+        std::mem::take(&mut self.thinking_progress)
     }
     /// Feeds arbitrary byte chunks, including split UTF-8 code points. Bytes
     /// after message_stop are ignored. Discard the instance after any error.
@@ -322,6 +328,7 @@ impl StreamAssembler {
                             });
                         }
                     }
+                    "thinking_delta" => self.thinking_progress = true,
                     _ => {}
                 }
             }

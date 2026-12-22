@@ -3,7 +3,14 @@
 use otto_model_catalog::ModelLimits;
 
 const INITIAL_TOKENS: u32 = 16_384;
+/// Thinking counts toward `max_tokens`, so `xhigh` and `max` start higher.
+const EXTENDED_EFFORT_INITIAL_TOKENS: u32 = 65_536;
 const UNKNOWN_TOKENS: u32 = 4_096;
+
+/// The two effort levels above `high`.
+pub(super) fn is_extended_effort(effort: &str) -> bool {
+    matches!(effort, "xhigh" | "max")
+}
 
 #[derive(Debug, Clone, Copy)]
 pub struct OutputBudget {
@@ -22,6 +29,14 @@ impl OutputBudget {
             initial: INITIAL_TOKENS.min(ceiling),
             ceiling,
         }
+    }
+    /// [`Self::for_model`] with the initial budget of the requested effort.
+    pub fn for_request(model: &str, effort: &str) -> Self {
+        let mut budget = Self::for_model(model);
+        if is_extended_effort(effort) {
+            budget.initial = EXTENDED_EFFORT_INITIAL_TOKENS.min(budget.ceiling);
+        }
+        budget
     }
     /// Every recovery grows strictly, at most doubling, never past the known
     /// model ceiling. An unknown model's fallback is also its ceiling.

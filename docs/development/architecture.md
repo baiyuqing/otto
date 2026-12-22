@@ -462,7 +462,8 @@ is not an exactly-once guarantee and does not authorize replay of Otto tools.
   HTTP 429/503 retries require no visible model output.
 - Claude uses the same four-attempt policy for connection failures, transport
   interruptions, model-output idle timeouts and HTTP 429/503/529 (`overloaded_error`)
-  before any output.
+  before any output. Thinking deltas restart its idle timeout even when their
+  text is omitted; `ping` events do not.
 - ChatGPT uses at most seven attempts with delays capped at 30 seconds. Its
   owned transient HTTP/stream/transport classes can retry after partial output.
 - Failed fragments never enter assistant history or authorize tool execution.

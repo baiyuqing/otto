@@ -98,7 +98,7 @@ fn official_claude_haiku_disables_thinking_on_initial_request_and_tool_continuat
         );
         let wire: serde_json::Value = serde_json::from_slice(&body).unwrap();
         assert_eq!(wire["thinking"], json!({"type": "disabled"}));
-        assert!(wire.get("output_config").is_none());
+        assert_eq!(wire["output_config"], json!({"effort": "high"}));
         if is_continuation {
             assert_eq!(wire["messages"][2]["content"][0]["type"], "tool_result");
             assert_eq!(wire["messages"][2]["content"][0]["tool_use_id"], "call-1");
@@ -119,5 +119,62 @@ fn official_claude_haiku_disables_thinking_on_initial_request_and_tool_continuat
             serde_json::to_value(claude::build_request_for(&continuation(model), dialect).unwrap())
                 .unwrap();
         assert!(wire.get("thinking").is_none());
+    }
+}
+
+#[test]
+fn claude_sends_the_configured_effort_and_sizes_the_output_budget_for_it() {
+    for dialect in [
+        claude::RequestDialect::Standard,
+        claude::RequestDialect::OfficialClaude,
+    ] {
+        for (model, extended_budget) in [
+            ("claude-opus-5-6", 65_536),
+            ("claude-sonnet-5-6", 65_536),
+            ("claude-opus-4-5", 64_000),
+            ("unknown-claude", 4_096),
+        ] {
+            for effort in ["", "low", "medium", "high", "xhigh", "max"] {
+                let request = Request {
+                    thinking: effort.into(),
+                    ..continuation(model)
+                };
+                let wire =
+                    serde_json::to_value(claude::build_request_for(&request, dialect).unwrap())
+                        .unwrap();
+                if effort.is_empty() {
+                    assert!(wire.get("output_config").is_none());
+                } else {
+                    assert_eq!(wire["output_config"], json!({"effort": effort}));
+                }
+                let budget = match effort {
+                    "xhigh" | "max" => extended_budget,
+                    _ => extended_budget.min(16_384),
+                };
+                assert_eq!(wire["max_tokens"], budget, "{model} {effort}");
+                assert!(wire.get("thinking").is_none());
+            }
+        }
+    }
+}
+
+#[test]
+fn official_claude_haiku_keeps_thinking_on_above_high_effort() {
+    for (effort, disabled) in [
+        ("", true),
+        ("low", true),
+        ("medium", true),
+        ("high", true),
+        ("xhigh", false),
+        ("max", false),
+    ] {
+        let request = Request {
+            thinking: effort.into(),
+            ..continuation("claude-haiku-5-5")
+        };
+        let dialect = claude::RequestDialect::OfficialClaude;
+        let wire =
+            serde_json::to_value(claude::build_request_for(&request, dialect).unwrap()).unwrap();
+        assert_eq!(wire.get("thinking").is_some(), disabled, "{effort}");
     }
 }

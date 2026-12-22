@@ -6,6 +6,15 @@ See the [user manual](docs/user-manual.md) for current behavior and the
 
 ## Unreleased
 
+- `--thinking`, `/thinking` and the `thinking` model setting now apply to Claude
+  models; they were ignored before. A `thinking` value already in your
+  configuration or a resumed session now takes effect, which can change token
+  use, and a level the model does not support fails with HTTP 400 (for example
+  any level on Claude Haiku 4.5, or `xhigh` on Claude Sonnet 4.6). See
+  [getting started](docs/manual/getting-started.md) for the levels per model.
+  Claude responses that think for more than 5 minutes no longer hit the
+  model-output idle timeout.
+
 - Otto now knows the limits of `claude-opus-5-6` and `claude-sonnet-5-6`
   (1M-token context window, 128K output tokens). Select them with
   `--model claude/<model ID>` or add them to `[providers.claude]`. They are not

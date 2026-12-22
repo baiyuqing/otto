@@ -314,3 +314,48 @@ fn attach_renders_a_served_turn_rejects_local_commands_and_restores_the_terminal
     assert!(raw_contains(&shared, b"\x1b[<1u"));
     drop(server);
 }
+
+#[test]
+fn attach_with_resume_opens_the_named_session() {
+    let home = tempfile::tempdir().expect("home");
+    let workspace = tempfile::tempdir().expect("workspace");
+    let socket_dir = tempfile::tempdir().expect("socket dir");
+    std::fs::set_permissions(socket_dir.path(), std::fs::Permissions::from_mode(0o700))
+        .expect("chmod socket dir");
+    let socket = socket_dir.path().join("o.sock");
+    const REPLY: &str = "reply stored before the attach";
+    let (base_url, _requests) = serve(Script {
+        replies: vec![text_reply(REPLY)],
+        served: Arc::new(AtomicUsize::new(0)),
+    });
+    std::fs::create_dir_all(home.path().join("Library/Caches")).expect("cache base");
+    let config_dir = home.path().join(".config/otto");
+    std::fs::create_dir_all(&config_dir).expect("config dir");
+    std::fs::write(
+        config_dir.join("config.toml"),
+        binary_harness::model_config(&base_url, "OTTO_API_KEY"),
+    )
+    .expect("write config");
+    let _server = start_serve(home.path(), workspace.path(), &socket);
+    let created: serde_json::Value =
+        serde_json::from_str(&http(&socket, "POST", "/v1/sessions", "{}")).expect("session");
+    let session = created["id"].as_str().expect("session id");
+    let turn = http(
+        &socket,
+        "POST",
+        &format!("/v1/sessions/{session}/turns"),
+        r#"{"text":"stored prompt","stream":false}"#,
+    );
+    assert!(turn.contains(REPLY), "{turn}");
+
+    let mut attach = otto(home.path());
+    attach
+        .args(["--attach", "--resume", session, "--socket"])
+        .arg(&socket)
+        .arg("--cwd")
+        .arg(workspace.path());
+    let (_master, mut child, shared) = binary_harness::pty::spawn(attach);
+    wait_for_screen_text(&shared, REPLY);
+    child.kill().expect("stop the attached client");
+    child.wait().expect("wait for the attached client");
+}

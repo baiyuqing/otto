@@ -191,6 +191,8 @@ async fn serve_listens_on_loopback_tcp_behind_the_token() {
     let (stdout, stderr, handle) =
         run_serve(&fixture, &["--listen", "127.0.0.1:0"], cancel.clone()).await;
     let (base, token) = await_startup(&stdout, &stderr).await;
+    // `--listen` alone binds no Unix socket at the default path.
+    assert!(!fixture._home.path().join(".otto/otto.sock").exists());
     let client = otto_http_transport::tls_provider::http_client();
 
     let health = client

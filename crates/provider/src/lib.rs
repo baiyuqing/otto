@@ -12,6 +12,7 @@ pub mod chatgpt;
 pub mod claude;
 pub mod codec;
 mod endpoint_dns;
+mod http_error;
 pub mod openaicompat;
 /// Helpers shared by the provider tests that run against a loopback origin.
 #[cfg(test)]

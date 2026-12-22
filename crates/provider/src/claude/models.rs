@@ -208,16 +208,18 @@ impl Client {
         let status = response.status();
         if !status.is_success() {
             let status = status.as_u16();
-            return Err(match read_error_body(response, cancel).await {
-                ErrorBody::Stopped(error) => error,
-                ErrorBody::Unreadable => {
-                    ProviderError::Other(format!("Claude HTTP {status} (error body unreadable)"))
-                }
-                ErrorBody::Body(body) => ProviderError::Other(format!(
-                    "Claude HTTP {status}: {}",
-                    String::from_utf8_lossy(&body).trim()
-                )),
-            });
+            let body = read_error_body(response, cancel).await;
+            if let ErrorBody::Stopped(error) = body {
+                return Err(error);
+            }
+            let failure = http_error::classify(status, body.bytes());
+            return Err(ProviderError::Other(crate::http_error::describe(
+                "Claude",
+                "model list",
+                "",
+                MAX_ERROR_BODY,
+                failure,
+            )));
         }
 
         let mut body = Box::pin(response.bytes_stream());

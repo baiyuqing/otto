@@ -528,7 +528,9 @@ async fn chatgpt_non_transient_http_statuses_are_terminal_after_one_request() {
         let expected = if status == 401 {
             "chatgpt authorization failed; run 'otto login'".to_owned()
         } else {
-            format!("chatgpt responses HTTP {status}")
+            format!(
+                "chatgpt responses HTTP {status}; model=model; request=completion; response body is not valid JSON"
+            )
         };
         assert_eq!(settlement.result.unwrap_err().to_string(), expected);
         assert_eq!(settlement.attempts, 1, "status {status}");

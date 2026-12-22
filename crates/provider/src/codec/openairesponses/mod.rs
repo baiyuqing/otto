@@ -6,10 +6,8 @@
 //! credential redaction — is not here. It lives in `chatgpt` of `otto-provider`,
 //! which drives these two modules.
 //!
-//! There is no overflow classifier here, unlike [`crate::codec::openaicompat`]. The
-//! client for this backend reads no error body and classifies no status: a
-//! non-2xx response becomes `chatgpt responses HTTP {status}` and nothing else,
-//! so there is nothing to classify.
+//! The HTTP client classifies bounded non-success bodies separately from
+//! streaming errors; recognized HTTP details do not trigger overflow recovery.
 //!
 //! Ownership: nothing in this module holds shared or global state. Free
 //! functions borrow their input and return owned values;

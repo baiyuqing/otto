@@ -3,6 +3,7 @@
 
 use super::retry::FAST_RETRY_POLICY;
 use super::*;
+use otto_core::diagnostics::{HttpErrorBody, HttpFailure, Observer};
 use otto_core::model::{OperationDisposition, OperationOutcome};
 use testserver::{Script, Step};
 
@@ -21,7 +22,7 @@ fn the_backend_advertises_responses_v2_remote_compaction() {
 }
 
 #[test]
-fn every_allowlisted_compaction_code_and_param_is_reported() {
+fn every_allowlisted_code_and_param_is_classified() {
     for code in [
         "unsupported_value",
         "unsupported_parameter",
@@ -32,19 +33,17 @@ fn every_allowlisted_compaction_code_and_param_is_reported() {
         "model_not_found",
     ] {
         let body = format!(r#"{{"error":{{"code":"{code}"}}}}"#);
-        assert_eq!(
-            HttpErrorDetails::parse(body.as_bytes()).compaction_bad_request(),
-            format!("chatgpt responses HTTP 400; code={code}"),
-            "{code}"
-        );
+        let failure =
+            http_error::ErrorDetails::parse(body.as_bytes()).failure(&Request::default(), 400);
+        assert_eq!(failure.code, Some(code));
+        assert_eq!(failure.body, HttpErrorBody::Classified);
     }
     for param in ["input", "model", "compaction_trigger", "context_management"] {
         let body = format!(r#"{{"error":{{"param":"{param}"}}}}"#);
-        assert_eq!(
-            HttpErrorDetails::parse(body.as_bytes()).compaction_bad_request(),
-            format!("chatgpt responses HTTP 400; param={param}"),
-            "{param}"
-        );
+        let failure =
+            http_error::ErrorDetails::parse(body.as_bytes()).failure(&Request::default(), 400);
+        assert_eq!(failure.param, Some(param));
+        assert_eq!(failure.body, HttpErrorBody::Classified);
     }
 }
 
@@ -63,7 +62,7 @@ async fn complete_against(server: &testserver::Server) -> ProviderSettlement {
 }
 
 /// A body at the 64 KiB bound is classified; one byte more is not read, so
-/// the status-only error is returned. The bound applies to the declared
+/// the error reports the size limit. The bound applies to the declared
 /// `Content-Length` and to the bytes of a chunked body.
 #[tokio::test]
 async fn the_error_body_is_classified_up_to_exactly_64_kib() {
@@ -104,7 +103,7 @@ async fn the_error_body_is_classified_up_to_exactly_64_kib() {
         } else {
             assert_eq!(
                 settlement.result.unwrap_err().to_string(),
-                "chatgpt responses HTTP 400",
+                "chatgpt responses HTTP 400; request=completion; response body exceeds 64 KiB",
                 "{case}"
             );
         }
@@ -116,6 +115,61 @@ async fn the_error_body_is_classified_up_to_exactly_64_kib() {
         );
         assert_eq!(server.count(), 1, "{case}");
     }
+}
+
+#[tokio::test]
+async fn an_incomplete_error_body_is_unreadable_not_invalid_json() {
+    let server = testserver::spawn_scripted(vec![Script::new(vec![
+        Step::Head {
+            status: 400,
+            headers: vec![],
+        },
+        Step::DeclareLength(128),
+        Step::Body(br#"{"error": "#.to_vec()),
+        Step::Close,
+    ])])
+    .await;
+    let settlement = complete_against(&server).await;
+    assert_eq!(
+        settlement.result.unwrap_err().to_string(),
+        "chatgpt responses HTTP 400; request=completion; could not read response body"
+    );
+    assert_eq!(server.count(), 1);
+}
+
+#[tokio::test]
+async fn only_classified_http_error_metadata_reaches_the_observer() {
+    #[derive(Default)]
+    struct Seen(std::sync::Mutex<Vec<HttpFailure>>);
+    impl Observer for Seen {
+        fn http_failure(&self, failure: HttpFailure) {
+            self.0.lock().unwrap().push(failure);
+        }
+    }
+    let seen = Seen::default();
+    let body = r#"{"error":{"code":"model_not_found","param":"foreign_identifier","message":"private fixture"}}"#;
+    let server = testserver::spawn(move |_| testserver::status_response(400, body)).await;
+    let client = trusted_test_client(&server.url, static_tokens("token"), "acct-1");
+    let result = client
+        .complete_observed(
+            &model_request(),
+            &mut |_| {},
+            &CancellationToken::new(),
+            &seen,
+        )
+        .await;
+    assert!(result.result.is_err());
+    assert_eq!(
+        *seen.0.lock().unwrap(),
+        [HttpFailure {
+            status: 400,
+            body: HttpErrorBody::Classified,
+            error_type: None,
+            code: Some("model_not_found"),
+            param: None,
+            remote_compaction: false,
+        }]
+    );
 }
 
 /// After a retried attempt the request may have run, so a later definitive
@@ -136,7 +190,7 @@ async fn a_failure_after_a_retry_reports_an_unknown_effect() {
     let (settlement, events) = complete(&client, &Request::default()).await;
     assert_eq!(
         settlement.result.unwrap_err().to_string(),
-        "chatgpt responses HTTP 400"
+        "chatgpt responses HTTP 400; request=completion; empty response body"
     );
     assert_eq!(settlement.attempts, 2);
     assert_eq!(

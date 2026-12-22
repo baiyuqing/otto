@@ -145,6 +145,32 @@ pub struct ToolResultUsage {
     pub repeated_text_bytes: usize,
 }
 
+/// What the transport could safely extract from a non-success HTTP response.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum HttpErrorBody {
+    Classified,
+    UnclassifiedJson,
+    Empty,
+    InvalidJson,
+    TooLarge,
+    Unreadable,
+    Unavailable,
+}
+
+/// No raw headers or body text. Error types, codes and parameter names must
+/// be local allowlist constants, never strings copied from the provider response.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+pub struct HttpFailure {
+    pub status: u16,
+    pub body: HttpErrorBody,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub error_type: Option<&'static str>,
+    pub code: Option<&'static str>,
+    pub param: Option<&'static str>,
+    pub remote_compaction: bool,
+}
+
 /// All arguments are typed metadata. HTTP adapters may report headers and byte
 /// arrival without changing model-visible stream events.
 pub trait Observer: Send + Sync {
@@ -152,6 +178,7 @@ pub trait Observer: Send + Sync {
         None
     }
     fn activity(&self, _phase: Phase, _bytes: usize, _http_status: Option<u16>) {}
+    fn http_failure(&self, _failure: HttpFailure) {}
     fn retry(&self, _attempt: u32, _delay_ms: u64, _reason: RetryReason) {}
     fn tool_result_usage(&self, _usage: &[ToolResultUsage]) {}
     fn finish(&self, _finish: Finish) {}

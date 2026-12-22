@@ -66,7 +66,7 @@ async fn policy_capacity_http_error_is_typed_fixed_and_not_retried() {
 }
 
 #[tokio::test]
-async fn compaction_http_400_reports_only_allowlisted_details_without_retry() {
+async fn http_400_reports_safe_details_for_completions_and_compaction_without_retry() {
     let fixtures = [
         (
             true,
@@ -81,36 +81,53 @@ async fn compaction_http_400_reports_only_allowlisted_details_without_retry() {
         (
             true,
             r#"{"error":{"code":"synthetic_private_identifier","param":"synthetic_private_identifier"}}"#,
-            "",
+            "; no recognized error details in JSON",
         ),
         (
             true,
             r#"{"error":{"param":"input[42].type"}}"#,
-            "; param=input[].type",
+            "; param=input[].type; no recognized error code",
         ),
         (
             true,
             r#"{"error":{"param":"input[synthetic_private_identifier].type"}}"#,
-            "",
+            "; no recognized error details in JSON",
         ),
-        (true, "non-JSON body", ""),
+        (true, "non-JSON body", "; response body is not valid JSON"),
         (
             false,
-            r#"{"error":{"code":"unsupported_value","param":"compaction_trigger"}}"#,
-            "",
+            r#"{"error":{"code":"model_not_found","param":"model","message":"synthetic private payload"}}"#,
+            "; code=model_not_found; param=model",
         ),
+        (
+            false,
+            r#"{"detail":{"code":"model_not_supported"}}"#,
+            "; code=model_not_supported",
+        ),
+        (
+            false,
+            r#"{"detail":"synthetic private payload"}"#,
+            "; no recognized error details in JSON",
+        ),
+        (false, "", "; empty response body"),
     ];
     for (compact, body, suffix) in fixtures {
         let server = testserver::spawn(move |_| testserver::status_response(400, body)).await;
         let client = trusted_test_client(&server.url, static_tokens("token"), "acct-1");
         let request = Request {
+            model: "example-model".into(),
             request_remote_compaction: compact,
             ..Request::default()
         };
         let (settlement, events) = complete(&client, &request).await;
+        let kind = if compact {
+            "remote compaction"
+        } else {
+            "completion"
+        };
         assert_eq!(
             settlement.result.unwrap_err().to_string(),
-            format!("chatgpt responses HTTP 400{suffix}")
+            format!("chatgpt responses HTTP 400; model=example-model; request={kind}{suffix}")
         );
         assert_eq!(settlement.attempts, 1);
         assert_eq!(server.count(), 1);

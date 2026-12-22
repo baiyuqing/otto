@@ -1,6 +1,6 @@
 //! Content-free, operation-correlated provider request diagnostics.
 use super::*;
-use otto_core::diagnostics::{PrefixSink, PromptPrefix, ToolResultUsage};
+use otto_core::diagnostics::{HttpFailure, PrefixSink, PromptPrefix, ToolResultUsage};
 
 impl PrefixSink for Span {
     fn observe_prefix(&self, prefix: PromptPrefix) {
@@ -14,6 +14,28 @@ impl PrefixSink for Span {
 impl Observer for Span {
     fn prefix_sink(&self) -> Option<&dyn otto_core::diagnostics::PrefixSink> {
         Some(self)
+    }
+    fn http_failure(&self, failure: HttpFailure) {
+        let p = self
+            .progress
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        if p.finished {
+            return;
+        }
+        self.log.write(json!({
+            "schema_version": 1,
+            "event": "provider_http_failure",
+            "session_id": self.session,
+            "task_id": self.task,
+            "operation_id": self.operation,
+            "span_id": self.id,
+            "kind": self.kind,
+            "provider": self.provider,
+            "model": self.model,
+            "attempt": p.attempt,
+            "http_failure": failure,
+        }));
     }
     fn tool_result_usage(&self, usage: &[ToolResultUsage]) {
         self.log.write(json!({
@@ -38,7 +60,10 @@ impl Observer for Span {
         p.last_activity_ms = self.elapsed();
         let immediate = match phase {
             Phase::Sending => {
-                p.attempt = p.next_attempt.take().unwrap_or(1);
+                p.attempt = p
+                    .next_attempt
+                    .take()
+                    .unwrap_or_else(|| p.attempt.saturating_add(1));
                 p.http_status = None;
                 p.retry_delay_ms = None;
                 true

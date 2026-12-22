@@ -93,14 +93,35 @@ checkpoint for a typed context overflow. If still failing:
 See [context compaction](sessions.md#context-compaction); compaction does
 not erase the append-only session history.
 
-### ChatGPT remote compaction returns HTTP 400
+### Claude returns an HTTP error
 
-If the backend returns a recognized error code or parameter name, Otto adds it
-next to HTTP 400 (for example, `code=unsupported_value; param=compaction_trigger`).
-It does not display the backend's free-form message or raw response. A bare
-400 does not identify the cause and does not prove that the context is too long
-or that the model lacks compaction support. The failed request does not save a
-new checkpoint or automatically fall back to a different compaction method.
+For Claude model requests, Otto shows the HTTP status, model when safe to
+show, and any recognized error type or code (for example,
+`type=rate_limit_error; code=enforced_spend_limit_reached`). If there are no
+recognized fields, Otto says whether the body was empty, invalid JSON,
+unrecognized JSON, unreadable, unavailable, or over the 32 KiB limit.
+The model list uses the same safe summary. Otto does not display raw bodies,
+free-form messages or response headers. HTTP errors are separate from errors
+sent after a stream starts. Retry and context-overflow recovery are unchanged.
+
+For model requests, see the `provider_http_failure` event in the
+[local diagnostics](observability.md#logs-metrics-and-request-correlation) to trace each attempt.
+
+### ChatGPT returns HTTP 400 or another HTTP error
+
+For ordinary requests and remote compaction, Otto shows the HTTP status,
+model when safe to display, request type, and any recognized backend error
+code or parameter name (for example, `code=model_not_found; param=model`).
+If the body yields no recognized details, Otto reports whether it was empty,
+invalid JSON, unrecognized JSON, unreadable, or over the 64 KiB limit. It does
+not display the backend's free-form message or raw body. HTTP 400 alone does
+not identify the cause; even `model_not_found` does not distinguish an unknown
+model from a model unavailable to the account.
+
+Look for the `provider_http_failure` event in the [local diagnostics](observability.md#logs-metrics-and-request-correlation)
+to match those fields to an operation and attempt. HTTP 401 retains separate
+sign-in recovery and reporting. A failed remote compaction does not save a new
+checkpoint or fall back to another compaction method.
 
 ### A session disappeared from `/resume` or `--continue`
 

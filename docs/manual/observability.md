@@ -35,6 +35,13 @@ HTTP headers/status, received body bytes, decoded model output and retry waits.
 inferred network idleness. These are observed stages, not proof of a remote
 server's internal state or a tool subprocess's liveness.
 
+`provider_http_failure` records HTTP failures from ChatGPT and Claude model
+requests with the originating `operation_id`, attempt, model, request type,
+HTTP status, error-body classification and any allowlisted error type, code
+or parameter. It records no raw body or headers. ChatGPT HTTP 401 follows the
+separate authorization recovery path and is visible as an HTTP status in the
+activity record.
+
 `finish` preserves the typed outcome, attempt count, safe error class and any
 provider-reported token usage. Missing usage is unknown, not zero; an explicit
 all-zero usage remains present. Input tokens include cached input tokens.

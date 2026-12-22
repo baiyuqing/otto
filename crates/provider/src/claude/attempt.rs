@@ -4,30 +4,18 @@ use super::*;
 
 impl Client {
     /// One request/response round trip, including reading the whole stream.
+    /// Connection failures can be retried without a known dispatch; transport
+    /// interruptions after dispatch may repeat work.
     pub(super) async fn attempt(
         &self,
         ready: &Ready,
+        model: &str,
         payload: &[u8],
         emit: StreamSink<'_>,
         control: &dyn OperationControl,
         observer: &dyn otto_core::diagnostics::Observer,
     ) -> Result<Response, AttemptError> {
         check_running(control).map_err(AttemptError::Sent)?;
-        self.attempt_sent(ready, payload, emit, control, observer)
-            .await
-    }
-
-    /// [`Self::attempt`] after the stop check: a connection that could not
-    /// be established is [`AttemptError::NotSent`], and a transport failure
-    /// after dispatch is [`AttemptError::Interrupted`].
-    async fn attempt_sent(
-        &self,
-        ready: &Ready,
-        payload: &[u8],
-        emit: StreamSink<'_>,
-        control: &dyn OperationControl,
-        observer: &dyn otto_core::diagnostics::Observer,
-    ) -> Result<Response, AttemptError> {
         observer.activity(otto_core::diagnostics::Phase::Sending, 0, None);
         let send = ready
             .http
@@ -63,7 +51,8 @@ impl Client {
                 });
             }
         };
-        self.read_response(response, emit, control, observer).await
+        self.read_response(response, model, emit, control, observer)
+            .await
     }
 
     /// Reads a sent request's response: an error status, or the whole stream.
@@ -81,6 +70,7 @@ impl Client {
     async fn read_response(
         &self,
         response: reqwest::Response,
+        model: &str,
         emit: StreamSink<'_>,
         control: &dyn OperationControl,
         observer: &dyn otto_core::diagnostics::Observer,
@@ -97,8 +87,8 @@ impl Client {
                 .get(reqwest::header::RETRY_AFTER)
                 .and_then(|value| value.to_str().ok())
                 .and_then(crate::retry::parse_retry_after_seconds);
-            let (error, _names_cache_key) = self
-                .error_response(status.as_u16(), response, control)
+            let error = self
+                .error_response(status.as_u16(), response, model, control, observer)
                 .await;
             let reason = match status.as_u16() {
                 429 => Some("HTTP 429"),
@@ -200,40 +190,30 @@ impl Client {
         }
     }
 
-    /// Turns a non-2xx response into a failure, reading a bounded prefix of
-    /// the body so a hostile endpoint cannot stream an unbounded error. The
-    /// flag is true for an HTTP 400 or 422 whose redacted body names
-    /// `prompt_cache_key`; it is checked before overflow classification.
+    /// Publish only safe metadata, even when the error triggers overflow recovery.
     async fn error_response(
         &self,
         status: u16,
         response: reqwest::Response,
+        model: &str,
         control: &dyn OperationControl,
-    ) -> (ProviderError, bool) {
-        let body = match read_error_body(response, control).await {
-            ErrorBody::Stopped(_) => {
-                return (
-                    ProviderError::Other(format!("Claude HTTP {status} (error body unavailable)")),
-                    false,
-                );
-            }
-            ErrorBody::Unreadable => {
-                return (
-                    ProviderError::Other(format!("Claude HTTP {status} (error body unreadable)")),
-                    false,
-                );
-            }
-            ErrorBody::Body(body) => body,
-        };
-        let safe = self.redact(&body);
-        let text = String::from_utf8_lossy(&safe);
-        if let Some(overflow) = classify_overflow(status, &safe) {
-            return (ProviderError::Overflow(overflow), false);
+        observer: &dyn otto_core::diagnostics::Observer,
+    ) -> ProviderError {
+        let body = read_error_body(response, control).await;
+        let failure = http_error::classify(status, body.bytes());
+        observer.http_failure(failure);
+        if let ErrorBody::Body(body) = body
+            && let Some(overflow) = classify_overflow(status, &self.redact(&body))
+        {
+            return ProviderError::Overflow(overflow);
         }
-        (
-            ProviderError::Other(format!("Claude HTTP {status}: {}", text.trim())),
-            false,
-        )
+        ProviderError::Other(crate::http_error::describe(
+            "Claude",
+            "completion",
+            model,
+            MAX_ERROR_BODY,
+            failure,
+        ))
     }
 
     /// Redacts the API key from text that is about to leave the module.

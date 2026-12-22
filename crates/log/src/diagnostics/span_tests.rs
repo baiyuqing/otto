@@ -3,7 +3,7 @@
 //! prompt-prefix records, send attempts and retries, the goal-stop record and
 //! the final `process_stopped` record.
 use super::*;
-use otto_core::diagnostics::{PrefixChange, PromptPrefix};
+use otto_core::diagnostics::{HttpErrorBody, HttpFailure, PrefixChange, PromptPrefix};
 
 fn rows(home: &Path) -> Vec<Value> {
     let mut rows = Vec::new();
@@ -199,6 +199,46 @@ fn a_span_is_a_prefix_sink_that_writes_prompt_prefix_records() {
             "matching_input_bytes": 120, "input_items": 4})
     );
     drop(observer);
+}
+
+#[test]
+fn http_failure_is_correlated_with_the_operation_and_attempt() {
+    let home = tempfile::tempdir().unwrap();
+    let log = Log::open(home.path(), "test").unwrap();
+    let scope = log.scope("session-a", "task-1", Redactor::new(&[]));
+    let observer = scope.start(Kind::Provider, "op_http", None, "chatgpt", "example-model");
+    observer.activity(Phase::Sending, 0, None);
+    observer.activity(Phase::Headers, 0, Some(401));
+    // The authorization refresh path re-sends without emitting a retry event.
+    observer.activity(Phase::Sending, 0, None);
+    observer.activity(Phase::Headers, 0, Some(400));
+    observer.http_failure(HttpFailure {
+        status: 400,
+        body: HttpErrorBody::Classified,
+        error_type: None,
+        code: Some("model_not_found"),
+        param: Some("model"),
+        remote_compaction: false,
+    });
+
+    let rows = operation_rows(home.path(), "op_http");
+    let row = rows
+        .iter()
+        .find(|row| row["event"] == "provider_http_failure")
+        .unwrap();
+    assert_eq!(row["session_id"], "session-a");
+    assert_eq!(row["span_id"], rows[0]["span_id"]);
+    assert_eq!(row["task_id"], "task-1");
+    assert_eq!(row["provider"], "chatgpt");
+    assert_eq!(row["model"], "example-model");
+    assert_eq!(row["attempt"], 2);
+    assert_eq!(
+        row["http_failure"],
+        json!({
+            "status": 400, "body": "classified", "code": "model_not_found", "param": "model",
+            "remote_compaction": false,
+        })
+    );
 }
 
 /// Each `Sending` writes an `activity` record with the attempt number (1, or

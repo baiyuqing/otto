@@ -44,6 +44,7 @@ use otto_core::provider::{
 };
 
 mod attempt;
+mod http_error;
 mod models;
 #[cfg(test)]
 use models::{MAX_MODEL_PAGES, MAX_MODELS_BODY};
@@ -330,7 +331,7 @@ impl Provider for Client {
                 // `dispatched` records whether a retry could repeat provider work,
                 // which the settlement must keep as unknown effect certainty.
                 let (error, reason, dispatched, retry_after, completed_response) = match self
-                    .attempt(ready, &payload, &mut *emit, control, observer)
+                    .attempt(ready, &wire.model, &payload, &mut *emit, control, observer)
                     .await
                 {
                     Ok(response) => break Ok(response),
@@ -460,25 +461,46 @@ impl RequestSizer for Client {
     }
 }
 
-/// The outcome of reading a bounded prefix of an error body.
+/// The outcome of reading a bounded error body.
 enum ErrorBody {
     Stopped(ProviderError),
     Unreadable,
+    TooLarge,
     Body(Vec<u8>),
 }
 
-/// Reads at most [`MAX_ERROR_BODY`] bytes of an error response.
-///
-/// Reading stops as soon as the bound is passed, so the rest of the body is
-/// never buffered. The result is truncated to exactly the bound.
+impl ErrorBody {
+    fn bytes(&self) -> Result<&[u8], otto_core::diagnostics::HttpErrorBody> {
+        use otto_core::diagnostics::HttpErrorBody;
+        match self {
+            Self::Body(body) => Ok(body),
+            Self::TooLarge => Err(HttpErrorBody::TooLarge),
+            Self::Unreadable => Err(HttpErrorBody::Unreadable),
+            Self::Stopped(_) => Err(HttpErrorBody::Unavailable),
+        }
+    }
+}
+
+/// Never interpret a truncated body as a complete response.
 async fn read_error_body(response: reqwest::Response, control: &dyn OperationControl) -> ErrorBody {
+    if response
+        .content_length()
+        .is_some_and(|len| len > MAX_ERROR_BODY as u64)
+    {
+        return ErrorBody::TooLarge;
+    }
     let mut stream = Box::pin(response.bytes_stream());
     let mut body: Vec<u8> = Vec::new();
-    while body.len() <= MAX_ERROR_BODY {
+    loop {
         match await_control(control, stream.try_next()).await {
             Err(error) => return ErrorBody::Stopped(error),
-            Ok(Ok(Some(chunk))) => body.extend_from_slice(&chunk),
-            Ok(Ok(None)) => break,
+            Ok(Ok(Some(chunk))) => {
+                if body.len().saturating_add(chunk.len()) > MAX_ERROR_BODY {
+                    return ErrorBody::TooLarge;
+                }
+                body.extend_from_slice(&chunk);
+            }
+            Ok(Ok(None)) => return ErrorBody::Body(body),
             Ok(Err(_)) => {
                 if let Err(error) = check_running(control) {
                     return ErrorBody::Stopped(error);
@@ -487,8 +509,6 @@ async fn read_error_body(response: reqwest::Response, control: &dyn OperationCon
             }
         }
     }
-    body.truncate(MAX_ERROR_BODY);
-    ErrorBody::Body(body)
 }
 
 /// Races a model-list await against its legacy per-call cancellation token.

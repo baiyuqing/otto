@@ -134,10 +134,14 @@ impl Client {
         }
         if !(200..300).contains(&status) {
             let retry = transient_http_retry(status, response.headers());
-            let details = match read_http_error(response, control).await {
+            let details = match http_error::read(response, control).await {
                 Ok(details) => details,
                 Err(error) => return chatgpt_failure(error, 1, EffectCertainty::Unknown, control),
             };
+            let failure = details.failure(request, status);
+            if status >= 400 {
+                observer.http_failure(failure);
+            }
             if details.policy_capacity {
                 return ProviderSettlement::failed(
                     ProviderError::PolicyCapacityUnavailable,
@@ -151,19 +155,19 @@ impl Client {
                 let _guard = self.catalog_cache_lock.lock().await;
                 super::super::catalog_cache::invalidate(path);
             }
+            let message = if status >= 400 {
+                http_error::describe(failure, &redactor.redact_string(&request.model))
+            } else {
+                format!("chatgpt responses HTTP {status}")
+            };
             if let Some(retry) = retry {
                 *retry_reason = Some(retry);
                 return ProviderSettlement::failed(
-                    ProviderError::Other(format!("chatgpt responses HTTP {status}")),
+                    ProviderError::Other(message),
                     1,
                     EffectCertainty::Unknown,
                 );
             }
-            let message = if status == 400 && request.request_remote_compaction {
-                details.compaction_bad_request()
-            } else {
-                format!("chatgpt responses HTTP {status}")
-            };
             return ProviderSettlement::failed(
                 ProviderError::Other(message),
                 1,

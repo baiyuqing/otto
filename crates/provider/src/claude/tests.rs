@@ -1,4 +1,5 @@
 mod cache_usage_tests;
+mod http_error_tests;
 mod model_budget_tests;
 mod models_tests;
 mod recovery_tests;

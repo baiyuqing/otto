@@ -494,3 +494,26 @@ fn an_unreadable_config_is_not_treated_as_missing() {
         "load config: configuration is invalid or unavailable"
     );
 }
+
+#[tokio::test]
+async fn login_finds_a_plugin_server_by_its_logical_name_only() {
+    let fixture = otto_plugin::plugin_package::Fixture::new();
+    let package = fixture.package("example");
+    fixture.mcp(
+        &package,
+        serde_json::json!({"tools": {"type": "stdio", "command": "sh"}}),
+    );
+    fixture.install(&package);
+    let lookup = fixture.env();
+
+    let (code, _, stderr) = mcp(&["login", "example:tools"], &lookup).await;
+    assert_eq!(code, 1);
+    assert!(stderr.contains("is a stdio server"), "{stderr}");
+
+    let (code, _, stderr) = mcp(&["login", "example:other"], &lookup).await;
+    assert_eq!(code, 1);
+    assert!(
+        stderr.contains("unknown MCP server: example:other"),
+        "{stderr}"
+    );
+}

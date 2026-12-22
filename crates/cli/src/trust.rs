@@ -365,4 +365,80 @@ mod tests {
         assert_eq!(String::from_utf8_lossy(&stdout), format!("{USAGE}\n"));
         assert!(stderr.is_empty());
     }
+
+    #[test]
+    fn executables_grant_and_revoke_update_the_trust_records() {
+        let home = TempDir::new().expect("home");
+        let dir = TempDir::new().expect("dir");
+        let dir_arg = dir.path().to_string_lossy().into_owned();
+        let config = home.path().join(".config/otto/config.toml");
+
+        let (code, stdout, stderr) = run_cli(home.path(), &["--executables", &dir_arg]);
+        assert_eq!(code, 0, "{stderr}");
+        assert!(
+            stdout.contains("Project executable trust granted."),
+            "{stdout}"
+        );
+        assert!(stdout.contains("Trusted "), "{stdout}");
+        let trusted = std::fs::read_to_string(&config).expect("config");
+
+        let (code, stdout, stderr) = run_cli(home.path(), &["--revoke-executables", &dir_arg]);
+        assert_eq!(code, 0, "{stderr}");
+        assert_eq!(stdout, "Project executable trust revoked.\n");
+        assert_eq!(std::fs::read_to_string(&config).expect("config"), trusted);
+    }
+
+    #[test]
+    fn executables_and_revoke_executables_are_mutually_exclusive() {
+        let home = TempDir::new().expect("home");
+        let dir = TempDir::new().expect("dir");
+        let (code, stdout, stderr) = run_cli(
+            home.path(),
+            &[
+                "--executables",
+                "--revoke-executables",
+                &dir.path().to_string_lossy(),
+            ],
+        );
+        assert_eq!(code, 1);
+        assert_eq!(stdout, "");
+        assert!(stderr.contains(USAGE), "{stderr}");
+    }
+
+    #[test]
+    fn config_flag_selects_the_file_before_or_after_the_directory() {
+        let home = TempDir::new().expect("home");
+        let dir = TempDir::new().expect("dir");
+        let dir_arg = dir.path().to_string_lossy().into_owned();
+        let default_config = home.path().join(".config/otto/config.toml");
+        let path = |name: &str| home.path().join(name).to_string_lossy().into_owned();
+        let (before, after, inline) = (path("a.toml"), path("b.toml"), path("c.toml"));
+        let inline_flag = format!("--config={inline}");
+        for (args, config) in [
+            (vec!["--config", &before, &dir_arg], &before),
+            (vec![dir_arg.as_str(), "--config", &after], &after),
+            (vec![inline_flag.as_str(), &dir_arg], &inline),
+        ] {
+            let (code, _, stderr) = run_cli(home.path(), &args);
+            assert_eq!(code, 0, "{args:?}: {stderr}");
+            let text = std::fs::read_to_string(config).expect("selected config");
+            assert!(text.contains("trust_level = \"trusted\""), "{text}");
+        }
+        assert!(!default_config.exists());
+
+        let (code, _, stderr) = run_cli(home.path(), &[&dir_arg, "--config"]);
+        assert_eq!(code, 1);
+        assert!(stderr.contains(USAGE), "{stderr}");
+    }
+
+    #[test]
+    fn an_unreadable_configuration_is_reported_as_a_read_error() {
+        let home = TempDir::new().expect("home");
+        let dir = TempDir::new().expect("dir");
+        // Reading a directory fails with an error other than `NotFound`.
+        assert_eq!(
+            trust_directory(home.path(), dir.path()),
+            Err("cannot read configuration".to_string())
+        );
+    }
 }

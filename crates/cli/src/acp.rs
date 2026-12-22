@@ -96,3 +96,54 @@ pub async fn run(
     }
     0
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::terminate::Action;
+    use otto_assembly::sandbox_runtime::{OpenOptions, open_sandbox_runtime};
+
+    #[test]
+    fn fail_writes_the_message_and_returns_one() {
+        let mut stderr = Vec::new();
+        assert_eq!(fail(&mut stderr, "acp: closed"), 1);
+        assert_eq!(stderr, b"otto: acp: closed\n");
+    }
+
+    #[tokio::test]
+    async fn end_of_input_cancels_the_process_token_and_exits_zero() {
+        let workspace = tempfile::tempdir().expect("workspace");
+        let sessions = tempfile::tempdir().expect("sessions");
+        let workspace_path = workspace.path().canonicalize().expect("canonical");
+        let builder = otto_assembly::fixtures::builder(&workspace_path, sessions.path());
+        let runtime = otto_assembly::fixtures::initial_runtime(&builder);
+        // Opening with a cancelled token yields an unavailable runtime and
+        // starts no process.
+        let cancelled = CancellationToken::new();
+        cancelled.cancel();
+        let sandbox = open_sandbox_runtime(&OpenOptions::default(), &cancelled).await;
+        let terminate = Terminate::new();
+        let cancel = CancellationToken::new();
+        let mut stdout = Vec::new();
+        let mut stderr = Vec::new();
+        let code = run(
+            AcpOptions {
+                builder: Arc::new(builder),
+                runtime,
+                workspace: workspace_path,
+                control: SandboxSwitch::new(sandbox),
+                reloader: None,
+                terminate: &terminate,
+            },
+            Box::new(std::io::Cursor::new(Vec::new())),
+            &mut stdout,
+            &mut stderr,
+            &cancel,
+        )
+        .await;
+        assert_eq!(code, 0, "{}", String::from_utf8_lossy(&stderr));
+        assert!(stderr.is_empty());
+        assert!(cancel.is_cancelled());
+        assert_eq!(terminate.on_signal(false), Action::Cancel);
+    }
+}

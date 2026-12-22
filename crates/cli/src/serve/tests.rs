@@ -1,4 +1,5 @@
 use super::*;
+mod delivery_lifecycle;
 mod delivery_manager;
 mod delivery_run;
 mod persisted_workspaces;

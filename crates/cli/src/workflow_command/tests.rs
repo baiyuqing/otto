@@ -129,8 +129,7 @@ fn a_definition_file_is_limited_to_the_maximum_document_size() {
         let source = Source::File(path.to_string_lossy().into_owned());
         // A document that holds only a comment is refused by the parser.
         let (code, message) = load(workspace.path().to_str().unwrap(), &source)
-            .err()
-            .expect("an empty definition is invalid");
+            .expect_err("an empty definition is invalid");
         assert_eq!(code, 1);
         assert_eq!(
             message.contains("definition is too large"),

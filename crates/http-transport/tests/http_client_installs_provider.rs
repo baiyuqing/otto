@@ -38,5 +38,10 @@ fn http_client_installs_ring_as_the_process_default() {
 
     let installed =
         CryptoProvider::get_default().expect("http_client installs a process default provider");
-    assert_eq!(algorithms(installed), algorithms(&ring::default_provider()));
+    #[expect(
+        deprecated,
+        reason = "verify the workspace's explicit ring provider choice"
+    )]
+    let expected = ring::default_provider();
+    assert_eq!(algorithms(installed), algorithms(&expected));
 }

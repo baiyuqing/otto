@@ -20,6 +20,10 @@ pub fn install() -> Arc<CryptoProvider> {
     // `install_default` returns `Err` with the rejected provider when another
     // thread installed one between the check above and this call; the process
     // default is then that other provider, so it is read back in both cases.
+    #[expect(
+        deprecated,
+        reason = "the workspace deliberately uses ring without post-quantum key exchange"
+    )]
     let _ = ring::default_provider().install_default();
     Arc::clone(
         CryptoProvider::get_default().expect("a provider is installed above or by another thread"),

@@ -6,6 +6,8 @@ See the [user manual](docs/user-manual.md) for current behavior and the
 
 ## Unreleased
 
+- Source and Docker builds now use Rust 1.101.0.
+
 - ChatGPT and Claude HTTP failures now show recognized backend error fields or explain
   why the response yielded no details. Local diagnostics link those safe
   fields to the request attempt without recording the raw response.

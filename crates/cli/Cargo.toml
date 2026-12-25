@@ -84,4 +84,4 @@ nix = { workspace = true, features = ["term"] }
 tokio = { workspace = true, features = ["test-util", "net"] }
 reqwest.workspace = true
 # Self-signed certificates for the `otto serve --listen` TLS tests.
-rcgen = { version = "=0.14.10", default-features = false, features = ["ring", "pem"] }
+rcgen = { version = "=0.14.12", default-features = false, features = ["ring", "pem"] }

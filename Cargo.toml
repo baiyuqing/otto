@@ -68,22 +68,22 @@ all = { level = "warn", priority = -1 }
 # feature is required by name.
 [workspace.dependencies]
 async-trait = "=0.1.92"
-chrono = { version = "=0.4.45", default-features = false, features = ["alloc", "serde"] }
-serde = { version = "=1.0.229", default-features = false, features = ["derive", "std"] }
-serde_json = { version = "=1.0.154", default-features = false, features = ["std", "raw_value"] }
-thiserror = "=2.0.21"
-tokio = { version = "=1.54.1", default-features = false }
+chrono = { version = "=0.4.46", default-features = false, features = ["alloc", "serde"] }
+serde = { version = "=1.0.230", default-features = false, features = ["derive", "std"] }
+serde_json = { version = "=1.0.157", default-features = false, features = ["std", "raw_value"] }
+thiserror = "=2.0.24"
+tokio = { version = "=1.55.0", default-features = false }
 tokio-util = { version = "=0.7.20", default-features = false }
 regex = "=1.13.2"
 # YAML parsing for workflow definitions (serde_yaml is unmaintained).
 serde_norway = "=0.9.42"
 # Substring search for the egress secret scan.
-memchr = { version = "=2.8.3", default-features = false, features = ["std"] }
+memchr = { version = "=2.8.4", default-features = false, features = ["std"] }
 # Native-only. macOS has no safe-wrapper crate for renamex_np(RENAME_EXCL),
 # openat/mkdirat/fstatat with O_NOFOLLOW, so the store calls them through libc.
-libc = "=0.2.191"
+libc = "=0.2.192"
 # SHA-256 for the workspace directory key. No hash lives in std.
-sha2 = { version = "=0.11.2", default-features = false }
+sha2 = { version = "=0.11.3", default-features = false }
 # Draft session storage only; RustCrypto KDF and AEAD. No production entry
 # point enables the draft.
 argon2 = { version = "=0.6.0", default-features = false, features = ["zeroize"] }
@@ -94,7 +94,7 @@ hkdf = { version = "=0.13.0", default-features = false }
 getrandom = { version = "=0.3.4", default-features = false }
 # Lowercase hex encoding of digests and random identifiers.
 hex = { version = "=0.4.3", default-features = false, features = ["alloc"] }
-zeroize = { version = "=1.9.1", default-features = false, features = ["alloc"] }
+zeroize = { version = "=1.9.2", default-features = false, features = ["alloc"] }
 # base64url for the OAuth PKCE challenge, the state parameter and the JWT
 # payload in `otto_auth`. Already in the lock file as a transitive dependency.
 base64 = { version = "=0.23.1", default-features = false, features = ["std"] }
@@ -115,7 +115,7 @@ reqwest = { version = "=0.13.5", default-features = false, features = ["rustls-n
 futures-util = { version = "=0.3.34", default-features = false }
 # otto-config only parses TOML (config loading is resolution-only there); the
 # native crate adds "display" for Save's serialization.
-toml = { version = "=1.2.1", default-features = false, features = ["parse", "serde", "std"] }
+toml = { version = "=1.2.3", default-features = false, features = ["parse", "serde", "std"] }
 # Native-only HTML to Markdown conversion for the `web_fetch` tool.
 htmd = "=0.6.1"
 # Native-only legacy charset decoding (GBK, Shift_JIS, windows-1252) for fetched pages.

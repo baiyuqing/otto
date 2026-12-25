@@ -11,7 +11,7 @@ workspace = true
 [dependencies]
 # Static shell analysis for approval rules and review facts (`shell`).
 # C grammar, compiled by the build script.
-tree-sitter = "=0.27.1"
+tree-sitter = "=0.27.3"
 tree-sitter-bash = "=0.25.1"
 otto-config.workspace = true
 otto-config-store.workspace = true

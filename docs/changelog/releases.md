@@ -2,6 +2,28 @@
 
 [Changelog](../../CHANGELOG.md)
 
+## 0.5.1 - 2026-12-25
+
+### Before upgrading
+
+- Stop and upgrade all instances sharing a session directory before restarting.
+  Do not reopen it with older versions. Local sessions, including archives,
+  expire after seven days of inactivity across the session family.
+- Remove `[agent].max_turns` and the `[web]` table from configuration files.
+  Otto now rejects these unused settings. See [limits](../manual/limits.md)
+  for the new per-turn budgets.
+- Review saved Claude `thinking` levels. They now take effect and can change
+  token usage or cause a request to fail if the model rejects the level.
+- The `otto::embed` API was removed. See the [November 9 notes](2026-11-09.md)
+  for integration changes.
+
+### Highlights
+
+- Agents can recall earlier messages on the current branch after compaction.
+- The TUI supports filtering models by multiple words, opening links and
+  copying popup text. ChatGPT and Claude errors include more diagnostic detail.
+- Cancelling sandboxed commands no longer leaves the TUI or REPL hanging on exit.
+
 ## 0.5.0 - 2026-11-07
 
 ### Added

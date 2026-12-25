@@ -117,6 +117,7 @@ fn release_version_is_consistent_across_files() {
         "otto-plugin",
         "otto-delivery",
         "otto-schedule",
+        "otto-workflow",
         "otto-subagent",
         "otto-fs",
         "otto-process",

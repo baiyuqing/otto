@@ -69,7 +69,7 @@ export const FILES = [
     (t, v) => rewriteLock(t, [
       'otto-assembly', 'otto-controller', 'otto-core', 'otto-agent', 'otto-context-estimate', 'otto-compaction',
       'otto-config', 'otto-config-store', 'otto-deadline', 'otto-approval', 'otto-tool', 'otto-mcp', 'otto-delivery', 'otto-subagent',
-      'otto-skill', 'otto-memory', 'otto-plugin', 'otto-schedule',
+      'otto-skill', 'otto-memory', 'otto-plugin', 'otto-schedule', 'otto-workflow',
       'otto-file-tools', 'otto-shell-tool', 'otto-web-tools', 'otto-session-tools', 'otto-model-tools',
       'otto-fs', 'otto-process', 'otto-random', 'otto-workspace', 'otto-redact', 'otto-model-catalog', 'otto-turn-limits', 'otto-transcript', 'otto-events', 'otto-transcript-view', 'otto-sandbox',
       'otto-auth', 'otto-provider', 'otto-http-transport', 'otto-log', 'otto-herdr', 'otto-storage', 'otto-usage', 'otto-faults', 'otto-session',

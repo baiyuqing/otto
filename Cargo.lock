@@ -1948,7 +1948,7 @@ checksum = "7e036b411754132fd6b74e94b74e9a13c5cf606fa93d1885c35860d3060820b1"
 
 [[package]]
 name = "otto-acp"
-version = "0.5.0"
+version = "0.5.1"
 dependencies = [
  "agent-client-protocol-schema",
  "async-trait",
@@ -1982,7 +1982,7 @@ dependencies = [
 
 [[package]]
 name = "otto-agent"
-version = "0.5.0"
+version = "0.5.1"
 dependencies = [
  "async-trait",
  "chrono",
@@ -2003,7 +2003,7 @@ dependencies = [
 
 [[package]]
 name = "otto-approval"
-version = "0.5.0"
+version = "0.5.1"
 dependencies = [
  "async-trait",
  "chrono",
@@ -2029,7 +2029,7 @@ dependencies = [
 
 [[package]]
 name = "otto-assembly"
-version = "0.5.0"
+version = "0.5.1"
 dependencies = [
  "async-trait",
  "chrono",
@@ -2087,7 +2087,7 @@ dependencies = [
 
 [[package]]
 name = "otto-auth"
-version = "0.5.0"
+version = "0.5.1"
 dependencies = [
  "base64",
  "chrono",
@@ -2109,7 +2109,7 @@ dependencies = [
 
 [[package]]
 name = "otto-cli"
-version = "0.5.0"
+version = "0.5.1"
 dependencies = [
  "async-trait",
  "base64",
@@ -2163,7 +2163,7 @@ dependencies = [
 
 [[package]]
 name = "otto-compaction"
-version = "0.5.0"
+version = "0.5.1"
 dependencies = [
  "chrono",
  "otto-context-estimate",
@@ -2176,7 +2176,7 @@ dependencies = [
 
 [[package]]
 name = "otto-config"
-version = "0.5.0"
+version = "0.5.1"
 dependencies = [
  "otto-core",
  "otto-model-catalog",
@@ -2191,7 +2191,7 @@ dependencies = [
 
 [[package]]
 name = "otto-config-store"
-version = "0.5.0"
+version = "0.5.1"
 dependencies = [
  "chrono",
  "hex",
@@ -2212,7 +2212,7 @@ dependencies = [
 
 [[package]]
 name = "otto-context-estimate"
-version = "0.5.0"
+version = "0.5.1"
 dependencies = [
  "otto-core",
  "otto-transcript",
@@ -2221,7 +2221,7 @@ dependencies = [
 
 [[package]]
 name = "otto-controller"
-version = "0.5.0"
+version = "0.5.1"
 dependencies = [
  "async-trait",
  "chrono",
@@ -2271,7 +2271,7 @@ dependencies = [
 
 [[package]]
 name = "otto-core"
-version = "0.5.0"
+version = "0.5.1"
 dependencies = [
  "async-trait",
  "base64",
@@ -2285,7 +2285,7 @@ dependencies = [
 
 [[package]]
 name = "otto-deadline"
-version = "0.5.0"
+version = "0.5.1"
 dependencies = [
  "otto-core",
  "tokio",
@@ -2294,7 +2294,7 @@ dependencies = [
 
 [[package]]
 name = "otto-delivery"
-version = "0.5.0"
+version = "0.5.1"
 dependencies = [
  "async-trait",
  "hex",
@@ -2314,7 +2314,7 @@ dependencies = [
 
 [[package]]
 name = "otto-events"
-version = "0.5.0"
+version = "0.5.1"
 dependencies = [
  "otto-agent",
  "otto-core",
@@ -2325,7 +2325,7 @@ dependencies = [
 
 [[package]]
 name = "otto-faults"
-version = "0.5.0"
+version = "0.5.1"
 dependencies = [
  "libc",
  "otto-fs",
@@ -2338,7 +2338,7 @@ dependencies = [
 
 [[package]]
 name = "otto-file-tools"
-version = "0.5.0"
+version = "0.5.1"
 dependencies = [
  "async-trait",
  "libc",
@@ -2358,7 +2358,7 @@ dependencies = [
 
 [[package]]
 name = "otto-fs"
-version = "0.5.0"
+version = "0.5.1"
 dependencies = [
  "libc",
  "nix",
@@ -2367,7 +2367,7 @@ dependencies = [
 
 [[package]]
 name = "otto-herdr"
-version = "0.5.0"
+version = "0.5.1"
 dependencies = [
  "otto-agent",
  "otto-core",
@@ -2378,7 +2378,7 @@ dependencies = [
 
 [[package]]
 name = "otto-http-client"
-version = "0.5.0"
+version = "0.5.1"
 dependencies = [
  "axum",
  "chrono",
@@ -2405,7 +2405,7 @@ dependencies = [
 
 [[package]]
 name = "otto-http-server"
-version = "0.5.0"
+version = "0.5.1"
 dependencies = [
  "async-trait",
  "axum",
@@ -2453,7 +2453,7 @@ dependencies = [
 
 [[package]]
 name = "otto-http-transport"
-version = "0.5.0"
+version = "0.5.1"
 dependencies = [
  "reqwest",
  "serde",
@@ -2462,7 +2462,7 @@ dependencies = [
 
 [[package]]
 name = "otto-log"
-version = "0.5.0"
+version = "0.5.1"
 dependencies = [
  "chrono",
  "libc",
@@ -2476,7 +2476,7 @@ dependencies = [
 
 [[package]]
 name = "otto-mcp"
-version = "0.5.0"
+version = "0.5.1"
 dependencies = [
  "async-trait",
  "base64",
@@ -2502,7 +2502,7 @@ dependencies = [
 
 [[package]]
 name = "otto-memory"
-version = "0.5.0"
+version = "0.5.1"
 dependencies = [
  "async-trait",
  "hex",
@@ -2521,11 +2521,11 @@ dependencies = [
 
 [[package]]
 name = "otto-model-catalog"
-version = "0.5.0"
+version = "0.5.1"
 
 [[package]]
 name = "otto-model-tools"
-version = "0.5.0"
+version = "0.5.1"
 dependencies = [
  "async-trait",
  "otto-auth",
@@ -2543,7 +2543,7 @@ dependencies = [
 
 [[package]]
 name = "otto-plugin"
-version = "0.5.0"
+version = "0.5.1"
 dependencies = [
  "async-trait",
  "hex",
@@ -2576,7 +2576,7 @@ dependencies = [
 
 [[package]]
 name = "otto-process"
-version = "0.5.0"
+version = "0.5.1"
 dependencies = [
  "chrono",
  "libc",
@@ -2585,7 +2585,7 @@ dependencies = [
 
 [[package]]
 name = "otto-provider"
-version = "0.5.0"
+version = "0.5.1"
 dependencies = [
  "async-trait",
  "base64",
@@ -2615,7 +2615,7 @@ dependencies = [
 
 [[package]]
 name = "otto-random"
-version = "0.5.0"
+version = "0.5.1"
 dependencies = [
  "getrandom 0.3.4",
  "hex",
@@ -2623,7 +2623,7 @@ dependencies = [
 
 [[package]]
 name = "otto-redact"
-version = "0.5.0"
+version = "0.5.1"
 dependencies = [
  "base64",
  "chrono",
@@ -2637,7 +2637,7 @@ dependencies = [
 
 [[package]]
 name = "otto-sandbox"
-version = "0.5.0"
+version = "0.5.1"
 dependencies = [
  "async-trait",
  "nix",
@@ -2655,7 +2655,7 @@ dependencies = [
 
 [[package]]
 name = "otto-schedule"
-version = "0.5.0"
+version = "0.5.1"
 dependencies = [
  "async-trait",
  "chrono",
@@ -2678,7 +2678,7 @@ dependencies = [
 
 [[package]]
 name = "otto-session"
-version = "0.5.0"
+version = "0.5.1"
 dependencies = [
  "argon2",
  "async-trait",
@@ -2708,7 +2708,7 @@ dependencies = [
 
 [[package]]
 name = "otto-session-tools"
-version = "0.5.0"
+version = "0.5.1"
 dependencies = [
  "async-trait",
  "nix",
@@ -2725,7 +2725,7 @@ dependencies = [
 
 [[package]]
 name = "otto-shell-tool"
-version = "0.5.0"
+version = "0.5.1"
 dependencies = [
  "async-trait",
  "hex",
@@ -2748,7 +2748,7 @@ dependencies = [
 
 [[package]]
 name = "otto-skill"
-version = "0.5.0"
+version = "0.5.1"
 dependencies = [
  "async-trait",
  "nix",
@@ -2767,7 +2767,7 @@ dependencies = [
 
 [[package]]
 name = "otto-storage"
-version = "0.5.0"
+version = "0.5.1"
 dependencies = [
  "libc",
  "rusqlite",
@@ -2778,7 +2778,7 @@ dependencies = [
 
 [[package]]
 name = "otto-subagent"
-version = "0.5.0"
+version = "0.5.1"
 dependencies = [
  "async-trait",
  "chrono",
@@ -2823,7 +2823,7 @@ dependencies = [
 
 [[package]]
 name = "otto-tool"
-version = "0.5.0"
+version = "0.5.1"
 dependencies = [
  "async-trait",
  "chrono",
@@ -2844,7 +2844,7 @@ dependencies = [
 
 [[package]]
 name = "otto-transcript"
-version = "0.5.0"
+version = "0.5.1"
 dependencies = [
  "async-trait",
  "chrono",
@@ -2859,7 +2859,7 @@ dependencies = [
 
 [[package]]
 name = "otto-transcript-view"
-version = "0.5.0"
+version = "0.5.1"
 dependencies = [
  "otto-core",
  "otto-events",
@@ -2869,7 +2869,7 @@ dependencies = [
 
 [[package]]
 name = "otto-tui"
-version = "0.5.0"
+version = "0.5.1"
 dependencies = [
  "async-trait",
  "axum",
@@ -2920,7 +2920,7 @@ dependencies = [
 
 [[package]]
 name = "otto-turn-limits"
-version = "0.5.0"
+version = "0.5.1"
 dependencies = [
  "otto-core",
  "serde_json",
@@ -2928,7 +2928,7 @@ dependencies = [
 
 [[package]]
 name = "otto-usage"
-version = "0.5.0"
+version = "0.5.1"
 dependencies = [
  "chrono",
  "otto-agent",
@@ -2940,7 +2940,7 @@ dependencies = [
 
 [[package]]
 name = "otto-web-tools"
-version = "0.5.0"
+version = "0.5.1"
 dependencies = [
  "async-trait",
  "base64",
@@ -2961,7 +2961,7 @@ dependencies = [
 
 [[package]]
 name = "otto-workflow"
-version = "0.5.0"
+version = "0.5.1"
 dependencies = [
  "async-trait",
  "chrono",
@@ -2982,7 +2982,7 @@ dependencies = [
 
 [[package]]
 name = "otto-workspace"
-version = "0.5.0"
+version = "0.5.1"
 dependencies = [
  "hex",
  "libc",

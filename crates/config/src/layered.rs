@@ -617,6 +617,7 @@ impl ManagedPolicy {
             let network = match settings.network {
                 super::SandboxNetworkMode::Allow => "allow",
                 super::SandboxNetworkMode::Deny => "deny",
+                super::SandboxNetworkMode::Filtered => "filtered",
             };
             if forced
                 .get("network")
@@ -626,6 +627,24 @@ impl ManagedPolicy {
                 return Err(ConfigError::new(
                     "sandbox network is forced by managed policy",
                 ));
+            }
+            // A managed filter is a complete policy: an omitted exception
+            // must not be supplied by a lower-priority layer.
+            if forced.get("network").and_then(Value::as_str) == Some("filtered")
+                || forced.contains_key("network_policy")
+            {
+                let policy: super::SandboxNetworkPolicy = forced
+                    .get("network_policy")
+                    .cloned()
+                    .map(Value::try_into)
+                    .transpose()
+                    .map_err(|_| ConfigError::new("invalid managed network policy"))?
+                    .unwrap_or_default();
+                if policy != settings.network_policy {
+                    return Err(ConfigError::new(
+                        "sandbox network policy is forced by managed policy",
+                    ));
+                }
             }
             for (key, actual) in [
                 ("read_paths", &settings.read_paths),

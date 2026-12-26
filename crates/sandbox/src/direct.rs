@@ -61,6 +61,9 @@ impl Driver for DirectDriver {
         cancel: &CancellationToken,
         cancellation_grace: Duration,
     ) -> (ExitStatus, Result<(), Error>) {
+        if request.network_destination.is_some() {
+            return (ExitStatus::default(), Err(Error::InvalidRequest));
+        }
         if !matches!(
             request.write_scope,
             WriteScope::Workspace | WriteScope::WorkspaceAnd(_)

@@ -12,6 +12,7 @@ fn direct_options(workspace: &Path) -> OpenOptions {
         settings: Settings {
             driver: DriverMode::Off,
             network: Some(NetworkMode::Allow),
+            network_policy: Default::default(),
             read_paths: Vec::new(),
             deny_read_paths: Vec::new(),
             allow_env: Vec::new(),
@@ -225,6 +226,7 @@ fn seatbelt_host(test: &str) -> Option<SeatbeltHost> {
         settings: Settings {
             driver: DriverMode::Seatbelt,
             network: Some(NetworkMode::Deny),
+            network_policy: Default::default(),
             read_paths: Vec::new(),
             deny_read_paths: Vec::new(),
             allow_env: Vec::new(),

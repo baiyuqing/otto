@@ -100,6 +100,23 @@ impl Fixture {
     }
 }
 
+#[test]
+#[ignore = "local timing baseline; no stable performance threshold"]
+fn profile_timing() {
+    let fixture = new_fixture();
+    let profile = fixture.render();
+    let start = std::time::Instant::now();
+    for _ in 0..100 {
+        std::hint::black_box(fixture.render());
+    }
+    eprintln!(
+        "profile: {} bytes, {} lines, {:?} per generation",
+        profile.len(),
+        profile.lines().count(),
+        start.elapsed() / 100
+    );
+}
+
 fn new_fixture() -> Fixture {
     let temp = tempfile::tempdir().expect("temp dir");
     let base = canonical(temp.path().to_str().expect("utf-8 temp dir"));
@@ -117,6 +134,7 @@ fn new_fixture() -> Fixture {
         read_paths: Vec::new(),
         deny_read_paths: Vec::new(),
         network: Some(NetworkMode::Deny),
+        network_policy: Default::default(),
         write_scope: crate::WriteScope::Workspace,
     };
     Fixture {

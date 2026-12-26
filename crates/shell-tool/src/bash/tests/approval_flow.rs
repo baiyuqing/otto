@@ -275,6 +275,56 @@ async fn apply_approval_refuses_a_read_path_other_than_the_approved_one() {
 }
 
 #[tokio::test]
+async fn network_consent_binds_the_host_and_command_without_escalating() {
+    let (_dir, workspace) = temp_workspace();
+    let executor = Arc::new(FakeExecutor::chunks(&[], &[]));
+    let tool = approving_tool(&workspace, &executor);
+    let args = serde_json::json!({"command":"git push", "sandbox_network_destination":"code.example:443", "justification":"publish the branch"});
+    let arguments = raw(&args.to_string());
+    let spec = tool.approval_spec(&arguments).unwrap().unwrap();
+    assert_eq!(spec.authority, otto_core::approval::Authority::Consent);
+    assert!(!spec.persistent);
+    assert!(spec.title.contains("external state") && spec.title.contains("code.example:443"));
+    let details: serde_json::Value = serde_json::from_str(&spec.details).unwrap();
+    assert_eq!(details["sandboxed"], true);
+    assert_eq!(details["network_destination"], "code.example:443");
+    for (field, value) in [
+        ("sandbox_network_destination", "*.example:443"),
+        ("sandbox_permissions", "require_escalated"),
+        ("sandbox_read_path", "/tmp"),
+        ("justification", ""),
+    ] {
+        let mut bad = args.clone();
+        bad[field] = value.into();
+        assert!(refusal(&tool, &bad).is_error);
+    }
+    let cancel = CancellationToken::new();
+    assert!(tool.execute(&arguments, &cancel).await.is_error);
+    assert_eq!(executor.calls(), 0);
+    let operation_id = otto_core::model::OperationId::new("op_test").unwrap();
+    let result = tool
+        .execute_approved(
+            otto_core::tool::ToolCall {
+                tool_call_id: "call",
+                operation_id: &operation_id,
+                name: "bash",
+                arguments: &arguments,
+                attempt: 1,
+            },
+            &cancel,
+            &approval_request(&spec.version),
+        )
+        .await;
+    assert!(!result.is_error);
+    assert_eq!(
+        executor.requests()[0].network_destination.as_deref(),
+        Some("code.example:443")
+    );
+    assert!(!run(&tool, "pwd").await.is_error);
+    assert!(executor.requests()[1].network_destination.is_none());
+}
+
+#[tokio::test]
 async fn execute_approved_runs_a_gated_command_without_another_approval() {
     let (_dir, workspace) = temp_workspace();
     let executor = Arc::new(FakeExecutor::chunks(&["removed build\n"], &[]));

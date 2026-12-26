@@ -40,7 +40,7 @@ pub(crate) const READ_MARKER: &str = "@@OTTO_PROFILE_READ_RULES@@";
 pub(crate) const WRITE_MARKER: &str = "@@OTTO_PROFILE_WRITE_RULES@@";
 pub(crate) const NETWORK_MARKER: &str = "@@OTTO_PROFILE_NETWORK_RULES@@";
 pub(crate) const SHELL_MARKER: &str = "@@OTTO_PROFILE_SHELL_RULE@@";
-/// Replaced at every template deny with `(with message "<tag>")`.
+/// Every deny carries the opaque invocation tag, or the driver tag for probes.
 pub(crate) const DENY_MESSAGE_MARKER: &str = "@@OTTO_DENY_MESSAGE@@";
 
 /// The single rejection value. It carries no detail on purpose: the text is
@@ -96,6 +96,7 @@ pub(crate) struct Options {
     /// `[sandbox] deny_read_paths`: additions to the built-in read denylist.
     pub(crate) deny_read_paths: Vec<String>,
     pub(crate) network: Option<NetworkMode>,
+    pub(crate) network_policy: crate::network::NetworkPolicy,
     /// The writable paths. The read policy is computed from the
     /// [`WriteScope::Workspace`] set whatever this is, so a narrower scope
     /// changes only the write section.
@@ -159,12 +160,15 @@ pub(crate) fn generate_with(
         .file_name()
         .and_then(|name| name.to_str())
         .ok_or(Rejected)?;
-    let deny_message = format!("(with message {})", string_literal(tag)?);
+    let deny_message = format!(
+        "(with message (or (param \"OTTO_TAG\") {}))",
+        string_literal(tag)?
+    );
     let read_policy = resolve_read_policy(options, &resolved, &writable, dependencies.resolve)?;
     let read_rules = render_read_rules(&read_policy, &resolved.directories, &deny_message)?;
     let allowed = write_allow_filters(&options.write_scope, &resolved, &writable)?;
     let write_rules = render_write_rules(&allowed, &resolved.workspaces, &deny_message)?;
-    let network_rules = render_network_rules(resolved.network);
+    let network_rules = render_network_rules(resolved.network, &options.network_policy)?;
     let shell_rule = render_shell_rule(&resolved.shell)?;
 
     let template = super::TEMPLATE;

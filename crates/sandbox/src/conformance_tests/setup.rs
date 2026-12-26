@@ -90,6 +90,10 @@ pub(super) fn policy_for_network(
             },
             network,
         }),
+        NetworkMode::Filtered => (capabilities.network_filtered && confined).then_some(Policy {
+            filesystem: FilesystemMode::WorkspaceWrite,
+            network,
+        }),
         NetworkMode::Deny => (capabilities.network_deny && confined).then_some(Policy {
             filesystem: FilesystemMode::WorkspaceWrite,
             network,

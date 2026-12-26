@@ -76,6 +76,7 @@ async fn the_request_runs_git_with_fsmonitor_disabled_in_the_given_directory() {
             dir: "/workspace/repo".into(),
             env: vec!["PATH=/usr/bin".into(), "LC_ALL=C".into()],
             report_denials: false,
+            network_destination: None,
             write_scope: WriteScope::PrivateOnly,
         }]
     );

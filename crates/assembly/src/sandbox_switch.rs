@@ -21,12 +21,14 @@ use crate::sandbox_runtime::{
     CloseError, OpenOptions, ReconfigureError, SandboxRuntime, normalize_sandbox_runtime,
     open_sandbox_runtime, settings_from_config,
 };
-use otto_sandbox::info::SandboxInfo;
+use otto_sandbox::info::{SandboxInfo, SandboxNetwork};
 use otto_sandbox::read_denylist::ReadDenylist;
 
 const RELOAD_UNAVAILABLE: &str = "sandbox reload requires a usable sandbox; restart otto";
 const RELOAD_ENVIRONMENT: &str =
     "sandbox reload cannot apply allow_env or driver changes; restart otto";
+const RELOAD_FILTERED_NETWORK: &str =
+    "sandbox reload cannot switch into or out of filtered networking; restart otto";
 const RELOAD_FAILED: &str = "sandbox reload failed";
 
 // ---- the sandbox switch ----
@@ -93,6 +95,13 @@ impl SandboxSwitch {
     ) -> Option<Result<SandboxInfo, String>> {
         let mut guard = self.current.write().await;
         let runtime = guard.as_mut().filter(|runtime| usable(runtime))?;
+        // Web tools capture network availability when the runner is built.
+        // Rule changes remain reloadable as long as filtered mode stays active.
+        if (runtime.info.network == SandboxNetwork::Filtered)
+            != (options.settings.network == Some(otto_sandbox::NetworkMode::Filtered))
+        {
+            return Some(Err(RELOAD_FILTERED_NETWORK.to_string()));
+        }
         let result = runtime.reconfigure(options, cancel).await?;
         Some(match result {
             Ok(()) => {
@@ -124,6 +133,12 @@ impl SandboxSwitch {
             Some(current) if !usable(current) => Some(RELOAD_UNAVAILABLE.to_string()),
             Some(_) if !usable(&next) => {
                 Some(format!("{RELOAD_FAILED}: {}", reload_reason(&next.info)))
+            }
+            Some(current)
+                if (current.info.network == SandboxNetwork::Filtered)
+                    != (next.info.network == SandboxNetwork::Filtered) =>
+            {
+                Some(RELOAD_FILTERED_NETWORK.to_string())
             }
             Some(current)
                 if next.environment != current.environment
@@ -299,20 +314,16 @@ mod tests {
     use otto_sandbox::{DriverMode, NetworkMode, Settings};
     use tempfile::TempDir;
 
-    /// Open options for a real unconfined runtime: the `off` driver opens no
-    /// child process, so these tests stay offline and deterministic.
-    ///
-    /// `GH_TOKEN` is a sensitive name, so it reaches the child only when
-    /// `allow_env` names it: that is the one input a reload may not change.
+    /// The off driver opens no child. A sensitive name reaches the child
+    /// only through `allow_env`, which a reload may not change.
     fn options(home: &TempDir, allow_env: &[&str]) -> OpenOptions {
         let path = home.path().to_string_lossy().into_owned();
         OpenOptions {
             settings: Settings {
                 driver: DriverMode::Off,
                 network: Some(NetworkMode::Allow),
-                read_paths: Vec::new(),
-                deny_read_paths: Vec::new(),
                 allow_env: allow_env.iter().map(|name| name.to_string()).collect(),
+                ..Settings::default()
             },
             workspace: path.clone(),
             shell: "/bin/sh".to_string(),
@@ -630,6 +641,7 @@ mod tests {
             settings: Settings {
                 driver: DriverMode::Seatbelt,
                 network: Some(NetworkMode::Deny),
+                network_policy: Default::default(),
                 read_paths: Vec::new(),
                 deny_read_paths: Vec::new(),
                 allow_env: Vec::new(),

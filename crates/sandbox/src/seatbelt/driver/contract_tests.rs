@@ -49,6 +49,7 @@ impl Contract for SeatbeltContract {
             ],
             deny_read_paths: vec![fixture.denied_dir.to_str().expect("denied dir").to_string()],
             network: Some(self.network),
+            network_policy: Default::default(),
         };
         let driver = SeatbeltDriver::open(options, &CancellationToken::new())
             .await

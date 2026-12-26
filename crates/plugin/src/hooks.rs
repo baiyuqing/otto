@@ -433,6 +433,7 @@ impl Runtime {
                     dir: self.execution.workspace.clone(),
                     env: invocation.environment,
                     report_denials: false,
+                    network_destination: None,
                     write_scope: invocation.write_scope,
                 },
                 Streams {

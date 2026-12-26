@@ -328,7 +328,7 @@ models."MODEL_ID" = { thinking = "high" }
 
 [sandbox]
 driver = "auto"                # "auto" selects Seatbelt on macOS
-network = "allow"              # "allow" or "deny" IP networking
+network = "allow"              # "allow", "deny" or "filtered" (see shell sandbox)
 deny_read_paths = []           # added to the built-in read denylist
 read_paths = []                # exceptions: readable although the denylist covers them
 allow_env = []                 # exact environment variable names restored in the sandbox

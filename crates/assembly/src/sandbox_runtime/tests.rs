@@ -7,6 +7,7 @@ fn options(workspace: &Path, driver: DriverMode) -> OpenOptions {
         settings: Settings {
             driver,
             network: Some(NetworkMode::Allow),
+            network_policy: Default::default(),
             read_paths: Vec::new(),
             deny_read_paths: Vec::new(),
             allow_env: Vec::new(),
@@ -25,6 +26,7 @@ fn resolved_configuration_becomes_native_settings() {
     let config = SandboxConfig {
         driver: Some("off".to_string()),
         network: Some("deny".to_string()),
+        network_policy: Default::default(),
         read_paths: vec!["/b".to_string(), "/a".to_string()],
         deny_read_paths: Vec::new(),
         allow_env: vec!["ZED".to_string(), "ABLE".to_string()],

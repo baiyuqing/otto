@@ -144,19 +144,13 @@ pub async fn run(
         quote(&workspace),
         otto_sandbox::info::SEATBELT_FILESYSTEM
     );
-    let Some(network) = ask(
-        stdin,
-        stdout,
-        "Allow network access?",
-        settings.network == SandboxNetworkMode::Allow,
-    ) else {
+    let Some(network_mode) = ask_network(stdin, stdout, settings.network) else {
         return 0;
     };
     let Some(github) = ask(stdin, stdout, "Add GitHub CLI access?", false) else {
         return 0;
     };
 
-    let network_mode = if network { "allow" } else { "deny" };
     let mut proposed = file.sandbox.clone();
     proposed.driver = Some("auto".to_string());
     proposed.network = Some(network_mode.to_string());
@@ -186,6 +180,12 @@ pub async fn run(
         let _ = writeln!(
             stdout,
             "GitHub CLI access may expose saved GitHub credentials to shell commands. Network access allows those commands to send data externally."
+        );
+    }
+    if network_mode == "filtered" {
+        let _ = writeln!(
+            stdout,
+            "Filtered networking uses [sandbox.network_policy]. Restart to change modes; reload to apply rule edits."
         );
     }
     let updated = match update_sandbox(&original, &proposed) {
@@ -262,6 +262,35 @@ pub async fn run(
             }
             _ => {
                 let _ = writeln!(stdout, "Enter check, save, or cancel.");
+            }
+        }
+    }
+}
+
+/// Retains the yes/no setup answers and supports an explicit filtered choice.
+fn ask_network(
+    stdin: &mut dyn BufRead,
+    stdout: &mut (dyn Write + Send),
+    current: SandboxNetworkMode,
+) -> Option<&'static str> {
+    let (prompt, default) = match current {
+        SandboxNetworkMode::Allow => ("Allow network access? [Y/n]: ", "allow"),
+        SandboxNetworkMode::Deny => ("Allow network access? [y/N]: ", "deny"),
+        SandboxNetworkMode::Filtered => ("Allow network access? [y/n/Filtered]: ", "filtered"),
+    };
+    let _ = writeln!(
+        stdout,
+        "Enter 'filtered' to use the sandbox network policy."
+    );
+    loop {
+        let _ = write!(stdout, "{prompt}");
+        match read_line(stdin, stdout)?.as_str() {
+            "" => return Some(default),
+            "y" | "yes" | "allow" => return Some("allow"),
+            "n" | "no" | "deny" => return Some("deny"),
+            "filtered" => return Some("filtered"),
+            _ => {
+                let _ = writeln!(stdout, "Enter yes, no, or filtered.");
             }
         }
     }

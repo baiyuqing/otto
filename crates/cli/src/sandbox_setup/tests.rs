@@ -137,6 +137,7 @@ fn check_options(home: &TempDir, path: &str, config_dir: &str) -> OpenOptions {
         settings: Settings {
             driver: DriverMode::Off,
             network: Some(NetworkMode::Allow),
+            network_policy: Default::default(),
             read_paths: Vec::new(),
             deny_read_paths: Vec::new(),
             allow_env: vec!["GH_CONFIG_DIR".to_string()],

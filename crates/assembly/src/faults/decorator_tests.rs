@@ -182,6 +182,7 @@ fn request(program: &str) -> Request {
         dir: PathBuf::from("/"),
         env: Vec::new(),
         report_denials: false,
+        network_destination: None,
         write_scope: WriteScope::Workspace,
     }
 }

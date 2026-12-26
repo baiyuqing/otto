@@ -94,6 +94,15 @@ withdraw/queue tools while the original request waits. It cannot grant or run
 task tools. The original runner alone writes dialogue from its inbox. Bind the
 dialogue to the exact session/request; withdrawal cannot affect a newer one.
 
+### Sandbox network approvals
+
+`sandbox_network_destination` requests `Consent` for one confined Bash call
+and one canonical DNS host and port. Bind the entire call to the decision;
+retain any command-effect details. It never implies escalation or a config
+edit. The driver rejects the grant unless the active filtered policy permits
+asking and the domain is not denied. Neither log messages nor proxy denials
+are authority to retry a command.
+
 ### Sandbox read approvals
 
 `sandbox_read_path` requests persistent read access to one absolute existing

@@ -34,6 +34,7 @@ impl SandboxMode {
 pub enum SandboxNetwork {
     Allowed,
     Denied,
+    Filtered,
     /// No confinement, so nothing is restricted.
     #[default]
     Unconfined,
@@ -45,6 +46,7 @@ impl SandboxNetwork {
         match self {
             Self::Allowed => "allowed",
             Self::Denied => "denied",
+            Self::Filtered => "filtered",
             Self::Unconfined => "unconfined",
         }
     }
@@ -125,6 +127,9 @@ impl SandboxInfo {
             (SandboxMode::Seatbelt, SandboxNetwork::Denied, true) => {
                 "seatbelt · workspace-write · network denied"
             }
+            (SandboxMode::Seatbelt, SandboxNetwork::Filtered, true) => {
+                "seatbelt · workspace-write · network filtered"
+            }
             (SandboxMode::Off, SandboxNetwork::Unconfined, true) => {
                 "sandbox off · WARNING: bash is unsandboxed"
             }
@@ -148,7 +153,11 @@ impl SandboxInfo {
     /// for native file tools, external agents or a narrowed subagent.
     pub fn bash_boundary(&self) -> String {
         match (self.mode, self.network, self.bash_available) {
-            (SandboxMode::Seatbelt, SandboxNetwork::Allowed | SandboxNetwork::Denied, true) => {
+            (
+                SandboxMode::Seatbelt,
+                SandboxNetwork::Allowed | SandboxNetwork::Denied | SandboxNetwork::Filtered,
+                true,
+            ) => {
                 let mut text = SEATBELT_FILESYSTEM.to_string();
                 match &self.excluded_commands {
                     Some(rules) if rules.is_empty() => text.push_str("\nExcluded commands: none."),
@@ -177,6 +186,7 @@ impl SandboxInfo {
         match (self.mode, self.network, self.bash_available) {
             (SandboxMode::Seatbelt, SandboxNetwork::Allowed, true) => "sb · write · net",
             (SandboxMode::Seatbelt, SandboxNetwork::Denied, true) => "sb · write · no-net",
+            (SandboxMode::Seatbelt, SandboxNetwork::Filtered, true) => "sb · write · filtered",
             _ => self.summary(),
         }
     }
@@ -290,6 +300,7 @@ mod tests {
         for (network, text) in [
             (SandboxNetwork::Allowed, "allowed"),
             (SandboxNetwork::Denied, "denied"),
+            (SandboxNetwork::Filtered, "filtered"),
             (SandboxNetwork::Unconfined, "unconfined"),
         ] {
             assert_eq!(network.as_str(), text);
@@ -341,7 +352,17 @@ mod tests {
             excluded_commands,
             ..Default::default()
         };
-        for network in [SandboxNetwork::Allowed, SandboxNetwork::Denied] {
+        let filtered = seatbelt(SandboxNetwork::Filtered, None);
+        assert_eq!(
+            filtered.summary(),
+            "seatbelt · workspace-write · network filtered"
+        );
+        assert_eq!(filtered.status_summary(), "sb · write · filtered");
+        for network in [
+            SandboxNetwork::Allowed,
+            SandboxNetwork::Denied,
+            SandboxNetwork::Filtered,
+        ] {
             assert_eq!(
                 seatbelt(network, None).bash_boundary(),
                 format!(

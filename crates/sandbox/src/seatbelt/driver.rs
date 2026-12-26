@@ -1,6 +1,6 @@
 //! The Seatbelt [`Driver`].
 //!
-//! Every child is run as `/usr/bin/sandbox-exec -f <profile> -- <argv>` with a
+//! Every child uses `/usr/bin/sandbox-exec [-D name=value] -f <profile> -- <argv>` with a
 //! profile generated from the session's workspace, its private state tree and
 //! the read denylist.
 //!
@@ -26,7 +26,7 @@
 //! variant of its own, surfacing as [`UnavailableReason::RuntimeFailure`].
 
 use std::sync::{Condvar, Mutex};
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 use async_trait::async_trait;
 use tokio_util::sync::CancellationToken;
@@ -41,7 +41,9 @@ use crate::{
 
 mod checks;
 mod driver_impl;
+mod network;
 mod scoped_profiles;
+mod scrub;
 mod startup_probe;
 mod stderr_filter;
 use checks::*;
@@ -82,6 +84,7 @@ pub struct Options {
     pub workspaces: Vec<String>,
     /// `None` is rejected; the mode must be explicit.
     pub network: Option<NetworkMode>,
+    pub network_policy: crate::network::NetworkPolicy,
 }
 
 /// Mutable driver state guarded by one lock.
@@ -238,6 +241,7 @@ impl SeatbeltDriver {
             read_paths: options.read_paths.clone(),
             deny_read_paths: options.deny_read_paths.clone(),
             network: Some(network),
+            network_policy: options.network_policy.clone(),
             write_scope: crate::WriteScope::Workspace,
         };
         let generated = profile::generate(&profile_options);
@@ -349,6 +353,33 @@ impl SeatbeltDriver {
             .network
     }
 
+    /// Preserves the current filter on read-only reloads, and clears it when
+    /// leaving filtered mode. See [`Self::reconfigure_with_policy`] for the
+    /// required execution interlock.
+    pub async fn reconfigure(
+        &self,
+        read_paths: Vec<String>,
+        deny_read_paths: Vec<String>,
+        workspaces: Vec<String>,
+        network: NetworkMode,
+        cancel: &CancellationToken,
+    ) -> Result<(), Error> {
+        let policy = if network == NetworkMode::Filtered {
+            self.network_policy()
+        } else {
+            Default::default()
+        };
+        self.reconfigure_with_policy(
+            read_paths,
+            deny_read_paths,
+            workspaces,
+            network,
+            policy,
+            cancel,
+        )
+        .await
+    }
+
     /// Rewrites the profile for new read paths and network mode, keeping the
     /// private state tree. The private directories, and so
     /// [`SeatbeltDriver::private_directories`], do not change. When the
@@ -367,12 +398,13 @@ impl SeatbeltDriver {
     /// and the resulting `sandbox-exec:` diagnostic poisons the driver.
     /// `SandboxSwitch` guarantees this by holding its write lock for the whole
     /// call.
-    pub async fn reconfigure(
+    pub async fn reconfigure_with_policy(
         &self,
         read_paths: Vec<String>,
         deny_read_paths: Vec<String>,
         workspaces: Vec<String>,
         network: NetworkMode,
+        network_policy: crate::network::NetworkPolicy,
         cancel: &CancellationToken,
     ) -> Result<(), Error> {
         {
@@ -398,6 +430,7 @@ impl SeatbeltDriver {
             deny_read_paths,
             workspaces,
             network: Some(network),
+            network_policy,
             ..previous_options
         };
         let generated = profile::generate(&next_options)

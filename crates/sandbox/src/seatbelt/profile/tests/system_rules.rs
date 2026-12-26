@@ -3,6 +3,32 @@
 use super::*;
 
 #[test]
+fn filtered_is_closed_without_driver_parameters_and_exceptions_are_literal() {
+    let mut fixture = new_fixture();
+    fixture.options.network = Some(NetworkMode::Filtered);
+    let text = fixture.render();
+    let rules = section(&text, "NETWORK");
+    assert!(rules.contains("(if (param \"OTTO_PROXY\")"));
+    for forbidden in [
+        "(remote ip)",
+        "(local ip)",
+        "network-bind",
+        "mDNSResponder",
+        "unix-socket",
+    ] {
+        assert!(!rules.contains(forbidden));
+    }
+    fixture.options.network_policy.allowed_unix_sockets = vec!["/tmp/fixture.sock".into()];
+    fixture.options.network_policy.allowed_local_ports = vec![5173];
+    let text = fixture.render();
+    let rules = section(&text, "NETWORK");
+    assert!(rules.contains("(remote unix-socket (path \"/tmp/fixture.sock\"))"));
+    assert!(rules.contains("(remote tcp \"localhost:5173\")"));
+    fixture.options.network = Some(NetworkMode::Allow);
+    fixture.assert_rejected("local policy with unfiltered mode");
+}
+
+#[test]
 fn network_rules_are_ip_only() {
     let mut fixture = new_fixture();
     fixture.options.network = Some(NetworkMode::Allow);

@@ -6,7 +6,10 @@
 //! sandbox executor. The native layer converts a [`SandboxSettings`] into its
 //! own `sandbox::Settings` at the call site.
 
+mod network_policy;
+
 use super::{ConfigError, SandboxConfig};
+pub use network_policy::SandboxNetworkPolicy;
 
 const MAX_SANDBOX_READ_PATH_BYTES: usize = 32 * 1024;
 
@@ -18,11 +21,12 @@ pub enum SandboxDriverMode {
     Off,
 }
 
-/// Mirrors `otto_sandbox`'s two network modes.
+/// Mirrors `otto_sandbox`'s network modes.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum SandboxNetworkMode {
     Deny,
     Allow,
+    Filtered,
 }
 
 /// The resolved, validated `[sandbox]` settings, ready to convert into a
@@ -34,6 +38,7 @@ pub enum SandboxNetworkMode {
 pub struct SandboxSettings {
     pub driver: SandboxDriverMode,
     pub network: SandboxNetworkMode,
+    pub network_policy: SandboxNetworkPolicy,
     pub read_paths: Vec<String>,
     pub deny_read_paths: Vec<String>,
     pub allow_env: Vec<String>,
@@ -62,6 +67,7 @@ pub fn resolve_sandbox(
     let network_value = raw.network.as_deref().unwrap_or("allow");
     let network = sandbox_network_mode(network_value)
         .ok_or_else(|| ConfigError::new("invalid sandbox network"))?;
+    let network_policy = raw.network_policy.resolve_network_policy(driver, network)?;
 
     let mut read_paths = raw.read_paths.clone();
     if !read_paths.iter().all(|path| valid_sandbox_read_path(path)) {
@@ -99,6 +105,7 @@ pub fn resolve_sandbox(
     Ok(SandboxSettings {
         driver,
         network,
+        network_policy,
         read_paths,
         deny_read_paths,
         allow_env,
@@ -308,6 +315,7 @@ fn sandbox_network_mode(value: &str) -> Option<SandboxNetworkMode> {
     match value {
         "allow" => Some(SandboxNetworkMode::Allow),
         "deny" => Some(SandboxNetworkMode::Deny),
+        "filtered" => Some(SandboxNetworkMode::Filtered),
         _ => None,
     }
 }
@@ -343,6 +351,7 @@ mod tests {
         SandboxConfig {
             driver: driver.map(String::from),
             network: network.map(String::from),
+            network_policy: Default::default(),
             read_paths: read_paths.iter().map(|s| s.to_string()).collect(),
             deny_read_paths: Vec::new(),
             allow_env: allow_env.iter().map(|s| s.to_string()).collect(),
@@ -358,6 +367,7 @@ mod tests {
             SandboxSettings {
                 driver: SandboxDriverMode::Auto,
                 network: SandboxNetworkMode::Allow,
+                network_policy: Default::default(),
                 read_paths: vec![],
                 deny_read_paths: vec![],
                 allow_env: vec![],

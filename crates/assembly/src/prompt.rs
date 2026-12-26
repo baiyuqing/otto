@@ -126,18 +126,21 @@ pub(crate) fn system_prompt_parts_for(
     ) {
         (
             SandboxMode::Seatbelt,
-            network @ (SandboxNetwork::Allowed | SandboxNetwork::Denied),
+            network @ (SandboxNetwork::Allowed | SandboxNetwork::Denied | SandboxNetwork::Filtered),
             true,
             SandboxReason::None,
         ) => {
-            let (network, network_hint) = if network == SandboxNetwork::Denied {
-                (
-                    "denied",
-                    " If a required connection is blocked, tell the user to run /sandbox network allow.",
-                )
-            } else {
-                ("allowed", "")
+            let network_hint = match network {
+                SandboxNetwork::Denied => {
+                    " If a required connection is blocked, tell the user to run /sandbox network allow."
+                }
+                SandboxNetwork::Filtered => {
+                    " Network access is restricted by the configured proxy policy. If a required connection is blocked, \
+                      ask the user to review [sandbox.network_policy] and run /sandbox reload after editing its rules."
+                }
+                _ => "",
             };
+            let network = network.as_str();
             (
                 format!(
                     "Bash is confined to workspace-write with network {network}. Reads exclude \

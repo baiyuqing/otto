@@ -30,6 +30,7 @@ pub mod direct;
 pub mod environment;
 pub mod git;
 pub mod info;
+pub mod network;
 pub mod process;
 pub mod read_denylist;
 /// macOS only: the driver shells out to `/usr/bin/sandbox-exec`, and its
@@ -124,6 +125,8 @@ pub enum FilesystemMode {
 pub enum NetworkMode {
     Deny,
     Allow,
+    /// Only the command's authenticated proxy and explicit local exceptions.
+    Filtered,
 }
 
 /// The confinement a session requires of its driver.
@@ -141,6 +144,7 @@ pub struct Capabilities {
     pub write_confinement: bool,
     pub network_deny: bool,
     pub network_allow: bool,
+    pub network_filtered: bool,
     pub unix_socket_deny: bool,
     /// Whether the driver can narrow writes to a [`WriteScope`] other than
     /// [`WriteScope::Workspace`].
@@ -162,6 +166,8 @@ pub struct Request {
     /// Asks the driver to report what the sandbox denied when the command
     /// fails. Drivers that cannot report ignore it.
     pub report_denials: bool,
+    /// Exact host:port approved by the caller for this invocation only.
+    pub network_destination: Option<String>,
     /// The workspace paths the command may write. A driver that cannot narrow
     /// writes refuses every scope except [`WriteScope::Workspace`].
     pub write_scope: WriteScope,
@@ -210,6 +216,8 @@ pub struct Settings {
     pub driver: DriverMode,
     /// `None` keeps the driver's default.
     pub network: Option<NetworkMode>,
+    #[serde(default)]
+    pub network_policy: network::NetworkPolicy,
     #[serde(default)]
     pub read_paths: Vec<String>,
     /// Paths added to the built-in read denylist; see
@@ -445,6 +453,15 @@ impl Executor {
         {
             return Err(Error::InvalidRequest);
         }
+        if request
+            .network_destination
+            .as_deref()
+            .is_some_and(|destination| {
+                !self.capabilities.network_filtered || !network::valid_destination(destination)
+            })
+        {
+            return Err(Error::InvalidRequest);
+        }
         if request.argv.is_empty() || request.argv.iter().any(|arg| arg.contains('\0')) {
             return Err(Error::InvalidRequest);
         }
@@ -588,6 +605,7 @@ fn supports_policy(capabilities: Capabilities, policy: Policy) -> bool {
             match policy.network {
                 NetworkMode::Deny => capabilities.network_deny,
                 NetworkMode::Allow => capabilities.network_allow,
+                NetworkMode::Filtered => capabilities.network_filtered,
             }
         }
         FilesystemMode::Unconfined => {

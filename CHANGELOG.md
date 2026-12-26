@@ -6,6 +6,11 @@ See the [user manual](docs/user-manual.md) for current behavior and the
 
 ## Unreleased
 
+- macOS Bash now separates simultaneous commands’ sandbox denials. Opt in to
+  [filtered networking](docs/manual/shell-sandbox.md) for domain rules, local
+  socket exceptions and one-command destination approvals. The default remains
+  `allow`; restart when entering or leaving `filtered`.
+
 ## Weekly archive
 
 - [2026-12-21](docs/changelog/2026-12-21.md)

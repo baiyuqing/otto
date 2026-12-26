@@ -228,7 +228,11 @@ fn sandbox_policies_reflect_the_effective_boundary() {
 
 #[test]
 fn seatbelt_guidance_starts_confined_and_interprets_denials_before_escalating() {
-    for network in [SandboxNetwork::Allowed, SandboxNetwork::Denied] {
+    for network in [
+        SandboxNetwork::Allowed,
+        SandboxNetwork::Denied,
+        SandboxNetwork::Filtered,
+    ] {
         let prompt = system_prompt_for(&definitions(&["bash"]), seatbelt(network), "", "", "");
         let policy = prompt
             .split_once("<sandbox_policy ")
@@ -253,6 +257,11 @@ fn seatbelt_guidance_starts_confined_and_interprets_denials_before_escalating() 
             policy.contains("/sandbox network allow"),
             network == SandboxNetwork::Denied
         );
+        if network == SandboxNetwork::Filtered {
+            assert!(policy.contains("network=\"filtered\""), "{policy}");
+            assert!(policy.contains("[sandbox.network_policy]"), "{policy}");
+            assert!(policy.contains("/sandbox reload"), "{policy}");
+        }
     }
 }
 

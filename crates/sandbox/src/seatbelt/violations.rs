@@ -6,9 +6,8 @@
 //! stdin; the shell then kills `log`.
 //!
 //! Concurrency: the reader task is the only writer of the bounded buffer;
-//! readers lock it briefly. Entries carry their receive time, and callers
-//! select a time window, so denials of concurrent commands in one driver are
-//! not told apart.
+//! readers lock it briefly. The driver tag selects a stream; the full opaque
+//! invocation tag selects one command, even during overlap or late delivery.
 //!
 //! Errors: there is none to report. When `log` cannot start, `start` returns
 //! `None`; when its output ends or fails, `running` turns false and the driver
@@ -18,7 +17,6 @@ use std::collections::{HashSet, VecDeque};
 use std::process::Stdio;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
-use std::time::Instant;
 
 use tokio::io::{AsyncBufReadExt, BufReader};
 use tokio::process::{Child, Command};
@@ -37,11 +35,38 @@ const MAX_ENTRIES: usize = 256;
 /// Unique denials reported per command; the rest are counted.
 pub(crate) const MAX_REPORTED: usize = 20;
 
-type Entries = Arc<Mutex<VecDeque<(Instant, Denial)>>>;
+/// No command, environment or path text is included in the log message tag.
+/// The driver prefix is the random leaf shared by all its profiles.
+pub(super) fn invocation_tag(root: &std::path::Path) -> Option<String> {
+    let driver = root.file_name()?.to_str().filter(|tag| valid_tag(tag))?;
+    let mut random = [0; 16];
+    getrandom::fill(&mut random).ok()?;
+    Some(format!("{driver}-{:032x}", u128::from_be_bytes(random)))
+}
+
+#[derive(Default)]
+struct Entries(VecDeque<(String, Denial)>);
+
+impl Entries {
+    fn push(&mut self, entry: (String, Denial)) {
+        if self.0.len() == MAX_ENTRIES {
+            self.0.pop_front();
+        }
+        self.0.push_back(entry);
+    }
+
+    fn for_invocation(&self, tag: &str) -> Vec<Denial> {
+        self.0
+            .iter()
+            .filter(|(invocation, _)| invocation == tag)
+            .map(|(_, denial)| denial.clone())
+            .collect()
+    }
+}
 
 pub(crate) struct Monitor {
     child: Mutex<Child>,
-    entries: Entries,
+    entries: Arc<Mutex<Entries>>,
     running: Arc<AtomicBool>,
 }
 
@@ -75,18 +100,15 @@ impl Monitor {
             .spawn()
             .ok()?;
         let stdout = child.stdout.take()?;
-        let entries = Entries::default();
+        let entries = Arc::new(Mutex::new(Entries::default()));
         let running = Arc::new(AtomicBool::new(true));
         let (task_entries, task_running, tag) = (entries.clone(), running.clone(), tag.to_owned());
         tokio::spawn(async move {
             let mut lines = BufReader::new(stdout).lines();
             while let Ok(Some(line)) = lines.next_line().await {
-                if let Some(denial) = parse_line(&line, &tag) {
+                if let Some(entry) = parse_line(&line, &tag) {
                     let mut entries = task_entries.lock().unwrap_or_else(|p| p.into_inner());
-                    if entries.len() == MAX_ENTRIES {
-                        entries.pop_front();
-                    }
-                    entries.push_back((Instant::now(), denial));
+                    entries.push(entry);
                 }
             }
             task_running.store(false, Ordering::SeqCst);
@@ -103,14 +125,10 @@ impl Monitor {
         self.running.load(Ordering::SeqCst)
     }
 
-    /// The denials received at or after `since`, oldest first.
-    pub(crate) fn since(&self, since: Instant) -> Vec<Denial> {
+    /// Only this command's denials, oldest first.
+    pub(super) fn for_invocation(&self, tag: &str) -> Vec<Denial> {
         let entries = self.entries.lock().unwrap_or_else(|p| p.into_inner());
-        entries
-            .iter()
-            .filter(|(at, _)| *at >= since)
-            .map(|(_, denial)| denial.clone())
-            .collect()
+        entries.for_invocation(tag)
     }
 
     /// Closes the shell's stdin so it kills `log`. Killing the shell itself
@@ -131,21 +149,21 @@ fn valid_tag(tag: &str) -> bool {
         .is_some_and(|hex| !hex.is_empty() && hex.bytes().all(|b| b.is_ascii_hexdigit()))
 }
 
-/// Parses one `log stream` output line. `None` for a line that is not JSON, has
-/// no string `eventMessage`, lacks `tag`, or is not a sandbox deny message.
-fn parse_line(line: &str, tag: &str) -> Option<Denial> {
+/// The tag must occupy the entire second line of the denial. The predicate
+/// alone also matches the driver leaf in paths and untagged startup probes.
+fn parse_line(line: &str, driver: &str) -> Option<(String, Denial)> {
     let value: serde_json::Value = serde_json::from_str(line).ok()?;
-    parse_message(value.get("eventMessage")?.as_str()?, tag)
-}
-
-/// The first line of the message is
-/// `Sandbox: <process>(<pid>) deny(<n>) <operation> <target>`; the target is
-/// the rest of the line and may be empty or contain spaces.
-fn parse_message(message: &str, tag: &str) -> Option<Denial> {
-    if !message.contains(tag) {
+    let mut lines = value.get("eventMessage")?.as_str()?.lines();
+    let first = lines.next()?.strip_prefix("Sandbox: ")?;
+    let tag = lines.next()?;
+    let suffix = tag.strip_prefix(driver)?.strip_prefix('-')?;
+    if suffix.len() != 32
+        || !suffix.bytes().all(|b| b.is_ascii_hexdigit())
+        || lines.next().is_some()
+    {
         return None;
     }
-    let first = message.lines().next()?.strip_prefix("Sandbox: ")?;
+    // The target is the remainder of the first line; it can contain spaces.
     let mut parts = first.splitn(4, ' ');
     let _process = parts.next()?;
     if !parts.next()?.starts_with("deny(") {
@@ -153,7 +171,7 @@ fn parse_message(message: &str, tag: &str) -> Option<Denial> {
     }
     let operation = parts.next()?.to_owned();
     let target = parts.next().unwrap_or("").to_owned();
-    Some(Denial { operation, target })
+    Some((tag.to_owned(), Denial { operation, target }))
 }
 
 /// Removes duplicates (same operation and target), keeping first-seen order,
@@ -173,7 +191,9 @@ pub(crate) fn summarize(entries: Vec<Denial>) -> (Vec<Denial>, usize) {
 mod tests {
     use super::*;
 
-    const TAG: &str = "otto-sandbox-0123456789abcdef0123456789abcdef";
+    const DRIVER: &str = "otto-sandbox-0123456789abcdef0123456789abcdef";
+    const TAG: &str =
+        "otto-sandbox-0123456789abcdef0123456789abcdef-11111111111111111111111111111111";
 
     #[cfg(target_os = "macos")]
     const ORPHAN_TEST_TAG: &str = "OTTO_LOG_STREAM_ORPHAN_TEST_TAG";
@@ -299,22 +319,22 @@ mod tests {
             );
             return;
         }
-        let since = Instant::now();
+        let invocation = invocation_tag(std::path::Path::new(&tag)).expect("invocation tag");
         for index in 0..200 {
             let status = tokio::process::Command::new("/usr/bin/logger")
                 .arg(format!(
-                    "Sandbox: probe(1) deny(1) file-read-data /otto-monitor/{index} {tag}"
+                    "Sandbox: probe(1) deny(1) file-read-data /otto-monitor/{index}\n{invocation}"
                 ))
                 .status()
                 .await
                 .expect("run logger");
             assert!(status.success(), "logger failed: {status}");
             tokio::time::sleep(std::time::Duration::from_millis(100)).await;
-            if monitor.since(since).len() >= 2 {
+            if monitor.for_invocation(&invocation).len() >= 2 {
                 break;
             }
         }
-        let received = monitor.since(since);
+        let received = monitor.for_invocation(&invocation);
         monitor.close();
         assert!(
             received.len() >= 2,
@@ -339,13 +359,55 @@ mod tests {
         }
     }
 
+    fn parse_denial(line: &str) -> Option<Denial> {
+        parse_line(line, DRIVER).map(|(_, denial)| denial)
+    }
+
+    #[test]
+    fn interleaved_events_belong_only_to_the_exact_invocation() {
+        let other = format!("{DRIVER}-11111111111111111111111111111112");
+        let mut entries = Entries::default();
+        for (tag, target) in [(TAG, "/a"), (&other, TAG), (TAG, "/b")] {
+            let line = event(&format!(
+                "Sandbox: sh(1) deny(1) file-read-data {target}\n{tag}"
+            ));
+            entries.push(parse_line(&line, DRIVER).expect("tagged denial"));
+        }
+        assert_eq!(
+            entries.for_invocation(TAG),
+            [
+                denial("file-read-data", "/a"),
+                denial("file-read-data", "/b")
+            ]
+        );
+        assert_eq!(
+            entries.for_invocation(&other),
+            [denial("file-read-data", TAG)]
+        );
+        assert!(entries.for_invocation(DRIVER).is_empty());
+    }
+
+    #[test]
+    fn ignores_fallback_tags_and_ambiguous_tag_locations() {
+        for tail in [
+            TAG.to_string(),
+            format!("\n{DRIVER}"),
+            format!("\n{TAG}0"),
+            format!("\n{TAG}\n{DRIVER}"),
+            format!("\nother-{TAG}"),
+        ] {
+            let line = event(&format!("Sandbox: sh(1) deny(1) file-read-data /x{tail}"));
+            assert_eq!(parse_line(&line, DRIVER), None);
+        }
+    }
+
     #[test]
     fn parses_the_recorded_probe_event() {
         let line = event(&format!(
             "Sandbox: bash(38406) deny(1) file-write-create /private/tmp/otto-probe.D0NRhk/ws/.git/hooks/pre-commit\n{TAG}"
         ));
         assert_eq!(
-            parse_line(&line, TAG),
+            parse_denial(&line),
             Some(denial(
                 "file-write-create",
                 "/private/tmp/otto-probe.D0NRhk/ws/.git/hooks/pre-commit"
@@ -359,38 +421,39 @@ mod tests {
             "Sandbox: cat(1) deny(1) file-read-data /Users/me/My Files/a b.txt\n{TAG}"
         ));
         assert_eq!(
-            parse_line(&spaced, TAG),
+            parse_denial(&spaced),
             Some(denial("file-read-data", "/Users/me/My Files/a b.txt"))
         );
         let network = event(&format!(
             "Sandbox: curl(2) deny(1) network-outbound 1.2.3.4:443\n{TAG}"
         ));
         assert_eq!(
-            parse_line(&network, TAG),
+            parse_denial(&network),
             Some(denial("network-outbound", "1.2.3.4:443"))
         );
         let empty = event(&format!("Sandbox: x(3) deny(1) lsopen\n{TAG}"));
-        assert_eq!(parse_line(&empty, TAG), Some(denial("lsopen", "")));
+        assert_eq!(parse_denial(&empty), Some(denial("lsopen", "")));
     }
 
     #[test]
     fn skips_lines_that_are_not_denial_events() {
         let header =
             format!("Filtering the log data using \"eventMessage CONTAINS \\\"{TAG}\\\"\"");
-        assert_eq!(parse_line(&header, TAG), None);
-        assert_eq!(parse_line("{\"other\":1}", TAG), None);
-        assert_eq!(parse_line("{\"eventMessage\":5}", TAG), None);
+        assert_eq!(parse_denial(&header), None);
+        assert_eq!(parse_denial("{\"other\":1}"), None);
+        assert_eq!(parse_denial("{\"eventMessage\":5}"), None);
         let other_tag = event("Sandbox: bash(1) deny(1) file-read-data /x\nother-tag");
-        assert_eq!(parse_line(&other_tag, TAG), None);
+        assert_eq!(parse_denial(&other_tag), None);
         let not_deny = event(&format!(
             "Sandbox: bash(1) allow(1) file-read-data /x\n{TAG}"
         ));
-        assert_eq!(parse_line(&not_deny, TAG), None);
+        assert_eq!(parse_denial(&not_deny), None);
     }
 
     #[test]
     fn only_generated_tags_may_reach_the_predicate() {
-        assert!(valid_tag(TAG));
+        assert!(valid_tag(DRIVER));
+        assert!(!valid_tag(TAG));
         for bad in [
             "",
             "otto-sandbox-",

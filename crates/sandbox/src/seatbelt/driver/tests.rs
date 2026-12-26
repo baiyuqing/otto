@@ -4,7 +4,9 @@ use super::{Options, SeatbeltDriver};
 use crate::{Error, NetworkMode, UnavailableReason};
 
 mod checks;
+mod filtered;
 mod host_probes;
+mod invocation;
 mod requests;
 mod self_test;
 mod stderr_filter;
@@ -114,6 +116,7 @@ async fn fixture_with(git: bool) -> Option<Reconfigure> {
             read_paths: Vec::new(),
             deny_read_paths: vec![outside.to_str().expect("outside").to_string()],
             network: Some(NetworkMode::Deny),
+            network_policy: Default::default(),
         },
         &CancellationToken::new(),
     )
@@ -126,6 +129,22 @@ async fn fixture_with(git: bool) -> Option<Reconfigure> {
         visible,
         driver,
     })
+}
+
+#[tokio::test]
+#[ignore = "local launch baseline; requires real Seatbelt"]
+async fn command_startup_timing() {
+    let Some(fixture) = reconfigure_fixture().await else {
+        return;
+    };
+    let start = std::time::Instant::now();
+    for _ in 0..20 {
+        assert!(run_script(&fixture, "exit 0").await.0);
+    }
+    eprintln!(
+        "sandboxed shell launch and exit: {:?} per command",
+        start.elapsed() / 20
+    );
 }
 
 /// Runs `script` under the driver and returns whether it exited 0 and its
@@ -337,6 +356,12 @@ async fn workspace_git_metadata_is_read_only_but_git_workflows_work() {
     for script in [
         "echo x > .git/hooks/pre-commit",
         "echo '[x]' >> .git/config",
+        "rm .git/config",
+        "mv .git/config old-config",
+        "echo x > replace-config && mv -f replace-config .git/config",
+        "mv .git/hooks old-hooks",
+        "rm .otto/workspace.json",
+        "echo x > replace-id && mv -f replace-id .otto/workspace.json",
         "git config user.email a@b",
         "touch .git/commondir",
         "mv .git g2",
@@ -359,6 +384,7 @@ async fn workspace_git_metadata_is_read_only_but_git_workflows_work() {
         "git checkout -q -b topic",
         "echo ok > regular-file",
         "echo ok > .otto/regular-file",
+        "mkdir -p nested/.git && echo ok > nested/.git/config",
     ] {
         let (ok, _) = run_script(&fixture, script).await;
         assert!(ok, "the sandbox refused: {script}");

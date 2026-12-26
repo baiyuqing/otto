@@ -6,7 +6,7 @@ use super::collection::Agents;
 use super::context::Context;
 use super::{Document, Presenter, Run, Transition};
 use otto_controller::{Info, parse_permissions_command};
-use otto_sandbox::info::SandboxReason;
+use otto_sandbox::info::{SandboxNetwork, SandboxReason};
 
 type Factory = fn(&str, &Info, &Catalog) -> Result<Transition, String>;
 
@@ -468,6 +468,9 @@ fn logout(args: &str, _: &Info, _: &Catalog) -> Result<Transition, String> {
 }
 fn sandbox_details(info: &otto_sandbox::info::SandboxInfo) -> String {
     let mut text = format!("{}\n{}", info.summary(), info.bash_boundary());
+    if info.network == SandboxNetwork::Filtered {
+        text.push_str("\nEdit [sandbox.network_policy] and run /sandbox reload to apply rule changes. Leaving filtered mode requires a restart.");
+    }
     for path in &info.inert_read_paths {
         text.push_str(&format!(
             "\nRead exception {path:?}: already readable; no effect."
@@ -500,10 +503,16 @@ fn sandbox(args: &str, info: &Info, _: &Catalog) -> Result<Transition, String> {
         ("allow", path) if !path.is_empty() => {
             push(Choice::new(ChoiceKind::Allow(path.into()), ""))
         }
+        ("network", "filtered") => Err(
+            "To enter filtered mode, set [sandbox] network = 'filtered' in the configuration and restart Otto.".into(),
+        ),
+        ("network", "" | "allow" | "deny") if info.sandbox.network == SandboxNetwork::Filtered => {
+            Err("To leave filtered mode, change [sandbox] network, remove any custom [sandbox.network_policy] rules, and restart Otto.".into())
+        }
         ("network", "") => push(Choice::new(
             ChoiceKind::Network,
             match info.sandbox.network {
-                otto_sandbox::info::SandboxNetwork::Allowed => "allow",
+                SandboxNetwork::Allowed => "allow",
                 _ => "deny",
             },
         )),

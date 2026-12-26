@@ -12,6 +12,7 @@ fn options(home: &TempDir) -> OpenOptions {
         settings: Settings {
             driver: DriverMode::Off,
             network: Some(NetworkMode::Allow),
+            network_policy: Default::default(),
             read_paths: Vec::new(),
             deny_read_paths: Vec::new(),
             allow_env: Vec::new(),
@@ -48,6 +49,22 @@ fn reloader(home: &TempDir, control: Arc<SandboxSwitch>, api_key_env: &str) -> S
         cancel: CancellationToken::new(),
         excluded: None,
     }
+}
+
+#[tokio::test]
+async fn entering_filtered_mode_requires_rebuilding_the_runner() {
+    let home = TempDir::new().expect("home");
+    let mut requested = options(&home);
+    let control = SandboxSwitch::new(usable(&requested).await);
+    let original = control.info();
+    requested.settings.driver = DriverMode::Seatbelt;
+    requested.settings.network = Some(NetworkMode::Filtered);
+    let result = control
+        .reconfigure(&requested, &CancellationToken::new())
+        .await;
+    assert_eq!(result, Some(Err(super::RELOAD_FILTERED_NETWORK.into())));
+    assert_eq!(control.info(), original);
+    control.close().await.unwrap();
 }
 
 #[tokio::test]
@@ -177,6 +194,7 @@ async fn a_seatbelt_reload_rediscovers_the_managed_worktrees() {
         settings: Settings {
             driver: DriverMode::Seatbelt,
             network: Some(NetworkMode::Deny),
+            network_policy: Default::default(),
             read_paths: Vec::new(),
             deny_read_paths: Vec::new(),
             allow_env: Vec::new(),

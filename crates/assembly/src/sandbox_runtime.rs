@@ -174,13 +174,15 @@ impl SandboxRuntime {
             driver.deny_read_paths(),
             driver.workspaces(),
             driver.network().unwrap_or(NetworkMode::Deny),
+            driver.network_policy(),
         );
         if let Err(error) = driver
-            .reconfigure(
+            .reconfigure_with_policy(
                 options.settings.read_paths.clone(),
                 options.settings.deny_read_paths.clone(),
                 options.managed_worktrees.clone(),
                 network,
+                options.settings.network_policy.clone(),
                 cancel,
             )
             .await
@@ -204,11 +206,12 @@ impl SandboxRuntime {
                     // The driver already runs the new profile; restore the old one
                     // so it matches the executor that stays in service.
                     let _ = driver
-                        .reconfigure(
+                        .reconfigure_with_policy(
                             previous.0,
                             previous.1,
                             previous.2,
                             previous.3,
+                            previous.4,
                             &CancellationToken::new(),
                         )
                         .await;
@@ -248,6 +251,7 @@ impl SandboxRuntime {
 /// `otto-core` is below `otto-assembly` and so cannot depend on the crate that owns
 /// the executor.
 pub fn settings_from_config(resolved: &CoreSettings) -> Settings {
+    let policy = &resolved.network_policy;
     Settings {
         driver: match resolved.driver {
             SandboxDriverMode::Auto => DriverMode::Auto,
@@ -257,7 +261,16 @@ pub fn settings_from_config(resolved: &CoreSettings) -> Settings {
         network: Some(match resolved.network {
             SandboxNetworkMode::Deny => NetworkMode::Deny,
             SandboxNetworkMode::Allow => NetworkMode::Allow,
+            SandboxNetworkMode::Filtered => NetworkMode::Filtered,
         }),
+        network_policy: otto_sandbox::network::NetworkPolicy {
+            allowed_domains: policy.allowed_domains.clone(),
+            denied_domains: policy.denied_domains.clone(),
+            allow_local_binding: policy.allow_local_binding,
+            allowed_local_ports: policy.allowed_local_ports.clone(),
+            allowed_unix_sockets: policy.allowed_unix_sockets.clone(),
+            unknown_domain: policy.unknown_domain.clone(),
+        },
         read_paths: resolved.read_paths.clone(),
         deny_read_paths: resolved.deny_read_paths.clone(),
         allow_env: resolved.allow_env.clone(),
@@ -276,7 +289,11 @@ pub async fn open_sandbox_runtime(
     if cancel.is_cancelled() {
         return unavailable(SandboxReason::RuntimeFailure, Vec::new(), false);
     }
-    if options.settings.network.is_none() {
+    let filtered = options.settings.network == Some(NetworkMode::Filtered);
+    if options.settings.network.is_none()
+        || (filtered && options.settings.driver == DriverMode::Off)
+        || (!filtered && options.settings.network_policy != Default::default())
+    {
         return unavailable(SandboxReason::PolicyUnsupported, Vec::new(), false);
     }
 
@@ -383,6 +400,7 @@ async fn open_seatbelt(
             deny_read_paths: options.settings.deny_read_paths.clone(),
             workspaces: options.managed_worktrees.clone(),
             network: Some(network),
+            network_policy: options.settings.network_policy.clone(),
         },
         cancel,
     )
@@ -654,6 +672,7 @@ fn seatbelt_sandbox_info(
         network: match network {
             NetworkMode::Allow => SandboxNetwork::Allowed,
             NetworkMode::Deny => SandboxNetwork::Denied,
+            NetworkMode::Filtered => SandboxNetwork::Filtered,
         },
         bash_available: true,
         reason: SandboxReason::None,

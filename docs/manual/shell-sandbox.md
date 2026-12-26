@@ -85,8 +85,8 @@ selected-workspace boundary. Otto rediscovers this set at startup and
 `/sandbox reload`.
 
 `network = "allow"` is the default and permits ordinary IP networking and local
-IP binds. `network = "deny"` blocks IP networking and local binds. There is
-no domain allowlist. Unix sockets stay blocked in both modes, except for the
+IP binds. `network = "deny"` blocks IP networking and local binds.
+Unix sockets stay blocked in both modes, except for the
 exact `/private/var/run/mDNSResponder` path, which `network = "allow"` permits
 because `getaddrinfo` connects it directly to resolve hostnames. Docker/Podman
 sockets, SSH agents, and similar host control sockets remain unavailable.
@@ -95,6 +95,50 @@ sockets, SSH agents, and similar host control sockets remain unavailable.
 TLS server certificates; without them a client that verifies certificates
 through that framework fails with an opaque trust error such as
 `x509: OSStatus -26276`.
+
+**Filtered networking (macOS).** Set the mode and the policy together in the
+configuration file. Restart Otto when entering or leaving this mode. Use
+`/sandbox reload` to change the rules while staying in filtered mode.
+
+```toml
+[sandbox]
+network = "filtered"
+
+[sandbox.network_policy]
+allowed_domains = ["crates.io", "*.crates.io"]
+denied_domains = ["blocked.crates.io"]
+unknown_domain = "ask"       # default "deny"
+allow_local_binding = false
+allowed_local_ports = []      # direct loopback TCP connections
+allowed_unix_sockets = []     # exact absolute socket paths
+```
+
+Each command and its descendants share a temporary authenticated loopback
+proxy. Seatbelt denies direct IP connections except that proxy and explicit
+local exceptions. Otto replaces `HTTP_PROXY`, `HTTPS_PROXY`, `ALL_PROXY` and
+their lowercase variants and removes `NO_PROXY`. Use clients that support
+HTTP CONNECT (typically HTTPS) or SOCKS5 with remote DNS and authentication.
+Plain HTTP forward requests and clients that require direct DNS or UDP are
+not supported. The proxy closes on command completion. A proxy failure does
+not switch the command to unrestricted networking.
+
+Lists default to empty. A hostname matches exactly, case-insensitively;
+`*.example.org` covers subdomains but not the apex. A deny takes precedence.
+Rules grant all TCP ports on matching hosts. The proxy checks the destination
+before DNS and connects only to validated public addresses. IP literals and
+mixed public/private DNS answers are refused. This is not URL or content
+filtering: an allowed service may itself forward data. Local exceptions skip
+domain checks. Granting a local proxy or control socket can effectively grant
+much broader access. `allow_local_binding` is independent of outbound access.
+
+For a `network-proxy` denial in `ask` mode, Bash can submit a new call with
+`sandbox_network_destination` (one lowercase `host:port`) and a justification.
+Approval covers that command and its children only, not future calls. AUTO
+requires consent. No automatic replay occurs. This cannot override an explicit
+deny or be combined with an exclusion, escalation or persistent read request.
+For recurring access, edit the allowlist. Filtered mode does not proxy Otto's
+own provider traffic; native web tools are disabled rather than given direct
+network access.
 
 The command environment is rebuilt from one captured process snapshot. Otto
 never restores provider API-key variables, `OTTO_API_KEY`, loader-injection
@@ -372,11 +416,10 @@ Limits:
 - At most 20 distinct (operation, target) pairs are listed, followed by
   `[N more omitted]` when there are more. The driver keeps the latest 256
   events; older ones are dropped.
-- Denials are attributed to a command by time window. Commands of one session
-  that run at the same time can show each other's denials.
-- The section needs `/usr/bin/log`, which does not run when Otto itself runs
-  inside a sandbox. In that case no section appears and nothing else reports
-  it.
+- An opaque per-command tag separates concurrent commands. Logs are diagnostic,
+  never evidence of consent. Late or missing events can make the list incomplete.
+- Seatbelt events need `/usr/bin/log`, which is unavailable when Otto itself
+  runs inside a sandbox. Proxy policy refusals are reported independently.
 - Commands that run outside the sandbox (`--sandbox off`, excluded or approved
   commands) have no section.
 

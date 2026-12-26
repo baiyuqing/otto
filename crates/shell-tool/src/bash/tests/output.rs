@@ -65,6 +65,7 @@ async fn it_delegates_the_exact_request_and_keeps_redaction_state_per_call() {
             dir: workspace.root().to_path_buf(),
             env: strings(&["FIRST=original", "SECOND=preserved"]),
             report_denials: true,
+            network_destination: None,
             stdin: None,
             write_scope: otto_sandbox::WriteScope::Workspace,
         })

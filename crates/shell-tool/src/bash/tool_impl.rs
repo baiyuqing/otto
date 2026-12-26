@@ -43,8 +43,10 @@ impl Tool for BashTool {
         {
             return Err(self.argument_error(UNSANDBOXED_UNAVAILABLE));
         }
+        let destination = self.network_grant(&args, excluded)?;
         let gate = self.effect_gate(&args, excluded);
-        if args.sandbox_read_path.is_empty()
+        if destination.is_none()
+            && args.sandbox_read_path.is_empty()
             && (args.sandbox_permissions == SandboxPermissions::UseDefault || excluded)
             && gate.is_none()
         {
@@ -94,35 +96,15 @@ impl Tool for BashTool {
         };
         let facts = self.review_facts(&args.command);
         let version=serde_json::json!({"arguments":otto_approval::digest(arguments.get()),"config":config_version,"path":read_path,"facts":otto_approval::digest(&facts.to_string())}).to_string();
-        // One escalation leaves the sandbox for a single command; a read path
-        // is a persistent grant outside the workspace; a gated command runs
-        // in the sandbox after one approval, and a gated excluded command
-        // runs outside the sandbox after one approval.
-        let (authority, title) = match &gate {
-            Some((shell::Effect::ExternalState, _)) => (
-                otto_core::approval::Authority::Boundary,
-                if excluded {
-                    "Change external state once outside the sandbox (excluded command)?"
-                } else {
-                    "Change external state once inside the sandbox?"
-                },
-            ),
-            Some((shell::Effect::Destructive, _)) => (
-                otto_core::approval::Authority::Bounded,
-                if excluded {
-                    "Run this destructive command once outside the sandbox (excluded command)?"
-                } else {
-                    "Run this destructive command once inside the sandbox?"
-                },
-            ),
-            None if read_path.is_empty() => (
-                otto_core::approval::Authority::Boundary,
-                "Run this command once outside the sandbox?",
-            ),
-            None => (
-                otto_core::approval::Authority::Consent,
-                "Save read access in config for future sandboxed commands?",
-            ),
+        use otto_core::approval::Authority;
+        let (effect_authority, action) = match &gate {
+            Some((shell::Effect::ExternalState, _)) => {
+                (Authority::Boundary, "Change external state")
+            }
+            Some((shell::Effect::Destructive, _)) => {
+                (Authority::Bounded, "Run this destructive command")
+            }
+            None => (Authority::Boundary, "Run this command"),
         };
         let mut details = serde_json::json!({"command":args.command,"workspace":self.workspace_root,"read_path":read_path,"native_facts":facts});
         let mut reason = args.justification;
@@ -143,11 +125,33 @@ impl Tool for BashTool {
                 };
             }
         }
+        let (authority, title) = if let Some(destination) = destination {
+            details["network_destination"] = destination.as_str().into();
+            details["sandboxed"] = true.into();
+            (
+                Authority::Consent,
+                format!("{action} once inside the sandbox with access to {destination}?"),
+            )
+        } else if !read_path.is_empty() {
+            (
+                Authority::Consent,
+                "Save read access in config for future sandboxed commands?".into(),
+            )
+        } else {
+            let location = if excluded {
+                "outside the sandbox (excluded command)"
+            } else if gate.is_some() {
+                "inside the sandbox"
+            } else {
+                "outside the sandbox"
+            };
+            (effect_authority, format!("{action} once {location}?"))
+        };
         Ok(Some(otto_tool::ApprovalSpec {
             version,
             source: "sandbox".into(),
             authority,
-            title: title.into(),
+            title,
             reason,
             persistent: !read_path.is_empty(),
             details: details.to_string(),

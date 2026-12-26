@@ -102,6 +102,7 @@ mod tests {
     fn raw() -> SandboxConfig {
         SandboxConfig {
             network: Some("deny".to_string()),
+            network_policy: Default::default(),
             read_paths: vec!["/tmp/gh".to_string()],
             deny_read_paths: Vec::new(),
             allow_env: vec!["GH_CONFIG_DIR".to_string()],
@@ -183,6 +184,7 @@ mod tests {
         let settings = SandboxConfig {
             driver: Some("auto".to_string()),
             network: Some("allow".to_string()),
+            network_policy: Default::default(),
             read_paths: vec!["/tmp/it's".to_string()],
             deny_read_paths: Vec::new(),
             allow_env: Vec::new(),

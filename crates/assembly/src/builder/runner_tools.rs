@@ -66,12 +66,15 @@ impl Builder {
     }
 
     fn web_network_denied(&self) -> bool {
-        self.planned_sandbox_info().network == SandboxNetwork::Denied
+        matches!(
+            self.planned_sandbox_info().network,
+            SandboxNetwork::Denied | SandboxNetwork::Filtered
+        )
     }
 
     /// Whether the model provider runs web searches itself: the `chatgpt`
     /// provider's hosted `web_search`, used when no Google or Brave key is
-    /// configured and `[sandbox].network` is not `deny`. The hosted search
+    /// configured and the sandbox allows unfiltered network access. The hosted search
     /// runs at OpenAI, outside Otto's host approvals.
     pub(crate) fn hosted_search(&self, runtime: Option<&Runtime>) -> bool {
         runtime.is_some_and(|runtime| runtime.provider_type == otto_config::PROVIDER_CHATGPT)

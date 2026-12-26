@@ -146,11 +146,32 @@ fn settings() -> SandboxSettings {
     SandboxSettings {
         driver: SandboxDriverMode::Auto,
         network: SandboxNetworkMode::Allow,
+        network_policy: Default::default(),
         read_paths: vec!["/a".into()],
         deny_read_paths: vec![],
         allow_env: vec![],
         excluded_commands: vec![],
     }
+}
+
+#[test]
+fn forced_filtered_policy_cannot_inherit_additional_grants() {
+    let forced = "[force.sandbox]\nnetwork='filtered'\n[force.sandbox.network_policy]\nallowed_domains=['a.test']";
+    let mut resolved = SandboxSettings {
+        network: SandboxNetworkMode::Filtered,
+        ..settings()
+    };
+    resolved
+        .network_policy
+        .allowed_domains
+        .push("a.test".into());
+    assert_eq!(sandbox_error(forced, &resolved), None);
+    assert!(sandbox_error("[force.sandbox]\nnetwork='filtered'", &resolved).is_some());
+    resolved.network_policy.allowed_local_ports.push(1234);
+    assert_eq!(
+        sandbox_error(forced, &resolved).as_deref(),
+        Some("sandbox network policy is forced by managed policy")
+    );
 }
 
 #[test]

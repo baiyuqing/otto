@@ -162,7 +162,7 @@ fn tag_message(fixture: &Fixture) -> String {
     let root = std::path::Path::new(&fixture.options.directories.root);
     let tag = root.file_name().and_then(|name| name.to_str()).unwrap();
     assert!(tag.starts_with(state::LEAF_PREFIX));
-    format!("(with message {})", quote(tag))
+    format!("(with message (or (param \"OTTO_TAG\") {}))", quote(tag))
 }
 
 #[test]

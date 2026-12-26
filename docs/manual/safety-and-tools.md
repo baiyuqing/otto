@@ -492,7 +492,8 @@ What the tools refuse:
   fake IPs, answers from 198.18.0.0/15 that the system routes through that
   interface are accepted, so the tools work; the real address is resolved
   behind the interface, and Otto cannot check that it is public.
-- Everything when `[sandbox].network = "deny"`. A `/sandbox network allow`
+- Everything when `[sandbox].network` is `"deny"` or `"filtered"`. The
+  filtered proxy is for sandboxed processes only. A `/sandbox network allow`
   takes effect when the runner is rebuilt by the reload.
 - URLs and queries that contain a configured secret or text shaped like a
   credential (API keys, tokens, private keys). This is a best-effort check.

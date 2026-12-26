@@ -89,7 +89,8 @@ Shared commands:
   This also works through `--attach`.
 - `/sandbox network allow|deny` sets `[sandbox].network` the same way. In the
   TUI, `/sandbox network` without a mode opens a picker with the current mode
-  marked.
+  marked. To enter or leave [filtered mode](shell-sandbox.md), edit the config
+  and restart instead. `/sandbox reload` applies rules within filtered mode.
 - `/sandbox exclude <entry>` appends one entry to `[sandbox].excluded_commands`
   and reloads. The entry is validated first, and an entry already in the list is
   not repeated. In the TUI, this explicit command returns success or failure

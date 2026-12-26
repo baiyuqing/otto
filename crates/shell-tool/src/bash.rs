@@ -112,6 +112,8 @@ struct BashArgs {
     #[serde(default)]
     sandbox_read_path: String,
     #[serde(default)]
+    sandbox_network_destination: String,
+    #[serde(default)]
     justification: String,
 }
 
@@ -359,6 +361,7 @@ impl BashTool {
             dir: self.workspace_root.clone(),
             env: environment.to_vec(),
             report_denials: true,
+            network_destination: None,
             stdin: None,
             write_scope: self.write_scope.clone(),
         }
@@ -517,6 +520,10 @@ pub fn bash_definition_with_approvals() -> ToolDefinition {
                     "type": "string",
                     "enum": ["use_default", "require_escalated"],
                     "description": "Use require_escalated for one exact unsandboxed command; the backend records authority through AUTO review, an explicit rule or the user's decision before dispatch"
+                },
+                "sandbox_network_destination": {
+                    "type": "string",
+                    "description": "In filtered ask mode, request one sandboxed command's access to one lowercase host:port with justification. No IPs, wildcards or other grants."
                 },
                 "sandbox_read_path": {
                     "type": "string",

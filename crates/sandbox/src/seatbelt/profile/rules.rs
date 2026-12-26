@@ -203,8 +203,15 @@ fn protected_workspace_filters(workspace: &str) -> Vec<Filter> {
     filters
 }
 
-pub(super) fn render_network_rules(network: NetworkMode) -> String {
-    match network {
+pub(super) fn render_network_rules(
+    network: NetworkMode,
+    policy: &crate::network::NetworkPolicy,
+) -> Result<String, Rejected> {
+    if !policy.valid() || (network != NetworkMode::Filtered && policy != &Default::default()) {
+        return Err(Rejected);
+    }
+    Ok(match network {
+        NetworkMode::Filtered => filtered_rules(policy)?,
         NetworkMode::Deny => "; OTTO-DYNAMIC-NETWORK-BEGIN\n; OTTO-DYNAMIC-NETWORK-END".to_string(),
         NetworkMode::Allow => [
             "; OTTO-DYNAMIC-NETWORK-BEGIN",
@@ -231,7 +238,33 @@ pub(super) fn render_network_rules(network: NetworkMode) -> String {
             "; OTTO-DYNAMIC-NETWORK-END",
         ]
         .join("\n"),
+    })
+}
+
+fn filtered_rules(policy: &crate::network::NetworkPolicy) -> Result<String, Rejected> {
+    // Probes have no proxy parameter and therefore acquire no proxy exception.
+    // The service port is supplied by the driver, never by the child.
+    let mut rules = vec![
+        "; OTTO-DYNAMIC-NETWORK-BEGIN".to_owned(),
+        "(if (param \"OTTO_PROXY\") (allow network-outbound (remote tcp (param \"OTTO_PROXY\"))))".into(),
+        "(allow mach-lookup (global-name \"com.apple.trustd\") (global-name \"com.apple.trustd.agent\"))".into(),
+    ];
+    if policy.allow_local_binding {
+        rules.push("(allow network-bind network-inbound (local tcp \"localhost:*\"))".into());
     }
+    for port in &policy.allowed_local_ports {
+        rules.push(format!(
+            "(allow network-outbound (remote tcp \"localhost:{port}\"))"
+        ));
+    }
+    for path in &policy.allowed_unix_sockets {
+        rules.push(format!(
+            "(allow network-outbound (remote unix-socket (path {})))",
+            string_literal(path)?
+        ));
+    }
+    rules.push("; OTTO-DYNAMIC-NETWORK-END".into());
+    Ok(rules.join("\n"))
 }
 
 pub(super) fn render_shell_rule(shell: &str) -> Result<String, Rejected> {

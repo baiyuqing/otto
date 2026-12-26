@@ -51,7 +51,9 @@ pub use resolve::{
     CompactionRuntime, DeadlineRuntime, Overrides, ResilienceRuntime, Runtime, SessionDefaults,
     resolve,
 };
-pub use sandbox::{SandboxDriverMode, SandboxNetworkMode, SandboxSettings, resolve_sandbox};
+pub use sandbox::{
+    SandboxDriverMode, SandboxNetworkMode, SandboxNetworkPolicy, SandboxSettings, resolve_sandbox,
+};
 pub use sandbox_setup::update_sandbox;
 pub use server::{Server, ServerRuntime, ServerTls, resolve_server};
 pub use skills::{Skills, SkillsRuntime, resolve_skills};
@@ -141,6 +143,8 @@ pub struct File {
 pub struct SandboxConfig {
     pub driver: Option<String>,
     pub network: Option<String>,
+    #[serde(default)]
+    pub network_policy: SandboxNetworkPolicy,
     #[serde(default)]
     pub read_paths: Vec<String>,
     /// Paths added to the built-in sandbox read denylist; relative to the

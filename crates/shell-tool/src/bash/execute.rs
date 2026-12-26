@@ -7,8 +7,8 @@ impl BashTool {
     /// elapses. Returns whether the timeout fired alongside the outcome.
     async fn run_with(
         &self,
-        (executor, environment): (&Arc<dyn CommandExecutor>, &[String]),
-        command: &str,
+        executor: &Arc<dyn CommandExecutor>,
+        request: Request,
         timeout: Duration,
         stdout: &mut (dyn std::io::Write + Send),
         stderr: &mut (dyn std::io::Write + Send),
@@ -16,12 +16,8 @@ impl BashTool {
     ) -> (ExitStatus, Result<(), Error>, bool) {
         let child = cancel.child_token();
         let streams = Streams { stdout, stderr };
-        let execute = executor.execute_with_grace(
-            self.request(command, environment),
-            streams,
-            &child,
-            self.cancellation_grace,
-        );
+        let execute =
+            executor.execute_with_grace(request, streams, &child, self.cancellation_grace);
         let mut execute = std::pin::pin!(execute);
         let sleep = tokio::time::sleep(timeout);
         let mut sleep = std::pin::pin!(sleep);
@@ -53,8 +49,8 @@ impl BashTool {
         let mut stderr = std::io::sink();
         let (_, outcome, timed_out) = self
             .run_with(
-                (&self.executor, &self.environment),
-                command,
+                &self.executor,
+                self.request(command, &self.environment),
                 timeout,
                 &mut stdout,
                 &mut stderr,
@@ -125,6 +121,13 @@ impl BashTool {
             }
             if status.denials_omitted > 0 {
                 denied.push_str(&format!("[{} more omitted]\n", status.denials_omitted));
+            }
+            if status
+                .denials
+                .iter()
+                .any(|denial| denial.operation == "network-proxy")
+            {
+                denied.push_str("hint: in filtered ask mode, request sandbox_network_destination for one required host:port; explicit denies cannot be overridden\n");
             }
             denied.push_str(DENIAL_NOTE);
             denied.push('\n');
@@ -205,6 +208,28 @@ impl BashTool {
         shell::classify(&parsed).map(|(effect, segment)| (effect, segment.to_vec()))
     }
 
+    pub(super) fn network_grant(
+        &self,
+        args: &BashArgs,
+        excluded: bool,
+    ) -> Result<Option<String>, ToolResult> {
+        let destination = &args.sandbox_network_destination;
+        if destination.is_empty() {
+            return Ok(None);
+        }
+        if excluded
+            || !self.dynamic_content
+            || self.approvals.is_none()
+            || !args.sandbox_read_path.is_empty()
+            || args.sandbox_permissions != SandboxPermissions::UseDefault
+            || args.justification.trim().is_empty()
+            || !otto_sandbox::network::valid_destination(destination)
+        {
+            return Err(self.argument_error("network approval requires one lowercase host:port, a justification and sandboxed execution without other grants"));
+        }
+        Ok(Some(destination.clone()))
+    }
+
     pub(super) async fn execute_inner(
         &self,
         arguments: &RawValue,
@@ -221,6 +246,19 @@ impl BashTool {
         let timeout = match self.call_timeout(&args) {
             Ok(timeout) => timeout,
             Err(result) => return result,
+        };
+        let destination = match self.network_grant(
+            &args,
+            self.excluded
+                .as_ref()
+                .is_some_and(|rules| rules.matches(&args.command)),
+        ) {
+            Ok(Some(_)) if !authorized => {
+                return self
+                    .argument_error("sandbox network approval required; the command did not run");
+            }
+            Ok(destination) => destination,
+            Err(error) => return error,
         };
         if !args.sandbox_read_path.is_empty() {
             if args.sandbox_permissions != SandboxPermissions::UseDefault {
@@ -339,15 +377,10 @@ this exact elevated Bash command after approval."
             &self.redact_values,
             &self.redaction_marker,
         );
+        let mut request = self.request(&args.command, environment);
+        request.network_destination = destination;
         let (status, outcome, timed_out) = self
-            .run_with(
-                (executor, environment),
-                &args.command,
-                timeout,
-                &mut stdout,
-                &mut stderr,
-                cancel,
-            )
+            .run_with(executor, request, timeout, &mut stdout, &mut stderr, cancel)
             .await;
         if let Err(ref error) = outcome
             && *error != Error::Cancelled

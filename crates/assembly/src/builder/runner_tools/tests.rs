@@ -24,10 +24,11 @@ fn runtime_of(provider_type: &str) -> Runtime {
 }
 
 #[test]
-fn a_denied_planned_network_denies_web_access() {
+fn denied_and_filtered_planned_networks_block_web_access() {
     let dir = tempfile::tempdir().expect("temp dir");
     for (network, denied) in [
         (SandboxNetwork::Denied, true),
+        (SandboxNetwork::Filtered, true),
         (SandboxNetwork::Unconfined, false),
         (SandboxNetwork::Allowed, false),
     ] {
@@ -46,10 +47,12 @@ fn chatgpt_uses_hosted_search_when_the_network_is_open_and_no_search_key_is_set(
 }
 
 #[test]
-fn chatgpt_does_not_use_hosted_search_when_the_network_is_denied() {
+fn chatgpt_does_not_use_hosted_search_when_the_network_is_denied_or_filtered() {
     let dir = tempfile::tempdir().expect("temp dir");
-    let builder = builder_with_network(dir.path(), SandboxNetwork::Denied);
-    assert!(!builder.hosted_search(Some(&runtime_of(otto_config::PROVIDER_CHATGPT))));
+    for network in [SandboxNetwork::Denied, SandboxNetwork::Filtered] {
+        let builder = builder_with_network(dir.path(), network);
+        assert!(!builder.hosted_search(Some(&runtime_of(otto_config::PROVIDER_CHATGPT))));
+    }
 }
 
 #[test]

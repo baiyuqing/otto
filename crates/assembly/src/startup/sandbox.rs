@@ -149,8 +149,15 @@ pub async fn compose_workspace_sandbox(
             approval_executor = Some(executor);
         }
     }
-    if let Some(warning) = sandbox_runtime_warning(&builder.effective_sandbox_info()) {
+    let sandbox_info = builder.effective_sandbox_info();
+    if let Some(warning) = sandbox_runtime_warning(&sandbox_info) {
         let _ = stderr.write_all(warning.as_bytes());
+    }
+    if sandbox_info.network == otto_sandbox::info::SandboxNetwork::Filtered {
+        let _ = writeln!(
+            stderr,
+            "notice: bash uses filtered networking; built-in web tools are disabled. Restart Otto to change network modes, or run /sandbox reload after editing the rules."
+        );
     }
     // No reloader at all without a usable sandbox, because there is then
     // nothing to re-point.

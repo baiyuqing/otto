@@ -26,6 +26,7 @@ impl FakeDriver {
                 write_confinement: true,
                 network_deny: true,
                 network_allow: true,
+                network_filtered: false,
                 unix_socket_deny: true,
                 scoped_writes: false,
             },

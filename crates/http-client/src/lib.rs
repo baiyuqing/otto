@@ -381,6 +381,8 @@ impl SessionWire {
         let network = match self.sandbox.network.as_str() {
             "allowed" => SandboxNetwork::Allowed,
             "denied" => SandboxNetwork::Denied,
+            "filtered" => SandboxNetwork::Filtered,
+            "unconfined" => SandboxNetwork::Unconfined,
             _ => SandboxNetwork::default(),
         };
         otto_controller::Info {

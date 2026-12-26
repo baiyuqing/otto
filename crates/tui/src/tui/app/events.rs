@@ -5,6 +5,14 @@ use super::*;
 impl App {
     pub(crate) fn apply_event(&mut self, event: &WireEvent) -> bool {
         self.program_status.observe(event);
+        if self.scroll.is_some()
+            && matches!(
+                event.event_type.as_str(),
+                "reasoning_delta" | "text_delta" | "tool_call_started" | "tool_call_finished"
+            )
+        {
+            self.new_messages = true;
+        }
         // One observed wait spans reasoning, retries and streaming, not tool execution.
         match event.event_type.as_str() {
             "tool_call_started" | "compaction_started" | "step_interrupted" => {
@@ -277,8 +285,8 @@ impl App {
             "approval_changed" => {
                 if let Some(request) = &event.approval {
                     crate::tui::approval_display::upsert(&mut self.entries, request);
-                    if !crate::tui::approval_display::hidden(request) {
-                        self.scroll = None;
+                    if self.scroll.is_some() && !crate::tui::approval_display::hidden(request) {
+                        self.new_messages = true;
                     }
                     if request.is_human_pending()
                         && !self.hidden_approvals.contains(&request.id)

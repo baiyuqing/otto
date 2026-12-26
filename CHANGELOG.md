@@ -6,6 +6,9 @@ See the [user manual](docs/user-manual.md) for current behavior and the
 
 ## Unreleased
 
+- The TUI keeps your reading position when you scroll up during a reply.
+  Click `NEW MESSAGES BELOW` or press `Ctrl+End` to follow output again.
+
 - macOS Bash now separates simultaneous commands’ sandbox denials. Opt in to
   [filtered networking](docs/manual/shell-sandbox.md) for domain rules, local
   socket exceptions and destination approvals. The local TUI lets you approve

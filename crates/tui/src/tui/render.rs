@@ -37,6 +37,7 @@ const MIN_NON_BANNER_ROWS: u16 = 1 + 3 + 1 + 1;
 /// Draws one frame.
 pub(crate) fn draw(frame: &mut Frame, app: &mut App) {
     let area = frame.area();
+    app.unread_banner = Rect::default();
     if !matches!(&app.screen, super::app::Screen::Chat)
         || app.has_surface()
         || area.width < MIN_TERMINAL_WIDTH
@@ -118,26 +119,29 @@ fn draw_shell(frame: &mut Frame, app: &mut App, area: Rect) {
     let extra_footer_rows = footer_height.saturating_sub(1);
     let panel_task_count = visible_panel_tasks(&app.tasks).len();
     let plan = plan_line(&app.info.plan);
+    // Borrow the gap below the composer so unread output never costs a transcript row.
+    let unread = u16::from(app.new_messages && app.scroll.is_some());
     let banner = ComposerBanner {
         lines: composer_banner_lines(
             app,
             content_area.width,
             content_area
                 .height
-                .saturating_sub(MIN_NON_BANNER_ROWS + extra_footer_rows),
+                .saturating_sub(MIN_NON_BANNER_ROWS + extra_footer_rows - unread),
         ),
     };
     let composer_banner_height = banner.lines.len() as u16;
+    let unread = unread.min(composer_banner_height);
     let (composer_height, panel_height) = composer_and_panel_height(
         app,
         content_area.width,
         content_area.height.saturating_sub(extra_footer_rows),
         panel_row_count(panel_task_count) + u16::from(plan.is_some()),
-        composer_banner_height,
+        composer_banner_height - unread,
     );
     let suggestions = app.suggestions();
     let suggestion_height = (suggestions.len() as u16).min(content_area.height.saturating_sub(
-        composer_height + panel_height + composer_banner_height + 2 + footer_height,
+        composer_height + panel_height + composer_banner_height + 2 + footer_height - unread,
     ));
     let chunks = Layout::default()
         .direction(Direction::Vertical)
@@ -147,7 +151,7 @@ fn draw_shell(frame: &mut Frame, app: &mut App, area: Rect) {
             Constraint::Length(suggestion_height),
             Constraint::Length(composer_banner_height),
             Constraint::Length(composer_height),
-            Constraint::Length(1),
+            Constraint::Length(1 - unread),
             Constraint::Length(footer_height),
         ])
         .split(content_area);
@@ -159,6 +163,13 @@ fn draw_shell(frame: &mut Frame, app: &mut App, area: Rect) {
         },
         chunks[2],
     );
+    if unread != 0 && chunks[3].height > 0 {
+        app.unread_banner = Rect {
+            height: 1,
+            width: chunks[3].width.min(banner.lines[0].width() as u16),
+            ..chunks[3]
+        };
+    }
     frame.render_widget(banner, chunks[3]);
     let (title, title_style) = composer_title(app);
     let mut caret = None;

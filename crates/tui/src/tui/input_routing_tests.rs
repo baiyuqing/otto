@@ -196,6 +196,39 @@ fn hint_cell(terminal: &Terminal<TestBackend>, app: &App, needle: &str) -> (u16,
         .expect("hint visible in transcript")
 }
 
+#[tokio::test]
+async fn clicking_the_unread_banner_resumes_following() {
+    let workspace = tempfile::tempdir().unwrap();
+    let sessions = tempfile::tempdir().unwrap();
+    let controller = otto_controller::fixtures::controller(workspace.path(), sessions.path()).await;
+    let backend = app::Backend::Local(&controller);
+    let mut app = App::new(&backend);
+    let mut terminal = Terminal::new(TestBackend::new(80, 24)).unwrap();
+    let cancel = CancellationToken::new();
+    for i in 0..50 {
+        app.push_system(format!("history {i}"));
+    }
+    redraw(&mut terminal, &mut app).unwrap();
+    app.scroll_wheel(true);
+    app.push_system("latest");
+    redraw(&mut terminal, &mut app).unwrap();
+    let banner = app.unread_banner;
+    assert!(banner.width > 0);
+    for phase in [DragPhase::Start, DragPhase::End] {
+        assert!(app.scroll.is_some());
+        let event = TuiEvent::Select {
+            phase,
+            col: banner.x,
+            row: banner.y,
+        };
+        apply_input(&mut app, &mut terminal, event, &cancel, &backend)
+            .await
+            .unwrap();
+    }
+    assert!(app.scroll.is_none());
+    assert!(!app.new_messages);
+}
+
 /// A release over a hint toggles details only after a press on the same
 /// hint. A release without that press, as after a drag that started before
 /// Otto was listening, changes nothing and copies nothing.

@@ -177,12 +177,12 @@ impl App {
             return self.dispatch_line("/help", backend, cancel);
         }
         if key.code == KeyCode::End
-            && key
+            && (key
                 .modifiers
                 .contains(crossterm::event::KeyModifiers::CONTROL)
+                || (key.modifiers.is_empty() && self.composer.input.is_empty()))
         {
-            self.scroll = None;
-            self.new_messages = false;
+            self.follow_bottom();
             return None;
         }
         if matches!(key.code, KeyCode::PageUp | KeyCode::PageDown) {
@@ -346,18 +346,26 @@ impl App {
             self.observer.scroll_by(if up { -1 } else { 1 });
             return;
         }
-        if up {
-            self.scroll = self
-                .scroll
-                .map_or(Some(self.max_scroll.saturating_sub(1)), |x| {
-                    Some(x.saturating_sub(1))
-                })
-        } else if let Some(x) = self.scroll {
-            let next = x.saturating_add(1);
-            self.scroll = (next < self.max_scroll).then_some(next);
-        }
-        if self.scroll.is_none() {
-            self.new_messages = false;
+        self.scroll_transcript(up, 1);
+    }
+
+    pub(crate) fn follow_bottom(&mut self) {
+        self.scroll = None;
+        self.new_messages = false;
+    }
+
+    fn scroll_transcript(&mut self, up: bool, amount: u16) {
+        let top = self.scroll.unwrap_or(self.max_scroll).min(self.max_scroll);
+        let next = if up {
+            top.saturating_sub(amount)
+        } else {
+            top.saturating_add(amount)
+        };
+        // PageUp explicitly pauses following even before the first overflow.
+        if next < self.max_scroll || (up && amount > 1) {
+            self.scroll = Some(next);
+        } else {
+            self.follow_bottom();
         }
     }
     pub(crate) fn handle_scroll_key(&mut self, key: &KeyEvent) -> bool {
@@ -371,16 +379,7 @@ impl App {
         if self.has_surface() {
             return false;
         }
-        if matches!(key.code, KeyCode::Up | KeyCode::PageUp) {
-            let top = self.scroll.unwrap_or(self.max_scroll);
-            self.scroll = Some(top.saturating_sub(amount))
-        } else if let Some(top) = self.scroll {
-            let next = top.saturating_add(amount);
-            self.scroll = (next < self.max_scroll).then_some(next);
-        }
-        if self.scroll.is_none() {
-            self.new_messages = false;
-        }
+        self.scroll_transcript(matches!(key.code, KeyCode::Up | KeyCode::PageUp), amount);
         true
     }
 }

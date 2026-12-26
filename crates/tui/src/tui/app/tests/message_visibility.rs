@@ -158,6 +158,37 @@ fn repeated_text_inputs_each_deliver_once_and_notification_can_precede_snapshot(
 }
 
 #[test]
+fn streaming_and_system_notices_keep_the_same_visible_history() {
+    let (mut app, remote) = app();
+    app.scroll_wheel(true);
+    assert!(app.scroll.is_none());
+    for i in 0..60 {
+        app.push_system(format!("history {i}"));
+    }
+    screen(&mut app);
+    press(&mut app, &remote, KeyCode::PageUp);
+    let before = visible_rows(&mut app);
+    assert!(before[..5].iter().any(|line| line.contains("history")));
+    for kind in ["text_delta", "text_delta", "memory_warning"] {
+        app.apply_event(&WireEvent {
+            event_type: kind.into(),
+            text: "more output\n".repeat(20),
+            error: "background notice".into(),
+            ..Default::default()
+        });
+        let rows = visible_rows(&mut app);
+        assert_eq!(before[..5], rows[..5]);
+        assert!(rows.iter().any(|row| row.contains("NEW MESSAGES BELOW")));
+    }
+    press(&mut app, &remote, KeyCode::End);
+    assert!(screen(&mut app).contains("background notice"));
+    assert!(!app.new_messages);
+    app.scroll_wheel(true);
+    app.scroll_wheel(false);
+    assert!(app.scroll.is_none());
+}
+
+#[test]
 fn attached_own_enter_follows_bottom_but_external_arrivals_preserve_history() {
     let (mut app, remote) = app();
     for index in 0..60 {

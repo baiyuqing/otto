@@ -138,6 +138,8 @@ pub(crate) struct App {
     optimistic_user_echo: Option<String>,
     pub scroll: Option<u16>,
     pub max_scroll: u16,
+    pub unread_banner: ratatui::layout::Rect,
+    pub unread_press: Option<(u16, u16)>,
     /// Rendered transcript rows kept between frames; synced by the renderer.
     pub transcript_cache: super::transcript::render_cache::RenderCache,
     pub selection: Option<Selection>,
@@ -289,6 +291,8 @@ impl App {
             optimistic_user_echo: None,
             scroll: None,
             max_scroll: Default::default(),
+            unread_banner: Default::default(),
+            unread_press: None,
             transcript_cache: Default::default(),
             selection: None,
             transcript_selection: Default::default(),

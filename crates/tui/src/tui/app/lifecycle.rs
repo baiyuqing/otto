@@ -299,7 +299,7 @@ impl App {
                 self.push_system("Prompt restored to the draft after switching sessions.");
             }
             self.draft_images.clear();
-            self.scroll = None;
+            self.follow_bottom();
         }
         // Same-session history may precede a foreign turn's input. Only the
         // actual added rows above reconcile projections; unmatched deliveries
@@ -346,7 +346,7 @@ impl App {
             raw: text.into(),
             ..Entry::default()
         });
-        self.scroll = None;
+        self.new_messages = self.scroll.is_some();
     }
 
     pub(crate) fn has_surface(&self) -> bool {

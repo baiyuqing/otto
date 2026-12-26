@@ -488,9 +488,11 @@ sessions do not use this undo window.
   terminals periodically refresh current-session guidance, including full text
   submitted by other clients. A delivered pending row remains visible until its
   actual user-message row arrives. Sending your own text returns the transcript
-  to follow-bottom. Other clients' messages do not move a scrolled historical
-  viewport: `NEW MESSAGES BELOW` above the composer offers `Ctrl+End` to jump
-  to the bottom (with no feature screen open). For current-turn guidance,
+  to follow-bottom. Scroll up with the wheel or `PageUp` to read history while
+  replies stream. New output, tool updates and system notices do not jump to
+  the bottom. To resume following, scroll or page down to the bottom, click
+  `NEW MESSAGES BELOW`, or press `Ctrl+End` (`End` also works with an empty
+  composer and no feature screen open). For current-turn guidance,
   `Ctrl+U` waits for the runtime to confirm that the
   guidance was not delivered, then returns its exact text to an empty composer
   for editing; a draft typed while recall is pending is never overwritten. A

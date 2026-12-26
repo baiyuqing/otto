@@ -594,6 +594,7 @@ async fn apply_input<B: Backend>(
     backend: &app::Backend<'_>,
 ) -> Result<Option<Action>, ReplError> {
     let pressed = app.link_press.take();
+    let pressed_banner = app.unread_press.take();
     match event {
         #[cfg(unix)]
         TuiEvent::Suspend(_reader_parked) => {
@@ -637,6 +638,18 @@ async fn apply_input<B: Backend>(
                     app.observer.focus_at(col, row);
                 }
             } else {
+                let on_banner = app
+                    .unread_banner
+                    .contains(ratatui::layout::Position::new(col, row));
+                if phase == DragPhase::Start && on_banner {
+                    app.unread_press = Some((col, row));
+                } else if phase == DragPhase::End && on_banner && pressed_banner == Some((col, row))
+                {
+                    app.selection = None;
+                    app.transcript_selection.reset();
+                    app.follow_bottom();
+                    return Ok(None);
+                }
                 // Only a completed click on the same real hint activates it;
                 // any movement keeps the normal selection and copy behavior.
                 let hint_press = phase == DragPhase::Start

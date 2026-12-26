@@ -154,22 +154,47 @@ pub(super) fn decide(
     feedback: &str,
     revision: Option<u64>,
 ) -> Result<(), String> {
+    decide_and_apply(c, id, |request, actor| {
+        c.approval_service()
+            .decide(
+                id,
+                &request.scope,
+                revision.unwrap_or(request.revision),
+                allow,
+                feedback,
+                actor,
+            )
+            .map_err(|error| error.to_string())?;
+        Ok(())
+    })
+}
+
+pub(super) fn decide_network(
+    c: &Controller,
+    id: &str,
+    revision: u64,
+    option: &str,
+) -> Result<(), String> {
+    decide_and_apply(c, id, |request, actor| {
+        c.approval_service()
+            .decide_network(id, &request.scope, revision, option, actor)
+            .map_err(|error| error.to_string())?;
+        Ok(())
+    })
+}
+
+fn decide_and_apply(
+    c: &Controller,
+    id: &str,
+    decide: impl FnOnce(&otto_core::approval::Request, &otto_approval::Actor) -> Result<(), String>,
+) -> Result<(), String> {
     let scope = c.approval_scope();
-    let request = c
-        .approval_service()
+    let service = c.approval_service();
+    let request = service
         .get(id, &scope.workspace, Some(&scope.session_id))
         .map_err(|error| error.to_string())?;
-    c.approval_service()
-        .decide(
-            id,
-            &request.scope,
-            revision.unwrap_or(request.revision),
-            allow,
-            feedback,
-            &otto_approval::Actor::local("tui"),
-        )
-        .map_err(|error| error.to_string())?;
-    c.approval_service()
+    decide(&request, &otto_approval::Actor::local("tui"))?;
+    service
         .apply_available(&scope.workspace)
         .map_err(|error| error.to_string())?;
     Ok(())

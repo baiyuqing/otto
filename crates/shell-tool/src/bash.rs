@@ -43,8 +43,15 @@ use otto_workspace::confined::Workspace;
 
 mod approvals;
 mod execute;
+mod network;
 mod review;
 mod tool_impl;
+
+/// Volatile grants belong to a live session, not the workspace's shared driver.
+#[derive(Default)]
+pub struct NetworkGrants {
+    state: Mutex<network::SessionGrants>,
+}
 
 /// An elevated-command approval request decoded from a `bash` error result.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -218,6 +225,7 @@ pub struct BashTool {
     redaction_marker: String,
     dynamic_content: bool,
     approvals: Option<(String, Arc<BashApprovals>)>,
+    network_grants: Option<Arc<NetworkGrants>>,
     excluded: Option<Arc<ExcludedCommands>>,
     write_scope: WriteScope,
 }
@@ -321,6 +329,7 @@ impl BashTool {
             redaction_marker,
             dynamic_content,
             approvals: None,
+            network_grants: None,
             excluded: None,
             write_scope: WriteScope::Workspace,
         })
@@ -362,6 +371,7 @@ impl BashTool {
             env: environment.to_vec(),
             report_denials: true,
             network_destination: None,
+            session_destinations: Vec::new(),
             stdin: None,
             write_scope: self.write_scope.clone(),
         }
@@ -523,7 +533,7 @@ pub fn bash_definition_with_approvals() -> ToolDefinition {
                 },
                 "sandbox_network_destination": {
                     "type": "string",
-                    "description": "In filtered ask mode, request one sandboxed command's access to one lowercase host:port with justification. No IPs, wildcards or other grants."
+                    "description": "In filtered ask mode, request one lowercase host:port with justification. Only the user can extend access beyond this command. No other grants."
                 },
                 "sandbox_read_path": {
                     "type": "string",

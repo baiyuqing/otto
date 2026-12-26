@@ -8,7 +8,8 @@
 
 use std::path::{Path, PathBuf};
 
-use otto_config::update_sandbox;
+use otto_config::sandbox::{SandboxNetworkMode, resolve_sandbox, valid_destination};
+use otto_config::{edit, update_sandbox};
 
 /// One `[sandbox]` change a frontend applies to the configuration file while a
 /// session is running, behind `/sandbox allow`, `/sandbox network` and
@@ -158,12 +159,7 @@ pub fn amend_sandbox_config_checked(
             .map_err(|_| "configuration is invalid; no changes made".to_string())?,
     };
     let original = original.unwrap_or_default();
-    if let Some(expected) = expected {
-        use sha2::Digest;
-        if hex::encode(sha2::Sha256::digest(&original)) != expected {
-            return Err("configuration changed after approval; request approval again".into());
-        }
-    }
+    check_config_hash(&original, expected)?;
 
     let mut proposed = file.sandbox.clone();
     match change {
@@ -194,8 +190,91 @@ pub fn amend_sandbox_config_checked(
     Ok(Amendment { original, updated })
 }
 
-/// Puts back what [`amend_sandbox_config`] replaced, refusing to undo an
-/// amendment something else has already written over.
+/// Adds or removes one canonical `host:port` entry in the exact destination list.
+/// Adding requires filtered network with `unknown_domain = 'ask'` and cannot
+/// override a matching domain deny. Removing does not require ask mode.
+/// `expected`, if present, is the SHA-256 hex digest of the approved config.
+/// Changes require a standalone `[sandbox.network_policy]` table and use the
+/// backed-up compare-and-swap writer. The returned amendment supports rollback.
+pub fn amend_network_destination(
+    path: &Path,
+    destination: &str,
+    allow: bool,
+    expected: Option<&str>,
+) -> Result<Amendment, String> {
+    const TABLE: &[&str] = &["sandbox", "network_policy"];
+    const KEY: &str = "allowed_destinations";
+
+    if !valid_destination(destination) {
+        return Err("invalid network destination; expected a canonical lowercase host:port".into());
+    }
+    let original = std::fs::read(path).map_err(|_| "cannot read configuration".to_string())?;
+    check_config_hash(&original, expected)?;
+    let text = std::str::from_utf8(&original)
+        .map_err(|_| "configuration is invalid; no changes made".to_string())?;
+    let mut file = otto_config::parse(text)
+        .map_err(|_| "configuration is invalid; no changes made".to_string())?;
+    if allow {
+        let settings = resolve_sandbox(&file.sandbox, None).map_err(|error| error.to_string())?;
+        if settings.network != SandboxNetworkMode::Filtered
+            || settings.network_policy.unknown_domain != "ask"
+        {
+            return Err(
+                "adding a destination requires filtered network with unknown_domain = 'ask'".into(),
+            );
+        }
+        let host = destination
+            .split_once(':')
+            .map_or(destination, |(host, _)| host);
+        if settings.network_policy.denies_host(host) {
+            return Err(
+                "network destination is denied by sandbox.network_policy.denied_domains".into(),
+            );
+        }
+    }
+
+    let destinations = &mut file.sandbox.network_policy.allowed_destinations;
+    let present = destinations.iter().any(|entry| entry == destination);
+    let updated = if allow == present {
+        original.clone()
+    } else {
+        if !edit::has_header(text, TABLE) {
+            return Err(
+                "editing allowed_destinations requires a [sandbox.network_policy] table header"
+                    .into(),
+            );
+        }
+        if allow {
+            destinations.push(destination.to_string());
+        } else {
+            destinations.retain(|entry| entry != destination);
+        }
+        let rendered = format!(
+            "[{}]",
+            destinations
+                .iter()
+                .map(|entry| quote(entry))
+                .collect::<Vec<_>>()
+                .join(", ")
+        );
+        edit::set_value(text, TABLE, KEY, Some(&rendered))
+            .map_err(|error| error.to_string())?
+            .into_bytes()
+    };
+    crate::write_bytes(path, &original, &updated).map_err(str::to_string)?;
+    Ok(Amendment { original, updated })
+}
+
+fn check_config_hash(original: &[u8], expected: Option<&str>) -> Result<(), String> {
+    use sha2::Digest;
+    if expected.is_some_and(|expected| hex::encode(sha2::Sha256::digest(original)) != expected) {
+        return Err("configuration changed after approval; request approval again".into());
+    }
+    Ok(())
+}
+
+/// Puts back what [`amend_sandbox_config`] or [`amend_network_destination`]
+/// replaced, refusing to undo an amendment something else has already written over.
 ///
 /// A configuration file the amendment created is emptied rather than removed,
 /// which resolves to the same defaults.
@@ -227,6 +306,9 @@ pub fn quote(value: &str) -> String {
     out.push('"');
     out
 }
+
+#[cfg(test)]
+mod network_destination_tests;
 
 #[cfg(test)]
 mod tests {

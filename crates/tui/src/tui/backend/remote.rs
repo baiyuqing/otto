@@ -249,6 +249,11 @@ async fn remote_call(remote: &Remote, ticket: &Ticket, request: Request) -> Resu
                     );
                     format!("Approved {id}.")
                 }
+                Command::NetworkGrants
+                | Command::RevokeNetworkGrant { .. }
+                | Command::NetworkDecision { .. } => {
+                    return Err(NETWORK_GRANTS_LOCAL_ONLY.into());
+                }
                 Command::DecideApproval {
                     id,
                     allow,

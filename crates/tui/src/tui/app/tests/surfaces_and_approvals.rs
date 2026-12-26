@@ -61,7 +61,7 @@ fn dismissed_approval_stays_hidden_until_the_collection_reopens_it() {
     assert!(!app.has_surface());
     app.transition(
         0,
-        Transition::Push(Box::new(features::Approval::shared(&request))),
+        Transition::Push(Box::new(features::Approval::shared(&request, true))),
     );
     assert!(app.has_surface());
     assert!(!app.hidden_approvals.contains("a1"));

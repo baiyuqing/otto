@@ -43,6 +43,7 @@ impl Store {
         if decode(&body)? != *expected {
             return Err(Error::Conflict);
         }
+        crate::service::network::check_commit(expected, next, automatic)?;
         if !automatic
             && expected.state == State::Pending
             && next.decision.is_some()

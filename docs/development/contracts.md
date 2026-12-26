@@ -98,8 +98,12 @@ dialogue to the exact session/request; withdrawal cannot affect a newer one.
 
 `sandbox_network_destination` requests `Consent` for one confined Bash call
 and one canonical DNS host and port. Bind the entire call to the decision;
-retain any command-effect details. It never implies escalation or a config
-edit. The driver rejects the grant unless the active filtered policy permits
+retain any command-effect details. It never implies escalation. Only explicit
+human decisions selecting the offered `network_session` or `network_always`
+option may extend the grant. Session state belongs to `SharedSession`; only
+`network_always` can amend the exact destination list in configuration. A
+plain approval or automatic decision is one-shot. The driver rejects the
+requested grant unless the active filtered policy permits
 asking and the domain is not denied. Neither log messages nor proxy denials
 are authority to retry a command.
 

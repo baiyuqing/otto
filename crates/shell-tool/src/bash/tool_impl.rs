@@ -126,6 +126,10 @@ impl Tool for BashTool {
             }
         }
         let (authority, title) = if let Some(destination) = destination {
+            if self.network_grants.is_some() && !self.narrowed() && self.grant_control.is_some() {
+                details["network_scopes"] = true.into();
+                details["network_config_revision"] = config_version.into();
+            }
             details["network_destination"] = destination.as_str().into();
             details["sandboxed"] = true.into();
             (
@@ -283,6 +287,9 @@ impl Tool for BashTool {
         self.approvals.as_ref().ok_or("approval unavailable")?;
         if cancel.is_cancelled() {
             return Err("approval operation cancelled".into());
+        }
+        if !args.sandbox_network_destination.is_empty() {
+            return self.apply_network_choice(&args, request).await;
         }
         if !args.sandbox_read_path.is_empty() {
             let path = Path::new(&args.sandbox_read_path)

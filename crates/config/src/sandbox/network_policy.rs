@@ -10,6 +10,8 @@ use super::{ConfigError, SandboxDriverMode, SandboxNetworkMode};
 #[serde(default, deny_unknown_fields)]
 pub struct SandboxNetworkPolicy {
     pub allowed_domains: Vec<String>,
+    /// Exact lowercase DNS hosts and decimal TCP ports (`host:port`).
+    pub allowed_destinations: Vec<String>,
     pub denied_domains: Vec<String>,
     pub allow_local_binding: bool,
     pub allowed_local_ports: Vec<u16>,
@@ -21,6 +23,7 @@ impl Default for SandboxNetworkPolicy {
     fn default() -> Self {
         Self {
             allowed_domains: Vec::new(),
+            allowed_destinations: Vec::new(),
             denied_domains: Vec::new(),
             allow_local_binding: false,
             allowed_local_ports: Vec::new(),
@@ -56,6 +59,7 @@ impl SandboxNetworkPolicy {
                 )));
             }
         }
+        self.validate_destinations()?;
         if !matches!(self.unknown_domain.as_str(), "deny" | "ask") {
             return Err(ConfigError::new(
                 "invalid sandbox.network_policy.unknown_domain",
@@ -77,15 +81,59 @@ impl SandboxNetworkPolicy {
         }
         Ok(self.clone())
     }
+
+    pub(crate) fn validate_destinations(&self) -> Result<(), ConfigError> {
+        if self
+            .allowed_destinations
+            .iter()
+            .all(|destination| valid_destination(destination))
+        {
+            Ok(())
+        } else {
+            Err(ConfigError::new(
+                "invalid sandbox.network_policy.allowed_destinations",
+            ))
+        }
+    }
+
+    /// Whether an explicit deny rule matches this canonical lowercase host.
+    pub fn denies_host(&self, host: &str) -> bool {
+        self.denied_domains.iter().any(|rule| {
+            if let Some(suffix) = rule.strip_prefix('*') {
+                host.len() > suffix.len()
+                    && host
+                        .get(host.len() - suffix.len()..)
+                        .is_some_and(|end| end.eq_ignore_ascii_case(suffix))
+            } else {
+                host.eq_ignore_ascii_case(rule)
+            }
+        })
+    }
+}
+
+/// Validates an exact, canonical lowercase DNS host and decimal TCP port.
+/// Mirrors `otto_sandbox::network::valid_destination` without a native dependency.
+pub fn valid_destination(destination: &str) -> bool {
+    let Some((host, port)) = destination.split_once(':') else {
+        return false;
+    };
+    valid_host(host)
+        && !host.bytes().any(|byte| byte.is_ascii_uppercase())
+        && !port.starts_with('0')
+        && port.bytes().all(|byte| byte.is_ascii_digit())
+        && port.parse::<u16>().is_ok()
 }
 
 fn valid_domain(pattern: &str) -> bool {
-    let domain = pattern.strip_prefix("*.").unwrap_or(pattern);
+    pattern.len() <= 253 && valid_host(pattern.strip_prefix("*.").unwrap_or(pattern))
+}
+
+fn valid_host(domain: &str) -> bool {
     let Some((_, last)) = domain.rsplit_once('.') else {
         return false;
     };
     // Reject address literals, including abbreviated, octal and hexadecimal IPv4.
-    pattern.len() <= 253
+    domain.len() <= 253
         && !last.bytes().all(|b| b.is_ascii_digit())
         && !last
             .strip_prefix("0x")
@@ -129,10 +177,53 @@ mod tests {
             policy.allowed_domains,
             ["*.Example.test", "api.example.test"]
         );
+        assert!(policy.allowed_destinations.is_empty());
         assert_eq!(policy.denied_domains, ["api.example.test"]);
         assert_eq!(policy.unknown_domain, "deny");
         assert!(!policy.allow_local_binding);
         assert!(resolve_sandbox(&file.sandbox, Some("off")).is_err());
+    }
+
+    #[test]
+    fn exact_destinations_require_canonical_dns_hosts_and_ports() {
+        let prefix = "[sandbox]\nnetwork='filtered'\n[sandbox.network_policy]\n";
+        let file = parse(&format!(
+            "{prefix}allowed_destinations=['a.test:1', 'api-a.test:65535']"
+        ))
+        .unwrap();
+        assert_eq!(
+            resolve_sandbox(&file.sandbox, None)
+                .unwrap()
+                .network_policy
+                .allowed_destinations,
+            ["a.test:1", "api-a.test:65535"]
+        );
+        for rejected in [
+            "a.test",
+            "a.test:",
+            "A.test:443",
+            "*.a.test:443",
+            "a.test.:443",
+            "localhost:443",
+            "127.1:443",
+            "a.0x1:443",
+            "a.0x:443",
+            "[::1]:443",
+            "a.test:0",
+            "a.test:0443",
+            "a.test:65536",
+            "a.test:+443",
+            "a.test:443 ",
+            "a.test:443:443",
+            "https://a.test:443",
+        ] {
+            let error = parse(&format!("{prefix}allowed_destinations=['{rejected}']")).unwrap_err();
+            assert_eq!(
+                error.to_string(),
+                "invalid sandbox.network_policy.allowed_destinations",
+                "{rejected}"
+            );
+        }
     }
 
     #[test]
@@ -141,6 +232,7 @@ mod tests {
             "network='filtered'\ndriver='off'",
             "network='allow'\nnetwork_policy.allow_local_binding=true",
             "network='deny'\nnetwork_policy.denied_domains=['a.test']",
+            "network='allow'\nnetwork_policy.allowed_destinations=['a.test:443']",
             "network_policy.unknown_domain='ask'",
         ] {
             let file = parse(&format!("[sandbox]\n{input}")).unwrap();

@@ -134,7 +134,7 @@ fn automatic_review_and_denial_have_no_human_actions() {
         evidence_digest: "evidence".into(),
         policy_digest: "policy".into(),
     });
-    let view = Approval::shared(&request).view();
+    let view = Approval::shared(&request, true).view();
     assert!(view.actions.is_empty());
     assert!(view.default_action.is_none());
     assert_eq!(view.description.split(" · ").next(), Some("Reviewing"));
@@ -147,7 +147,7 @@ fn automatic_review_and_denial_have_no_human_actions() {
         outcome: otto_core::approval::ReviewOutcome::Deny,
         reason: "The target is outside the authorized scope.".into(),
     });
-    let view = Approval::shared(&request).view();
+    let view = Approval::shared(&request, true).view();
     assert!(view.actions.is_empty());
     assert!(view.description.starts_with("Rejected"));
     assert!(view.document.contains("outside the authorized scope"));
@@ -156,7 +156,7 @@ fn automatic_review_and_denial_have_no_human_actions() {
 #[test]
 fn approval_defaults_to_approve_without_feedback() {
     let request = approval_request();
-    let mut approval = Approval::shared(&request);
+    let mut approval = Approval::shared(&request, true);
     let view = approval.view();
     let mut state = State::new(&view);
 
@@ -190,7 +190,7 @@ fn approval_defaults_to_approve_without_feedback() {
 #[test]
 fn approval_refresh_keeps_the_exact_revision_and_approve_default() {
     let request = approval_request();
-    let mut approval = Approval::shared(&request);
+    let mut approval = Approval::shared(&request, true);
     let mut refreshed = request.clone();
     refreshed.revision = 8;
     approval.receive(Reply::ApprovalSnapshot(otto_core::approval::Snapshot {

@@ -247,7 +247,7 @@ impl App {
             APPROVAL_REQUESTED => {
                 if let Some(req) = &event.approval {
                     if req.is_human_pending() {
-                        self.show_approval(features::Approval::shared(req));
+                        self.show_approval(features::Approval::shared(req, !self.attached));
                     }
                 } else {
                     self.show_approval(features::Approval::legacy(
@@ -287,7 +287,7 @@ impl App {
                             .iter()
                             .any(|s| s.model.key() == format!("approval:{}", request.id))
                     {
-                        self.show_approval(features::Approval::shared(request));
+                        self.show_approval(features::Approval::shared(request, !self.attached));
                     } else if !request.is_human_pending() {
                         let key = format!("approval:{}", request.id);
                         let ids: Vec<_> = self

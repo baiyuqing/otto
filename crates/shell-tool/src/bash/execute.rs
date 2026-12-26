@@ -227,6 +227,27 @@ impl BashTool {
         {
             return Err(self.argument_error("network approval requires one lowercase host:port, a justification and sandboxed execution without other grants"));
         }
+        if let Some((_, control)) = &self.grant_control {
+            let Some(policy) = control.network_policy() else {
+                return Err(
+                    self.argument_error("filtered networking is not active or is reloading")
+                );
+            };
+            if policy.allows_destination(destination)
+                || (policy.accepts_grant(destination)
+                    && self
+                        .network_grants
+                        .as_ref()
+                        .is_some_and(|grants| grants.contains(destination)))
+            {
+                return Ok(None);
+            }
+            if !policy.accepts_grant(destination) {
+                return Err(self.argument_error(
+                    "the active network policy does not allow requesting this destination",
+                ));
+            }
+        }
         Ok(Some(destination.clone()))
     }
 
@@ -379,6 +400,12 @@ this exact elevated Bash command after approval."
         );
         let mut request = self.request(&args.command, environment);
         request.network_destination = destination;
+        if args.sandbox_permissions == SandboxPermissions::UseDefault
+            && excluded.is_none()
+            && let Some(grants) = &self.network_grants
+        {
+            request.session_destinations = grants.list();
+        }
         let (status, outcome, timed_out) = self
             .run_with(executor, request, timeout, &mut stdout, &mut stderr, cancel)
             .await;

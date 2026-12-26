@@ -183,6 +183,7 @@ fn request(program: &str) -> Request {
         env: Vec::new(),
         report_denials: false,
         network_destination: None,
+        session_destinations: Vec::new(),
         write_scope: WriteScope::Workspace,
     }
 }

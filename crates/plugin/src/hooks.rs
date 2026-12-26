@@ -434,6 +434,7 @@ impl Runtime {
                     env: invocation.environment,
                     report_denials: false,
                     network_destination: None,
+                    session_destinations: Vec::new(),
                     write_scope: invocation.write_scope,
                 },
                 Streams {

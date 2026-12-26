@@ -32,6 +32,11 @@ pub trait SandboxControl: Send + Sync {
     /// cleanup warning so a caller does not undo the accepted configuration.
     async fn reload(&self) -> Result<SandboxInfo, String>;
 
+    /// Snapshot of the live filtered policy. Unavailable during a reload.
+    fn network_policy(&self) -> Option<crate::network::NetworkPolicy> {
+        None
+    }
+
     /// The read denylist in effect, `None` when no Seatbelt sandbox runs.
     fn read_denylist(&self) -> Option<ReadDenylist> {
         None

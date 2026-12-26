@@ -152,6 +152,7 @@ pub(crate) struct WeakSharedSession(std::sync::Weak<SessionState>);
 /// [`super::session_resources`].
 pub(crate) struct SessionState {
     transcript: Arc<dyn SessionHandle>,
+    network_grants: Arc<bash::NetworkGrants>,
     hooks: Arc<otto_agent::hooks::State>,
     /// Created by the first runner build for this session
     /// ([`Builder::session_resources`]); every later build reuses it.

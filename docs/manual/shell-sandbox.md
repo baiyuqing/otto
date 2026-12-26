@@ -106,6 +106,7 @@ network = "filtered"
 
 [sandbox.network_policy]
 allowed_domains = ["crates.io", "*.crates.io"]
+allowed_destinations = []    # exact host:port, including saved approvals
 denied_domains = ["blocked.crates.io"]
 unknown_domain = "ask"       # default "deny"
 allow_local_binding = false
@@ -124,7 +125,7 @@ not switch the command to unrestricted networking.
 
 Lists default to empty. A hostname matches exactly, case-insensitively;
 `*.example.org` covers subdomains but not the apex. A deny takes precedence.
-Rules grant all TCP ports on matching hosts. The proxy checks the destination
+Domain rules cover all TCP ports. `allowed_destinations` grants only the listed port. The proxy checks the destination
 before DNS and connects only to validated public addresses. IP literals and
 mixed public/private DNS answers are refused. This is not URL or content
 filtering: an allowed service may itself forward data. Local exceptions skip
@@ -133,10 +134,24 @@ much broader access. `allow_local_binding` is independent of outbound access.
 
 For a `network-proxy` denial in `ask` mode, Bash can submit a new call with
 `sandbox_network_destination` (one lowercase `host:port`) and a justification.
-Approval covers that command and its children only, not future calls. AUTO
-requires consent. No automatic replay occurs. This cannot override an explicit
-deny or be combined with an exclusion, escalation or persistent read request.
-For recurring access, edit the allowlist. Filtered mode does not proxy Otto's
+The local TUI offers these choices for the main session's Bash tool:
+
+- **Approve once** (default): grant this command and its children access.
+- **Session**: also allow the exact host and port for later Bash commands in
+  this open session. Rebuilding the runner keeps it. Closing or reopening the
+  session clears it. It is not inherited by separate subagent sessions.
+- **Always**: also save the exact destination under `[sandbox.network_policy]`
+  in the active configuration. It applies to sessions using that sandbox and
+  future processes reading that configuration. The edit needs an explicit
+  table header, checks for concurrent changes and rolls back on reload failure.
+- **Deny**: do not run the command or grant access.
+
+Only an explicit choice extends access. Other frontends keep the one-command
+approval flow. AUTO requires consent. No failed command is replayed automatically.
+A saved network grant does not authorize future command effects. No choice
+can override a domain deny or combine with exclusion, escalation or a persistent
+read request. To list or revoke grants, see [sandbox commands](slash-commands.md).
+Filtered mode does not proxy Otto's
 own provider traffic; native web tools are disabled rather than given direct
 network access.
 

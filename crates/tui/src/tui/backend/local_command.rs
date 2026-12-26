@@ -116,6 +116,21 @@ pub(super) async fn local_command(c: Arc<Controller>, command: Command) -> Resul
                 change.exclude_saved_note(&c.config_path().display().to_string())
             )
         }
+        Command::NetworkGrants => blocking(c.clone(), |c| c.network_grants()).await?,
+        Command::RevokeNetworkGrant { scope, destination } => {
+            c.revoke_network_grant(&scope, &destination).await?
+        }
+        Command::NetworkDecision {
+            id,
+            revision,
+            option,
+        } => {
+            blocking(c.clone(), move |c| {
+                decide_network(c, &id, revision, &option)?;
+                Ok(format!("Decision recorded for {id}."))
+            })
+            .await?
+        }
         Command::DecideApproval {
             id,
             allow,

@@ -77,6 +77,7 @@ async fn the_request_runs_git_with_fsmonitor_disabled_in_the_given_directory() {
             env: vec!["PATH=/usr/bin".into(), "LC_ALL=C".into()],
             report_denials: false,
             network_destination: None,
+            session_destinations: Vec::new(),
             write_scope: WriteScope::PrivateOnly,
         }]
     );

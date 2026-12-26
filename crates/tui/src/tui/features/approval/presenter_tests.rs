@@ -87,8 +87,40 @@ fn decision_actions() -> Vec<Action> {
 }
 
 #[test]
+fn network_approval_never_defaults_to_extended_access() {
+    let mut req = request("network");
+    req.authority = Authority::Consent;
+    req.subject.source = "sandbox".into();
+    req.subject.details =
+        r#"{"network_destination":"code.example:443","network_scopes":true}"#.into();
+    for (id, scope) in [
+        ("network_session", "session"),
+        ("network_always", "persistent"),
+    ] {
+        req.options.push(otto_core::approval::Choice {
+            id: id.into(),
+            scope: scope.into(),
+            label: id.into(),
+        });
+    }
+    let mut local = Approval::shared(&req, true);
+    let view = local.view();
+    assert_eq!(view.default_action.as_deref(), Some("allow"));
+    assert!(view.document.contains("code.example:443"));
+    assert_eq!(view.actions.len(), 4);
+    let mut remote = Approval::shared(&req, false);
+    assert_eq!(remote.view().actions, decision_actions());
+    for choice in ["network_session", "network_always"] {
+        assert!(
+            matches!(local.activate(action(choice)), Transition::Request(Request::Command(Command::NetworkDecision { id, revision: 5, option })) if id == "network" && option == choice)
+        );
+        assert!(matches!(remote.activate(action(choice)), Transition::Stay));
+    }
+}
+
+#[test]
 fn shared_approval_panel_shows_the_request_title_and_two_decisions() {
-    let approval = Approval::shared(&request("a1"));
+    let approval = Approval::shared(&request("a1"), true);
     assert_eq!(approval.key(), "approval:a1");
     let view = approval.view();
     assert_eq!(view.title, "Run a1");
@@ -132,7 +164,7 @@ fn legacy_approval_sends_approve_for_allow_and_deny_for_deny() {
 
 #[test]
 fn shared_approval_decides_the_exact_revision_for_each_key() {
-    let mut approval = Approval::shared(&request("a1"));
+    let mut approval = Approval::shared(&request("a1"), true);
     assert!(matches!(
         approval.activate(action("deny")),
         Transition::Request(Request::Command(Command::DecideApproval {
@@ -155,7 +187,7 @@ fn shared_approval_decides_the_exact_revision_for_each_key() {
 
 #[test]
 fn approval_ignores_unknown_actions_and_decisions_after_it_is_resolved() {
-    let mut pending = Approval::shared(&request("a1"));
+    let mut pending = Approval::shared(&request("a1"), true);
     assert!(matches!(pending.activate(action("save")), Transition::Stay));
     assert!(matches!(
         pending.activate(Activation::Open("a1".into())),
@@ -164,7 +196,7 @@ fn approval_ignores_unknown_actions_and_decisions_after_it_is_resolved() {
 
     let mut resolved = request("a1");
     resolved.state = State::Approved;
-    let mut approval = Approval::shared(&resolved);
+    let mut approval = Approval::shared(&resolved, true);
     assert!(approval.view().actions.is_empty());
     assert_eq!(
         approval.view().approval_escape_hint.as_deref(),

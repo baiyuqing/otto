@@ -236,6 +236,7 @@ impl Merged {
             .try_into()
             .map_err(|_| ConfigError::new("invalid merged configuration"))?;
         file.approval.validate()?;
+        file.sandbox.network_policy.validate_destinations()?;
         file.validate_providers()?;
         Ok(file)
     }
@@ -465,9 +466,10 @@ impl ManagedPolicy {
             ));
         }
         // Value's display is an inline table; validate by deserializing directly.
-        let _: File = Value::Table(self.force.clone())
+        let forced: File = Value::Table(self.force.clone())
             .try_into()
             .map_err(|_| ConfigError::new("invalid managed force fields"))?;
+        forced.sandbox.network_policy.validate_destinations()?;
         let text = toml::to_string(&self.force)
             .map_err(|_| ConfigError::new("invalid managed force fields"))?;
         merged.add(&text, source, Layer::Managed, true)?;
@@ -640,6 +642,7 @@ impl ManagedPolicy {
                     .transpose()
                     .map_err(|_| ConfigError::new("invalid managed network policy"))?
                     .unwrap_or_default();
+                policy.validate_destinations()?;
                 if policy != settings.network_policy {
                     return Err(ConfigError::new(
                         "sandbox network policy is forced by managed policy",

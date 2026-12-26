@@ -105,8 +105,34 @@ fn delete_takes_no_arguments_and_opens_the_confirmation_picker() {
     );
 }
 
-const SANDBOX_USAGE: &str =
-    "usage: /sandbox [reload|allow <path>|network [allow|deny]|exclude <entry>]";
+const SANDBOX_USAGE: &str = "usage: /sandbox [reload|allow <path>|network [allow|deny]|exclude <entry>|grants|revoke <session|always> HOST:PORT]";
+
+#[test]
+fn network_grant_commands_are_local_and_exact() {
+    assert!(matches!(
+        started("/sandbox grants").1,
+        Request::Command(Command::NetworkGrants)
+    ));
+    for scope in ["always", "session"] {
+        let line = format!("/sandbox revoke {scope} api.example:443");
+        assert!(
+            matches!(started(&line).1, Request::Command(Command::RevokeNetworkGrant {scope: actual, destination})
+            if actual == scope && destination == "api.example:443")
+        );
+        assert!(
+            Catalog::default()
+                .open(&line, &Info::default(), true)
+                .is_err()
+        );
+    }
+    for line in [
+        "/sandbox revoke session *.example:443",
+        "/sandbox revoke always api.example",
+        "/sandbox revoke admin api.example:443",
+    ] {
+        assert!(open(line, &Info::default()).is_err());
+    }
+}
 
 #[test]
 fn sandbox_subcommands_require_their_arguments() {

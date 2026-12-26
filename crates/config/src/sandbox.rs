@@ -9,7 +9,7 @@
 mod network_policy;
 
 use super::{ConfigError, SandboxConfig};
-pub use network_policy::SandboxNetworkPolicy;
+pub use network_policy::{SandboxNetworkPolicy, valid_destination};
 
 const MAX_SANDBOX_READ_PATH_BYTES: usize = 32 * 1024;
 

@@ -24,6 +24,9 @@ pub(crate) use local_status::{LocalStatus, local_status};
 pub(super) use remote::is_remote_prompt_busy;
 use remote::*;
 
+pub(super) const NETWORK_GRANTS_LOCAL_ONLY: &str =
+    "Network grants are only available in the local TUI.";
+
 #[derive(Clone)]
 pub(crate) enum Connection {
     Local(Arc<Controller>),
@@ -88,6 +91,16 @@ pub(crate) enum Command {
     SandboxReload,
     SandboxAllow(String),
     SandboxNetwork(String),
+    NetworkGrants,
+    RevokeNetworkGrant {
+        scope: String,
+        destination: String,
+    },
+    NetworkDecision {
+        id: String,
+        revision: u64,
+        option: String,
+    },
     SandboxExclude(String),
     DecideApproval {
         id: String,

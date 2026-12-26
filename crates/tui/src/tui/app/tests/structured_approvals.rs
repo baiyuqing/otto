@@ -113,9 +113,10 @@ fn pending_decision_shows_inputs_and_affordance_then_resolves_compactly() {
     assert!(!resolved.contains("echo safe"));
     assert!(!resolved.contains("executed"));
     assert!(!resolved.contains("Approve [y]"));
-    let full =
-        crate::tui::features::Presenter::view(&crate::tui::features::Approval::shared(&request))
-            .document;
+    let full = crate::tui::features::Presenter::view(&crate::tui::features::Approval::shared(
+        &request, false,
+    ))
+    .document;
     assert!(full.contains("echo safe"));
     assert!(full.contains("needs host access"));
 }
@@ -162,7 +163,7 @@ fn local_and_attached_approval_updates_replace_one_entry_with_feedback_and_error
         assert!(!text.contains("auto-mode"));
         assert!(!text.contains("looks good"));
         assert!(!text.contains("Application error:"));
-        let panel = crate::tui::features::Approval::shared(&request);
+        let panel = crate::tui::features::Approval::shared(&request, false);
         let full = crate::tui::features::Presenter::view(&panel).document;
         assert!(full.contains("auto-mode"));
         assert!(full.contains("looks good\n"));

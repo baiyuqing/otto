@@ -103,6 +103,14 @@ pub(crate) enum ReconfigureError {
 }
 
 impl SandboxRuntime {
+    pub(crate) fn network_policy(&self) -> Option<otto_sandbox::network::NetworkPolicy> {
+        #[cfg(target_os = "macos")]
+        if self.info.network == SandboxNetwork::Filtered {
+            return self.seatbelt.as_ref().map(|driver| driver.network_policy());
+        }
+        None
+    }
+
     /// Applies new `read_paths` and `network` to the current Seatbelt driver
     /// without opening a new one.
     ///
@@ -265,6 +273,7 @@ pub fn settings_from_config(resolved: &CoreSettings) -> Settings {
         }),
         network_policy: otto_sandbox::network::NetworkPolicy {
             allowed_domains: policy.allowed_domains.clone(),
+            allowed_destinations: policy.allowed_destinations.clone(),
             denied_domains: policy.denied_domains.clone(),
             allow_local_binding: policy.allow_local_binding,
             allowed_local_ports: policy.allowed_local_ports.clone(),

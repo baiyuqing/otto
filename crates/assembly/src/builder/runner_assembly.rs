@@ -149,7 +149,9 @@ impl Builder {
             )
             .map_err(|error| format!("create bash tool: {error}"))?;
             if let Some(approvals) = &self.bash_approvals {
-                tool = tool.with_approvals(session_id.clone(), Arc::clone(approvals));
+                tool = tool
+                    .with_approvals(session_id.clone(), Arc::clone(approvals))
+                    .with_network_grants(session.network_grants());
             }
             if let Some(control) = &self.grant_control {
                 tool = tool.with_grant_control(self.config_path.clone(), control.clone());

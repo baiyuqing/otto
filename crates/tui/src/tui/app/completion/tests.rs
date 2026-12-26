@@ -583,7 +583,7 @@ mod approvals {
     fn a_shown_approval_opens_a_surface() {
         let mut app = app();
         let request = approval("a1", WORKSPACE, SESSION);
-        app.show_approval(features::Approval::shared(&request));
+        app.show_approval(features::Approval::shared(&request, true));
         assert_eq!(surface_keys(&app), ["approval:a1"]);
     }
 
@@ -592,7 +592,7 @@ mod approvals {
         let mut app = app();
         let panel = push(&mut app, Box::new(Panel));
         let request = approval("a1", WORKSPACE, SESSION);
-        app.show_approval(features::Approval::shared(&request));
+        app.show_approval(features::Approval::shared(&request, true));
         assert_eq!(surface_keys(&app), ["panel"]);
         app.transition(panel, Transition::Close);
         assert_eq!(surface_keys(&app), ["approval:a1"]);

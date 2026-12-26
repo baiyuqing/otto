@@ -3,6 +3,9 @@ use super::super::interaction::{Action, Activation, Row, View};
 use super::{Presenter, Transition};
 use otto_core::approval::Request as ApprovalRequest;
 
+const NETWORK_SESSION: &str = "network_session";
+const NETWORK_ALWAYS: &str = "network_always";
+
 pub(crate) struct Approval {
     pub id: String,
     title: String,
@@ -10,16 +13,46 @@ pub(crate) struct Approval {
     revision: Option<u64>,
     pending: bool,
     outcome: String,
+    local: bool,
+    network_options: Vec<&'static str>,
 }
 
 impl Approval {
-    pub fn shared(request: &ApprovalRequest) -> Self {
+    pub fn shared(request: &ApprovalRequest, local: bool) -> Self {
+        let pending = request.is_human_pending();
+        let mut details = super::super::approval_display::full_record(request);
+        let mut network_options = Vec::new();
+        if local && pending {
+            for id in [NETWORK_SESSION, NETWORK_ALWAYS] {
+                if request.options.iter().any(|choice| choice.id == id) {
+                    network_options.push(id);
+                }
+            }
+            if !network_options.is_empty() {
+                if let Some(destination) = network_destination(request) {
+                    let mut intro = format!("Network destination: {destination}\n");
+                    if network_options.contains(&NETWORK_SESSION) {
+                        intro.push_str(
+                            "Session: Allow this exact destination for the current session only.\n",
+                        );
+                    }
+                    if network_options.contains(&NETWORK_ALWAYS) {
+                        intro.push_str("Always: Save this exact destination to your user config for all sessions.\n");
+                    }
+                    details = format!("{intro}\n{details}");
+                } else {
+                    network_options.clear();
+                }
+            }
+        }
         Self {
             id: request.id.clone(),
             title: request.title.clone(),
-            details: super::super::approval_display::full_record(request),
+            details,
             revision: Some(request.revision),
-            pending: request.is_human_pending(),
+            pending,
+            local,
+            network_options,
             outcome: format!(
                 "{} · {}{}",
                 match request.state {
@@ -66,8 +99,16 @@ impl Approval {
             revision: None,
             pending: true,
             outcome: String::new(),
+            local: false,
+            network_options: Vec::new(),
         }
     }
+}
+
+fn network_destination(request: &ApprovalRequest) -> Option<String> {
+    let details: serde_json::Value = serde_json::from_str(&request.subject.details).ok()?;
+    let destination = details.get("network_destination")?.as_str()?;
+    otto_sandbox::network::valid_destination(destination).then(|| destination.to_owned())
 }
 
 impl Presenter for Approval {
@@ -83,7 +124,12 @@ impl Presenter for Approval {
                 vec![
                     Action {
                         id: "allow".into(),
-                        label: "Approve".into(),
+                        label: if self.network_options.is_empty() {
+                            "Approve"
+                        } else {
+                            "Approve once"
+                        }
+                        .into(),
                         enabled: self.pending,
                         shortcut: Some('y'),
                         ..Default::default()
@@ -96,6 +142,22 @@ impl Presenter for Approval {
                         ..Default::default()
                     },
                 ]
+                .into_iter()
+                .chain(self.network_options.iter().map(|&id| {
+                    let (label, shortcut) = if id == NETWORK_SESSION {
+                        ("Session", 's')
+                    } else {
+                        ("Always", 'a')
+                    };
+                    Action {
+                        id: id.into(),
+                        label: label.into(),
+                        enabled: true,
+                        shortcut: Some(shortcut),
+                        ..Default::default()
+                    }
+                }))
+                .collect()
             } else {
                 Vec::new()
             },
@@ -112,7 +174,19 @@ impl Presenter for Approval {
         let Activation::Action { id, .. } = activation else {
             return Transition::Stay;
         };
-        if !self.pending || !matches!(id.as_str(), "allow" | "deny") {
+        if !self.pending {
+            return Transition::Stay;
+        }
+        if self.network_options.contains(&id.as_str())
+            && let Some(revision) = self.revision
+        {
+            return Transition::Request(Request::Command(Command::NetworkDecision {
+                id: self.id.clone(),
+                revision,
+                option: id,
+            }));
+        }
+        if !matches!(id.as_str(), "allow" | "deny") {
             return Transition::Stay;
         }
         if self.revision.is_none() {
@@ -138,7 +212,7 @@ impl Presenter for Approval {
                     .iter()
                     .find(|request| request.id == self.id)
                 {
-                    *self = Self::shared(request);
+                    *self = Self::shared(request, self.local);
                 }
             }
             _ => {}
@@ -152,6 +226,16 @@ pub(crate) struct Approvals {
     requests: Vec<ApprovalRequest>,
     counts: otto_approval::ApprovalCounts,
     loaded: bool,
+    local: bool,
+}
+
+impl Approvals {
+    pub fn new(local: bool) -> Self {
+        Self {
+            local,
+            ..Self::default()
+        }
+    }
 }
 
 impl Presenter for Approvals {
@@ -198,7 +282,7 @@ impl Presenter for Approvals {
                     text: format!("{}\n{}", request.title, request.subject.details),
                 }));
             }
-            return Transition::Push(Box::new(Approval::shared(request)));
+            return Transition::Push(Box::new(Approval::shared(request, self.local)));
         }
         Transition::Stay
     }

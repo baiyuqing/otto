@@ -396,6 +396,7 @@ impl Service {
             application_error: String::new(),
             review: None,
         };
+        network::add_choices(&mut request);
         request.review = Some(self.creation_review(&request)?);
         request.validate().map_err(Error::Invalid)?;
         let key = digest(
@@ -569,20 +570,32 @@ impl Service {
         actor: &Actor,
         claim: bool,
     ) -> Result<bool> {
+        let (option, wanted) = if allow {
+            ("approve", State::Approved)
+        } else {
+            ("reject", State::Rejected)
+        };
+        Self::record_selected_decision(request, revision, option, wanted, feedback, actor, claim)
+    }
+
+    fn record_selected_decision(
+        request: &mut Request,
+        revision: u64,
+        option: &str,
+        wanted: State,
+        feedback: &str,
+        actor: &Actor,
+        claim: bool,
+    ) -> Result<bool> {
         if request.revision != revision {
             return Err(Error::Conflict);
         }
-        let wanted = if allow {
-            State::Approved
-        } else {
-            State::Rejected
-        };
         if !claim
             && request.state == wanted
             && request
                 .decision
                 .as_ref()
-                .is_some_and(|d| d.feedback == feedback)
+                .is_some_and(|d| d.option_id == option && d.feedback == feedback)
         {
             return Ok(false);
         }
@@ -609,7 +622,7 @@ impl Service {
         }
         request.state = wanted;
         request.decision = Some(Decision {
-            option_id: if allow { "approve" } else { "reject" }.into(),
+            option_id: option.into(),
             feedback: feedback.into(),
             actor: actor.identity.clone(),
             transport: actor.transport.clone(),
@@ -625,6 +638,7 @@ pub fn digest(value: &str) -> String {
     hex::encode(Sha256::digest(value.as_bytes()))
 }
 
+pub(super) mod network;
 mod transitions;
 
 #[cfg(test)]

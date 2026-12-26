@@ -5,6 +5,8 @@ use super::*;
 use otto_sandbox::control::FakeSandbox;
 use otto_sandbox::info::SandboxInfo;
 
+mod network;
+
 const APPROVAL_UNAVAILABLE: &str = "approval is unavailable or command/justification is missing";
 
 /// The hex SHA-256 of zero bytes: the configuration version of a missing file.

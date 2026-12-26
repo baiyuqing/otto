@@ -12,6 +12,8 @@ pub(crate) use proxy::Proxy;
 #[serde(default, deny_unknown_fields)]
 pub struct NetworkPolicy {
     pub allowed_domains: Vec<String>,
+    /// Exact destinations saved through a human approval, never wildcards.
+    pub allowed_destinations: Vec<String>,
     pub denied_domains: Vec<String>,
     pub allow_local_binding: bool,
     pub allowed_local_ports: Vec<u16>,
@@ -23,6 +25,7 @@ impl Default for NetworkPolicy {
     fn default() -> Self {
         Self {
             allowed_domains: Vec::new(),
+            allowed_destinations: Vec::new(),
             denied_domains: Vec::new(),
             allow_local_binding: false,
             allowed_local_ports: Vec::new(),
@@ -70,7 +73,6 @@ fn normalize_host(host: &str) -> Option<String> {
     Some(host.to_ascii_lowercase())
 }
 
-#[cfg(any(target_os = "macos", test))]
 fn matches_any(host: &str, rules: &[String]) -> bool {
     rules.iter().any(|rule| {
         if let Some(suffix) = rule.strip_prefix('*') {
@@ -82,12 +84,15 @@ fn matches_any(host: &str, rules: &[String]) -> bool {
     })
 }
 
-#[cfg(any(target_os = "macos", test))]
 impl NetworkPolicy {
     // Validate at the enforcement boundary, including callers other than the
     // config loader (persisted settings, reload and direct driver users).
+    #[cfg(any(target_os = "macos", test))]
     pub(crate) fn valid(&self) -> bool {
-        matches!(self.unknown_domain.as_str(), "deny" | "ask")
+        self.allowed_destinations
+            .iter()
+            .all(|d| valid_destination(d))
+            && matches!(self.unknown_domain.as_str(), "deny" | "ask")
             && self
                 .allowed_domains
                 .iter()
@@ -108,7 +113,8 @@ impl NetworkPolicy {
             })
     }
 
-    pub(crate) fn accepts_grant(&self, destination: &str) -> bool {
+    /// An explicit deny cannot be relaxed by a grant of any duration.
+    pub fn accepts_grant(&self, destination: &str) -> bool {
         self.unknown_domain == "ask"
             && valid_destination(destination)
             && destination
@@ -116,15 +122,25 @@ impl NetworkPolicy {
                 .is_some_and(|(host, _)| !matches_any(host, &self.denied_domains))
     }
 
+    /// True for a destination already covered without a one-shot grant.
+    pub fn allows_destination(&self, destination: &str) -> bool {
+        valid_destination(destination)
+            && destination.split_once(':').is_some_and(|(host, port)| {
+                port.parse()
+                    .is_ok_and(|port| self.permits(host, port, None))
+            })
+    }
+
     fn permits(&self, host: &str, port: u16, grant: Option<&str>) -> bool {
         let Some(host) = normalize_host(host) else {
             return false;
         };
+        let destination = format!("{host}:{port}");
         port != 0
             && !matches_any(&host, &self.denied_domains)
             && (matches_any(&host, &self.allowed_domains)
-                || (self.unknown_domain == "ask"
-                    && grant.is_some_and(|d| d == format!("{host}:{port}"))))
+                || self.allowed_destinations.contains(&destination)
+                || (self.unknown_domain == "ask" && grant == Some(destination.as_str())))
     }
 }
 
@@ -157,6 +173,21 @@ mod tests {
             assert!(!valid_destination(bad), "{bad:?}");
         }
         assert!(valid_destination("xn--a.example:65535"));
+    }
+
+    #[test]
+    fn persisted_destinations_never_expand_to_other_ports_or_override_a_deny() {
+        let mut policy = NetworkPolicy {
+            allowed_destinations: vec!["code.example:443".into()],
+            ..Default::default()
+        };
+        assert!(policy.allows_destination("code.example:443"));
+        assert!(!policy.allows_destination("code.example:80"));
+        assert!(!policy.allows_destination("sub.code.example:443"));
+        policy.denied_domains.push("CODE.example".into());
+        assert!(!policy.allows_destination("code.example:443"));
+        policy.allowed_destinations.push("*.example:443".into());
+        assert!(!policy.valid());
     }
 
     #[test]

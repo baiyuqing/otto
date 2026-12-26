@@ -58,7 +58,7 @@ fn approval_action_hints_follow_selected_action_and_escape_route() {
     for source in ["conversation", "skill"] {
         let mut request = approval();
         request.subject.source = source.into();
-        let view = Approval::shared(&request).view();
+        let view = Approval::shared(&request, true).view();
         let mut state = State::new(&view);
         state.reconcile(&view);
         for (id, label) in [("allow", "Approve"), ("deny", "Deny")] {
@@ -80,7 +80,7 @@ fn approval_action_hints_follow_selected_action_and_escape_route() {
         state.pending = true;
         assert!(hints(&view, &state).starts_with("Enter no action"));
         request.state = otto_core::approval::State::Approved;
-        let resolved = Approval::shared(&request).view();
+        let resolved = Approval::shared(&request, true).view();
         state.reconcile(&resolved);
         assert_eq!(hints(&resolved, &state), "Enter no action · Esc closes");
     }
@@ -89,7 +89,7 @@ fn approval_action_hints_follow_selected_action_and_escape_route() {
 #[tokio::test]
 async fn approval_action_hints_render_at_80x24() {
     let (_workspace, _sessions, mut app) = app_fixture().await;
-    let model = Approval::shared(&approval());
+    let model = Approval::shared(&approval(), true);
     let view = model.view();
     app.surfaces.push(Box::new(model), &view);
     let screen = rendered(&mut app, 80, 24);

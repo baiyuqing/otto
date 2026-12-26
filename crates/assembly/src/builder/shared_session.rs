@@ -6,6 +6,7 @@ impl SessionState {
     fn new(transcript: Arc<dyn SessionHandle>) -> Self {
         Self {
             transcript,
+            network_grants: Arc::default(),
             hooks: Arc::default(),
             resources: std::sync::OnceLock::new(),
             resources_creation: Mutex::new(()),
@@ -31,6 +32,11 @@ impl SharedSession {
         &self,
     ) -> Option<&Arc<super::super::session_resources::SessionResources>> {
         self.0.resources.get()
+    }
+
+    /// Shared by rebuilt runners, never by a reopened transcript or another session.
+    pub fn network_grants(&self) -> Arc<bash::NetworkGrants> {
+        Arc::clone(&self.0.network_grants)
     }
 
     /// The hook lifecycle state of the session; shared by every runner.
@@ -121,6 +127,7 @@ impl SharedSession {
     /// as well when the caller must wait for MCP shutdown.
     pub fn close(&self) -> Result<(), String> {
         self.stop_resources();
+        self.0.network_grants.close();
         self.0.hooks.closed.cancel();
         self.0.transcript.close()
     }

@@ -24,7 +24,14 @@ impl SeatbeltDriver {
                 Err(Error::InvalidRequest)
             };
         }
-        let policy = self.network_policy();
+        let mut policy = self.network_policy();
+        // Apply the current policy to the session snapshot on every dispatch.
+        // A newly denied host must not disable unrelated sandboxed commands.
+        for destination in request.session_destinations.drain(..) {
+            if policy.accepts_grant(&destination) {
+                policy.allowed_destinations.push(destination);
+            }
+        }
         let grant = request.network_destination.take();
         if grant.as_deref().is_some_and(|d| !policy.accepts_grant(d)) {
             return Err(Error::InvalidRequest);

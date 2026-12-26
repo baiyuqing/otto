@@ -359,7 +359,10 @@ impl App {
         {
             self.transition(
                 0,
-                Transition::Push(Box::new(features::Approval::shared(request))),
+                Transition::Push(Box::new(features::Approval::shared(
+                    request,
+                    !self.attached,
+                ))),
             );
         }
     }

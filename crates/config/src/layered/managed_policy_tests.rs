@@ -175,6 +175,33 @@ fn forced_filtered_policy_cannot_inherit_additional_grants() {
 }
 
 #[test]
+fn managed_filtered_policy_controls_exact_destinations() {
+    let filtered = "[force.sandbox]\nnetwork='filtered'";
+    let forced = format!(
+        "{filtered}\n[force.sandbox.network_policy]\nallowed_destinations=['api.test:443']"
+    );
+    let mut resolved = SandboxSettings {
+        network: SandboxNetworkMode::Filtered,
+        ..settings()
+    };
+    resolved
+        .network_policy
+        .allowed_destinations
+        .push("api.test:443".into());
+    assert_eq!(sandbox_error(&forced, &resolved), None);
+    assert_eq!(
+        sandbox_error(filtered, &resolved).as_deref(),
+        Some("sandbox network policy is forced by managed policy")
+    );
+    resolved.network_policy.allowed_destinations[0] = "api.test:80".into();
+    assert!(sandbox_error(&forced, &resolved).is_some());
+    assert_eq!(
+        apply_error(&forced.replace("api.test:443", "API.test:443"), "").as_deref(),
+        Some("invalid sandbox.network_policy.allowed_destinations")
+    );
+}
+
+#[test]
 fn require_sandbox_applies_only_when_true() {
     let off = SandboxSettings {
         driver: SandboxDriverMode::Off,

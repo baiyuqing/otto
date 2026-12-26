@@ -100,6 +100,7 @@ mod reporting;
 pub mod retry_safety;
 mod runtime_control;
 mod sandbox_approval;
+mod sandbox_network;
 pub mod scheduled;
 mod session_delete;
 mod session_ops;

@@ -101,6 +101,15 @@ impl Catalog {
         if attached && entry.local_only {
             return Err(format!("{name}: not available with --attach"));
         }
+        if attached
+            && name == "/sandbox"
+            && matches!(args.split_whitespace().next(), Some("grants" | "revoke"))
+        {
+            return Err(super::super::backend::NETWORK_GRANTS_LOCAL_ONLY.into());
+        }
+        if name == "/approve" && args.is_empty() {
+            return push(Approvals::new(!attached));
+        }
         (entry.factory)(args, info, self)
     }
 }
@@ -417,7 +426,6 @@ fn compact(args: &str, _: &Info, _: &Catalog) -> Result<Transition, String> {
 }
 fn approve(args: &str, _: &Info, _: &Catalog) -> Result<Transition, String> {
     match args.split_whitespace().collect::<Vec<_>>().as_slice() {
-        [] => push(Approvals::default()),
         [id] => command("Approve request", Command::Approve((*id).into())),
         [id, "always"] => command(
             "Approve persistent request",
@@ -488,6 +496,8 @@ fn sandbox_details(info: &otto_sandbox::info::SandboxInfo) -> String {
     text
 }
 
+const SANDBOX_USAGE: &str = "usage: /sandbox [reload|allow <path>|network [allow|deny]|exclude <entry>|grants|revoke <session|always> HOST:PORT]";
+
 fn sandbox(args: &str, info: &Info, _: &Catalog) -> Result<Transition, String> {
     let (sub, args) = args
         .split_once(char::is_whitespace)
@@ -500,6 +510,25 @@ fn sandbox(args: &str, info: &Info, _: &Catalog) -> Result<Transition, String> {
             text: sandbox_details(&info.sandbox),
         }),
         ("reload", "") => command("Reload sandbox", Command::SandboxReload),
+        ("grants", "") => command("Sandbox network grants", Command::NetworkGrants),
+        ("revoke", args) => {
+            let mut args = args.split_whitespace();
+            match (args.next(), args.next(), args.next()) {
+                (Some(scope @ ("session" | "always")), Some(destination), None) => {
+                    if !otto_sandbox::network::valid_destination(destination) {
+                        return Err("Expected an exact lowercase DNS destination and port (e.g. example.test:443).".into());
+                    }
+                    command(
+                        "Revoke sandbox network grant",
+                        Command::RevokeNetworkGrant {
+                            scope: scope.into(),
+                            destination: destination.into(),
+                        },
+                    )
+                }
+                _ => Err("usage: /sandbox revoke <session|always> HOST:PORT".into()),
+            }
+        }
         ("allow", path) if !path.is_empty() => {
             push(Choice::new(ChoiceKind::Allow(path.into()), ""))
         }
@@ -522,9 +551,7 @@ fn sandbox(args: &str, info: &Info, _: &Catalog) -> Result<Transition, String> {
         ("exclude", entry) if !entry.is_empty() => Ok(Transition::Request(Request::Command(
             Command::SandboxExclude(otto_config_store::sandbox_edit::parse_exclude_entry(entry)?),
         ))),
-        _ => {
-            Err("usage: /sandbox [reload|allow <path>|network [allow|deny]|exclude <entry>]".into())
-        }
+        _ => Err(SANDBOX_USAGE.into()),
     }
 }
 

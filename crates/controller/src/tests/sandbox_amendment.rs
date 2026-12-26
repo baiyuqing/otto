@@ -119,3 +119,70 @@ async fn amending_without_a_sandbox_control_or_while_busy_writes_nothing() {
     );
     assert!(!controller.config_path().exists());
 }
+
+struct FilteredControl {
+    path: PathBuf,
+    fail: bool,
+}
+
+#[async_trait::async_trait]
+impl SandboxControl for FilteredControl {
+    fn info(&self) -> SandboxInfo {
+        seatbelt_info(SandboxNetwork::Filtered)
+    }
+
+    fn network_policy(&self) -> Option<otto_sandbox::network::NetworkPolicy> {
+        let text = std::fs::read_to_string(&self.path).unwrap();
+        let policy = otto_config::parse(&text).unwrap().sandbox.network_policy;
+        Some(otto_sandbox::network::NetworkPolicy {
+            allowed_destinations: policy.allowed_destinations,
+            unknown_domain: policy.unknown_domain,
+            ..Default::default()
+        })
+    }
+
+    async fn reload(&self) -> Result<SandboxInfo, String> {
+        if self.fail {
+            return Err("reload refused".into());
+        }
+        Ok(self.info())
+    }
+}
+
+#[tokio::test]
+async fn revoking_saved_network_access_is_exact_and_rolls_back_on_reload_failure() {
+    let workspace = tempfile::tempdir().unwrap();
+    let sessions = tempfile::tempdir().unwrap();
+    let controller = controller(workspace.path(), sessions.path()).await;
+    let path = controller.config_path().clone();
+    let config = "[sandbox]\nnetwork='filtered'\n[sandbox.network_policy]\nunknown_domain='ask'\nallowed_destinations=['api.example:443','api.example:80']\n";
+    std::fs::write(&path, config).unwrap();
+    let controller = controller.with_sandbox_control(Arc::new(FilteredControl {
+        path: path.clone(),
+        fail: true,
+    }));
+    let destination = "api.example:443";
+    assert!(controller.network_grants().unwrap().contains(destination));
+    assert!(
+        controller
+            .revoke_network_grant("session", destination)
+            .await
+            .is_err()
+    );
+    let error = controller
+        .revoke_network_grant("always", destination)
+        .await
+        .unwrap_err();
+    assert!(error.contains("rolled back"), "{error}");
+    assert_eq!(std::fs::read_to_string(&path).unwrap(), config);
+
+    let controller =
+        controller.with_sandbox_control(Arc::new(FilteredControl { path, fail: false }));
+    controller
+        .revoke_network_grant("always", destination)
+        .await
+        .unwrap();
+    let grants = controller.network_grants().unwrap();
+    assert!(!grants.contains(destination));
+    assert!(grants.contains("api.example:80"));
+}

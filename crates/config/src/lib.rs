@@ -218,6 +218,7 @@ pub fn parse(text: &str) -> Result<File, ConfigError> {
     match toml::from_str::<File>(text) {
         Ok(file) => {
             file.approval.validate()?;
+            file.sandbox.network_policy.validate_destinations()?;
             file.validate_providers()?;
             Ok(file)
         }

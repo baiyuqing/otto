@@ -66,6 +66,7 @@ async fn it_delegates_the_exact_request_and_keeps_redaction_state_per_call() {
             env: strings(&["FIRST=original", "SECOND=preserved"]),
             report_denials: true,
             network_destination: None,
+            session_destinations: Vec::new(),
             stdin: None,
             write_scope: otto_sandbox::WriteScope::Workspace,
         })

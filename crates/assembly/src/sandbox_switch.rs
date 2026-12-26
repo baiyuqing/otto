@@ -31,8 +31,6 @@ const RELOAD_FILTERED_NETWORK: &str =
     "sandbox reload cannot switch into or out of filtered networking; restart otto";
 const RELOAD_FAILED: &str = "sandbox reload failed";
 
-// ---- the sandbox switch ----
-
 /// Owns the process sandbox runtime behind a stable [`CommandExecutor`].
 ///
 /// The bash tool captures its executor when a runner is built, so replacing
@@ -228,8 +226,6 @@ fn reload_reason(info: &SandboxInfo) -> &'static str {
     }
 }
 
-// ---- the reloader ----
-
 /// Re-reads the configuration file and applies the result to the process
 /// sandbox: in place for a Seatbelt runtime that stays Seatbelt, by replacing
 /// the runtime otherwise. Everything except the `[sandbox]` table is fixed at startup: the
@@ -250,6 +246,11 @@ pub struct SandboxReloader {
 impl SandboxControl for SandboxReloader {
     fn info(&self) -> SandboxInfo {
         self.with_exclusions(self.control.info())
+    }
+
+    fn network_policy(&self) -> Option<otto_sandbox::network::NetworkPolicy> {
+        let current = self.control.current.try_read().ok()?;
+        current.as_ref()?.network_policy()
     }
 
     fn read_denylist(&self) -> Option<ReadDenylist> {

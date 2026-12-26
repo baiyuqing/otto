@@ -168,6 +168,8 @@ pub struct Request {
     pub report_denials: bool,
     /// Exact host:port approved by the caller for this invocation only.
     pub network_destination: Option<String>,
+    /// Host-provided grants from this live session, not tool arguments.
+    pub session_destinations: Vec<String>,
     /// The workspace paths the command may write. A driver that cannot narrow
     /// writes refuses every scope except [`WriteScope::Workspace`].
     pub write_scope: WriteScope,

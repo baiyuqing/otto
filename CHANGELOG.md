@@ -8,7 +8,9 @@ See the [user manual](docs/user-manual.md) for current behavior and the
 
 - macOS Bash now separates simultaneous commands’ sandbox denials. Opt in to
   [filtered networking](docs/manual/shell-sandbox.md) for domain rules, local
-  socket exceptions and one-command destination approvals. The default remains
+  socket exceptions and destination approvals. The local TUI lets you approve
+  once, for this session or persistently for one host and port. Review and
+  revoke them with `/sandbox grants` and `/sandbox revoke`. The default remains
   `allow`; restart when entering or leaving `filtered`.
 
 ## Weekly archive

@@ -91,6 +91,12 @@ Shared commands:
   TUI, `/sandbox network` without a mode opens a picker with the current mode
   marked. To enter or leave [filtered mode](shell-sandbox.md), edit the config
   and restart instead. `/sandbox reload` applies rules within filtered mode.
+- `/sandbox grants` lists the current session's network grants, saved exact
+  destinations and active domain rules in the local TUI. To remove a grant,
+  use `/sandbox revoke session api.example:443` or `/sandbox revoke always api.example:443`.
+  The latter edits the configuration and reloads it. These commands are local
+  TUI only. Removal affects future commands, not existing tunnels. A separate
+  grant or matching domain rule can still allow the same destination.
 - `/sandbox exclude <entry>` appends one entry to `[sandbox].excluded_commands`
   and reloads. The entry is validated first, and an entry already in the list is
   not repeated. In the TUI, this explicit command returns success or failure

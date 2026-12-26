@@ -506,6 +506,8 @@ What the tools refuse:
 
 #### Optional DNS verification for TUN networks
 
+The same enrollment applies to [permitted filtered proxy destinations](shell-sandbox.md)
+and to Web tools when enabled. It does not grant permission to access any site.
 By default no resolver is enrolled. On the **host running the tools** (the
 server for attached sessions), an administrator can install a JSON array in
 `/private/etc/otto/web-resolvers.json` on macOS or `/etc/otto/web-resolvers.json`

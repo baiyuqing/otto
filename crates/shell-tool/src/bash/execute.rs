@@ -113,6 +113,10 @@ impl BashTool {
             summary.push_str("; signal: ");
             summary.push_str(&status.signal);
         }
+        if status.code != 0 && !status.proxy_failure_codes.is_empty() {
+            summary.push_str("; sandbox_proxy_failure: ");
+            summary.push_str(&status.proxy_failure_codes.join(","));
+        }
         let mut denied = String::new();
         if !status.denials.is_empty() {
             denied.push_str("sandbox_denied:\n");

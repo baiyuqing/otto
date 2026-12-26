@@ -13,11 +13,11 @@
 //!
 //! A TUN route alone cannot authenticate the resolver or its final destination.
 
-use std::net::{IpAddr, Ipv4Addr, Ipv6Addr, SocketAddr};
+use std::net::{IpAddr, SocketAddr};
 use std::sync::Arc;
 
-mod tunnel;
 use crate::audit::Audit;
+use otto_http_transport::destination::{public_ip as strict_ip, resolve_tunnel, synthetic};
 use reqwest::dns::{Addrs, Name, Resolve, Resolving};
 use url::{Host, Url};
 
@@ -59,80 +59,18 @@ pub(super) fn host_key(url: &Url) -> Option<String> {
     url.host_str().map(|host| host.to_ascii_lowercase())
 }
 
-/// Whether `ip` is an address a web tool may connect to.
-///
-/// Rejects loopback, unspecified, private, link-local (which includes the
-/// `169.254.169.254` metadata address), carrier-grade NAT, multicast,
-/// broadcast, documentation and unique-local ranges, and the IPv4-mapped and
-/// IPv4-compatible IPv6 forms of those.
-pub(super) fn public_ip(ip: IpAddr) -> bool {
-    match ip {
-        IpAddr::V4(ip) => public_v4(ip),
-        IpAddr::V6(ip) => public_v6(ip),
+// Web literals retain support for mapped IPv4 and the well-known NAT64 prefix.
+// Proxy and delegated answers require strict global unicast.
+fn public_ip(ip: IpAddr) -> bool {
+    if let IpAddr::V6(v6) = ip {
+        if let Some(v4) = v6.to_ipv4_mapped() {
+            return strict_ip(v4.into());
+        }
+        if v6.segments()[..6] == [0x64, 0xff9b, 0, 0, 0, 0] {
+            return strict_ip(std::net::Ipv4Addr::from(u128::from(v6) as u32).into());
+        }
     }
-}
-
-fn public_v4(ip: Ipv4Addr) -> bool {
-    let [a, b, c, _] = ip.octets();
-    !(ip.is_loopback()
-        || ip.is_unspecified()
-        || ip.is_private()
-        || ip.is_link_local()
-        || ip.is_broadcast()
-        || ip.is_multicast()
-        || ip.is_documentation()
-        // 100.64.0.0/10, carrier-grade NAT.
-        || (a == 100 && (64..128).contains(&b))
-        // 192.0.0.0/24, IETF protocol assignments.
-        || (a == 192 && b == 0 && c == 0)
-        // 198.18.0.0/15, benchmarking.
-        || benchmarking_v4(ip)
-        // 240.0.0.0/4, reserved.
-        || a >= 240
-        // 0.0.0.0/8, "this network".
-        || a == 0)
-}
-
-/// 198.18.0.0/15, the benchmarking range a TUN interface can use for fake IPs.
-fn benchmarking_v4(ip: Ipv4Addr) -> bool {
-    let [a, b, _, _] = ip.octets();
-    a == 198 && (b == 18 || b == 19)
-}
-
-fn public_v6(ip: Ipv6Addr) -> bool {
-    if let Some(mapped) = ip.to_ipv4_mapped() {
-        return public_v4(mapped);
-    }
-    let segments = ip.segments();
-    // IPv4-compatible (::a.b.c.d), deprecated but still parsed by some stacks.
-    if segments[..6] == [0; 6] {
-        let [a, b] = [segments[6], segments[7]];
-        return public_v4(Ipv4Addr::new(
-            (a >> 8) as u8,
-            a as u8,
-            (b >> 8) as u8,
-            b as u8,
-        ));
-    }
-    !(ip.is_loopback()
-        || ip.is_unspecified()
-        || ip.is_multicast()
-        // fc00::/7, unique local.
-        || (segments[0] & 0xfe00) == 0xfc00
-        // fe80::/10, link-local.
-        || (segments[0] & 0xffc0) == 0xfe80
-        // fec0::/10, deprecated site-local.
-        || (segments[0] & 0xffc0) == 0xfec0
-        // 2001:db8::/32, documentation.
-        || (segments[0] == 0x2001 && segments[1] == 0x0db8)
-        // 64:ff9b::/96, NAT64: the embedded IPv4 decides.
-        || (segments[..6] == [0x64, 0xff9b, 0, 0, 0, 0]
-            && !public_v4(Ipv4Addr::new(
-                (segments[6] >> 8) as u8,
-                segments[6] as u8,
-                (segments[7] >> 8) as u8,
-                segments[7] as u8,
-            ))))
+    strict_ip(ip)
 }
 
 /// A resolution function: host name and port to socket addresses. A trait
@@ -202,7 +140,12 @@ impl PublicResolver {
     pub(super) fn loopback_for_tests() -> Self {
         Self {
             lookup: Arc::new(|_host, port| {
-                Box::pin(async move { Ok(vec![SocketAddr::new(Ipv4Addr::LOCALHOST.into(), port)]) })
+                Box::pin(async move {
+                    Ok(vec![SocketAddr::new(
+                        std::net::Ipv4Addr::LOCALHOST.into(),
+                        port,
+                    )])
+                })
             }),
             allow_private: true,
             managed: false,
@@ -224,12 +167,9 @@ impl PublicResolver {
             return Err(std::io::Error::other("host did not resolve"));
         }
         if !self.allow_private && addrs.iter().any(|addr| !public_ip(addr.ip())) {
-            if addrs
-                .iter()
-                .all(|addr| matches!(addr.ip(), IpAddr::V4(ip) if benchmarking_v4(ip)))
-            {
+            if addrs.iter().all(|addr| synthetic(addr.ip())) {
                 if self.managed
-                    && let Some(verified) = tunnel::resolve(host, port, &addrs).await
+                    && let Some(verified) = resolve_tunnel(host, port, &addrs).await
                 {
                     self.audit.record("delegated", "verified_public_answers");
                     return Ok(verified);

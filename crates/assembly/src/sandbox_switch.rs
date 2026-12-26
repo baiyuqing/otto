@@ -45,6 +45,7 @@ const RELOAD_FAILED: &str = "sandbox reload failed";
 pub struct SandboxSwitch {
     /// `None` once closed.
     current: RwLock<Option<SandboxRuntime>>,
+    logger: Option<Arc<otto_log::Logger>>,
     info: Mutex<SandboxInfo>,
     /// Mirror of the current runtime's read denylist, read like `info`.
     read_denylist: Mutex<Option<ReadDenylist>>,
@@ -52,10 +53,18 @@ pub struct SandboxSwitch {
 
 impl SandboxSwitch {
     pub fn new(runtime: SandboxRuntime) -> Arc<Self> {
+        Self::with_logger(runtime, None)
+    }
+
+    pub(crate) fn with_logger(
+        runtime: SandboxRuntime,
+        logger: Option<Arc<otto_log::Logger>>,
+    ) -> Arc<Self> {
         let info = runtime.info.clone();
         let read_denylist = runtime.read_denylist.clone();
         Arc::new(Self {
             current: RwLock::new(Some(runtime)),
+            logger,
             info: Mutex::new(info),
             read_denylist: Mutex::new(read_denylist),
         })
@@ -205,7 +214,18 @@ impl CommandExecutor for SandboxSwitch {
             // set untouched for one unreachable-in-practice branch.
             return (ExitStatus::default(), Err(SandboxError::Closed));
         };
-        executor.execute(request, streams, cancel).await
+        let (status, result) = executor.execute(request, streams, cancel).await;
+        drop(guard);
+        if let Some(logger) = &self.logger {
+            log_proxy_failures(logger, &status.proxy_failure_codes);
+        }
+        (status, result)
+    }
+}
+
+fn log_proxy_failures(logger: &otto_log::Logger, codes: &[&'static str]) {
+    if !codes.is_empty() {
+        logger.warn("sandbox_proxy_failure", &[("codes", codes.join(","))]);
     }
 }
 
@@ -310,6 +330,9 @@ impl SandboxReloader {
 }
 
 #[cfg(test)]
+mod failure_tests;
+
+#[cfg(test)]
 mod tests {
     use super::*;
     use otto_sandbox::{DriverMode, NetworkMode, Settings};
@@ -342,20 +365,20 @@ mod tests {
         normalize_sandbox_runtime(open_sandbox_runtime(options, &CancellationToken::new()).await)
     }
 
-    async fn usable_runtime(home: &TempDir, allow_env: &[&str]) -> SandboxRuntime {
+    pub(super) async fn usable_runtime(home: &TempDir, allow_env: &[&str]) -> SandboxRuntime {
         open_runtime(&options(home, allow_env)).await
     }
 
     /// A runtime that cannot run bash: an absent workspace is a policy the
     /// driver cannot enforce, and the open fails closed with no executor.
-    async fn unavailable_runtime(home: &TempDir) -> SandboxRuntime {
+    pub(super) async fn unavailable_runtime(home: &TempDir) -> SandboxRuntime {
         let mut options = options(home, &[]);
         options.workspace = home.path().join("missing").to_string_lossy().into_owned();
         open_runtime(&options).await
     }
 
     /// Runs `printf ok` through the switch and returns what the child wrote.
-    async fn printf_ok(
+    pub(super) async fn printf_ok(
         control: &SandboxSwitch,
         home: &TempDir,
     ) -> (Result<(), SandboxError>, String) {
@@ -438,35 +461,6 @@ mod tests {
         assert_eq!(error, format!("{RELOAD_FAILED}: policy-unsupported"));
         assert_eq!(control.info(), before);
         control.close().await.expect("close");
-    }
-
-    #[tokio::test]
-    async fn a_reload_needs_a_usable_current_runtime() {
-        let home = TempDir::new().expect("home");
-        let control = SandboxSwitch::new(unavailable_runtime(&home).await);
-
-        let error = control
-            .reload(usable_runtime(&home, &[]).await)
-            .await
-            .expect_err("a refused reload");
-        assert_eq!(error, RELOAD_UNAVAILABLE);
-    }
-
-    #[tokio::test]
-    async fn a_closed_switch_runs_nothing_and_reloads_nothing() {
-        let home = TempDir::new().expect("home");
-        let control = SandboxSwitch::new(usable_runtime(&home, &[]).await);
-        control.close().await.expect("close");
-        control.close().await.expect("close is idempotent");
-
-        let (result, _) = printf_ok(&control, &home).await;
-        assert!(result.is_err(), "a closed switch must not run commands");
-
-        let error = control
-            .reload(usable_runtime(&home, &[]).await)
-            .await
-            .expect_err("a refused reload");
-        assert_eq!(error, RELOAD_UNAVAILABLE);
     }
 
     fn reloader(home: &TempDir, config: &str, control: Arc<SandboxSwitch>) -> SandboxReloader {

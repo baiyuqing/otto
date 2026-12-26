@@ -202,6 +202,9 @@ pub struct ExitStatus {
     pub denials: Vec<Denial>,
     /// Unique denials beyond those in `denials`.
     pub denials_omitted: usize,
+    /// Fixed operator-facing codes observed before the invocation's filtered
+    /// proxy is torn down. Independent of denials and the command's exit code.
+    pub proxy_failure_codes: Vec<&'static str>,
 }
 
 /// One refused sandbox operation: the operation name (for example

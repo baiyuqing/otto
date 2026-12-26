@@ -94,7 +94,7 @@ pub async fn compose_workspace_sandbox(
     let sandbox_info = sandbox.info.clone();
     let redaction_values = sandbox.redaction_values.clone();
     let redactions_complete = sandbox.redactions_complete;
-    let control = SandboxSwitch::new(sandbox);
+    let control = SandboxSwitch::with_logger(sandbox, Some(Arc::clone(&builder.shared.logger)));
     if had_executor {
         builder.command_executor =
             Some(Arc::clone(&control) as Arc<dyn otto_sandbox::CommandExecutor>);

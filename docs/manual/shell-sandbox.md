@@ -126,11 +126,51 @@ not switch the command to unrestricted networking.
 Lists default to empty. A hostname matches exactly, case-insensitively;
 `*.example.org` covers subdomains but not the apex. A deny takes precedence.
 Domain rules cover all TCP ports. `allowed_destinations` grants only the listed port. The proxy checks the destination
-before DNS and connects only to validated public addresses. IP literals and
+before DNS. Direct connections require validated public addresses. IP literals and
 mixed public/private DNS answers are refused. This is not URL or content
 filtering: an allowed service may itself forward data. Local exceptions skip
 domain checks. Granting a local proxy or control socket can effectively grant
 much broader access. `allow_local_binding` is independent of outbound access.
+
+When an **already permitted** hostname returns only synthetic `198.18.0.0/15`
+answers, HTTP CONNECT and SOCKS5 can use the same [administrator-enrolled
+verification resolver](safety-and-tools.md#optional-dns-verification-for-tun-networks)
+as the web tools. The proxy never connects to the synthetic addresses. It
+checks every replacement address against its own public-only policy and keeps
+the authorized port. Without a matching enrollment or real public DNS answers,
+the connection fails. A new destination grant does not fix a DNS failure.
+This does not enable `web_fetch` or `web_search` in `filtered` mode.
+
+**Optional trusted SOCKS relay (filtered shell only).** Instead of enrolling
+another DNS service, an administrator can install `filtered-relay.json` beside
+`web-resolvers.json` with the same ownership and permission requirements.
+Example (use the actual TUN source and local SOCKS5 or mixed port):
+
+```json
+{"source":"198.18.0.1","socks_port":1080,"hosts":["www.example.org"]}
+```
+
+Only already permitted TCP 443 requests with exclusively synthetic answers
+(up to 32), a matching local route source and an exact listed hostname
+(up to 32 lowercase names, no wildcards) qualify. This takes precedence over
+resolver enrollment. Otto sends the hostname to `127.0.0.1` via SOCKS5,
+rechecks enrollment and source after negotiation and does not retry another
+route on relay failure. Removing the file disables delegation for new requests.
+No child socket exception or access to the proxy controller is required.
+
+**Trust boundary:** the listener is unauthenticated. The source does not prove
+VPN identity. Only enable this on a host where the listener is trusted and
+protected from replacement. The relay controls final DNS, address filtering
+and routing (including any traffic sniffing); Otto cannot enforce public-only
+IPs or verify the final destination on this path. Port 443 does not require
+TLS; clients should verify certificates. Leave disabled if this is unacceptable.
+
+For an HTTP CONNECT 502, check `sandbox_proxy_failure` in the failed Bash
+command's exit summary (also a warning on hosts with process logging).
+The codes distinguish `dns_resolution_failed`,
+`non_public_address`, `unverified_tunnel`, `upstream_connect_failed` and
+`upstream_timeout`. These codes do not include hostnames or addresses. A
+policy refusal is separate (HTTP 403) and occurs before DNS.
 
 For a `network-proxy` denial in `ask` mode, Bash can submit a new call with
 `sandbox_network_destination` (one lowercase `host:port`) and a justification.

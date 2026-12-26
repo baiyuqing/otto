@@ -1,11 +1,16 @@
 use super::*;
 
 #[test]
-fn rejects_mixed_answers_special_ranges_and_wrong_ports() {
+fn checks_complete_answer_shape() {
     let public: SocketAddr = "1.1.1.1:443".parse().unwrap();
-    assert_eq!(validate([public], 443), Some(vec![public]));
-    assert!(validate([public], 80).is_none());
-    assert!(validate([], 443).is_none());
+    assert!(valid_addresses(&[public; MAX_ANSWERS], 443));
+    assert!(!valid_addresses(&[public; MAX_ANSWERS + 1], 443));
+    assert!(!valid_addresses(&[public], 80));
+    assert!(!valid_addresses(&[], 443));
+}
+
+#[test]
+fn filters_special_ranges() {
     for ip in [
         "0.0.0.0",
         "127.0.0.1",
@@ -23,7 +28,6 @@ fn rejects_mixed_answers_special_ranges_and_wrong_ports() {
         "2002::1",
         "64:ff9b::1",
     ] {
-        let restricted = SocketAddr::new(ip.parse().unwrap(), 443);
-        assert!(validate([public, restricted], 443).is_none(), "{ip}");
+        assert!(!public_ip(ip.parse().unwrap()), "{ip}");
     }
 }

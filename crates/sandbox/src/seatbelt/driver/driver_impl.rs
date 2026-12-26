@@ -125,6 +125,9 @@ impl Driver for SeatbeltDriver {
         } else {
             Vec::new()
         };
+        let proxy_failure_codes = proxy
+            .as_ref()
+            .map_or_else(Vec::new, |proxy| proxy.failure_codes());
         drop(proxy);
 
         let infrastructure =
@@ -136,6 +139,7 @@ impl Driver for SeatbeltDriver {
             code: outcome.code,
             signaled: outcome.signaled,
             signal: outcome.signal,
+            proxy_failure_codes,
             ..Default::default()
         };
         if check_cancelled(cancel).is_err() {
@@ -143,7 +147,10 @@ impl Driver for SeatbeltDriver {
         }
         if infrastructure {
             return (
-                ExitStatus::default(),
+                ExitStatus {
+                    proxy_failure_codes: status.proxy_failure_codes,
+                    ..Default::default()
+                },
                 Err(Error::unavailable(UnavailableReason::RuntimeFailure)),
             );
         }

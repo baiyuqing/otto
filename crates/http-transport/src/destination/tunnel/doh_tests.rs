@@ -47,7 +47,7 @@ fn addresses(reply: Value, kind: AddressType) -> Result<Vec<std::net::IpAddr>, (
 
 #[test]
 fn requests_use_https_dns_json_and_only_name_and_type() {
-    let client = otto_http_transport::tls_provider::http_client_builder()
+    let client = crate::tls_provider::http_client_builder()
         .no_proxy()
         .build()
         .unwrap();

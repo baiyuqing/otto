@@ -6,6 +6,11 @@ See the [user manual](docs/user-manual.md) for current behavior and the
 
 ## Unreleased
 
+- The filtered shell proxy can now verify synthetic TUN answers for allowed
+  destinations using the [same enrolled resolver as web tools](docs/manual/safety-and-tools.md#optional-dns-verification-for-tun-networks).
+  Administrators can instead [delegate exact TCP 443 hosts to a trusted local SOCKS5 relay](docs/manual/shell-sandbox.md)
+  for synthetic answers. This delegates final address checks, not destination grants.
+
 - Web tools reject mixed DNS answers and follow only same-origin redirects.
   Synthetic TUN addresses are no longer trusted by route alone. Use real DNS
   answers or [enroll a verification resolver](docs/manual/safety-and-tools.md#optional-dns-verification-for-tun-networks)

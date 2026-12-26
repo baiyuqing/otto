@@ -4,7 +4,9 @@ use std::time::Duration;
 use base64::{Engine as _, engine::general_purpose::STANDARD};
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 
-use super::{Ipv4Addr, NetworkPolicy, Proxy, TcpListener, TcpStream, io, timeout};
+use super::{Failure, Ipv4Addr, NetworkPolicy, Proxy, TcpListener, TcpStream, io, timeout};
+
+mod tunnel;
 
 const WAIT: Duration = Duration::from_secs(3);
 const ALLOWED: &str = "allowed.example";
@@ -41,7 +43,7 @@ async fn failed_upstream_proxy() -> (Proxy, Dials) {
     let recorded = dials.clone();
     let proxy = Proxy::listen(policy(), None, move |host, port| {
         recorded.record(host, port);
-        async { Err(io::ErrorKind::ConnectionRefused.into()) }
+        async { Err(Failure::UpstreamConnectFailed) }
     })
     .await
     .unwrap();
@@ -316,6 +318,7 @@ async fn policy_denial_precedes_upstream_and_is_recorded_once_across_protocols()
     assert_eq!(denials.len(), 1);
     assert_eq!(denials[0].operation, "network-proxy");
     assert_eq!(denials[0].target, "blocked.example:443");
+    assert!(proxy.failure_codes().is_empty());
 }
 
 #[tokio::test]
@@ -334,6 +337,7 @@ async fn permitted_destinations_that_fail_dial_get_protocol_specific_failures() 
     expect_socks_reply(&mut client, 1).await;
     dials.assert(&[(ALLOWED, 443), (ALLOWED, 8443)]);
     assert!(proxy.denials().is_empty());
+    assert_eq!(proxy.failure_codes(), ["upstream_connect_failed"]);
 }
 
 #[tokio::test]
@@ -347,7 +351,11 @@ async fn credentials_and_granted_tunnels_end_with_the_invocation() {
     let proxy = Proxy::listen(
         policy.clone(),
         Some("one.example:443".into()),
-        move |_, _| TcpStream::connect(address),
+        move |_, _| async move {
+            TcpStream::connect(address)
+                .await
+                .map_err(|_| Failure::UpstreamConnectFailed)
+        },
     )
     .await
     .unwrap();
@@ -379,7 +387,11 @@ async fn allowed_tunnels_preserve_pipelined_payload_and_forward_no_handshake() {
     let recorded = dials.clone();
     let proxy = Proxy::listen(policy(), None, move |host, port| {
         recorded.record(host, port);
-        TcpStream::connect(address)
+        async move {
+            TcpStream::connect(address)
+                .await
+                .map_err(|_| Failure::UpstreamConnectFailed)
+        }
     })
     .await
     .unwrap();

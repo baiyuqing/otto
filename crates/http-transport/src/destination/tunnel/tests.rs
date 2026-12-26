@@ -1,5 +1,18 @@
 use super::*;
 
+#[test]
+fn relay_requires_exact_host_and_source() {
+    let bytes = br#"{"source":"198.18.0.1","socks_port":1080,"hosts":["a.example"]}"#;
+    let source = Ipv4Addr::new(198, 18, 0, 1);
+    assert_eq!(select_relay(bytes, source, "a.example"), Some(1080));
+    assert_eq!(select_relay(bytes, source, "b.a.example"), None);
+    assert_eq!(select_relay(bytes, Ipv4Addr::LOCALHOST, "a.example"), None);
+    for bad in ["*.example", "127.0.0.1", "a.example."] {
+        let config = String::from_utf8_lossy(bytes).replace("a.example", bad);
+        assert_eq!(select_relay(config.as_bytes(), source, bad), None);
+    }
+}
+
 const SETTINGS: &[u8] = br#"[
  {"source":"198.18.0.1","interface":"utun5","resolver":"dns.example","address":"1.1.1.1"},
  {"source":"198.19.0.1","interface":"tun0","resolver":"other.example","address":"8.8.8.8"}

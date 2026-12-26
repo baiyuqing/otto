@@ -36,6 +36,28 @@ struct State {
     grant: Option<String>,
     token: String,
     denials: Mutex<Vec<Denial>>,
+    failures: Mutex<Vec<Failure>>,
+}
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+enum Failure {
+    DnsResolutionFailed,
+    NonPublicAddress,
+    UnverifiedTunnel,
+    UpstreamConnectFailed,
+    UpstreamTimeout,
+}
+
+impl Failure {
+    fn code(self) -> &'static str {
+        match self {
+            Self::DnsResolutionFailed => "dns_resolution_failed",
+            Self::NonPublicAddress => "non_public_address",
+            Self::UnverifiedTunnel => "unverified_tunnel",
+            Self::UpstreamConnectFailed => "upstream_connect_failed",
+            Self::UpstreamTimeout => "upstream_timeout",
+        }
+    }
 }
 
 impl Proxy {
@@ -49,7 +71,7 @@ impl Proxy {
         connect: impl Fn(String, u16) -> F + Send + Sync + 'static,
     ) -> io::Result<Self>
     where
-        F: Future<Output = io::Result<TcpStream>> + Send,
+        F: Future<Output = Result<TcpStream, Failure>> + Send,
     {
         let mut bytes = [0; 32];
         getrandom::fill(&mut bytes).map_err(|_| io::ErrorKind::Other)?;
@@ -62,6 +84,7 @@ impl Proxy {
             grant,
             token,
             denials: Mutex::new(Vec::new()),
+            failures: Mutex::new(Vec::new()),
         });
         let listener = TcpListener::bind((Ipv4Addr::LOCALHOST, 0)).await?;
         let port = listener.local_addr()?.port();
@@ -89,9 +112,16 @@ impl Proxy {
                                 return;
                             }
                             let dial = connect(request.host, request.port);
-                            let Ok(Ok(mut remote)) = timeout(CONNECT_TIMEOUT, dial).await else {
-                                let _ = request.protocol.reply(&mut client, Reply::Failed).await;
-                                return;
+                            let result = timeout(CONNECT_TIMEOUT, dial)
+                                .await
+                                .unwrap_or(Err(Failure::UpstreamTimeout));
+                            let mut remote = match result {
+                                Ok(remote) => remote,
+                                Err(failure) => {
+                                    state.record_failure(failure);
+                                    let _ = request.protocol.reply(&mut client, Reply::Failed).await;
+                                    return;
+                                }
                             };
                             if request.protocol.reply(&mut client, Reply::Connected).await.is_ok() {
                                 // Keep buffered bytes after the handshake, including a pipelined ClientHello.
@@ -117,6 +147,16 @@ impl Proxy {
         &self.state.token
     }
 
+    pub(crate) fn failure_codes(&self) -> Vec<&'static str> {
+        self.state
+            .failures
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .iter()
+            .map(|failure| failure.code())
+            .collect()
+    }
+
     pub(crate) fn denials(&self) -> Vec<Denial> {
         self.state
             .denials
@@ -127,6 +167,13 @@ impl Proxy {
 }
 
 impl State {
+    fn record_failure(&self, failure: Failure) {
+        let mut failures = self.failures.lock().unwrap_or_else(PoisonError::into_inner);
+        if !failures.contains(&failure) {
+            failures.push(failure);
+        }
+    }
+
     fn permits(&self, request: &Request) -> bool {
         if self
             .policy

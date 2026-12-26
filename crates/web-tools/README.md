@@ -5,7 +5,7 @@
 ## Scope and entry points
 
 - [`src/lib.rs`](src/lib.rs): `Runtime`, `tools`, `fetch_definition`, `search_definition`, `search_is_keyless`, the retry safety constants and the search key variable names.
-- [`src/client.rs`](src/client.rs): the HTTP client with connect-time destination checks. [`src/policy.rs`](src/policy.rs): the public-destination resolver.
+- [`src/client.rs`](src/client.rs): the HTTP client with connect-time destination checks. [`src/policy.rs`](src/policy.rs): the web resolver, using [shared destination checks and TUN verification](../http-transport/src/destination.rs).
 - [`src/extract.rs`](src/extract.rs): HTML to text conversion. [`src/search.rs`](src/search.rs): the Brave and Google search backends.
 
 ## Boundaries

@@ -67,7 +67,7 @@ pub(super) async fn lookup(profile: &Profile, host: &str) -> Result<Vec<IpAddr>,
     let endpoint =
         Url::parse(&format!("https://{}/dns-query", profile.resolver)).map_err(|_| ())?;
     let resolver = endpoint.domain().ok_or(())?;
-    let builder = otto_http_transport::tls_provider::http_client_builder()
+    let builder = crate::tls_provider::http_client_builder()
         .https_only(true)
         .no_proxy()
         .redirect(reqwest::redirect::Policy::none())

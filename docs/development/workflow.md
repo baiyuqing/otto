@@ -97,7 +97,8 @@ missing or ambiguous declaration blocks release; do not infer authority from
 sandbox settings that do not govern the capability.
 
 Run `make outbound-network-acceptance` as the offline P2 release gate. It runs
-all `otto-web-tools` tests, provider and MCP service boundary tests, assembly
+shared destination and filtered proxy tests, all `otto-web-tools` tests,
+provider and MCP service boundary tests, assembly
 network modes, controller tool-definition parity, sandbox IP-only/closed-policy
 tests and controller sandbox amendment tests. The gate uses no live providers, external services or
 credentials. Confirm test discovery if test names or crate layout change.

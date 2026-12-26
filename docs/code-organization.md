@@ -52,7 +52,7 @@ Crate dependency edges (production dependencies between workspace crates):
 | `otto-log` | `otto-core`, `otto-fs`, `otto-random`, `otto-redact` |
 | `otto-auth` | `otto-http-transport`, `otto-random`, `otto-redact` |
 | `otto-provider` | `otto-auth`, `otto-config`, `otto-core`, `otto-http-transport`, `otto-model-catalog`, `otto-redact` |
-| `otto-sandbox` | `otto-fs`, `otto-process`, `otto-redact`, `otto-workspace` |
+| `otto-sandbox` | `otto-fs`, `otto-http-transport`, `otto-process`, `otto-redact`, `otto-workspace` |
 | `otto-herdr` | `otto-agent`, `otto-core` |
 | `otto-events` | `otto-agent`, `otto-core`, `otto-transcript` |
 | `otto-transcript-view` | `otto-core`, `otto-events` |
@@ -100,7 +100,7 @@ Crate dependency edges (production dependencies between workspace crates):
 | [`crates/fs/`](../crates/fs/README.md) | Pinned POSIX file operations: `Dir` and `openat` primitives, the `FileDriver` contract, the confined directory `Root`, Go-style path helpers, canonical directory and executable-file resolution, atomic publish | `src/lib.rs`, `src/posix.rs`, `src/files.rs` |
 | [`crates/process/`](../crates/process/README.md) | `child_fence` (process-wide registry of child processes killed when a session lease is lost or a panic aborts) and `process_identity` (process id with start time, and the check that a recorded identity still names a live process) | `Children::global`, `Children::register`, `current_process`, `process_matches` |
 | [`crates/random/`](../crates/random/README.md) | Random bytes from the operating system and lowercase hex identifiers built from them; the one shared implementation for file-name suffixes, OAuth state, PKCE and request identifiers | `random_bytes`, `random_hex`, `random_id` |
-| [`crates/http-transport/`](../crates/http-transport/README.md) | Otto's HTTP infrastructure: the rustls crypto provider and `reqwest` constructors (`tls_provider`), and Server-Sent Events (`sse::parser` for provider and MCP streams, `sse::frame` for the `otto serve` event stream); no workspace dependency | `src/lib.rs` |
+| [`crates/http-transport/`](../crates/http-transport/README.md) | Otto's HTTP infrastructure: shared public address validation and managed TUN resolution (`destination`), the rustls crypto provider and `reqwest` constructors (`tls_provider`), and Server-Sent Events (`sse::parser` for provider and MCP streams, `sse::frame` for the `otto serve` event stream); no workspace dependency | `src/lib.rs` |
 | [`crates/workspace/`](../crates/workspace/README.md) | The identity of a workspace directory and its file-access boundary: the confined `Workspace` and the `.git` read-only guard (`confined`, `git_read_only`), the identity marker, its move history (`identity`), admission of a requested directory (`admission`), and path normalization and the identity lock (`path`); depends on `otto-fs` and `otto-random` | `src/lib.rs` (`workspace_key`), `src/confined.rs`, `src/identity.rs` |
 | [`crates/model-catalog/`](../crates/model-catalog/README.md) | The context-window sizes of known models (`ModelLimits`, `resolve_model_limits`); no workspace dependency | `src/lib.rs` |
 | [`crates/turn-limits/`](../crates/turn-limits/README.md) | The policies that decide when a turn must stop: the token, provider-step and active-time budget (`budget`) and the no-progress guard (`progress`); depends on `otto-core` | `src/budget.rs`, `src/progress.rs` |

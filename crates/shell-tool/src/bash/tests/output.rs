@@ -189,6 +189,25 @@ async fn a_signaled_exit_appends_the_signal() {
     );
 }
 
+#[tokio::test]
+async fn proxy_failure_is_not_a_permission_denial() {
+    let (_dir, workspace) = temp_workspace();
+    let status = ExitStatus {
+        code: 56,
+        proxy_failure_codes: vec!["unverified_tunnel"],
+        ..Default::default()
+    };
+    let executor = Arc::new(FakeExecutor::default().with_status(status));
+    let tool = bash(&workspace, executor, &[], 1024, &[]);
+    let result = run(&tool, "ignored").await;
+    assert!(
+        result
+            .content
+            .ends_with("exit_code: 56; sandbox_proxy_failure: unverified_tunnel")
+    );
+    assert!(!result.content.contains("sandbox_denied"));
+}
+
 fn denied_status(count: usize, omitted: usize, target: &str) -> ExitStatus {
     ExitStatus {
         code: 1,

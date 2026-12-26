@@ -39,6 +39,7 @@ async fn proxy_is_the_only_default_outlet_and_local_ports_are_explicit() {
     )
     .await;
     assert_ne!(status.code, 0);
+    assert!(status.proxy_failure_codes.is_empty());
     assert!(
         status
             .denials

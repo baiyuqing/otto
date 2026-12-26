@@ -55,13 +55,13 @@ fn select(bytes: &[u8], source: Ipv4Addr) -> Option<Profile> {
 }
 
 #[cfg(any(target_os = "macos", target_os = "linux"))]
-fn managed() -> Option<Vec<u8>> {
+fn managed(file_name: &str) -> Option<Vec<u8>> {
     use std::io::Read;
     use std::os::unix::fs::MetadataExt;
     #[cfg(target_os = "macos")]
-    let path = std::path::Path::new("/private/etc/otto/web-resolvers.json");
+    let path = std::path::Path::new("/private/etc/otto").join(file_name);
     #[cfg(target_os = "linux")]
-    let path = std::path::Path::new("/etc/otto/web-resolvers.json");
+    let path = std::path::Path::new("/etc/otto").join(file_name);
     // Refuse writable parents and symlinks as well as writable files. Open
     // only a bounded, regular file and check the actual descriptor again.
     let trusted = |m: &std::fs::Metadata| m.uid() == 0 && m.mode() & 0o022 == 0;
@@ -86,12 +86,15 @@ fn managed() -> Option<Vec<u8>> {
 }
 
 #[cfg(not(any(target_os = "macos", target_os = "linux")))]
-fn managed() -> Option<Vec<u8>> {
+fn managed(_: &str) -> Option<Vec<u8>> {
     None
 }
 
 fn active(answers: &[SocketAddr]) -> Option<Profile> {
-    let bytes = managed()?;
+    select(&managed("web-resolvers.json")?, route_source(answers)?)
+}
+
+fn route_source(answers: &[SocketAddr]) -> Option<Ipv4Addr> {
     let mut source = None;
     for answer in answers {
         let IpAddr::V4(ip) = answer.ip() else {
@@ -110,7 +113,40 @@ fn active(answers: &[SocketAddr]) -> Option<Profile> {
             return None;
         }
     }
-    select(&bytes, source?)
+    source
+}
+
+#[derive(serde::Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Relay {
+    source: Ipv4Addr,
+    socks_port: u16,
+    hosts: Vec<String>,
+}
+
+fn select_relay(bytes: &[u8], source: Ipv4Addr, host: &str) -> Option<u16> {
+    let relay: Relay = serde_json::from_slice(bytes).ok()?;
+    (relay.source == source
+        && benchmarking_v4(source)
+        && relay.socks_port != 0
+        && relay.hosts.len() <= 32
+        && relay
+            .hosts
+            .iter()
+            .all(|h| dns_name(h) && *h == h.to_ascii_lowercase())
+        && relay.hosts.iter().any(|h| h == host))
+    .then_some(relay.socks_port)
+}
+
+pub(super) fn relay(host: &str, answers: &[SocketAddr]) -> Option<u16> {
+    if answers.len() > 32 || answers.iter().any(|a| a.port() != 443) {
+        return None;
+    }
+    select_relay(
+        &managed("filtered-relay.json")?,
+        route_source(answers)?,
+        host,
+    )
 }
 
 fn verified(

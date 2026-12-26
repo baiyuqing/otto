@@ -83,7 +83,8 @@ depends on another workspace crate.
   `worker::Worker` and the SQLite driver (`drivers::sqlite`). Domain schemas and
   repositories stay in the crates of their domain.
 - `otto-http-transport` is Otto's HTTP infrastructure: the rustls crypto
-  provider, the `reqwest` client constructors, the SSE parser for provider and
+  provider, shared public address checks and managed TUN resolution (`destination`),
+  the `reqwest` client constructors, the SSE parser for provider and
   MCP streams (`sse::parser`) and the framing of the `otto serve` event stream
   (`sse::frame`).
 

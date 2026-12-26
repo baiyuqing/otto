@@ -2457,7 +2457,10 @@ version = "0.5.1"
 dependencies = [
  "reqwest",
  "serde",
+ "serde_json",
+ "tokio",
  "tokio-rustls",
+ "url",
 ]
 
 [[package]]
@@ -2644,6 +2647,7 @@ dependencies = [
  "getrandom 0.3.4",
  "nix",
  "otto-fs",
+ "otto-http-transport",
  "otto-process",
  "otto-redact",
  "otto-workspace",

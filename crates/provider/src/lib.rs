@@ -18,3 +18,4 @@ pub mod openaicompat;
 #[cfg(test)]
 mod origin_tests;
 mod retry;
+mod service;

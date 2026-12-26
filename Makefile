@@ -8,9 +8,18 @@ GO ?= go
 
 CHAT_CONNECTOR_DIR := chat-connector
 
-.PHONY: setup-git-hooks all build run install check-fast mutants-diff check check-tests check-linux rust-fmt rust-lint rust-test scripts-test license-check bump release-tag test-tui connect-check connect-build clean help test-encrypted-sessions lint-encrypted-sessions test-keychain-acceptance test-keychain-acceptance-python test-keychain-acceptance-native sandbox-acceptance
+.PHONY: setup-git-hooks all build run install check-fast mutants-diff check check-tests check-linux rust-fmt rust-lint rust-test scripts-test license-check bump release-tag test-tui connect-check connect-build clean help test-encrypted-sessions lint-encrypted-sessions test-keychain-acceptance test-keychain-acceptance-python test-keychain-acceptance-native sandbox-acceptance outbound-network-acceptance
 
 all: build
+
+outbound-network-acceptance: ## run offline outbound-network capability and boundary tests
+	cargo test --locked --offline -q -p otto-web-tools
+	cargo test --locked --offline -q -p otto-controller --test definition_parity
+	cargo test --locked --offline -q -p otto-provider --lib -- routes_keep_the_configured_origin message_redirect_is_not_followed
+	cargo test --locked --offline -q -p otto-mcp --lib -- service_scope_preserves_local redirect_not_followed_is_transport_error
+	cargo test --locked --offline -q -p otto-assembly --lib denied_and_filtered_planned_networks
+	cargo test --locked --offline -q -p otto-sandbox --lib -- network_rules_are_ip_only filtered_is_closed_without_driver_parameters_and_exceptions_are_literal
+	cargo test --locked --offline -q -p otto-controller --lib sandbox_amendment
 
 build: ## compile the Rust binary (release) to ./$(BINARY)
 	cargo build --release

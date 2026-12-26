@@ -86,6 +86,22 @@ Dev-only Rust and the Go module are outside this metadata check. Cargo may
 need network access to fetch missing crates. Binary distribution also requires
 review of applicable third-party notice obligations.
 
+### Outbound-network capability release gate
+
+Before releasing any new capability that can make network requests outside the
+existing sandboxed shell boundary, require an explicit authority declaration in
+the approved spec/release record: identify the capability and owner, its
+permitted destinations (including redirect/DNS behavior), credential handling,
+user consent/approval model, and the tests that establish its boundary. A
+missing or ambiguous declaration blocks release; do not infer authority from
+sandbox settings that do not govern the capability.
+
+Run `make outbound-network-acceptance` as the offline P2 release gate. It runs
+all `otto-web-tools` tests, provider and MCP service boundary tests, assembly
+network modes, controller tool-definition parity, sandbox IP-only/closed-policy
+tests and controller sandbox amendment tests. The gate uses no live providers, external services or
+credentials. Confirm test discovery if test names or crate layout change.
+
 ### Local verification
 
 The repository has no CI; no gate runs automatically on a PR. Run full

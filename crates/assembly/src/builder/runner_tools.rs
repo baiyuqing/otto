@@ -55,21 +55,27 @@ impl Builder {
         secrets: &[String],
         runtime: Option<&Runtime>,
     ) -> Vec<Box<dyn Tool + Send + Sync>> {
-        otto_web_tools::tools(
+        otto_web_tools::tools_with_network_mode(
             &self.web,
             max_output,
-            self.web_network_denied(),
+            self.web_network_mode(),
             secrets,
             &|name| self.environment.get(name).cloned(),
             self.hosted_search(runtime),
         )
     }
 
+    fn web_network_mode(&self) -> otto_web_tools::NetworkMode {
+        use otto_web_tools::NetworkMode;
+        match self.planned_sandbox_info().network {
+            SandboxNetwork::Denied => NetworkMode::Deny,
+            SandboxNetwork::Filtered => NetworkMode::Filtered,
+            SandboxNetwork::Allowed | SandboxNetwork::Unconfined => NetworkMode::Allow,
+        }
+    }
+
     fn web_network_denied(&self) -> bool {
-        matches!(
-            self.planned_sandbox_info().network,
-            SandboxNetwork::Denied | SandboxNetwork::Filtered
-        )
+        !matches!(self.web_network_mode(), otto_web_tools::NetworkMode::Allow)
     }
 
     /// Whether the model provider runs web searches itself: the `chatgpt`

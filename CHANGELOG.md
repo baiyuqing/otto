@@ -6,6 +6,11 @@ See the [user manual](docs/user-manual.md) for current behavior and the
 
 ## Unreleased
 
+- Web tools reject mixed DNS answers and follow only same-origin redirects.
+  Synthetic TUN addresses are no longer trusted by route alone. Use real DNS
+  answers or [enroll a verification resolver](docs/manual/safety-and-tools.md#optional-dns-verification-for-tun-networks)
+  on macOS or Linux. Web policy events omit request data.
+
 - The TUI keeps your reading position when you scroll up during a reply.
   Click `NEW MESSAGES BELOW` or press `Ctrl+End` to follow output again.
 

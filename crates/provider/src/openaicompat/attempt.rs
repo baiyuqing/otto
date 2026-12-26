@@ -31,7 +31,10 @@ impl Client {
         observer.activity(otto_core::diagnostics::Phase::Sending, 0, None);
         let send = ready
             .http
-            .post(format!("{}/chat/completions", ready.base_url))
+            .post(crate::service::route(
+                &ready.base_url,
+                &["chat", "completions"],
+            ))
             .header("Authorization", format!("Bearer {}", self.api_key))
             .header("Content-Type", "application/json")
             .header("Accept", "text/event-stream")
@@ -44,7 +47,10 @@ impl Client {
             Ok(response) => response,
             Err(error) => {
                 check_running(control).map_err(AttemptError::Sent)?;
-                let message = format!("send chat completion request: {}", error_chain(&error));
+                let message = format!(
+                    "send chat completion request: {}",
+                    crate::service::transport_reason(&error)
+                );
                 return Err(if error.is_connect() {
                     AttemptError::NotSent(ProviderError::Other(message))
                 } else if is_transient_transport(&error) {
@@ -148,8 +154,10 @@ impl Client {
                     }
                     Ok(Err(error)) => {
                         check_running(control).map_err(AttemptError::Sent)?;
-                        let message =
-                            format!("read chat completion stream: {}", error_chain(&error));
+                        let message = format!(
+                            "read chat completion stream: {}",
+                            crate::service::transport_reason(&error)
+                        );
                         return Err(if is_transient_transport(&error) {
                             AttemptError::Interrupted(
                                 ProviderError::Other(message),

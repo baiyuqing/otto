@@ -3,6 +3,30 @@ use std::sync::atomic::AtomicUsize;
 use super::*;
 use otto_faults::http as testserver;
 
+#[test]
+fn service_scope_preserves_local_endpoints_and_rejects_routing_overrides() {
+    let local = "http://127.0.0.1:8123/mcp?tenant=test";
+    assert_eq!(service_url(local).unwrap().as_str(), local);
+    for invalid in [
+        "file:///mcp",
+        "https://example.test/#fragment",
+        "https:///missing",
+    ] {
+        assert!(service_url(invalid).is_err());
+    }
+    for name in ["hOsT", "Proxy-Authorization"] {
+        assert!(
+            HttpTransport::new(
+                local.into(),
+                vec![(name.into(), "fixture".into())],
+                None,
+                Duration::from_secs(1)
+            )
+            .is_err()
+        );
+    }
+}
+
 struct FakeBearer {
     bearer_result: Mutex<Result<String, CallError>>,
     refresh_result: Mutex<Result<String, CallError>>,
@@ -282,6 +306,25 @@ async fn unauthorized_without_bearer_is_transport_error() {
         CallError::Transport(msg) => assert!(msg.contains("401")),
         other => panic!("expected Transport, got {other:?}"),
     }
+}
+
+#[tokio::test]
+async fn forbidden_scope_does_not_echo_arbitrary_server_text() {
+    let server = testserver::spawn(|_| {
+        "HTTP/1.1 403 X\r\nWWW-Authenticate: Bearer error=\"insufficient_scope\", scope=\"private-marker\"\r\nContent-Length: 0\r\nConnection: close\r\n\r\n".to_string()
+    }).await;
+    let transport =
+        HttpTransport::new(server.url.clone(), vec![], None, Duration::from_secs(5)).unwrap();
+    let err = transport
+        .request(
+            modern_outbound("tools/list", json!({})),
+            &CancellationToken::new(),
+        )
+        .await
+        .unwrap_err();
+    assert!(
+        matches!(err, CallError::Transport(msg) if msg.contains("insufficient scope") && !msg.contains("private-marker"))
+    );
 }
 
 #[tokio::test]

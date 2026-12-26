@@ -45,7 +45,8 @@ async fn discovery_refreshes_a_fresh_previous_version_cache() {
     let path = directory.path().join("models.json");
     let client = trusted_test_client(&server.url, static_tokens("access"), "account")
         .with_catalog_cache(path.clone());
-    let old_identity = crate::catalog_cache::identity(&client.base_url, "account", "0.174.0");
+    let (base, _) = client.http.as_ref().expect("authorized fixture");
+    let old_identity = crate::catalog_cache::identity(base.as_str(), "account", "0.174.0");
     let old_catalog = serde_json::from_value(
         serde_json::json!({"models":[{"id":"fixture-old","metadata":{}}],"omitted":0}),
     )

@@ -1,6 +1,6 @@
 //! Retry backoff, transport-failure classification, settlement mapping and
 //! API-key redaction of the Claude transport.
-use super::{Backoff, Client, RETRY_POLICY, TRANSPORT_RETRY_REASON, error_chain, provider_failure};
+use super::{Backoff, Client, RETRY_POLICY, TRANSPORT_RETRY_REASON, provider_failure};
 use super::{http, request, response, trusted_test_client};
 use otto_core::model::{
     EffectCertainty, OperationDisposition, OperationOutcome, OperationStopReason,
@@ -46,34 +46,6 @@ fn retry_backoff_is_one_two_four_seconds_without_jitter() {
             None,
         ]
     );
-}
-
-#[derive(Debug)]
-struct Layer(&'static str, Option<Box<Layer>>);
-impl std::fmt::Display for Layer {
-    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        formatter.write_str(self.0)
-    }
-}
-impl std::error::Error for Layer {
-    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
-        self.1
-            .as_deref()
-            .map(|cause| cause as &(dyn std::error::Error + 'static))
-    }
-}
-
-#[test]
-fn error_chain_joins_every_cause_with_colons() {
-    assert_eq!(error_chain(&Layer("root", None)), "root");
-    let chain = Layer(
-        "outer",
-        Some(Box::new(Layer(
-            "middle",
-            Some(Box::new(Layer("root", None))),
-        ))),
-    );
-    assert_eq!(error_chain(&chain), "outer: middle: root");
 }
 
 /// A control whose stop reason is fixed for the whole test.

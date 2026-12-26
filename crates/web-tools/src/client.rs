@@ -3,9 +3,8 @@
 //! One `reqwest` client with rustls, no cookies, no proxies, no automatic
 //! redirects and a resolver that only returns public addresses
 //! ([`super::policy::PublicResolver`]). Redirects are followed here, by hand,
-//! only while they stay on the same host: a redirect to another host is
-//! reported to the caller, which has to ask for it as a new call so that the
-//! new destination goes through approval.
+//! only while they stay on the same origin. A redirect to another host is
+//! refused without exposing its destination.
 
 use std::sync::{Arc, OnceLock};
 use std::time::Duration;
@@ -14,6 +13,7 @@ use reqwest::header::{ACCEPT, CONTENT_TYPE, LOCATION};
 use tokio_util::sync::CancellationToken;
 use url::Url;
 
+use super::audit::Audit;
 use super::policy::{self, PublicResolver};
 
 /// The most response body bytes read from one page.
@@ -39,7 +39,6 @@ pub(super) enum Response {
     Page(Page),
     /// The server redirected to a different host. Nothing was requested from it.
     CrossHostRedirect {
-        to: Url,
         status: u16,
     },
 }
@@ -50,13 +49,20 @@ pub(super) enum Response {
 #[derive(Clone)]
 pub(super) struct Client {
     resolver: PublicResolver,
+    audit: Audit,
     http: Arc<OnceLock<Result<reqwest::Client, String>>>,
 }
 
 impl Client {
+    #[cfg(test)]
     pub(super) fn new(resolver: PublicResolver) -> Self {
+        Self::with_audit(resolver, Audit::default())
+    }
+
+    pub(super) fn with_audit(resolver: PublicResolver, audit: Audit) -> Self {
         Self {
             resolver,
+            audit,
             http: Arc::new(OnceLock::new()),
         }
     }
@@ -67,17 +73,20 @@ impl Client {
                 otto_http_transport::tls_provider::http_client_builder()
                     .redirect(reqwest::redirect::Policy::none())
                     .no_proxy()
+                    // A workspace can outlive its network. Force a new connection
+                    // and destination check for each request and redirect hop.
+                    .pool_max_idle_per_host(0)
                     .dns_resolver(Arc::new(self.resolver.clone()))
                     .connect_timeout(CONNECT_TIMEOUT)
                     .user_agent(format!("otto/{}", env!("CARGO_PKG_VERSION")))
                     .build()
-                    .map_err(|error| format!("create web client: {error}"))
+                    .map_err(|_| "could not initialize the web client".into())
             })
             .as_ref()
             .map_err(Clone::clone)
     }
 
-    /// GETs `url` with `accept`, following same-host redirects.
+    /// GETs `url` with `accept`, following same-origin redirects.
     pub(super) async fn get(
         &self,
         url: Url,
@@ -103,7 +112,7 @@ impl Client {
         cancel: &CancellationToken,
     ) -> Result<Response, String> {
         let origin_host = policy::host_key(&url);
-        for _ in 0..=MAX_REDIRECTS {
+        for hop in 0..=MAX_REDIRECTS {
             let mut request = self.http()?.get(url.clone()).header(ACCEPT, accept);
             for (name, value) in extra_headers {
                 request = request.header(*name, *value);
@@ -113,21 +122,31 @@ impl Client {
             if status.is_redirection()
                 && let Some(location) = response.headers().get(LOCATION)
             {
+                let invalid = |message: &str| {
+                    self.audit.record("deny", "invalid_redirect");
+                    message.to_string()
+                };
                 let location = location
                     .to_str()
-                    .map_err(|_| "redirect location is not valid text".to_string())?;
+                    .map_err(|_| invalid("redirect location is not valid text"))?;
                 let next = url
                     .join(location)
-                    .map_err(|error| format!("invalid redirect location: {error}"))?;
-                let next = policy::parse_url(next.as_str())?;
-                match redirect_step(&url, &next, &origin_host)? {
+                    .map_err(|_| invalid("invalid redirect location"))?;
+                let next = policy::parse_url(next.as_str()).map_err(|error| invalid(&error))?;
+                match redirect_step(&url, &next, &origin_host).inspect_err(|_| {
+                    self.audit.record("deny", "redirect_origin_changed");
+                })? {
                     Step::Follow => {
+                        if hop == MAX_REDIRECTS {
+                            break;
+                        }
+                        self.audit.record("allow", "redirect_same_origin");
                         url = next;
                         continue;
                     }
                     Step::CrossHost => {
+                        self.audit.record("deny", "redirect_origin_changed");
                         return Ok(Response::CrossHostRedirect {
-                            to: next,
                             status: status.as_u16(),
                         });
                     }
@@ -166,6 +185,7 @@ impl Client {
                 body_truncated,
             }));
         }
+        self.audit.record("deny", "redirect_limit");
         Err(format!("stopped after {MAX_REDIRECTS} redirects"))
     }
 }
@@ -179,32 +199,44 @@ enum Step {
 /// first request.
 fn redirect_step(current: &Url, next: &Url, origin_host: &Option<String>) -> Result<Step, String> {
     if current.scheme() == "https" && next.scheme() == "http" {
-        return Err(format!(
-            "refused redirect from https to http: {}",
-            redacted(next)
-        ));
+        return Err("refused redirect from https to http".into());
     }
     if policy::host_key(next) != *origin_host {
         return Ok(Step::CrossHost);
     }
+    if current.origin() != next.origin() {
+        return Err("refused redirect to a different scheme or port".into());
+    }
     Ok(Step::Follow)
 }
 
-/// A user-visible request error without the URL's query string, which can
-/// carry tokens.
+/// Never return transport text, even without a reqwest URL: nested errors
+/// can contain hostnames, addresses, and arbitrary response bytes.
 fn describe_error(error: reqwest::Error) -> String {
-    let error = error.without_url();
-    let mut text = error.to_string();
     let mut source = std::error::Error::source(&error);
     while let Some(inner) = source {
-        text.push_str(": ");
-        text.push_str(&inner.to_string());
+        if let Some(io_error) = inner.downcast_ref::<std::io::Error>() {
+            let text = io_error.to_string();
+            if text.contains("possible synthetic DNS answer") {
+                return "not a public address: possible synthetic DNS answer; configure the VPN to return real public addresses and retry".into();
+            }
+            if text.contains("not a public address") {
+                return "not a public address; local and private network addresses are blocked"
+                    .into();
+            }
+        }
         source = inner.source();
     }
     if error.is_timeout() {
-        return "request timed out".to_string();
+        "request timed out"
+    } else if error.is_connect() {
+        "could not connect; check connectivity and retry"
+    } else if error.is_body() || error.is_decode() {
+        "could not read the response body"
+    } else {
+        "web request failed"
     }
-    text
+    .into()
 }
 
 /// `url` without its query or fragment.
@@ -333,10 +365,7 @@ mod tests {
             .await
             .unwrap();
         match result {
-            Response::CrossHostRedirect { to, status } => {
-                assert_eq!(to.as_str(), "https://other.example/x?q=1");
-                assert_eq!(status, 301);
-            }
+            Response::CrossHostRedirect { status } => assert_eq!(status, 301),
             other => panic!("{other:?}"),
         }
         assert_eq!(server.count(), 1);
@@ -371,14 +400,9 @@ mod tests {
             ),
             Ok(Step::Follow)
         ));
-        assert!(matches!(
-            redirect_step(
-                &u("http://secure.example/a"),
-                &u("https://secure.example/b"),
-                &origin
-            ),
-            Ok(Step::Follow)
-        ));
+        for next in ["https://secure.example/b", "http://secure.example:8080/b"] {
+            assert!(redirect_step(&u("http://secure.example/a"), &u(next), &origin).is_err());
+        }
         assert!(matches!(
             redirect_step(
                 &u("https://secure.example/a"),

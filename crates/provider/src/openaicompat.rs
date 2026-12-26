@@ -123,7 +123,7 @@ enum AttemptError {
 
 /// A usable client: the base URL passed validation and the HTTP client built.
 struct Ready {
-    base_url: String,
+    base_url: reqwest::Url,
     http: reqwest::Client,
 }
 
@@ -159,7 +159,7 @@ impl Client {
             )
             .map_err(str::to_string)
             .and_then(|endpoint| Self::ready(endpoint.base_url(), http)),
-            Err(error) => Err(format!("build OpenAI-compatible HTTP client: {error}")),
+            Err(_) => Err("provider HTTP client unavailable".to_string()),
         };
         Self {
             api_key: api_key.to_string(),
@@ -181,7 +181,7 @@ impl Client {
             Err("endpoint capability has wrong provider type".into())
         } else {
             default_http_client()
-                .map_err(|error| error.to_string())
+                .map_err(|_| "provider HTTP client unavailable".to_string())
                 .and_then(|http| Self::ready(endpoint.base_url(), http))
         };
         client
@@ -194,7 +194,7 @@ impl Client {
         if let Ok(state) = &mut self.state {
             match http_client_with_read_timeout(timeout) {
                 Ok(http) => state.http = http,
-                Err(error) => self.state = Err(error.to_string()),
+                Err(_) => self.state = Err("provider HTTP client unavailable".to_string()),
             }
         }
         self
@@ -216,7 +216,7 @@ impl Client {
     }
 
     fn ready(base_url: &str, http: reqwest::Client) -> Result<Ready, String> {
-        match normalize_base_url(base_url) {
+        match normalize_base_url(base_url).and_then(|url| reqwest::Url::parse(&url).ok()) {
             Some(base_url) => Ok(Ready { base_url, http }),
             None => Err("invalid OpenAI-compatible base URL".to_string()),
         }
@@ -254,7 +254,7 @@ impl Client {
                 .map_err(|_| super::catalog::failure("model catalog client unavailable"))?;
             let http = super::catalog::http()?;
             let bytes = super::catalog::read(
-                http.get(format!("{}/models", ready.base_url))
+                http.get(crate::service::route(&ready.base_url, &["models"]))
                     .bearer_auth(&self.api_key)
                     .header("Accept", "application/json"),
             )
@@ -273,7 +273,7 @@ impl Client {
     ) -> Result<Vec<String>, ProviderError> {
         let send = ready
             .http
-            .get(format!("{}/models", ready.base_url))
+            .get(crate::service::route(&ready.base_url, &["models"]))
             .header("Authorization", format!("Bearer {}", self.api_key))
             .header("Accept", "application/json")
             .send();
@@ -283,7 +283,7 @@ impl Client {
             Some(Err(error)) => {
                 return Err(ProviderError::Other(format!(
                     "send model list request: {}",
-                    error_chain(&error)
+                    crate::service::transport_reason(&error)
                 )));
             }
         };
@@ -312,7 +312,7 @@ impl Client {
                 Some(Err(error)) => {
                     return Err(ProviderError::Other(format!(
                         "read model list: {}",
-                        error_chain(&error)
+                        crate::service::transport_reason(&error)
                     )));
                 }
             }
@@ -653,19 +653,6 @@ async fn await_control<T>(
 /// ChatGPT transport's classification.
 fn is_transient_transport(error: &reqwest::Error) -> bool {
     !error.is_builder() && !error.is_redirect()
-}
-
-/// Joins an error with its causes, so a wrapped transport error names the
-/// reason instead of hiding it behind a generic summary.
-fn error_chain(error: &(dyn std::error::Error + 'static)) -> String {
-    let mut text = error.to_string();
-    let mut source = error.source();
-    while let Some(cause) = source {
-        text.push_str(": ");
-        text.push_str(&cause.to_string());
-        source = cause.source();
-    }
-    text
 }
 
 /// Owned transport: bounded connect/read time and no redirects, including

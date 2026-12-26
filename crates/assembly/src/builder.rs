@@ -499,7 +499,10 @@ impl Builder {
     ) -> Builder {
         let sandbox_secrets = shared.sandbox_secrets_baseline.clone();
         let sandbox_secrets_complete = shared.sandbox_secrets_baseline_complete;
-        let web = otto_web_tools::Runtime::new();
+        let logger = Arc::clone(&shared.logger);
+        let web = otto_web_tools::Runtime::with_audit(move |fields| {
+            logger.info("outbound network decision", fields);
+        });
         Builder {
             shared,
             web,

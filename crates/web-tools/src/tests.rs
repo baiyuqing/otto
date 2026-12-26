@@ -10,6 +10,7 @@ const PAGE: &str = "<html><head><title>T</title><script>var leaked = 1;</script>
 fn runtime() -> Arc<Runtime> {
     Arc::new(Runtime {
         client: Client::new(PolicyForTests::resolver()),
+        audit: Audit::default(),
     })
 }
 
@@ -26,7 +27,11 @@ fn shared(runtime: &Arc<Runtime>, network_denied: bool, secrets: &[&str]) -> Sha
     Shared {
         runtime: Arc::clone(runtime),
         max_output: otto_tool::testutil::MAX_OUTPUT_BYTES,
-        network_denied,
+        network_mode: if network_denied {
+            NetworkMode::Deny
+        } else {
+            NetworkMode::Allow
+        },
         secrets: secrets.iter().map(|secret| secret.to_string()).collect(),
     }
 }
@@ -174,20 +179,15 @@ async fn fetch_reports_http_errors_unsupported_types_and_cross_host_redirects() 
     );
     let image = run(&tool, &args(&server, "/image")).await;
     assert!(
-        image.is_error && image.content.contains("image/png"),
+        image.is_error && image.content.contains("cannot be read as text"),
         "{}",
         image.content
     );
     let moved = run(&tool, &args(&server, "/go")).await;
     assert!(moved.is_error, "{}", moved.content);
-    assert!(
-        moved
-            .content
-            .contains("https://elsewhere.example/p?secret=1")
-            && moved.content.contains("different host"),
-        "{}",
-        moved.content
-    );
+    assert!(moved.content.contains("different host"));
+    assert!(!moved.content.contains("elsewhere.example"));
+    assert!(!moved.content.contains("page.test"));
 }
 
 #[tokio::test]
@@ -297,15 +297,74 @@ async fn private_urls_and_credentials_are_refused_before_approval_or_request() {
 
 #[tokio::test]
 async fn a_hostname_that_resolves_to_a_private_address_is_blocked_by_the_system_resolver() {
-    let runtime = Arc::new(Runtime {
-        client: Client::new(PublicResolver::system()),
-    });
+    let runtime = Runtime::new();
     let result = run(&fetch(&runtime), r#"{"url":"http://localhost:9/"}"#).await;
     assert!(
         result.is_error && result.content.contains("not a public address"),
         "{}",
         result.content
     );
+}
+
+#[tokio::test]
+async fn audit_correlates_web_mode_and_dns_decisions_without_request_data() {
+    use std::collections::BTreeMap;
+    use std::sync::Mutex;
+
+    let events = Arc::new(Mutex::new(Vec::new()));
+    let capture = Arc::clone(&events);
+    let audit = Audit::new(move |fields| {
+        capture.lock().unwrap().push(
+            fields
+                .iter()
+                .map(|(key, value)| (key.to_string(), value.clone()))
+                .collect::<BTreeMap<_, _>>(),
+        );
+    });
+    let resolver = PublicResolver::with_lookup(Arc::new(|_, _| {
+        Box::pin(async { Ok(vec!["127.0.0.1:0".parse().unwrap()]) })
+    }))
+    .with_audit(audit.clone());
+    let runtime = Arc::new(Runtime {
+        client: Client::with_audit(resolver, audit.clone()),
+        audit,
+    });
+    let marker = "request-marker.invalid";
+    let arguments = format!(r#"{{"url":"http://{marker}/path-marker?q=query-marker"}}"#);
+    for (mode, hint) in [
+        (NetworkMode::Deny, "\"deny\""),
+        (NetworkMode::Filtered, "\"filtered\""),
+        (NetworkMode::Allow, "not a public address"),
+    ] {
+        let tools = tools_with_network_mode(&runtime, 4096, mode, &[], &|_| None, false);
+        let result = run(tools[0].as_ref(), &arguments).await;
+        assert!(
+            result.is_error && result.content.contains(hint),
+            "{}",
+            result.content
+        );
+        for marker in [marker, "path-marker", "query-marker", "127.0.0.1"] {
+            assert!(!result.content.contains(marker));
+        }
+    }
+    let events = events.lock().unwrap();
+    assert_eq!(events.len(), 4);
+    for (event, (decision, reason)) in events.iter().zip([
+        ("deny", "network_denied"),
+        ("deny", "network_filtered"),
+        ("allow", "network_allowed"),
+        ("deny", "non_public_answer"),
+    ]) {
+        assert_eq!(event.len(), 5);
+        assert_eq!(event["operation_class"], "public_web");
+        assert_eq!(event["policy_revision"], "public-web-v1");
+        assert_eq!(event["decision"], decision);
+        assert_eq!(event["reason"], reason);
+        assert!(u64::from_str_radix(&event["correlation_id"], 16).is_ok());
+    }
+    assert_ne!(events[0]["correlation_id"], events[1]["correlation_id"]);
+    assert_ne!(events[1]["correlation_id"], events[2]["correlation_id"]);
+    assert_eq!(events[2]["correlation_id"], events[3]["correlation_id"]);
 }
 
 #[tokio::test]
@@ -359,7 +418,7 @@ fn search_tool_with(
         shared: Shared {
             runtime: Arc::clone(runtime),
             max_output: otto_tool::testutil::MAX_OUTPUT_BYTES,
-            network_denied: false,
+            network_mode: NetworkMode::Allow,
             secrets,
         },
         backend,

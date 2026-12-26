@@ -18,8 +18,8 @@ impl Client {
         if let Err(error) = check_running(control) {
             return chatgpt_failure(error, 0, EffectCertainty::NotStarted, control);
         }
-        let http = match &self.http {
-            Ok(http) => http,
+        let (base_url, http) = match &self.http {
+            Ok(ready) => ready,
             Err(error) => {
                 return ProviderSettlement::failed(
                     ProviderError::Other(error.clone()),
@@ -88,7 +88,7 @@ impl Client {
         }
         observer.activity(otto_core::diagnostics::Phase::Sending, 0, None);
         let send = http
-            .post(format!("{}/responses", self.base_url))
+            .post(crate::service::route(base_url, &["responses"]))
             .header("Authorization", format!("Bearer {access_token}"))
             .header("chatgpt-account-id", &self.account_id)
             .header("Content-Type", "application/json")

@@ -488,18 +488,62 @@ What the tools refuse:
   private, link-local (including `169.254.169.254`), carrier-grade NAT,
   multicast and other non-public addresses are blocked, both for literal IPs
   and for names that resolve to them, and Otto ignores proxy environment
-  variables for these requests. On a Mac where a TUN interface answers DNS with
-  fake IPs, answers from 198.18.0.0/15 that the system routes through that
-  interface are accepted, so the tools work; the real address is resolved
-  behind the interface, and Otto cannot check that it is public.
+  variables for these requests. A single non-public answer blocks the entire
+  lookup. This includes synthetic TUN addresses in `198.18.0.0/15`. If your
+  VPN uses synthetic answers, configure it to return real public addresses for
+  these requests. Otto no longer infers resolver trust from the local route.
+  Web requests do not reuse pooled connections. After switching networks,
+  retry the request: once system DNS returns only public addresses, no Otto
+  restart is needed. This does not clear the operating system's DNS cache.
 - Everything when `[sandbox].network` is `"deny"` or `"filtered"`. The
   filtered proxy is for sandboxed processes only. A `/sandbox network allow`
   takes effect when the runner is rebuilt by the reload.
 - URLs and queries that contain a configured secret or text shaped like a
   credential (API keys, tokens, private keys). This is a best-effort check.
-- Redirects to a different host, and from `https` to `http`. The result names
-  the target; the model has to request it with a new call. Redirects within the
-  same host are followed, up to five.
+- Redirects that change the scheme, host or effective port. Up to five
+  same-origin redirects are followed. Use the final HTTPS URL directly
+  when a site redirects from HTTP to HTTPS.
+
+#### Optional DNS verification for TUN networks
+
+By default no resolver is enrolled. On the **host running the tools** (the
+server for attached sessions), an administrator can install a JSON array in
+`/private/etc/otto/web-resolvers.json` on macOS or `/etc/otto/web-resolvers.json`
+on Linux. Use a root-owned regular file and root-owned directories, no symlinks
+or group/other write permissions. Limit: 16 KiB and 32 profiles. No workspace
+setting, environment variable or tool argument enables this feature.
+
+Example shape only (replace the example resolver and address with a matching
+pair from your trusted DNS operator; do not use the example as a live profile):
+
+```json
+[
+  {"interface":"utun5","source":"198.18.0.1","resolver":"dns.example","address":"1.1.1.1"},
+  {"interface":"tun0","source":"198.19.0.1","resolver":"other.example","address":"8.8.8.8"}
+]
+```
+
+Use the tunnel's exact interface name and distinct local IPv4 source in
+`198.18.0.0/15`, not a site address. `resolver` is the lowercase TLS hostname
+of a DNS JSON service and `address` its fixed public IPv4 bootstrap address.
+The service must support HTTPS `/dns-query` on port 443 with JSON A and AAAA
+responses. Enrollment discloses the requested hostname to that service, not
+web paths, cookies or search credentials. Avoid enrolling networks where that
+disclosure would be inappropriate.
+
+Only an all-synthetic answer can trigger verification. Otto selects a unique
+profile by route source, binds the resolver request to its interface and
+source, verifies TLS, then checks the profile and route again. It connects to
+validated **public answers**, never the synthetic addresses. This is not a
+proxy for traffic or a guarantee that the VPN will route the final connection.
+Mixed answers, an ambiguous source, a changed interface or a failed lookup
+remain blocked. A VPN must support this binding and real public destinations;
+product names such as Clash Verge or Mihomo are not trust signals.
+
+Replace the file atomically to update enrollment, or remove it to revoke all
+profiles. No restart is required for subsequent lookups. Existing transfers
+are not cancelled. If interface names change, update the enrollment or use
+real DNS answers. The setting never overrides `deny` or `filtered`.
 
 Public web access needs no approval when `[sandbox].network = "allow"` (the
 default). The same destination, credential and network checks apply to

@@ -11,14 +11,13 @@
 //! to a private address, or one that changes its answer between a check and
 //! the connection, never reaches `connect`.
 //!
-//! Answers in 198.18.0.0/15 that the kernel routes from a local address in
-//! that range are fake IPs from a local TUN interface's DNS, and are accepted.
-//! On such machines the real address is resolved behind the TUN interface, so
-//! the public-address check cannot see it.
+//! A TUN route alone cannot authenticate the resolver or its final destination.
 
 use std::net::{IpAddr, Ipv4Addr, Ipv6Addr, SocketAddr};
 use std::sync::Arc;
 
+mod tunnel;
+use crate::audit::Audit;
 use reqwest::dns::{Addrs, Name, Resolve, Resolving};
 use url::{Host, Url};
 
@@ -39,30 +38,21 @@ pub(super) fn parse_url(text: &str) -> Result<Url, String> {
     }
     let url = Url::parse(text).map_err(|error| format!("invalid url: {error}"))?;
     if !matches!(url.scheme(), "http" | "https") {
-        return Err(format!(
-            "unsupported url scheme {:?}; only http and https are allowed",
-            url.scheme()
-        ));
+        return Err("unsupported url scheme; only http and https are allowed".into());
     }
     if !url.username().is_empty() || url.password().is_some() {
         return Err("urls with embedded credentials are not allowed".to_string());
     }
     match url.host() {
         None => return Err("url has no host".to_string()),
-        Some(Host::Ipv4(ip)) if !public_ip(IpAddr::V4(ip)) => {
-            return Err(blocked_message(&ip.to_string()));
-        }
-        Some(Host::Ipv6(ip)) if !public_ip(IpAddr::V6(ip)) => {
-            return Err(blocked_message(&ip.to_string()));
-        }
+        Some(Host::Ipv4(ip)) if !public_ip(IpAddr::V4(ip)) => return Err(BLOCKED.into()),
+        Some(Host::Ipv6(ip)) if !public_ip(IpAddr::V6(ip)) => return Err(BLOCKED.into()),
         Some(_) => {}
     }
     Ok(url)
 }
 
-fn blocked_message(host: &str) -> String {
-    format!("{host} is not a public address; local and private network addresses are blocked")
-}
+const BLOCKED: &str = "not a public address; local and private network addresses are blocked";
 
 /// The lowercase `host` of `url`, used to check redirect destinations.
 pub(super) fn host_key(url: &Url) -> Option<String> {
@@ -107,33 +97,6 @@ fn public_v4(ip: Ipv4Addr) -> bool {
 fn benchmarking_v4(ip: Ipv4Addr) -> bool {
     let [a, b, _, _] = ip.octets();
     a == 198 && (b == 18 || b == 19)
-}
-
-/// True when `answer` is a fake IP and the kernel routes it from the local
-/// address `local`, which is in the same range: a local TUN interface holds
-/// that address. The interface's own address stays blocked.
-fn fake_ip_route(answer: Ipv4Addr, local: Ipv4Addr) -> bool {
-    benchmarking_v4(answer) && benchmarking_v4(local) && answer != local
-}
-
-/// Detects a fake IP handed out by a local TUN interface. The route lookup
-/// uses a UDP `connect`, which selects the source address and sends no packet.
-/// Any I/O error counts as not a fake IP.
-fn tun_fake_ip(ip: IpAddr) -> bool {
-    let IpAddr::V4(answer) = ip else {
-        return false;
-    };
-    if !benchmarking_v4(answer) {
-        return false;
-    }
-    let local = std::net::UdpSocket::bind((Ipv4Addr::UNSPECIFIED, 0)).and_then(|socket| {
-        socket.connect((answer, 443))?;
-        socket.local_addr()
-    });
-    match local {
-        Ok(SocketAddr::V4(local)) => fake_ip_route(answer, *local.ip()),
-        _ => false,
-    }
 }
 
 fn public_v6(ip: Ipv6Addr) -> bool {
@@ -197,13 +160,14 @@ fn system_lookup() -> Lookup {
 /// A DNS resolver that only returns public addresses.
 ///
 /// reqwest asks it for every connection, including each redirect target and
-/// each retry, and dials only what it returns. A name whose answers are all
-/// non-public fails with an error naming the block, not a connect timeout.
+/// each retry, and dials only what it returns. A name whose answers include a
+/// non-public address fails with an error naming the block, not a connect timeout.
 #[derive(Clone)]
 pub(super) struct PublicResolver {
     lookup: Lookup,
     allow_private: bool,
-    fake_ip: fn(IpAddr) -> bool,
+    audit: Audit,
+    managed: bool,
 }
 
 impl PublicResolver {
@@ -211,8 +175,14 @@ impl PublicResolver {
         Self {
             lookup: system_lookup(),
             allow_private: false,
-            fake_ip: tun_fake_ip,
+            managed: true,
+            audit: Audit::default(),
         }
+    }
+
+    pub(super) fn with_audit(mut self, audit: Audit) -> Self {
+        self.audit = audit;
+        self
     }
 
     /// A resolver over `lookup` that still filters, for tests.
@@ -220,15 +190,9 @@ impl PublicResolver {
     pub(super) fn with_lookup(lookup: Lookup) -> Self {
         Self {
             lookup,
-            allow_private: false,
-            fake_ip: |_| false,
+            managed: false,
+            ..Self::system()
         }
-    }
-
-    /// Replaces the fake-IP check, for tests.
-    #[cfg(test)]
-    fn with_fake_ip(self, fake_ip: fn(IpAddr) -> bool) -> Self {
-        Self { fake_ip, ..self }
     }
 
     /// A resolver that sends every name to `127.0.0.1` and accepts it, so a
@@ -241,7 +205,8 @@ impl PublicResolver {
                 Box::pin(async move { Ok(vec![SocketAddr::new(Ipv4Addr::LOCALHOST.into(), port)]) })
             }),
             allow_private: true,
-            fake_ip: |_| false,
+            managed: false,
+            ..Self::system()
         }
     }
 
@@ -250,19 +215,34 @@ impl PublicResolver {
         host: &str,
         port: u16,
     ) -> std::io::Result<Vec<SocketAddr>> {
-        let addrs = (self.lookup)(host.to_string(), port).await?;
+        let addrs = (self.lookup)(host.to_string(), port).await.map_err(|_| {
+            self.audit.record("deny", "dns_error");
+            std::io::Error::other("host did not resolve")
+        })?;
         if addrs.is_empty() {
-            return Err(std::io::Error::other(format!("{host} did not resolve")));
+            self.audit.record("deny", "dns_empty");
+            return Err(std::io::Error::other("host did not resolve"));
         }
-        let allowed: Vec<SocketAddr> = addrs
-            .iter()
-            .copied()
-            .filter(|addr| self.allow_private || public_ip(addr.ip()) || (self.fake_ip)(addr.ip()))
-            .collect();
-        if allowed.is_empty() {
-            return Err(std::io::Error::other(blocked_message(host)));
+        if !self.allow_private && addrs.iter().any(|addr| !public_ip(addr.ip())) {
+            if addrs
+                .iter()
+                .all(|addr| matches!(addr.ip(), IpAddr::V4(ip) if benchmarking_v4(ip)))
+            {
+                if self.managed
+                    && let Some(verified) = tunnel::resolve(host, port, &addrs).await
+                {
+                    self.audit.record("delegated", "verified_public_answers");
+                    return Ok(verified);
+                }
+                self.audit.record("deny", "unverified_tunnel");
+                return Err(std::io::Error::other(
+                    "not a public address: possible synthetic DNS answer; configure the VPN to return real public addresses and retry",
+                ));
+            }
+            self.audit.record("deny", "non_public_answer");
+            return Err(std::io::Error::other(BLOCKED));
         }
-        Ok(allowed)
+        Ok(addrs)
     }
 }
 
@@ -325,53 +305,14 @@ mod tests {
         }
     }
 
-    #[test]
-    fn fake_ip_route_requires_both_addresses_in_range_and_differing() {
-        let parse_ipv4 = |text: &str| -> Ipv4Addr { text.parse().unwrap() };
-        for (answer, local, expected) in [
-            ("198.18.0.141", "198.18.0.1", true),
-            ("198.19.255.1", "198.18.0.1", true),
-            ("198.18.0.141", "192.168.1.5", false),
-            ("198.18.0.1", "198.18.0.1", false),
-            ("8.8.8.8", "198.18.0.1", false),
-            ("10.0.0.1", "198.18.0.1", false),
-        ] {
-            assert_eq!(
-                fake_ip_route(parse_ipv4(answer), parse_ipv4(local)),
-                expected,
-                "{answer} via {local}"
-            );
-        }
-    }
-
-    #[test]
-    fn tun_fake_ip_is_false_outside_the_range() {
-        for outside in ["8.8.8.8", "127.0.0.1", "10.0.0.1", "::1"] {
-            assert!(!tun_fake_ip(ip(outside)), "{outside}");
-        }
-    }
-
     #[tokio::test]
-    async fn resolver_accepts_fake_ip_only_when_the_check_says_so() {
-        let lookup = || -> Lookup {
-            Arc::new(|_host, port| {
-                Box::pin(async move { Ok(vec![SocketAddr::new(ip("198.18.0.141"), port)]) })
-            })
+    async fn system_policy_rejects_unverified_tun_answers() {
+        let resolver = PublicResolver {
+            lookup: fixed(&["198.18.0.141"]),
+            managed: false,
+            ..PublicResolver::system()
         };
-        let accepted = PublicResolver::with_lookup(lookup())
-            .with_fake_ip(|_| true)
-            .resolve_public("api.example.com", 443)
-            .await
-            .expect("fake IP accepted");
-        assert_eq!(accepted, vec![SocketAddr::new(ip("198.18.0.141"), 443)]);
-        let refused = PublicResolver::with_lookup(lookup())
-            .resolve_public("api.example.com", 443)
-            .await
-            .unwrap_err();
-        assert!(
-            refused.to_string().contains("not a public address"),
-            "{refused}"
-        );
+        assert!(resolver.resolve_public("page.test", 443).await.is_err());
     }
 
     #[test]
@@ -438,10 +379,15 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn resolver_drops_private_answers_and_keeps_public_ones() {
-        let resolver = PublicResolver::with_lookup(fixed(&["10.0.0.5", "93.184.216.34"]));
-        let addrs = resolver.resolve_public("mixed.example", 443).await.unwrap();
-        assert_eq!(addrs, vec![SocketAddr::new(ip("93.184.216.34"), 443)]);
+    async fn resolver_rejects_the_entire_mixed_answer() {
+        for answers in &[
+            ["10.0.0.5", "93.184.216.34"],
+            ["93.184.216.34", "::1"],
+            ["2606:4700:4700::1111", "::ffff:10.0.0.5"],
+        ] {
+            let resolver = PublicResolver::with_lookup(fixed(answers));
+            assert!(resolver.resolve_public("mixed.example", 443).await.is_err());
+        }
     }
 
     #[tokio::test]
@@ -484,6 +430,31 @@ mod tests {
         let resolver = PublicResolver::with_lookup(lookup);
         assert!(resolver.resolve_public("rebind.example", 80).await.is_ok());
         assert!(resolver.resolve_public("rebind.example", 80).await.is_err());
+    }
+
+    #[tokio::test]
+    async fn network_changes_do_not_preserve_an_allow_or_a_denial() {
+        use std::sync::atomic::{AtomicUsize, Ordering};
+        let answers = [
+            "93.184.216.34",
+            "198.18.0.42",
+            "198.19.0.9",
+            "::1",
+            "2606:4700:4700::1111",
+        ];
+        let index = AtomicUsize::new(0);
+        let resolver = PublicResolver::with_lookup(Arc::new(move |_, port| {
+            let answer = answers[index.fetch_add(1, Ordering::Relaxed)];
+            Box::pin(async move { Ok(vec![SocketAddr::new(ip(answer), port)]) })
+        }));
+        for (i, answer) in answers.iter().enumerate() {
+            let result = resolver.resolve_public("page.test", 443).await;
+            match i {
+                0 | 4 => assert_eq!(result.unwrap(), [SocketAddr::new(ip(answer), 443)]),
+                1 | 2 => assert!(result.unwrap_err().to_string().contains("synthetic DNS")),
+                _ => assert!(result.is_err()),
+            }
+        }
     }
 
     #[tokio::test]

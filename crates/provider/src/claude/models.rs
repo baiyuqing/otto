@@ -106,7 +106,7 @@ impl Client {
             let mut total = 0usize;
             for page in 1.. {
                 let bytes = super::super::catalog::read(
-                    http.get(format!("{}/v1/models", ready.base_url))
+                    http.get(crate::service::route(&ready.base_url, &["v1", "models"]))
                         .query(&model_page_query(after_id.as_deref()))
                         .headers(self.authentication_headers()?)
                         .header("Accept", "application/json"),
@@ -190,7 +190,7 @@ impl Client {
     ) -> Result<Vec<u8>, ProviderError> {
         let send = ready
             .http
-            .get(format!("{}/v1/models", ready.base_url))
+            .get(crate::service::route(&ready.base_url, &["v1", "models"]))
             .query(&model_page_query(after_id))
             .headers(self.authentication_headers()?)
             .header("Accept", "application/json")
@@ -201,7 +201,7 @@ impl Client {
             Some(Err(error)) => {
                 return Err(ProviderError::Other(format!(
                     "send model list request: {}",
-                    error_chain(&error)
+                    crate::service::transport_reason(&error)
                 )));
             }
         };
@@ -232,7 +232,7 @@ impl Client {
                 Some(Err(error)) => {
                     return Err(ProviderError::Other(format!(
                         "read model list: {}",
-                        error_chain(&error)
+                        crate::service::transport_reason(&error)
                     )));
                 }
             }

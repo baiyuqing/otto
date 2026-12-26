@@ -17,9 +17,10 @@ use async_trait::async_trait;
 use base64::Engine;
 use futures_util::StreamExt;
 use reqwest::header::{
-    ACCEPT, AUTHORIZATION, CONTENT_TYPE, HeaderName, HeaderValue, WWW_AUTHENTICATE,
+    ACCEPT, AUTHORIZATION, CONTENT_TYPE, HOST, HeaderName, HeaderValue, PROXY_AUTHORIZATION,
+    WWW_AUTHENTICATE,
 };
-use reqwest::{Client, StatusCode};
+use reqwest::{Client, StatusCode, Url};
 use serde_json::{Value, json};
 use tokio_util::sync::CancellationToken;
 
@@ -41,7 +42,7 @@ const BODY_TOO_LARGE: &str = "response body exceeds 16 MiB";
 /// One HTTP-based MCP server connection.
 pub struct HttpTransport {
     client: Client,
-    url: String,
+    url: Url,
     headers: Vec<(String, String)>,
     bearer: Option<Arc<dyn BearerSource>>,
     /// Captured from a legacy server's `Mcp-Session-Id` response header and
@@ -63,8 +64,16 @@ impl HttpTransport {
         bearer: Option<Arc<dyn BearerSource>>,
         request_timeout: Duration,
     ) -> Result<Self, CallError> {
-        let client = otto_http_transport::tls_provider::http_client_builder()
-            .redirect(reqwest::redirect::Policy::none())
+        let url = service_url(&url)?;
+        if headers.iter().any(|(name, _)| {
+            name.eq_ignore_ascii_case(HOST.as_str())
+                || name.eq_ignore_ascii_case(PROXY_AUTHORIZATION.as_str())
+        }) {
+            return Err(CallError::Transport(
+                "invalid MCP headers; remove Host and Proxy-Authorization overrides".to_string(),
+            ));
+        }
+        let client = direct_http_client_builder()
             .timeout(request_timeout)
             .build()
             .map_err(|_| CallError::Transport("build http client".to_string()))?;
@@ -158,7 +167,7 @@ impl HttpTransport {
 
         let mut builder = self
             .client
-            .post(&self.url)
+            .post(self.url.clone())
             .header(CONTENT_TYPE, "application/json")
             .header(ACCEPT, "application/json, text/event-stream");
         for (name, value) in &self.headers {
@@ -203,6 +212,18 @@ impl HttpTransport {
         outbound: &Outbound,
         cancel: &CancellationToken,
     ) -> Result<reqwest::Response, CallError> {
+        let allowed = match id {
+            Some(_) => matches!(
+                outbound.method.as_str(),
+                "server/discover" | "initialize" | "tools/list" | "tools/call"
+            ),
+            None => outbound.method == "notifications/initialized",
+        };
+        if !allowed {
+            return Err(CallError::Transport(
+                "unsupported HTTP MCP operation".to_string(),
+            ));
+        }
         let token = match &self.bearer {
             Some(source) => Some(source.bearer(cancel).await?),
             None => None,
@@ -286,6 +307,41 @@ impl HttpTransport {
             Err(CallError::Transport("unexpected content type".to_string()))
         }
     }
+}
+
+/// One immutable HTTP(S) destination. Keep query routing, but do not let
+/// URL parser repairs hide malformed authority or embedded credentials.
+pub(crate) fn service_url(raw: &str) -> Result<Url, CallError> {
+    let invalid = || {
+        CallError::Transport(
+            "invalid MCP service URL; check configured HTTP(S) endpoint".to_string(),
+        )
+    };
+    let (_, tail) = raw.split_once("://").ok_or_else(invalid)?;
+    let authority = tail.split(['/', '?', '#']).next().ok_or_else(invalid)?;
+    if authority.is_empty()
+        || authority.contains('@')
+        || raw.contains('\\')
+        || raw.chars().any(|ch| ch.is_whitespace() || ch.is_control())
+    {
+        return Err(invalid());
+    }
+    let url = Url::parse(raw).map_err(|_| invalid())?;
+    if !matches!(url.scheme(), "http" | "https")
+        || url.host().is_none()
+        || !url.username().is_empty()
+        || url.password().is_some()
+        || url.fragment().is_some()
+    {
+        return Err(invalid());
+    }
+    Ok(url)
+}
+
+pub(crate) fn direct_http_client_builder() -> reqwest::ClientBuilder {
+    otto_http_transport::tls_provider::http_client_builder()
+        .no_proxy()
+        .redirect(reqwest::redirect::Policy::none())
 }
 
 /// Builds the `Mcp-Name` header value: the tool name verbatim when it is a
@@ -427,22 +483,19 @@ fn handle_forbidden(response: &reqwest::Response) -> CallError {
         .and_then(|v| v.to_str().ok())
         .unwrap_or("");
     if header.contains("insufficient_scope") {
-        match header_param(header, "scope") {
-            Some(scope) => CallError::Transport(format!("403 insufficient scope: {scope}")),
-            None => CallError::Transport("403 insufficient scope".to_string()),
-        }
+        // Keep the known remediation hint without echoing arbitrary server text.
+        let message = if header
+            .split(',')
+            .any(|part| part.trim() == "scope=\"mcp:tools\"")
+        {
+            "403 insufficient scope: mcp:tools; check MCP authorization"
+        } else {
+            "403 insufficient scope; check MCP authorization"
+        };
+        CallError::Transport(message.into())
     } else {
         CallError::Transport("403 forbidden".to_string())
     }
-}
-
-/// Extracts `key="value"` from a header value such as
-/// `Bearer error="insufficient_scope", scope="mcp:tools"`.
-fn header_param(header: &str, key: &str) -> Option<String> {
-    let needle = format!("{key}=\"");
-    let start = header.find(&needle)? + needle.len();
-    let end = header[start..].find('"')?;
-    Some(header[start..start + end].to_string())
 }
 
 #[async_trait]

@@ -137,14 +137,13 @@ impl crate::retry::JitterSource for Backoff {
 /// See the module documentation for the ownership, concurrency, cancellation,
 /// and error rules.
 pub struct Client {
-    base_url: String,
     tokens: TokenSource,
     account_id: String,
     /// Advertise the backend-hosted `web_search` tool with every request.
     hosted_web_search: bool,
     /// `Err` records why the HTTP client could not be built. Construction never
     /// fails; the message becomes the first `complete` failure.
-    http: Result<reqwest::Client, String>,
+    http: Result<(reqwest::Url, reqwest::Client), String>,
     /// Longest time between model-output events on a response body.
     model_idle_timeout: Duration,
     /// Attempt limit and backoff for transport and transient HTTP failures.
@@ -168,9 +167,10 @@ impl Client {
         &self,
         cancel: &tokio_util::sync::CancellationToken,
     ) -> Result<super::catalog::ModelCatalog, ProviderError> {
-        if let Err(error) = &self.http {
-            return Err(super::catalog::failure(error));
-        }
+        let (base_url, _) = self
+            .http
+            .as_ref()
+            .map_err(|error| super::catalog::failure(error))?;
         super::catalog::controlled(cancel, async {
             let credentials = self.tokens.token(cancel).await.map_err(|error| {
                 if matches!(error, otto_auth::AuthError::Cancelled) {
@@ -189,7 +189,7 @@ impl Client {
             }
             let _guard = self.catalog_cache_lock.lock().await;
             let identity = super::catalog_cache::identity(
-                &self.base_url,
+                base_url.as_str(),
                 &self.account_id,
                 CATALOG_CLIENT_VERSION,
             );
@@ -208,7 +208,7 @@ impl Client {
             }
             let http = super::catalog::http()?;
             let bytes = super::catalog::read(
-                http.get(format!("{}/models", self.base_url))
+                http.get(crate::service::route(base_url, &["models"]))
                     .query(&[("client_version", CATALOG_CLIENT_VERSION)])
                     .bearer_auth(&credentials.access_token)
                     .header("chatgpt-account-id", &self.account_id)
@@ -245,8 +245,10 @@ impl Client {
     /// Existing endpoint authorization errors and the owned redirect policy are preserved.
     #[cfg(any(test, feature = "test-support"))]
     pub fn with_test_read_timeout(mut self, timeout: Duration) -> Self {
-        if self.http.is_ok() {
-            self.http = http_client_with_read_timeout(timeout).map_err(|error| error.to_string());
+        if let Ok((base_url, _)) = &self.http {
+            self.http = http_client_with_read_timeout(timeout)
+                .map(|http| (base_url.clone(), http))
+                .map_err(|_| "provider HTTP client unavailable".to_string());
         }
         self
     }
@@ -275,12 +277,9 @@ impl Client {
     /// A client for `base_url`. One trailing `/` is trimmed so the path is
     /// never doubled.
     pub(crate) fn with_base_url(base_url: &str, tokens: TokenSource, account_id: &str) -> Self {
-        Self::with_client_result(
-            base_url,
-            tokens,
-            account_id,
-            default_http_client().map_err(|error| error.to_string()),
-        )
+        let endpoint =
+            otto_config::endpoint::TrustedEndpoint::authorize(base_url, "chatgpt", &[], &[]);
+        Self::with_endpoint(endpoint, tokens, account_id)
     }
 
     /// Uses an independently authorized endpoint with an owned no-redirect client.
@@ -289,26 +288,25 @@ impl Client {
         tokens: TokenSource,
         account_id: &str,
     ) -> Self {
-        let mut client = Self::with_base_url(endpoint.base_url(), tokens, account_id);
-        client.http = if endpoint.provider_type() != "chatgpt" {
-            Err("endpoint capability has wrong provider type".into())
-        } else {
-            default_http_client().map_err(|error| error.to_string())
-        };
-        client
+        Self::with_endpoint(Ok(endpoint.clone()), tokens, account_id)
     }
 
-    fn with_client_result(
-        base_url: &str,
+    fn with_endpoint(
+        endpoint: Result<otto_config::endpoint::TrustedEndpoint, &str>,
         tokens: TokenSource,
         account_id: &str,
-        http: Result<reqwest::Client, String>,
     ) -> Self {
-        let http = otto_config::endpoint::TrustedEndpoint::authorize(base_url, "chatgpt", &[], &[])
-            .map_err(str::to_string)
-            .and(http);
+        let http = endpoint.map_err(str::to_string).and_then(|endpoint| {
+            if endpoint.provider_type() != "chatgpt" {
+                return Err("endpoint capability has wrong provider type".into());
+            }
+            let base = reqwest::Url::parse(endpoint.base_url())
+                .map_err(|_| "invalid ChatGPT base URL".to_string())?;
+            let http = default_http_client()
+                .map_err(|_| "provider HTTP client unavailable".to_string())?;
+            Ok((base, http))
+        });
         Self {
-            base_url: base_url.trim_end_matches('/').to_owned(),
             tokens,
             account_id: account_id.to_owned(),
             hosted_web_search: false,
